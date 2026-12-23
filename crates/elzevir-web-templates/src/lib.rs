@@ -7,6 +7,7 @@
 mod advanced_panel;
 mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
+mod report_editor;
 mod report_run;
 mod staff_invoices;
 mod staff_repository;
@@ -26,9 +27,12 @@ pub use staff_return_claims::{
 mod ai_settings;
 mod assistant;
 pub use assistant::{
-    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel,
+    AssistantDeposit, AssistantDepositCard, AssistantDepositFile, AssistantDepositStep,
+    AssistantEdit, AssistantEditCard, AssistantEditRow, AssistantEdits, AssistantHolding,
+    AssistantLive, AssistantLog, AssistantName, AssistantNameCard, AssistantNoKey, AssistantPanel,
     AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
-    AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
+    AssistantRead, AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow,
+    AssistantSearch, AssistantSubject, AssistantTurn,
 };
 mod appearance;
 mod board;
@@ -53,6 +57,7 @@ mod opac_lists;
 mod opac_routing_lists;
 mod opac_serial_alerts;
 mod opac_subscriptions;
+mod patron_batches;
 mod patron_details;
 mod patron_messages;
 mod purchase_suggestions;
@@ -136,6 +141,7 @@ mod staff_quality_rules;
 mod staff_record_defaults;
 mod staff_record_fields;
 mod staff_record_form;
+mod staff_record_merge;
 mod staff_registries;
 mod staff_reports;
 mod staff_return_claims;
@@ -163,11 +169,12 @@ pub use ai_settings::{
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
-    BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection, VersionRow,
+    BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
+    VersionRow,
 };
 pub use circulation_choices::{
-    ChoiceGroupShown, ChoiceShown, MatrixRowShown, StaffBlockMatrix, StaffCirculationChoices,
-    StaffExceptionReasons,
+    ChoiceGroupShown, ChoiceShown, FileValues, MatrixRowShown, StaffBlockMatrix,
+    StaffCirculationChoices, StaffExceptionReasons,
 };
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
@@ -198,6 +205,10 @@ pub use opac_serial_alerts::{
 pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
+pub use patron_batches::{
+    PatronBatchField, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow,
+    StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
+};
 pub use patron_details::{
     DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
     RegistrationsView, StaffDetailRequests,
@@ -215,6 +226,7 @@ pub use purchase_suggestions::{
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
 };
+pub use report_editor::ReportEditor;
 pub use report_run::{ReportAnswer, ReportHeading, ReportQuestion, ReportRun, ReportRunLines};
 pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{
@@ -271,7 +283,7 @@ pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_print::StaffCardPrint;
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
-    ActiveFilter, AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, DepositSegment,
+    ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
     ListAdding, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
     StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
@@ -370,14 +382,15 @@ pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
     DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
-    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode, LoanLine,
-    Notice, PasswordSection, PatronClaims, PatronFieldForm, PatronFormRules, PatronFormValues,
-    PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped,
-    SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
-    StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry,
-    StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
-    StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
-    StaffRenewal, StaffRestrictionTypes, StatusChip,
+    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
+    LoanCountLine, LoanLine, Notice, PasswordSection, PatronClaims, PatronFieldForm,
+    PatronFormRules, PatronFormValues, PatronHeader, PatronLine, ReductionTyped, RestrictionLift,
+    RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction,
+    SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip,
+    StaffHoldHistory, StaffLoanCounts, StaffManualEntry, StaffPatron, StaffPatronCategories,
+    StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods,
+    StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
+    StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
@@ -400,6 +413,7 @@ pub use staff_record_form::{
     ImportOriginPanel, NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption,
     RelatorList, StartOption,
 };
+pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
@@ -410,8 +424,8 @@ pub use staff_reports::{
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
-    ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields, DeleteConfirm,
-    ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
+    ClaimPreview, ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields,
+    DeleteConfirm, ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
     ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
     StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
     StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost, SubscriptionFact,

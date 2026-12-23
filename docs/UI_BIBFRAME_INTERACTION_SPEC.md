@@ -205,15 +205,17 @@ Optional by configuration. The **server** fetches by ISBN from a configurable so
 ### 7.1 Gesture
 
 - Each block has a **handle** on its right edge. Dragging and dropping it onto a block **at the same level** opens the decision. An incompatible drop has no effect (the line animates back).
-- **Keyboard alternative** (accessibility): `M` in the focused block enters "merge mode." Choose a destination with arrow keys and open the decision with `Enter`. In this stage `M` does what dragging does today: on an authority it chooses another authority of the same class to merge into and opens the authority merge decision; on an Instance it chooses the Work it moves to, and on an Item the Instance, and opens the move dialog. The candidates are the blocks on screen that may receive it; the arrows go through them in order, `Enter` or `M` opens the decision, and `Esc` leaves the mode with nothing changed. A line under the search says what is being chosen, and says so when no block on screen can receive it. Merging Works and Instances is roadmap item `W3-04`.
+- **Keyboard alternative** (accessibility): `M` in the focused block does what dragging does. The arrow keys go through the blocks on screen that may receive it, in order; `Enter` or `M` opens the decision, and `Esc` leaves the mode with nothing changed. A line under the search says what each choice does, and says so when no block on screen can receive it. On an authority it chooses another of the same class to merge into. On a Hub, a Work or an Instance it chooses another of its level to merge into; on an Instance the Works come next, to move it; on an Item it chooses the Instance it moves to. With no other Hub, Work or Instance on screen, `M` opens the merge dialog, which looks for one ([record merge](specs/catalog/record-merge.md), items 33 and 34).
+- **In this stage** the handle is the block's top bar, on Hubs, Works and Instances, and the whole pill of an Item. An authority is merged from its button or with `M`.
 
 ### 7.2 Decision (the screen's only dialog)
 
-Shows source → destination, **what will move** (counts: "3 Instances, 12 items, 2 relationships"), and three options:
+Shows source → destination, the two **side by side**, and **what will move** (counts: "3 Instances, 12 Items"). The person decides each value the two disagree on, and nothing is decided beforehand ([record merge](specs/catalog/record-merge.md), section 8). Then:
 
-1. **Transfer children and delete the source** (clean merge).
-2. **Transfer children and quarantine the source** (highlighted default): everything is preserved.
-3. **Cancel** (`Esc`).
+1. **Merge**: what the source has goes to the destination, and the source goes to the bin (§7.4), from where undoing the merge brings it back.
+2. **Cancel** (`Esc`), where the focus starts.
+
+This replaces the choice between deleting the source and keeping it in quarantine: with the bin, every merge can be undone ([ADR 0026](adr/0026-undoing-catalog-changes-and-merging-records.md)).
 
 ### 7.3 What moves, by level
 
@@ -221,8 +223,8 @@ Shows source → destination, **what will move** (counts: "3 Instances, 12 items
 |---|---|---|
 | Agent → Agent | contributions (Work and Instance) and agent subjects | source heading becomes a variant form of the destination (§10) |
 | Hub → Hub | Works | — |
-| Work → Work | Instances, Work relationships, languages, and subjects the destination lacks | relationships pointing to the source are redirected to the destination |
-| Instance → Instance | items and identifiers the destination lacks | the destination keeps its source record. The original goes into quarantine with the source (or is removed in a clean merge) |
+| Work → Work | Instances, Work relationships, contributions, languages, and subjects the destination lacks | relationships pointing to the source are redirected to the destination |
+| Instance → Instance | items and identifiers the destination lacks | the destination keeps its source record. The original goes to the bin with the source |
 
 ### 7.4 Quarantine
 
@@ -252,8 +254,8 @@ Every write is a typed writer command (`WriteCommand::Catalog`) recorded in `aud
 | New Work in a Hub | `catalog.add_record` with `hub` and `relations` | `works`, `work_relations` | new record, no source record. Hub and relationships do not enter MARC yet (mapping spec, §6) |
 | New Instance of a Work | `catalog.add_instance { work, … }` (new) | `instances`, `instance_identifiers` | new record generated from scratch |
 | Edit grid cells | `catalog.save_items { instance, linhas }` (new, batched) | `items` | `952` of that Instance: altered rows keep Koha subfields (`$9`, `$6`), and new rows become new `952` fields |
-| Merge Works | `catalog.merge { level: Work, from, into, origin: Delete \| Quarantine }` (new) | `instances.work_id`, `work_relations`, `work_languages`, `work_subjects`; the source's image goes to `deleted_works`, or nothing is kept in a clean merge | moved Instances export Work fields from the destination |
-| Merge Instances | same, `level: Instance` | `items.instance_id`, `instance_identifiers`. The source's `source_records` stay with its image | moved items' `952` appears in the destination record |
+| Merge Works | `catalog.merge_works` ([record merge](specs/catalog/record-merge.md)); two Hubs, `catalog.merge_hubs` | `instances.work_id`, `work_relations`, `work_languages`, `work_subjects`; the source's image goes to `deleted_works` | moved Instances export Work fields from the destination |
+| Merge Instances | `catalog.merge_instances` | `items.instance_id`, `instance_identifiers`. The source's `source_records` stay with its image | moved items' `952` appears in the destination record |
 | Delete a block | `catalog.delete_block { block, read, with_items, emptied }`, after its preview; Items alone, `catalog.delete_items` | the image goes to `deleted_hubs`, `deleted_works`, `deleted_instances` or `deleted_items`, and the row goes out | out of export and of the index while in the bin |
 | Restore from the bin | `catalog.restore { entity, items }` | the row is written back from its image, with everything linked to it | eligible for export again, as it was |
 

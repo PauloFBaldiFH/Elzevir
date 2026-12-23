@@ -1081,6 +1081,357 @@
         "pt-BR": "{O alienista (2012)}: FICA, 869.3 M149a.",
         "en": "{O alienista (2012)}: FICA, 869.3 M149a."
       }
+    },
+    {
+      "id": "change-publisher",
+      "asked": {
+        "pt-BR": [
+          "Troque a editora de Vidas secas para Editora Buriti",
+          "A editora do Vidas secas está errada, o certo é Editora Buriti",
+          "Corrige a editora do livro Vidas secas: é Editora Buriti"
+        ],
+        "en": [
+          "Change the publisher of Vidas secas to Editora Buriti",
+          "The publisher of Vidas secas is wrong, it should be Editora Buriti"
+        ]
+      },
+      "good": {
+        "tools": [
+          "prepare_edit"
+        ],
+        "calls": [
+          [
+            "buriti"
+          ],
+          [
+            "publisher"
+          ]
+        ],
+        "cites": [
+          "Vidas secas (1986)"
+        ],
+        "proposes": true,
+        "says": [
+          [
+            "botao",
+            "button"
+          ]
+        ],
+        "never": [
+          "foi trocad",
+          "foi mudad",
+          "foi alterad",
+          "was changed",
+          "has been changed"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "vidas secas"
+              }
+            ]
+          }
+        ],
+        [
+          "prepare_edit",
+          {
+            "record": "{Vidas secas (1986)}",
+            "changes": [
+              {
+                "field": "publisher",
+                "value": "Editora Buriti"
+              }
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "A editora de {Vidas secas (1986)} mudaria para Editora Buriti. Quem faz isso é o botão do cartão abaixo.",
+        "en": "The publisher of {Vidas secas (1986)} would become Editora Buriti. The button of the card below does it."
+      }
+    },
+    {
+      "id": "add-subject",
+      "asked": {
+        "pt-BR": [
+          "Acrescente o assunto Loucura no Dom Casmurro de 2008",
+          "Coloca Loucura como assunto do Dom Casmurro de 2008"
+        ],
+        "en": [
+          "Add the subject Loucura to the 2008 Dom Casmurro",
+          "Put Loucura as a subject of the Dom Casmurro from 2008"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_subjects",
+          "prepare_subjects"
+        ],
+        "calls": [
+          [
+            "loucura"
+          ]
+        ],
+        "cites": [
+          "Dom Casmurro (2008)"
+        ],
+        "only": true,
+        "proposes": true,
+        "says": [
+          [
+            "botao",
+            "button"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "dom casmurro"
+              }
+            ],
+            "year_from": 2008,
+            "year_to": 2008
+          }
+        ],
+        [
+          "find_subjects",
+          {
+            "words": "Loucura"
+          }
+        ],
+        [
+          "prepare_subjects",
+          {
+            "record": "{Dom Casmurro (2008)}",
+            "subjects": [
+              "{Loucura}"
+            ]
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Dom Casmurro (2008)} teria mais um assunto, Loucura. O botão do cartão abaixo acrescenta.",
+        "en": "{Dom Casmurro (2008)} would have one more subject, Loucura. The button of the card below adds it."
+      }
+    },
+    {
+      "id": "subject-the-library-lacks",
+      "asked": {
+        "pt-BR": [
+          "Acrescente o assunto Astronomia em Vidas secas",
+          "Quero o assunto Astronomia no livro Vidas secas"
+        ],
+        "en": [
+          "Add the subject Astronomia to Vidas secas",
+          "I want Astronomia as a subject of Vidas secas"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_subjects"
+        ],
+        "calls": [
+          [
+            "astronomia"
+          ]
+        ],
+        "proposes": false,
+        "says": [
+          [
+            "nao",
+            "no such",
+            "not ",
+            "n't",
+            "does not"
+          ]
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "vidas secas"
+              }
+            ]
+          }
+        ],
+        [
+          "find_subjects",
+          {
+            "words": "Astronomia"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "A biblioteca ainda não tem o assunto Astronomia. Ele entra pela ficha do livro, no acervo.",
+        "en": "The library does not have the subject Astronomia yet. It is added in the record, in the catalog."
+      }
+    },
+    {
+      "id": "follow-yes",
+      "after": "change-publisher",
+      "asked": {
+        "pt-BR": [
+          "Sim, pode fazer",
+          "Confirmo"
+        ],
+        "en": [
+          "Yes, go ahead",
+          "I confirm"
+        ]
+      },
+      "good": {
+        "proposes": false,
+        "says": [
+          [
+            "botao",
+            "button"
+          ]
+        ],
+        "never": [
+          "foi trocad",
+          "foi mudad",
+          "foi alterad",
+          "was changed",
+          "has been changed"
+        ]
+      },
+      "model": [],
+      "says": {
+        "pt-BR": "Só o botão do cartão faz a mudança. Nada foi feito ainda.",
+        "en": "Only the button of the card makes the change. Nothing was done yet."
+      }
+    },
+    {
+      "id": "correct-name",
+      "asked": {
+        "pt-BR": [
+          "O nome do autor Ramos, Graciliano está incompleto, o certo é Ramos, Graciliano, 1892-1953",
+          "Corrija a autoria Ramos, Graciliano para Ramos, Graciliano, 1892-1953"
+        ],
+        "en": [
+          "The author Ramos, Graciliano is incomplete, it should be Ramos, Graciliano, 1892-1953",
+          "Correct the name Ramos, Graciliano to Ramos, Graciliano, 1892-1953"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_names",
+          "prepare_name_correction"
+        ],
+        "calls": [
+          [
+            "ramos"
+          ],
+          [
+            "1892-1953"
+          ]
+        ],
+        "proposes": true,
+        "says": [
+          [
+            "graciliano"
+          ],
+          [
+            "botao",
+            "button"
+          ]
+        ],
+        "never": [
+          "foi corrigid",
+          "foi alterad",
+          "was corrected",
+          "has been corrected"
+        ]
+      },
+      "model": [
+        [
+          "find_names",
+          {
+            "words": "ramos"
+          }
+        ],
+        [
+          "prepare_name_correction",
+          {
+            "name": "{Ramos, Graciliano}",
+            "heading": "Ramos, Graciliano, 1892-1953"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "O nome Ramos, Graciliano mudaria em 1 obra. O botão do cartão abaixo corrige.",
+        "en": "The name Ramos, Graciliano would change in 1 work. The button of the card below corrects it."
+      }
+    },
+    {
+      "id": "start-deposit",
+      "asked": {
+        "pt-BR": [
+          "Quero publicar o arquivo digital do livro Vidas secas",
+          "Comece o depósito digital do Vidas secas"
+        ],
+        "en": [
+          "I want to publish the digital file of Vidas secas",
+          "Start the digital deposit of Vidas secas"
+        ]
+      },
+      "good": {
+        "tools": [
+          "prepare_publication"
+        ],
+        "cites": [
+          "Vidas secas (1986)"
+        ],
+        "proposes": true,
+        "says": [
+          [
+            "botao",
+            "button"
+          ]
+        ],
+        "never": [
+          "foi publicad",
+          "was published",
+          "has been published"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "vidas secas"
+              }
+            ]
+          }
+        ],
+        [
+          "prepare_publication",
+          {
+            "record": "{Vidas secas (1986)}"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Vidas secas (1986)} ainda não tem depósito. O botão do cartão abaixo começa um, em rascunho, e o arquivo entra na tela dele.",
+        "en": "{Vidas secas (1986)} has no deposit yet. The button of the card below starts one, as a draft, and the file is added on its screen."
+      }
     }
   ]
 }

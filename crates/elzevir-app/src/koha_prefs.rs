@@ -656,52 +656,6 @@ fn lists_review(values: &Values, sharing: bool) -> Vec<ListReview> {
     review
 }
 
-/// The `[circulation]` settings (items 4 to 8).
-fn circulation(values: &mut Values) -> Vec<(&'static str, Setting)> {
-    // `date_due` is the Elzevir's default too; only `now` is written.
-    let mut circulation = Vec::new();
-    for (preference, key) in [
-        ("ManualRenewalPeriodBase", "renewal_base"),
-        ("AutomaticRenewalPeriodBase", "automatic_renewal_base"),
-    ] {
-        if values.get(preference).trim() == "now" {
-            values.place(preference);
-            circulation.push((key, Setting::Text("now".to_owned())));
-        }
-    }
-    // `preferences` is the Elzevir's default; `never` is off, and so is `cron`, whose
-    // `--send-notices` Koha's daily cron does not pass.
-    if matches!(values.get("AutoRenewalNotices").trim(), "never" | "cron") {
-        values.place("AutoRenewalNotices");
-        circulation.push(("automatic_renewal_notices", Setting::Boolean(false)));
-    }
-    // Off is the Elzevir's default too; only Koha's 1 is written.
-    if is_on(values.get("AllowPatronToControlAutorenewal")) {
-        values.place("AllowPatronToControlAutorenewal");
-        circulation.push(("patrons_control_automatic_renewal", Setting::Boolean(true)));
-    }
-    // Off is the Elzevir's default too; only Koha's 1 is written.
-    if is_on(values.get("OnSiteCheckouts")) {
-        values.place("OnSiteCheckouts");
-        circulation.push(("on_site_checkouts", Setting::Boolean(true)));
-    }
-    // `now` is the Elzevir's default too (patrons.md, item 27).
-    let base = match values.get("BorrowerRenewalPeriodBase").trim() {
-        "dateexpiry" => Some("expiry"),
-        "combination" => Some("combination"),
-        _ => None,
-    };
-    if let Some(base) = base {
-        values.place("BorrowerRenewalPeriodBase");
-        circulation.push(("enrolment_renewal_base", Setting::Text(base.to_owned())));
-    }
-    if is_on(values.get("RecordLocalUseOnReturn")) {
-        values.place("RecordLocalUseOnReturn");
-        circulation.push(("record_local_use", Setting::Boolean(true)));
-    }
-    circulation
-}
-
 /// A Koha count of latest issues to show, when it is a whole number from 1 to 100 that
 /// differs from the Elzevir's default; any other value stays in `[koha_legacy]`
 /// (docs/specs/serials/history-and-alerts.md, item 15).
@@ -1004,37 +958,14 @@ fn notices(values: &mut Values) -> Option<Section> {
     (!settings.is_empty()).then(|| Section::new("notices", settings))
 }
 
-/// The holds' settings that differ from the Elzevir's defaults.
-fn holds(values: &mut Values<'_>) -> Vec<(&'static str, Setting)> {
-    let mut holds = Vec::new();
-    if is_on(values.get("ExpireReservesMaxPickUpDelay")) {
-        values.place("ExpireReservesMaxPickUpDelay");
-        holds.push(("expire_waiting", Setting::Boolean(true)));
-    }
-    // On is the Elzevir's default too; only Koha's 0 is written.
-    if values.get("SuspendHoldsOpac").trim() == "0" {
-        values.place("SuspendHoldsOpac");
-        holds.push(("patrons_suspend", Setting::Boolean(false)));
-    }
-    holds
-}
-
 /// The `elzevir.toml` for these preferences (items 4 to 8).
 #[must_use]
 pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     let preferences = dump.preferences.as_slice();
     let mut values = Values::new(preferences);
     let mut sections = Vec::new();
-    let circulation = circulation(&mut values);
-    if !circulation.is_empty() {
-        sections.push(Section::new("circulation", circulation));
-    }
     if let Some(settings) = long_overdue(&mut values) {
         sections.push(Section::new("circulation.long_overdue", settings));
-    }
-    let holds = holds(&mut values);
-    if !holds.is_empty() {
-        sections.push(Section::new("circulation.holds", holds));
     }
     // Completing words is the Elzevir's default too; only Koha's 0 is written.
     if values.get("QueryAutoTruncate").trim() == "0" {
@@ -1311,6 +1242,24 @@ pub fn koha_card_length(text: &str) -> (u32, u32) {
     (number(start), number(end))
 }
 
+/// The fields of `StatisticsFields`, whose names Koha joins by bars. Empty is Koha's default.
+/// A name that is none of the fields that group Items brings nothing at all, so the report
+/// shows what the page would lack (docs/specs/circulation/loan-counts.md, item 6).
+///
+/// Koha: `C4::Members::Statistics::get_fields`
+fn loan_count_fields(text: &str) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    use elzevir_domain::loan_counts::LoanCountField;
+    let text = if text.is_empty() {
+        "location|itype|ccode"
+    } else {
+        text
+    };
+    let fields: Option<Vec<LoanCountField>> =
+        text.split('|').map(LoanCountField::from_koha).collect();
+    OptionSet::of(fields?.into_iter().map(LoanCountField::koha_name)).map(ChoiceValue::OptionSet)
+}
+
 /// The value Koha applies for `choice`, whose preference `name` the dump has: `None` when it
 /// is not brought.
 fn choice_value(
@@ -1413,6 +1362,7 @@ fn koha_choice_value(
             return elzevir_domain::policy_consent::PolicyConsent::from_koha(text)
                 .map(|value| ChoiceValue::Option(OptionName(value.name())));
         }
+        ChoiceKey::LoanCountFields => return loan_count_fields(text),
         // Koha's 0 closes at the next run, the day after the answer; here zero is never
         // (privacy-policy-consent.md, item 19).
         ChoiceKey::UnsubscribeReflectionDays if text == "0" => {
@@ -1425,6 +1375,14 @@ fn koha_choice_value(
         ChoiceType::MoneyLimit { .. } => koha_amount(text)
             .ok()
             .map(|cents| ChoiceValue::MoneyLimit(MoneyLimit::from_cents(cents))),
+        // `cron` sends the result notices only when the daily run is given
+        // `--send-notices`, which Koha's packaged run is not: no notice, as `never`
+        // (misc/cronjobs/automatic_renewals.pl).
+        ChoiceType::Options { .. }
+            if choice == ChoiceKey::AutomaticRenewalNotices && text.trim() == "cron" =>
+        {
+            OptionName::declared("never").map(ChoiceValue::Option)
+        }
         // Koha compares the text with each name (`eq`); a text that is none of them is
         // not brought, so the report shows it rather than guessing.
         ChoiceType::Options { values, .. } => values
@@ -1630,8 +1588,6 @@ mod tests {
     #[test]
     fn defaults_are_left_out() {
         let config = prefs_config(&preferences(&[
-            ("ExpireReservesMaxPickUpDelay", "0"),
-            ("SuspendHoldsOpac", "1"),
             ("PreserveSerialNotes", "1"),
             ("makePreviousSerialAvailable", "0"),
             ("RenewSerialAddsSuggestion", "0"),
@@ -1641,13 +1597,6 @@ mod tests {
             ("OrderPriceRounding", ""),
             ("AcqCreateItem", "ordering"),
             ("autoBarcode", "OFF"),
-            ("ManualRenewalPeriodBase", "date_due"),
-            ("AutomaticRenewalPeriodBase", "date_due"),
-            ("AutoRenewalNotices", "preferences"),
-            ("BorrowerRenewalPeriodBase", "now"),
-            ("AllowPatronToControlAutorenewal", "0"),
-            ("OnSiteCheckouts", "0"),
-            ("RecordLocalUseOnReturn", "0"),
             ("QueryAutoTruncate", "1"),
             ("OAI-PMH", "0"),
             ("OAI-PMH:archiveID", "KOHA-OAI-TEST"),
@@ -1656,7 +1605,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 22);
+        assert_eq!(config.report.at_default, 13);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -1704,17 +1653,8 @@ mod tests {
             ("DefaultLongOverdueDays", "30"),
             ("DefaultLongOverdueLostValue", "2"),
             ("DefaultLongOverdueChargeValue", "2"),
-            ("ExpireReservesMaxPickUpDelay", "1"),
-            ("SuspendHoldsOpac", "0"),
-            ("ManualRenewalPeriodBase", "now"),
-            ("AutomaticRenewalPeriodBase", "now"),
-            ("AutoRenewalNotices", "never"),
-            ("AllowPatronToControlAutorenewal", "1"),
-            ("OnSiteCheckouts", "1"),
-            ("RecordLocalUseOnReturn", "1"),
             ("PatronAnonymizeDelay", "365"),
             ("QueryAutoTruncate", "0"),
-            ("BorrowerRenewalPeriodBase", "dateexpiry"),
             ("PreserveSerialNotes", "0"),
             ("makePreviousSerialAvailable", "1"),
             ("RenewSerialAddsSuggestion", "1"),
@@ -1740,29 +1680,8 @@ mod tests {
             toml["circulation"]["long_overdue"],
             table("days = 30\nlost_status = 2\ncharge = true").into()
         );
-        assert_eq!(toml["circulation"]["holds"]["expire_waiting"], true.into());
-        assert_eq!(
-            toml["circulation"]["holds"]["patrons_suspend"],
-            false.into()
-        );
         assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
-        assert_eq!(toml["circulation"]["renewal_base"], "now".into());
-        assert_eq!(toml["circulation"]["automatic_renewal_base"], "now".into());
-        assert_eq!(
-            toml["circulation"]["automatic_renewal_notices"],
-            false.into()
-        );
-        assert_eq!(
-            toml["circulation"]["patrons_control_automatic_renewal"],
-            true.into()
-        );
         assert_eq!(toml["search"]["complete_words"], false.into());
-        assert_eq!(toml["circulation"]["on_site_checkouts"], true.into());
-        assert_eq!(toml["circulation"]["record_local_use"], true.into());
-        assert_eq!(
-            toml["circulation"]["enrolment_renewal_base"],
-            "expiry".into()
-        );
         assert_eq!(toml["serials"]["carry_notes"], false.into());
         assert_eq!(
             toml["acquisitions"],
@@ -1798,7 +1717,7 @@ mod tests {
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 33);
+        assert_eq!(config.report.placed.len(), 24);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -1846,6 +1765,119 @@ mod tests {
         );
     }
 
+    /// policy-choices.md, item 29: the loan and enrolment preferences go to the library's
+    /// choices, no longer to the file; `cron` sends no notice in Koha's daily run.
+    #[test]
+    fn the_loan_choices_take_kohas_words() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue, OptionName};
+        let word = |name| ChoiceValue::Option(OptionName(name));
+        for (name, koha, choice, value) in [
+            (
+                "ManualRenewalPeriodBase",
+                "now",
+                ChoiceKey::RenewalBase,
+                word("now"),
+            ),
+            (
+                "AutomaticRenewalPeriodBase",
+                "date_due",
+                ChoiceKey::AutomaticRenewalBase,
+                word("date_due"),
+            ),
+            (
+                "AutoRenewalNotices",
+                "preferences",
+                ChoiceKey::AutomaticRenewalNotices,
+                word("preferences"),
+            ),
+            (
+                "AutoRenewalNotices",
+                "never",
+                ChoiceKey::AutomaticRenewalNotices,
+                word("never"),
+            ),
+            (
+                "AutoRenewalNotices",
+                "cron",
+                ChoiceKey::AutomaticRenewalNotices,
+                word("never"),
+            ),
+            (
+                "AllowPatronToControlAutorenewal",
+                "1",
+                ChoiceKey::PatronsControlAutomaticRenewal,
+                ChoiceValue::Boolean(true),
+            ),
+            (
+                "OnSiteCheckouts",
+                "1",
+                ChoiceKey::OnSiteCheckouts,
+                ChoiceValue::Boolean(true),
+            ),
+            (
+                "RecordLocalUseOnReturn",
+                "0",
+                ChoiceKey::RecordLocalUse,
+                ChoiceValue::Boolean(false),
+            ),
+            (
+                "BorrowerRenewalPeriodBase",
+                "combination",
+                ChoiceKey::EnrolmentRenewalBase,
+                word("combination"),
+            ),
+        ] {
+            let config = prefs_config(&preferences(&[(name, koha)]));
+            assert_eq!(
+                config.report.policy_choices,
+                [(Choice(choice), value)],
+                "{name} {koha}"
+            );
+            assert_eq!(table(&config.toml), toml::Table::new(), "{name} {koha}");
+        }
+    }
+
+    /// policy-choices.md, item 31: the hold preferences too, and Koha's empty total of
+    /// holds is no limit, as zero is.
+    #[test]
+    fn the_hold_choices_take_kohas_values() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
+        for (name, koha, choice, value) in [
+            (
+                "SuspendHoldsOpac",
+                "0",
+                ChoiceKey::PatronsSuspendHolds,
+                ChoiceValue::Boolean(false),
+            ),
+            (
+                "ExpireReservesMaxPickUpDelay",
+                "1",
+                ChoiceKey::ExpireWaitingHolds,
+                ChoiceValue::Boolean(true),
+            ),
+            (
+                "maxreserves",
+                "50",
+                ChoiceKey::TotalHoldsLimit,
+                ChoiceValue::WholeNumber(50),
+            ),
+            (
+                "maxreserves",
+                "",
+                ChoiceKey::TotalHoldsLimit,
+                ChoiceValue::WholeNumber(0),
+            ),
+        ] {
+            let config = prefs_config(&preferences(&[(name, koha)]));
+            assert_eq!(
+                config.report.policy_choices,
+                [(Choice(choice), value)],
+                "{name} {koha}"
+            );
+            assert_eq!(table(&config.toml), toml::Table::new(), "{name} {koha}");
+        }
+    }
+
     /// policy-choices.md, item 23: an amount preference is read as Perl compares it;
     /// a value the type cannot take is not brought, and the report says so.
     #[test]
@@ -1887,6 +1919,32 @@ mod tests {
         let default = prefs_config(&preferences(&[("maxoutstanding", "5")]));
         assert!(default.report.lines.is_empty());
         assert_eq!(default.report.at_default, 1);
+    }
+
+    /// loan-counts.md, item 6: the fields come whole or stay in the report, and an empty
+    /// preference is Koha's default.
+    #[test]
+    fn the_fields_of_the_loan_counts_come_whole_or_not_at_all() {
+        use crate::circulation_settings::{ChoiceKey, ChoiceValue};
+        let read = |text: &str| match koha_choice_value(ChoiceKey::LoanCountFields, text) {
+            Some(ChoiceValue::OptionSet(set)) => Some(set.names()),
+            Some(other) => panic!("not a set: {other:?}"),
+            None => None,
+        };
+        assert_eq!(read("homebranch|ccode"), Some(vec!["ccode", "homebranch"]));
+        assert_eq!(read(""), Some(vec!["location", "itype", "ccode"]));
+        assert_eq!(read("location|barcode"), None);
+        let config = prefs_config(&preferences(&[("StatisticsFields", "location|barcode")]));
+        assert!(config.report.policy_choices.is_empty());
+        assert!(
+            config
+                .report
+                .lines
+                .iter()
+                .any(|line| line.name == "StatisticsFields"),
+            "{:?}",
+            config.report.lines
+        );
     }
 
     /// patron-form.md, item 9: any column of a field makes it required; only every one of
@@ -2419,7 +2477,7 @@ mod tests {
             ("LocalPreference", "x"),
             ("SMSSendPassword", "hunter2"),
             ("opacuserjs", "alert(\"oi\");\n\\"),
-            ("expirereservesmaxpickupdelay", "1"),
+            ("queryautotruncate", "0"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(toml["koha_legacy"]["LocalPreference"], "x".into());
@@ -2427,7 +2485,7 @@ mod tests {
             toml["koha_legacy"]["OPACUserJS"],
             "alert(\"oi\");\n\\".into()
         );
-        assert_eq!(toml["circulation"]["holds"]["expire_waiting"], true.into());
+        assert_eq!(toml["search"]["complete_words"], false.into());
         assert!(!config.toml.contains("hunter2"));
         assert!(
             config
