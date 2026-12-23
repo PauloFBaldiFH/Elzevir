@@ -1502,7 +1502,7 @@ A search with no matches produces only a header in those formats.
 
 ## Block editor
 
-> Status: `RS3-01` and the first part of `RS3-02` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions", item 1, and the [block editor proof](../../evidence/reports-studio/r0-block-editor-proof.md). No page loads the editor yet: the Studio keeps its form editor until `RS3-05`.
+> Status: `RS3-01`, the first part of `RS3-02`, and `RS3-03` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions", item 1, and the [block editor proof](../../evidence/reports-studio/r0-block-editor-proof.md). No page loads the editor yet: the Studio keeps its form editor until `RS3-05`.
 
 1. **Library.** The editor is Blockly 13.5.1, served by Elzevir itself from `/static/blockly/`, with no outside address. The file is the one the project publishes, unchanged, with its license (Apache-2.0) beside it. It is about 650 KB, so only the page of the editor asks for it.
 2. **Security policy.** The editor works under the policy every staff page has. It needs no exception for inline style, no hash, and no `data:` image. If a new version of the library breaks this, the set-up of the editor changes, never the policy. The set-up is one script, `elzevir-report-blocks.js`, and every editor starts through it.
@@ -1524,5 +1524,14 @@ A search with no matches produces only a header in those formats.
 7. **A field with no value.** The menu of a block that names a field that can be missing adds another to read in its place, up to four in all. Only fields of the same type are offered.
 8. **Questions.** A question is a block with its title. A comparison takes "the answer to" it. The name that joins the two in the definition is made by the editor and is not shown; two questions never share one.
 9. **What is not finished.** Reading the blocks says each place where something is missing (a field not chosen, an empty group, a block left outside the report) with the block it is in, and gives no definition until there is none. `RS3-04` shows it on the block.
-10. **Out of scope.** The messages of the library itself in both languages (`RS3-03`); running, warnings, and undoing across saves (`RS3-04`); the entities of loans and patrons (`RS4`), which come with the model.
+10. **Out of scope.** Running, warnings, and undoing across saves (`RS3-04`); the entities of loans and patrons (`RS4`), which come with the model.
 11. **Proof.** A browser test, in Chromium and Firefox, opens and reads back every report of the acceptance corpus that phase R1 delivers, every template of version 1 that converts, and reports drawn at random from the model among those that have a block for every part. It also proves that what has no block is refused, with the report that was there kept. It chooses a field by typing and builds a condition with keys alone, under the policy of the staff pages.
+
+### Texts of the library
+
+> `RS3-03`. The texts of the blocks are in "Blocks of a report", item 2.
+
+1. **Written here.** The library has its own texts: menus, keys, and what a screen reader says. Its Portuguese file has 262 of 705 in English, most of them those of the keyboard and the screen reader. The editor uses none of that file: each text it can show or say comes from Fluent, in both languages, with the other data of the editor, so `check-terms` reads it.
+2. **What they say.** A part of the editor has one name: board, group of blocks, block, stack, place. The names of keys stay as they are written on a keyboard.
+3. **What is left out.** Texts of what the editor does not have: variables, procedures, comments, a trash can (undo brings a deleted block back), and blocks that change shape in a window of their own.
+4. **Proof.** The browser test of the blocks fails when the library asks for a text that is not given, and reads every text and label of the editor in Portuguese, open menus included, looking for one that is written the same in English and is not in a short list of words both languages share.

@@ -15,6 +15,7 @@ use elzevir_app::staff::Permission;
 use elzevir_web_templates::I18n;
 use serde_json::{Map, Value, json};
 
+use super::library_words::LIBRARY;
 use super::{choices, lines};
 use crate::AppState;
 
@@ -159,6 +160,7 @@ fn write(
         "language": t.lang(),
         "decimal": t.get("money-decimal-separator"),
         "words": words(t),
+        "library": library(t),
         "kinds": kinds,
         "order": order,
         "entities": entities,
@@ -166,19 +168,35 @@ fn write(
     }))
 }
 
-/// Each text of the blocks, with a number where a field goes, as Blockly reads it.
+/// Each text of the blocks.
 fn words(t: &I18n) -> Map<String, Value> {
-    WORDS
-        .iter()
+    (WORDS.iter())
         .map(|(word, places)| {
-            let numbers: Vec<_> = (1..=places.len()).map(|at| format!("%{at}")).collect();
-            let places: Vec<_> = (places.iter().copied())
-                .zip(numbers.iter().map(String::as_str))
-                .collect();
-            let text = t.get_texts(&format!("studio-block-{word}"), &places);
+            let text = numbered(t, &format!("studio-block-{word}"), places);
             ((*word).to_owned(), text.into())
         })
         .collect()
+}
+
+/// Each text of the library.
+fn library(t: &I18n) -> Map<String, Value> {
+    (LIBRARY.iter())
+        .map(|(name, places)| ((*name).to_owned(), numbered(t, &key(name), places).into()))
+        .collect()
+}
+
+/// The message with a text of the library.
+fn key(name: &str) -> String {
+    format!("studio-blockly-{}", name.to_lowercase().replace('_', "-"))
+}
+
+/// A message with a number where something goes, as Blockly reads it.
+fn numbered(t: &I18n, key: &str, places: &[&str]) -> String {
+    let numbers: Vec<_> = (1..=places.len()).map(|at| format!("%{at}")).collect();
+    let places: Vec<_> = (places.iter().copied())
+        .zip(numbers.iter().map(String::as_str))
+        .collect();
+    t.get_texts(key, &places)
 }
 
 /// `offered` gathers the lists the fields pick their values from.
@@ -260,13 +278,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_text_of_the_blocks_is_written_in_both_languages() {
+    fn every_text_is_written_in_both_languages_with_all_its_places() {
+        let blocks = |word: &str| format!("studio-block-{word}");
         for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
-            for (word, places) in WORDS {
-                assert!(t.has(&format!("studio-block-{word}")), "{word}");
-                let text = words(&t)[*word].as_str().unwrap().to_owned();
+            let texts = (WORDS.iter().map(|(word, places)| (blocks(word), places)))
+                .chain(LIBRARY.iter().map(|(name, places)| (key(name), places)));
+            for (key, places) in texts {
+                assert!(t.has(&key), "{key}");
+                let text = numbered(&t, &key, places);
                 for at in 1..=places.len() {
-                    assert!(text.contains(&format!("%{at}")), "{word}: {text}");
+                    assert!(text.contains(&format!("%{at}")), "{key}: {text}");
                 }
             }
         }
