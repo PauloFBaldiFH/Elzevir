@@ -4,7 +4,9 @@
 
 use super::{Part, PartChange, TrailEntry, What};
 use crate::commands::WriteCommand;
-use crate::source_servers::{ServerAccess, ServerCommand, ServerEntry, ServerState, Step};
+use crate::source_servers::{
+    QuerySettings, ServerAccess, ServerCommand, ServerEntry, ServerState, Step,
+};
 
 /// The kinds of command that hold everything written about one server.
 pub const SERVER_RECORD_KINDS: [&str; 2] = ["sources.add_server", "sources.edit_server"];
@@ -29,15 +31,21 @@ pub enum ServerPart {
     Charset,
     /// The search indexes, named without values: a list is not one value.
     Indexes,
+    /// The attributes of a Z39.50 search, without values for the same reason.
+    Attributes,
     /// The time limit, in seconds.
     TimeLimit,
     /// The country.
     Country,
+    /// The group and the login.
+    Login,
+    /// The password, never with a value.
+    Password,
 }
 
 /// The parts of `entry` in the order of the form, each with its text.
 #[must_use]
-pub fn server_parts(entry: &ServerEntry) -> [(ServerPart, String); 9] {
+pub fn server_parts(entry: &ServerEntry) -> [(ServerPart, String); 10] {
     let (protocol, address, databases, format, charset) = match &entry.access {
         ServerAccess::Sru(sru) => (
             "SRU",
@@ -54,6 +62,12 @@ pub fn server_parts(entry: &ServerEntry) -> [(ServerPart, String); 9] {
             z3950.charset.as_str().to_owned(),
         ),
     };
+    let login = [&entry.login.group, &entry.login.name]
+        .into_iter()
+        .filter(|text| !text.is_empty())
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(" / ");
     [
         (ServerPart::Name, entry.name.clone()),
         (ServerPart::Protocol, protocol.to_owned()),
@@ -67,6 +81,7 @@ pub fn server_parts(entry: &ServerEntry) -> [(ServerPart, String); 9] {
             ServerPart::Country,
             entry.country.clone().unwrap_or_default(),
         ),
+        (ServerPart::Login, login),
     ]
 }
 
@@ -90,6 +105,22 @@ pub fn server_changes(before: &ServerEntry, after: &ServerEntry) -> Vec<PartChan
     if indexes(before) != indexes(after) {
         changes.push(PartChange {
             part: Part::Server(ServerPart::Indexes),
+            values: None,
+        });
+    }
+    let query = |entry: &ServerEntry| match &entry.access {
+        ServerAccess::Sru(_) => QuerySettings::default(),
+        ServerAccess::Z3950(z3950) => z3950.query.clone(),
+    };
+    if query(before) != query(after) {
+        changes.push(PartChange {
+            part: Part::Server(ServerPart::Attributes),
+            values: None,
+        });
+    }
+    if before.login.password != after.login.password {
+        changes.push(PartChange {
+            part: Part::Server(ServerPart::Password),
             values: None,
         });
     }

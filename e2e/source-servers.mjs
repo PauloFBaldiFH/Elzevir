@@ -84,9 +84,16 @@ async function walk(browser, base) {
   await press(page, page.locator("a.vendors-add"));
   const shown = (name) => page.locator(`[name="${name}"]`).isVisible();
   assert.deepEqual([await shown("host"), await shown("url")], [true, false]);
+  // The attributes are folded, open by keyboard, and show the usual ones of each field.
+  assert.equal(await shown("atributos"), false);
+  await page.locator(".server-attributes summary").focus();
+  await page.keyboard.press("Enter");
+  assert.deepEqual([await shown("atributos"), await shown("atributos_isbn"), await shown("atributos_name")], [true, true, false]);
+  assert.equal(await page.locator('[name="atributos_isbn"]').getAttribute("placeholder"), "1=7 5=1");
   await page.locator('[name="protocolo"]:checked').focus();
   await page.keyboard.press("ArrowDown");
   assert.deepEqual([await shown("host"), await shown("url")], [false, true]);
+  assert.deepEqual([await shown("grupo"), await shown("login"), await shown("senha")], [false, true, true]);
   assert.deepEqual([await shown("indice_isbn"), await shown("indice_name")], [true, false]);
   await page.locator('[name="tipo"]:checked').focus();
   await page.keyboard.press("ArrowDown");
@@ -179,7 +186,7 @@ async function walk(browser, base) {
   // Enter in the word of the test runs the test and saves nothing; the focus goes to what
   // it found, and what was typed stays. Nothing listens on port 1 of this computer.
   await press(page, page.getByRole("link", { name: "Alfa" }));
-  for (const [field, text] of [["host", "127.0.0.1"], ["porta", "1"], ["palavra", "river"]]) {
+  for (const [field, text] of [["host", "127.0.0.1"], ["porta", "1"], ["senha", "not a real one"], ["palavra", "river"]]) {
     await page.locator(`[name="${field}"]`).focus();
     await page.keyboard.press("ControlOrMeta+A");
     await page.keyboard.type(text);
@@ -190,6 +197,9 @@ async function walk(browser, base) {
   assert.ok(at.seen, "no header over the result of the test");
   assert.equal(await page.inputValue('[name="host"]'), "127.0.0.1");
   assert.equal(await page.inputValue('[name="palavra"]'), "river");
+  // The password never comes back, and the page asks to type it again.
+  assert.equal(await page.inputValue('[name="senha"]'), "");
+  assert.ok(await page.getByText("Type it once more before saving.").isVisible());
   await page.goto(base + PAGE);
   assert.equal(asked.length, 2, "what was tested and not saved is asked about");
   assert.equal(await page.getByRole("button", { name: "Test: Alfa" }).count(), 1);

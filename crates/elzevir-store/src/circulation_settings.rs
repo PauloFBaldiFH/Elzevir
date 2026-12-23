@@ -169,6 +169,27 @@ const DESK_SEARCH_COLUMNS: [(&str, &str); 1] = [(
          CHECK (item_barcode_fallback_search IN (0, 1))",
 )];
 
+/// The group "Returns the patron claims" (migration 298; return-claims.md): whether a claim
+/// charges the patron, and the lost status of the Item; empty means Koha's value.
+const RETURN_CLAIM_COLUMNS: [(&str, &str); 2] = [
+    (
+        "claim_returned_charge_fee",
+        "ALTER TABLE circulation_settings ADD COLUMN claim_returned_charge_fee TEXT
+             CHECK (claim_returned_charge_fee IN ('ask', 'charge', 'no_charge'))",
+    ),
+    (
+        "claim_returned_lost_value",
+        "ALTER TABLE circulation_settings ADD COLUMN claim_returned_lost_value INTEGER
+             CHECK (claim_returned_lost_value BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 298: adds the columns of the group "Returns the patron claims" that the row
+/// lacks.
+pub(crate) fn add_return_claim_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RETURN_CLAIM_COLUMNS)
+}
+
 /// Migration 262: adds the column of the group "Search at the desk" when the row lacks it.
 pub(crate) fn add_desk_search_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DESK_SEARCH_COLUMNS)
@@ -691,7 +712,7 @@ const AGE_MOVE_COLUMN: [(&str, &str); 1] = [(
          CHECK (category_change_by_age IN (0, 1))",
 )];
 
-/// Migration 297: adds that column when the row lacks it.
+/// Migration 303: adds that column when the row lacks it.
 pub(crate) fn add_age_move_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AGE_MOVE_COLUMN)
 }
@@ -805,6 +826,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RestrictFailedNotices => "restrict_failed_notices",
         ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
+        ChoiceKey::ClaimReturnedChargeFee => "claim_returned_charge_fee",
+        ChoiceKey::ClaimReturnedLostValue => "claim_returned_lost_value",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",

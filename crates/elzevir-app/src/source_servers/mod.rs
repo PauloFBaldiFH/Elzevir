@@ -12,11 +12,15 @@ use crate::drafts::DraftField;
 use crate::staff::StaffId;
 
 mod list_file;
+mod login;
+mod query;
 
 pub use list_file::{
     Cells, LineProblem, ListFormat, ListLine, ListRead, ListUnreadable, MAX_LIST_BYTES,
     MAX_LIST_SERVERS, Standing, compact, read_compact, read_list, standings, write_list,
 };
+pub use login::{MAX_LOGIN_CHARS, PasswordState, ServerLogin, ServerPassword};
+pub use query::{MAX_ATTRIBUTES, QueryAttributes, QuerySettings, usual_attributes};
 
 /// Most characters of a server's name.
 pub const MAX_NAME_CHARS: usize = 80;
@@ -67,6 +71,21 @@ pub enum ServerRecords {
 }
 
 named!(ServerRecords { Bibliographic => "bibliographic", Authority => "authority" });
+
+impl ServerRecords {
+    /// Refuses a search field that a server of these records is never asked. `any` serves
+    /// both kinds of server; every other field belongs to one.
+    fn searched_by(self, field: DraftField) -> Result<(), ServerProblem> {
+        if field == DraftField::Any || field.is_authority() == (self == Self::Authority) {
+            Ok(())
+        } else {
+            Err(ServerProblem::Field {
+                field,
+                records: self,
+            })
+        }
+    }
+}
 
 /// Whether a server is asked and shown (item 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -151,6 +170,9 @@ pub struct Z3950Access {
     pub syntax: RecordSyntax,
     /// How the records' characters are read.
     pub charset: RecordCharset,
+    /// The attributes it is asked with. Absent in a History written before they existed.
+    #[serde(default)]
+    pub query: QuerySettings,
 }
 
 /// The protocol of a server, with what each one needs.
@@ -189,6 +211,9 @@ pub struct ServerEntry {
     pub country: Option<String>,
     /// Whether it is asked and shown.
     pub state: ServerState,
+    /// How it knows who asks. Absent in a History written before it existed.
+    #[serde(default)]
+    pub login: ServerLogin,
 }
 
 /// Why a server cannot be written as it is.
@@ -220,6 +245,27 @@ pub enum ServerProblem {
     /// The index of a search field is too long.
     #[error("fields.{} is longer than {MAX_ADDRESS_CHARS} characters", .0.name())]
     LongIndex(DraftField),
+    /// Attributes that are not a list of them.
+    #[error("{} must be up to {MAX_ATTRIBUTES} attributes such as 4=1, not {written}", attributes_key(*.field))]
+    Attributes {
+        /// The field they are of; `None` for those of every term.
+        field: Option<DraftField>,
+        /// What was written.
+        written: String,
+    },
+    /// A field with attributes of its own, none of them of type 1.
+    #[error("fields.{} must have an attribute of type 1, the index searched", .0.name())]
+    NoUse(DraftField),
+    /// A group that is too long, or on a server whose protocol has none.
+    #[error("group must have up to {MAX_LOGIN_CHARS} characters, and only a z3950 server has one")]
+    Group,
+    /// A login that is too long, or that the protocol cannot send.
+    #[error("login must have up to {MAX_LOGIN_CHARS} characters, without a colon in an sru server")]
+    Login,
+    /// The SRU address has a login, which has a place of its own; the address goes to pages,
+    /// exports and the History.
+    #[error("url must not have a login or a password: the key for the login is login")]
+    LoginInUrl,
     /// The Z39.50 host is not a name or address.
     #[error("host must be a name or address, without scheme or port: {0}")]
     Host(String),
@@ -240,6 +286,13 @@ pub enum ServerProblem {
         /// The character set that does not go with it.
         charset: RecordCharset,
     },
+}
+
+fn attributes_key(field: Option<DraftField>) -> String {
+    field.map_or_else(
+        || "attributes".to_owned(),
+        |field| format!("fields.{}", field.name()),
+    )
 }
 
 const fn article(records: ServerRecords) -> &'static str {
@@ -286,6 +339,7 @@ impl ServerEntry {
             ServerAccess::Sru(sru) => ServerAccess::Sru(sru.checked(self.records)?),
             ServerAccess::Z3950(z3950) => ServerAccess::Z3950(z3950.checked(self.records)?),
         };
+        self.login = self.login.checked(&self.access)?;
         Ok(self)
     }
 }
@@ -304,17 +358,16 @@ impl SruAccess {
         {
             return Err(ServerProblem::Url(url.to_owned()));
         }
+        if host_and_path(url).0.contains('@') {
+            return Err(ServerProblem::LoginInUrl);
+        }
         let record_schema = self.record_schema.trim();
         if !fits(record_schema, MAX_ADDRESS_CHARS) {
             return Err(ServerProblem::Schema);
         }
         let mut fields = BTreeMap::new();
         for (field, index) in self.fields {
-            // `any` serves both kinds of server; every other field belongs to one.
-            let authority = records == ServerRecords::Authority;
-            if field != DraftField::Any && field.is_authority() != authority {
-                return Err(ServerProblem::Field { field, records });
-            }
+            records.searched_by(field)?;
             let index = index.trim();
             if index.chars().count() > MAX_ADDRESS_CHARS {
                 return Err(ServerProblem::LongIndex(field));
@@ -373,6 +426,7 @@ impl Z3950Access {
         Ok(Self {
             host: host.to_owned(),
             databases,
+            query: self.query.checked(records)?,
             ..self
         })
     }
@@ -444,7 +498,8 @@ pub struct SourceServer {
 
 /// Of `servers`, those a search of `records` asks for the operator who made `marks`, in
 /// order (item 4a): the servers in use, less those unmarked, and the listed ones marked. A
-/// hidden server is never among them. A search asks the first [`MAX_ASKED`].
+/// hidden server, or one that lacks its password, is never among them. A search asks the first
+/// [`MAX_ASKED`].
 pub fn asked_by<'a>(
     servers: &'a [SourceServer],
     marks: &'a BTreeMap<ServerId, bool>,
@@ -453,7 +508,7 @@ pub fn asked_by<'a>(
     servers.iter().filter(move |server| {
         let library = server.entry.state == ServerState::InUse;
         server.entry.records == records
-            && server.entry.state != ServerState::Hidden
+            && server.entry.can_be_asked()
             && marks.get(&server.id).copied().unwrap_or(library)
     })
 }
@@ -644,6 +699,22 @@ pub trait SourceServers: Send + Sync {
         staff: Option<StaffId>,
         command: ServerCommand,
     ) -> Result<ServerOutput, ServerError>;
+
+    /// Applies `command`, which writes one server, and keeps `password` for that server
+    /// and its address alone. The command says only where the password is.
+    ///
+    /// # Errors
+    ///
+    /// As [`ServerError`]; [`ServerError::Unavailable`] where no password can be kept.
+    fn save_server(
+        &self,
+        staff: Option<StaffId>,
+        command: ServerCommand,
+        password: &ServerPassword,
+    ) -> Result<ServerOutput, ServerError> {
+        let _ = (staff, command, password);
+        Err(ServerError::Unavailable)
+    }
 }
 
 impl fmt::Display for ServerId {
@@ -672,6 +743,7 @@ mod tests {
             timeout_seconds: DEFAULT_TIMEOUT_SECONDS,
             country: Some("br".to_owned()),
             state: ServerState::InUse,
+            login: ServerLogin::default(),
         }
     }
 
@@ -682,6 +754,7 @@ mod tests {
             databases: vec![" livros ".to_owned()],
             syntax: RecordSyntax::Usmarc,
             charset: RecordCharset::Auto,
+            query: QuerySettings::default(),
         };
         change(&mut access);
         ServerEntry {
@@ -775,6 +848,11 @@ mod tests {
         for wrong in ["ftp://a", "https://", "https://a?x=1", "https://a b", ""] {
             assert_eq!(url(wrong), Err(ServerProblem::Url(wrong.to_owned())));
         }
+        assert_eq!(
+            url("https://library:hush@sru.example.org/a"),
+            Err(ServerProblem::LoginInUrl)
+        );
+        assert!(url("https://sru.example.org/~a@b").is_ok());
         assert_eq!(
             sru(Authority, &[(DraftField::Isbn, "x")]).checked(),
             Err(ServerProblem::Field {

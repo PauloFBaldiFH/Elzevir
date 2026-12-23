@@ -12,9 +12,9 @@ use std::collections::BTreeMap;
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::drafts::DraftField;
 use elzevir_app::source_servers::{
-    RecordCharset, RecordSyntax, ServerAccess, ServerCommand, ServerEntry, ServerError, ServerId,
-    ServerOutput, ServerProblem, ServerRecords, ServerRefusal, ServerState, SourceServers as _,
-    SruAccess, SruVersion, Step, Z3950Access,
+    PasswordState, QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerCommand,
+    ServerEntry, ServerError, ServerId, ServerLogin, ServerOutput, ServerProblem, ServerRecords,
+    ServerRefusal, ServerState, SourceServers as _, SruAccess, SruVersion, Step, Z3950Access,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::trail::TrailReader as _;
@@ -74,6 +74,7 @@ fn sru(name: &str) -> ServerEntry {
         timeout_seconds: 5,
         country: Some("BR".to_owned()),
         state: ServerState::InUse,
+        login: ServerLogin::default(),
     }
 }
 
@@ -85,6 +86,7 @@ fn z3950(name: &str) -> ServerEntry {
             databases: vec!["books".to_owned(), "serials".to_owned()],
             syntax: RecordSyntax::Unimarc,
             charset: RecordCharset::Iso5426,
+            query: QuerySettings::read("4=1 2=3", [(DraftField::Title, "1=4 5=100")]).unwrap(),
         }),
         country: None,
         state: ServerState::Listed,
@@ -189,6 +191,58 @@ fn a_server_comes_back_as_it_was_written_and_its_changes_show_in_its_history() {
         store.name(AuditEntity::SourceServer, library.0).unwrap(),
         Some("Renamed".to_owned())
     );
+}
+
+/// docs/specs/catalog/copy-cataloging.md, items 10 and 10a.
+#[test]
+fn a_login_comes_back_as_written_and_its_history_never_has_the_password() {
+    let (dir, store) = institution();
+    let login = |password| ServerLogin {
+        group: "group".to_owned(),
+        name: "library".to_owned(),
+        password,
+    };
+    let id = add(&store, z3950("Example"));
+    let states = [
+        login(PasswordState::Kept("0123abcd".to_owned())),
+        login(PasswordState::Needed),
+        ServerLogin {
+            password: PasswordState::Needed,
+            ..ServerLogin::default()
+        },
+        ServerLogin::default(),
+    ];
+    for (version, login) in (1..).zip(states) {
+        let entry = ServerEntry {
+            login: login.clone(),
+            ..z3950("Example")
+        };
+        let edit = ServerCommand::Edit {
+            id,
+            row_version: version,
+            entry: Box::new(entry),
+        };
+        change(&store, edit).unwrap();
+        assert_eq!(store.servers().unwrap()[0].entry.login, login);
+    }
+    let page = store.trail(AuditEntity::SourceServer, id.0, 0, 20).unwrap();
+    // The command keeps the name of the file, and nothing here ever had the password.
+    let written = page.entries.iter().find(|entry| entry.seq == 2).unwrap();
+    assert!(
+        written.command.contains("\"Kept\":\"0123abcd\""),
+        "{written:?}"
+    );
+
+    // A server deleted takes its login along.
+    let removed = ServerCommand::Remove { id, row_version: 5 };
+    change(&store, removed).unwrap();
+    let db = rusqlite::Connection::open(dir.path().join("library.db")).unwrap();
+    let left: i64 = db
+        .query_row("SELECT count(*) FROM source_server_logins", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(left, 0);
 }
 
 #[test]
@@ -310,6 +364,7 @@ fn a_server_moves_among_those_shown_with_it() {
             databases: vec!["names".to_owned()],
             syntax: RecordSyntax::Usmarc,
             charset: RecordCharset::Marc8,
+            query: QuerySettings::default(),
         }),
         ..authority
     };
@@ -420,7 +475,8 @@ fn whoever_kept_the_catalog_policy_keeps_the_list_after_the_migration() {
     let db = rusqlite::Connection::open(&path).unwrap();
     db.execute_batch(
         "DROP TABLE source_server_entry; DROP TABLE source_server_marks;
-         DROP TABLE source_server_fields; DROP TABLE source_servers;
+         DROP TABLE source_server_fields; DROP TABLE source_server_logins;
+         DROP TABLE source_servers;
          DELETE FROM staff_permissions WHERE permission = 'catalog_servers';
          INSERT INTO staff_permissions VALUES (2, 'catalog_policy');
          INSERT INTO staff_profiles (id, name) VALUES (9, 'Settings');

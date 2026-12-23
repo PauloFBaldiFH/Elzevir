@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, csrf, request, sign_in, start};
-use super::{STUDIO, by_barcodes, import, run};
+use super::{STUDIO, by_barcodes, import, run, stacks};
 
 fn shown(definition: &Value) -> String {
     let text = definition.to_string();
@@ -18,7 +18,7 @@ fn shown(definition: &Value) -> String {
 }
 
 /// The form as the page sends it.
-fn form(revision: i64, name: &str, definition: &str) -> String {
+pub(super) fn form(revision: i64, name: &str, definition: &str) -> String {
     let mut form = format!("revision={revision}");
     for (field, value) in [("name", name), ("definition", definition)] {
         write!(form, "&{field}=").unwrap();
@@ -229,4 +229,106 @@ fn only_the_owner_opens_the_blocks_and_only_of_this_format() {
     let sent = request(addr, "GET", &format!("{STUDIO}/2/montar"), &sender, "");
     assert_status(&sent, 303);
     assert!(sent.contains(&format!("location: {STUDIO}?id=2")), "{sent}");
+}
+
+#[test]
+fn blocks_run_without_being_saved_and_show_their_part_of_the_page() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    stacks(&db);
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let token = csrf(&request(addr, "GET", STUDIO, &sender, "")).to_owned();
+    let post = |fields: &str, definition: &Value| {
+        let headers = format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n");
+        let body = format!(
+            "{}&csrf={token}{fields}",
+            form(0, "", &definition.to_string())
+        );
+        request(
+            addr,
+            "POST",
+            &format!("{STUDIO}/montar/rodar"),
+            &headers,
+            &body,
+        )
+    };
+
+    // Nothing is asked, so it runs at once. The answer is a part to go beside the blocks.
+    let ran = post("", &titles());
+    assert_status(&ran, 200);
+    assert!(ran.contains("Tales &#60;of&#62; the sea"), "{ran}");
+    assert!(!ran.contains("<html") && !ran.contains("report-questions"));
+    // A file is of a report that is saved, whoever asks for it.
+    assert!(!ran.contains(r#"name="format""#));
+    let file = post("&format=csv", &titles());
+    assert!(file.contains("report-lines") && !file.contains("attachment"));
+
+    // The questions come first, without a complaint, and then the refusals of an answer.
+    let asks = post("", &by_barcodes());
+    assert_status(&asks, 200);
+    assert!(asks.contains("This report asks something") && !asks.contains("needs an answer"));
+    let empty = post("&asked=true", &by_barcodes());
+    assert_status(&empty, 422);
+    assert!(empty.contains("This question needs an answer."));
+    let answers = "&asked=true&q.codes=C0001&q.branch=71&q.since=2026-02-01&q.price=10.50";
+    let ran = post(answers, &by_barcodes());
+    assert_status(&ran, 200);
+    assert!(ran.contains("<td>C0001</td>"), "{ran}");
+    // The answers go with the lines, for another page or another order.
+    assert!(ran.contains(r#"name="q.codes" value="C0001""#));
+
+    assert_status(&post("", &json!({"version": 2})), 422);
+    let bad = format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n");
+    let body = form(0, "", &titles().to_string());
+    let path = format!("{STUDIO}/montar/rodar");
+    assert_status(&request(addr, "POST", &path, &bad, &body), 403);
+    assert_status(
+        &request(addr, "POST", &path, &bad.replace(&sender, ""), &body),
+        303,
+    );
+
+    // The runs are noted as those of a draft, and nothing is in the library.
+    let studio = request(addr, "GET", STUDIO, &sender, "");
+    assert!(studio.contains("Draft") && !studio.contains("/1/rodar"));
+}
+
+#[test]
+fn blocks_are_saved_over_a_newer_revision_only_when_it_was_seen() {
+    let data = sharing_accounts();
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let own = format!("{STUDIO}/1/montar");
+    let body = titles().to_string();
+    let blank = format!("{STUDIO}/montar");
+    for (path, revision) in [(&blank, 0), (&own, 1)] {
+        assert_status(
+            &save(addr, &sender, path, &form(revision, "Titles", &body)),
+            303,
+        );
+    }
+    let refused = save(addr, &sender, &own, &form(1, "Mine", &body));
+    assert_status(&refused, 409);
+    assert!(
+        refused.contains(r#"<button name="over" value="2""#),
+        "{refused}"
+    );
+    assert!(refused.contains(r#"data-unsaved="true""#));
+
+    // A third one came in between, so the second was seen and the third was not.
+    assert_status(&save(addr, &sender, &own, &form(2, "Titles", &body)), 303);
+    let over = |seen: i64| {
+        save(
+            addr,
+            &sender,
+            &own,
+            &format!("{}&over={seen}", form(1, "Mine", &body)),
+        )
+    };
+    let refused = over(2);
+    assert_status(&refused, 409);
+    assert!(refused.contains(r#"<button name="over" value="3""#));
+    assert_status(&over(3), 303);
+    let page = request(addr, "GET", &own, &sender, "");
+    assert!(page.contains(r#"value="Mine""#) && page.contains(r#"name="revision" value="4""#));
 }

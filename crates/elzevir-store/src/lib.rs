@@ -31,6 +31,7 @@ mod authority_merge;
 mod authority_own_identifiers;
 mod authority_search_terms;
 mod authority_unlink;
+mod authority_unmerge;
 mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
@@ -89,6 +90,7 @@ mod desk_day;
 mod desk_notices;
 mod desk_records;
 mod digest;
+mod donors;
 mod due_notices;
 mod due_preview;
 mod editing;
@@ -267,8 +269,10 @@ mod policy_answers;
 mod preview;
 mod readers;
 mod receipts;
+mod record_batches;
 mod record_bin;
 mod record_defaults;
+mod record_duplicates;
 mod record_lists;
 mod record_merge;
 mod record_use;
@@ -278,6 +282,7 @@ mod renewals;
 mod reports;
 pub mod repository;
 mod restrictions;
+mod return_claims;
 mod returns;
 mod routing_holds;
 mod routing_list_privacy;
@@ -344,6 +349,9 @@ pub struct Store<H: CommandHandler> {
     /// The groups of likely duplicates, computed once for each change outside the
     /// circulation desk.
     duplicate_groups: versioned::Versioned<Vec<elzevir_app::authority_duplicates::DuplicateGroup>>,
+    /// The groups of Instances that are possibly one, computed once for each change outside
+    /// the circulation desk.
+    duplicate_records: versioned::Versioned<Vec<elzevir_app::record_duplicates::RecordGroup>>,
     /// The file's circulation values, which every read of the policy resolves with.
     circulation: elzevir_domain::policy::CirculationFile,
 }
@@ -360,6 +368,7 @@ impl<H: CommandHandler> Store<H> {
             code_lists: _,
             shared_identifiers: _,
             duplicate_groups: _,
+            duplicate_records: _,
             circulation: _,
         } = self;
         drop(readers);
@@ -382,6 +391,7 @@ impl<H: CommandHandler> Store<H> {
             code_lists: versioned::Versioned::default(),
             shared_identifiers: versioned::Versioned::default(),
             duplicate_groups: versioned::Versioned::default(),
+            duplicate_records: versioned::Versioned::default(),
             circulation: config.circulation,
         })
     }

@@ -134,6 +134,12 @@ pub enum CatalogCommand {
     MergeHubs(crate::record_merge::HubMerge),
     /// Undoes a merge, whole (docs/specs/catalog/record-merge.md, item 15).
     UndoMerge(crate::record_merge::UndoMerge),
+    /// Opens a batch that changes one property in many records, or runs a slice of it
+    /// (docs/specs/catalog/record-batches.md, item 3).
+    Batch(Box<crate::record_batches::RecordBatchCommand>),
+    /// Says that Instances with a number in common are not one, or takes that back
+    /// (docs/specs/catalog/record-merge.md, items 46 and 47).
+    TellApart(crate::record_duplicates::TellApart),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -183,6 +189,8 @@ pub enum CatalogCommand {
     /// Merges catalog headings into the authorities that independent authority records
     /// name, all or nothing (docs/specs/catalog/authority-merge.md, items 31 and 32).
     LinkToRecords(Box<crate::authority_linking::RecordLinking>),
+    /// Undoes the merge of two authorities (docs/specs/catalog/authority-merge.md, item 57).
+    UndoAuthorityMerge(crate::authority_unmerge::UndoAuthorityMerge),
     /// Turns a Hub whose Works are volumes of a series into a `bf:Series` they relate
     /// to, deleting the Hub (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
@@ -1200,11 +1208,20 @@ pub enum CatalogOutput {
     AuthoritiesMerged {
         /// The authority kept.
         kept: crate::authority_unlink::LinkedAuthority,
+        /// The audit entry, which with the one removed says what to undo
+        /// (docs/specs/catalog/authority-merge.md, item 61).
+        entry: i64,
+        /// The authority removed.
+        removed: crate::authority_unlink::LinkedAuthority,
         /// The Works that named the one removed, by id: their links changed.
         works: Vec<WorkId>,
     },
+    /// A merged authority is two again.
+    AuthoritiesApart(crate::authority_unmerge::AuthoritiesApart),
     /// Authorities were marked as not the same; nothing else changed.
     MarkedDistinct,
+    /// The records were told apart, or the pair may be one again.
+    ToldApart,
     /// Unused authorities were deleted; no Work changed.
     AuthoritiesDeleted {
         /// How many.
@@ -1295,6 +1312,9 @@ pub enum CatalogOutput {
     Merged(crate::record_merge::Merged),
     /// A merged record is two again (docs/specs/catalog/record-merge.md, item 15).
     Unmerged(crate::record_merge::Unmerged),
+    /// A batch of records was opened, or a slice of it ran
+    /// (docs/specs/catalog/record-batches.md).
+    Batch(crate::record_batches::RecordSlice),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1429,6 +1449,14 @@ pub enum CatalogRefusal {
     /// The merge was not undone (docs/specs/catalog/record-merge.md, item 17).
     #[error("undoing the merge refused: {0}")]
     Unmerge(crate::record_merge::UnmergeRefusal),
+    /// The batch of records was not opened, or a slice of it did not run
+    /// (docs/specs/catalog/record-batches.md, items 4 and 17).
+    #[error("batch refused: {0}")]
+    Batch(crate::record_batches::RecordBatchRefusal),
+    /// The merge of two authorities was not undone (docs/specs/catalog/authority-merge.md,
+    /// item 60).
+    #[error("undoing the merge refused: {0}")]
+    AuthorityUnmerge(crate::authority_unmerge::AuthorityUnmergeRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),
@@ -1614,6 +1642,10 @@ pub struct InstanceView {
     /// The titles of the series the Work belongs to (`bf:relation` of relationship
     /// `series`), in order.
     pub series_titles: Vec<String>,
+    /// The edition statement, as written.
+    pub edition: Option<String>,
+    /// The extent, as written.
+    pub extent: Option<String>,
     /// Place of publication, as written.
     pub place: Option<String>,
     /// Publisher.

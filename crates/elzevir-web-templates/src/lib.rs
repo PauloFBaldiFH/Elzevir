@@ -39,7 +39,9 @@ mod category_ages;
 mod circulation_choices;
 mod contents;
 mod covers;
+mod photo_subjects;
 pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
+pub use photo_subjects::{PhotoSubject, StaffPhotoSubjects};
 mod link_lines;
 pub use link_lines::{LinkLines, TitleLine};
 mod drawn_cover;
@@ -140,6 +142,7 @@ mod staff_print_settings;
 mod staff_profiles;
 mod staff_quality_rules;
 mod staff_record_defaults;
+mod staff_record_duplicates;
 mod staff_record_fields;
 mod staff_record_form;
 mod staff_record_merge;
@@ -290,8 +293,8 @@ pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
-    ListAdding, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
-    StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
+    ListAdding, PhotoSubjects, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine,
+    SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -415,6 +418,9 @@ pub use staff_quality_rules::{
     QualityRulesPage, QualitySuggestion,
 };
 pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
+pub use staff_record_duplicates::{
+    ApartPairView, RecordDuplicateView, RecordDuplicatesPage, RecordGroupView,
+};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,

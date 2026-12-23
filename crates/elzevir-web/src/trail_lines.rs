@@ -10,8 +10,8 @@ use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{
-    AuthorityEdited, Part, PartChange, PatronPart, ServerPart, TrailEntry, TrailReader, VendorPart,
-    What, describe,
+    AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ServerPart, TrailEntry,
+    TrailReader, VendorPart, What, describe,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
@@ -246,6 +246,11 @@ impl<'a> Words<'a> {
                 said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),
             ),
+            What::OpenedPatrons {
+                report,
+                fields,
+                file,
+            } => (opened_patrons(t, report, &fields, file), Vec::new()),
             What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
     }
@@ -346,6 +351,33 @@ impl<'a> Words<'a> {
     }
 }
 
+/// A report opened with personal data of patrons, by the labels of the fields.
+fn opened_patrons(t: &I18n, report: OpenedReport, fields: &[String], file: bool) -> String {
+    let patron = elzevir_app::reports::model::EntityId::Patron.entity();
+    let fields: Vec<_> = (fields.iter())
+        .map(|name| match patron.field(name) {
+            Some(field) => t.get(field.label),
+            // A field of an older version.
+            None => name.clone(),
+        })
+        .collect();
+    let report = match report {
+        OpenedReport::Own(number) => {
+            t.get_with("trail-reports-run-own", "number", &number.to_string())
+        }
+        OpenedReport::Received => t.get("trail-reports-run-received"),
+        OpenedReport::Unsaved => t.get("trail-reports-run-unsaved"),
+    };
+    t.get_texts(
+        if file {
+            "trail-reports-run-patrons-file"
+        } else {
+            "trail-reports-run-patrons"
+        },
+        &[("report", &report), ("fields", &fields.join(", "))],
+    )
+}
+
 pub(crate) fn change(t: &I18n, change: &PartChange) -> TrailChange {
     let blank = |text: &str| {
         if text.is_empty() {
@@ -392,8 +424,11 @@ fn part_label(part: Part) -> &'static str {
             ServerPart::Format => "sources-format",
             ServerPart::Charset => "sources-charset",
             ServerPart::Indexes => "sources-indexes",
+            ServerPart::Attributes => "sources-attributes",
             ServerPart::TimeLimit => "sources-timeout-short",
             ServerPart::Country => "sources-country",
+            ServerPart::Login => "sources-login",
+            ServerPart::Password => "sources-password",
         },
     }
 }

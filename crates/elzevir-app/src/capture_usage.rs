@@ -103,6 +103,13 @@ pub enum Operation {
     },
     /// Suggest missing Work values for an identified edition.
     SuggestGaps,
+    /// Suggest subject headings from a validated batch. It never supports a capture.
+    Subjects {
+        /// Number of input photographs.
+        images: u8,
+        /// Total input bytes before normalization.
+        bytes: u32,
+    },
 }
 
 /// Outcome of a single exchange, independent of subsequent human approval.

@@ -8,9 +8,9 @@ use std::fmt::Write as _;
 use serde_json::{Map, Value};
 
 use super::{
-    DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, RecordCharset, RecordSyntax, ServerAccess,
-    ServerEntry, ServerProblem, ServerRecords, ServerState, SourceServer, SruAccess, SruVersion,
-    Z3950Access,
+    DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, PasswordState, QuerySettings, RecordCharset,
+    RecordSyntax, ServerAccess, ServerEntry, ServerLogin, ServerProblem, ServerRecords,
+    ServerState, SourceServer, SruAccess, SruVersion, Z3950Access,
 };
 use crate::drafts::DraftField;
 use crate::import::table::{Delimiter, Encoding, TableError, TableReader};
@@ -23,9 +23,10 @@ pub const MAX_LIST_SERVERS: usize = 1_000;
 /// Most characters shown of a key no server has.
 const MAX_KEY_CHARS: usize = 40;
 
-/// The keys of a server, which are those of `elzevir.toml`, in the order of the CSV. The
-/// indexes of an SRU server follow them, each as `fields.<field>`.
-const KEYS: [&str; 14] = [
+/// The keys of a server, which are those of `elzevir.toml` and those of its login, in the order of the CSV. Those
+/// of its search fields follow them, each as `fields.<field>`: an index in SRU, attributes
+/// in Z39.50.
+const KEYS: [&str; 18] = [
     "name",
     "kind",
     "records",
@@ -40,12 +41,26 @@ const KEYS: [&str; 14] = [
     "database",
     "syntax",
     "encoding",
+    "attributes",
+    "group",
+    "login",
+    NEEDS_PASSWORD,
 ];
 /// The keys only an SRU server has.
 const SRU_KEYS: [&str; 3] = ["url", "version", "record_schema"];
 /// The keys only a Z39.50 server has.
-const Z3950_KEYS: [&str; 5] = ["host", "port", "database", "syntax", "encoding"];
-/// What starts the key of a search index.
+const Z3950_KEYS: [&str; 7] = [
+    "host",
+    "port",
+    "database",
+    "syntax",
+    "encoding",
+    "attributes",
+    "group",
+];
+/// The key that says a password has to be typed; no file has the password itself.
+const NEEDS_PASSWORD: &str = "needs_password";
+/// What starts the key of a search field.
 const INDEX: &str = "fields.";
 /// What starts a cell a spreadsheet would read as a formula.
 const FORMULA_STARTS: [char; 4] = ['=', '+', '-', '@'];
@@ -177,6 +192,14 @@ fn cells(entry: &ServerEntry) -> Cells {
     if let Some(country) = &entry.country {
         put("country", country.clone());
     }
+    for (key, text) in [("group", &entry.login.group), ("login", &entry.login.name)] {
+        if !text.is_empty() {
+            put(key, text.clone());
+        }
+    }
+    if entry.login.password != PasswordState::None {
+        put(NEEDS_PASSWORD, true.to_string());
+    }
     match &entry.access {
         ServerAccess::Sru(sru) => {
             put("url", sru.url.clone());
@@ -192,20 +215,28 @@ fn cells(entry: &ServerEntry) -> Cells {
             put("database", z3950.databases.join(","));
             put("syntax", z3950.syntax.as_str().to_owned());
             put("encoding", z3950.charset.as_str().to_owned());
+            if !z3950.query.every.is_empty() {
+                put("attributes", z3950.query.every.to_string());
+            }
+            for (field, attributes) in &z3950.query.fields {
+                put(&format!("{INDEX}{}", field.name()), attributes.to_string());
+            }
         }
     }
     cells
 }
 
-/// A server as a JSON object, with its indexes under `fields` and its numbers as numbers.
+/// A server as a JSON object, with its search fields under `fields` and its numbers as numbers.
 fn object(cells: &Cells) -> Value {
     let mut object = Map::new();
     for key in KEYS {
         if let Some(value) = cells.get(key) {
-            let number = matches!(key, "port" | "timeout_seconds")
-                .then(|| value.parse::<u64>().ok())
-                .flatten();
-            let value = number.map_or_else(|| Value::from(value.clone()), Value::from);
+            let value = match key {
+                "port" | "timeout_seconds" => value.parse::<u64>().ok().map(Value::from),
+                NEEDS_PASSWORD => value.parse::<bool>().ok().map(Value::from),
+                _ => None,
+            }
+            .unwrap_or_else(|| value.clone().into());
             object.insert(key.to_owned(), value);
         }
     }
@@ -488,7 +519,7 @@ fn read_rows(rows: Vec<Cells>) -> Result<ListRead, ListUnreadable> {
     Ok(read)
 }
 
-/// The search field a key gives the index of.
+/// The search field a key is about.
 fn index_of(key: &str) -> Option<DraftField> {
     DraftField::from_name(key.strip_prefix(INDEX)?)
 }
@@ -536,9 +567,24 @@ fn entry(cells: &Cells) -> Result<ServerEntry, LineProblem> {
         timeout_seconds,
         country: cells.get("country").cloned(),
         state: ServerState::Listed,
+        login: ServerLogin {
+            group: value("group"),
+            name: value("login"),
+            password: password(cells)?,
+        },
     }
     .checked()
     .map_err(LineProblem::Entry)
+}
+
+/// Whether the server needs a password; a file never has it.
+fn password(cells: &Cells) -> Result<PasswordState, LineProblem> {
+    let needed = cells.get(NEEDS_PASSWORD).map(|value| value.trim());
+    match needed.map(str::to_ascii_lowercase).as_deref() {
+        None | Some("0" | "false" | "no") => Ok(PasswordState::None),
+        Some("1" | "true" | "yes") => Ok(PasswordState::Needed),
+        Some(_) => Err(LineProblem::Choice(NEEDS_PASSWORD)),
+    }
 }
 
 fn sru(cells: &Cells) -> Result<SruAccess, LineProblem> {
@@ -559,9 +605,6 @@ fn sru(cells: &Cells) -> Result<SruAccess, LineProblem> {
 
 fn z3950(cells: &Cells) -> Result<Z3950Access, LineProblem> {
     none_of(cells, &SRU_KEYS)?;
-    if cells.keys().any(|key| key.starts_with(INDEX)) {
-        return Err(LineProblem::OtherProtocol("fields"));
-    }
     let databases = cells.get("database").map_or("", String::as_str);
     Ok(Z3950Access {
         host: cells.get("host").cloned().unwrap_or_default(),
@@ -572,6 +615,13 @@ fn z3950(cells: &Cells) -> Result<Z3950Access, LineProblem> {
         databases: databases.split(',').map(str::to_owned).collect(),
         syntax: choice(cells, "syntax", RecordSyntax::from_name)?,
         charset: choice(cells, "encoding", RecordCharset::from_name)?,
+        query: QuerySettings::read(
+            cells.get("attributes").map_or("", String::as_str),
+            cells
+                .iter()
+                .filter_map(|(key, own)| Some((index_of(key)?, own.as_str()))),
+        )
+        .map_err(LineProblem::Entry)?,
     })
 }
 
@@ -620,10 +670,16 @@ mod tests {
                 databases: vec!["livros".to_owned(), "teses".to_owned()],
                 syntax: RecordSyntax::Unimarc,
                 charset: RecordCharset::Iso5426,
+                query: QuerySettings::read("4=1", [(DraftField::Isbn, "1=7")]).unwrap(),
             }),
             timeout_seconds: 25,
             country: Some("BR".to_owned()),
             state: ServerState::Listed,
+            login: ServerLogin {
+                group: "g".to_owned(),
+                name: "library".to_owned(),
+                password: PasswordState::Needed,
+            },
         }
     }
 
@@ -644,6 +700,7 @@ mod tests {
             timeout_seconds: 10,
             country: None,
             state: ServerState::Listed,
+            login: ServerLogin::default(),
         }
     }
 
@@ -679,11 +736,13 @@ mod tests {
         let third = sru("'-aspas");
         let expected = [first.clone(), second.clone(), third.clone()];
         first.state = ServerState::InUse;
+        first.login.password = PasswordState::Kept("0123abcd".to_owned());
         let servers = listed(vec![first, second, third]);
         for format in [ListFormat::Json, ListFormat::Csv] {
             let read = read(&write_list(&servers, format));
             assert_eq!(entries(&read), expected, "{format:?}");
             assert!(read.unknown.is_empty());
+            assert!(!write_list(&servers, format).contains("0123abcd"));
         }
         let one_line = compact(&expected.iter().collect::<Vec<_>>());
         assert!(!one_line.contains('\n'));
@@ -817,6 +876,14 @@ mod tests {
         assert_eq!(z3950(", syntax: sutrs"), LineProblem::Choice("syntax"));
         assert_eq!(z3950(", encoding: latin1"), LineProblem::Choice("encoding"));
         assert_eq!(z3950(", port: 70000"), LineProblem::Port);
+        assert_eq!(
+            z3950(", needs_password: hush"),
+            LineProblem::Choice("needs_password")
+        );
+        assert_eq!(
+            problem("- {name: A, kind: sru, url: 'http://a', group: g}"),
+            LineProblem::OtherProtocol("group")
+        );
         assert_eq!(z3950(", timeout_seconds: soon"), LineProblem::Timeout);
         assert_eq!(
             z3950(", url: 'http://a'"),
@@ -824,7 +891,10 @@ mod tests {
         );
         assert_eq!(
             z3950(", fields: {any: x}"),
-            LineProblem::OtherProtocol("fields")
+            LineProblem::Entry(ServerProblem::Attributes {
+                field: Some(DraftField::Any),
+                written: "x".to_owned()
+            })
         );
         assert_eq!(
             problem("- {name: A, kind: sru, url: 'http://a.example.org/', port: 1}"),

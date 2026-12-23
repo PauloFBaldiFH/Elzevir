@@ -1,6 +1,6 @@
 # Merging duplicate records (v0)
 
-> Status: v0, evolution roadmap item `W3-04`, in five slices: Instances, the hold queue and the undoing; Works and Hubs; the comparison and the `M` key; the addresses of what was absorbed; possible duplicates and the undoing of an authority merge. This text covers the first four. Governed by [ADR 0026](../../adr/0026-undoing-catalog-changes-and-merging-records.md), decisions 1 to 3 and 7 to 12. Basis: the [interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §7; [deleting and the bin](record-bin.md); [undoing the last change](undo.md); [moving](moving.md); [holds](../circulation/holds.md). Criterion: **no reference is left to the absorbed record, nothing it said is lost in silence, and the merge is undone whole or refused with what stands in the way.**
+> Status: v0, evolution roadmap item `W3-04`, in five slices: Instances, the hold queue and the undoing; Works and Hubs; the comparison and the `M` key; the addresses of what was absorbed; possible duplicates and the undoing of an authority merge. This text covers all but the undoing of an authority merge. Governed by [ADR 0026](../../adr/0026-undoing-catalog-changes-and-merging-records.md), decisions 1 to 3 and 7 to 12. Basis: the [interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §7; [deleting and the bin](record-bin.md); [undoing the last change](undo.md); [moving](moving.md); [holds](../circulation/holds.md). Criterion: **no reference is left to the absorbed record, nothing it said is lost in silence, and the merge is undone whole or refused with what stands in the way.**
 
 ## 1. The command
 
@@ -124,13 +124,26 @@
 42. A hold, by the form or by the API, and a purchase suggestion that name the merged record are about the one that stayed, so a page open since before the merge still works.
 43. **Protocols.** OAI-PMH tells the merged record as `deleted`, and the one that stayed as changed ([OAI-PMH](../opac/oai-pmh.md), item 8). After the undoing both are changed. SRU and Z39.50 send only the one that stayed, also for a search by the barcode of an Item that was the other's.
 
-## 11. Source in Koha
+## 11. Possible duplicates
+
+44. **What is listed.** Two Instances are possibly one when they share a match key of the import: the normalized ISBN or ISSN ([record-matching.md](record-matching.md), items 3 and 4). There is no other criterion: what the import would take for the same record is what the list says is one. The `999 $c` of Koha is left out, because two Kohas number their records apart and the same number says nothing.
+45. **Groups.** Instances linked by one key or by several, even through a third, are one group. A part whose key is also its host's does not count by it (`773`, `774`): a chapter carries the ISBN of its book, and merging a part with its host is refused (item 9).
+46. **"Not the same"** takes an Instance apart from every other of its group (`catalog.tell_records_apart`), and two that are apart no longer link by their keys. Volumes of a set that carry the ISBN of the set are the common case. It asks for `merge_records`, is in the History of each Instance named, names at most 64, and changes neither the records nor their versions.
+47. **It can be taken back.** The view "Told apart" lists the pairs, the last ones first, each with "List again" (`catalog.tell_records_apart` with the pairs to join). A cataloger who told the wrong one apart has no other way to it.
+48. **After a merge or a deletion.** What was said of an absorbed Instance holds for the one that stayed, for as long as the merge stands. It is read through the merge, never copied, so undoing the merge gives each its own again. An Instance in the bin is not listed; restored, it is again, with what was said of it.
+49. **The page** `/equipe/acervo/duplicados`, a work list of the Catalog hub, needs `merge_records`. Groups come with the ones of most Items first, 50 a page, with the total. Each says the number that is shared, and each Instance its title, main name, place in the catalog, date, publisher, how many Items it has and its number. The one of most Items comes first and is marked, and the others have "Merge…", which opens the comparison (section 8) with it chosen as the one that stays; "Swap" turns them.
+50. **A number on many records** is a wrong number rather than many duplicates. A group shows its first 20 Instances and says how many more there are. Over 64, "Not the same" is not offered and the page says to correct the number in the records.
+51. **On the hub.** The "Pending" section of the Catalog hub has a line with the number of groups, from the same reading (interaction spec, §22 item 19). The answer is kept in memory until the next command that is not of the circulation desk, as for authorities ([authority-merge.md](authority-merge.md), item 48).
+
+## 12. Source in Koha
 
 `Koha::Biblio::merge_with`, `Koha::Items::move_to_biblio`, `C4::Reserves::MergeHolds`, `cataloguing/merge.pl`. Koha has one level only, the record, so the merge of Works and Hubs has no source there. In its merge the person chooses the MARC of the result field by field, and nothing is undone. The order of the queue is a parity area (item 6). The rest is an improvement.
 
-## 12. Out of scope
+## 13. Out of scope
 
 - Merging records of different levels, and more than two at a time: a second merge into the same record does it.
-- The list of possible duplicates and the undoing of an authority merge: the next slice of `W3-04`.
+- The undoing of an authority merge, which keeps what it needs under the same register of batches: [authority-merge.md](authority-merge.md), items 55 to 64.
+- Possible duplicates by title and author, which only the creation of a record looks for ([record-creation.md](record-creation.md), item 31): two editions of a work share both.
+- Possible duplicates among Works and Hubs. Merging the Instances says what happens to the Work left empty (item 4), and `M` merges the rest.
 
-Tests: `crates/elzevir-app/src/record_merge/mod.rs`, `crates/elzevir-store/tests/record_bin/merge*.rs` (`merge_whole.rs` declares what happens to every table that names an Instance, `merge_titles.rs` has the Works and the Hubs, and `merge_preview.rs` compares what the dialog counts with what the merge moves), `crates/elzevir-web/tests/staff_catalog/merging_blocks.rs`, `crates/elzevir/tests/item_history/merge_pages.rs`, `crates/elzevir/tests/item_history/merged_addresses.rs`, `crates/elzevir/tests/oai.rs`, `crates/elzevir/tests/sru.rs`, `crates/elzevir/tests/z3950_server.rs`, `e2e/catalog-merge.mjs`.
+Tests: `crates/elzevir-app/src/record_merge/mod.rs`, `crates/elzevir-store/tests/record_bin/merge*.rs` (`merge_whole.rs` declares what happens to every table that names an Instance, `merge_titles.rs` has the Works and the Hubs, and `merge_preview.rs` compares what the dialog counts with what the merge moves), `crates/elzevir-web/tests/staff_catalog/merging_blocks.rs`, `crates/elzevir/tests/item_history/merge_pages.rs`, `crates/elzevir/tests/item_history/merged_addresses.rs`, `crates/elzevir/tests/oai.rs`, `crates/elzevir/tests/sru.rs`, `crates/elzevir/tests/z3950_server.rs`, `crates/elzevir-app/src/record_duplicates.rs`, `crates/elzevir-store/tests/record_bin/duplicates.rs`, `crates/elzevir/tests/item_history/duplicate_pages.rs`, `e2e/catalog-merge.mjs`.
