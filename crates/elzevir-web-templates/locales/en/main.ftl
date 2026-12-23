@@ -5145,6 +5145,9 @@ trail-part-vendor-active = Active
 trail-part-vendor-notes = Notes for staff
 trail-part-vendor-contacts = Contacts
 trail-part-vendor-purchasing = Address, ordering and invoicing details
+trail-donor-about = Donor { $name }
+trail-donor-gone = Donor number { $number }, deleted
+trail-donor-back = Back to the donor
 trail-gifts-add-donor = Donor registered
 trail-gifts-edit-donor = Donor changed
 trail-gifts-erase-donor = Data of the donor erased
@@ -11574,6 +11577,7 @@ suggestion-edit-changed = Last edited on { $day } by { $login }.
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Currencies
 tool-vendors = Vendors
+tool-donors = Donors
 tool-baskets = Baskets and orders
 tool-invoices = Invoices
 tool-late-orders = Late orders
@@ -11664,6 +11668,68 @@ vendor-error-has-invoices = { $count ->
 }
 vendor-error-in-contact = Contact { $number }: { $reason }
 vendor-error-in-other-name = Other name { $number }: { $reason }
+donors-title = Donors
+donors-add = New donor
+donors-hint = Who gives books and other material to the library, or exchanges them with it. A gift is not a purchase, so a donor is not a vendor.
+donors-empty = There are no donors yet. Register whoever gives material to the library, so that their gifts can be thanked and found later. A gift from someone who prefers not to be named needs no donor.
+donors-filter = Search by name or number
+donors-filter-apply = Search
+donors-count = { $total ->
+    [0] No donor found.
+    [one] 1 donor.
+   *[other] { $pages ->
+        [one] { $total } donors.
+       *[other] { $total } donors. Page { $page } of { $pages }.
+    }
+}
+donors-pages = Pages of donors
+donors-back = All donors
+donors-new = New donor
+donors-record = Donor
+donors-deleted = Donor number { $number } was deleted.
+donor-name = Name
+donor-kind = Person or institution
+donor-kind-person = Person
+donor-kind-institution = Institution
+donor-email = E-mail
+donor-phone = Phone
+donor-address = Address
+donor-notes = Notes for staff
+donor-notes-hint = Do not write the number of an identity document here. The library does not need it to keep a gift.
+donor-who = Who the donor is
+donor-patron-part = When the donor is a patron of the library
+donor-card = Card number
+donor-card-hint = With the card number, the name, address and contacts come from the patron's record, so leave them blank above. Otherwise, leave the card number blank.
+donor-is-patron = This donor is a patron:
+donor-called-patron = A patron of the library (donor { $number })
+donor-called-erased = Donor { $number }, data erased
+donor-registered = Donor number { $number }, registered on { $day }.
+donor-withheld-note = This donor is a patron, and your account may not see patrons' data. You can change the library's notes about the donor.
+donor-erased-note = The name, address, contacts and notes of this donor were erased. Only the number is left.
+donor-saved = The donor was saved.
+donor-erased = The donor's data was erased.
+donor-other-open = Open that donor
+donor-same-name-anyway = Register anyway
+donor-erase = Erase this donor's data
+donor-erase-warning = The name, address, contacts and notes will be erased, and so will the link to the patron's record, if there is one. The record of the patron does not change. The donor keeps only the number. Use this when the person asks for it, or when the library no longer needs the data.
+donor-erase-understood = I understand this cannot be undone
+donor-erase-confirm = Erase the data
+donor-erase-unconfirmed = Nothing was erased. Tick the box that says you understand it cannot be undone, and send again.
+donor-delete = Delete this donor
+donor-delete-warning = For a donor registered by mistake. The donor leaves the list, and this cannot be undone.
+donor-delete-confirm = Delete the donor
+donor-error-name = A donor needs a name. If the donor is a patron, type the card number instead.
+donor-error-too-long = { $field }: at most { $limit } characters. Shorten it and save again.
+donor-error-email = The e-mail address is not valid. Correct it, or leave it blank.
+donor-error-institution-card = An institution has no patron card. Choose "Person", or leave the card number blank.
+donor-error-besides-card = With a card number, the name, address and contacts come from the patron's record. Clear those fields, or clear the card number.
+donor-error-no-cardholder = No patron has this card number. Check the number, or leave it blank and type the name.
+donor-error-already = This patron is already donor number { $number }.
+donor-error-same-name = Donor number { $number } already has this name. If this is another one, choose "Register anyway".
+donor-error-stale = The donor was changed by someone else while this page was open. Open the donor again and redo the change.
+donor-error-erased = This donor's data was erased, so it cannot be changed.
+donor-error-unknown = This donor was deleted.
+
 vendors-title = Vendors
 vendors-add = New vendor
 vendors-hint = The agencies, bookshops and publishers the library subscribes through or buys from. Claims for late serial issues go by e-mail to the contacts marked to receive them.
