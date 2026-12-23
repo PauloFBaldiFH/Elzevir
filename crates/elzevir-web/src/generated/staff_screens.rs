@@ -829,6 +829,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
+        route: "/equipe/acervo/desfazer/{save}/{removed}",
+        name_key: "undo-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
         route: "/equipe/acervo/duplicados",
         name_key: "record-duplicates-title",
         hub: "catalog",

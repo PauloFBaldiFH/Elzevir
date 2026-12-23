@@ -8719,6 +8719,27 @@ undo-merge-order-line = A linha de pedido { $id } está com outro registro agora
 undo-merge-suggestion = A sugestão de compra { $id } está com outro registro agora.
 undo-merge-deposit = O depósito no repositório digital está com outro registro agora.
 undo-merge-hold = A reserva { $id } espera retirada, ou está em trânsito, com um exemplar do outro registro. Espere a retirada ou cancele a reserva.
+undo-authority-link = Desfazer a fusão de “{ $heading }”…
+undo-authority-hint = A autoridade volta com as suas formas variantes, e cada obra volta a citá-la onde citava. O que foi editado numa obra desde então fica.
+undo-authority-back = “{ $removed }” volta a ser uma autoridade, separada de “{ $kept }”
+undo-authority-works = { $count ->
+    [0] Nenhuma obra a citava
+    [one] { $count } obra que a citava
+   *[other] { $count } obras que a citavam
+}
+undo-authority-done = Fusão desfeita. “{ $heading }” voltou a ser uma autoridade.
+undo-authority-named = { $count ->
+    [0] Nenhuma obra a cita.
+    [one] { $count } obra volta a citá-la.
+   *[other] { $count } obras voltam a citá-la.
+}
+undo-authority-left = { $count ->
+    [one] { $count } obra fica como está: não cita mais a outra autoridade no lugar dela, ou não está no acervo.
+   *[other] { $count } obras ficam como estão: não citam mais a outra autoridade no lugar dela, ou não estão no acervo.
+}
+undo-authority-nothing = Não há nada para desfazer aqui. Esta fusão já foi desfeita, ou a autoridade que ficou foi apagada.
+undo-authority-kept-merged = A autoridade que ficou foi fundida em “{ $heading }” depois. Desfaça primeiro essa fusão, pelo Histórico de “{ $heading }”.
+undo-authority-later = “{ $heading }” foi fundida na mesma autoridade depois, e uma obra citava as duas. Desfaça primeiro essa fusão, pelo mesmo Histórico.
 undo-merge-part-notes = notas
 undo-merge-part-relations = relações com outras obras
 undo-merge-part-description = classes e outras propriedades

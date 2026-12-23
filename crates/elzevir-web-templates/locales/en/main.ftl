@@ -8725,6 +8725,27 @@ undo-merge-order-line = Order line { $id } is with another record now.
 undo-merge-suggestion = Purchase suggestion { $id } is with another record now.
 undo-merge-deposit = The deposit in the digital repository is with another record now.
 undo-merge-hold = Hold { $id } waits for pickup, or is in transit, with an Item of the other record. Wait for the pickup or cancel the hold.
+undo-authority-link = Undo the merge of “{ $heading }”…
+undo-authority-hint = The authority comes back with its variant forms, and each Work names it again where it did. What was edited in a Work since stays.
+undo-authority-back = “{ $removed }” is an authority again, apart from “{ $kept }”
+undo-authority-works = { $count ->
+    [0] No Work named it
+    [one] { $count } Work that named it
+   *[other] { $count } Works that named it
+}
+undo-authority-done = Merge undone. “{ $heading }” is an authority again.
+undo-authority-named = { $count ->
+    [0] No Work names it.
+    [one] { $count } Work names it again.
+   *[other] { $count } Works name it again.
+}
+undo-authority-left = { $count ->
+    [one] { $count } Work stays as it is: it no longer names the other authority in its place, or is not in the catalog.
+   *[other] { $count } Works stay as they are: they no longer name the other authority in its place, or are not in the catalog.
+}
+undo-authority-nothing = There is nothing to undo here. This merge was already undone, or the authority that stayed was deleted.
+undo-authority-kept-merged = The authority that stayed was merged into “{ $heading }” since. Undo that merge first, from the History of “{ $heading }”.
+undo-authority-later = “{ $heading }” was merged into the same authority since, and a Work named both. Undo that merge first, from the same History.
 undo-merge-part-notes = notes
 undo-merge-part-relations = relations to other Works
 undo-merge-part-description = classes and other properties
