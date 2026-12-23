@@ -222,7 +222,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "AllowFineOverride",
@@ -1020,7 +1020,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "CardnumberLog",
@@ -2959,7 +2959,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "30",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "NotifyPasswordChange",
@@ -3099,7 +3099,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "OPACAllowUserToChooseBranch",
@@ -3722,7 +3722,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Rule,
     },
     KohaSyspref {
         name: "OpacHiddenItemsHidesRecord",
@@ -4233,7 +4233,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "phone,email,streetnumber,address,city,state,zipcode,country",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "PrefillItem",
@@ -4653,7 +4653,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "RestrictedPageContent",
@@ -5577,7 +5577,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "softyes",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "UpdateItemLocationOnCheckin",
@@ -5619,7 +5619,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "softyes",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "UpdateNotForLoanStatusOnCheckin",

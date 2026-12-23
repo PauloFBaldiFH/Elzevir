@@ -12,6 +12,7 @@ mod compiled;
 mod criticism;
 mod event;
 mod filing;
+mod lc;
 pub mod preview;
 pub mod versions;
 pub use alternatives::{Alternative, Request, Way, first_free};
@@ -26,6 +27,7 @@ mod scope;
 mod shelf;
 mod tables;
 mod translation;
+mod volume;
 pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile, TableDigits};
 pub use reason::{Article, EntryIssue, EntrySource, Form, Reasons, TitleUsed};
 pub use scope::{Scope, automatic_profile};
@@ -36,6 +38,7 @@ pub use tables::{Managed, Origin, Tables, Unverified};
 pub use translation::{
     LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue, TranslatorMark, TranslatorUsed,
 };
+pub use volume::{ItemParts, SavedVolume, count_volumes};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -259,6 +262,8 @@ mod tests {
             (Method::Title, "1984", "", no_letter("1984")),
             (Method::Table, "1984", "", no_mark("1984")),
             (Method::Table, "Война и мир", "", no_mark("Война и мир")),
+            // The first word is what files, not the letters after it.
+            (Method::Table, "Война e paz", "", no_mark("Война e paz")),
             (Method::Table, "Dom", "Толстой", no_letter("Толстой")),
             (Method::Letters, "Dom", "Толстой", no_letter("Толстой")),
             // The sample table has no entry in Q.

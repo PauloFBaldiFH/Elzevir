@@ -49,6 +49,10 @@
 7. **C-15 is open.** Elzevir records patron sign-ins for security, not as statistics. Whether they become a report source is a product and privacy choice for Paulo, asked when phase R4 is planned; until then the entry is not assigned.
 8. Thirteen entries are personal (C-03, C-04, C-05, C-06, C-09, C-10, C-11, C-12, C-15, C-22, C-25, C-27, C-28). They are assigned to R4: Paulo approved reports with patron fields on 2026-12-21, behind the permission, the granted branch, and History ([ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions").
 9. By phase: R1 delivers C-01, C-02, C-07, C-13, C-14, C-17, C-21, and C-23; R2 delivers C-16 and C-24; R4 delivers the sixteen entries with loans, holds, account lines, or patrons. C-18 is never built, and C-15 waits for item 7. That is 26 of 28 at the end of R4.
+10. **Accepted in R1** (`RS1-08`): the eight entries of phase R1, as definitions run whole by the tests `corpus_tests`. What each leaves for later:
+   - C-01 and C-17 have no loan columns until loans are rows of the report model (`RS4-01`, `RS4-06`). The same goes for the loan status of C-07.
+   - The day and hour of the last change (C-07) is not a field: an Item does not keep one. What changed, when, and by whom is in its History.
+   - C-23 lists Instances, because the date belongs to the publication and not to the Work: a Work published twice between the two years is two lines.
 
 ## 3. What Koha's reporting module offers
 

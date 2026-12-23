@@ -239,6 +239,11 @@ fn the_rules_restrictions_join_and_the_staffs_come_each_on_its_own() {
                 "2024-04-01T05:00:00-03:00[America/Sao_Paulo]"
             ),
             (
+                KohaRestrictionKind::FailedNotice,
+                None,
+                "2024-05-01T05:00:00-03:00[America/Sao_Paulo]"
+            ),
+            (
                 placed(None, Some("Bloqueio")),
                 None,
                 "2024-02-01T06:30:00-03:00[America/Sao_Paulo]"

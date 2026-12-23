@@ -34,6 +34,7 @@ use elzevir_app::loans::{
     CheckedIn, CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest,
     LoanDesk, RenewRefusal, RenewRequest, Renewed,
 };
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -573,6 +574,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
     assert_eq!(
         back,
         CheckedIn {
+            note: None,
             patron: Some(library.patron),
             loan: LoanOutcome::Ended { overdue: false },
             returned: None,
@@ -1987,7 +1989,7 @@ fn the_public_catalog_sees_loans_transfers_and_the_hold_shelf() {
     let states = || {
         library
             .store
-            .item_statuses(&[library.instance])
+            .item_statuses(&[library.instance], OpacSight::Public)
             .unwrap()
             .into_iter()
             .map(|(_, state)| (state.on_loan, state.movement, state.is_available()))
@@ -2388,6 +2390,7 @@ fn circulation_keeps_the_category_at_return_after_patron_changes() {
     change(PatronCommand::Update(Box::new(PatronUpdate {
         patron: library.patron,
         row_version: stored.row_version,
+        category_notices: false,
         fields: PatronFields {
             category: new_category,
             reading_history: ReadingHistory::Kept,

@@ -454,6 +454,7 @@ mod tests {
                 subjects: Vec::new(),
                 instances: vec![FamilyInstance {
                     opac_hidden: false,
+                    hidden_by_rule: false,
                     id: InstanceId(1),
                     version: 1,
                     title: "Dom Casmurro".to_owned(),

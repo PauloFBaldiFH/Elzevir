@@ -136,6 +136,7 @@ fn restrictions_come_with_their_types(store: &ElzevirStore) {
             "MANUAL|2099-06-30|2024-05-01T12:00|Discharge|-|-|-",
             "MANUAL|2099-06-30|2024-05-02T12:00|Dano ao acervo|Livro devolvido molhado\
              |Livro devolvido molhado|-",
+            "NOTICE_FAILURE_SUSPENSION|-|2024-05-01T05:00|-|-|-|-",
             "OVERDUES|-|2024-04-01T05:00|-|-|-|-",
             "SUSPENSION|2099-01-01|2024-03-01T07:00|-|-|-|-",
         ]
@@ -170,7 +171,7 @@ fn migrates_and_runs_again_without_doubling() {
             categories_linked: 1,
             patrons_added: 3,
             already_migrated: 0,
-            restrictions: 5,
+            restrictions: 6,
             restriction_types: 1,
             payment_methods: 2,
             passwords: 1,

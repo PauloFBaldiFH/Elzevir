@@ -17,8 +17,8 @@ use crate::hold_suspension::{resume_suspended_holds, suspend_hold};
 use crate::overdue_fines::charge_overdues;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages,
-    account_reductions, accounts, due_notices, hold_reasons, holds, item_status, loans,
-    notice_center, notices, renewals, returns, transfers, waiting_holds,
+    account_reductions, accounts, due_notices, hold_pickup, hold_reasons, holds, item_status,
+    loan_notes, loans, notice_center, notices, renewals, returns, transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -78,9 +78,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetItemStatus(change) => {
             item_status::set_status(connection, change, &policy)
         }
-        CirculationCommand::ChangeStatusName(change) => {
-            item_status::change_name(connection, change)
-        }
+        CirculationCommand::ChangeStatusName(name) => item_status::change_name(connection, name),
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
         CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),
         CirculationCommand::SetTransferLimits(change) => transfers::set_limits(connection, change),
@@ -99,6 +97,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ChargeOverdues { at } => charge_overdues(connection, at, &policy),
         CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at),
         CirculationCommand::SuspendHold(request) => suspend_hold(connection, request),
+        CirculationCommand::ChangeHoldPickup(change) => {
+            hold_pickup::change(connection, change, &policy)
+        }
+        CirculationCommand::LoanNote(note) => loan_notes::apply(connection, note, &policy),
         CirculationCommand::ResumeSuspendedHolds { at } => resume_suspended_holds(connection, at),
         CirculationCommand::MarkLongOverdue { at, settings } => {
             crate::long_overdue::mark_long_overdue(connection, at, settings)
@@ -136,9 +138,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetDueNotices { category, notices } => {
             due_notices::set_category(connection, *category, *notices)
         }
-        CirculationCommand::QueueDueNotices { at } => {
-            due_notices::queue_due_notices(connection, at)
-        }
+        CirculationCommand::QueueDueNotices { at } => due_notices::queue(connection, at),
         CirculationCommand::QueueExpiryNotices { at, phone } => {
             crate::expiry_notices::queue_expiry_notices(connection, at, (&policy, *phone))
         }

@@ -240,6 +240,8 @@ pub enum KohaRestrictionKind {
     Suspension,
     /// An overdue notice.
     Overdues,
+    /// A notice that did not reach the patron.
+    FailedNotice,
     /// The staff, or a Koha process Elzevir has no rule for (item 14).
     Manual {
         /// The name of its type, when it had one other than Koha's `MANUAL`.

@@ -801,11 +801,10 @@ pub(crate) async fn page(
         Ok(messages) => messages,
         Err(response) => return response,
     };
-    let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
+    let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
     let Ok(send) = crate::security::random_token() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
     let sent_notices = crate::notice_center::patron_rows(state, id).await;
     let may_hold = session.identity.can(Permission::Holds);
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
@@ -833,6 +832,8 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
+        ending: crate::patron_situation::enrolment_ending(state, session, &patron, day).await,
+        card_length: crate::patron_form_rules::card_length(state).await,
         messages,
         sections,
         section,
@@ -1162,7 +1163,7 @@ pub(crate) async fn circulate(
                 Ok(names) => names,
                 Err(response) => return response,
             };
-            outcome.notices = crate::checkin_line::card_notices(t, barcode, &back, &names);
+            outcome.notices = crate::checkin_line::card_notices(&state, barcode, &back, &names);
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
@@ -1635,7 +1636,7 @@ pub(crate) async fn checked_in(
                     desk: desk.0,
                     carried: returns.carried(),
                 });
-            line.notices = facts(t, code, &back, &names);
+            line.notices = facts(t, code, &back, &names, &state.inner.config.time_zone);
             let dated = returned_line(t, code, &back, returned.as_ref(), &at);
             if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {
                 *first = dated;

@@ -70,6 +70,20 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         statement: None,
     },
     PersonalTable {
+        table: "loan_notes",
+        links: &[],
+        through: Some("loans"),
+        personal: &["note"],
+        other: &["loan_id", "item_id", "branch_id", "noted_at", "seen"],
+        export: &["loan_notes"],
+        anonymized: Anonymized::Custom,
+        movement: &[],
+        why: Some(
+            "A patron with a loan is never anonymized; a note nobody has seen of a loan already ended is deleted while the ended loan still names the patron (loan-notes.md, items 8 and 14).",
+        ),
+        statement: None,
+    },
+    PersonalTable {
         table: "holds",
         links: &["patron_id"],
         through: None,
@@ -311,6 +325,20 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         movement: &[],
         why: Some(
             "The title of a hold just placed, only until its message goes; anonymizing deletes the rows (renewal-and-hold-placed-notices.md, item 6).",
+        ),
+        statement: None,
+    },
+    PersonalTable {
+        table: "notice_loan_notes",
+        links: &[],
+        through: Some("notices"),
+        personal: &["note"],
+        other: &["notice_id", "loan_id", "title", "barcode"],
+        export: &["notice_loan_notes"],
+        anonymized: Anonymized::Custom,
+        movement: &[],
+        why: Some(
+            "What the patron wrote about a loan, only until the message to the branch goes; anonymizing deletes the rows (loan-notes.md, item 14).",
         ),
         statement: None,
     },
