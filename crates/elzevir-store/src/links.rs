@@ -309,7 +309,8 @@ struct Naming {
     relationship: String,
 }
 
-/// The entries of other owners that give a number of `owner`, in the order of the owners.
+/// The entries of other owners that give a number of `owner`, in the order of the owners. The
+/// numbers of the records merged into it are its own (record-merge.md, item 5).
 fn naming(c: &Connection, owner: Owner) -> Result<Vec<Naming>, StoreError> {
     let table = owner.table();
     let of = match owner {
@@ -318,7 +319,14 @@ fn naming(c: &Connection, owner: Owner) -> Result<Vec<Naming>, StoreError> {
     };
     // From the few Instances of the owner to their numbers, and from those to the entries.
     let sql = format!(
-        "SELECT k.owner_id, k.entry, k.relationship
+        "WITH RECURSIVE merged (id) AS (
+             SELECT r.absorbed_id FROM instances i CROSS JOIN record_merges r
+                  ON r.entity_kind = 3 AND r.active = 1 AND r.kept_id = i.id
+             WHERE i.{of} = ?1
+             UNION
+             SELECT r.absorbed_id FROM merged m CROSS JOIN record_merges r
+                  ON r.entity_kind = 3 AND r.active = 1 AND r.kept_id = m.id)
+         SELECT k.owner_id, k.entry, k.relationship
          FROM instances i CROSS JOIN control_numbers n ON n.instance_id = i.id
              CROSS JOIN {table} k ON k.key = n.number AND k.rule = 0
          WHERE i.{of} = ?1 AND k.owner_id <> ?1
@@ -327,6 +335,12 @@ fn naming(c: &Connection, owner: Owner) -> Result<Vec<Naming>, StoreError> {
          FROM instances i CROSS JOIN match_keys m ON m.instance_id = i.id
              CROSS JOIN {table} k ON k.key = m.key AND k.rule = m.rule
          WHERE i.{of} = ?1 AND k.owner_id <> ?1
+         UNION
+         SELECT k.owner_id, k.entry, k.relationship
+         FROM merged m CROSS JOIN record_merges r
+                  ON r.entity_kind = 3 AND r.active = 1 AND r.absorbed_id = m.id
+             CROSS JOIN {table} k ON k.key = r.number AND k.rule = 0
+         WHERE k.owner_id <> ?1
          ORDER BY 1, 2"
     );
     Ok(c.prepare_cached(&sql)?

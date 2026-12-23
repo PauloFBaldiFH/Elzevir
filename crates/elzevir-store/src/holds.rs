@@ -143,7 +143,7 @@ pub(crate) fn instance_items(
 
 /// The transfer limits of the policies of `items` (docs/specs/circulation/transfers.md,
 /// item 15).
-fn limits_of<'a>(
+pub(crate) fn limits_of<'a>(
     connection: &Connection,
     items: impl IntoIterator<Item = &'a HoldItem>,
 ) -> rusqlite::Result<Vec<TransferLimit>> {
@@ -162,7 +162,7 @@ fn limits_of<'a>(
     Ok(limits)
 }
 
-fn branches(connection: &Connection) -> rusqlite::Result<Vec<BranchId>> {
+pub(crate) fn branches(connection: &Connection) -> rusqlite::Result<Vec<BranchId>> {
     let mut statement = connection.prepare_cached("SELECT id FROM branches ORDER BY id")?;
     statement
         .query_map([], |row| row.get(0).map(BranchId))?
@@ -375,7 +375,9 @@ pub(crate) fn suspension(
 pub(crate) fn patron_holds(
     connection: &Connection,
     patron: PatronId,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Vec<PatronHold>> {
+    let movable = policy.patron_changes_pickup().value;
     let rules = read_rules(connection)?;
     let mut statement = connection.prepare_cached(
         "SELECT h.id, n.title, i.barcode, b.name, h.placed_on, h.priority,
@@ -398,6 +400,7 @@ pub(crate) fn patron_holds(
             let expires_on: Option<String> = row.get(6)?;
             let until: Option<String> = row.get(8)?;
             let suspended = suspension(row.get(7)?, until, 8)?;
+            let found = found.as_deref().and_then(Found::from_code);
             Ok(PatronHold {
                 id: HoldId(row.get(0)?),
                 instance: InstanceId(row.get(14)?),
@@ -406,10 +409,11 @@ pub(crate) fn patron_holds(
                 pickup: row.get(3)?,
                 placed_on: date(&placed_on, 4)?,
                 priority: row.get(5)?,
-                found: found.as_deref().and_then(Found::from_code),
+                found,
                 expires_on: expires_on.map(|day| date(&day, 6)).transpose()?,
                 suspended,
                 giving_up: giving_up(row, &rules, 9)?,
+                pickup_may_change: movable.lets(found, suspended.is_some()),
             })
         })?
         .collect()

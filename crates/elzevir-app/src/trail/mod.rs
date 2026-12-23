@@ -11,6 +11,7 @@ use crate::catalog::CatalogReadError;
 use crate::circulation_rules::CirculationCommand;
 use crate::commands::WriteCommand;
 use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
+use crate::restrictions::StaffRestrictionCommand;
 
 mod records;
 
@@ -21,7 +22,8 @@ pub const TRAIL_PAGE_SIZE: usize = 50;
 
 /// The kinds of command that hold a patron's whole record, so that two of them in a row
 /// say what changed.
-pub const PATRON_RECORD_KINDS: [&str; 2] = ["patrons.add", "patrons.update"];
+pub const PATRON_RECORD_KINDS: [&str; 3] =
+    ["patrons.add", "patrons.add_dependent", "patrons.update"];
 
 /// One logged command in the trail of an entity.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -216,6 +218,8 @@ pub enum PatronPart {
     ReadingHistory,
     /// The additional fields.
     AdditionalFields,
+    /// The notices the patron wants, taken from the new category.
+    CategoryNotices,
 }
 
 /// A part of a record whose changes the trail lists.
@@ -270,6 +274,14 @@ pub enum What {
         /// How much.
         amount: elzevir_domain::catalog::Money,
     },
+    /// The staff restricted the patron, or lifted a restriction they had placed
+    /// (docs/specs/circulation/suspension.md, item 20).
+    Restricted {
+        /// Until when; `None` until lifted. `None` too when it was lifted.
+        until: Option<jiff::civil::Date>,
+        /// Why; empty once the patron is anonymized.
+        reason: String,
+    },
     /// A status of an Item changed, from one number to another (0 is none).
     Status {
         /// Which status.
@@ -289,6 +301,12 @@ pub enum What {
         to: u32,
         /// Why.
         reason: String,
+    },
+    /// A patron moved their own hold to another pickup branch
+    /// (docs/specs/opac/patron-account.md, item 25b).
+    HoldPickup {
+        /// The branch chosen.
+        branch: i64,
     },
     /// A choice turned on or off.
     Turned {
@@ -355,18 +373,21 @@ pub enum What {
     /// A policy choice of the catalog was saved, or emptied back to Koha's default
     /// (policy-choices.md, item 30).
     ChoseForCatalog(crate::catalog_settings::CatalogChoice),
-    /// An authority's heading was set: to `became`, from `was` when an earlier edit in
-    /// the trail set it.
-    Renamed {
-        /// The heading an earlier edit left, if the trail has one.
-        was: Option<String>,
-        /// The heading it got.
-        became: String,
-        /// The search-only terms the same edit left, when it changed them.
-        terms: Option<Vec<String>>,
-    },
-    /// An authority's search-only terms were set: to these, none when it lost them all.
-    SearchTerms(Vec<String>),
+    /// An authority was edited in its block.
+    Authority(AuthorityEdited),
+}
+
+/// What an edit of an authority left; each part is `None` when the edit did not touch it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AuthorityEdited {
+    /// The heading an earlier edit left, if the trail has one and this edit set another.
+    pub was: Option<String>,
+    /// The heading it got.
+    pub became: Option<String>,
+    /// Its search-only terms, none when it lost them all.
+    pub terms: Option<Vec<String>>,
+    /// Its own identifiers, none when it lost them all.
+    pub identifiers: Option<Vec<String>>,
 }
 
 /// The line of `entry`. `earlier` is the previous command of [`record_kinds`] in the same
@@ -401,12 +422,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             kind: entry.kind.clone(),
             on: *on,
         },
-        WriteCommand::Patrons(PatronCommand::Update(update)) => {
-            match earlier.and_then(|earlier| record_of(&earlier.command)) {
-                Some(before) => What::Changed(changes(&before, &update.fields)),
-                None => What::ChangedWhole,
-            }
-        }
+        WriteCommand::Patrons(PatronCommand::Update(update)) => updated(update, earlier),
         WriteCommand::Vendors(crate::vendors::VendorCommand::Edit { vendor, .. }) => {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
@@ -481,6 +497,22 @@ fn reach_line(reach: &crate::staff_profiles::Reach) -> What {
             }
         },
     }
+}
+
+/// The line of an edit of a patron: what changed since `earlier`, and the notices taken from
+/// the new category.
+fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) -> What {
+    let Some(before) = earlier.and_then(|earlier| record_of(&earlier.command)) else {
+        return What::ChangedWhole;
+    };
+    let mut parts = changes(&before, &update.fields);
+    if update.category_notices {
+        parts.push(PartChange {
+            part: Part::Patron(PatronPart::CategoryNotices),
+            values: None,
+        });
+    }
+    What::Changed(parts)
 }
 
 /// The line of a change of the AI Center, which names the provider, the models or the
@@ -624,6 +656,27 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             to: change.to,
             reason: change.reason.trim().to_owned(),
         },
+        CirculationCommand::LoanNote(crate::loan_notes::LoanNoteCommand::Mark { seen, .. }) => {
+            What::Turned {
+                kind: entry.kind.clone(),
+                on: *seen,
+            }
+        }
+        CirculationCommand::ChangeHoldPickup(change) => What::HoldPickup {
+            branch: change.pickup.0,
+        },
+        CirculationCommand::StaffRestriction(StaffRestrictionCommand::Place(asked)) => {
+            What::Restricted {
+                until: asked.until,
+                reason: asked.reason.clone(),
+            }
+        }
+        CirculationCommand::StaffRestriction(StaffRestrictionCommand::Lift(lift)) => {
+            What::Restricted {
+                until: None,
+                reason: lift.reason.clone(),
+            }
+        }
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
             from: change.from,
@@ -681,6 +734,7 @@ fn chosen(
 fn record_of(command: &str) -> Option<PatronFields> {
     match serde_json::from_str::<WriteCommand>(command).ok()? {
         WriteCommand::Patrons(PatronCommand::Add(fields)) => Some(*fields),
+        WriteCommand::Patrons(PatronCommand::AddDependent(new)) => Some(new.fields),
         WriteCommand::Patrons(PatronCommand::Update(update)) => Some(update.fields),
         _ => None,
     }

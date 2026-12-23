@@ -26,6 +26,8 @@ pub struct Guarantors {
     pub guarantees: Vec<GuarantorLine>,
     /// Whether the patron's category requires a guarantor and they have none (item 5).
     pub missing: bool,
+    /// Whether a new patron may be registered with this one as guarantor (item 16).
+    pub may_have_dependents: bool,
     /// What the patron lets their guarantors see (item 13).
     pub view: GuarantorView,
 }

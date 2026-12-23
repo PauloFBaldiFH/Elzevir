@@ -30,6 +30,14 @@ const LISTS: &[(&str, &str)] = &[
          LEFT JOIN items i ON i.id = t.item_id LEFT JOIN instances n ON n.id = i.instance_id
          WHERE t.patron_id = ?1 ORDER BY t.id",
     ),
+    // What the patron wrote about the loans they have (loan-notes.md, item 14).
+    (
+        "loan_notes",
+        "SELECT o.loan_id, o.note, o.noted_at, o.seen, i.barcode AS item_barcode
+         FROM loan_notes o JOIN loans l ON l.id = o.loan_id
+         LEFT JOIN items i ON i.id = o.item_id
+         WHERE l.patron_id = ?1 ORDER BY o.loan_id",
+    ),
     (
         "returned_loans",
         // A deleted Item is read from `deleted_items` (item-batches.md, item 27).
@@ -150,6 +158,12 @@ const LISTS: &[(&str, &str)] = &[
     (
         "notice_placed_holds",
         "SELECT * FROM notice_placed_holds
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
+    (
+        "notice_loan_notes",
+        "SELECT * FROM notice_loan_notes
          WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
          ORDER BY notice_id",
     ),
