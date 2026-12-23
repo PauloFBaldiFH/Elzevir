@@ -148,6 +148,10 @@ fn apply(
     let at = change.at.as_ref().map(ToString::to_string);
     let mut circulation = ItemStatusChanged::default();
     if !columns.is_empty() {
+        let lost_on = match &change.at {
+            Some(moment) => crate::lost_found::lost_on(connection, item.0, moment)?,
+            None => None,
+        };
         write(connection, item, before, after, at.as_deref())?;
         if let Some(moment) = &change.at
             && before.status.lost != after.status.lost
@@ -155,8 +159,8 @@ fn apply(
             circulation = crate::item_status::lost_in_batch(
                 connection,
                 item,
-                before.status.lost,
-                after.status.lost,
+                (before.status.lost, after.status.lost),
+                lost_on,
                 (moment, policy),
             )?;
         }
