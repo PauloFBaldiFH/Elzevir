@@ -1956,7 +1956,8 @@ fn the_switch_hides_from_the_public_what_koha_hid() {
     // docs/specs/catalog/opac-visibility.md, items 22 to 25.
     let (report, hidden, gone) = switched_with(
         "('OpacHiddenItems','itype: [DVD, ZZZ]\\nccode:\\n  - LIT # reserve\\n\
-         homebranch: [\"NRT\"]\\nbarcode: [B101]'),('hidelostitems','1')",
+         homebranch: [\"NRT\"]\\nbarcode: [B101]'),('hidelostitems','1'),\
+         ('OpacHiddenItemsExceptions','ADU,ZZZ')",
     );
     for line in [
         "  OpacHiddenItems: no rule of Elzevir hides by barcode; the rest came",
@@ -1964,6 +1965,9 @@ fn the_switch_hides_from_the_public_what_koha_hid() {
         "what the public does not see: 4 rules from Koha, hiding 3 items and 1 records left \
          without a visible one",
         "  itype: 1 of its values name nothing the switch brought",
+        "  OpacHiddenItemsExceptions: read by the switch: what the public does not see",
+        "  1 patron categories see them all the same in the OPAC, signed in, as in Koha",
+        "  OpacHiddenItemsExceptions: 1 of its codes name no patron category the switch brought",
     ] {
         assert!(
             report.lines().any(|found| found == line),

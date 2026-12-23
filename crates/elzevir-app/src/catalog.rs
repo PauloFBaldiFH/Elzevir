@@ -22,6 +22,7 @@ use crate::items::{ItemColumn, ItemFields, ItemsUpdate, RowProblem, RowRefusal};
 use crate::koha_types::TypeTranslations;
 use crate::matching::Matching;
 use crate::material::Material;
+use crate::opac_rules::{Hiding, OpacSight};
 use crate::registries::{BranchContact, RegistryChange, RegistryEntry, RegistryRefusal};
 use crate::repository::DigitalCollectionId;
 pub use elzevir_domain::item_note::ItemNotes;
@@ -1626,7 +1627,14 @@ impl InstanceView {
     /// (docs/specs/catalog/opac-visibility.md, item 9).
     #[must_use]
     pub const fn is_public(&self) -> bool {
-        !self.opac_hidden && !self.hidden_by_rule
+        self.is_seen(OpacSight::Public)
+    }
+
+    /// Whether `sight` sees this Instance in the OPAC (docs/specs/catalog/
+    /// opac-visibility.md, item 26).
+    #[must_use]
+    pub const fn is_seen(&self, sight: OpacSight) -> bool {
+        sight.sees_instance(Hiding::of(self.opac_hidden, self.hidden_by_rule))
     }
 }
 
@@ -1872,7 +1880,7 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails.
     fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError>;
 
-    /// The status of every Item of these Instances that the public sees, in one read, for a
+    /// The status of every Item of these Instances that `sight` sees, in one read, for a
     /// page of the OPAC's results.
     ///
     /// # Errors
@@ -1881,6 +1889,7 @@ pub trait CatalogReader: Send + Sync {
     fn item_statuses(
         &self,
         instances: &[InstanceId],
+        sight: OpacSight,
     ) -> Result<Vec<(InstanceId, ItemState)>, CatalogReadError>;
 
     /// The address that opens each of `instances` online: its first electronic location
