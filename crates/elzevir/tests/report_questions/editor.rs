@@ -18,7 +18,7 @@ fn shown(definition: &Value) -> String {
 }
 
 /// The form as the page sends it.
-fn form(revision: i64, name: &str, definition: &str) -> String {
+pub(super) fn form(revision: i64, name: &str, definition: &str) -> String {
     let mut form = format!("revision={revision}");
     for (field, value) in [("name", name), ("definition", definition)] {
         write!(form, "&{field}=").unwrap();

@@ -12,7 +12,7 @@ use axum::{
 };
 use elzevir_app::capture_lookup::CaptureCatalog;
 use elzevir_app::staff::StaffId;
-use elzevir_domain::capture::{CaptureFields, GapRequest};
+use elzevir_domain::capture::{CaptureFields, GapRequest, StatedText};
 use futures_util::future::BoxFuture;
 use std::{
     sync::{Arc, PoisonError, RwLock},
@@ -20,7 +20,7 @@ use std::{
 };
 use tokio::sync::Semaphore;
 
-mod edition;
+pub(super) mod edition;
 mod lookup;
 mod preview;
 
@@ -277,11 +277,19 @@ fn display(
         Ok(fields) => fields,
         Err(e) => return failed(t, &e),
     };
+    let stated = |text| fields.observed(text);
     Json(serde_json::json!({
         "id": format!("{:032x}", u128::from_be_bytes(id)),
         "title": fields.work_title,
         "authors": contributors(t, &fields),
         "isbns": fields.isbns,
+        "edition": stated(StatedText::Edition),
+        "place": stated(StatedText::Place),
+        "publisher": stated(StatedText::Publisher),
+        "date": stated(StatedText::Date),
+        "extent": stated(StatedText::Extent),
+        "series": stated(StatedText::Series),
+        "languages": crate::concepts::language_names(t, &fields.languages),
         "lookup": state.photos.reader().is_some_and(|p| p.catalog.is_some()),
     }))
     .into_response()

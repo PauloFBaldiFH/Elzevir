@@ -71,6 +71,14 @@ pub enum Edit {
     PurgeDeletion(crate::record_bin::PurgeDeletion),
     /// Writes back what a save changed (docs/specs/catalog/undo.md, item 7).
     UndoSave(crate::undo::UndoSave),
+    /// Undoes a merge of records.
+    UndoMerge(crate::record_merge::UndoMerge),
+    /// Merges an Instance into another (docs/specs/catalog/record-merge.md, item 1).
+    MergeInstances(crate::record_merge::InstanceMerge),
+    /// Merges a Work into another (docs/specs/catalog/record-merge.md, item 20).
+    MergeWorks(crate::record_merge::WorkMerge),
+    /// Merges a Hub into another (docs/specs/catalog/record-merge.md, item 23).
+    MergeHubs(crate::record_merge::HubMerge),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).
@@ -136,6 +144,10 @@ impl From<Edit> for CatalogCommand {
             Edit::ReviewDeskRecord(review) => Self::ReviewDeskRecord(review),
             Edit::PurgeDeletion(purge) => Self::PurgeDeletion(purge),
             Edit::UndoSave(undo) => Self::UndoSave(undo),
+            Edit::UndoMerge(undo) => Self::UndoMerge(undo),
+            Edit::MergeInstances(merge) => Self::MergeInstances(merge),
+            Edit::MergeWorks(merge) => Self::MergeWorks(merge),
+            Edit::MergeHubs(merge) => Self::MergeHubs(merge),
             Edit::SavedList(change) => Self::ChangeSavedList(change),
             Edit::SavedSearch(change) => Self::ChangeSavedSearch(change),
             Edit::Registry(change) => Self::ChangeRegistry(change),

@@ -11,7 +11,7 @@ use elzevir_app::reports::compiler::{
 use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::projections::STUDIO;
 use elzevir_app::reports::run::{
-    Asked, Heads, MAX_PAGE, Narrow, Piece, ReportPage, RunError, Totals,
+    Asked, Heads, MAX_PAGE, Narrow, Piece, ReportPage, RunError, Totals, Visited,
 };
 use elzevir_app::reports::search_text;
 use elzevir_app::reports::studio::Cell;
@@ -62,6 +62,7 @@ pub(super) fn page_with(
                 total,
                 totals,
                 branches: query.of_branches().then_some(branches),
+                personal: query.personal().to_vec(),
             })
         },
     )
@@ -80,14 +81,15 @@ fn totals(db: &Connection, query: &Query) -> rusqlite::Result<(u64, Option<Total
     })
 }
 
-/// Gives every line to `visit` until it breaks, and returns the totals when it does not.
+/// Gives every line to `visit` until it breaks, and returns the totals when it does not, with
+/// the personal fields read.
 pub(super) fn visit(
     db: &mut Connection,
     operator: StaffId,
     filled: Filled<'_>,
     limit: Duration,
     visit: &mut dyn FnMut(Piece) -> ControlFlow<()>,
-) -> Result<Option<Totals>, RunError> {
+) -> Result<Visited, RunError> {
     let needed = [STUDIO, &[Permission::ReportExport]].concat();
     reading(
         db,
@@ -97,19 +99,22 @@ pub(super) fn visit(
         limit,
         |tx, query, heads, _| {
             let mut whole = visit(Piece::Heads(heads)).is_continue();
-            if !whole {
-                return Ok(None);
+            if whole {
+                read(tx, &query.lines(0, u64::MAX), |line| {
+                    let next = visit(Piece::Line(line));
+                    whole = next.is_continue();
+                    next
+                })?;
             }
-            read(tx, &query.lines(0, u64::MAX), |line| {
-                let next = visit(Piece::Line(line));
-                whole = next.is_continue();
-                next
-            })?;
-            if whole && query.totals() {
-                Ok(totals(tx, query)?.1)
+            let totals = if whole && query.totals() {
+                totals(tx, query)?.1
             } else {
-                Ok(None)
-            }
+                None
+            };
+            Ok(Visited {
+                totals,
+                personal: query.personal().to_vec(),
+            })
         },
     )
 }
@@ -190,7 +195,7 @@ fn reading<T>(
     if !needed.iter().all(|needed| permissions.contains(needed)) {
         return Err(RunError::NotAllowed);
     }
-    let (branches, names): (Vec<BranchId>, _) = super::circulation::branches(&tx, operator)
+    let (branches, names): (Vec<BranchId>, _) = super::circulation::assigned_to(&tx, operator)
         .map_err(failed)?
         .into_iter()
         .unzip();
