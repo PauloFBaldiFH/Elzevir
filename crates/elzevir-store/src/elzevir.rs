@@ -147,31 +147,6 @@ fn import_registrations(
     Ok(WriteOutput::RegistrationsImported)
 }
 
-/// The commands of the staff accounts.
-fn staff(
-    tx: &WriteTx<'_>,
-    command: &StaffCommand,
-) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
-    match command {
-        StaffCommand::SetReportBranch {
-            login,
-            branch,
-            grant,
-        } => set_report_branch(tx, login, *branch, *grant),
-        StaffCommand::Create {
-            login,
-            password_hash,
-            permissions,
-        } => create_staff(tx, login, password_hash, permissions),
-        StaffCommand::Profile(command) => crate::staff_profiles::apply(tx, command),
-        StaffCommand::MigrateKoha(batch) => crate::koha_staff::apply(tx.connection(), batch),
-        // The audit row the writer has just written is the whole effect.
-        StaffCommand::SignInRefused(_) => Ok(WriteOutput::SignInRefusalRecorded),
-        StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
-        StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
-    }
-}
-
 /// Applies one command of the application.
 fn dispatch(
     tx: &WriteTx<'_>,
