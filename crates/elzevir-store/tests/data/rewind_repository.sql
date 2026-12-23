@@ -1,36 +1,36 @@
--- Undo migration 316 (the choices about the fees of holds).
+-- Undo migration 317 (the choices about the fees of holds).
 ALTER TABLE circulation_settings DROP COLUMN title_hold_fee;
 ALTER TABLE circulation_settings DROP COLUMN hold_fee_mode;
--- Undo migration 315 (the fields of an Item a limited account changes).
+-- Undo migration 316 (the fields of an Item a limited account changes).
 ALTER TABLE staff_settings DROP COLUMN limited_item_fields;
--- Undo migration 314 (holds on several titles or Items in one step).
+-- Undo migration 315 (holds on several titles or Items in one step).
 ALTER TABLE circulation_settings DROP COLUMN several_items;
 ALTER TABLE circulation_settings DROP COLUMN several_titles;
--- Undo migration 313 (the choices about holds at the desk).
+-- Undo migration 314 (the choices about holds at the desk).
 ALTER TABLE circulation_settings DROP COLUMN print_slip_when_set_aside;
 ALTER TABLE circulation_settings DROP COLUMN pass_expired_hold_on;
 ALTER TABLE holds DROP COLUMN passed_on;
 ALTER TABLE circulation_settings DROP COLUMN allow_hold_policy_override;
--- Undo migration 312 (what an Item has when its loan is not renewed).
+-- Undo migration 313 (what an Item has when its loan is not renewed).
 DROP TABLE items_without_renewal;
--- Undo migration 311 (whether a hold filled at a terminal waits for the staff).
+-- Undo migration 312 (whether a hold filled at a terminal waits for the staff).
 ALTER TABLE circulation_settings DROP COLUMN terminal_holds_wait;
--- Undo migration 310 (where an Item is kept once it passes the desk).
+-- Undo migration 311 (where an Item is kept once it passes the desk).
 DROP TABLE items_in_passing;
 DROP TABLE shelf_rules;
--- Undo migration 309 (the statuses whose Items fill no hold).
+-- Undo migration 310 (the statuses whose Items fill no hold).
 DROP TABLE statuses_without_holds;
--- Undo migration 308 (where a hold is picked up and its note).
+-- Undo migration 309 (where a hold is picked up and its note).
 ALTER TABLE circulation_settings DROP COLUMN patron_notes;
 ALTER TABLE holds DROP COLUMN note;
 ALTER TABLE patron_categories DROP COLUMN shelf_pickup_allowed;
 ALTER TABLE circulation_settings DROP COLUMN pickup_where_on_shelf;
--- Undo migration 307 (the choices about an ended enrolment and about renewals).
+-- Undo migration 308 (the choices about an ended enrolment and about renewals).
 ALTER TABLE circulation_settings DROP COLUMN renew_when_fine_is_paid;
 ALTER TABLE circulation_settings DROP COLUMN staff_set_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN expired_patron_may_not;
 ALTER TABLE circulation_settings DROP COLUMN credits_lower_renewal_debt;
--- Undo migration 306 (the days of a hold).
+-- Undo migration 307 (the days of a hold).
 ALTER TABLE circulation_settings DROP COLUMN later_day;
 ALTER TABLE circulation_settings DROP COLUMN patrons_choose_later_day;
 ALTER TABLE circulation_settings DROP COLUMN required_days;
@@ -41,40 +41,43 @@ ALTER TABLE circulation_settings DROP COLUMN default_end;
 ALTER TABLE circulation_settings DROP COLUMN default_end_after;
 ALTER TABLE circulation_settings DROP COLUMN default_end_unit;
 ALTER TABLE holds DROP COLUMN wanted_until;
--- Undo migration 305 (the pickup branch a hold starts with).
+-- Undo migration 306 (the pickup branch a hold starts with).
 ALTER TABLE circulation_settings DROP COLUMN default_pickup;
--- Undo migration 304 (the status an Item gets at the desk).
+-- Undo migration 305 (the status an Item gets at the desk).
 DROP TABLE desk_status_rules;
--- Undo migration 303 (what a circulation policy says of its lost Items).
+-- Undo migration 304 (what a circulation policy says of its lost Items).
 DROP TABLE policy_loss_charges;
--- Undo migration 302 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
+-- Undo migration 303 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
 ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
 ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;
 ALTER TABLE staff_settings DROP COLUMN session_minutes;
 ALTER TABLE staff_settings DROP COLUMN wrong_passwords_before_wait;
 ALTER TABLE circulation_settings DROP COLUMN allow_held_item_checkout;
--- Undo migration 301 (the choices about closed days, overdue restrictions, renewals and withdrawing).
+-- Undo migration 302 (the choices about closed days, overdue restrictions, renewals and withdrawing).
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
 ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
 ALTER TABLE circulation_settings DROP COLUMN overdue_restriction_end;
 ALTER TABLE circulation_settings DROP COLUMN debt_blocks_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN expire_holds_on_closed_days;
 ALTER TABLE circulation_settings DROP COLUMN pickup_skips_closed_days;
--- Undo migration 300 (the choices about staff accounts).
+-- Undo migration 301 (the choices about staff accounts).
 DROP TABLE staff_settings;
--- Undo migration 299 (the second copy of a title, holds filled at check-in and what may be held).
+-- Undo migration 300 (the second copy of a title, holds filled at check-in and what may be held).
 ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
 ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
 ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
--- Undo migration 298 (the choices about the money of a lost Item and about credits).
+-- Undo migration 299 (the choices about the money of a lost Item and about credits).
 ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
 ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN forgive_lost_item_fine;
 ALTER TABLE circulation_settings DROP COLUMN charge_lost_items;
--- Undo migration 297 (the choices about the patron's account in the OPAC).
+-- Undo migration 298 (the choices about the patron's account in the OPAC).
 DROP TABLE opac_account_settings;
+-- Undo migration 297 (the batches of records).
+DROP TABLE record_batch_rows;
+DROP TABLE record_batches;
 -- Undo migration 296 (records told apart).
 DROP TABLE records_apart;
 -- Undo migration 295 (the renewal by the patron).
