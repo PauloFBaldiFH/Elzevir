@@ -174,7 +174,7 @@ pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
     HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
     OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
-    OpacPasswordChange, OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative,
+    OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRegistration, OpacRelative,
     OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep,
     RegistrationValues,
 };
@@ -361,12 +361,13 @@ pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
-    DuplicatesView, EnrolmentEnding, ExtraInput, FieldRule, FirstCategoryView, GuarantorRow,
-    HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode, LoanLine, Notice, PasswordSection,
-    PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, RestrictionLift,
-    RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction,
-    SituationRow, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
-    StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
+    DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
+    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode, LoanLine, Notice,
+    PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine,
+    ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView,
+    SheetResult, SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction,
+    StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry, StaffPatron,
+    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
     StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
     StatusChip,
 };

@@ -67,6 +67,7 @@ mod carousel_settings;
 mod catalog;
 mod catalog_settings;
 mod category_move;
+mod charge_reduction;
 mod checkin_line;
 mod checkout_slip;
 mod chosen_due;
@@ -161,6 +162,7 @@ mod library_lists;
 mod link_lines;
 mod loan_notes;
 mod loan_refusals;
+mod manual_entry;
 mod move_search;
 mod new_record;
 mod new_work;
@@ -227,6 +229,7 @@ mod patrons;
 mod payment_methods;
 mod personal_nav;
 mod pill_loans;
+mod policy_consent;
 mod print_adjustments;
 mod print_images;
 mod print_notices;
@@ -345,6 +348,9 @@ pub struct WebConfig {
     /// Days after their last change after which purchase suggestions no longer pending are
     /// deleted; the Privacy page says so (item 66).
     pub suggestions_days: Option<u32>,
+    /// The address of the library's privacy policy (docs/specs/opac/privacy-policy-consent.md,
+    /// item 1); without one no patron is asked to accept it.
+    pub policy_url: Option<String>,
     /// The server sends the e-mail notices: `[notices.email]` is set
     /// (docs/specs/circulation/notices.md, item 47).
     pub notices_by_email: bool,
@@ -437,6 +443,7 @@ impl Default for WebConfig {
             reading_history_days: None,
             anonymize_expired_days: None,
             suggestions_days: None,
+            policy_url: None,
             notices_by_email: false,
             expires_waiting_holds: false,
             patrons_control_auto_renewal: false,
@@ -586,6 +593,8 @@ pub struct AppState {
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
     loan_notes: Option<Arc<dyn elzevir_app::loan_notes::LoanNotes>>,
+    /// The patrons' answers to the privacy policy (privacy-policy-consent.md).
+    policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
     erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
     patron_batches: Option<Arc<dyn elzevir_app::patron_batches::PatronBatches>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
@@ -785,6 +794,7 @@ impl AppState {
             messages: None,
             erasures: None,
             loan_notes: None,
+            policy_answers: None,
             patron_batches: None,
             own_passwords: None,
             account_messages: None,
@@ -1438,6 +1448,17 @@ impl AppState {
         self
     }
 
+    /// Connects the patrons' answers to the library's privacy policy
+    /// (docs/specs/opac/privacy-policy-consent.md).
+    #[must_use]
+    pub fn with_policy_answers(
+        mut self,
+        answers: Arc<dyn elzevir_app::policy_answers::PolicyAnswers>,
+    ) -> Self {
+        self.policy_answers = Some(answers);
+        self
+    }
+
     /// Connects the notes patrons write about their loans
     /// (docs/specs/circulation/loan-notes.md). Without them the account offers none and the
     /// staff list answers 404.
@@ -1586,6 +1607,7 @@ impl AppState {
 fn account_pages() -> Router<AppState> {
     opac_password_change::routes()
         .merge(opac_privacy::routes())
+        .merge(policy_consent::routes())
         .route(
             "/conta/historico/exportar",
             get(opac_reading_history::export),
@@ -1729,6 +1751,10 @@ fn item_grid_routes() -> Router<AppState> {
 /// gets its header, and every answer gets the page headers.
 fn layered(routes: Router<AppState>, state: AppState) -> Router {
     routes
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            policy_consent::gate,
+        ))
         // Inside the header's layer, so the pages it writes get the header too.
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

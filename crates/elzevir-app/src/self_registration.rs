@@ -39,6 +39,10 @@ pub struct SelfRegistration {
     pub enrolled: Date,
     /// The Argon2id hash of the password.
     pub password_hash: String,
+    /// The privacy policy the person accepted: when, and its address then; `None` when the
+    /// library did not ask (privacy-policy-consent.md, item 8).
+    #[serde(default)]
+    pub accepted_policy: Option<(Timestamp, String)>,
 }
 
 impl SelfRegistration {
@@ -305,6 +309,7 @@ mod tests {
             category: PatronCategoryId(1),
             enrolled: date(2026, 12, 5),
             password_hash: String::new(),
+            accepted_policy: None,
         }
     }
 

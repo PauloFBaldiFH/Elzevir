@@ -32,6 +32,7 @@ use crate::notice::NoticeSettings;
 use crate::notice_email::NoticeEmail;
 use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
 use crate::patron_form::{FormFields, PatronForm};
+use crate::policy_consent::PolicyConsent;
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
 use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
@@ -246,6 +247,11 @@ pub struct CirculationRow {
     /// `circulation.enrolment.notice_email` (Koha: `EmailFieldPrimary`,
     /// `EmailFieldPrecedence` and `EmailFieldSelection`).
     pub notice_email: Option<NoticeEmail>,
+    /// `circulation.privacy.policy_consent` (Koha: `PrivacyPolicyConsent`).
+    pub policy_consent: Option<PolicyConsent>,
+    /// `circulation.privacy.unsubscribe_reflection_days` (Koha:
+    /// `UnsubscribeReflectionDelay`).
+    pub unsubscribe_reflection_days: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -300,6 +306,8 @@ impl CirculationRow {
         patron_self_registration_age_restriction: None,
         show_patron_first_name: None,
         notice_email: None,
+        policy_consent: None,
+        unsubscribe_reflection_days: None,
         row_version: 0,
     };
 
@@ -396,6 +404,8 @@ pub struct CirculationPolicy {
     patron_self_registration_age_restriction: Resolved<u32>,
     show_patron_first_name: Resolved<bool>,
     notice_email: Resolved<NoticeEmail>,
+    policy_consent: Resolved<PolicyConsent>,
+    unsubscribe_reflection_days: Resolved<u32>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -812,6 +822,12 @@ impl CirculationPolicy {
             patron_loan_notes: saved_or_koha(
                 row.saved(row.patron_loan_notes),
                 koha_boolean(ChoiceKey::PatronLoanNotes),
+            ),
+            // Koha installs the preference empty: disabled.
+            policy_consent: saved_or_koha(row.saved(row.policy_consent), PolicyConsent::NotAsked),
+            unsubscribe_reflection_days: saved_or_koha(
+                row.saved(row.unsubscribe_reflection_days),
+                koha_whole_number(ChoiceKey::UnsubscribeReflectionDays),
             ),
             patron_changes_pickup: saved_or_koha(
                 row.saved(row.patron_changes_pickup),
@@ -1236,6 +1252,21 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn patron_loan_notes(&self) -> Resolved<bool> {
         self.patron_loan_notes
+    }
+
+    /// Whether patrons are asked to accept the library's privacy policy (Koha:
+    /// `PrivacyPolicyConsent`, disabled).
+    #[must_use]
+    pub const fn policy_consent(&self) -> Resolved<PolicyConsent> {
+        self.policy_consent
+    }
+
+    /// How many days after refusing the policy, or asking for their data to be erased, a
+    /// patron may change their mind before the account is closed; zero, the default, for
+    /// never (Koha: `UnsubscribeReflectionDelay`, empty).
+    #[must_use]
+    pub const fn unsubscribe_reflection_days(&self) -> Resolved<u32> {
+        self.unsubscribe_reflection_days
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
