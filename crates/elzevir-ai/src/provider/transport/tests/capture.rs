@@ -113,6 +113,42 @@ async fn disabled_vision_is_an_exchange_error() {
     ));
 }
 
+#[tokio::test]
+async fn subjects_are_asked_in_the_interface_language_with_the_images_alone() {
+    let server = Server::new().await;
+    let client = server
+        .provider(Protocol::ChatCompletions, HOST, DEADLINE)
+        .with_vision_model("catalog-vision")
+        .unwrap();
+    for (text, count) in [(r#"{"Work":{"subject":["Marés"]}}"#, Some(1)), ("{}", None)] {
+        let serving = async {
+            let (mut stream, _, body) = server.request().await;
+            let instructions = body["messages"][0]["content"].as_str().unwrap();
+            assert!(instructions.contains("Work.subject") && instructions.contains("tag pt-BR"));
+            // The images and one fixed sentence: nothing of the record.
+            let sent = body["messages"][1]["content"].as_array().unwrap();
+            assert_eq!(sent.len(), 2);
+            assert_eq!(
+                sent[0]["text"],
+                "Suggest the subjects of the publication in the attached photographs."
+            );
+            let reply = json!({
+                "choices":[{"finish_reason":"stop","message":{"role":"assistant","content":text}}],
+                "usage":{"prompt_tokens":82,"completion_tokens":27}
+            });
+            stream
+                .write_all(&success(&reply.to_string()))
+                .await
+                .unwrap();
+        };
+        let photos = vec![photo(12, 18)];
+        let read = crate::subjects::read_subject_photos(&client, photos, "pt-BR");
+        let reading = tokio::join!(read, serving).0.unwrap();
+        assert_eq!(reading.terms.map(|terms| terms.as_slice().len()), count);
+        assert_eq!(reading.usage, USAGE);
+    }
+}
+
 fn title_reply() -> String {
     json!({
         "type":"message", "role":"assistant", "stop_reason":"end_turn",
