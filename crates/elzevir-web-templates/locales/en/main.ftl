@@ -1520,6 +1520,14 @@ call-all = Always
 call-later = From the second
 call-never = Never
 call-separator = Separator between parts
+call-starters = Start from a ready profile
+call-starters-hint = Choose the one closest to your library. It fills the fields below, and nothing is saved until you save. The number beside each one is a fictional example.
+call-starter-school = School or small library, with the first three letters of the author
+call-starter-public = Public library, with an author table
+call-starter-academic = University library, with an author table and the year
+call-starter-special = Specialized library, with the UDC, an author table and the year
+call-starter-congress = Library of Congress Classification, with its own Cutter
+call-starter-personal = Personal collection, with the first three letters of the author
 call-builder = Parts of the call number
 call-builder-hint = Mark the parts to use and put them in shelf order. The text before and after a part shows only when the part has a value, such as “v. ” before the volume.
 call-builder-unread = The layout written below could not be read as parts. Correct it there, or mark the parts again here.
@@ -1646,6 +1654,13 @@ items-found-total = { $count ->
 }
 items-found-none = No item fits this search. Take a filter away or change the words.
 items-found-shelf-limit = The order of the shelf works for up to { $limit } items, so these came by barcode. Choose a branch, a place or a class to have it.
+items-found-replacement-price = Replacement price
+items-found-actions = What to do with the items picked
+items-found-picked = {"{"}count{"}"} picked
+items-found-picked-full = A batch takes up to 1,000 items; take some away to pick others.
+items-found-pick = Pick { $item }
+items-found-pick-page = Pick the items of this page
+items-found-whole = The whole list:
 items-keys-hint = Arrows move, Enter edits and goes down, F2 edits, Ctrl+D copies the cell above, Esc cancels. A scanned barcode on the last row adds a row. Ctrl+V pastes a block of cells copied from a spreadsheet.
 items-error-price = Write the price as 12,50 or 12.50.
 items-error-branch = No branch has this id.
@@ -9360,6 +9375,44 @@ assistant-edit-changed = The record or the subject changed after this was shown,
 assistant-edit-refused = The catalog did not accept this change, and nothing was changed. Open the record and change it in its form, which shows what each field needs.
 assistant-edit-busy = The system is busy, and nothing was changed. Ask again in a moment.
 assistant-edit-unsure = The change did not end as expected. Open the record to see whether it was changed before trying again.
+assistant-name-title = Correction of a name:
+assistant-name-reach = { $works ->
+    [0] No work has this name now, so no record changes.
+    [one] Changes 1 work and { $instances ->
+        [one] 1 record
+       *[other] { $instances } records
+    }.
+   *[other] Changes { $works } works and { $instances ->
+        [one] 1 record
+       *[other] { $instances } records
+    }.
+}
+assistant-name-old-form = The old form stays as a variant, so whoever searches for it still finds the records.
+assistant-name-one-work = If the name is wrong in one work only, do not confirm: open the name in the catalog and use "Correct in one Work only…".
+assistant-name-confirm = { $works ->
+    [0] Correct the name
+    [one] Correct in 1 work
+   *[other] Correct in { $works } works
+}
+assistant-name-saved = The name was corrected.
+assistant-name-changed = The name, or how many works have it, changed after it was shown, so nothing was changed. Ask again to see how it is now.
+assistant-name-refused = The catalog did not accept this correction, and nothing was changed. Open the name in the catalog and correct it there.
+assistant-name-unsure = The correction did not end as expected. Open the name in the catalog to see whether it changed before you try again.
+assistant-deposit-title-start = Start a digital deposit:
+assistant-deposit-title-publish = Publish digital files:
+assistant-deposit-start = It starts as a draft that only the staff see. Then you send the files on the screen of the deposit.
+assistant-deposit-publish = Anybody will be able to find it in the public catalog. The address stays for good: if the deposit is withdrawn later, a notice takes its place.
+assistant-deposit-again = This deposit was public before and was withdrawn.
+assistant-deposit-file-public = Anybody will be able to open it.
+assistant-deposit-file-staff = Only the staff can open it.
+assistant-deposit-file-empty = Has no content yet, so it does not show.
+assistant-deposit-confirm-start = Start the deposit
+assistant-deposit-confirm-publish = Publish the deposit
+assistant-deposit-running = It is being done now. The screen of the deposit shows the result.
+assistant-deposit-started = The deposit was started as a draft. Open it to send the files.
+assistant-deposit-published = The deposit is public. To take it back, open it and withdraw it.
+assistant-deposit-changed = The deposit or the record changed after it was shown, so nothing was done. Ask again to see how it is now.
+assistant-deposit-unsure = This did not end as expected. Open the deposit to see how it is before you try again.
 assistant-key-own = Your own key answers here. Only you use it, and the use goes to your account.
 assistant-key-library = The library's key answers here. The use goes to the library's account.
 assistant-key-use-own = Use a key of my own
@@ -9544,7 +9597,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks, the catalog records and subjects found for it, and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field or more subjects for a record, which only the button of someone who may catalog makes. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
 ai-sends-photos = Sends the page images that the cataloger chooses.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
