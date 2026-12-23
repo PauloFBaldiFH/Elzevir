@@ -20,6 +20,7 @@ use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{
     BranchId, CollectionId, InstanceId, ItemId, Money, PolicyId, SublocationId,
 };
+use elzevir_domain::lc_cutter::LcSource;
 use elzevir_web_templates::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
@@ -442,6 +443,9 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
     if let Some(used) = &reasons.event {
         said.push(about_event(t, used));
     }
+    if let Some(source) = reasons.cutter {
+        said.push(about_cutter(t, source));
+    }
     match &reasons.translator {
         Some(TranslatorUsed::Marked { heading, letters }) => said.push(t.get_texts(
             "call-why-translator",
@@ -451,6 +455,15 @@ fn why(t: &elzevir_web_templates::I18n, reasons: &elzevir_app::call_number::Reas
         None => {}
     }
     said.join(" ")
+}
+
+/// What the person reads about a Cutter of the Library of Congress (CN-07).
+fn about_cutter(t: &elzevir_web_templates::I18n, source: LcSource) -> String {
+    t.get(match source {
+        LcSource::Table => "call-why-lc",
+        LcSource::Between => "call-why-lc-between",
+        LcSource::Numeral => "call-why-lc-numeral",
+    })
 }
 
 /// What the person reads about how a biography was filed (CN-09), if the entry does not
@@ -788,6 +801,7 @@ pub(crate) async fn preview(
             return Json(json!({"message":message})).into_response();
         }
         Ok(Ok(Err(Issue::Volume))) => "call-volume-count",
+        Ok(Ok(Err(Issue::WholeNumber(_)))) => "call-lc-whole",
         Ok(Ok(Err(Issue::Value))) => "call-no-value",
         Ok(Ok(Err(Issue::Layout))) => "call-profile-stale",
         Ok(Ok(Err(Issue::Unverified))) => "call-table-unverified",
@@ -940,6 +954,7 @@ mod tests {
     #[test]
     fn every_reason_of_a_preview_reads_in_both_languages() {
         use elzevir_app::call_number::{Article, EntrySource, Form, Reasons, TitleUsed};
+        use elzevir_domain::lc_cutter::LcSource;
         let portuguese = I18n::portuguese().unwrap();
         for t in [I18n::english().unwrap(), portuguese] {
             let said = |source, form, article| {
@@ -953,6 +968,7 @@ mod tests {
                     biography: None,
                     criticism: None,
                     event: None,
+                    cutter: None,
                 };
                 super::why(&t, &reasons)
             };
@@ -978,6 +994,10 @@ mod tests {
             ] {
                 let text = said(EntrySource::Main, Some(form), None);
                 assert!(seen.insert(text), "{form:?}");
+            }
+            for source in [LcSource::Table, LcSource::Between, LcSource::Numeral] {
+                let text = super::about_cutter(&t, source);
+                assert!(seen.insert(text), "{source:?}");
             }
             for article in [Article::Skipped("Os".into()), Article::Unsure("Os".into())] {
                 let text = said(EntrySource::Main, None, Some(article));
@@ -1005,6 +1025,7 @@ mod tests {
                         biography: None,
                         criticism: None,
                         event: None,
+                        cutter: None,
                     },
                 );
                 assert!(text.contains("“Título um”"), "{text}");
@@ -1125,6 +1146,7 @@ mod tests {
                     biography: None,
                     criticism: None,
                     event: None,
+                    cutter: None,
                 };
                 super::why(&t, &reasons)
             };
