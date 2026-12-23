@@ -91,6 +91,9 @@ tools that Elzevir runs. Its contracts are in the
   system; then the scenario suite, removal of the old route and the
   staff guide.
 - **Out.** Patrons, operations, reports, and the OPAC.
+- **Delivered** on 2026-12-22 (pull request 1647), with a fifth part asked
+  by Paulo that day: whether a person may use a key of their own (item
+  2.11 of the specification).
 
 ### E5. Patrons and circulation, read only
 
@@ -105,6 +108,9 @@ tools that Elzevir runs. Its contracts are in the
   reference of one conversation is not valid in another.
 - **Pull requests.** Picker, patron situation and cards; then Item and
   counters.
+- **Added.** The library decides whether the assistant takes questions
+  about patrons at all, and that choice starts off (item 2.12 of the
+  specification).
 - **Out.** A search for a patron by name made by the model, edits, and
   reading history.
 

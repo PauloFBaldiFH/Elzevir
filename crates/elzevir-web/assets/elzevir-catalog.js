@@ -169,6 +169,7 @@ async function loadFields(card) {
     card.append(box);
     card.dataset.fieldsState = "loaded";
     startForm(card);
+    showMissing(card, box);
     const grid = card.closest(".family-grid");
     if (grid) follow(grid);
   } catch {
@@ -228,6 +229,39 @@ function editBlock(card) {
   if (!card) return;
   if (!card.classList.contains("focused")) focusLevel(card);
   if (card.classList.contains("focused")) loadFields(card);
+}
+
+// What the block misses, as the form just read says it: a field filled and saved takes
+// the mark off (quality-rules.md, item 18).
+function showMissing(card, box) {
+  const read = box.querySelector("template.form-missing");
+  const top = card.querySelector(":scope > .card-top");
+  if (!read || !top) return;
+  const held = top.querySelector(".missing-mark");
+  const focused = held !== null && held === document.activeElement;
+  held?.remove();
+  top.querySelector(":scope > .entity-pill")?.after(read.content.cloneNode(true));
+  if (focused) (top.querySelector(".missing-mark") ?? card).focus();
+}
+
+// The mark goes to the first field that misses a value, or to the copies (item 17).
+async function fillMissing(mark) {
+  const stack = mark.closest(".items-stack");
+  if (stack) {
+    const items = stack.previousElementSibling?.querySelector('[data-action="edit-items"]');
+    if (items) openItemGrid(items);
+    return;
+  }
+  const card = mark.closest(".card[data-level]");
+  if (!card) return;
+  if (!card.classList.contains("focused")) focusLevel(card);
+  // An edit not sent elsewhere kept the focus: its question is open.
+  if (!card.classList.contains("focused")) return;
+  await loadFields(card);
+  const field = card.querySelector(".form-field[data-expected]");
+  if (!field) return;
+  field.querySelector("input:not([type=hidden]), select, textarea, .row-add")?.focus({ preventScroll: true });
+  field.scrollIntoView({ block: "center" });
 }
 
 // The record toolbar (listagem.md, item 45f).
@@ -1684,6 +1718,7 @@ document.addEventListener("click", (event) => {
     if (action.dataset.action === "edit-items" && action.dataset.pick === "focused") openItemGrid(itemsButton(action));
     else if (action.dataset.action === "edit-items" && action.dataset.from) openItemGrid(action);
     else if (action.dataset.action === "edit-block") editBlock(action.closest(".card[data-level]"));
+    else if (action.dataset.action === "missing-field") fillMissing(action);
     else if (action.dataset.action === "collapse-family") collapseFamily(action);
     else if (action.dataset.action === "family-to-list") familyToList(action.dataset.head);
     if (action.dataset.action === "pile") return pile();
@@ -2902,6 +2937,7 @@ class ItemGridElement extends HTMLElement {
         language: languageChoice,
       },
       volume: tools.querySelector(".call-volume").value,
+      volume_each: tools.querySelector(".call-volume-each").checked,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
       rows: before.map(([, copy, inventory, home, collection], i) => ({
         copy, inventory, home, collection, item: Number(targets[i].dataset.id) || null,
@@ -4073,8 +4109,9 @@ async function confirmMove(form) {
   }
   const confirm = form.querySelector(".move-confirm");
   const problem = form.querySelector(".move-problem");
-  // The list of likely duplicates opens the merge dialog outside the catalog screen.
-  const token = document.querySelector(".catalog, .authority-duplicates")?.dataset.csrf ?? "";
+  // The lists of likely duplicates and of headings without a record open the merge dialog
+  // outside the catalog screen.
+  const token = document.querySelector(".catalog, .authority-duplicates, .authority-unrecorded")?.dataset.csrf ?? "";
   confirm.disabled = true;
   let response;
   try {

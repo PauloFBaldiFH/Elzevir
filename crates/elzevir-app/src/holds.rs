@@ -183,6 +183,45 @@ pub struct HoldSuspensionRequest {
     pub change: SuspensionChange,
 }
 
+/// A patron moving their own hold to another pickup branch
+/// (docs/specs/opac/patron-account.md, item 25b).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct HoldPickupChange {
+    /// Whose hold: a hold of another patron is refused.
+    pub patron: PatronId,
+    /// Which hold.
+    pub hold: HoldId,
+    /// The branch where the patron wants to pick it up.
+    pub pickup: BranchId,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// A hold its patron may move, with the branches it may be picked up at.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PickupChoices {
+    /// The Instance's title.
+    pub title: String,
+    /// Where it is picked up now.
+    pub pickup: BranchId,
+    /// That branch's name.
+    pub now: String,
+    /// The branches that serve, by name; the present one may no longer be among them.
+    pub branches: Vec<(BranchId, String)>,
+}
+
+/// Why a patron may not move a hold now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PickupChangeRefusal {
+    /// The Item already waits for the patron on the hold shelf of the pickup branch.
+    #[error("the item already waits for the patron")]
+    Waiting,
+    /// The library does not let patrons move a hold in this state
+    /// (`circulation.holds.patron_changes_pickup`).
+    #[error("the library does not let patrons change the pickup of a hold in this state")]
+    NotAllowed,
+}
+
 /// A hold placed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct HoldPlaced {
@@ -273,6 +312,9 @@ pub enum HoldRefused {
     /// (Koha: `Koha::Exceptions::Hold::CannotSuspendFound`).
     #[error("a hold already set aside cannot be suspended")]
     SuspendSetAside,
+    /// The patron may not move the hold now (patron-account.md, item 25b).
+    #[error(transparent)]
+    PickupChange(#[from] PickupChangeRefusal),
     /// The list's action names more holds than one action takes (holds.md, item 32).
     #[error("more than {most} holds at once")]
     TooManyAtOnce {
@@ -320,6 +362,8 @@ impl HoldRefused {
             Self::SetAside => "hold-error-set-aside",
             Self::NotSetAside => "hold-error-not-set-aside",
             Self::SuspendSetAside => "hold-error-suspend-set-aside",
+            Self::PickupChange(PickupChangeRefusal::Waiting) => "opac-hold-pickup-waiting",
+            Self::PickupChange(PickupChangeRefusal::NotAllowed) => "opac-hold-pickup-off",
             Self::TooManyAtOnce { .. } => "waiting-error-too-many",
             Self::NoWaitingHold => "waiting-collect-error-not-waiting",
             Self::NotPastLastDay(Some(_)) => "waiting-collect-error-not-past",
@@ -390,6 +434,8 @@ pub struct PatronHold {
     pub note: Option<String>,
     /// What the patron may do to give it up.
     pub giving_up: GivingUp,
+    /// Whether the patron may move it to another pickup branch.
+    pub pickup_may_change: bool,
 }
 
 /// How a hold ended (holds.md, item 25).

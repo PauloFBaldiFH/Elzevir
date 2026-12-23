@@ -9,6 +9,7 @@ use elzevir_app::loans::{
     checked_barcode,
 };
 use elzevir_app::staff::Permission;
+use elzevir_app::undo_checkout::BeforeCheckout;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::{
@@ -232,14 +233,16 @@ fn held_for_another(answered: Option<ItemHold>, patron: PatronId) -> Option<Held
 
 /// Stores the loan, queues the checkout notice from `rules_branch`, the branch whose rules
 /// the loan follows (Koha's `CircControl`), and moves the Item to the desk's branch and
-/// finds it if it was lost (Koha: `AddIssue` and `SendCirculationAlert`).
+/// finds it if it was lost (Koha: `AddIssue` and `SendCirculationAlert`). Returns with the
+/// loan what it found, to undo it.
 fn record_loan(
     connection: &Connection,
     (item, rules_branch): (i64, BranchId),
     request: &CheckoutRequest,
     due: &impl std::fmt::Display,
     (auto_renew, policy): (bool, &CirculationPolicy),
-) -> rusqlite::Result<LoanId> {
+) -> rusqlite::Result<(LoanId, BeforeCheckout)> {
+    let mut before = crate::undo_checkout::before(connection, item, request.patron)?;
     connection.execute(
         "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site, auto_renew)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -268,10 +271,6 @@ fn record_loan(
         &request.at,
     )?;
     crate::returns::note_checkout(connection, request.patron.0, &request.at.to_string())?;
-    let was_lost: bool =
-        connection.query_row("SELECT lost <> 0 FROM items WHERE id = ?1", [item], |row| {
-            row.get(0)
-        })?;
     let lost_on = crate::lost_found::lost_on(connection, item, &request.at)?;
     connection.execute(
         "UPDATE items SET holding_branch = ?2, lost = 0, lost_on = NULL,
@@ -279,7 +278,7 @@ fn record_loan(
          WHERE id = ?1",
         params![item, request.desk.0],
     )?;
-    if was_lost {
+    if before.lost != 0 {
         // Koha: `AddIssue` sets `itemlost` to 0, and `Koha::Item::store` runs the finding.
         let place = crate::lost_found::FoundAt {
             desk: Some(request.desk),
@@ -287,10 +286,12 @@ fn record_loan(
             lost_on,
         };
         let rules = read_rules(connection)?;
-        crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;
+        let found =
+            crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;
+        before.settled = crate::undo_checkout::settled(&found);
     }
     crate::desk_statuses::pass(connection, DeskMoment::CheckOut, item)?;
-    Ok(loan)
+    Ok((loan, before))
 }
 
 /// Returns an Item on loan to another patron before it is lent, and says who had it. An
@@ -618,7 +619,7 @@ pub(crate) fn checkout(
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
     let due = shorten(chosen.unwrap_or(due), shortened, request, &mut check.alerts);
     let auto_renew = renews_itself(request, policy, &rules, &scope);
-    let loan = record_loan(
+    let (loan, mut before) = record_loan(
         connection,
         (item.id, item.holding_branch),
         request,
@@ -627,7 +628,7 @@ pub(crate) fn checkout(
     )
     .map_err(storage)?;
     let until = policy.holds_counted_until(request.at.date());
-    fill_at_checkout(
+    before.hold = fill_at_checkout(
         connection,
         &rules,
         (&hold_item, item.instance),
@@ -641,6 +642,7 @@ pub(crate) fn checkout(
             loan,
             due,
             alerts: check.alerts,
+            before,
             returned_from,
         },
     )))

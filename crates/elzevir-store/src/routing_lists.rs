@@ -238,7 +238,7 @@ fn read_list(
     };
     let patrons = connection
         .prepare_cached(
-            "SELECT p.id, coalesce(p.first_name, ''), p.surname, p.cardnumber, b.name
+            "SELECT p.id, coalesce(p.preferred_name, p.first_name, ''), p.surname, p.cardnumber, b.name
              FROM routing_list_patrons r
              JOIN patrons p ON p.id = r.patron_id
              JOIN branches b ON b.id = p.branch_id

@@ -904,6 +904,16 @@
               }
             }
           },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "No token, or an unknown or expired one.",
             "content": {
@@ -925,6 +935,106 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/patron/loans/{item}/note": {
+      "put": {
+        "operationId": "writeLoanNote",
+        "summary": "Write, change or remove the patron's note about one of their loans, when the library takes notes.",
+        "tags": [
+          "patron"
+        ],
+        "security": [
+          {
+            "patronToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NoteWriting"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The note is as sent."
+          },
+          "400": {
+            "description": "The body is not a note.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The server has no patron accounts or notes, or the Item is not on loan to the patron.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The library takes no notes about loans (`not_allowed`), or the text has more than 500 characters (`too_long`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The patron accounts or circulation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "item",
+            "in": "path",
+            "required": true,
+            "description": "The Item of the loan.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
       }
     },
     "/api/v1/patron/loans/{item}/renewal": {
@@ -966,6 +1076,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1040,6 +1160,16 @@
               }
             }
           },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "No token, or an unknown or expired one.",
             "content": {
@@ -1091,6 +1221,16 @@
           },
           "404": {
             "description": "The server has no patron accounts or circulation, or the resource is not the patron's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1173,6 +1313,16 @@
               }
             }
           },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "No token, or an unknown or expired one.",
             "content": {
@@ -1241,6 +1391,16 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
                 }
               }
             }
@@ -1335,6 +1495,16 @@
               }
             }
           },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "No token, or an unknown or expired one.",
             "content": {
@@ -1385,6 +1555,116 @@
           },
           "404": {
             "description": "The server has no patron accounts or circulation, the library does not let patrons suspend holds, or the hold is not the patron's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No token, or an unknown or expired one.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The patron accounts or circulation failed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "The hold.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/v1/patron/holds/{id}/pickup": {
+      "put": {
+        "operationId": "changeHoldPickup",
+        "summary": "Move a hold to another pickup branch, when the library lets patrons.",
+        "tags": [
+          "patron"
+        ],
+        "security": [
+          {
+            "patronToken": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PickupChange"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "The hold is picked up at that branch."
+          },
+          "400": {
+            "description": "The body is not a pickup branch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The server has no patron accounts or circulation, or the hold is not the patron's.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The hold already waits for the patron (`set_aside`), the library does not let patrons move it as it stands (`not_allowed`), or the branch does not serve (`pickup`).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Refusal"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The library requires its privacy policy to be accepted, and the patron has not: `policy_not_accepted`. Or the staff set the password and the patron has to choose another one first: `password_change_required`.",
             "content": {
               "application/json": {
                 "schema": {
@@ -1446,7 +1726,8 @@
               "locked",
               "refused",
               "unavailable",
-              "method_not_allowed"
+              "method_not_allowed",
+              "policy_not_accepted"
             ]
           }
         },
@@ -1968,6 +2249,7 @@
               "debt",
               "already_held",
               "on_shelf",
+              "too_long",
               "item_not_allowed",
               "item_required",
               "not_allowed"
@@ -2069,6 +2351,7 @@
             "enum": [
               "suspension",
               "overdues",
+              "failed_notice",
               "staff"
             ]
           },
@@ -2097,7 +2380,8 @@
           "due_at",
           "renewals",
           "renewals_left",
-          "on_site"
+          "on_site",
+          "note"
         ],
         "properties": {
           "item": {
@@ -2131,6 +2415,38 @@
           },
           "on_site": {
             "type": "boolean"
+          },
+          "note": {
+            "type": "object",
+            "nullable": true,
+            "description": "The patron's note about the loan, while the library takes notes.",
+            "required": [
+              "text",
+              "written_at"
+            ],
+            "properties": {
+              "text": {
+                "type": "string"
+              },
+              "written_at": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "NoteWriting": {
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The note; empty removes it."
           }
         },
         "additionalProperties": false
@@ -2239,6 +2555,7 @@
           "suspended",
           "suspended_until",
           "cancellation",
+          "pickup_may_change",
           "note"
         ],
         "properties": {
@@ -2298,6 +2615,10 @@
               "desk"
             ],
             "description": "What the patron may do to give the hold up: cancel it, ask the library to cancel it, nothing more since they asked, or ask at the desk."
+          },
+          "pickup_may_change": {
+            "type": "boolean",
+            "description": "Whether the patron may move the hold to another pickup branch as it stands now."
           },
           "note": {
             "type": "string",
@@ -2372,6 +2693,19 @@
             "format": "date",
             "nullable": true,
             "description": "The day the hold comes back to the queue; absent or null for no end."
+          }
+        },
+        "additionalProperties": false
+      },
+      "PickupChange": {
+        "type": "object",
+        "required": [
+          "pickup"
+        ],
+        "properties": {
+          "pickup": {
+            "type": "integer",
+            "description": "The branch where the patron wants to pick the hold up."
           }
         },
         "additionalProperties": false

@@ -40,7 +40,15 @@ fn example() -> Value {
     })
 }
 
-fn rows(checked: &Checked) -> &Rows<Reach> {
+/// The field of a column, by its place from 0.
+fn shown(checked: &Checked, at: usize) -> &Reach {
+    match &rows(checked).columns[at] {
+        Shown::Field(column) => &column.field,
+        Shown::List(_) => panic!("a list"),
+    }
+}
+
+fn rows(checked: &Checked) -> &Rows<Reach, ReachMany> {
     match &checked.definition().show {
         Show::Rows(rows) => rows,
         Show::Summary(_) => panic!("a summary"),
@@ -79,7 +87,7 @@ fn a_report_is_read_checked_and_written_back_the_same() {
         questions,
         [("since", Answer::Day, false), ("codes", Answer::Text, true)]
     );
-    let agent = &rows(&checked).columns[2].field;
+    let agent = shown(&checked, 2);
     let steps: Vec<_> = agent.steps.iter().map(|step| step.name).collect();
     assert_eq!(steps, ["instance", "work", "primary_agent"]);
     assert_eq!(agent.field.name, "heading");
@@ -106,7 +114,7 @@ fn every_field_of_the_model_can_be_a_column_and_a_level_of_sorting() {
                 "show": {"rows": {"columns": [{"field": field.name}], "order": [{"by": field.name}]}}
             });
             let checked = Definition::read(&body.to_string()).unwrap();
-            assert_eq!(rows(&checked).columns[0].field.field, field);
+            assert_eq!(shown(&checked, 0).field, field);
         }
     }
 }
@@ -287,8 +295,7 @@ fn a_field_stands_in_for_one_of_its_type_that_can_be_missing() {
     let mut body = example();
     body["show"]["rows"]["columns"][0] = json!({ "field": path });
     let checked = Definition::read(&body.to_string()).unwrap();
-    let read: Vec<_> = rows(&checked).columns[0]
-        .field
+    let read: Vec<_> = shown(&checked, 0)
         .each()
         .map(|field| field.field.name)
         .collect();
@@ -342,7 +349,10 @@ fn sorting_by_a_column_keeps_the_order_of_the_author_for_ties() {
     let order = |report: &Checked| -> Vec<_> {
         let levels = rows(report).order.iter();
         levels
-            .map(|level| (level.by.field.name, level.descending))
+            .map(|level| match &level.by {
+                By::Field(by) => (by.field.name, level.descending),
+                By::Column { .. } => panic!("a list"),
+            })
             .collect()
     };
     let by_title = report.sorted(1, true).unwrap();
@@ -361,6 +371,174 @@ fn sorting_by_a_column_keeps_the_order_of_the_author_for_ties() {
 
     body["show"] = json!({"summary": {"measures": [{"of": {"count": "id"}}]}});
     assert!(!read(&body).sorts());
+}
+
+#[test]
+fn a_summary_is_sorted_by_what_it_shows() {
+    let mut body = json!({
+        "version": 2, "entity": "item",
+        "show": {"summary": {
+            "groups": [{"field": "home_branch.name"}, {"field": "lost"}],
+            "measures": [{"of": {"count": "id"}}, {"of": {"sum": "price"}}],
+            "order": [
+                {"by": {"measure": {"count": "id"}}, "descending": true},
+                {"by": {"group": "lost"}}
+            ]
+        }}
+    });
+    let read = |body: &Value| Definition::read(&body.to_string());
+    let flaw = |body: &Value| match read(body) {
+        Err(ReadError::Flawed(flaw)) => flaw,
+        other => panic!("{other:?}"),
+    };
+    let report = read(&body).unwrap();
+    let order = |report: &Checked| -> Vec<_> {
+        let Show::Summary(summary) = &report.definition().show else {
+            panic!("rows");
+        };
+        let named = |by: &Ranked<Reach>| match by {
+            Ranked::Group(field) => field.field.name,
+            Ranked::Measure(of) => of.field().field.name,
+        };
+        (summary.order.iter())
+            .map(|level| (named(&level.by), level.descending))
+            .collect()
+    };
+    assert_eq!(order(&report), [("id", true), ("lost", false)]);
+    // The columns are the groups and then the measures.
+    let by_price = report.sorted(3, true).unwrap();
+    assert_eq!(
+        order(&by_price),
+        [("price", true), ("id", true), ("lost", false)]
+    );
+    let by_loss = report.sorted(1, true).unwrap();
+    assert_eq!(order(&by_loss), [("lost", true), ("id", true)]);
+    assert!(report.sorted(4, false).is_none());
+
+    // A ranking keeps its first lines, and in another order they would be others.
+    body["limit"] = json!(10);
+    assert!(!read(&body).unwrap().sorts());
+
+    for (level, refused) in [
+        (
+            json!({"group": "barcode"}),
+            Flaw::NotShown("barcode".into()),
+        ),
+        (
+            json!({"measure": {"distinct": "id"}}),
+            Flaw::NotShown("id".into()),
+        ),
+        (json!({"group": "lost"}), Flaw::Repeated("lost".into())),
+    ] {
+        body["show"]["summary"]["order"][0] = json!({ "by": level });
+        assert_eq!(flaw(&body), refused);
+    }
+    body["show"]["summary"]["order"] = json!(vec![json!({"by": {"group": "lost"}}); 9]);
+    let limit = Flaw::TooMany {
+        part: Part::Order,
+        limit: 8,
+    };
+    assert_eq!(flaw(&body), limit);
+}
+
+#[test]
+fn a_column_over_a_list_reads_what_can_be_joined_or_measured() {
+    let mut body = json!({
+        "version": 2, "entity": "work", "questions": [{"name": "role"}],
+        "show": {"rows": {
+            "columns": [
+                {"field": "title"},
+                {"list": {
+                    "of": "contributions",
+                    "where": {"where": {"field": "role", "is": {"equal": {"question": "role"}}}}
+                }, "read": {"joined": "agent.heading"}, "title": "Translators"},
+                {"list": {"of": "instances"}, "read": {"measure": {"count": "id"}}}
+            ],
+            "order": [{"by": {"column": 3}, "descending": true}, {"by": "title"}]
+        }}
+    });
+    let read = |body: &Value| Definition::read(&body.to_string());
+    let report = read(&body).unwrap();
+    // The question is asked although no filter of the rows uses it.
+    assert_eq!(report.questions().count(), 1);
+    // Written as read, so a revision keeps what its author made.
+    let written = serde_json::to_value(serde_json::from_value::<Definition>(body.clone()).unwrap());
+    assert_eq!(written.unwrap(), body);
+    let order = |report: &Checked| -> Vec<_> {
+        (rows(report).order.iter())
+            .map(|level| match &level.by {
+                By::Field(by) => (by.field.name.to_owned(), level.descending),
+                By::Column { column } => (column.to_string(), level.descending),
+            })
+            .collect()
+    };
+    let named = |name: &str, descending| (name.to_owned(), descending);
+    let by_translators = report.sorted(1, false).unwrap();
+    let levels = [named("2", false), named("3", true), named("title", false)];
+    assert_eq!(order(&by_translators), levels);
+
+    let mut refused = |at: &str, value: Value| {
+        let before = body.clone();
+        *body.pointer_mut(at).unwrap() = value;
+        let flaw = match read(&body) {
+            Err(ReadError::Flawed(flaw)) => flaw,
+            other => panic!("{other:?}"),
+        };
+        body = before;
+        flaw
+    };
+    let columns = "/show/rows/columns";
+    let read_of = |at: usize| format!("{columns}/{at}/read");
+    for (at, value, flaw) in [
+        (
+            format!("{columns}/2/list/of"),
+            json!("items"),
+            Flaw::UnknownList("items".into()),
+        ),
+        (
+            read_of(2),
+            json!({"joined": "nothing"}),
+            Flaw::UnknownField("nothing".into()),
+        ),
+        (
+            read_of(1),
+            json!({"joined": "agent.kind"}),
+            Flaw::NotJoined("agent.kind".into()),
+        ),
+        (
+            read_of(1),
+            json!({"measure": {"sum": "agent.heading"}}),
+            Flaw::NotMeasured("agent.heading".into()),
+        ),
+        (
+            format!("{columns}/1/title"),
+            json!(" "),
+            Flaw::BadTitle(" ".into()),
+        ),
+        // The first column is a field, which has a name to sort by, and there is no fourth.
+        (
+            "/show/rows/order/0/by/column".into(),
+            json!(1),
+            Flaw::NoListAt(1),
+        ),
+        (
+            "/show/rows/order/0/by/column".into(),
+            json!(4),
+            Flaw::NoListAt(4),
+        ),
+        (
+            "/show/rows/order/0/by/column".into(),
+            json!(0),
+            Flaw::NoListAt(0),
+        ),
+        (
+            "/show/rows/order/1/by".into(),
+            json!({"column": 3}),
+            Flaw::NoListAt(3),
+        ),
+    ] {
+        assert_eq!(refused(&at, value), flaw, "{at}");
+    }
 }
 
 #[test]

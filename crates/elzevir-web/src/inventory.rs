@@ -36,9 +36,9 @@ const MAX_TEXT: usize = 20_000 * 65;
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct InventoryFields {
     #[serde(default)]
-    csrf: String,
+    pub(crate) csrf: String,
     #[serde(default)]
-    branch: String,
+    pub(crate) branch: String,
     holding: Option<String>,
     #[serde(default)]
     sublocation: String,
@@ -58,12 +58,18 @@ pub(crate) struct InventoryFields {
     out_of_order: Option<String>,
     #[serde(default)]
     barcodes: String,
+    /// The order of the shelves, for a live inventory.
+    #[serde(default)]
+    pub(crate) ordem: String,
     /// `csv` for the report as a file.
     #[serde(rename = "as")]
     format: Option<String>,
 }
 
-fn session_of(state: &AppState, headers: &HeaderMap) -> Result<ActiveSession, Box<Response>> {
+pub(crate) fn session_of(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<ActiveSession, Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
@@ -111,14 +117,12 @@ fn text(value: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.chars().take(64).collect())
 }
 
-/// The scan the form asks for, or the message key of why not.
-fn scan_of(
+/// The part of the collection the form names and which of its Items it expects, or the
+/// message key of why not.
+pub(crate) fn counted(
     fields: &InventoryFields,
-    at: jiff::Zoned,
-) -> Result<(InventoryScan, BarcodesRead), &'static str> {
-    let bad = "inventory-error-date";
-    let seen_on = day(&fields.seen_on).map_err(|()| bad)?.ok_or(bad)?;
-    let not_seen_since = day(&fields.not_seen_since).map_err(|()| bad)?;
+) -> Result<(InventoryArea, InventoryFilters), &'static str> {
+    let not_seen_since = day(&fields.not_seen_since).map_err(|()| "inventory-error-date")?;
     let ids = (
         chosen(&fields.branch),
         chosen(&fields.sublocation),
@@ -127,29 +131,43 @@ fn scan_of(
     let (Ok(branch), Ok(sublocation), Ok(collection)) = ids else {
         return Err("inventory-error-no-barcodes");
     };
+    Ok((
+        InventoryArea {
+            branch: branch.map(BranchId),
+            side: if fields.holding.is_some() {
+                BranchSide::Holding
+            } else {
+                BranchSide::Home
+            },
+            sublocation: sublocation.map(SublocationId),
+            collection: collection.map(CollectionId),
+            call_number_from: text(&fields.call_number_from),
+            call_number_to: text(&fields.call_number_to),
+        },
+        InventoryFilters {
+            not_seen_since,
+            skip_on_loan: fields.skip_on_loan.is_some(),
+            skip_waiting_holds: fields.skip_waiting_holds.is_some(),
+        },
+    ))
+}
+
+/// The scan the form asks for, or the message key of why not.
+fn scan_of(
+    fields: &InventoryFields,
+    at: jiff::Zoned,
+) -> Result<(InventoryScan, BarcodesRead), &'static str> {
+    let bad = "inventory-error-date";
+    let seen_on = day(&fields.seen_on).map_err(|()| bad)?.ok_or(bad)?;
+    let (area, filters) = counted(fields)?;
     let (barcodes, read) = read_barcodes(&fields.barcodes);
     Ok((
         InventoryScan {
             barcodes,
             seen_on,
             at,
-            area: InventoryArea {
-                branch: branch.map(BranchId),
-                side: if fields.holding.is_some() {
-                    BranchSide::Holding
-                } else {
-                    BranchSide::Home
-                },
-                sublocation: sublocation.map(SublocationId),
-                collection: collection.map(CollectionId),
-                call_number_from: text(&fields.call_number_from),
-                call_number_to: text(&fields.call_number_to),
-            },
-            filters: InventoryFilters {
-                not_seen_since,
-                skip_on_loan: fields.skip_on_loan.is_some(),
-                skip_waiting_holds: fields.skip_waiting_holds.is_some(),
-            },
+            area,
+            filters,
             compare: fields.compare.is_some(),
             out_of_order: fields.out_of_order.is_some(),
         },
@@ -237,7 +255,7 @@ pub(crate) async fn read(
     .await
 }
 
-fn problems(t: &I18n, problems: &[InventoryProblem]) -> String {
+pub(crate) fn problems(t: &I18n, problems: &[InventoryProblem]) -> String {
     problems
         .iter()
         .map(|problem| {
@@ -246,6 +264,7 @@ fn problems(t: &I18n, problems: &[InventoryProblem]) -> String {
                 InventoryProblem::Withdrawn => "inventory-problem-withdrawn",
                 InventoryProblem::CheckedOut => "inventory-problem-checked-out",
                 InventoryProblem::WrongPlace => "inventory-problem-wrong-place",
+                InventoryProblem::SetAside => "inventory-problem-set-aside",
                 InventoryProblem::WasLost => "inventory-problem-was-lost",
                 InventoryProblem::OutOfOrder => "inventory-problem-out-of-order",
                 InventoryProblem::NotScanned => "inventory-problem-not-scanned",
@@ -368,7 +387,7 @@ fn choices<Id: Copy>(
         .collect()
 }
 
-fn form_of(fields: &InventoryFields, codes: &CodeLists) -> InventoryForm {
+pub(crate) fn form_of(fields: &InventoryFields, codes: &CodeLists) -> InventoryForm {
     InventoryForm {
         branches: codes
             .branches
@@ -419,6 +438,7 @@ async fn page(
         form,
         refused,
         report,
+        live: state.shelf_inventories.is_some(),
     });
     *response.status_mut() = status;
     response

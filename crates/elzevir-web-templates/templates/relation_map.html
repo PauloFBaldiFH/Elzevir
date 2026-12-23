@@ -1,0 +1,25 @@
+{# Blocks joined by cords and the same relations as a list (docs/specs/interface/relation-map.md). #}
+<section class="relations" aria-labelledby="relations-title">
+  <h2 id="relations-title">{{ heading }}</h2>
+  <div class="family-grid relation-map">{% for column in columns %}
+    <div class="track">
+      <h3 class="col-header">{{ column.heading }}</h3>{% for block in column.blocks %}{% let parents = self.parents(block) %}{% let broken = self.broken(block) %}
+      <article class="card relation-{{ column.look }}" id="{{ block.id }}" data-level="{{ column.look }}" data-node="{{ block.id }}" tabindex="0" aria-labelledby="{{ block.id }}-kind {{ block.id }}-name"{% if block.current %} aria-current="page"{% endif %}{% if !parents.is_empty() %} data-parent="{{ parents }}" data-cord-label="{{ self.labels(block) }}"{% endif %}{% if !broken.is_empty() %} data-cord-missing="{{ broken }}"{% endif %}>
+        <div class="card-top"><span class="entity-pill" id="{{ block.id }}-kind">{{ block.kind }}</span></div>
+        {% if let Some(href) = block.href %}<a class="field-value title-main" id="{{ block.id }}-name" href="{{ href }}">{{ block.name }}</a>{% else %}<span class="field-value title-main" id="{{ block.id }}-name">{{ block.name }}</span>{% endif %}{% for detail in block.details %}
+        <span class="relation-detail">{{ detail }}</span>{% endfor %}
+      </article>{% endfor %}{% if let Some((href, words)) = column.more %}
+      <p class="relation-more"><a href="{{ href }}">{{ words }}</a></p>{% endif %}
+    </div>{% endfor %}
+  </div>
+  <details class="relation-list">
+    <summary>{{ t.get("relation-map-list") }} <span class="muted">· {{ self.total() }}</span></summary>
+    <ul>{% for group in self.groups() %}
+      <li data-of="{{ group.of.id }}"><strong>{{ group.of.kind }}: {{ group.of.name }}</strong>
+        <ul class="cord-lines">{% for line in group.lines %}
+          <li><a class="cord-line" href="#{{ line.to.id }}"><span class="cord-relation">{{ line.relation }}</span> <span class="move-title">{{ line.to.kind }}: {{ line.to.name }}</span>{% if let Some(reason) = line.broken %} <span class="cord-broken">· {{ reason }}</span>{% endif %}</a></li>{% endfor %}
+        </ul></li>{% endfor %}
+    </ul>
+  </details>
+  <script type="module" src="/static/elzevir-relations.js"></script>
+</section>

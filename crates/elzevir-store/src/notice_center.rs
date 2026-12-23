@@ -105,7 +105,7 @@ fn lines(
         .unwrap_or(i64::MAX)
         .saturating_mul(limit);
     let mut statement = connection.prepare_cached(&format!(
-        "SELECT x.id, x.patron_id, p.surname, p.first_name, x.kind, x.level, b.name,
+        "SELECT x.id, x.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), x.kind, x.level, b.name,
                 x.transport, x.day, x.status, x.sent_at, x.to_address
          FROM (SELECT n.* {from}
                  AND (?2 IS NULL OR n.transport = ?2)
@@ -253,7 +253,7 @@ pub(crate) fn resend(
         email: channel == Transport::Email,
         sms: channel == Transport::Mobile,
     };
-    let to = if kind == Some(NoticeTextKind::HoldPlacedToLibrary) {
+    let to = if kind.is_some_and(NoticeTextKind::to_library) {
         let to = crate::hold_placed_notices::branch_address(connection, notice.0);
         let Some(to) = to.map_err(storage)? else {
             return refused(ResendRefusal::NoBranchAddress);
