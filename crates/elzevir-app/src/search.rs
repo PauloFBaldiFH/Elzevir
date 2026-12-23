@@ -1100,6 +1100,22 @@ pub trait SearchIndex: Send + Sync {
         limit: usize,
     ) -> Result<SearchResults, SearchError>;
 
+    /// Every Instance `query` finds, in no order
+    /// (docs/specs/catalog/items-as-a-list.md, item 3). An index that can name them
+    /// without reading each document does so.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn matching(
+        &self,
+        query: &SearchQuery<'_>,
+        scope: SearchScope,
+    ) -> Result<Vec<InstanceId>, SearchError> {
+        let found = self.search(query, scope, 0, usize::MAX)?;
+        Ok(found.hits.into_iter().map(|hit| hit.instance).collect())
+    }
+
     /// The Instances of `instances` that `scope` sees, skipping `offset` and returning at
     /// most `limit`, with how many it sees in all: in `sort`, or in the order of
     /// `instances` when `sort` is `None` (docs/specs/opac/lists.md, items 3 and 5).
@@ -1568,6 +1584,10 @@ mod tests {
 
         fn withdrawn(&self, _: InstanceId) -> Result<bool, CatalogReadError> {
             Ok(false)
+        }
+
+        fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError> {
+            Ok(id)
         }
 
         fn items(&self, _: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {

@@ -6,6 +6,7 @@ mod blocks;
 mod editor;
 mod files;
 mod loans;
+mod patrons;
 mod pressed;
 mod summaries;
 

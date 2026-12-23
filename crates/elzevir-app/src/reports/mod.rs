@@ -255,8 +255,9 @@ pub trait ReportReader: Send + Sync {
     ) -> Result<run::ReportPage, run::RunError>;
 
     /// Every line of a block report in its order, as this operator may read it now, each given
-    /// to `visit` until it breaks. All are of one instant, and none is kept. It returns their
-    /// totals, when the report has them and nothing broke.
+    /// to `visit` until it breaks, after the values that are columns. All are of one instant,
+    /// and none is kept. Gives their totals, when the report has them and nothing broke, and
+    /// the names of the personal fields of a patron it read.
     ///
     /// # Errors
     /// On a refusal, a read over [`run::EXPORT_DEADLINE`], or a storage failure.
@@ -264,8 +265,8 @@ pub trait ReportReader: Send + Sync {
         &self,
         operator: crate::staff::StaffId,
         filled: compiler::Filled<'_>,
-        visit: &mut dyn FnMut(Vec<Option<studio::Cell>>) -> std::ops::ControlFlow<()>,
-    ) -> Result<Option<run::Totals>, run::RunError>;
+        visit: &mut dyn FnMut(run::Piece) -> std::ops::ControlFlow<()>,
+    ) -> Result<run::Visited, run::RunError>;
 
     /// What each of these lists of the library offers, by name
     /// (docs/specs/operations/reports.md, "Report questions", item 2).
