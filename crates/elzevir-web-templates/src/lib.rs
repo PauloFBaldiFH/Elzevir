@@ -23,8 +23,9 @@ pub use staff_repository::{
 mod ai_settings;
 mod assistant;
 pub use assistant::{
-    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel, AssistantPiece,
-    AssistantPlace, AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
+    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel,
+    AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
+    AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
 };
 mod appearance;
 mod board;
@@ -144,7 +145,7 @@ pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
 pub use ai_settings::{
-    AiModelTest, AiOwnKeys, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown,
+    AiAccepted, AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown,
     CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings, StaffOwnKey,
 };
 pub use appearance::{CarouselGroup, StaffAppearance};
