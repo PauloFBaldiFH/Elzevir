@@ -242,10 +242,10 @@ date: 2026-12-22
 
 With `SpecifyDueDate` on, any Koha desk account may type any due date, and a date years after the loan period is accepted without a question. Elzevir takes the same date as Koha in every recorded case (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), a day before the checkout included, which both ask to confirm, but after the loan period it asks for a desk exception with its reason. Choosing a date is also a permission of its own ([checkout](specs/circulation/checkout.md), items 33 to 37).
 
-## DEV-0020: Merging two records keeps the place of a patron who had a hold on both
+## DEV-0017: Merging two records keeps the place of a patron who had a hold on both
 
 ```deviation
-id: DEV-0020
+id: DEV-0017
 area: reservas
 koha: C4::Reserves::MergeHolds
 scenarios: crates/elzevir-store/tests/record_bin/koha-merge-holds.tsv
