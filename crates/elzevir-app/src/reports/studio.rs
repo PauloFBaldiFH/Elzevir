@@ -380,6 +380,9 @@ pub struct Run {
     pub download: Option<Download>,
     /// Present only for a verified private definition.
     pub saved: Option<RunRevision>,
+    /// True for blocks run from their editor before they are saved.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unsaved: bool,
     /// The personal fields of a patron it showed or used, by their names in the report model.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub patron_fields: Vec<String>,
