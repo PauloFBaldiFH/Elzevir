@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Use cases and ports (repository, index, clock and mail traits). Knows only traits, never concrete storage.
 
+pub mod account_closing;
 pub mod account_messages;
 pub mod accounts;
 pub mod acquisition_search;
@@ -139,6 +140,7 @@ pub mod order_line_items;
 pub mod order_lines;
 pub mod order_receipts;
 pub mod order_record;
+pub mod order_relations;
 pub mod order_transfers;
 pub mod overdue_loans;
 pub mod own_ai_key;
@@ -167,11 +169,13 @@ pub mod patron_sheet;
 pub mod patrons;
 pub mod pending;
 pub mod policy;
+pub mod policy_answers;
 pub mod previous_copy;
 pub mod print_settings;
 pub mod printing;
 pub mod profiles;
 pub mod purchase_suggestions;
+pub mod quality_rules;
 pub mod rdf;
 mod received_record;
 pub mod record_bin;
@@ -193,6 +197,8 @@ pub mod serial_claims;
 pub mod serial_issues;
 pub mod serial_items;
 pub mod serials;
+pub mod server_test;
+pub mod shelf_inventory;
 pub mod source_servers;
 pub mod spelling;
 pub mod sru;
@@ -214,6 +220,7 @@ pub mod trail;
 pub mod transfers;
 pub mod typed_names;
 pub mod undo;
+pub mod undo_checkout;
 pub mod unimarc;
 pub mod vendors;
 pub mod waiting_holds;

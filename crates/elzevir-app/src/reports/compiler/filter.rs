@@ -12,7 +12,9 @@ use super::field::FieldSql;
 use super::joins::{Builder, From};
 use super::text::place;
 use super::{Bound, Given};
-use crate::reports::definition::{Condition, Filter, Operand, Reach, ReachMany, Related, Test};
+use crate::reports::definition::{
+    Condition, Filter, Keep, Operand, Reach, ReachMany, Related, Test,
+};
 use crate::reports::search_text;
 
 impl Builder<'_> {
@@ -25,22 +27,47 @@ impl Builder<'_> {
                 let field = self.field(from, field);
                 self.test(&field, is)
             }
-            Filter::Some(Related { of, filter }) => {
-                let row = self.follow(from, &of.steps);
-                let mut list = self.from(of.many.target);
-                let belongs = format!("{}.{} = {}", list.alias(), of.many.column, row.key());
-                let filter = filter.as_ref().map(|filter| self.filter(&mut list, filter));
-                let conditions: Vec<_> = std::iter::once(belongs)
-                    .chain(list.within())
-                    .chain(filter)
-                    .collect();
-                format!(
-                    "(EXISTS (SELECT 1 FROM {} WHERE {}))",
-                    list.sql(),
-                    conditions.join(" AND ")
-                )
+            Filter::Some(list) => {
+                let row = self.follow(from, &list.of.steps);
+                let mut rows = self.list(list.of.many, &row);
+                format!("(EXISTS (SELECT 1 {}))", self.belonging(&mut rows, list))
             }
         }
+    }
+
+    /// A filter of the lines of a summary, once their rows are together.
+    pub(super) fn kept(&mut self, from: &mut From, keep: &Keep<Reach>) -> String {
+        let mut group = |parts: &[Keep<Reach>], with: &str| {
+            let parts: Vec<_> = parts.iter().map(|part| self.kept(from, part)).collect();
+            format!("({})", parts.join(with))
+        };
+        match keep {
+            Filter::All(parts) => group(parts, " AND "),
+            Filter::Any(parts) => group(parts, " OR "),
+            Filter::Not(part) => format!("({} IS NOT TRUE)", self.kept(from, part)),
+            Filter::Where(Condition { field, is }) => {
+                let measure = FieldSql::plain(self.measured(from, field));
+                self.test(&measure, is)
+            }
+            Filter::Some(list) => match list.of {},
+        }
+    }
+
+    /// The rows of a list ([`Builder::list`]) that pass its filter. It comes last, once what
+    /// is read of them has joined what it needs.
+    pub(super) fn belonging(
+        &mut self,
+        rows: &mut From,
+        list: &Related<Reach, ReachMany>,
+    ) -> String {
+        let filter = (list.filter.as_ref()).map(|filter| self.filter(rows, filter));
+        let conditions: Vec<_> = rows.within().into_iter().chain(filter).collect();
+        let passing = if conditions.is_empty() {
+            String::new()
+        } else {
+            format!(" WHERE {}", conditions.join(" AND "))
+        };
+        format!("FROM {}{passing}", rows.sql())
     }
 
     fn group(&mut self, from: &mut From, parts: &[Filter<Reach, ReachMany>], with: &str) -> String {
@@ -49,7 +76,7 @@ impl Builder<'_> {
     }
 
     fn test(&mut self, field: &FieldSql, test: &Test) -> String {
-        let value = &field.value;
+        let value = field.day.as_ref().unwrap_or(&field.value);
         let compared = match test {
             Test::Equal(operand) => format!("{value} = {}", self.operand(operand)),
             Test::NotEqual(operand) => format!("{value} <> {}", self.operand(operand)),
@@ -85,7 +112,10 @@ impl Builder<'_> {
                 let key = self.bind(Bound::Text(order.key(&text)));
                 format!("{} {sign} {key}", order.of(&field.value))
             }
-            (_, value) => format!("{} {sign} {}", field.value, self.bind(value)),
+            (_, given) => {
+                let value = field.day.as_ref().unwrap_or(&field.value);
+                format!("{value} {sign} {}", self.bind(given))
+            }
         }
     }
 

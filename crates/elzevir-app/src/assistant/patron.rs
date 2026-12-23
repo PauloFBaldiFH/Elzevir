@@ -64,7 +64,7 @@ pub struct PatronShown {
     pub id: PatronId,
     /// Surname.
     pub surname: String,
-    /// First name.
+    /// The name the patron is called by: the preferred one, or the first.
     pub first_name: Option<String>,
     /// Library card number.
     pub cardnumber: String,
@@ -202,8 +202,8 @@ pub(super) fn run(tools: &Toolbox<'_>, references: &References, asked: &Asked) -
     let told = numbers.told(reference, now.date(), &situation);
     let shown = PatronShown {
         id,
+        first_name: patron.fields.called().map(str::to_owned),
         surname: patron.fields.surname,
-        first_name: patron.fields.first_name,
         cardnumber: patron.fields.cardnumber,
         category: patron.category_name,
         numbers,

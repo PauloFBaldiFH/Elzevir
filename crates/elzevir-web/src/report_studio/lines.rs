@@ -4,13 +4,16 @@
 //! is the names of the product, amounts, and days.
 
 use elzevir_app::material::{CarrierKind, ContentKind};
-use elzevir_app::reports::definition::{Checked, Column, Measure, Measurement, Reach, Show};
+use elzevir_app::reports::definition::{
+    Checked, Column, ListColumn, Measure, Measurement, Reach, ReachMany, Read, Show, Shown,
+};
 use elzevir_app::reports::file::FileCell;
 use elzevir_app::reports::model::{Field, FixedList, Kind, Relation};
 use elzevir_app::reports::run::ReportPage;
 use elzevir_app::reports::studio::Cell;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
 use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
+use jiff::civil::DateTime;
 
 use crate::circulation::money;
 use crate::icons::{carrier_badge, content_badge};
@@ -59,6 +62,11 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
     }
 }
 
+/// Yes and no with the numbers that stand for them.
+pub(super) fn yes_or_no(t: &I18n) -> Vec<(i64, String)> {
+    vec![(1, t.get("choice-yes")), (0, t.get("choice-no"))]
+}
+
 /// The name of a field, after the relation that leads to it: an Item has two branches.
 pub(super) fn heading(t: &I18n, through: Option<&Relation>, field: &Field) -> String {
     let name = t.get(field.label);
@@ -85,6 +93,7 @@ enum Holds {
     Money,
     Mean,
     Day,
+    Moment,
     YesNo,
     Named(Vec<(i64, String)>),
 }
@@ -110,16 +119,19 @@ pub(super) struct View {
 
 impl View {
     /// As the form sends it. A value it does not offer stands for the one it starts with.
-    pub(super) fn read(page: Option<&str>, size: Option<&str>, sort: Option<&str>) -> Self {
-        let number = |text: Option<&str>| text.and_then(|text| text.parse::<u64>().ok());
-        let sort = sort.and_then(|sort| {
+    /// The heading pressed is `sort`, and the order the lines had, which every button sends,
+    /// is `sorted`: a browser sends both, so one name for the two would lose the first.
+    pub(super) fn read<'a>(field: impl Fn(&'static str) -> Option<&'a str>) -> Self {
+        let number = |name| field(name).and_then(|text| text.parse::<u64>().ok());
+        let pressed = field("sort").filter(|sort| !sort.is_empty());
+        let sort = pressed.or_else(|| field("sorted")).and_then(|sort| {
             let column = sort.strip_prefix('-');
             let place: usize = column.unwrap_or(sort).parse().ok()?;
             Some((place.checked_sub(1)?, column.is_some()))
         });
         Self {
-            page: number(page).unwrap_or(1).max(1),
-            size: number(size)
+            page: number("page").unwrap_or(1).max(1),
+            size: number("size")
                 .filter(|size| SIZES.contains(size))
                 .unwrap_or(SIZE),
             sort,
@@ -172,7 +184,12 @@ impl View {
 /// Every column of a report, in order.
 pub(super) fn headings(t: &I18n, report: &Checked) -> Vec<Heading> {
     match &report.definition().show {
-        Show::Rows(rows) => rows.columns.iter().map(|column| field(t, column)).collect(),
+        Show::Rows(rows) => (rows.columns.iter())
+            .map(|column| match column {
+                Shown::Field(column) => field(t, column),
+                Shown::List(column) => list(t, column),
+            })
+            .collect(),
         Show::Summary(summary) => (summary.groups.iter().map(|group| field(t, group)))
             .chain(summary.measures.iter().map(|of| measure(t, of)))
             .collect(),
@@ -206,6 +223,7 @@ pub(super) fn shown(
     });
     ReportRunLines {
         count,
+        branches: page.branches.map(|names| branches(t, &names)),
         lines: lines.collect(),
         headings: headings
             .into_iter()
@@ -220,6 +238,15 @@ pub(super) fn shown(
         pages,
         sizes: SIZES.map(|size| (size, size == view.size)).to_vec(),
         file,
+    }
+}
+
+/// Which branches the lines are of, and why: other branches have loans that are not here.
+fn branches(t: &I18n, names: &[String]) -> String {
+    if names.is_empty() {
+        t.get("studio-run-no-branches")
+    } else {
+        t.get_with("studio-run-branches", "branches", &names.join(", "))
     }
 }
 
@@ -239,28 +266,72 @@ fn holds(t: &I18n, kind: Kind) -> Holds {
         }
         Kind::Money => Holds::Money,
         Kind::Date => Holds::Day,
+        Kind::Moment => Holds::Moment,
         Kind::YesNo => Holds::YesNo,
         Kind::Fixed(list) => Holds::Named(fixed(t, list)),
     }
 }
 
-fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
-    let of = measure.of.field();
-    let kind = of.field.kind;
-    let (key, holds) = match measure.of {
-        Measurement::Count(_) => ("studio-measure-count", Holds::AsIs),
-        Measurement::Distinct(_) => ("studio-measure-distinct", Holds::AsIs),
-        Measurement::Sum(_) => ("studio-measure-sum", holds(t, kind)),
-        Measurement::Average(_) if kind == Kind::Money => ("studio-measure-mean", Holds::Money),
-        Measurement::Average(_) => ("studio-measure-mean", Holds::Mean),
-        Measurement::Least(_) => ("studio-measure-least", holds(t, kind)),
-        Measurement::Greatest(_) => ("studio-measure-greatest", holds(t, kind)),
+/// A column over a list: its name comes first, because a Work has several.
+fn list(t: &I18n, column: &ListColumn<Reach, ReachMany>) -> Heading {
+    let ListColumn { list, read, title } = column;
+    let list = t.get(list.of.many.label);
+    let Heading { text, holds } = match read {
+        Read::Joined(field) => Heading {
+            text: format!("{list} · {}", named(t, field)),
+            holds: Holds::AsIs,
+        },
+        // How many rows it has needs no field to say it.
+        Read::Measure(of @ Measurement::Count(field))
+            if field.field.kind == Kind::Identifier && field.steps.is_empty() =>
+        {
+            measured(t, of, &list)
+        }
+        Read::Measure(of) => measured(t, of, &format!("{list} · {}", named(t, of.field()))),
     };
-    let text = measure.title.clone().unwrap_or_else(|| {
-        let field = named(t, of);
-        t.get_with(key, "field", &field)
-    });
-    Heading { text, holds }
+    Heading {
+        text: title.clone().unwrap_or(text),
+        holds,
+    }
+}
+
+fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
+    let Measure { of, title } = measure;
+    let Heading { text, holds } = measured(t, of, &named(t, of.field()));
+    Heading {
+        text: title.clone().unwrap_or(text),
+        holds,
+    }
+}
+
+/// A measurement of what `name` says.
+fn measured(t: &I18n, of: &Measurement<Reach>, name: &str) -> Heading {
+    let kind = of.field().field.kind;
+    let holds = match of {
+        Measurement::Count(_) | Measurement::Distinct(_) => Holds::AsIs,
+        Measurement::Average(_) if kind != Kind::Money => Holds::Mean,
+        Measurement::Sum(_)
+        | Measurement::Average(_)
+        | Measurement::Least(_)
+        | Measurement::Greatest(_) => holds(t, kind),
+    };
+    Heading {
+        text: measuring(t, of, name),
+        holds,
+    }
+}
+
+/// The words of a measurement of what `name` says.
+pub(super) fn measuring<F>(t: &I18n, of: &Measurement<F>, name: &str) -> String {
+    let key = match of {
+        Measurement::Count(_) => "studio-measure-count",
+        Measurement::Distinct(_) => "studio-measure-distinct",
+        Measurement::Sum(_) => "studio-measure-sum",
+        Measurement::Average(_) => "studio-measure-mean",
+        Measurement::Least(_) => "studio-measure-least",
+        Measurement::Greatest(_) => "studio-measure-greatest",
+    };
+    t.get_with(key, "field", name)
 }
 
 fn decimal(t: &I18n, number: f64) -> String {
@@ -286,6 +357,7 @@ impl Heading {
             }
             // The database keeps a day as `YYYY-MM-DD`.
             (Holds::Day, Cell::Text(day)) => FileCell::Text(day),
+            (Holds::Moment, Cell::Text(moment)) => FileCell::Text(moment.replacen('T', " ", 1)),
             (_, cell) => FileCell::Text(self.holds.write(t, cell)),
         }
     }
@@ -311,6 +383,14 @@ impl Holds {
             (Self::Day, Cell::Text(day)) => match day.parse() {
                 Ok(date) => crate::patrons::shown(t, date),
                 Err(_) => day,
+            },
+            (Self::Moment, Cell::Text(moment)) => match moment.parse::<DateTime>() {
+                Ok(at) => format!(
+                    "{} {}",
+                    crate::patrons::shown(t, at.date()),
+                    at.strftime("%H:%M")
+                ),
+                Err(_) => moment,
             },
             (_, cell) => cell.to_string(),
         }

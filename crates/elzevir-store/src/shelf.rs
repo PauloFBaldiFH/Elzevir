@@ -2,7 +2,7 @@
 //! Advisory shelf checks on one read snapshot.
 
 use elzevir_app::call_number::{
-    Neighbors, ShelfItem, ShelfKind, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery,
+    ClassEntry, Neighbors, ShelfItem, ShelfKind, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery,
 };
 use elzevir_domain::catalog::{InstanceId, ItemId};
 use rusqlite::{Connection, OptionalExtension as _, params};
@@ -138,6 +138,49 @@ pub(crate) fn author_numbers(
         .collect()
 }
 
+/// The books of a class with the entry and the language they file by. The domain reads the
+/// class in each number again: `instr` only narrows the area.
+const CLASS: &str = "
+SELECT DISTINCT i.call_number, (
+        SELECT g.heading FROM contributions b JOIN agents g ON g.id = b.agent_id
+        WHERE b.work_id = n.work_id AND b.is_primary = 1 ORDER BY b.position LIMIT 1
+    ), n.title, (
+        SELECT t.code FROM work_languages l JOIN terms t ON t.id = l.language
+        WHERE l.work_id = n.work_id ORDER BY l.position LIMIT 1
+    )
+FROM items i JOIN instances n ON n.id = i.instance_id
+WHERE i.withdrawn = 0 AND instr(i.call_number, ?5) > 0
+  AND n.work_id IS NOT (SELECT work_id FROM instances WHERE id = ?1)
+  AND (?2 IS NULL OR i.home_branch = ?2)
+  AND (NOT ?3 OR i.collection_id IS ?4)";
+
+pub(crate) fn class_entries(
+    c: &Connection,
+    instance: InstanceId,
+    area: &ShelfProbe,
+    class: &str,
+) -> rusqlite::Result<Vec<ClassEntry>> {
+    c.prepare_cached(CLASS)?
+        .query_map(
+            params![
+                instance.0,
+                area.branch,
+                area.within_collection,
+                area.collection,
+                class
+            ],
+            |row| {
+                Ok(ClassEntry {
+                    number: row.get(0)?,
+                    heading: row.get(1)?,
+                    title: row.get(2)?,
+                    language: row.get(3)?,
+                })
+            },
+        )?
+        .collect()
+}
+
 fn shelf_item(c: &Connection, item: Option<ItemId>) -> rusqlite::Result<Option<ShelfItem>> {
     let Some(item) = item else {
         return Ok(None);
@@ -269,6 +312,53 @@ mod tests {
             )?
             .is_empty()
         );
+        Ok(())
+    }
+
+    #[test]
+    fn the_books_of_a_class_come_with_what_they_file_by() -> rusqlite::Result<()> {
+        let db = Connection::open_in_memory()?;
+        db.execute_batch(
+            "CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id,call_number,home_branch,
+                collection_id,withdrawn);
+            CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id, title);
+            CREATE TABLE contributions(work_id,position,agent_id,is_primary);
+            CREATE TABLE agents(id INTEGER PRIMARY KEY, heading);
+            CREATE TABLE work_languages(work_id,position,language);
+            CREATE TABLE terms(id INTEGER PRIMARY KEY, code);
+            INSERT INTO instances VALUES (1,1,'Own'),(2,2,'Bola'),(3,3,'O barco'),(4,1,'Own');
+            INSERT INTO agents VALUES (7,'Silva, Ana'),(8,'Editor');
+            INSERT INTO contributions VALUES (1,0,7,1),(2,0,8,0),(2,1,7,1),(3,0,8,0);
+            INSERT INTO terms VALUES (1,'por'),(2,'eng');
+            INSERT INTO work_languages VALUES (3,1,2),(3,0,1);
+            INSERT INTO items VALUES (1,1,'QA76 .S5',1,NULL,0),(2,2,'QA76 .S6',1,8,0),
+                (3,2,'QA76 .S6',1,NULL,0),(4,3,'QA76 .B3',2,NULL,0),(5,4,'QA76 .S7',1,NULL,0),
+                (6,3,'QA76 .B4',1,NULL,1),(7,3,'QA9 .B4',1,NULL,0),(8,3,NULL,1,NULL,0);",
+        )?;
+        let books = |branch| {
+            let area = ShelfProbe {
+                number: String::new(),
+                branch,
+                within_collection: false,
+                collection: None,
+            };
+            class_entries(&db, InstanceId(1), &area, "QA76")
+        };
+        let bola = ClassEntry {
+            number: "QA76 .S6".into(),
+            heading: Some("Silva, Ana".into()),
+            title: "Bola".into(),
+            language: None,
+        };
+        assert_eq!(books(Some(1))?, [bola]);
+        let all = books(None)?;
+        assert_eq!(all.len(), 2);
+        assert!(all.contains(&ClassEntry {
+            number: "QA76 .B3".into(),
+            heading: None,
+            title: "O barco".into(),
+            language: Some("por".into()),
+        }));
         Ok(())
     }
 

@@ -47,7 +47,7 @@ use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
-use elzevir_domain::patron::{Enrolment, PatronId};
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationFile;
 use elzevir_domain::policy::{CirculationPolicy, Source};
 use elzevir_domain::renewal::RenewalRefusal;
@@ -73,6 +73,37 @@ struct Library {
 
 fn library(dir: &tempfile::TempDir) -> Library {
     library_with(dir, CirculationFile::default())
+}
+
+/// The library's patron, of the branch `central`.
+fn add_patron(store: &ElzevirStore, central: BranchId, category: PatronCategoryId) -> PatronId {
+    let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
+        store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+            cardnumber: "000123".to_owned(),
+            surname: "Silva".to_owned(),
+            first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
+            cpf: None,
+            date_of_birth: None,
+            email: None,
+            phone: None,
+            mobile_number: None,
+            address: None,
+            branch: central,
+            category,
+            enrolled: date(2026, 1, 31),
+            expires: None,
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        }))),
+    ) else {
+        panic!("no patron");
+    };
+    patron
 }
 
 /// A library whose `elzevir.toml` sets `circulation`.
@@ -120,30 +151,7 @@ fn library_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> Librar
     ) else {
         panic!("no category");
     };
-    let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
-        &store,
-        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
-            cardnumber: "000123".to_owned(),
-            surname: "Silva".to_owned(),
-            first_name: Some("Ana".to_owned()),
-            external_id: None,
-            cpf: None,
-            date_of_birth: None,
-            email: None,
-            phone: None,
-            mobile_number: None,
-            address: None,
-            branch: central,
-            category,
-            enrolled: date(2026, 1, 31),
-            expires: None,
-            staff_note: None,
-            reading_history: ReadingHistory::NotKept,
-            extra: Vec::new(),
-        }))),
-    ) else {
-        panic!("no patron");
-    };
+    let patron = add_patron(&store, central, category);
     let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
         &store,
         WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
@@ -316,6 +324,8 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Souza".to_owned(),
                 first_name: None,
+                preferred_name: None,
+                second_email: None,
                 external_id: None,
                 cpf: None,
                 date_of_birth: None,
@@ -324,7 +334,7 @@ impl Library {
                 mobile_number: Some("+5544998765432".to_owned().try_into().unwrap()),
                 address: None,
                 branch,
-                category: elzevir_domain::patron::PatronCategoryId(category),
+                category: PatronCategoryId(category),
                 enrolled: date(2026, 1, 31),
                 expires: None,
                 staff_note: None,
@@ -1090,8 +1100,10 @@ fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, Void
 }
 
 /// docs/specs/circulation/account.md, items 28 to 31 and edge cases 8 to 10.
+mod checkout_manual_entries;
 mod checkout_payments;
 mod checkout_policy_choices;
+mod checkout_reductions;
 mod checkout_restrictions;
 mod checkout_voids;
 
