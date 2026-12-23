@@ -62,8 +62,8 @@ mod rules;
 mod search_filters;
 mod serials;
 mod shelf_pickup;
-mod source_servers;
 mod shelf_rules;
+mod source_servers;
 mod staff;
 mod suggestions;
 mod transfer_limits;
@@ -184,8 +184,8 @@ pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
 };
-pub use source_servers::{ServerLeftOut, ServerNote, SourceServersRead};
 pub use shelf_rules::{KohaItemPassing, KohaPlaceGiven, KohaPlaceHad, KohaShelfRule};
+pub use source_servers::{ServerLeftOut, ServerNote, SourceServersRead};
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
 pub use suggestions::{
     KohaMark, KohaSuggestion, KohaSuggestionCost, KohaSuggestionRow, KohaSuggestionsBatch,
