@@ -35,7 +35,7 @@ pub(super) struct Merge {
     pub(super) deletion: i64,
     pub(super) kept: EntityRef,
     pub(super) absorbed: EntityRef,
-    manifest: String,
+    pub(super) manifest: String,
 }
 
 impl Merge {
