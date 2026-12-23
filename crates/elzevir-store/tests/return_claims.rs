@@ -922,7 +922,7 @@ fn a_claim_charges_and_forgives_as_the_library_chose_for_a_loss() {
     library.night(withdrawn);
     assert_eq!(
         library.lines(lent.patron),
-        "OVERDUE 500 500 UNRETURNED; FORGIVEN -300 0 VOID"
+        "OVERDUE 500 500 UNRETURNED; FORGIVEN -300 0 VOID; VOID 300 0 -"
     );
 }
 
