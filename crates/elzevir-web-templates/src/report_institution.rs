@@ -9,6 +9,10 @@ use crate::{I18n, Notice};
 /// The list of the reports of the institution.
 #[derive(Template)]
 #[template(path = "report_institution.html")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent state of the list"
+)]
 pub struct ReportsOfAll<'a> {
     /// Interface texts.
     pub t: &'a I18n,
@@ -28,10 +32,8 @@ pub struct ReportsOfAll<'a> {
     pub search: &'a str,
     /// Whether only the marked ones are shown.
     pub favorites: bool,
-    /// Whether the list is by title.
-    pub by_title: bool,
-    /// Whether the list is by the day of the last revision, the newest first.
-    pub by_date: bool,
+    /// How the list is sorted, as the address says it.
+    pub order: &'static str,
     /// Whether anything narrows the list.
     pub narrowed: bool,
     /// This very list, to come back to.

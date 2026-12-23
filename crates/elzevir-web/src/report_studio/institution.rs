@@ -346,8 +346,11 @@ async fn list(
             .collect(),
         search: &asked.q,
         favorites: asked.favoritos,
-        by_title: asked.ordem == Order::Titulo,
-        by_date: asked.ordem == Order::Recentes,
+        order: match asked.ordem {
+            Order::Grupo => "grupo",
+            Order::Titulo => "titulo",
+            Order::Recentes => "recentes",
+        },
         narrowed: !asked.q.is_empty() || asked.favoritos || shelf.is_some(),
         back: asked.at(page),
         previous: (page > 1).then(|| asked.at(page - 1)),

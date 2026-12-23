@@ -77,6 +77,11 @@ pub enum Permission {
     ///
     /// Koha: the `editcatalogue` permission.
     Cataloguing,
+    /// May create a minimal record at the desk, for a book of the library that nobody has
+    /// cataloged (docs/specs/circulation/desk-record.md, item 11).
+    ///
+    /// Koha: the `editcatalogue.fast_cataloging` permission.
+    FastCataloging,
     /// May operate the desk: open a patron's record there, lend, renew, take Items back,
     /// mark printed notices and reveal the full ID number
     /// (docs/specs/operations/staff-profiles.md, item 41); holds and payments need
@@ -340,7 +345,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 65] = [
+    pub const ALL: [Self; 66] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
@@ -370,6 +375,7 @@ impl Permission {
         Self::DeleteBaskets,
         Self::BasketGroups,
         Self::Cataloguing,
+        Self::FastCataloging,
         Self::PublicLists,
         Self::LabelsAndCards,
         Self::DeleteItems,
@@ -433,6 +439,7 @@ impl Permission {
             Self::CatalogServers => "catalog_servers",
             Self::OpacAppearance => "opac_appearance",
             Self::Cataloguing => "cataloguing",
+            Self::FastCataloging => "fast_cataloging",
             Self::OperateDesk => "operate_desk",
             Self::ManageRestrictions => "manage_restrictions",
             Self::CirculationBackOffice => "circulation_back_office",
@@ -505,6 +512,7 @@ impl Permission {
             "catalog_servers" => Some(Self::CatalogServers),
             "opac_appearance" => Some(Self::OpacAppearance),
             "cataloguing" => Some(Self::Cataloguing),
+            "fast_cataloging" => Some(Self::FastCataloging),
             "operate_desk" => Some(Self::OperateDesk),
             "manage_restrictions" => Some(Self::ManageRestrictions),
             "circulation_back_office" => Some(Self::CirculationBackOffice),
@@ -813,11 +821,28 @@ pub fn can_inventory_sources(permissions: &BTreeSet<Permission>) -> bool {
     .all(|permission| permissions.contains(permission))
 }
 
+/// Whether `permissions` may create a minimal record at the desk: its own permission, or
+/// cataloging, which does as much and more (docs/specs/circulation/desk-record.md, item
+/// 11).
+///
+/// Koha: `fast_cataloging` or `edit_catalogue`, on `cataloguing/addbiblio.pl`.
+#[must_use]
+pub fn creates_desk_records(permissions: &BTreeSet<Permission>) -> bool {
+    permissions.contains(&Permission::FastCataloging)
+        || permissions.contains(&Permission::Cataloguing)
+}
+
 impl StaffIdentity {
     /// May inspect mixed sources containing catalog, patron and circulation data.
     #[must_use]
     pub fn can_inventory_sources(&self) -> bool {
         can_inventory_sources(&self.permissions)
+    }
+
+    /// May create a minimal record at the desk ([`creates_desk_records`]).
+    #[must_use]
+    pub fn creates_desk_records(&self) -> bool {
+        creates_desk_records(&self.permissions)
     }
 
     /// Whether this staff member holds `permission`.

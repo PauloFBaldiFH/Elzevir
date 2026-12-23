@@ -8,6 +8,10 @@ use crate::{I18n, ReportRunLines};
 /// The reports page.
 #[derive(Template)]
 #[template(path = "staff_reports.html")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is one permission of the account"
+)]
 pub struct StaffReports<'a> {
     /// Show the inventory authoring entry point.
     pub studio: bool,

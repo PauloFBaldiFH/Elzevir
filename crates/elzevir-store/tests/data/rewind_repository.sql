@@ -1,15 +1,17 @@
--- Undo migration 291 (the groups of the reports of the institution; its columns go with
+-- Undo migration 292 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 290 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 291 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 289 (each renewal of a loan).
+-- Undo migration 290 (each renewal of a loan).
 DROP TABLE loan_renewals;
--- Undo migration 288 (the channel of a hold).
+-- Undo migration 289 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
 ALTER TABLE holds DROP COLUMN channel;
+-- Undo migration 288 (`patron_batch_rows`).
+DROP TABLE patron_batch_rows;
 -- Undo migration 287 (the loans by the day they were made).
 DROP INDEX IF EXISTS returned_loans_by_issue_day;
 DROP INDEX IF EXISTS loans_by_issue_day;

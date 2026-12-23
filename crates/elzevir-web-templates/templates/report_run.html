@@ -6,7 +6,8 @@
 {% block content %}
 <div class="report-studio">
 <nav>{% if writes %}<a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a>{% else %}<a href="/equipe/relatorios/instituicao">{{ t.get("report-all-title") }}</a>{% endif %}
-{% if let Some(id) = history %}<a href="/equipe/relatorios/estudio/{{ id }}/historico">{{ t.get("studio-history") }}</a>{% endif %}</nav>
+{% if let Some(id) = history %}<a href="/equipe/relatorios/estudio/{{ id }}/montar">{{ t.get("studio-editor-edit") }}</a>
+<a href="/equipe/relatorios/estudio/{{ id }}/historico">{{ t.get("studio-history") }}</a>{% endif %}</nav>
 <h1>{{ name }}</h1>
 {% if let Some(refusal) = refusal %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ refusal }}</p>{% endif %}
 <form method="post" action="{{ action }}" class="report-questions">
