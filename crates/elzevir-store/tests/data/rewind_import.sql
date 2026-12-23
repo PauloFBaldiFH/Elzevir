@@ -1,3 +1,10 @@
+-- Undo migration 289 (the renewal by the patron).
+ALTER TABLE patron_categories DROP COLUMN self_renewal;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_before;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_after;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_debt;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_questions;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_refusal;
 -- Undo migration 288 (`patron_batch_rows`).
 DROP TABLE patron_batch_rows;
 -- Undo migration 287 (the loans by the day they were made).

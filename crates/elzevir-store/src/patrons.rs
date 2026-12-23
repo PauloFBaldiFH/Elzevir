@@ -123,7 +123,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::RegistrationRequest(request) => {
             crate::self_registration::apply_request(connection, request)?
         }
-        PatronCommand::Enrolment(command) => crate::patron_enrolment::apply(connection, command)?,
+        PatronCommand::Enrolment(command) => crate::patron_enrolment::apply(tx, command)?,
         PatronCommand::Details(command) => crate::patron_details::apply(connection, command)?,
         PatronCommand::Message(command) => {
             crate::patron_messages::apply(connection, tx.actor(), command)?
@@ -394,6 +394,9 @@ fn change_category(
         } => crate::guarantors::set_category(connection, category, (rule, may_guarantee), limits),
         CategoryChange::SetExpiryNotice { category, always } => {
             crate::expiry_notices::set_category(connection, category, always)
+        }
+        CategoryChange::SetSelfRenewal { category, rule } => {
+            crate::self_renewal::set_category(connection, category, &rule)
         }
         CategoryChange::Delete(category) => {
             let users: i64 = connection

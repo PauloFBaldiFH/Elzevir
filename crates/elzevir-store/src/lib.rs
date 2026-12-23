@@ -231,6 +231,7 @@ mod print_settings;
 mod purchase_suggestions;
 mod quality_rules;
 mod self_registration;
+mod self_renewal;
 mod serial_issues;
 mod serial_item_making;
 mod serial_settings;

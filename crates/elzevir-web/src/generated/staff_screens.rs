@@ -1239,6 +1239,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
+        route: "/equipe/leitores/categorias/{id}/renovacao",
+        name_key: "self-renewal-title",
+        hub: "administration",
+        kind: "register",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
         route: "/equipe/leitores/categorias",
         name_key: "patron-categories-title",
         hub: "administration",

@@ -131,6 +131,7 @@
     { "route": "/equipe/leitores/lotes/novo", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::manages_patrons", "name": "patron-batch-new-title" },
     { "route": "/equipe/leitores/lotes/{id}", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::manages_patrons", "name": "patron-batches-title" },
     { "route": "/equipe/leitores/campos", "hub": "administration", "kind": "register", "access": "staff_bar::manages_patrons", "name": "patron-fields-title" },
+    { "route": "/equipe/leitores/categorias/{id}/renovacao", "hub": "administration", "kind": "register", "access": "staff_bar::manages_patrons", "name": "self-renewal-title" },
     { "route": "/equipe/leitores/categorias", "hub": "administration", "kind": "register", "access": "staff_bar::manages_patrons", "name": "patron-categories-title" },
     { "route": "/equipe/circulacao/exemplar", "hub": "circulation", "kind": "operation", "access": "item_status::marks_items", "name": "item-status-title" },
     { "route": "/equipe/circulacao/exemplar/{id}/historico", "hub": "circulation", "kind": "record", "access": "item_trail::sees_item_history", "name": "history-heading" },

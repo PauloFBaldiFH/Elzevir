@@ -1240,6 +1240,9 @@ const MIGRATIONS: &[&str] = &[
      CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
     // 288: what each batch changed in the patrons (patron-batches.md).
     include_str!("patron_batches.sql"),
+    // 289: how the patrons of a category renew their own enrolment (self-renewal.md, item
+    // 1), columns added by `self_renewal::add_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1407,6 +1410,8 @@ const PAYMENT_METHOD_VERSION: i64 = 284;
 const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
 /// The migration that adds why a rule restricted a patron (W2-32).
 const RESTRICTION_ORIGIN_VERSION: i64 = 286;
+/// The version that adds how a category's patrons renew their own enrolment.
+const SELF_RENEWAL_VERSION: i64 = 289;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1683,6 +1688,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_payment_method_column(connection)?;
         }
         RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
+        SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
         _ => {}
     }
     Ok(())
