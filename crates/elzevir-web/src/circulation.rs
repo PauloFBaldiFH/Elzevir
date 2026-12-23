@@ -19,13 +19,14 @@ use elzevir_app::loans::{
     CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
     RenewRefusal, RenewRequest, Renewed,
 };
-use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
+use elzevir_app::patrons::{Patron, PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
@@ -404,6 +405,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::hold_history::history),
         )
         .route(
+            "/equipe/leitores/{id}/contagens",
+            get(crate::loan_counts::page),
+        )
+        .route(
             "/equipe/leitores/{id}/recibo",
             get(crate::checkout_slip::slip),
         )
@@ -591,7 +596,7 @@ fn record_links(state: &AppState, session: &ActiveSession, id: PatronId) -> [Opt
 
 /// What the record shows, read through the ports.
 type RecordRead = (
-    elzevir_app::patrons::Patron,
+    Patron,
     (
         Vec<elzevir_app::loans::PatronLoan>,
         Vec<elzevir_domain::catalog::ItemId>,
@@ -778,10 +783,11 @@ pub(crate) async fn answer(
     page(state, session, headers, ports, id, outcome).await
 }
 
-/// What the record shows beside the operations: the branches the desk may stand at, the
-/// messages of the patron, the loans as lines, what the patron says they already returned, and
-/// what was sent to them or waits to be.
+/// What the record shows beside the operations: the library's choices, the branches the desk
+/// may stand at, the messages of the patron, the loans as lines, what the patron says they
+/// already returned, and what was sent to them or waits to be.
 struct Beside {
+    policy: CirculationPolicy,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
     loans: Vec<elzevir_web_templates::LoanLine>,
@@ -808,12 +814,16 @@ async fn beside(
     messages: crate::patron_messages::Shown,
 ) -> Result<Beside, Response> {
     let id = patron.id;
+    let policy = crate::policy_in_force::read(state)
+        .await
+        .map_err(IntoResponse::into_response)?;
     // The patron's own branch stands in only without branches to read.
     let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
     let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
     let (loans, claims) = crate::return_claims::on_record(state, id, loans).await;
     Ok(Beside {
+        policy,
         desks,
         messages,
         loans,
@@ -868,7 +878,6 @@ pub(crate) async fn page(
         PatronSection::Notices => beside.told(),
         PatronSection::Account | PatronSection::History | PatronSection::Registration => true,
     });
-    let config = &state.inner.config;
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     let status = status_of(&outcome.notices);
     let [due_preview, due_awaiting] = due_told(t, dues);
@@ -911,7 +920,7 @@ pub(crate) async fn page(
         exception_note: outcome.exception_note,
         takes_words: crate::desk_search::chosen(state).await,
         found: outcome.found,
-        on_site: config.on_site_checkouts.then_some(outcome.on_site),
+        on_site: (beside.policy.on_site_checkouts().value).then_some(outcome.on_site),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
         may_refund: session.identity.can(Permission::Refund),
@@ -1100,6 +1109,7 @@ fn desk_command(
             desk: Some(desk),
             at,
             by_patron: None,
+            as_shown: None,
         }),
         Some(("renew", barcode)) => CirculationCommand::Renew(RenewRequest {
             barcode: barcode.to_owned(),
@@ -1108,6 +1118,7 @@ fn desk_command(
             desk: Some(desk),
             at,
             by_patron: None,
+            as_shown: None,
         }),
         Some(("return", barcode)) => CirculationCommand::Checkin(CheckinRequest {
             barcode: barcode.to_owned(),
@@ -1184,7 +1195,13 @@ pub(crate) async fn circulate(
         return refusal;
     }
     let at = now(&state);
-    let on_site = state.inner.config.on_site_checkouts && form.on_site.is_some();
+    let on_site = form.on_site.is_some()
+        && match crate::policy_in_force::read(&state).await {
+            Ok(policy) => policy,
+            Err(status) => return status.into_response(),
+        }
+        .on_site_checkouts()
+        .value;
     let Some(chosen) = ChosenDue::posted(&form.due, form.keep_due.is_some()) else {
         return (StatusCode::BAD_REQUEST, "invalid due date").into_response();
     };
@@ -1250,15 +1267,8 @@ pub(crate) async fn circulate(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     }
-    answer(
-        &state,
-        &session,
-        &headers,
-        (patrons, loans),
-        patron,
-        outcome,
-    )
-    .await
+    let desks = (patrons, loans);
+    answer(&state, &session, &headers, desks, patron, outcome).await
 }
 
 /// A hold cancellation reason as the form offers it.

@@ -1,0 +1,4 @@
+{% if previous_url.is_some() || next_url.is_some() %}<nav class="patron-pages" aria-label="{{ t.get("patron-batch-pages") }}">
+{% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+{% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>{% endif %}

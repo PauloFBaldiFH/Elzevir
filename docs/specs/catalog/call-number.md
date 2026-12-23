@@ -1075,3 +1075,57 @@ Parity: `livre`. Evidence (N2): what is read from a book number in `lc_cutter`
 (`elzevir-domain`); the letter, the marks, the chosen entry, another classification and the
 ways out in `call_number::lc` (`elzevir-app`); both languages in `elzevir-web`; imported
 records on the running server in `crates/elzevir/tests/catalog_settings_page/lc.rs`.
+
+## 36. Building a layout from its parts (CN-14 part 1)
+
+A layout such as `{class};{notation};{edition}. ed.;ex. {copy}` asks a librarian to learn a
+code. Under Catalog settings, each profile now also shows its layout as a list of parts.
+
+1. Each part has a mark to use it, the text before it and the text after it. A part without a
+   value is left out with its texts, as before.
+2. The parts in use stand first, in shelf order. Two buttons move a part, by mouse or by
+   keyboard, and the focus follows it. A part just marked goes where shelves usually have it:
+   classification, notation, edition, year, volume, date of the issue, copy, inventory number.
+3. **The written layout stays, and it is the only value sent.** A change in the parts writes
+   it, and a change in the text shows in the parts. Opening a profile writes nothing, so
+   saving it unchanged keeps the layout to the letter.
+4. A text with braces or a semicolon is refused at its field, with the reason, and the layout
+   stays as it was. A written layout that cannot be read as parts is said above the list, and
+   the parts stay as they were.
+5. After each change the two fictional examples of section 4 are drawn again. Nothing is saved
+   before the person saves the profile, and the server checks the layout as before.
+6. Without JavaScript, only the written layout shows, as before.
+
+Out of this part: an example with a record of the library.
+
+Parity: `livre`. Evidence (N2): opening without a change, moving by keyboard, the usual place,
+a refused text and a layout written by hand, in Chromium and Firefox, in
+`e2e/call-number-apply.mjs`.
+
+## 37. Ready profiles by kind of library (CN-14 part 2)
+
+A new profile has some twenty choices. The form of a new profile now offers six kinds of
+library to start from, each with a fictional example of what it gives.
+
+| Kind | Starts with | Example |
+| --- | --- | --- |
+| School or small library | The first three letters of the author, volume and copy | `005.1 SAM v. 3 ex. 2` |
+| Public library | Author table, title mark, edition, volume and copy | `005.1 S123p 2. ed. v. 3 ex. 2` |
+| University library | The same and the year | `005.1 S123p 2. ed. v. 3 2026 ex. 2` |
+| Specialized library | The same as a university, with the UDC | `004.4 S123p 2. ed. v. 3 2026 ex. 2` |
+| Library of Congress Classification | Its Cutter (section 33), year, volume and copy | `QA76.73 .S26 2026 v. 3 c. 2` |
+| Personal collection | The first three letters of the author | `005.1 SAM` |
+
+1. A kind only fills the form. Every field can be changed, and nothing is saved before the
+   person names the profile and saves it. No saved profile changes.
+2. The kinds with an author table use the table installed. Without one, the page already says
+   so, and those kinds give no call number until there is one.
+3. The kinds are addresses of the same page (`?modelo=school`), so they work without
+   JavaScript. Another name shows the usual form.
+4. The order edition, volume and copy, and where the year goes, are cases 22 and 23 of the
+   [open cases](call-number-open-cases.md). No cataloger has reviewed the kinds.
+
+Parity: `livre`. Evidence (N2): each kind and its two examples in `call_number::starters`
+(`elzevir-app`); the chosen kind, another name and nothing saved on the running server in
+`crates/elzevir/tests/catalog_settings_page/starters.rs`; the parts of a ready profile in
+Chromium and Firefox in `e2e/call-number-apply.mjs`.

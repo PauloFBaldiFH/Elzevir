@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::desk_exceptions::DeskException;
-use elzevir_app::item_status::StatusName;
+use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{
     AuthorityEdited, Part, PartChange, PatronPart, ServerPart, TrailEntry, TrailReader, VendorPart,
@@ -53,6 +53,8 @@ pub(crate) struct Words<'a> {
     branches: BTreeMap<i64, String>,
     /// The hold whose History this is, if it is one's.
     hold: Option<i64>,
+    /// What each batch changed in the patron of the page, by its number.
+    batches: BTreeMap<i64, Vec<PartChange>>,
 }
 
 /// A line about what the library chose for its catalog; empty for any other line.
@@ -81,12 +83,18 @@ impl<'a> Words<'a> {
             statuses: Vec::new(),
             branches: BTreeMap::new(),
             hold: None,
+            batches: BTreeMap::new(),
         }
     }
 
     /// The same words, in the History of `hold`, when the entity is one.
     pub(crate) fn about_hold(self, hold: Option<i64>) -> Self {
         Self { hold, ..self }
+    }
+
+    /// The same words, with what each batch changed in the patron.
+    pub(crate) fn with_batches(self, batches: BTreeMap<i64, Vec<PartChange>>) -> Self {
+        Self { batches, ..self }
     }
 
     /// The same words, naming these branches.
@@ -108,6 +116,7 @@ impl<'a> Words<'a> {
             statuses,
             branches: BTreeMap::new(),
             hold: None,
+            batches: BTreeMap::new(),
         }
     }
 
@@ -201,20 +210,7 @@ impl<'a> Words<'a> {
             What::Restricted { until, reason } => {
                 (restricted_text(t, said(&[]), until, &reason), Vec::new())
             }
-            What::Status { status, from, to } => {
-                let label = |number| crate::item_status::label(t, &self.statuses, status, number);
-                (
-                    t.get_texts(
-                        "trail-item-status",
-                        &[
-                            ("status", &t.get(crate::item_status::generic_key(status))),
-                            ("was", &label(from)),
-                            ("became", &label(to)),
-                        ],
-                    ),
-                    Vec::new(),
-                )
-            }
+            What::Status { status, from, to } => (self.of_status(status, from, to), Vec::new()),
             What::Changed(parts) => (
                 said(&[]),
                 parts.iter().map(|part| change(t, part)).collect(),
@@ -229,6 +225,10 @@ impl<'a> Words<'a> {
             what @ (What::HidFromPublic { .. }
             | What::Expects { .. }
             | What::RecordDefaults { .. }) => (catalog_choice(t, &what), Vec::new()),
+            What::Batch { number, undone, .. } => (
+                said(&[("batch", &number.to_string())]),
+                self.of_batch(number, undone),
+            ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }
@@ -248,6 +248,39 @@ impl<'a> Words<'a> {
             ),
             What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
+    }
+
+    /// A status of an Item, before and after, by the names the library gives them.
+    fn of_status(&self, status: StatusKind, from: i64, to: i64) -> String {
+        let label = |number| crate::item_status::label(self.t, &self.statuses, status, number);
+        self.t.get_texts(
+            "trail-item-status",
+            &[
+                (
+                    "status",
+                    &self.t.get(crate::item_status::generic_key(status)),
+                ),
+                ("was", &label(from)),
+                ("became", &label(to)),
+            ],
+        )
+    }
+
+    /// What a batch changed in the patron; its undoing goes the other way.
+    fn of_batch(&self, number: i64, undone: bool) -> Vec<TrailChange> {
+        let said = |done: &PartChange| {
+            let mut done = done.clone();
+            if undone {
+                done.values = done.values.map(|(before, after)| (after, before));
+            }
+            change(self.t, &done)
+        };
+        let parts = self.batches.get(&number).into_iter().flatten();
+        // The notices a batch copied from the category: undoing gives back the patron's own.
+        parts
+            .filter(|done| !undone || done.part != Part::Patron(PatronPart::CategoryNotices))
+            .map(said)
+            .collect()
     }
 
     /// A branch by its name, or by its number once it is gone.

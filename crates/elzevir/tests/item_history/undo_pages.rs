@@ -10,7 +10,7 @@ use super::bin_pages::{number, restore};
 use crate::{assert_status, csrf, library, request, sign_in, start, stock};
 
 /// Where the answer to a save says the change can be undone.
-fn offered(answer: &str) -> Option<&str> {
+pub(super) fn offered(answer: &str) -> Option<&str> {
     answer.lines().find_map(|line| {
         let (name, value) = line.split_once(": ")?;
         name.eq_ignore_ascii_case("x-elzevir-undo").then_some(value)

@@ -39,7 +39,7 @@ use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListRe
 use elzevir_domain::catalog::{AgentKind, InstanceId};
 use elzevir_domain::serial::cover_code::{CoverCode, Issn};
 use elzevir_web_templates::{
-    AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, FacetStrip, FamilyLine,
+    AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, FacetStrip, FamilyLine,
     HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PillLine, ScanLine, SignalCountLine,
     StaffCatalog, WorkLine, url_encode,
 };
@@ -246,6 +246,15 @@ impl Page {
             Self::List(page, _) => &page.rows,
             Self::Headings(..) => &[],
         }
+    }
+}
+
+/// Whether the blocks offer what `permission` allows.
+fn offer(session: &crate::session::ActiveSession, permission: Permission) -> BlockOffer {
+    if session.identity.can(permission) {
+        BlockOffer::Offered
+    } else {
+        BlockOffer::Hidden
     }
 }
 
@@ -621,11 +630,8 @@ pub(crate) async fn catalog(
         t: &state.inner.i18n,
         csrf: &session.csrf,
         can_catalogue,
-        block_deleting: if session.identity.can(Permission::DeleteRecords) {
-            BlockDeleting::Offered
-        } else {
-            BlockDeleting::Hidden
-        },
+        block_deleting: offer(&session, Permission::DeleteRecords),
+        block_merging: offer(&session, Permission::MergeRecords),
         can_circulate,
         lend_served: crate::service::lend_served(&session).filter(|_| can_circulate),
         can_subscribe: state.subscriptions.is_some()
