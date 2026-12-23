@@ -41,6 +41,9 @@ pub struct ReportPage {
     pub total: u64,
     /// Over all of them, when the report has a line of totals.
     pub totals: Option<Totals>,
+    /// The names of the branches it read, those granted to the account, when it reads only
+    /// what belongs to them.
+    pub branches: Option<Vec<String>>,
 }
 
 /// Why there is no page.
