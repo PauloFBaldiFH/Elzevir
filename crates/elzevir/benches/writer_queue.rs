@@ -14,7 +14,10 @@
 //! - a merge of two records, one of them with 200 Items, and its undoing, again and again
 //!   (`CatalogCommand::MergeInstances`, docs/specs/catalog/record-merge.md, item 1);
 //! - a change of the end of the enrolment of 20,000 patrons, in slices of 500, again and
-//!   again (docs/specs/circulation/patron-batches.md, item 3).
+//!   again (docs/specs/circulation/patron-batches.md, item 3);
+//! - a change of one property in 500 and in 5,000 records, in slices, again and again: a text
+//!   of the Instances and a subject of the Works (docs/specs/catalog/record-batches.md,
+//!   item 3).
 //!
 //! Criterion reports the mean wait of a checkout. Each scenario also prints the median, the
 //! 95th and 99th percentiles and the maximum over every checkout it timed, and how often the
@@ -40,7 +43,7 @@ use elzevir_app::batch::{ItemSet, ItemsChange};
 use elzevir_app::block_deletion::EmptiedAbove;
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, ItemData, NewInstance, NewItem, NewRecord,
-    RecordItems,
+    NewSubject, RecordItems,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
@@ -53,11 +56,15 @@ use elzevir_app::patron_batches::{MAX_PATRONS, PatronChange, change_all};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_app::record_batches::{
+    self, Action, BatchProperty, MAX_RECORDS, PropertyValue, RecordChange, SeenRecord,
+};
 use elzevir_app::record_merge::{InstanceMerge, ReadInstance, UndoMerge};
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::catalog::{BranchId, InstanceId, SubjectKind};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronId};
+use elzevir_domain::statement::EntityKind;
 use elzevir_marc::{Field, Limits, MarcReader, Record};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig, SubmitError};
 use jiff::Zoned;
@@ -90,6 +97,10 @@ enum Load {
     Both,
     Merge,
     Patrons,
+    /// The text of a property in this many Instances.
+    Instances(usize),
+    /// A subject in this many Works.
+    Works(usize),
 }
 
 impl Load {
@@ -101,6 +112,10 @@ impl Load {
             Self::Both => "batch and import",
             Self::Merge => "merge of 200 Items",
             Self::Patrons => "change of 20,000 patrons",
+            Self::Instances(500) => "text in 500 records",
+            Self::Instances(_) => "text in 5,000 records",
+            Self::Works(500) => "subject in 500 records",
+            Self::Works(_) => "subject in 5,000 records",
         }
     }
 }
@@ -140,12 +155,17 @@ fn writer_queue(criterion: &mut Criterion) {
         Load::Both,
         Load::Merge,
         Load::Patrons,
+        Load::Instances(500),
+        Load::Instances(MAX_RECORDS),
+        Load::Works(500),
+        Load::Works(MAX_RECORDS),
     ] {
         let timings = Timings::default();
         let stop = AtomicBool::new(false);
         let changes = AtomicU64::new(0);
         let imported = AtomicU64::new(0);
         let merges = Mutex::new(Vec::new());
+        let batches = Mutex::new(Vec::new());
         let started = Instant::now();
         std::thread::scope(|scope| {
             if matches!(load, Load::Batch | Load::Both) {
@@ -160,6 +180,11 @@ fn writer_queue(criterion: &mut Criterion) {
             if load == Load::Patrons {
                 scope.spawn(|| patron_changes(&library, &stop, &changes));
             }
+            if let Load::Instances(count) | Load::Works(count) = load {
+                let works = matches!(load, Load::Works(_));
+                let (library, stop, batches) = (&library, &stop, &batches);
+                scope.spawn(move || record_changes(library, works, count, stop, batches));
+            }
             group.bench_function(load.name(), |bench| {
                 bench.iter_custom(|iterations| desks(&library, iterations, &timings));
             });
@@ -167,6 +192,7 @@ fn writer_queue(criterion: &mut Criterion) {
         });
         report(load, &timings, started.elapsed(), &changes, &imported);
         report_merges(&mut merges.into_inner().unwrap());
+        report_batches(load, &mut batches.into_inner().unwrap());
     }
     group.finish();
 }
@@ -307,6 +333,99 @@ fn patron_changes(library: &Library, stop: &AtomicBool, changes: &AtomicU64) {
     }
 }
 
+/// The change of one property of `count` records, to one value and to another, until told to
+/// stop. Keeps how long each whole batch took.
+fn record_changes(
+    library: &Library,
+    works: bool,
+    count: usize,
+    stop: &AtomicBool,
+    batches: &Mutex<Vec<Duration>>,
+) {
+    let reader = rusqlite::Connection::open(library.directory.path().join("elzevir.db")).unwrap();
+    let mut read = reader
+        .prepare(if works {
+            "SELECT id, row_version FROM works ORDER BY id LIMIT ?1"
+        } else {
+            "SELECT id, row_version FROM instances ORDER BY id LIMIT ?1"
+        })
+        .unwrap();
+    let (entity, name) = if works {
+        (EntityKind::Work, "subject")
+    } else {
+        (EntityKind::Instance, "seriesStatement")
+    };
+    let property = BatchProperty::new(entity, name).unwrap();
+    let mut turn = false;
+    while !stop.load(Ordering::Relaxed) {
+        turn = !turn;
+        let text = if turn {
+            "Primeiro lote"
+        } else {
+            "Segundo lote"
+        };
+        let action = match (works, turn) {
+            (true, true) => Action::Add(batch_subject()),
+            (true, false) => Action::Remove(batch_subject()),
+            (false, _) => Action::Set(vec![PropertyValue::Text(text.to_owned())]),
+        };
+        let records: Vec<SeenRecord> = read
+            .query_map([i64::try_from(count).unwrap()], |row| {
+                Ok(SeenRecord {
+                    id: row.get(0)?,
+                    row_version: row.get(1)?,
+                })
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap();
+        let started = Instant::now();
+        let done = record_batches::change_all(
+            &library.store,
+            library.clerk,
+            &records,
+            RecordChange::Property {
+                property,
+                action: Box::new(action),
+            },
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
+        // The load before this one left some records at one of the two values.
+        assert_eq!(done.changed + done.right, count);
+        batches.lock().unwrap().push(started.elapsed());
+    }
+}
+
+fn batch_subject() -> PropertyValue {
+    PropertyValue::Subject(NewSubject {
+        kind: SubjectKind::Topic,
+        heading: "Assunto de lote".to_owned(),
+        thesaurus: None,
+        uncontrolled: false,
+        subdivisions: Vec::new(),
+        name_parts: Vec::new(),
+        identifiers: Vec::new(),
+        authority: None,
+    })
+}
+
+/// How many batches of records ran, and the median and the longest of them.
+fn report_batches(load: Load, batches: &mut [Duration]) {
+    batches.sort_unstable();
+    let (Some(middle), Some(longest)) = (batches.get(batches.len() / 2), batches.last()) else {
+        return;
+    };
+    println!(
+        "W3-05\t{}\tslice={}\tbatches={}\tp50_ms={}\tmax_ms={}",
+        load.name(),
+        record_batches::SLICE,
+        batches.len(),
+        middle.as_millis(),
+        longest.as_millis(),
+    );
+}
+
 /// The 10,000-record import, again and again, until told to stop.
 fn imports(library: &Library, stop: &AtomicBool, imported: &AtomicU64) {
     let cores = std::thread::available_parallelism().unwrap_or(NonZeroUsize::MIN);
@@ -432,6 +551,10 @@ fn library() -> Library {
     let (desk, other) = desk_codes(&store);
     let clerk = clerk(&store);
     let (patrons, readers) = patrons(&store, desk);
+    // Real descriptions for the batches of records, before any other record.
+    let described = without_barcodes(STAFF_EXPORT).repeat(MAX_RECORDS / 200);
+    let report = import_marc21(described.as_slice(), &store, &ImportOptions::default()).unwrap();
+    assert_eq!(report.imported, u64::try_from(MAX_RECORDS).unwrap());
     let lent = record(&store, "Desk copies".to_owned());
     for desk in 0..DESKS {
         for number in 0..DESK_ITEMS {
