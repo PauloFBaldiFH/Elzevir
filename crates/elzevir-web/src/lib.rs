@@ -93,6 +93,7 @@ mod currencies;
 mod delivery;
 mod dependents;
 mod described;
+mod desk_record_loan;
 mod desk_records;
 mod desk_registration;
 mod desk_search;
