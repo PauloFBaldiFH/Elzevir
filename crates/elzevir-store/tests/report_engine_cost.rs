@@ -24,7 +24,6 @@ use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::definition::open;
 use elzevir_app::reports::run::Asked;
-use elzevir_app::reports::studio::Definition;
 use elzevir_app::staff::StaffId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use rusqlite::types::Value;
@@ -563,7 +562,7 @@ fn report(kind: &str, items: i64, name: &str, rows: usize, mut times: Vec<Durati
     );
 }
 
-/// Today's Studio: the sampled preview, and the full scan in pages of 1,000 source rows.
+/// The preview of a query written in SQL, which reads a sample.
 fn current_engine(store: &ElzevirStore, items: i64) {
     let preview = "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value \
                    GROUP BY home_branch_id ORDER BY home_branch_id";
@@ -579,31 +578,6 @@ fn current_engine(store: &ElzevirStore, items: i64) {
         items,
         "sampled preview, Items by branch",
         sampled,
-        times,
-    );
-    let definition = Definition::try_from_sql(
-        "SELECT item_id, instance_id, home_branch_id FROM inventory_v1 ORDER BY item_id",
-    )
-    .unwrap();
-    let mut times = Vec::new();
-    let mut rows = 0;
-    for _ in 0..3 {
-        rows = 0;
-        let start = Instant::now();
-        store
-            .visit_inventory_snapshot(&definition, 0, &mut |page, _| {
-                rows += page.rows.len();
-                Ok(())
-            })
-            .unwrap();
-        times.push(start.elapsed());
-    }
-    assert_eq!(i64::try_from(rows).unwrap(), items);
-    report(
-        "current",
-        items,
-        "full scan of three integer columns",
-        rows,
         times,
     );
 }

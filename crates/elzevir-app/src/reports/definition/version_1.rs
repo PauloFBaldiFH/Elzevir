@@ -88,7 +88,7 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
             order: Vec::new(),
         }),
         Some(aggregation) => Show::Summary(Summary {
-            groups: old.group_by.iter().map(column).collect::<Result<_, _>>()?,
+            groups: groups(source, &old.group_by)?,
             measures: measures(source, &old.columns, aggregation)?,
         }),
     };
@@ -208,6 +208,22 @@ fn path(source: InventorySource, field: Field) -> Result<Path, Unconverted> {
         | Field::Returns
         | Field::LocalUses => return Err(Unconverted::NotInTheModel),
     }))
+}
+
+/// What a summary groups by. Version 1 showed a branch as its number with the name beside it.
+fn groups(source: InventorySource, fields: &[Field]) -> Result<Vec<Column>, Unconverted> {
+    let mut groups = Vec::new();
+    for &field in fields {
+        groups.push(path(source, field)?);
+        let name = match field {
+            Field::HomeBranchId => "home_branch.name",
+            Field::HoldingBranchId => "holding_branch.name",
+            _ => continue,
+        };
+        groups.push(Path(name.to_owned()));
+    }
+    let column = |field| Column { field, title: None };
+    Ok(groups.into_iter().map(column).collect())
 }
 
 fn measures(
