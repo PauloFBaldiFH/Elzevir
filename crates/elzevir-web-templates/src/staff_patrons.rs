@@ -144,6 +144,9 @@ pub struct StaffPatron<'a> {
     pub owed: Option<String>,
     /// The lines of the account, newest first.
     pub account: Vec<AccountRow>,
+    /// The methods a payment may be received in, by id and name (account.md, item 51); none
+    /// when the library keeps no register or nothing is owed.
+    pub payment_methods: Vec<(i64, String)>,
     /// Whether credits wait while the patron owes (account.md, item 40).
     pub credits_wait: bool,
     /// Whether the staff member may discount a charge (account.md, item 45).
@@ -517,7 +520,8 @@ pub struct RestrictionRow {
     pub lift: RestrictionLift,
     /// Until when it holds.
     pub text: String,
-    /// The type, the reason, who placed it and when, of one the staff placed.
+    /// The type, the reason, who placed it and when, of one the staff placed; since when,
+    /// why and by which rule, of one a rule made.
     pub detail: Option<String>,
 }
 
@@ -674,6 +678,23 @@ pub struct StaffRestrictionTypes<'a> {
     pub total: String,
     /// The types: id and name.
     pub types: Vec<(i64, String)>,
+}
+
+/// The register of the methods payments are received in (docs/specs/circulation/account.md,
+/// item 50).
+#[derive(Template)]
+#[template(path = "staff_patron_payment_methods.html")]
+pub struct StaffPatronPaymentMethods<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// How many methods there are, in words.
+    pub total: String,
+    /// The methods: id and name.
+    pub methods: Vec<(i64, String)>,
 }
 
 /// One of the patron's holds.
@@ -893,7 +914,7 @@ pub struct StaffPatronForm<'a> {
     pub row_version: i64,
     /// The values in the fields.
     pub values: PatronFormValues,
-    /// The fields the library requires and leaves out.
+    /// The fields the library requires, folds and leaves out.
     pub rules: PatronFormRules,
     /// The length of the library's card numbers, said beside the field when it chose one.
     pub card_length: Option<String>,
@@ -964,6 +985,8 @@ pub enum FieldRule {
     Optional,
     /// Shown, and must be filled in.
     Required,
+    /// Shown under "More fields", and may stay empty.
+    Folded,
     /// Left out.
     Hidden,
 }
@@ -979,6 +1002,12 @@ impl FieldRule {
     #[must_use]
     pub const fn required(&self) -> bool {
         matches!(self, Self::Required)
+    }
+
+    /// Whether the desk form keeps the field under "More fields".
+    #[must_use]
+    pub const fn folded(&self) -> bool {
+        matches!(self, Self::Folded)
     }
 }
 
@@ -1005,6 +1034,32 @@ pub struct PatronFormRules {
     pub address: FieldRule,
     /// Note only the staff sees.
     pub staff_note: FieldRule,
+}
+
+impl PatronFormRules {
+    /// How many folded fields hold something, for the heading of "More fields"; `None` when
+    /// no field is folded (docs/specs/circulation/patron-form.md, item 12).
+    fn folded(&self, values: &PatronFormValues) -> Option<u64> {
+        let fields = [
+            (self.first_name, &values.first_name),
+            (self.preferred_name, &values.preferred_name),
+            (self.cpf, &values.cpf),
+            (self.external_id, &values.external_id),
+            (self.date_of_birth, &values.date_of_birth),
+            (self.email, &values.email),
+            (self.second_email, &values.second_email),
+            (self.phone, &values.phone),
+            (self.address, &values.address),
+            (self.staff_note, &values.staff_note),
+        ];
+        let mut folded = fields.iter().filter(|(rule, _)| rule.folded()).peekable();
+        folded.peek()?;
+        Some(
+            folded
+                .map(|(_, value)| u64::from(!value.trim().is_empty()))
+                .sum(),
+        )
+    }
 }
 
 /// The first patron category as typed on the new patron's form (patrons.md, item 18b).
