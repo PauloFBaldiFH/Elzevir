@@ -26,10 +26,8 @@ pub struct ReportsOfAll<'a> {
     pub search: &'a str,
     /// Whether only the marked ones are shown.
     pub favorites: bool,
-    /// Whether the list is by title.
-    pub by_title: bool,
-    /// Whether the list is by the day of the last revision, the newest first.
-    pub by_date: bool,
+    /// How the list is sorted, as the address says it.
+    pub order: &'static str,
     /// Whether anything narrows the list.
     pub narrowed: bool,
     /// This very list, to come back to.

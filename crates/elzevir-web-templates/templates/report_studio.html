@@ -13,7 +13,8 @@
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
 <h1>{{ t.get("studio-title") }}</h1>
 <nav><a href="/equipe/relatorios/estudio">{{ t.get("studio-new") }}</a></nav>
-{% if id == 0 %}<p><a href="/equipe/relatorios/estudio/modelos">{{ t.get("studio-templates") }}</a></p>
+{% if id == 0 %}<p><a href="/equipe/relatorios/estudio/montar">{{ t.get("studio-editor-title") }}</a></p>
+<p><a href="/equipe/relatorios/estudio/modelos">{{ t.get("studio-templates") }}</a></p>
 <p><a href="/equipe/relatorios/instituicao">{{ t.get("report-all-title") }}</a></p>
 <details><summary>{{ t.get("studio-import-definition") }}</summary>
 <form method="post" enctype="multipart/form-data" action="/equipe/relatorios/estudio/importar">
@@ -73,7 +74,7 @@
 {% if library.is_empty() %}<p>{{ t.get("studio-no-match") }}</p>{% else %}
 <table><caption>{{ t.get_numbers("studio-matches", [("total", matches as u64), ("page", page as u64), ("pages", pages as u64)]) }}</caption>
 <thead><tr><th scope="col">{{ t.get("studio-name") }}</th><th scope="col">{{ t.get("studio-revision") }}</th><th scope="col">{{ t.get("studio-method") }}</th><th scope="col">{{ t.get("studio-saved-at") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
-<tbody>{% for (key,title,rev,editor,saved_at,favorite,assigned,edited_here) in library %}<tr><td><a href="/equipe/relatorios/estudio?id={{ key }}">{{ title }}</a></td><td>{{ rev }}</td><td>{% if editor == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td><td>{{ saved_at }}</td><td>{% if *edited_here %}<a href="/equipe/relatorios/estudio?id={{ key }}&amp;copy_revision={{ rev }}">{{ t.get("studio-copy") }}</a>{% else %}<a href="/equipe/relatorios/estudio/{{ key }}/rodar">{{ t.get("studio-run-report") }}</a>{% endif %}
+<tbody>{% for (key,title,rev,editor,saved_at,favorite,assigned,edited_here) in library %}<tr><td><a href="/equipe/relatorios/estudio?id={{ key }}">{{ title }}</a></td><td>{{ rev }}</td><td>{% if editor == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td><td>{{ saved_at }}</td><td>{% if *edited_here %}<a href="/equipe/relatorios/estudio?id={{ key }}&amp;copy_revision={{ rev }}">{{ t.get("studio-copy") }}</a>{% else %}<a href="/equipe/relatorios/estudio/{{ key }}/rodar">{{ t.get("studio-run-report") }}</a> <a href="/equipe/relatorios/estudio/{{ key }}/montar">{{ t.get("studio-editor-edit") }}</a>{% endif %}
 <form method="post" data-library-change="{{ t.get("studio-library-categorized") }}" action="/equipe/relatorios/estudio/categoria?{{ library_query }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="report_id" value="{{ key }}">

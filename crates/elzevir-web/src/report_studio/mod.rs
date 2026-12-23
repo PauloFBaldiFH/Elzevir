@@ -3,6 +3,7 @@
 
 mod blocks;
 mod circulation;
+mod editor;
 mod fund_orders;
 mod guided;
 pub(crate) mod institution;
@@ -642,7 +643,9 @@ async fn history(
             let edited_here = !questions::runs_here(&selected);
             if query.edit {
                 if !edited_here {
-                    return Redirect::to(&questions::Saved::Own(id).address()).into_response();
+                    let blocks = editor::address(id);
+                    return Redirect::to(&format!("{blocks}?revision={}", selected.revision))
+                        .into_response();
                 }
                 if selected.revision == latest_revision {
                     return Redirect::to(&format!("/equipe/relatorios/estudio?id={id}"))
@@ -1259,6 +1262,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/relatorios/estudio/blocos",
             get(vocabulary::vocabulary),
         )
+        .merge(editor::routes())
         .route("/equipe/relatorios/estudio/modelo", get(templates::open))
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))
         .route(

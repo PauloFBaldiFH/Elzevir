@@ -15,9 +15,6 @@ type Report = Definition<Reach, ReachMany>;
 /// The statement of the lines, whether the branches limit it, and the personal fields it reads.
 type Compiled = (Statement, bool, Vec<&'static str>);
 
-/// What reads the values across, and the personal fields it reads.
-type Heads = (Option<Across>, Vec<&'static str>);
-
 /// The rows of a report with their value of the field across.
 const ACROSS: &str = "across";
 
@@ -306,6 +303,12 @@ impl Builder<'_> {
         }
         order.extend(ties);
         let kept = self.having(from, summary);
+        // The report uses this field also when no row has a value of it.
+        let mut across = summary.across.as_ref();
+        while let Some(reach) = across {
+            self.expose(reach.field);
+            across = reach.fallback.as_deref();
+        }
         let (with, rows) = match &summary.across {
             Some(across) if !heads.is_empty() => self.with_across(from, across, report, &set_down),
             _ => (String::new(), self.passing(from, report)),
@@ -354,16 +357,15 @@ impl Builder<'_> {
         (with, format!("FROM {}{within}", from.sql()))
     }
 
-    /// The values of the field across, in its order, over the rows that pass, and the personal
-    /// fields it uses.
-    pub(super) fn across(mut self, report: &Report) -> Result<Heads, CompileError> {
+    /// The values of the field across, in its order, over the rows that pass.
+    pub(super) fn across(mut self, report: &Report) -> Result<Option<Across>, CompileError> {
         let Show::Summary(Summary {
             across: Some(across),
             measures,
             ..
         }) = &report.show
         else {
-            return Ok((None, Vec::new()));
+            return Ok(None);
         };
         let mut from = self.from(report.entity);
         let field = self.field(&mut from, across);
@@ -376,9 +378,8 @@ impl Builder<'_> {
             most + 1,
             held = field.held(),
         );
-        let personal = self.personal();
         let heads = self.finish(sql)?;
-        Ok((Some(Across { heads, most }), personal))
+        Ok(Some(Across { heads, most }))
     }
 
     /// A measure of every row that passes the filter, read apart, before any line is left out.
