@@ -51,7 +51,7 @@ fn every_preference_off_its_default_is_in_exactly_one_list_with_its_reason() {
     let lines = &report.lines;
     assert_eq!(
         fate(lines, "ExpireReservesMaxPickUpDelay"),
-        PreferenceFate::Field("[circulation.holds] expire_waiting".to_owned())
+        PreferenceFate::Choice("circulation.holds.expire_waiting_holds".to_owned())
     );
     // A value the field does not take is not brought, with the field named.
     assert_eq!(

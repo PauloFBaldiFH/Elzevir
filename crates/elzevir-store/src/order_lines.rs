@@ -875,6 +875,21 @@ impl OrderLines for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn shown_on_the_way(
+        &self,
+        records: &[InstanceId],
+    ) -> Result<std::collections::BTreeMap<InstanceId, u64>, LinesError> {
+        self.readers()
+            .read(|connection| crate::on_the_way::shown(connection, records))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn titles_on_the_way(&self) -> Result<u64, LinesError> {
+        self.readers()
+            .read(crate::on_the_way::titles)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn subscription_order(
         &self,
         subscription: SubscriptionId,
