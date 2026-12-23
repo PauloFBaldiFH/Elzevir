@@ -47,6 +47,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             | ImportOutcome::Replaced { instance: i, .. },
         )
         | CatalogOutput::Replaced(i)
+        | CatalogOutput::CatalogingFinished(i)
         | CatalogOutput::InstanceUpdated { instance: i, .. }
         | CatalogOutput::ItemsSaved { instance: i, .. } => vec![instance(i.0)],
         CatalogOutput::WorkUpdated { work: w, .. } => vec![work(w.0)],
@@ -302,6 +303,9 @@ pub enum Change {
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
     InstanceMoved,
+    /// It said the title, received on an order, is cataloged
+    /// (docs/specs/catalog/quality-rules.md, item 26).
+    CatalogingFinished,
     /// Something this build does not describe.
     Other,
 }
@@ -416,6 +420,7 @@ fn change_of(command: &WriteCommand) -> Change {
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
+        CatalogCommand::FinishCataloging(_) => Change::CatalogingFinished,
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
     }

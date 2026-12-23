@@ -24,7 +24,7 @@ pub(super) struct FieldSql {
 }
 
 impl FieldSql {
-    fn plain(value: String) -> Self {
+    pub(super) fn plain(value: String) -> Self {
         Self {
             present: format!("{value} IS NOT NULL"),
             value,
