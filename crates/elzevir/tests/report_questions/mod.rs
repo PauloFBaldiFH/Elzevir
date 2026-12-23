@@ -459,6 +459,28 @@ fn the_block_editor_gets_the_model_with_the_lists_of_this_library() {
     assert_eq!(field("item", "barcode")["list"], Value::Null);
     assert_eq!(field("item", "call_number")["kind"], "call_number");
 
+    // Neither the loans nor the way to them, until the account sees the desk.
+    let loans = |body: &str| {
+        let model: Value = serde_json::from_str(body).unwrap();
+        let known = model["entities"].get("loan").is_some();
+        let offered = model["order"].as_array().unwrap().contains(&json!("loan"));
+        let many = model["entities"]["item"]["many"].as_array().unwrap();
+        [
+            known,
+            offered,
+            many.iter().any(|many| many["name"] == "loans"),
+        ]
+    };
+    assert_eq!(loans(body), [false; 3]);
+    db.execute(
+        "INSERT INTO staff_permissions (staff_id, permission)
+             SELECT id, 'operate_desk' FROM staff_accounts WHERE login = 'sender'",
+        [],
+    )
+    .unwrap();
+    let desk = request(addr, "GET", &path, &sender, "");
+    assert_eq!(loans(desk.split_once("\r\n\r\n").unwrap().1), [true; 3]);
+
     // Only for an account of the Studio.
     assert_status(&request(addr, "GET", &path, "", ""), 303);
     db.execute(

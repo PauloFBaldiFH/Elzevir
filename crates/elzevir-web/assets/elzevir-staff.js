@@ -1783,14 +1783,28 @@ document.addEventListener("input", (event) => {
     body.set("trial", box.dataset.book);
     // Only the answer to the last question is shown.
     const asked = (box.asked = (box.asked ?? 0) + 1);
-    let text = box.dataset.error;
+    let answer = { said: box.dataset.error };
     try {
       const response = await fetch(form.getAttribute("action"), { method: "POST", body });
-      if (!response.redirected) text = (await response.text()) || text;
+      if (response.ok && !response.redirected) answer = await response.json();
+      else if (!response.redirected) answer.said = (await response.text()) || answer.said;
     } catch {
-      // The message of a failed request is already in `text`.
+      // The message of a failed request is already in the answer.
     }
-    if (asked === box.asked) output.textContent = text;
+    if (asked !== box.asked) return;
+    output.textContent = answer.said;
+    showLabel(box.querySelector(".call-trial-label"), answer.label);
+  }
+
+  /** The library's label with the proposed number, drawn by the server. */
+  function showLabel(figure, label) {
+    figure.hidden = !label;
+    figure.querySelector("figcaption").textContent = label?.title ?? "";
+    const drawing = figure.querySelector("div");
+    drawing.innerHTML = label?.svg ?? "";
+    drawing.hidden = !label?.svg;
+    drawing.setAttribute("aria-label", label?.alt ?? "");
+    figure.querySelector("p").textContent = label?.note ?? "";
   }
 
   function scan(box) {

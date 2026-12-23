@@ -350,6 +350,12 @@ fn the_choice_holds_the_title_on_ordering_and_the_arrival_repeats_nothing() {
         .collect::<Result<_, _>>()
         .unwrap();
     assert_eq!(kinds, ["acquisitions.add_order_line"]);
+    // And the hold says that a suggestion, not a person at the desk, placed it.
+    let channel: u8 = purchase
+        .connection()
+        .query_row("SELECT channel FROM holds", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(channel, elzevir_app::holds::HoldChannel::Suggestion.code());
 
     assert_eq!(purchase.receive(line, "Chegou"), []);
     assert_eq!(purchase.queue(), [ana.0]);
