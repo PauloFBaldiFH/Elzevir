@@ -682,8 +682,17 @@ fn enumeration(
     for choice in choices {
         writeln!(out, "Self::{},", choice.variant)?;
     }
-    // Clippy counts the `match` and its closing brace besides one line for each choice.
-    let long = if choices.len() + 2 > 100 {
+    // Clippy counts the `match` and its closing brace besides each choice, which takes three
+    // lines when it is wider than rustfmt lets a line be.
+    let lines: usize = choices
+        .iter()
+        .map(|choice| {
+            let width =
+                "            Self:: => &,".len() + choice.variant.len() + choice.column.len();
+            if width > 100 { 3 } else { 1 }
+        })
+        .sum();
+    let long = if lines + 2 > 100 {
         "#[expect(clippy::too_many_lines, reason = \"one line for each choice\")]\n"
     } else {
         ""
