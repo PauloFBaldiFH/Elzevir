@@ -78,8 +78,8 @@ impl Builder<'_> {
     fn test(&mut self, field: &FieldSql, test: &Test) -> String {
         let value = field.day.as_ref().unwrap_or(&field.value);
         let compared = match test {
-            Test::Equal(operand) => format!("{value} = {}", self.operand(operand)),
-            Test::NotEqual(operand) => format!("{value} <> {}", self.operand(operand)),
+            Test::Equal(operand) => format!("{value} = {}", self.operand(field, operand)),
+            Test::NotEqual(operand) => format!("{value} <> {}", self.operand(field, operand)),
             Test::Less(operand) => self.beside(field, "<", operand),
             Test::AtMost(operand) => self.beside(field, "<=", operand),
             Test::More(operand) => self.beside(field, ">", operand),
@@ -87,11 +87,18 @@ impl Builder<'_> {
             Test::StartsWith(operand) => format!("{} = 1", self.found(value, operand)),
             Test::Contains(operand) => format!("{} > 0", self.found(value, operand)),
             Test::OneOf(operands) => {
-                let values = operands.iter().map(|operand| self.value(operand)).collect();
+                let values = operands
+                    .iter()
+                    .map(|operand| self.comparable(field, operand))
+                    .collect();
                 self.one_of(value, values)
             }
             Test::OneOfAnswers(name) => {
-                let values = self.answers(name).iter().map(Given::bound).collect();
+                let values = self
+                    .answers(name)
+                    .iter()
+                    .map(|answer| within(field, answer.bound()))
+                    .collect();
                 self.one_of(value, values)
             }
             Test::Yes => value.clone(),
@@ -107,7 +114,7 @@ impl Builder<'_> {
 
     /// A comparison by order. A text is compared by its key, as rows are sorted.
     fn beside(&mut self, field: &FieldSql, sign: &str, operand: &Operand) -> String {
-        match (field.text, self.value(operand)) {
+        match (field.text, self.comparable(field, operand)) {
             (Some(order), Bound::Text(text)) => {
                 let key = self.bind(Bound::Text(order.key(&text)));
                 format!("{} {sign} {key}", order.of(&field.value))
@@ -128,9 +135,13 @@ impl Builder<'_> {
         place(&self.bind(text), value)
     }
 
-    fn operand(&mut self, operand: &Operand) -> String {
-        let value = self.value(operand);
+    fn operand(&mut self, field: &FieldSql, operand: &Operand) -> String {
+        let value = self.comparable(field, operand);
         self.bind(value)
+    }
+
+    fn comparable(&self, field: &FieldSql, operand: &Operand) -> Bound {
+        within(field, self.value(operand))
     }
 
     fn value(&self, operand: &Operand) -> Bound {
@@ -164,6 +175,16 @@ impl Builder<'_> {
             .collect();
         let list = self.bind(Bound::Text(list.to_string()));
         format!("{value} IN (SELECT value FROM json_each({list}))")
+    }
+}
+
+/// A day compared with a month or a week stands for the one it is in.
+fn within(field: &FieldSql, value: Bound) -> Bound {
+    match (field.part, &value) {
+        (Some(part), Bound::Text(text)) => text
+            .parse()
+            .map_or(value, |given: Date| day(part.start(given))),
+        _ => value,
     }
 }
 

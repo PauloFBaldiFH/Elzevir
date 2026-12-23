@@ -355,7 +355,7 @@ fn the_subscription_page_shows_the_latest_issues_and_links_to_all_of_them() {
         &format!("/equipe/periodicos/assinaturas/{}", id.0),
     );
     assert_status(&page, 200);
-    let latest = page.split_once("Latest issues").unwrap().1;
+    let latest = page.split_once("Latest issues</h2>").unwrap().1;
     let table = latest.split_once("</table>").unwrap().0;
     // Newest first: the expected issue (No. 11, as the pattern reads it), then 10 and 9.
     let order: Vec<_> = ["No. 11", "No. 10", "No. 9", "No. 8"]
@@ -373,7 +373,7 @@ fn the_subscription_page_shows_the_latest_issues_and_links_to_all_of_them() {
     )));
     // The preview carries on from the expected issue: position 5, No. 11, and the eight
     // issues the twelve-issue length leaves.
-    let preview = page.split_once("Issue preview").unwrap().1;
+    let preview = page.split_once("Issue preview</h2>").unwrap().1;
     let preview = preview.split_once("</table>").unwrap().0;
     assert!(preview.contains("From the expected issue on"), "{preview}");
     let first_row = preview.split_once("<tbody>").unwrap().1;

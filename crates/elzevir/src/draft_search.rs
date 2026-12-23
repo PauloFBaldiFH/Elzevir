@@ -3,6 +3,7 @@
 //! library can check its servers before cataloguing (docs/specs/catalog/draft-sources.md,
 //! item 23), and the HTTP transport and TCP connections the sources talk through.
 
+use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
 use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
@@ -14,11 +15,14 @@ use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySo
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, SourceResult, TypedQuery};
 use elzevir_app::server_test::{ServerTest, ServerTester};
 use elzevir_app::source_servers::{ServerEntry, ServerRecords, ServerState};
+use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
     Dialer, DraftServer, DraftSources, HttpAnswer, MAX_RESPONSE_BYTES, MAX_TIMEOUT, Transport,
     TransportError, test_server,
 };
+
+use elzevir_web::AppState;
 
 use crate::config;
 use crate::http_client::agent;
@@ -57,7 +61,7 @@ fn listed(data_dir: &Path, records: ServerRecords) -> Result<Vec<DraftServer>, S
     let list = elzevir_store::source_servers_at(&data_dir.join("elzevir.db"))
         .map_err(|e| e.to_string())?;
     let servers = if let Some(servers) = list {
-        source_directory::asked(&servers, records)
+        source_directory::asked(&servers, &BTreeMap::new(), records)
     } else {
         config::load(data_dir)?
             .draft_sources
@@ -281,7 +285,7 @@ fn unanswered(error: &ureq::Error) -> TransportError {
 pub(crate) struct TcpDialer;
 
 /// The test of one server from the screen (docs/specs/catalog/copy-cataloging.md, item 5).
-pub(crate) struct Tester {
+struct Tester {
     transport: HttpTransport,
 }
 
@@ -378,32 +382,64 @@ impl Write for DeadlineStream {
 /// The sources the staff screen asks, each answer logged with the source's position,
 /// outcome and time, never the query (docs/specs/catalog/capture-station.md, item 15,
 /// and fontes-de-autoridade.md, item 24).
-pub(crate) struct LoggedSources {
+struct LoggedSources {
     list: Arc<Directory>,
+    staff: StaffId,
     records: ServerRecords,
-    transport: HttpTransport,
-    instance: String,
+    transport: Arc<HttpTransport>,
+    instance: Arc<str>,
 }
 
-impl LoggedSources {
-    /// The servers in use of `list` that answer with `records`, logged under the server's
-    /// `instance`.
-    pub(crate) fn new(
-        list: Arc<Directory>,
-        records: ServerRecords,
-        instance: &str,
-    ) -> Result<Self, String> {
+/// The sources of each operator, over one transport.
+struct OperatorSources {
+    list: Arc<Directory>,
+    transport: Arc<HttpTransport>,
+    instance: Arc<str>,
+}
+
+/// Connects the screens to the servers of `list`: the searches of each operator, the screen
+/// that keeps the list and its test.
+pub(crate) fn connect(
+    state: AppState,
+    list: &Arc<Directory>,
+    instance: &str,
+) -> Result<AppState, String> {
+    let sources = Arc::new(OperatorSources::new(Arc::clone(list), instance)?);
+    let of_authorities = Arc::clone(&sources);
+    Ok(state
+        .with_draft_sources_of(move |staff| sources.of(staff, ServerRecords::Bibliographic))
+        .with_authority_sources_of(move |staff| of_authorities.of(staff, ServerRecords::Authority))
+        .with_source_servers(Arc::clone(list) as _)
+        .with_server_tester(Arc::new(Tester::new()?)))
+}
+
+impl OperatorSources {
+    /// The servers of `list`, logged under the server's `instance`.
+    pub(crate) fn new(list: Arc<Directory>, instance: &str) -> Result<Self, String> {
         Ok(Self {
             list,
-            records,
-            transport: HttpTransport::new()?,
-            instance: instance.to_owned(),
+            transport: Arc::new(HttpTransport::new()?),
+            instance: instance.into(),
         })
     }
 
-    /// The servers in use now.
+    /// The servers that answer with `records` and that `staff` asks.
+    pub(crate) fn of(&self, staff: StaffId, records: ServerRecords) -> Arc<LoggedSources> {
+        Arc::new(LoggedSources {
+            list: Arc::clone(&self.list),
+            staff,
+            records,
+            transport: Arc::clone(&self.transport),
+            instance: Arc::clone(&self.instance),
+        })
+    }
+}
+
+impl LoggedSources {
+    /// The servers the operator asks now.
     fn now(&self) -> DraftSources<&HttpTransport, TcpDialer> {
-        DraftSources::new(self.list.asked(self.records), &self.transport, TcpDialer)
+        let servers = self.list.asked(self.staff, self.records);
+        DraftSources::new(servers, &self.transport, TcpDialer)
     }
 
     /// Logs the answer of source `index`, asked at `started`, as `event`.

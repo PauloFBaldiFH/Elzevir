@@ -1231,6 +1231,9 @@ const MIGRATIONS: &[&str] = &[
     // 285: the choice to require a payment method (account.md, item 54), a column added by
     // `circulation_settings::add_payment_method_column`.
     "",
+    // 286: why a rule restricted a patron (suspension.md, items 25 to 27), a column added by
+    // `restrictions::add_origin` when missing.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1396,6 +1399,8 @@ const FOLDED_VERSION: i64 = 283;
 const PAYMENT_METHOD_VERSION: i64 = 284;
 /// The migration that adds the choice to require it (W2-13).
 const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
+/// The migration that adds why a rule restricted a patron (W2-32).
+const RESTRICTION_ORIGIN_VERSION: i64 = 286;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1671,6 +1676,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         REQUIRE_PAYMENT_METHOD_VERSION => {
             crate::circulation_settings::add_payment_method_column(connection)?;
         }
+        RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
         _ => {}
     }
     Ok(())
