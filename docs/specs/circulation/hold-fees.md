@@ -44,4 +44,4 @@ A library may charge for a hold, and may charge a patron who does not pick up th
 ## 6. Outside this part
 
 - The fee of a hold by the rules of the Item's branch (Koha: `ReservesControlBranch` other than the patron's library), as for every other rule of holds.
-- Rental fees, their discount, and SIP2's `BV` and `BO`: PRs 2 and 3 of the item.
+- The fee of a loan, its discount, and what a terminal says of it: [fees of loans](rental-fees.md).

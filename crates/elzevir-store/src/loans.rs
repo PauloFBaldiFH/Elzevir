@@ -653,17 +653,38 @@ fn lend(
     Ok((loan, hold_fee))
 }
 
-/// Applies `circ.checkout` inside the writer's transaction.
+/// What a checkout read and decided before it writes anything.
+struct Checked {
+    rules: Vec<CirculationRule>,
+    item: Item,
+    scope: RuleScopeKey,
+    hold: (HoldItem, Option<ItemHold>),
+    check: CheckoutCheck,
+    due: Zoned,
+    shortened: Option<HighHolds>,
+    rental: RentalFees,
+}
+
+/// Whether `circ.checkout` would lend, writing nothing.
+pub(crate) fn would_lend(
+    connection: &Connection,
+    asked: (&CheckoutRequest, Option<i64>),
+    policy: &CirculationPolicy,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    checked(connection, asked, policy).map(|_| ())
+}
+
+/// The check of a checkout, which only reads.
 ///
 /// The rules that apply are those of the Item's holding branch before the loan, the
 /// patron's category and the Item's policy; the calendar is that branch's.
 ///
-/// Koha: `C4::Circulation::CanBookBeIssued` and `C4::Circulation::AddIssue`.
-pub(crate) fn checkout(
+/// Koha: `C4::Circulation::CanBookBeIssued`.
+fn checked(
     connection: &Connection,
     (request, actor): (&CheckoutRequest, Option<i64>),
     policy: &CirculationPolicy,
-) -> Applied {
+) -> Result<Checked, CommandFailed<WriteRefusal>> {
     let barcode = checked_barcode(&request.barcode)
         .ok_or_else(|| refused(CheckoutRefusal::UnknownBarcode))?;
     let mut item = find_item(connection, barcode)
@@ -742,10 +763,40 @@ pub(crate) fn checkout(
     let until = due.as_ref().ok().map(|due| agreed_due(due, other, request));
     let period = until.as_ref().map(|until| (&request.at, until));
     let rental = ask_rental_fee(&mut check, &lent, period, policy);
-    let mut check = confirmed(connection, (request, actor), check)?;
-    let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
+    let check = confirmed(connection, (request, actor), check)?;
     let due = due.map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
-    let due = shorten(chosen.unwrap_or(due), shortened, request, &mut check.alerts);
+    Ok(Checked {
+        due: chosen.unwrap_or(due),
+        rules,
+        item,
+        scope,
+        hold: (hold_item, answered),
+        check,
+        shortened,
+        rental,
+    })
+}
+
+/// Applies `circ.checkout` inside the writer's transaction.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` and `C4::Circulation::AddIssue`.
+pub(crate) fn checkout(
+    connection: &Connection,
+    (request, actor): (&CheckoutRequest, Option<i64>),
+    policy: &CirculationPolicy,
+) -> Applied {
+    let Checked {
+        rules,
+        item,
+        scope,
+        hold: (hold_item, answered),
+        mut check,
+        due,
+        shortened,
+        rental,
+    } = checked(connection, (request, actor), policy)?;
+    let returned_from = return_first(connection, request, item.facts.on_loan, policy)?;
+    let due = shorten(due, shortened, request, &mut check.alerts);
     let agreed = Agreed {
         rules: &rules,
         item: &item,

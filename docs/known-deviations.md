@@ -86,19 +86,6 @@ date: 2026-11-26
 
 Koha starts the patron screen message with `Greetings from Koha. ` and writes branches (`AO`, `AQ`, `AP`, `BG`, `CT`) by `branchcode` and patron category (`PC`) by `categorycode`. Elzevir writes `Greetings from Elzevir. ` and uses names for branches and categories because the core has no branch or category codes ([architectural boundary](../CLAUDE.md)). A terminal configured with a Koha branch code switches to the name registered in Elzevir ([SIP2](specs/circulation/sip2.md), items 16 and 30).
 
-## DEV-0005: SIP2 charges no checkout or renewal fees
-
-```deviation
-id: DEV-0005
-area: sip2
-koha: C4::SIP::ILS::Transaction::Checkout::do_checkout, C4::SIP::ILS::Transaction::Renew::do_renew
-scenarios: crates/elzevir/tests/sip2_server.rs
-decided_by: Paulo
-date: 2026-11-26
-```
-
-Koha reports the item type's rental fee in `12` and `30` (`BV`, `BH`, `BT`). Elzevir has no item types or checkout fees, so `BV` is omitted from those responses ([SIP2](specs/circulation/sip2.md), item 30).
-
 ## DEV-0006: Deleting an Item in transit is refused
 
 ```deviation

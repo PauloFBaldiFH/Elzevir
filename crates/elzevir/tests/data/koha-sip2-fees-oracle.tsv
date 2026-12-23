@@ -1,0 +1,75 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/sip_fees.pl
+# message	the loan	fixed	daily	discount at the terminal	RentalFeesCheckoutConfirmation	BO	made	BT	BV	AF	debits
+checkout	free	0	0	none	0	-	yes	-	-	-	-
+checkout	free	0	0	none	0	N	yes	-	-	-	-
+checkout	free	0	0	none	0	Y	yes	-	-	-	-
+checkout	free	0	0	none	0	X	yes	-	-	-	-
+checkout	free	0	0	none	1	-	yes	-	-	-	-
+checkout	free	0	0	none	1	N	yes	-	-	-	-
+checkout	free	0	0	none	1	Y	yes	-	-	-	-
+checkout	free	0	0	none	1	X	yes	-	-	-	-
+checkout	free	0	0.30	none	0	-	yes	-	-	-	RENT_DAILY:1.5:desk
+checkout	free	0	0.30	none	0	N	yes	-	-	-	RENT_DAILY:1.5:desk
+checkout	free	0	0.30	none	0	Y	yes	-	-	-	RENT_DAILY:1.5:desk
+checkout	free	0	0.30	none	0	X	yes	-	-	-	RENT_DAILY:1.5:desk
+checkout	free	0	0.30	none	1	-	no	-	-	-	-
+checkout	free	0	0.30	none	1	N	no	-	-	-	-
+checkout	free	0	0.30	none	1	Y	yes	-	-	-	RENT_DAILY:1.5:desk
+checkout	free	0	0.30	none	1	X	no	-	-	-	-
+checkout	free	2.00	0	none	0	-	no	06	2.00	-	-
+checkout	free	2.00	0	none	0	N	no	06	2.00	-	-
+checkout	free	2.00	0	none	0	Y	yes	06	2.00	-	RENT:2:desk
+checkout	free	2.00	0	none	0	X	yes	06	2.00	-	RENT:2:desk
+checkout	free	2.00	0	none	1	-	no	06	2.00	-	-
+checkout	free	2.00	0	none	1	N	no	06	2.00	-	-
+checkout	free	2.00	0	none	1	Y	yes	06	2.00	-	RENT:2:desk
+checkout	free	2.00	0	none	1	X	no	06	2.00	-	-
+checkout	free	2.00	0.30	none	0	-	no	06	2.00	-	-
+checkout	free	2.00	0.30	none	0	N	no	06	2.00	-	-
+checkout	free	2.00	0.30	none	0	Y	yes	06	2.00	-	RENT:2:desk RENT_DAILY:1.5:desk
+checkout	free	2.00	0.30	none	0	X	yes	06	2.00	-	RENT:2:desk RENT_DAILY:1.5:desk
+checkout	free	2.00	0.30	none	1	-	no	06	2.00	-	-
+checkout	free	2.00	0.30	none	1	N	no	06	2.00	-	-
+checkout	free	2.00	0.30	none	1	Y	yes	06	2.00	-	RENT:2:desk RENT_DAILY:1.5:desk
+checkout	free	2.00	0.30	none	1	X	no	06	2.00	-	-
+checkout	theirs	2.00	0	none	0	N	no	06	2.00	Item already checked out to you: renewing item.	-
+checkout	theirs	2.00	0	none	0	Y	yes	06	2.00	Item already checked out to you: renewing item.	RENT_RENEW:2:desk
+checkout	theirs	2.00	0	none	1	N	no	06	2.00	Item already checked out to you: renewing item.	-
+checkout	theirs	2.00	0	none	1	Y	yes	06	2.00	Item already checked out to you: renewing item.	RENT_RENEW:2:desk
+checkout	theirs	0	0	none	0	N	yes	-	-	Item already checked out to you: renewing item.	-
+checkout	no_renewals	2.00	0	none	0	N	no	06	2.00	Issue failed : NO_MORE_RENEWALS	-
+checkout	no_renewals	2.00	0	none	0	Y	no	06	2.00	Issue failed : NO_MORE_RENEWALS	-
+checkout	no_renewals	2.00	0	none	1	N	no	06	2.00	Issue failed : NO_MORE_RENEWALS	-
+checkout	no_renewals	2.00	0	none	1	Y	no	06	2.00	Issue failed : NO_MORE_RENEWALS	-
+checkout	no_renewals	0	0	none	0	N	no	-	-	Issue failed : NO_MORE_RENEWALS	-
+checkout	too_many	2.00	0	none	0	N	no	06	2.00	Item cannot be issued: PATRON_CANT	-
+checkout	too_many	2.00	0	none	0	Y	no	06	2.00	Item cannot be issued: TOO_MANY	-
+checkout	too_many	2.00	0	none	1	N	no	06	2.00	-	-
+checkout	too_many	2.00	0	none	1	Y	no	06	2.00	Item cannot be issued: TOO_MANY	-
+checkout	too_many	0	0	none	0	N	no	-	-	Item cannot be issued: TOO_MANY	-
+renewal	theirs	2.00	0	none	0	-	no	06	2.00	-	-
+renewal	theirs	2.00	0	none	0	N	no	06	2.00	-	-
+renewal	theirs	2.00	0	none	0	Y	yes	06	2.00	-	RENT_RENEW:2:desk
+renewal	theirs	2.00	0	none	0	X	yes	06	2.00	-	RENT_RENEW:2:desk
+renewal	theirs	2.00	0.30	none	0	-	no	06	2.00	-	-
+renewal	theirs	2.00	0.30	none	0	N	no	06	2.00	-	-
+renewal	theirs	2.00	0.30	none	0	Y	yes	06	2.00	-	RENT_RENEW:2:desk RENT_DAILY_RENEW:0.9:desk
+renewal	theirs	2.00	0.30	none	0	X	yes	06	2.00	-	RENT_RENEW:2:desk RENT_DAILY_RENEW:0.9:desk
+renewal	theirs	0	0.30	none	1	N	yes	-	-	-	RENT_DAILY_RENEW:0.9:desk
+renewal	no_renewals	2.00	0	none	0	-	no	-	-	Item has reached maximum renewals	-
+renewal	no_renewals	2.00	0	none	0	N	no	-	-	Item has reached maximum renewals	-
+renewal	no_renewals	2.00	0	none	0	Y	no	-	-	Item has reached maximum renewals	-
+renewal	no_renewals	2.00	0	none	0	X	no	-	-	Item has reached maximum renewals	-
+renewal	no_renewals	2.00	0.30	none	0	-	no	-	-	Item has reached maximum renewals	-
+renewal	no_renewals	2.00	0.30	none	0	N	no	-	-	Item has reached maximum renewals	-
+renewal	no_renewals	2.00	0.30	none	0	Y	no	-	-	Item has reached maximum renewals	-
+renewal	no_renewals	2.00	0.30	none	0	X	no	-	-	Item has reached maximum renewals	-
+renewal	no_renewals	0	0.30	none	1	N	no	-	-	Item has reached maximum renewals	-
+checkout	free	2.25	0	50	0	N	no	06	1.12	-	-
+checkout	free	2.25	0	50	0	Y	yes	06	1.12	-	RENT:1.12:desk
+renewal	theirs	2.25	0	50	0	N	no	06	1.12	-	-
+renewal	theirs	2.25	0	50	0	Y	yes	06	1.12	-	RENT_RENEW:1.12:desk
+checkout	free	2.25	0	100	0	N	yes	-	-	-	-
+checkout	free	2.25	0	100	0	Y	yes	-	-	-	-
+renewal	theirs	2.25	0	100	0	N	yes	-	-	-	-
+renewal	theirs	2.25	0	100	0	Y	yes	-	-	-	-
