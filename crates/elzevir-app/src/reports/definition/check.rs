@@ -721,22 +721,10 @@ impl Check {
             Read::Measure(measure) => Read::Measure(measurement(of, measure)?),
             Read::Joined(path) => {
                 let field = reach(of, &path)?;
-                // The others are written by the page, in the words and signs of its language.
-                match field.kind() {
-                    Kind::Text
-                    | Kind::CallNumber
-                    | Kind::Coded(_)
-                    | Kind::Number
-                    | Kind::Identifier => Read::Joined(field),
-                    Kind::Date
-                    | Kind::Moment
-                    | Kind::Money
-                    | Kind::Price
-                    | Kind::YesNo
-                    | Kind::Fixed(_) => {
-                        return Err(Flaw::NotJoined(path.0));
-                    }
+                if !field.kind().joins() {
+                    return Err(Flaw::NotJoined(path.0));
                 }
+                Read::Joined(field)
             }
         };
         Ok(ListColumn { list, read, title })
