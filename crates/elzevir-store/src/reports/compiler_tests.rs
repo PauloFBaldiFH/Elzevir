@@ -939,7 +939,7 @@ fn wide(db: &Connection, report: &Checked, answers: &[Vec<Given>]) -> Option<Que
 }
 
 fn wide_with(report: &Checked, answers: &[Vec<Given>], heads: &[Option<Bound>]) -> Query {
-    let permissions = BTreeSet::from([Permission::Cataloguing]);
+    let permissions = BTreeSet::from([Permission::Cataloguing, Permission::OperateDesk]);
     let access = Access {
         branches: &[],
         permissions: &permissions,
