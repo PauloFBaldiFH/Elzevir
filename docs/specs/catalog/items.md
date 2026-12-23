@@ -72,15 +72,36 @@ Deferred: in-grid filtering and sorting, rendering only visible rows (item 27), 
 34. A refusal never loses what was typed: every row stays as it was, with its marks, so fixing the refused cell and saving again sends the whole batch, the rows before and after it included.
 35. Measured by the Pass 3 script (six Items scanned into an Instance with none, in a library with one branch and one policy): 35 keys besides the scans before this item, `Ctrl+Enter` alone after it (`e2e/item-grid-batch.mjs`).
 
+### Pasting from a spreadsheet (evolution roadmap item W3-10)
+
+36. Pasting (`Ctrl+V`) a block of cells copied from a spreadsheet fills the grid from the focused cell: each line goes to one row, each column to the next one in the grid's order. A line past the last row adds a row. Pasting while a cell is being typed in does the same when the block has more than one cell; a single value goes into the text being typed, as in any field.
+37. A row the block adds starts as any new row (items 19 and 30), except in the columns the block covers: there a blank cell takes the batch value, when there is one, or stays blank. It never takes the value of the row above, which the spreadsheet showed as blank. An unsaved row that the block goes over is treated the same way.
+38. Over a saved Item, a blank cell of the block changes nothing. A paste may cover many rows at once, so it never erases a stored value; erasing is done in the cell. A wholly blank line passes over its row, and adds none.
+39. A column that chooses from a list takes the **name** the screen shows, in any letter case; a location or collection is looked for among those of the row's home branch. Stored numbers are not accepted, because the screen never shows them.
+40. A name the list does not have, a name two options share, and a text over 256 characters stay in the cell as pasted, marked as refused with the reason in text (item 33). The batch is not sent while one of them remains, so a wrong name is never guessed or dropped.
+41. Nothing is cut in silence. A block with more columns than the grid has from the focused cell on, or one that would leave more than 500 rows to save (item 11), is refused whole: nothing is pasted, and the message gives both numbers. Blank columns and lines at the end of the block do not count.
+42. After a paste the message says how many rows were filled and how many of them are new, and that nothing is saved yet. The focus goes to the first refused cell or, without one, to the first pasted cell. Saving is still `Ctrl+Enter`, with the same checks for every row (items 5 and 10).
+43. Giving a refused cell another value takes its mark and its reason away; the next save checks it again.
+
+### Where new Items start (evolution roadmap item W3-10)
+
+44. Each branch may choose, under **Branches and policies** (`/equipe/admin/cadastros`, permission `cataloguing`), one of its own locations as the **location of new items**, such as "Processing". It is empty until the library chooses. The choice is a detail of the branch, like its barcode prefix, and is in the branch's History. A location chosen this way is in use, so it is not deleted.
+45. A new Item saved **without a location** takes the one of its home branch: in this grid, in the copies of an order line, whether typed, repeated from another line or read from the vendor's file, and in the Items of a serial issue. A location the Item names always wins, the row above and the batch values included (items 19 and 30). In the grid a new row with an empty location shows, in gray, where the save puts it.
+46. It decides only when the Item is made. Editing a saved Item and clearing its location leaves it without one, setting or changing the choice moves no Item, and an Item brought by an import, by the switch from Koha or by a restore stays as its source has it.
+47. The switch reads Koha's `NewItemsDefaultLocation`, which is one `LOC` code for the whole installation: every branch gets its own location of that code, created in the branches that have none, as an Item with that code would create it.
+
 ## 2. Origin in Koha
 
 - Adding and editing items: `cataloguing/additem.pl` (`C4::Items::AddItemFromMarc`, `ModItemFromMarc`; `Koha::Item->store`).
 - Batch: `tools/batchMod.pl` (batch editing) and "Add multiple copies" in `additem.pl`, which increments the barcode (`C4::Barcodes`).
+- Where new Items start: `NewItemsDefaultLocation` in `Koha::Item->store`, only for an Item being created and only when it has no location (`t/db_dependent/Koha/Items.t`, "location NOT passed to ->store").
 - Unique barcode: `itembarcodeidx` constraint on `items.barcode`.
 - Permission: `editcatalogue` (`edit_items`).
 
 ## 3. Parity
 
-`livre`: the grid is interface. Required parity remains MARC export (`952`), which item 16 preserves. Intentional difference: Koha saves one item at a time. Elzevir saves the whole batch or nothing.
+Items 44 to 47 follow Koha's rule, with two differences. The place is chosen per branch, because a location belongs to a branch here. Koha also applies it to the Items of a staged MARC import, which here keep what the file says (item 46): a file that names no location says so, and [batch editing](batch.md) gives one to all of them at once. Koha keeps the shelf an Item will go to in a second field, `permanent_location`; that belongs to the roadmap item that moves Items out of processing (`W2-28`).
 
-Tests: `e2e/item-grid-batch.mjs` (batch values, refusals in text, the key count), `crates/elzevir-app/src/items.rs` (validation), `crates/elzevir-store/tests/items.rs` (command, atomicity, barcode swap, version, export), and `crates/elzevir-web/tests/staff_catalog.rs` (routes).
+`livre`: the grid is interface. Required parity remains MARC export (`952`), which item 16 preserves. Koha has no pasting into items; its `additem.pl` only repeats one item with counted barcodes. Intentional difference: Koha saves one item at a time. Elzevir saves the whole batch or nothing.
+
+Tests: `e2e/item-grid-batch.mjs` (batch values, refusals in text, the key count, pasting), `crates/elzevir-app/src/items.rs` (validation), `crates/elzevir-store/tests/items.rs` (command, atomicity, barcode swap, version, export), and `crates/elzevir-web/tests/staff_catalog.rs` (routes).

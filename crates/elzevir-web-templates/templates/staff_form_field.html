@@ -18,6 +18,14 @@
     <template><div class="form-row"><select aria-label="{{ field.label(t) }}"><option value="" selected></option>{% for option in options %}<option value="{{ option.value }}">{{ option.label }}</option>{% endfor %}</select><button type="button" class="row-remove" data-action="remove-row" aria-label="{{ t.get("edit-remove-row") }}">×</button></div></template>
     <button type="button" class="row-add" data-action="add-row">+ <span class="row-add-text">{{ t.get("edit-add-row") }}</span></button>
   </fieldset>
+  {% when FormInput::Texts { values, max_length } %}
+  <fieldset class="form-label" data-shape="values"><legend>{{ field.label(t) }}{% if !field.term.is_empty() %} <small class="form-term" lang="en">bf:{{ field.term }}</small>{% endif %}</legend>
+    <div class="form-rows">
+      {% for value in values %}<div class="form-row"><input type="text" value="{{ value }}" aria-label="{{ field.label(t) }}" maxlength="{{ max_length }}"><button type="button" class="row-remove" data-action="remove-row" aria-label="{{ t.get("edit-remove-row") }}">×</button></div>{% endfor %}
+    </div>
+    <template><div class="form-row"><input type="text" value="" aria-label="{{ field.label(t) }}" maxlength="{{ max_length }}"><button type="button" class="row-remove" data-action="remove-row" aria-label="{{ t.get("edit-remove-row") }}">×</button></div></template>
+    <button type="button" class="row-add" data-action="add-row">+ <span class="row-add-text">{{ t.get("edit-add-row") }}</span></button>
+  </fieldset>
   {% when FormInput::Rows { rows, blank } %}
   <fieldset class="form-label" data-shape="rows"><legend>{{ field.label(t) }}{% if !field.term.is_empty() %} <small class="form-term" lang="en">bf:{{ field.term }}</small>{% endif %}</legend>
     <div class="form-rows">

@@ -864,7 +864,7 @@ Koha migration, pull request slices and lane, card by card. Only lane B creates 
 | `W2-34` | None | 2: command and store; list and button on the card | D |
 | `W2-35` | None | 1 | B |
 | `W2-36` | None | 1 | U |
-| `W2-37` | Opening hours: none in Koha; external identifier from an additional field chosen at the switch | 1 (lane B's queue) | U |
+| `W2-37` | Opening hours: `library_hours`, by branch and weekday; external identifier from an additional field chosen at the switch | 1 (lane B's queue) | U |
 
 Reversal: each card reverts by reverting its pull requests, and a migration by its rewind; what a reverted card leaves is stated in its full card. Two exceptions are irreversible for data already written and say so beforehand: deleting a patron (`W2-27`, behind a confirmation) and undoing a checkout (`W2-34`, which keeps only the audit entry).
 
@@ -1296,6 +1296,52 @@ Lane E starts when `RS1-02` is on `main`; its second card, `RS3-02`, waits for t
 
 Done when: the 29 cards are on `main` at their exit class, 26 of the 28 saved reports of the corpus are accepted (`C-18` is not built and `C-15` waits for its own decision), and the editor was used by a person in a validation session.
 
+#### Copy cataloging: servers, search, panel and discovery (ADR 0032)
+
+Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0032](../adr/0032-copying-records-from-other-catalogs.md). The behavior is in [copy cataloging](../specs/catalog/copy-cataloging.md). The lane runs beside the waves and changes none of their cards. Each phase can be the last one without leaving anything half done.
+
+| # | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|
+| `CC1-01`, merged | The Z39.50 and SRU clients bring the whole page, read indefinite lengths, and keep the name lookup inside the deadline | — | — | N2 |
+| `CC1-02`, merged | UNIMARC records from Z39.50 and SRU | `CC1-01` | — | N2 |
+| `CC2-01` | The list of servers in the database, with its commands and the entry of `elzevir.toml` | — | `ADR 0032` | N2 |
+| `CC2-02` | The screen of servers: create, edit, test, hide, filter, and mark | `CC2-01` | — | N2, awaiting N4 |
+| `CC2-03` | Import and export of lists, and Koha's `z3950servers` in the switch | `CC2-01` | — | N3 for the migration; N2 for the rest |
+| `CC2-04` | Passwords and settings per server | `CC2-02` | — | N3 for the query; N2 for the rest |
+| `CC3-01` | One search as one job, with limits, answers as they arrive, and Stop | `CC2-01` | — | N2, awaiting N4 |
+| `CC3-02` | Automatic pause, pace per provider, and the health of the servers | `CC3-01` | — | N2 |
+| `CC3-03` | Kept answers, the search fields Koha has and Elzevir lacks, and the profile of each server | `CC3-01` | — | N3 for the query; N2 for the rest |
+| `CC4-01` | Repeated results joined and ordered by completeness | `CC3-01` | — | N2, awaiting N4 |
+| `CC4-02` | The suggested Work, and only the Instance | `CC4-01` | — | N2, awaiting N4 |
+| `CC4-03` | Comparison, completing fields, only the Work, and the Item draft | `CC4-02` | — | N2, awaiting N4 |
+| `CC5-01` | RDF/XML read, and BIBFRAME over SRU | `CC4-02` | — | N2 |
+| `CC5-02` | A record by its address; Open Library and Crossref as last resorts | `CC5-01` | — | N2 |
+| `CC6-01` | The command that collects, normalizes and tests, and the starting list | `CC2-03`, `CC3-02` | Paulo sees the list of servers it will ask | N2 |
+| `CC6-02` | Discovery from the screen, with pause, resumption and review | `CC6-01` | — | N2, awaiting N4 |
+
+| # | Accepted when |
+|---|---|
+| `CC1-01` | The probe that lost records brings the 20 of the page; what a server never sends is counted on the screen. |
+| `CC1-02` | A simulated UNIMARC record becomes a draft with every field the [UNIMARC table](../specs/catalog/unimarc.md) covers, and keeps the record received. |
+| `CC2-01` | Migration, permission, and History are tested; the servers of a file enter once and a second start adds none. |
+| `CC2-02` | The whole screen works by keyboard; two people editing one server get the conflict notice. |
+| `CC2-03` | A list exported and imported comes back equal, with no password in the file; every column of `z3950servers` is brought or named in the report. |
+| `CC2-04` | The password never returns to the screen, an export, a log, or an error; the authenticated Init and the replaced attributes match Koha's request. |
+| `CC3-01` | With 20 simulated servers, a slow one delays no other and at most 6 are asked at a time; Stop closes the open ones. |
+| `CC3-02` | Each line of the specification on pauses, pace and misconfiguration has a test with a simulated clock. |
+| `CC3-03` | A repeated search sends nothing outside; the requests for each new field match Koha's. |
+| `CC4-01` | Nine simulated records become three lines, with a contradiction in year or title kept apart. |
+| `CC4-02` | A translation and a namesake are never linked by themselves; the Instance goes under the chosen Work and the Work does not change. |
+| `CC4-03` | Completing erases nothing and respects `row_version`; the origin of a Work brought alone is kept. |
+| `CC5-01` | Work and Instance arrive separate from a recorded answer; a DTD, an oversized or a too deep document is refused; the parser has a fuzzing target. |
+| `CC5-02` | An address on the internal network is refused; the limits of each service are kept under a simulated clock. |
+| `CC6-01` | The same input gives the same file; no test uses the network; a server that finds everything or nothing is refused. |
+| `CC6-02` | A restart in the middle resumes where it stopped; nothing enters use without a mark. |
+
+**Migrations.** Three, numbered in the common queue: the servers (`CC2-01`), their health (`CC3-02`), and the origin of a Work (`CC4-03`).
+
+**Points of contact.** `X-03` and `W4-17` keep what Elzevir's own servers still lack. `W3-10` uses this search: whichever of it and `CC3-01` comes second adapts to the first. The assistant and the capture station by photograph keep using the `DraftSource` port. `CC2-04` reuses the secret file of ADR 0028.
+
 #### Points of contact with the universal import v4 track and the fronts in progress
 
 The import track keeps its own numbering and runs as a parallel lane beside waves 1 to 3 (G-06):
@@ -1308,7 +1354,7 @@ The import track keeps its own numbering and runs as a parallel lane beside wave
 | Step 4n, patrons | After `W2-09` (personal data marked at the source) |
 | Steps 5 and 6 | Step 5 after 4p, where `X-04` enters; step 6 with the Beta and the pilot cutover |
 
-The terminal panel and the AI assistant keep their own lanes outside the waves. The panel touches `W1-11` (restore through the same administrative channel) and `W4-05` (the health screen shows the librarian what the panel already shows the administrator). The assistant touches `W1-1` (guided search opens the OPAC search and inherits its visibility rule) and `W3-10` (serial processing uses the draft sources). Its plan is [ADR 0028](../adr/0028-one-assistant-with-typed-tools.md), with stages E1 to E9 (Paulo, 2026-12-21); its reports stage waits for the engine of ADR 0027.
+The terminal panel and the AI assistant keep their own lanes outside the waves. The panel touches `W1-11` (restore through the same administrative channel) and `W4-05` (the health screen shows the librarian what the panel already shows the administrator). The assistant touches `W1-1` (guided search opens the OPAC search and inherits its visibility rule) and `W3-10` (serial processing uses the draft sources). Its plan is [ADR 0028](../adr/0028-one-assistant-with-typed-tools.md), with stages E1 to E9 (Paulo, 2026-12-21); its reports stage waits for the engine of ADR 0027. The copy cataloging lane (ADR 0032) also stays outside the waves; its points of contact are in its own section above.
 
 #### Product maturity milestones
 

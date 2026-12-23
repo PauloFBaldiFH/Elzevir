@@ -33,7 +33,10 @@ const PAGE: &str = "/equipe/admin/escolhas";
 /// them all, each with the permission that changes it
 /// (docs/specs/operations/staff-profiles.md, item 43d).
 pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
-    state.circulation_settings.is_some() && crate::staff_bar::sets_policy(session)
+    state.circulation_settings.is_some()
+        && crate::staff_bar::CHOICES
+            .iter()
+            .any(|policy| session.identity.can(*policy))
 }
 
 /// Whether the operator keeps the reasons for a desk exception, which go with the block
@@ -42,13 +45,29 @@ pub(crate) fn keeps_reasons(state: &AppState, session: &ActiveSession) -> bool {
     state.circulation_settings.is_some() && session.identity.can(Permission::MoneyPolicy)
 }
 
+/// The place of `choice` on the page.
+fn anchor(choice: ChoiceKey) -> String {
+    choice.key().replace('.', "-")
+}
+
+/// The address of `choice` on the page.
+pub(crate) fn href(choice: ChoiceKey) -> String {
+    format!("{PAGE}#{}", anchor(choice))
+}
+
+/// The value of `choice` in force under `policy`, and where it comes from.
+pub(crate) fn in_force_text(t: &I18n, choice: ChoiceKey, policy: &CirculationPolicy) -> String {
+    let resolved = in_force(policy, choice);
+    source_text(t, choice, resolved.value, resolved.source)
+}
+
 /// The signed-in operator and the choices, for who may change some of them, or the answer
 /// that ends the request.
 pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn CirculationSettingsStore>), Box<Response>> {
-    open_for(state, headers, &crate::staff_bar::POLICIES)
+    open_for(state, headers, &crate::staff_bar::CHOICES)
 }
 
 /// The signed-in operator and the choices, for who has any of `needed`, or the answer that
@@ -144,6 +163,10 @@ pub(crate) fn source_text(
 ) -> String {
     let value = value_text(t, choice, Some(value));
     match source {
+        // A choice Koha does not have falls back to Elzevir's own default (item 32).
+        Source::KohaDefault if choice.info().no_koha_origin.is_some() => {
+            t.get_with("choice-source-elzevir", "value", &value)
+        }
         Source::KohaDefault => t.get_with("choice-source-koha", "value", &value),
         Source::File(key) => t.get_texts("choice-source-file", &[("value", &value), ("key", key)]),
         Source::Institution { row_version } => t.get_texts(
@@ -165,7 +188,7 @@ const fn channel_key(channel: Channel) -> &'static str {
 }
 
 /// Where the choice decides and when a saved value applies.
-fn applies_text(t: &I18n, info: &ChoiceInfo) -> String {
+pub(crate) fn applies_text(t: &I18n, info: &ChoiceInfo) -> String {
     let channels = info
         .consumers
         .iter()
@@ -187,6 +210,13 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::LoansAtEnrolmentEnd { loans, patrons } => {
             ("choice-preview-at-enrolment-end", loans, patrons)
         }
+        Impact::NextServices => {
+            return t.get_with(
+                "choice-preview-next-services",
+                "value",
+                &value_text(t, choice, Some(value)),
+            );
+        }
         Impact::PatronsToTell { day, ending, told } => {
             return t.get_texts(
                 "choice-preview-expiry-notice",
@@ -195,6 +225,34 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
                     ("ending", &ending.to_string()),
                     ("told", &told.to_string()),
                 ],
+            );
+        }
+        Impact::HoldsToRemind {
+            day,
+            holds,
+            patrons,
+            told,
+        } => {
+            return t.get_texts(
+                "choice-preview-hold-reminder",
+                &[
+                    ("date", &crate::patrons::shown(t, day)),
+                    ("holds", &holds.to_string()),
+                    ("patrons", &patrons.to_string()),
+                    ("told", &told.to_string()),
+                ],
+            );
+        }
+        Impact::BranchesWithoutEmail { branches, without } => {
+            return t.get_numbers(
+                "choice-preview-branches-without-email",
+                &[("branches", branches), ("without", without)],
+            );
+        }
+        Impact::PrintsShortened { waiting, shortened } => {
+            return t.get_numbers(
+                "choice-preview-prints-shortened",
+                &[("waiting", waiting), ("shortened", shortened)],
             );
         }
         Impact::PatronsOverLimit { now, after } => {
@@ -374,7 +432,20 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::DecreaseLoanHighHoldsControl => row.decrease_loan_high_holds_control.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsValue => row.decrease_loan_high_holds_value.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
+        ChoiceKey::ItemBarcodeFallbackSearch => row.item_barcode_fallback_search.is_some(),
         ChoiceKey::MembershipExpiryDaysNotice => row.membership_expiry_days_notice.is_some(),
+        ChoiceKey::HoldReminderDays => row.hold_reminder_days.is_some(),
+        ChoiceKey::WelcomeEmail => row.welcome_email.is_some(),
+        ChoiceKey::PasswordChangeEmail => row.password_change_email.is_some(),
+        ChoiceKey::PaymentReceiptEmail => row.payment_receipt_email.is_some(),
+        ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
+        ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
+        ChoiceKey::ServiceIdle => row.service_idle.is_some(),
+        ChoiceKey::RenewalNotice => row.renewal_notice.is_some(),
+        ChoiceKey::HoldPlacedPatronEmail => row.hold_placed_patron_email.is_some(),
+        ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
+        ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
+        ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }
@@ -408,7 +479,7 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
     };
     ChoiceShown {
         key: info.key,
-        anchor: info.key.replace('.', "-"),
+        anchor: anchor(choice),
         question: t.get(info.question),
         field: match info.value {
             ChoiceType::Boolean { .. } => "yes_no",
@@ -443,7 +514,11 @@ fn choice_shown(t: &I18n, shown: &Shown, choice: ChoiceKey) -> ChoiceShown {
         reason: typed.map(|typed| typed.reason.clone()).unwrap_or_default(),
         needs_reason: !matches!(info.sensitivity, Sensitivity::Ordinary),
         source: source_text(t, choice, resolved.value, resolved.source),
-        origin: t.get_with("choice-origin", "names", &info.koha_origin.join(", ")),
+        origin: match (info.koha_job, info.no_koha_origin) {
+            (Some(script), _) => t.get_with("choice-origin-script", "script", script),
+            (None, Some(reason)) => t.get(reason),
+            (None, None) => t.get_with("choice-origin", "names", &info.koha_origin.join(", ")),
+        },
         applies: applies_text(t, info),
         preview: shown
             .impacts
@@ -842,6 +917,29 @@ mod tests {
             amount: String::new(),
             reason: String::new(),
             undo: undo.to_owned(),
+        }
+    }
+
+    #[test]
+    fn every_option_of_every_choice_has_its_text_in_both_languages() {
+        use elzevir_data::policy_choice::ChoiceType;
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            for choice in ChoiceKey::ALL {
+                let info = choice.info();
+                let mut keys = vec![info.question.to_owned(), info.search_words.to_owned()];
+                if let ChoiceType::Options { values, .. } | ChoiceType::OptionSet { values, .. } =
+                    info.value
+                {
+                    keys.extend(
+                        values
+                            .iter()
+                            .map(|name| format!("{}-{name}", info.question)),
+                    );
+                }
+                for key in keys {
+                    assert!(t.has(&key), "no text for {key}");
+                }
+            }
         }
     }
 

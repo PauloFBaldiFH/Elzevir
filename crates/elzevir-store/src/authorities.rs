@@ -17,6 +17,8 @@ use elzevir_domain::catalog::{
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::authority_impact::{AGENT_WORKS, SUBJECT_WORKS};
+use crate::authority_own_identifiers as own_identifiers;
+use crate::authority_search_terms as search_terms;
 use crate::catalog::{
     exists, link_contributions_at, link_subjects_at, name_parts_column, name_parts_of_column,
     record_changed, refused,
@@ -41,7 +43,7 @@ pub(crate) fn update_agent(
     .ok_or_else(|| refused(CatalogRefusal::UnknownAgent(agent)))?;
     check_version(update.row_version, current)?;
     check_reach(connection, LinkedAuthority::Agent(agent), update.works)?;
-    if !renames(&update.changes) {
+    if !stores(&update.changes) {
         return Ok(CatalogOutput::AgentUpdated {
             agent,
             row_version: current,
@@ -86,6 +88,13 @@ pub(crate) fn update_agent(
                         )
                         .map_err(StoreError::from)?;
                 }
+                search_terms::drop_names(connection, LinkedAuthority::Agent(agent))?;
+            }
+            AgentChange::SearchTerms(terms) => {
+                search_terms::replace(connection, LinkedAuthority::Agent(agent), terms)?;
+            }
+            AgentChange::Identifiers(values) => {
+                own_identifiers::replace(connection, LinkedAuthority::Agent(agent), values)?;
             }
         }
     }
@@ -114,7 +123,7 @@ pub(crate) fn update_subject(
     .ok_or_else(|| refused(CatalogRefusal::UnknownSubject(subject)))?;
     check_version(update.row_version, current)?;
     check_reach(connection, LinkedAuthority::Subject(subject), update.works)?;
-    if !renames(&update.changes) {
+    if !stores(&update.changes) {
         return Ok(CatalogOutput::SubjectUpdated {
             subject,
             row_version: current,
@@ -178,6 +187,13 @@ pub(crate) fn update_subject(
                         )
                         .map_err(StoreError::from)?;
                 }
+                search_terms::drop_names(connection, LinkedAuthority::Subject(subject))?;
+            }
+            AgentChange::SearchTerms(terms) => {
+                search_terms::replace(connection, LinkedAuthority::Subject(subject), terms)?;
+            }
+            AgentChange::Identifiers(values) => {
+                own_identifiers::replace(connection, LinkedAuthority::Subject(subject), values)?;
             }
         }
     }
@@ -219,11 +235,12 @@ const SUBJECTS: Names = Names {
                   VALUES (?1, ?2, ?3)",
 };
 
-/// Whether the edit has a new heading: without one, nothing is stored.
-fn renames(changes: &[AgentChange]) -> bool {
+/// Whether the edit has something to store. What to do with the old form says nothing
+/// without a new heading.
+fn stores(changes: &[AgentChange]) -> bool {
     changes
         .iter()
-        .any(|change| matches!(change, AgentChange::Heading(_)))
+        .any(|change| !matches!(change, AgentChange::DropOldForm(_)))
 }
 
 /// Whether the heading replaced becomes a variant form (item 46).
@@ -287,6 +304,18 @@ fn rename(
         }
     }
     Ok(())
+}
+
+/// What naming `authority` differently changes: every Work that names it, and the
+/// Instances of those Works.
+pub(crate) fn renamed(
+    tx: &WriteTx<'_>,
+    authority: LinkedAuthority,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    match authority {
+        LinkedAuthority::Agent(agent) => records_changed(tx, AGENT_WORKS, agent.0),
+        LinkedAuthority::Subject(subject) => records_changed(tx, SUBJECT_WORKS, subject.0),
+    }
 }
 
 /// Every Work `works` (a constant selecting Work ids by `?1`) names and every Instance of
@@ -499,6 +528,20 @@ fn next_position(connection: &Connection, sql: &str, work: i64) -> Result<i64, S
 }
 
 impl ElzevirStore {
+    /// The search-only terms of an authority, in order.
+    fn search_terms(&self, authority: LinkedAuthority) -> Result<Vec<String>, CatalogReadError> {
+        self.readers()
+            .read(|c| search_terms::of(c, authority))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    /// The identifiers of an authority that are its own, in order.
+    fn own_identifiers(&self, authority: LinkedAuthority) -> Result<Vec<String>, CatalogReadError> {
+        self.readers()
+            .read(|c| own_identifiers::values(c, authority))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     /// The distinct identifiers `sql` (a constant taking the authority as `?1` and the
     /// limit as `?2`) selects, up to [`MAX_IDENTIFIERS`].
     fn identifiers(
@@ -566,12 +609,16 @@ impl AuthorityReader for ElzevirStore {
                     version,
                     works: usize::try_from(works).unwrap_or_default(),
                     instances: usize::try_from(instances).unwrap_or_default(),
+                    search_terms: self.search_terms(LinkedAuthority::Agent(id))?,
+                    own_identifiers: self.own_identifiers(LinkedAuthority::Agent(id))?,
                     identifiers: self.identifiers(
                         "SELECT DISTINCT i.kind, i.value FROM contribution_identifiers i
                          JOIN contributions c ON c.work_id = i.work_id
                                              AND c.position = i.contribution
                          WHERE c.agent_id = ?1 UNION SELECT i.kind,i.value FROM authority_identifiers i
-                         JOIN authority_nodes n ON n.id=i.node_id WHERE n.agent_id=?1 ORDER BY 1,2 LIMIT ?2",
+                         JOIN authority_nodes n ON n.id=i.node_id WHERE n.agent_id=?1
+                         UNION SELECT kind, value FROM agent_own_identifiers WHERE agent_id = ?1
+                         ORDER BY 1,2 LIMIT ?2",
                         id.0,
                     )?,
                 })
@@ -620,12 +667,16 @@ impl AuthorityReader for ElzevirStore {
                     version,
                     works: usize::try_from(works).unwrap_or_default(),
                     instances: usize::try_from(instances).unwrap_or_default(),
+                    search_terms: self.search_terms(LinkedAuthority::Subject(id))?,
+                    own_identifiers: self.own_identifiers(LinkedAuthority::Subject(id))?,
                     identifiers: self.identifiers(
                         "SELECT DISTINCT i.kind, i.value FROM subject_identifiers i
                          JOIN work_subjects w ON w.work_id = i.work_id
                                              AND w.position = i.subject
                          WHERE w.subject_id = ?1 UNION SELECT i.kind,i.value FROM authority_identifiers i
-                         JOIN authority_nodes n ON n.id=i.node_id WHERE n.subject_id=?1 ORDER BY 1,2 LIMIT ?2",
+                         JOIN authority_nodes n ON n.id=i.node_id WHERE n.subject_id=?1
+                         UNION SELECT kind, value FROM subject_own_identifiers WHERE subject_id = ?1
+                         ORDER BY 1,2 LIMIT ?2",
                         id.0,
                     )?,
                 })
@@ -655,6 +706,23 @@ impl AuthorityReader for ElzevirStore {
     fn unused(&self) -> Result<elzevir_app::authority_unused::UnusedAuthorities, CatalogReadError> {
         self.readers()
             .read(crate::authority_unused::unused)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn unrecorded_count(
+        &self,
+    ) -> Result<elzevir_app::authority_unrecorded::UnrecordedCount, CatalogReadError> {
+        self.readers()
+            .read(crate::authority_unrecorded::count)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn unrecorded(
+        &self,
+        page: usize,
+    ) -> Result<Vec<elzevir_app::authority_unrecorded::UnrecordedHeading>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_unrecorded::page(c, page))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
@@ -698,5 +766,39 @@ impl AuthorityReader for ElzevirStore {
         self.readers()
             .read(crate::authority_merge::duplicate_input)
             .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn duplicate_groups(
+        &self,
+    ) -> Result<Vec<elzevir_app::authority_duplicates::DuplicateGroup>, CatalogReadError> {
+        // Kept as the shared identifiers are, below: the merge dialog asks on every opening.
+        let readers = self.readers();
+        let read = readers
+            .read(crate::authority_merge::last_change)
+            .and_then(|change| {
+                self.duplicate_groups.get(change, || {
+                    readers
+                        .read(crate::authority_merge::duplicate_input)
+                        .map(|input| elzevir_app::authority_duplicates::groups(&input))
+                })
+            });
+        read.map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn shared_identifiers(
+        &self,
+    ) -> Result<elzevir_app::authority_duplicates::DuplicateInput, CatalogReadError> {
+        // Every identified heading of the catalog is compared, which costs more than a hub
+        // page may spend, so the answer is kept until a command that may change it. The
+        // last such command first: one after it only makes the next call read again.
+        let readers = self.readers();
+        let read = readers
+            .read(crate::authority_merge::last_change)
+            .and_then(|change| {
+                self.shared_identifiers.get(change, || {
+                    readers.read(crate::authority_merge::shared_identifiers)
+                })
+            });
+        read.map_err(|e| CatalogReadError(e.to_string()))
     }
 }

@@ -219,7 +219,7 @@ pub(crate) fn resend(
     };
     let found = connection
         .query_row(
-            "SELECT n.patron_id, n.transport, n.status = 'pending'
+            "SELECT n.patron_id, n.transport, n.status = 'pending', n.kind
              FROM notices n JOIN patrons p ON p.id = n.patron_id
              WHERE n.id = ?1 AND p.anonymized_at IS NULL",
             [notice.0],
@@ -228,12 +228,13 @@ pub(crate) fn resend(
                     PatronId(row.get(0)?),
                     transport_at(row, 1)?,
                     row.get::<_, bool>(2)?,
+                    row.get::<_, String>(3)?,
                 ))
             },
         )
         .optional()
         .map_err(storage)?;
-    let Some((patron, channel, waits)) = found else {
+    let Some((patron, channel, waits, kind)) = found else {
         return refused(ResendRefusal::Gone);
     };
     if waits {
@@ -242,14 +243,28 @@ pub(crate) fn resend(
     if crate::hold_cancellation_notice::forgotten(connection, notice).map_err(storage)? {
         return refused(ResendRefusal::Forgotten);
     }
+    let kind = NoticeTextKind::from_name(&kind);
+    if kind == Some(NoticeTextKind::HoldReminder)
+        && !crate::hold_reminders::still_true(connection, notice.0).map_err(storage)?
+    {
+        return refused(ResendRefusal::NoLongerWaiting);
+    }
     let by = Transports {
         email: channel == Transport::Email,
         sms: channel == Transport::Mobile,
     };
-    let to = destinations(connection, patron, by)
-        .map_err(storage)?
-        .into_iter()
-        .find_map(|(_, to)| to);
+    let to = if kind == Some(NoticeTextKind::HoldPlacedToLibrary) {
+        let to = crate::hold_placed_notices::branch_address(connection, notice.0);
+        let Some(to) = to.map_err(storage)? else {
+            return refused(ResendRefusal::NoBranchAddress);
+        };
+        Some(to)
+    } else {
+        destinations(connection, patron, by)
+            .map_err(storage)?
+            .into_iter()
+            .find_map(|(_, to)| to)
+    };
     if to.is_none() && channel != Transport::Print {
         return refused(ResendRefusal::NoAddress { patron, channel });
     }
@@ -274,6 +289,8 @@ pub(crate) fn runs(connection: &Connection, zone: &TimeZone) -> rusqlite::Result
                 RunName::OverdueNotices => once_a_day(connection, "overdue_notices")?,
                 RunName::DueNotices => once_a_day(connection, "due_notices")?,
                 RunName::AutoRenewals => once_a_day(connection, "auto_renewals")?,
+                RunName::ExpiryNotices => once_a_day(connection, crate::expiry_notices::RUN)?,
+                RunName::HoldReminders => once_a_day(connection, crate::hold_reminders::RUN)?,
                 RunName::Fines => logged(connection, "circ.charge_overdues", zone)?,
                 RunName::ExpiredHolds => logged(connection, "circ.expire_holds", zone)?,
             };
@@ -281,6 +298,8 @@ pub(crate) fn runs(connection: &Connection, zone: &TimeZone) -> rusqlite::Result
                 RunName::OverdueNotices => &["OVERDUE"],
                 RunName::DueNotices => &["ADVANCE", "DUE"],
                 RunName::AutoRenewals => &["RENEWAL"],
+                RunName::ExpiryNotices => &["MEMBERSHIP_EXPIRY"],
+                RunName::HoldReminders => &["HOLD_REMINDER"],
                 RunName::Fines | RunName::ExpiredHolds => &[],
             };
             let queued = match day {

@@ -99,7 +99,9 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::UnknownBarcode
         | HoldRefused::WrongItem
         | HoldRefused::ItemOnLoan
-        // The list of waiting holds is the desk's too.
+        // The list of waiting holds and the order of a queue are the desk's too.
+        | HoldRefused::Move(_)
+        | HoldRefused::MoveReason(_)
         | HoldRefused::TooManyAtOnce { .. }
         | HoldRefused::NoWaitingHold
         | HoldRefused::NotPastLastDay(_) => "opac-hold-unavailable",
@@ -148,7 +150,8 @@ fn read_record(
     id: InstanceId,
 ) -> Result<Option<Record>, ()> {
     let catalog = &*state.inner.opac.catalog;
-    let Some(page) = opac::record(catalog, id).map_err(drop)? else {
+    let sight = crate::opac_rules::sight_of(state, Some(patron.id));
+    let Some(page) = opac::record(catalog, id, sight).map_err(drop)? else {
         return Ok(None);
     };
     let codes = catalog.codes().map_err(drop)?;

@@ -22,6 +22,11 @@ pub use staff_repository::{
     StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
 mod ai_settings;
+mod assistant;
+pub use assistant::{
+    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel, AssistantPiece,
+    AssistantPlace, AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
+};
 mod appearance;
 mod board;
 mod catalog_settings;
@@ -49,10 +54,12 @@ mod patron_messages;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
 mod staff_authority_export;
+mod staff_authority_in_work;
 mod staff_authority_linking;
 mod staff_authority_list;
 mod staff_authority_merge;
 mod staff_authority_unlink;
+mod staff_authority_unrecorded;
 mod staff_authority_unused;
 mod staff_authority_works;
 mod staff_bar;
@@ -72,6 +79,7 @@ mod staff_card_summary;
 mod staff_catalog;
 mod staff_circulation_rules;
 mod staff_cords;
+mod staff_cover_receiving;
 mod staff_currencies;
 mod staff_detail_lines;
 mod staff_duplicates;
@@ -88,6 +96,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_expiry_worklist;
+mod staff_hold_queue;
 mod staff_hold_slip;
 mod staff_hub_series;
 mod staff_import;
@@ -105,8 +114,10 @@ mod staff_label_print;
 mod staff_label_range;
 mod staff_late_orders;
 mod staff_library_lists;
+mod staff_navigation;
 mod staff_notice_center;
 mod staff_notice_rules;
+mod staff_opac_rules;
 mod staff_order_file;
 mod staff_order_lines;
 mod staff_overdue_loans;
@@ -125,13 +136,17 @@ mod staff_subscription_history;
 mod staff_subscription_renew;
 mod staff_trail;
 mod staff_transfers;
+mod staff_undo;
 mod staff_vendors;
 mod staff_waiting_holds;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
-pub use ai_settings::{CaptureOption, CaptureTotals, StaffCaptureSettings};
+pub use ai_settings::{
+    AiModelTest, AiOwnKeys, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown,
+    CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings, StaffOwnKey,
+};
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
@@ -154,7 +169,7 @@ pub use opac_account::{
     HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
     OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
     OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel,
-    PickupChoice, PrivacyMonth, RegistrationStep, RegistrationValues,
+    PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -169,8 +184,8 @@ pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
 pub use patron_details::{
-    DetailInput, DetailRequestView, OpacDetails, RegistrationView, RegistrationsView,
-    StaffDetailRequests,
+    DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
+    RegistrationsView, StaffDetailRequests,
 };
 pub use patron_messages::{
     EndedMessageRow, MessageDraft, MessageRow, MessagesPanel, OpacMessageRow,
@@ -189,15 +204,17 @@ pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
 pub use staff_authority_export::{AuthorityExportPage, ExportChoice, FoundAuthorities, LeftOut};
+pub use staff_authority_in_work::NameInWorkDialog;
 pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
 pub use staff_authority_list::{AuthorityListPage, AuthorityRow, AuthorityTab};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
+pub use staff_authority_unrecorded::{UnrecordedHeadingView, UnrecordedHeadingsPage};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{
-    BarBranch, BarKey, BarLink, BarScope, BarSearch, HubLink, HubSection, MapHub, ReadingLine,
-    ReturnMode, ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
+    AiButton, BarBranch, BarKey, BarLink, BarPin, BarScope, BarSearch, HubLink, HubSection, MapHub,
+    ReadingLine, ReturnMode, ReturnWhen, ScopeKind, StaffBar, StaffBarLine, StaffHub, StaffMap,
 };
 pub use staff_basket_groups::{
     BasketGroupForm, BasketGroupRow, GroupActions, GroupBasketLink, StaffBasketGroup,
@@ -209,10 +226,11 @@ pub use staff_baskets::{
     StaffVendorBaskets,
 };
 pub use staff_bin::{
-    BinBack, BinBlockView, BinDeletionPage, BinListPage, BinNeededView, BinPeriodView,
-    BinPurgePage, BinPurgedPage, BinRestoredPage, BinRowView,
+    BinBack, BinBlockView, BinDeletionPage, BinDescribedItem, BinDescribedPage, BinListPage,
+    BinNeededView, BinPastPage, BinPeriodView, BinPurgePage, BinPurgedPage, BinRestoredPage,
+    BinRowView,
 };
-pub use staff_bin_period::BinPeriodPage;
+pub use staff_bin_period::{AutoPurgeView, BinPeriodPage};
 pub use staff_block_deletion::{
     BlockDeletedDialog, BlockDeletionDialog, EmptiedAnswer, EmptiedQuestion, FamiliesDeletedDialog,
     FamilyDeletionDialog, KeptFamilies, KeptFamily, ObstacleLine,
@@ -224,7 +242,7 @@ pub use staff_budget_funds::{
 };
 pub use staff_budget_move::{MoveTarget, MovedFundRow, StaffBudgetMove};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
-pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
+pub use staff_calendar::{DayCell, EntryLine, HoursLine, StaffCalendar};
 pub use staff_card_batches::{
     CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
 };
@@ -239,7 +257,7 @@ pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
     ListAdding, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
-    StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
+    StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -247,12 +265,20 @@ pub use staff_circulation_rules::{
 pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
 };
+pub use staff_cover_receiving::{
+    CoverAnswer, CoverAnswerPart, CoverChoice, CoverLine, CoverOption, CoverOther, CoverOutcome,
+    StaffCoverReceiving,
+};
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_hold_queue::{
+    MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
+    StaffHoldQueues,
+};
 pub use staff_hold_slip::{HoldSlipView, StaffHoldSlip};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
@@ -301,26 +327,29 @@ pub use staff_library_lists::{
     LibraryListChoice, LibraryListEntryRow, LibraryListOption, LibraryListRow, ListSortChoice,
     StaffLibraryList, StaffLibraryLists,
 };
+pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
     NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
 };
+pub use staff_opac_rules::{OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage};
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
 };
 pub use staff_order_lines::{
-    BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDuplicate,
-    OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval, OrderLineRow,
-    OrderLineSubscriptionChoice, StaffOrderLine, StaffOrderLinePick, StaffOrderLineTransfer,
-    TransferBasket, TransferVendor,
+    BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDraft,
+    OrderLineDuplicate, OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval,
+    OrderLineRow, OrderLineSource, OrderLineSubscriptionChoice, StaffOrderLine, StaffOrderLinePick,
+    StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeleteSection, DeskOption, DuplicateRow,
-    DuplicatesView, ExtraInput, FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow,
-    HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormValues,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, ChosenDueField, CodeList, DeleteSection,
+    DeskFound, DeskFoundItem, DeskOption, DuplicateRow, DuplicatesView, ExtraInput, FieldRule,
+    FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode,
+    LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues,
     PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView, SheetResult,
     SituationAction, SituationRow, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip,
     StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
@@ -367,6 +396,7 @@ pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
+pub use staff_undo::{UndoPage, UndonePage};
 pub use staff_vendors::{
     ContactCard, ContractForm, ContractRow, MethodChoice, OtherNameRow, PurchasingFields,
     StaffPaymentMethods, StaffVendor, StaffVendorContracts, StaffVendors, VendorContracts,
@@ -1316,6 +1346,15 @@ pub struct OpacNotFound<'a> {
     pub t: &'a I18n,
 }
 
+/// The page for a record that was withdrawn from the catalog
+/// (docs/specs/catalog/record-bin.md, item 57).
+#[derive(Template)]
+#[template(path = "opac_withdrawn.html")]
+pub struct OpacWithdrawn<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+}
+
 /// Percent-encodes `text` for a query string: unreserved characters stay, everything else
 /// becomes `%XX` per UTF-8 byte.
 #[must_use]
@@ -1360,6 +1399,11 @@ pub struct StaffHome<'a> {
     pub t: &'a I18n,
     /// The modules this operator may see, in the draft's order; placeholders have no link.
     pub modules: Vec<BarLink>,
+    /// The screens the account pinned, above the modules
+    /// (docs/specs/interface/personal-navigation.md, item 5).
+    pub pins: Vec<BarPin>,
+    /// The page where the account changes its navigation, where accounts keep one.
+    pub customize: Option<&'static str>,
     /// The notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
     /// The published news on the board, before the notes.
@@ -1489,6 +1533,8 @@ mod tests {
             include_str!("../templates/staff_circulation_rules.html"),
             include_str!("../templates/staff_koha_switch.html"),
             include_str!("../templates/staff_waiting_holds.html"),
+            include_str!("../templates/staff_hold_queues.html"),
+            include_str!("../templates/staff_hold_queue.html"),
             include_str!("../templates/staff_notice_center.html"),
             include_str!("../templates/staff_notice_rules.html"),
             include_str!("../templates/staff_print_notices.html"),

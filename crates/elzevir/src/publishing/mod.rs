@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Publishes the library on the internet with the server's own HTTPS
-//! (docs/specs/operations/publishing.md).
+//! Publishes the library on the internet, with the server's own HTTPS
+//! (docs/specs/operations/publishing.md) or through a tunnel in the library's own account
+//! (docs/specs/operations/tunnel.md).
 
 mod authority;
 mod keys;
@@ -9,8 +10,11 @@ mod settings;
 mod store;
 #[cfg(test)]
 mod tests;
+mod tunnel;
+mod visitor;
 
-pub(crate) use settings::{Refusal, Settings};
+pub(crate) use settings::{Refusal, Settings, Via};
+pub(crate) use tunnel::Token;
 
 use crate::{access_config::StaffMode, logging, shutdown};
 use keys::{Keys, Validity};
@@ -71,6 +75,16 @@ pub(crate) enum Problem {
     CannotSave,
     /// `publication.toml` cannot be read.
     Damaged,
+    /// Cloudflare's program is missing from this computer, or was changed.
+    NoConnector,
+    /// Cloudflare does not know the code of the tunnel.
+    TokenRefused,
+    /// Cloudflare could not be reached from here.
+    NoTunnel,
+    /// The name does not lead through the tunnel to the port of this library.
+    WrongRoute,
+    /// The tunnel works, but the visit to the address did not end here.
+    NotConfirmed,
 }
 
 /// What the panel and the command line show.
@@ -84,13 +98,18 @@ pub(crate) struct View {
     pub(crate) next: Option<i64>,
     /// End of the validity of the certificate in use.
     pub(crate) until: Option<i64>,
+    /// Version of Cloudflare's program, once it ran.
+    #[serde(default)]
+    pub(crate) connector: Option<String>,
 }
 
 enum Ask {
-    /// Publish as asked, or stop publishing.
-    Change(Option<Settings>),
-    /// Try the certificate again now.
+    /// Publish as asked, with the code of a new tunnel, or stop publishing.
+    Change(Option<Settings>, Option<Token>),
+    /// Try again now.
     Retry,
+    /// Stop using Cloudflare's program for a moment, so that it can be replaced.
+    Release,
 }
 
 type Request = (Ask, oneshot::Sender<Result<(), String>>);
@@ -115,8 +134,16 @@ impl Client {
         Ok(self.view())
     }
 
-    pub(crate) async fn change(&self, settings: Option<Settings>) -> Result<View, String> {
-        self.ask(Ask::Change(settings)).await
+    pub(crate) async fn change(
+        &self,
+        settings: Option<Settings>,
+        token: Option<Token>,
+    ) -> Result<View, String> {
+        self.ask(Ask::Change(settings, token)).await
+    }
+
+    pub(crate) async fn release(&self) -> Result<View, String> {
+        self.ask(Ask::Release).await
     }
 
     pub(crate) async fn retry(&self) -> Result<View, String> {
@@ -129,6 +156,7 @@ impl Client {
 struct Pace {
     limits: listener::Limits,
     tick: Duration,
+    link: Duration,
 }
 
 impl Default for Pace {
@@ -136,6 +164,7 @@ impl Default for Pace {
         Self {
             limits: listener::Limits::default(),
             tick: Duration::from_secs(5),
+            link: Duration::from_secs(2),
         }
     }
 }
@@ -150,6 +179,17 @@ pub(crate) struct Publisher {
     asks: mpsc::Receiver<Request>,
     view: watch::Sender<View>,
     pace: Pace,
+}
+
+/// Whether what is published in `data` still holds with the staff area served this way.
+pub(crate) fn allows(data: &std::path::Path, staff: &StaffMode) -> bool {
+    settings::load(data, staff).is_ok()
+}
+
+/// Leaves a publication in `data`, as if an operator had confirmed it.
+#[cfg(test)]
+pub(crate) fn publish_for_test(data: &std::path::Path, chosen: &Settings) {
+    assert!(settings::save(data, Some(chosen)).is_ok());
 }
 
 /// Prepares the publication of `app`; nothing listens until [`Publisher::run`].
@@ -228,20 +268,32 @@ impl Publisher {
     }
 
     /// Keeps a change the operator asked for, before it takes effect.
-    fn keep(&self, settings: Option<&Settings>) -> Result<(), String> {
-        settings::save(&self.data, settings)
+    fn keep(&self, settings: Option<&Settings>, token: Option<&Token>) -> Result<(), String> {
+        let folder = tunnel::Folder::new(&self.data);
+        let tunnel = settings.is_some_and(|settings| settings.via == Via::Tunnel);
+        if tunnel {
+            folder.keep(token)?;
+        }
+        settings::save(&self.data, settings)?;
+        if tunnel { Ok(()) } else { folder.forget() }
     }
 
     /// Takes the next request; it ends the publication in force when it changes the choice.
     fn decide(&self, (ask, answer): Request) -> Option<End> {
         let (result, changed) = match ask {
             Ask::Retry => (Err("nothing is published".to_owned()), None),
-            Ask::Change(settings) => {
+            // Nothing here uses the program.
+            Ask::Release => (Ok(()), None),
+            Ask::Change(settings, token) => {
                 let checked = settings
                     .map(|mut settings| settings.validate(&self.staff).map(|()| settings))
                     .transpose()
                     .map_err(|error| error.to_string());
-                match checked.and_then(|settings| self.keep(settings.as_ref()).map(|()| settings)) {
+                let kept = checked.and_then(|settings| {
+                    self.keep(settings.as_ref(), token.as_ref())
+                        .map(|()| settings)
+                });
+                match kept {
                     Ok(settings) => (Ok(()), Some(settings)),
                     Err(error) => (Err(error), None),
                 }
@@ -282,11 +334,11 @@ impl Publisher {
     /// Opens the port, trying again while another program holds it.
     async fn open(
         &mut self,
-        port: u16,
+        (port, via): (u16, Via),
         stop: watch::Receiver<bool>,
     ) -> Result<Vec<TcpListener>, End> {
         loop {
-            let error = match listener::open(port).await {
+            let error = match listener::open(port, via).await {
                 Ok(listeners) => return Ok(listeners),
                 Err(error) => error,
             };
@@ -330,10 +382,47 @@ impl Publisher {
                 ..View::default()
             };
         });
-        let listeners = match self.open(settings.port, stop.clone()).await {
+        let listeners = match self.open((settings.port, settings.via), stop.clone()).await {
             Ok(listeners) => listeners,
             Err(end) => return end,
         };
+        match settings.via {
+            Via::Direct => self.direct((&settings, asked), listeners, stop).await,
+            Via::Tunnel => self.tunnel(&settings, listeners, stop).await,
+        }
+    }
+
+    /// The application as the internet may see it, whatever the way.
+    fn public(&self, settings: &Settings, names: &[String]) -> axum::Router {
+        elzevir_web::restrict_access(
+            elzevir_web::encrypted_access(self.app.clone(), names),
+            policy(settings, &self.staff),
+        )
+    }
+
+    /// Ends a listener: visits in progress have a moment, for a change as for a stop.
+    async fn close(
+        &self,
+        closing: &watch::Sender<bool>,
+        server: tokio::task::JoinHandle<std::io::Result<()>>,
+    ) {
+        closing.send_replace(true);
+        let abort = server.abort_handle();
+        if tokio::time::timeout(Duration::from_secs(10), server)
+            .await
+            .is_err()
+        {
+            abort.abort();
+        }
+        logging::emit(&self.instance, logging::Event::PublicationStopped);
+    }
+
+    async fn direct(
+        &mut self,
+        (settings, asked): (&Settings, bool),
+        listeners: Vec<TcpListener>,
+        stop: watch::Receiver<bool>,
+    ) -> End {
         let keys = Arc::new(Keys::default());
         let names = settings.names(&self.staff);
         let incoming = keys::server_config(Arc::clone(&keys)).and_then(|config| {
@@ -345,11 +434,9 @@ impl Publisher {
             return self.idle(stop).await;
         };
         let (closing, closed) = watch::channel(false);
-        let router = elzevir_web::restrict_access(
-            elzevir_web::encrypted_access(self.app.clone(), &names),
-            policy(&settings, &self.staff),
-        )
-        .layer(axum::middleware::map_request(known_peer));
+        let router = self
+            .public(settings, &names)
+            .layer(axum::middleware::map_request(known_peer));
         let server = axum::serve(
             incoming,
             router.into_make_service_with_connect_info::<listener::Peer>(),
@@ -358,18 +445,78 @@ impl Publisher {
         .into_future();
         logging::emit(&self.instance, logging::Event::PublicationStarted);
         let server = tokio::spawn(server);
-        let end = self.certify((&settings, asked), &names, &keys, stop).await;
-        closing.send_replace(true);
-        // Visits in progress have a moment to end; the same for a change and for a stop.
-        let abort = server.abort_handle();
-        if tokio::time::timeout(Duration::from_secs(10), server)
-            .await
-            .is_err()
-        {
-            abort.abort();
-        }
-        logging::emit(&self.instance, logging::Event::PublicationStopped);
+        let end = self.certify((settings, asked), &names, &keys, stop).await;
+        self.close(&closing, server).await;
         end
+    }
+
+    /// Answers the visits that Cloudflare's program brings, and keeps it running.
+    async fn tunnel(
+        &mut self,
+        settings: &Settings,
+        listeners: Vec<TcpListener>,
+        stop: watch::Receiver<bool>,
+    ) -> End {
+        let names = settings.names(&self.staff);
+        let (Some(listener), Ok(proof)) = (listeners.into_iter().next(), visitor::Proof::new())
+        else {
+            self.show(|view| view.phase = Phase::PortBusy);
+            return self.idle(stop).await;
+        };
+        let (closing, closed) = watch::channel(false);
+        let router = self
+            .public(settings, &names)
+            .layer(axum::middleware::from_fn_with_state(
+                visitor::Visits::new(&names, proof.clone()),
+                visitor::receive,
+            ));
+        let server = axum::serve(
+            listener,
+            router.into_make_service_with_connect_info::<SocketAddr>(),
+        )
+        .with_graceful_shutdown(shutdown::wait(closed))
+        .into_future();
+        logging::emit(&self.instance, logging::Event::PublicationStarted);
+        let server = tokio::spawn(server);
+        let mut link = tunnel::Link::new(
+            tunnel::Folder::new(&self.data),
+            settings.name.clone(),
+            proof,
+        );
+        let end = self.connect(&mut link, stop).await;
+        link.stop().await;
+        self.close(&closing, server).await;
+        end
+    }
+
+    /// Keeps the tunnel until the publication changes or the server stops.
+    async fn connect(&mut self, link: &mut tunnel::Link, stop: watch::Receiver<bool>) -> End {
+        let stopped = shutdown::wait(stop);
+        tokio::pin!(stopped);
+        let mut tick = tokio::time::interval(self.pace.link);
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+        loop {
+            self.show(|view| link.describe(view, now()));
+            tokio::select! {
+                () = &mut stopped => return End::Stopped,
+                Some(request) = self.asks.recv() => match request {
+                    (Ask::Retry, answer) => {
+                        link.restart().await;
+                        self.show(|view| link.describe(view, now()));
+                        drop(answer.send(Ok(())));
+                        tick.reset_immediately();
+                    }
+                    (Ask::Release, answer) => {
+                        link.release(now()).await;
+                        drop(answer.send(Ok(())));
+                    }
+                    request => if let Some(end) = self.decide(request) {
+                        return end;
+                    }
+                },
+                _ = tick.tick() => link.step(now()).await,
+            }
+        }
     }
 
     /// Obtains and renews the certificate until the publication changes or the server stops.

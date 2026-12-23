@@ -16,13 +16,14 @@ use elzevir_app::notices::{
 };
 use elzevir_app::serial_claims::{ClaimMail, ClaimMessage, Recipient};
 use elzevir_store::ElzevirStore;
-use elzevir_web::notice_text;
+use elzevir_web::{notice_text, overdue_report_text};
 use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
+use lettre::address::Envelope;
 use lettre::message::Mailbox;
 use lettre::message::header::ContentType;
 use lettre::transport::smtp::authentication::Credentials;
-use lettre::{Message, SmtpTransport, Transport};
+use lettre::{Address, Message, SmtpTransport, Transport};
 
 use crate::logging::{self, Event};
 
@@ -56,6 +57,15 @@ pub(crate) struct MailSettings {
     pub(crate) security: Security,
     /// The user and the password, when the server asks for them.
     pub(crate) credentials: Option<(String, String)>,
+    /// Where answers go when a message has no reply address of its own; the sender when
+    /// absent (docs/specs/circulation/notices.md, item 18a).
+    pub(crate) reply_to: Option<Mailbox>,
+    /// Where the servers on the way return what they could not deliver; the sender when
+    /// absent (item 18b).
+    pub(crate) return_path: Option<Address>,
+    /// Who is told of the overdue notices that wait on paper; the branch when absent (item
+    /// 33e).
+    pub(crate) overdue_report_to: Option<Mailbox>,
 }
 
 impl std::fmt::Debug for MailSettings {
@@ -67,6 +77,9 @@ impl std::fmt::Debug for MailSettings {
             .field("port", &self.port)
             .field("security", &self.security)
             .field("user", &self.credentials.as_ref().map(|(user, _)| user))
+            .field("reply_to", &self.reply_to)
+            .field("return_path", &self.return_path)
+            .field("overdue_report_to", &self.overdue_report_to)
             .finish_non_exhaustive()
     }
 }
@@ -87,6 +100,26 @@ impl MailSettings {
         }
         .build())
     }
+
+    /// Sends `message`; the address it is returned to, when set, goes to the server only,
+    /// not into the message.
+    ///
+    /// Koha: `Koha::Email::send_or_die`
+    fn send(
+        &self,
+        transport: &SmtpTransport,
+        message: &Message,
+    ) -> Result<(), lettre::transport::smtp::Error> {
+        let envelope = self.return_path.clone().and_then(|path| {
+            // Only a message to nobody has no envelope, and a message is built with `To`.
+            Envelope::new(Some(path), message.envelope().to().to_vec()).ok()
+        });
+        match envelope {
+            Some(envelope) => transport.send_raw(&envelope, &message.formatted()),
+            None => transport.send(message),
+        }
+        .map(|_| ())
+    }
 }
 
 /// The mail server for a message that cannot wait for the queue: the link of a password
@@ -103,16 +136,19 @@ impl MailNow for MailAtOnce {
     fn send_now(&self, to: &str, subject: &str, body: &str) -> Result<(), MailNowError> {
         let sent = (|| {
             let to = to.parse::<Mailbox>().map_err(|e| e.to_string())?;
-            let message = Message::builder()
+            let mut builder = Message::builder()
                 .from(self.settings.from.clone())
                 .to(to)
                 .subject(subject)
-                .header(ContentType::TEXT_PLAIN)
-                .body(body.to_owned())
-                .map_err(|e| e.to_string())?;
+                .header(ContentType::TEXT_PLAIN);
+            if let Some(reply_to) = &self.settings.reply_to {
+                builder = builder.reply_to(reply_to.clone());
+            }
+            let message = builder.body(body.to_owned()).map_err(|e| e.to_string())?;
             let transport = self.settings.transport().map_err(|e| e.to_string())?;
-            transport.send(&message).map_err(|e| e.to_string())?;
-            Ok(())
+            self.settings
+                .send(&transport, &message)
+                .map_err(|e| e.to_string())
         })();
         sent.map_err(|reason: String| {
             logging::emit(&self.instance, self.failed);
@@ -154,7 +190,7 @@ impl RecoveryMail {
 pub(crate) struct VendorMailer {
     /// The mail server, its sender already the claims' or the orders' one.
     pub(crate) settings: MailSettings,
-    /// Where vendors' replies go.
+    /// Where vendors' replies go; the library's reply address when absent.
     pub(crate) reply_to: Option<Mailbox>,
     /// The instance named in the log.
     pub(crate) instance: String,
@@ -216,14 +252,15 @@ impl VendorMailer {
         let sent = (|| {
             let message = vendor_message(
                 &self.settings.from,
-                self.reply_to.as_ref(),
+                self.reply_to.as_ref().or(self.settings.reply_to.as_ref()),
                 (to, copies),
                 subject,
                 body,
             )?;
             let transport = self.settings.transport().map_err(|e| e.to_string())?;
-            transport.send(&message).map_err(|e| e.to_string())?;
-            Ok(())
+            self.settings
+                .send(&transport, &message)
+                .map_err(|e| e.to_string())
         })();
         sent.map_err(|reason: String| {
             logging::emit(&self.instance, self.failed);
@@ -297,34 +334,95 @@ const fn failed(why: NoticeFailure) -> Delivery {
 fn deliver(
     transport: &SmtpTransport,
     settings: &MailSettings,
-    (subject, body): (String, String),
+    text: (String, String),
     notice: &PendingNotice,
 ) -> Delivery {
     let Some(Ok(to)) = notice.to.as_deref().map(str::parse::<Mailbox>) else {
         return failed(NoticeFailure::BadAddress);
     };
+    let reply_to = notice
+        .reply_to
+        .as_deref()
+        .and_then(|address| address.parse::<Mailbox>().ok());
+    deliver_to(transport, settings, text, (to, reply_to))
+}
+
+/// Sends one text to `to`; answers go to `reply_to`, or to the library's reply address.
+fn deliver_to(
+    transport: &SmtpTransport,
+    settings: &MailSettings,
+    (subject, body): (String, String),
+    (to, reply_to): (Mailbox, Option<Mailbox>),
+) -> Delivery {
     let mut builder = Message::builder()
         .from(settings.from.clone())
         .to(to)
         .subject(subject)
         .header(ContentType::TEXT_PLAIN);
-    if let Some(reply_to) = notice
-        .reply_to
-        .as_deref()
-        .and_then(|address| address.parse::<Mailbox>().ok())
-    {
+    if let Some(reply_to) = reply_to.or_else(|| settings.reply_to.clone()) {
         builder = builder.reply_to(reply_to);
     }
     let Ok(message) = builder.body(body) else {
         return failed(NoticeFailure::NotWritten);
     };
-    match transport.send(&message) {
-        Ok(_) => Delivery::Done(NoticeOutcome::Sent),
+    match settings.send(transport, &message) {
+        Ok(()) => Delivery::Done(NoticeOutcome::Sent),
         Err(error) if error.is_permanent() => failed(NoticeFailure::Refused {
             code: error.status().map(u16::from),
         }),
         Err(_) => Delivery::Later,
     }
+}
+
+/// Tells each branch, once a day, how many of its overdue notices of `today` wait on paper
+/// because their patrons have no e-mail address: to the address the library set, else to
+/// the branch's, else to the library's reply address, and with none of them the branch is
+/// not told (notices.md, items 33d to 33f). How many messages were sent and how many failed,
+/// or `None` when the storage or the server could not be reached.
+///
+/// Koha: `misc/cronjobs/overdue_notices.pl` (`EmailOverduesNoEmail`,
+/// `AddressForFailedOverdueNotices`).
+fn send_reports(
+    store: &ElzevirStore,
+    settings: &MailSettings,
+    t: &I18n,
+    today: jiff::civil::Date,
+) -> Option<(u64, u64)> {
+    let (mut sent, mut failed) = (0, 0);
+    for report in store.overdue_reports(today).ok()? {
+        let branch = report.email.as_deref().and_then(|text| text.parse().ok());
+        let Some(to) = settings
+            .overdue_report_to
+            .clone()
+            .or(branch)
+            .or_else(|| settings.reply_to.clone())
+        else {
+            continue;
+        };
+        let transport = settings.transport().ok()?;
+        match deliver_to(
+            &transport,
+            settings,
+            overdue_report_text(t, &report),
+            (to, None),
+        ) {
+            Delivery::Done(NoticeOutcome::Sent) => sent += 1,
+            Delivery::Done(_) => failed += 1,
+            Delivery::Later => return None,
+        }
+        let marked = store
+            .submit(WriteCommand::Circulation(
+                CirculationCommand::MarkOverdueReport {
+                    branch: report.branch,
+                    day: today,
+                },
+            ))
+            .map(elzevir_store::Pending::wait);
+        if !matches!(marked, Ok(Ok(_))) {
+            return None;
+        }
+    }
+    Some((sent, failed))
 }
 
 /// Sends up to [`BATCH`] pending notices and records each outcome; how many were sent and
@@ -391,7 +489,10 @@ pub(crate) async fn run(
             time_zone.clone(),
         );
         let done = tokio::task::spawn_blocking(move || {
-            send_pending(&store_now, &settings_now, &t_now, &zone_now)
+            let notices = send_pending(&store_now, &settings_now, &t_now, &zone_now)?;
+            let today = jiff::Timestamp::now().to_zoned(zone_now).date();
+            let reports = send_reports(&store_now, &settings_now, &t_now, today)?;
+            Some((notices.0 + reports.0, notices.1 + reports.1))
         })
         .await;
         match done {
@@ -423,6 +524,7 @@ pub(crate) async fn run(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use elzevir_app::notices::OverdueReport;
     use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeItem};
     use elzevir_domain::notice::NoticeLevel;
     use elzevir_domain::notice_text::NoticeText;
@@ -448,6 +550,7 @@ mod tests {
                 ),
                 renewal: None,
             }],
+            left_out: 0,
             chat: None,
             text: None,
         }
@@ -556,6 +659,33 @@ mod tests {
         );
     }
 
+    /// notices.md, item 33b: what the limit of printed lines leaves out is said under the
+    /// last Item, in the library's own text too.
+    #[test]
+    fn a_shortened_list_says_how_many_items_it_leaves_out() {
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        let mut cut = notice();
+        cut.left_out = 1;
+        let (_, body) = notice_text(&I18n::english().unwrap(), &cut, &zone);
+        assert!(
+            body.contains("2026-11-16\n- and 1 more item that does not fit on this form."),
+            "{body}"
+        );
+        cut.left_out = 12;
+        cut.text = Some(NoticeText {
+            subject: "Atraso".to_owned(),
+            body: "Devolva:\n{items}\nObrigado.".to_owned(),
+        });
+        let (_, body) = notice_text(&I18n::portuguese().unwrap(), &cut, &zone);
+        assert!(
+            body.contains(
+                "\n- e mais 12 exemplares que não cabem neste formulário. \
+                 Peça a lista completa à biblioteca.\nObrigado."
+            ),
+            "{body}"
+        );
+    }
+
     #[test]
     fn the_desk_notices_list_the_items_checked_out_and_in() {
         let zone = TimeZone::get("America/Sao_Paulo").unwrap();
@@ -578,7 +708,7 @@ mod tests {
     }
 
     /// A mail server that answers one session, refusing the recipient when `refuse` is set,
-    /// and hands back what it was given.
+    /// and hands back what it was given: who from, who to and the message.
     fn mail_server(refuse: bool) -> (u16, std::thread::JoinHandle<String>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -591,6 +721,9 @@ mod tests {
             let mut line = String::new();
             while reader.read_line(&mut line).unwrap() > 0 {
                 let command = line.to_ascii_uppercase();
+                if command.starts_with("MAIL FROM") || command.starts_with("RCPT TO") {
+                    seen.push_str(&line);
+                }
                 let answer: &[u8] = if command.starts_with("EHLO") {
                     b"250-localhost\r\n250 8BITMIME\r\n"
                 } else if command.starts_with("RCPT") && refuse {
@@ -627,7 +760,200 @@ mod tests {
             port,
             security: Security::None,
             credentials: None,
+            reply_to: None,
+            return_path: None,
+            overdue_report_to: None,
         }
+    }
+
+    /// notices.md, item 33d: the message counts the notices and names no patron.
+    #[test]
+    fn the_report_of_notices_on_paper_says_the_branch_and_how_many() {
+        let mut report = OverdueReport {
+            branch: elzevir_domain::catalog::BranchId(1),
+            library: "Central".to_owned(),
+            email: None,
+            notices: 1,
+        };
+        let (subject, body) = overdue_report_text(&I18n::english().unwrap(), &report);
+        assert_eq!(subject, "Overdue notices to print at Central: 1");
+        assert!(body.starts_with("1 overdue notice of today is"), "{body}");
+        report.notices = 12;
+        let (subject, body) = overdue_report_text(&I18n::portuguese().unwrap(), &report);
+        assert_eq!(subject, "Avisos de atraso para imprimir, Central: 12");
+        assert!(
+            body.starts_with("12 avisos de atraso de hoje são de leitores sem e-mail"),
+            "{body}"
+        );
+    }
+
+    /// notices.md, items 33d to 33f, from the storage to the mail server: each branch is told
+    /// once, at the first address there is, with the number and no name; a branch with no
+    /// address waits, and so does one whose server cannot be reached.
+    #[test]
+    fn the_report_of_notices_on_paper_goes_once_to_the_first_address_there_is() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("library.db");
+        let store = ElzevirStore::open(
+            &path,
+            &elzevir_store::StoreConfig::default(),
+            elzevir_store::ElzevirHandler,
+        )
+        .unwrap();
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO branches (id, name, email)
+                 VALUES (1, 'Anexo', NULL), (2, 'Central', 'central@example.org');
+                 INSERT INTO patron_categories (id, name, enrolment_months)
+                 VALUES (1, 'Adulto', 12);
+                 INSERT INTO overdue_notice_rules
+                     (branch_id, category_id, level, delay, email, print, restricts)
+                 VALUES (NULL, 1, 1, 3, 1, 0, 0);
+                 INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled,
+                                      expires)
+                 VALUES (1, '1', 'Fictícia', 1, 1, '2026-01-31', '2027-01-31');
+                 INSERT INTO notices (patron_id, kind, level, branch_id, transport, day,
+                                      created_at)
+                 VALUES (1, 'OVERDUE', 1, 1, 'print', '2026-11-19',
+                         '2026-11-19T08:00:00-03:00[America/Sao_Paulo]'),
+                        (1, 'OVERDUE', 1, 2, 'print', '2026-11-19',
+                         '2026-11-19T08:00:00-03:00[America/Sao_Paulo]');",
+            )
+            .unwrap();
+        let t = I18n::portuguese().unwrap();
+        let today = jiff::civil::date(2026, 11, 19);
+        let libraries = |store: &ElzevirStore| {
+            let waiting = store.overdue_reports(today).unwrap();
+            waiting
+                .into_iter()
+                .map(|report| report.library)
+                .collect::<Vec<_>>()
+        };
+
+        // The branch with no address is passed over and stays to be told.
+        let (port, server) = mail_server(false);
+        assert_eq!(
+            send_reports(&store, &settings(port), &t, today),
+            Some((1, 0))
+        );
+        let seen = server.join().unwrap();
+        assert!(seen.contains("RCPT TO:<central@example.org>"), "{seen}");
+        assert!(!seen.contains("Fict"), "no patron is named: {seen}");
+        assert_eq!(libraries(&store), ["Anexo"]);
+
+        // Nobody listens on the port any more: tried again later.
+        let library = |port| MailSettings {
+            overdue_report_to: address("avisos@example.org"),
+            reply_to: address("atendimento@example.org"),
+            ..settings(port)
+        };
+        assert_eq!(send_reports(&store, &library(port), &t, today), None);
+        assert_eq!(libraries(&store), ["Anexo"]);
+
+        // Refused for good: counted as failed, and not tried again that day.
+        let (port, server) = mail_server(true);
+        assert_eq!(
+            send_reports(&store, &library(port), &t, today),
+            Some((0, 1))
+        );
+        let seen = server.join().unwrap();
+        assert!(seen.contains("RCPT TO:<avisos@example.org>"), "{seen}");
+        assert_eq!(libraries(&store), Vec::<String>::new());
+        assert_eq!(
+            send_reports(&store, &library(port), &t, today),
+            Some((0, 0))
+        );
+    }
+
+    /// Gives `text` to `lettre`'s reader of addresses.
+    fn address<A: std::str::FromStr>(text: &str) -> Option<A> {
+        text.parse().ok()
+    }
+
+    #[test]
+    fn a_branch_without_an_address_answers_at_the_librarys() {
+        let library = |port| MailSettings {
+            reply_to: address("Atendimento <atendimento@example.org>"),
+            return_path: address("devolvidos@example.org"),
+            ..settings(port)
+        };
+        let sent = |notice: &PendingNotice| {
+            let (port, server) = mail_server(false);
+            let settings = library(port);
+            let transport = settings.transport().unwrap();
+            let text = ("Subject".to_owned(), "Body".to_owned());
+            assert_eq!(
+                deliver(&transport, &settings, text, notice),
+                Delivery::Done(NoticeOutcome::Sent)
+            );
+            drop(transport);
+            server.join().unwrap()
+        };
+        let seen = sent(&notice());
+        assert!(seen.contains("Reply-To: central@example.org"), "{seen}");
+        for reply_to in [None, Some("central at example.org".to_owned())] {
+            let seen = sent(&PendingNotice {
+                reply_to,
+                ..notice()
+            });
+            assert!(
+                seen.contains("Reply-To: Atendimento <atendimento@example.org>"),
+                "{seen}"
+            );
+            assert!(
+                seen.contains("MAIL FROM:<devolvidos@example.org>"),
+                "{seen}"
+            );
+            assert!(seen.contains("RCPT TO:<ana@example.org>"), "{seen}");
+            // The patron sees the library's address, not the one of returned mail.
+            let (_, message) = seen.split_once("From: ").unwrap();
+            assert!(message.starts_with("Biblioteca <biblioteca@example.org>"));
+            assert!(!message.contains("devolvidos@"), "{seen}");
+        }
+    }
+
+    #[test]
+    fn what_goes_at_once_uses_the_librarys_reply_and_return_addresses() {
+        let (port, server) = mail_server(false);
+        let mail = MailAtOnce {
+            settings: MailSettings {
+                reply_to: address("atendimento@example.org"),
+                return_path: address("devolvidos@example.org"),
+                ..settings(port)
+            },
+            instance: "test".to_owned(),
+            failed: Event::RecoveryMailFailed,
+        };
+        mail.send_now("ana@example.org", "Subject", "Body").unwrap();
+        let seen = server.join().unwrap();
+        assert!(seen.contains("Reply-To: atendimento@example.org"), "{seen}");
+        assert!(
+            seen.contains("MAIL FROM:<devolvidos@example.org>"),
+            "{seen}"
+        );
+
+        let (port, server) = mail_server(false);
+        let mailer = VendorMailer {
+            settings: MailSettings {
+                reply_to: address("atendimento@example.org"),
+                ..settings(port)
+            },
+            reply_to: None,
+            instance: "test".to_owned(),
+            failed: Event::OrderMailFailed,
+        };
+        let vendor = Recipient {
+            name: String::new(),
+            email: "vendas@livraria.example".to_owned(),
+        };
+        mailer.send(&vendor, &[], "Subject", "Body").unwrap();
+        let seen = server.join().unwrap();
+        assert!(seen.contains("Reply-To: atendimento@example.org"), "{seen}");
+        assert!(
+            seen.contains("MAIL FROM:<biblioteca@example.org>"),
+            "{seen}"
+        );
     }
 
     #[test]

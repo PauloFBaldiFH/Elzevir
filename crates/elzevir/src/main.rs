@@ -15,6 +15,7 @@ mod background;
 mod backup_archive;
 mod backup_cli;
 mod backup_retries;
+mod bin_purge_run;
 mod cancellation;
 mod catalog_cli;
 mod cloud;
@@ -63,6 +64,7 @@ mod koha_left_behind_cli;
 mod koha_letters_cli;
 mod koha_lists_cli;
 mod koha_migration_cli;
+mod koha_opac_rules_cli;
 mod koha_order_claims_cli;
 mod koha_order_lines_cli;
 mod koha_overdue_rules_cli;
@@ -79,6 +81,8 @@ mod koha_switch_report_cli;
 mod koha_uploads_cli;
 mod koha_vendors_cli;
 mod late_issues_run;
+mod library_network;
+mod library_zone;
 mod listen_port;
 mod local_artifacts;
 mod local_disk;
@@ -925,9 +929,11 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_covers(Arc::clone(store) as _)
         .with_hosts(Arc::clone(store) as _)
         .with_links(Arc::clone(store) as _)
+        .with_record_use(Arc::clone(store) as _)
         .with_cords(Arc::clone(store) as _)
         .with_appearance(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)
+        .with_opac_rules(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
 }
 
@@ -948,6 +954,17 @@ fn web_imports(
         history_days,
         retention,
     })
+}
+
+/// What a patron's account has in the OPAC and what the staff answer about it.
+fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
+    state
+        .with_patron_accounts(Arc::clone(store) as _)
+        .with_detail_requests(Arc::clone(store) as _)
+        .with_patron_messages(Arc::clone(store) as _)
+        .with_erasure_requests(Arc::clone(store) as _)
+        .with_own_passwords(Arc::clone(store) as _)
+        .with_account_messages(Arc::clone(store) as _)
 }
 
 /// The acquisitions' registries and orders (docs/specs/acquisitions/).
@@ -1001,6 +1018,7 @@ fn web_app(
         work_lists: Arc::clone(store) as _,
     };
     let zone = config.time_zone.clone();
+    let days = zone.clone();
     let state = AppState::new(
         Arc::clone(store) as _,
         Arc::new(memory::AllocatorProbe),
@@ -1037,18 +1055,16 @@ fn web_app(
     .with_authority_lookup(found_authorities)
     .with_authority_export(Arc::clone(store) as _);
     let printer = Arc::new(printer);
-    let state = with_acquisitions(with_catalog_extras(state, store), store)
+    let state = with_patron_account(with_catalog_extras(state, store), store);
+    let state = with_acquisitions(state, store)
         .with_serial_settings(Arc::clone(store) as _)
         .with_subscriptions(Arc::clone(store), subscriptions)
         .with_staff_profiles(Arc::clone(store) as _)
         .with_sign_in_journal(Arc::clone(store) as _)
         .with_active_branches(Arc::clone(store) as _)
+        .with_staff_navigations(Arc::clone(store) as _)
         .with_trail(Arc::clone(store) as _)
         .with_pending(Arc::clone(store) as _)
-        .with_patron_accounts(Arc::clone(store) as _)
-        .with_detail_requests(Arc::clone(store) as _)
-        .with_patron_messages(Arc::clone(store) as _)
-        .with_own_passwords(Arc::clone(store) as _)
         .with_printer(Arc::clone(&printer) as _)
         .with_label_printer(printer)
         .with_reports(Arc::clone(store) as _);
@@ -1076,7 +1092,7 @@ fn web_app(
         Some(server) => state.with_sru(server),
         None => state,
     };
-    let state = ai.attach(state, store, instance);
+    let state = ai.attach(state, store, (data_dir, &days, instance));
     Ok(WebRuntime {
         router: elzevir_web::router(state.clone()),
         state,
@@ -1225,6 +1241,11 @@ impl Background {
         runs.push(runtime.spawn(cover_run::run(
             Arc::clone(store),
             self.covers,
+            instance.to_owned(),
+            control.receiver(),
+        )));
+        runs.push(runtime.spawn(bin_purge_run::run(
+            Arc::clone(store),
             instance.to_owned(),
             control.receiver(),
         )));

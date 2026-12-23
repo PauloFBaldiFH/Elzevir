@@ -438,7 +438,9 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::UnknownBarcode
         | HoldRefused::WrongItem
         | HoldRefused::ItemOnLoan
-        // The list of waiting holds is the desk's too.
+        // The list of waiting holds and the order of a queue are the desk's too.
+        | HoldRefused::Move(_)
+        | HoldRefused::MoveReason(_)
         | HoldRefused::TooManyAtOnce { .. }
         | HoldRefused::NoWaitingHold
         | HoldRefused::NotPastLastDay(_) => "unavailable",
@@ -485,9 +487,11 @@ pub(crate) async fn place_hold(
         return bad_request();
     };
     let at = now(&state);
-    let catalog = std::sync::Arc::clone(&state.inner.opac.catalog);
     let placed = tokio::task::spawn_blocking(move || {
-        let Some(page) = opac::record(&*catalog, InstanceId(body.instance)).map_err(drop)? else {
+        let catalog = &*state.inner.opac.catalog;
+        let sight = crate::opac_rules::sight_of(&state, Some(patron));
+        let instance = InstanceId(body.instance);
+        let Some(page) = opac::record(catalog, instance, sight).map_err(drop)? else {
             return Ok(None);
         };
         // A record hold names the record through any of its Items, as on the OPAC; an Item

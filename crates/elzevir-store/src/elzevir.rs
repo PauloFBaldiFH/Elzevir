@@ -191,7 +191,12 @@ fn dispatch(
         }
         WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
         WriteCommand::SelectCapture(choice) => crate::ai_settings::apply(tx, choice),
+        WriteCommand::AiCenter(command) => crate::ai_center::apply(tx, command),
+        WriteCommand::OwnAi(command) => crate::own_ai_key::apply(tx, command),
         WriteCommand::CaptureUsage(scope, event) => crate::capture_usage::apply(tx, *scope, event),
+        WriteCommand::AssistantTurn(scope, event) => {
+            crate::capture_usage::apply_turn(tx, *scope, event)
+        }
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
         WriteCommand::Staff(StaffCommand::SetReportBranch {
@@ -215,6 +220,9 @@ fn dispatch(
             Ok(WriteOutput::SignInRefusalRecorded)
         }
         WriteCommand::Staff(StaffCommand::ActiveBranch(change)) => active_branch(tx, change.to),
+        WriteCommand::Staff(StaffCommand::Navigation(saved)) => {
+            crate::staff_navigation::save(tx, saved)
+        }
         WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
         WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
         WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
@@ -223,6 +231,7 @@ fn dispatch(
         WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
+        WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
         WriteCommand::CirculationSettings(command) => {
             crate::circulation_settings::apply(tx, command)
         }

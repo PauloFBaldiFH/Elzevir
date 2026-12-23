@@ -7,10 +7,12 @@ use std::sync::Arc;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::history::{
     Change, HISTORY_LIMIT, HistoryEntry, ImportOrigin, ORIGIN_LIMIT, Part, entry,
 };
 use elzevir_app::staff::Permission;
+use elzevir_app::undo::Saved;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use elzevir_web_templates::{
@@ -107,8 +109,13 @@ async fn history(state: &AppState, headers: &HeaderMap, entity: EntityKind, id: 
     }
     let port = Arc::clone(&state.inner.staff_ports.history);
     let subject = EntityRef { entity, id };
-    let read = tokio::task::spawn_blocking(move || port.history(subject, HISTORY_LIMIT)).await;
-    let Ok(Ok(logged)) = read else {
+    let read = tokio::task::spawn_blocking(move || {
+        let logged = port.history(subject, HISTORY_LIMIT)?;
+        let last = crate::undoing::last_of(port.as_ref(), Saved::Block(subject));
+        Ok::<_, CatalogReadError>((logged, last))
+    })
+    .await;
+    let Ok(Ok((logged, last))) = read else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let t = &state.inner.i18n;
@@ -119,12 +126,20 @@ async fn history(state: &AppState, headers: &HeaderMap, entity: EntityKind, id: 
     };
     let lines = logged
         .into_iter()
-        .map(|logged| line(t, &sections, entry(logged)))
+        .map(|logged| {
+            let undo = (Some(logged.seq) == last).then(|| crate::undoing::address(logged.seq));
+            line(t, &sections, entry(logged), undo)
+        })
         .collect();
     render(&History { t, lines })
 }
 
-fn line(t: &I18n, sections: &[FormSection], entry: HistoryEntry) -> HistoryLine {
+fn line(
+    t: &I18n,
+    sections: &[FormSection],
+    entry: HistoryEntry,
+    undo: Option<String>,
+) -> HistoryLine {
     let when = entry
         .at
         .as_deref()
@@ -134,6 +149,7 @@ fn line(t: &I18n, sections: &[FormSection], entry: HistoryEntry) -> HistoryLine 
         when,
         who: entry.actor.unwrap_or_else(|| t.get("history-system")),
         what: what(t, sections, &entry.change),
+        undo,
     }
 }
 
@@ -166,6 +182,7 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         Change::Restored => t.get("history-restored"),
         Change::ItemRestored => t.get("history-item-restored"),
         Change::DeletionRestored => t.get("history-deletion-restored"),
+        Change::Undone => t.get("history-undone"),
         Change::ItemMoved => t.get("history-item-moved"),
         Change::InstanceMoved => t.get("history-instance-moved"),
         Change::Other => t.get("history-other"),

@@ -185,9 +185,7 @@ def panel(binary, root, url, garage, env, output):
     term = None
 
     def fill(bucket):
-        term.click("Cópia remota", last=True)
-        term.wait_for("Pasta WebDAV")
-        term.click("Bucket S3")
+        term.click("Serviço S3")
         term.wait_for("ID da chave de acesso")
         for value in (url, bucket, garage.key, garage.secret, "garage"):
             term.send(b"\x1b[200~" + value.encode() + b"\x1b[201~")
@@ -202,9 +200,9 @@ def panel(binary, root, url, garage, env, output):
         term.size(80, 24)
         term.wait_for("No ar")
         term.send(b"4")
-        term.wait_for("Agendamentos")
-        term.click("Agendamentos", last=True)
-        term.wait_for("Cópia remota")
+        term.wait_for("Nuvem")
+        term.click("Nuvem")
+        term.wait_for("Serviço S3")
         fill("missing-bucket")
         capture(term, output, "conectar-s3-80x24")
         term.click("Confirmar", last=True)
@@ -222,10 +220,10 @@ def panel(binary, root, url, garage, env, output):
         wait_for(lambda: list((data / "backups").glob("*.elzevir.zst")), "local backup")
         archive, = (data / "backups").glob("*.elzevir.zst")
         term.size(120, 36)
-        term.click("Voltar à central")
+        term.click("Central de backups")
         term.wait_for("Backup verificado")
         term.click("Backup verificado", last=True)
-        term.wait_for("Cópia remota · Sem recibo")
+        term.wait_for("Cópia remota · Ainda não enviada")
         term.click("Ver detalhes", last=True)
         term.wait_for("Copiar para pasta remota")
         term.click("Copiar para pasta remota", last=True)
@@ -234,14 +232,28 @@ def panel(binary, root, url, garage, env, output):
         term.click("Confirmar", last=True)
         term.wait_for("Cópia remota · Verificado")
         capture(term, output, "envio-verificado-120x36")
-        assert garage.objects() == before + 1
+        # The backup, and the label that tells another computer what it is.
+        assert garage.objects() == before + 2
         assert list(data.glob("webdav-copy-*.json"))
+        other = root / "other"
+        subprocess.run([binary, "init", "--data-dir", other, "--name", "Computador novo",
+                        "--password-stdin"], input=b"fictional-password\n", env=env, check=True,
+                       stdout=subprocess.DEVNULL, cwd=root)
+        configure(binary, other, url, garage.key, garage.secret, f"{BUCKET}/painel", env)
+        storage = [binary, "storage", "--data-dir", other]
+        found = subprocess.run([*storage, "find"], env=env, check=True, text=True,
+                               capture_output=True, timeout=30).stdout.split()
+        assert len(found) == 4 and found[3] in archive.name, found
+        recovered = root / "recovered"
+        subprocess.run([*storage, "recover", found[3], recovered], env=env, check=True, timeout=30)
+        assert recovered.read_bytes() == archive.read_bytes()
     finally:
         if term:
             term.close()
         subprocess.run([binary, "stop", "--data-dir", data], env=env, check=True, timeout=20)
         server.wait(timeout=20)
-    print("Panel OK: wrong bucket refused, right bucket accepted, nothing written by the check, backup sent and verified.")
+    print("Panel OK: wrong bucket refused, right bucket accepted, nothing written by the check, backup sent, verified, and "
+          "found and recovered by another computer.")
 
 
 def main(binary, garage_binary, output):

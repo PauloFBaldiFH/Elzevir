@@ -67,9 +67,7 @@ pub(super) fn edit(panel: &mut Panel, id: u128, pause: bool) {
 fn daily_action(panel: &Panel) -> Option<Operation> {
     let ops = &sample(panel).filter(|s| online(s))?.operations;
     ops.keep?;
-    let Some((destination, binding)) = ops.object_destination.clone() else {
-        return Some(Operation::Cloud(CloudOperation::configure("webdav")));
-    };
+    let (destination, binding) = ops.object_destination.clone()?;
     Some(Operation::Cloud(CloudOperation::DailyWebdav {
         destination,
         binding,
@@ -86,16 +84,66 @@ pub(super) fn review_daily(panel: &mut Panel) {
     }
 }
 
+/// Opens the schedule of a library that has none, with a time already suggested. A computer
+/// that was off then makes the backup when it comes back.
+pub(super) fn first(panel: &mut Panel) {
+    let Some(policy) = policy(panel).filter(|_| !panel.diagnostics.pending) else {
+        return;
+    };
+    panel.select(crate::Section::Backup);
+    panel.backups.page = crate::BackupPage::Schedules;
+    panel.backups.offset = 0;
+    panel.access_notice = None;
+    let mut form = Form::new(policy);
+    if let Some(time) = form
+        .labels
+        .iter()
+        .position(|label| *label == "op-time")
+        .and_then(|i| form.values.get_mut(i))
+        && time.is_empty()
+    {
+        "18:00".clone_into(time);
+    }
+    panel.form = Some(form);
+}
+
+/// Asks for another remote folder in the place of the one in use.
+pub(super) fn replace_folder(panel: &mut Panel) {
+    if panel.diagnostics.pending || !crate::cloud_view::worker_available(panel) {
+        return;
+    }
+    let Some(binding) = destination(panel) else {
+        return;
+    };
+    panel.form = Some(Form::new(Operation::Cloud(CloudOperation::configure(
+        "google",
+        Some(binding.to_owned()),
+    ))));
+    panel.access_notice = None;
+}
+
+fn destination(panel: &Panel) -> Option<&str> {
+    sample(panel)
+        .filter(|s| online(s))?
+        .operations
+        .object_destination
+        .as_ref()
+        .map(|(_, binding)| binding.as_str())
+}
+
 pub(super) fn obsolete(panel: &Panel, op: &Operation) -> Option<&'static str> {
+    if let Operation::Cloud(action) = op
+        && let Some(same) = action.still_replaces(destination(panel))
+    {
+        let known = sample(panel).is_some_and(|s| online(s) && s.operations.keep.is_some());
+        return (!known || !same).then_some("dav-changed");
+    }
     match op {
-        Operation::Cloud(CloudOperation::ConfigureS3 { .. }) => (!matches!(
-            daily_action(panel),
-            Some(Operation::Cloud(CloudOperation::ConfigureWebdav { .. }))
-        ))
-        .then_some("dav-changed"),
-        Operation::Cloud(
-            CloudOperation::DailyWebdav { .. } | CloudOperation::ConfigureWebdav { .. },
-        ) if daily_action(panel).as_ref() != Some(op) => Some("dav-changed"),
+        Operation::Cloud(CloudOperation::DailyWebdav { .. })
+            if daily_action(panel).as_ref() != Some(op) =>
+        {
+            Some("dav-changed")
+        }
         Operation::Policy { .. } if policy(panel).as_ref() != Some(op) => Some("schedule-reopen"),
         Operation::Cloud(cloud @ CloudOperation::Plan { id, .. }) if !id.is_empty() => {
             let current = sample(panel)
@@ -590,6 +638,43 @@ mod tests {
     }
 
     #[test]
+    fn the_first_schedule_suggests_a_time_and_saves_nothing_by_itself() {
+        let mut panel = observed(CloudView::default());
+        let time = |panel: &Panel| {
+            let form = panel.form.as_ref().unwrap();
+            let at = form.labels.iter().position(|l| *l == "op-time").unwrap();
+            form.values[at].clone()
+        };
+        let operations = |panel: &mut Panel, daily: Option<&str>| {
+            let sample = live(panel).unwrap().snapshot.as_mut().unwrap();
+            sample.operations.keep = Some(7);
+            sample.operations.daily = daily.map(str::to_owned);
+        };
+        operations(&mut panel, None);
+        panel.section = crate::Section::Dashboard;
+        crate::backup_center::apply(
+            Command::FirstSchedule,
+            &mut panel,
+            &mut Actions::default(),
+            0,
+        );
+        assert_eq!(panel.section, crate::Section::Backup);
+        assert_eq!(panel.backups.page, crate::BackupPage::Schedules);
+        assert_eq!(time(&panel), "18:00");
+        assert!(panel.diagnostics.requested.is_none());
+        panel.submit_form();
+        assert!(
+            panel.diagnostics.requested.is_some(),
+            "the suggestion is ready to save"
+        );
+        panel.diagnostics.requested = None;
+        panel.diagnostics.pending = false;
+        operations(&mut panel, Some("07:30 UTC"));
+        first(&mut panel);
+        assert_eq!(time(&panel), "07:30", "a time already set stays");
+    }
+
+    #[test]
     fn initial_webdav_setup_requires_https_and_expires_when_an_account_appears() {
         let mut panel = observed(CloudView::default());
         live(&mut panel)
@@ -599,7 +684,7 @@ mod tests {
             .unwrap()
             .operations
             .keep = Some(7);
-        review_daily(&mut panel);
+        crate::cloud_folder::connect(&mut panel, "webdav");
         panel.form.as_mut().unwrap().values = vec![
             "webdav".into(),
             "http://example.org/files".into(),
@@ -617,6 +702,72 @@ mod tests {
             .unwrap()
             .operations
             .object_destination = Some(("Other".into(), "other".into()));
+        panel.submit_form();
+        assert_eq!(panel.access_notice, Some("dav-changed"));
+        assert!(panel.diagnostics.requested.is_none());
+    }
+
+    const ID: &str = "1234567890-fictional.apps.googleusercontent.com";
+
+    #[test]
+    fn a_google_link_is_asked_for_with_the_daily_choice_and_the_folder_it_replaces() {
+        let mut panel = observed(CloudView::default());
+        let operations = |panel: &mut Panel, folder: Option<(String, String)>| {
+            let sample = live(panel).unwrap().snapshot.as_mut().unwrap();
+            sample.operations.keep = Some(7);
+            sample.operations.object_destination = folder;
+        };
+        let asked = |panel: &mut Panel| match panel.diagnostics.requested.take() {
+            Some(crate::ObservationRequest::Operate(Operation::Cloud(action))) => action,
+            _ => panic!("nothing was asked"),
+        };
+        operations(&mut panel, None);
+        replace_folder(&mut panel);
+        assert!(panel.form.is_none(), "there is no folder to replace");
+        let with_code = |panel: &mut Panel| {
+            panel.submit_form();
+            assert!(
+                panel.diagnostics.requested.is_none(),
+                "the code comes first"
+            );
+            panel.form.as_mut().unwrap().values = vec![ID.into(), "fictional".into()];
+            panel.submit_form();
+        };
+        review_daily(&mut panel);
+        assert!(panel.form.is_none(), "there is no folder to send to");
+        crate::cloud_folder::connect(&mut panel, "google");
+        with_code(&mut panel);
+        assert_eq!(
+            asked(&mut panel),
+            CloudOperation::AuthorizeGoogle {
+                id: ID.into(),
+                secret: "fictional".to_owned().into(),
+                daily: true,
+                replaces: None
+            }
+        );
+        panel.diagnostics.pending = false;
+        operations(&mut panel, Some(("Drive".into(), "first".into())));
+        replace_folder(&mut panel);
+        let form = panel.form.as_mut().unwrap();
+        form.choose(1, "no");
+        // Going through another service keeps the folder that was reviewed.
+        form.choose(0, "s3");
+        form.choose(0, "google");
+        form.choose(1, "no");
+        with_code(&mut panel);
+        assert_eq!(
+            asked(&mut panel),
+            CloudOperation::AuthorizeGoogle {
+                id: ID.into(),
+                secret: "fictional".to_owned().into(),
+                daily: false,
+                replaces: Some("first".into())
+            }
+        );
+        panel.diagnostics.pending = false;
+        replace_folder(&mut panel);
+        operations(&mut panel, Some(("Other".into(), "second".into())));
         panel.submit_form();
         assert_eq!(panel.access_notice, Some("dav-changed"));
         assert!(panel.diagnostics.requested.is_none());

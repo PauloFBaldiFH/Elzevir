@@ -10,12 +10,12 @@ expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
    Instalada               0.1.0                             O Elzevir faz um backup e o confere antes de trocar de
    Mais nova               0.2.0                             versão. Se a versão nova não funcionar, a anterior volta
                                                              sozinha. O catálogo fica fora do ar por alguns
-                                                             instantes. Use Recuperar só se uma instalação foi
-   Ferramenta de nuvem                                       interrompida.
+                                                             instantes.
+   Ferramenta de nuvem
    O rclone é um programa opcional, usado para enviar
-   backups a serviços como Google Drive e Dropbox. O
-   Elzevir baixa e confere a versão oficial.                 Atividade
-                                                             21/12/2026 22:20   Instalar versão · Concluído
+   backups a serviços como OneDrive e Dropbox. Google        Atividade
+   Drive, S3 e WebDAV não precisam dele. O Elzevir baixa e   21/12/2026 22:20   Instalar versão · Concluído
+   confere a versão oficial.
 
 
    Novidades da versão
@@ -32,7 +32,7 @@ expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
 
 
 
-          Procurar [c]                 Instalar [i]                  Recuperar [r]              Obter rclone [l]
+               Procurar [c]                           Instalar [i]                         Obter rclone [l]
 
 
   Tab, Enter · Esc volta · Ctrl+P seções · Q sai

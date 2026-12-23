@@ -9,10 +9,12 @@ use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
-use elzevir_app::catalog::CatalogReader;
 use elzevir_app::citation::{CatalogCard, CitationFormat, Reference, card_and_reference, cite};
-use elzevir_app::export::{ExportOptions, RecordExportError, RecordSource, marc_record};
+use elzevir_app::export::{
+    ExportOptions, RecordExportError, RecordSource, marc_record, public_marc_record,
+};
 use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{CardDialog, CardView};
 use serde::Deserialize;
 
@@ -48,7 +50,7 @@ pub(crate) async fn staff(
     let Some(format) = params.format.as_deref().and_then(CitationFormat::of) else {
         return (StatusCode::BAD_REQUEST, "unknown format").into_response();
     };
-    match written(&state, &headers, InstanceId(id), format, None).await {
+    match written(&state, &headers, InstanceId(id), format, Reader::Staff).await {
         Ok(text) => attachment(id, format, text),
         Err(refusal) => staff_refusal(refusal),
     }
@@ -209,36 +211,54 @@ pub(crate) async fn opac(
     let Some(format) = params.format.as_deref().and_then(CitationFormat::of) else {
         return (StatusCode::BAD_REQUEST, "unknown format").into_response();
     };
-    let shown = Arc::clone(&state.inner.opac.catalog);
-    match written(&state, &headers, InstanceId(id), format, Some(shown)).await {
+    let reader = Reader::Opac(crate::opac_rules::signed_in(&state, &headers));
+    match written(&state, &headers, InstanceId(id), format, reader).await {
         Ok(text) => attachment(id, format, text),
-        Err(Refusal::Missing | Refusal::Unwritable(_)) => crate::opac::not_found(&state),
+        Err(Refusal::Missing | Refusal::Unwritable(_)) => {
+            crate::opac::missing(&state, InstanceId(id)).await
+        }
         Err(Refusal::Unavailable) => crate::opac::unavailable(),
     }
 }
 
-/// The record in `format`; with `shown`, only when the OPAC shows the Instance.
+/// Who asks for a record's citation.
+enum Reader {
+    /// The staff, for any record.
+    Staff,
+    /// The OPAC, with the patron signed in, if any: only what it shows them.
+    Opac(Option<PatronId>),
+}
+
+/// The record in `format`, when `reader` sees it.
 async fn written(
     state: &AppState,
     headers: &HeaderMap,
     id: InstanceId,
     format: CitationFormat,
-    shown: Option<Arc<dyn CatalogReader>>,
+    reader: Reader,
 ) -> Result<String, Refusal> {
     let records: Arc<dyn RecordSource + Send + Sync> = Arc::clone(&state.inner.staff_ports.records);
     let origin = crate::catalog::request_origin(state, headers);
     let worker_state = state.clone();
     tokio::task::spawn_blocking(move || {
-        if let Some(catalog) = shown {
-            let visible = catalog
+        let limits = &ExportOptions::default().limits;
+        let read = if let Reader::Opac(patron) = reader {
+            let sight = crate::opac_rules::sight_of(&worker_state, patron);
+            let visible = worker_state
+                .inner
+                .opac
+                .catalog
                 .instance(id)
                 .map_err(|_| Refusal::Unavailable)?
-                .is_some_and(|instance| !instance.opac_hidden);
+                .is_some_and(|instance| instance.is_seen(sight));
             if !visible {
                 return Err(Refusal::Missing);
             }
-        }
-        let record = match marc_record(&*records, id, &ExportOptions::default().limits) {
+            public_marc_record(&*records, id, limits)
+        } else {
+            marc_record(&*records, id, limits)
+        };
+        let record = match read {
             Ok(Some(record)) => record,
             Ok(None) => return Err(Refusal::Missing),
             Err(error) => return Err(export_refusal(error)),

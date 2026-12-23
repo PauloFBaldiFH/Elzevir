@@ -127,8 +127,9 @@ The first-use wizard now ends with a review and an explicit service decision. Th
 
 This section supersedes the historical milestone proposals above. Keep operational
 tasks in the single Rust binary and library work in the web interface. The
-panel tests local HTTP and can publish with the server's own HTTPS. The operator controls DNS,
-the router, the firewall and any reverse proxy.
+panel tests local HTTP and can publish with the server's own HTTPS or through the library's own
+tunnel. The operator controls DNS, the router, the firewall, any reverse proxy and the account
+at Cloudflare.
 
 ### Order of the deliveries (2026-12-21)
 
@@ -144,13 +145,19 @@ sentence that kept tunnels out of scope.
 | 2 | Backup schedule (#1547) and failed runs | [Days of the week, missed and failed runs](specs/operations/scheduler.md), next run and last failure in view |
 | 3 | [Restore on a new installation](specs/operations/backup.md) | Start from "I already have a backup", with no empty library first |
 | 4 | Files and folders | One picker on every screen, the Windows file type, measured compression levels |
-| 5 | [S3 connection](specs/operations/cloud.md#remote-folder-webdav-or-an-s3-bucket) | A short wizard for S3-compatible storage |
+| 5 | [S3 connection](specs/operations/cloud.md#remote-folder-google-drive-an-s3-bucket-or-webdav) | A short wizard for S3-compatible storage |
 | 6 | [Direct publishing](specs/operations/publishing.md) | Built-in HTTPS, explained router steps, nothing opened without consent |
-| 7 | The library's own tunnel | In the library's own account, never in the project's |
-| 8 | Updates | Readable notes, return to the previous version, fewer questions |
-| 9 | Google Drive | Without requiring `rclone` |
-| 10 | Names under `elzevir.app` | Only after Paulo decides |
-| 11 | Final audit | Both systems, SSH, sizes and people |
+| 7 | [The library's own tunnel](specs/operations/tunnel.md) | In the library's own account, never in the project's |
+| 8 | [Updates from GitHub](specs/operations/distribution.md#personal-installation-update) | Install from the panel in every installation, each step in view, return to the previous version when the new one fails |
+| 9 | [Google Drive](specs/operations/cloud.md#google-drive) | A link that the person opens to allow it, without requiring `rclone` |
+| 10 | [Backups of another computer](specs/operations/cloud.md#backups-of-another-computer) | A new computer finds the backups of the lost one in the remote folder |
+| 11 | [One page for the cloud](specs/operations/cloud.md#the-cloud-page), first findings of the audit | The built-in services come first and `rclone` is one optional button; Home names the next step of protection |
+| 12 | [Time zone of the library](specs/operations/panel-screens.md#3-time) | Chosen in Settings, for a server whose clock is in another zone |
+| 13 | [Local network](specs/operations/access-addresses.md#7-the-access-section-of-the-panel) | One question instead of a technical address, and the address to type on the other computers |
+| 14 | [Restore in one place](specs/operations/backup.md#choosing-the-backup-in-the-panel) | The list opens first, the review names the library and the day, and a running server stops, is checked again and starts from the same page |
+| 15 | [Restart from Settings](specs/operations/panel-screens.md#6-what-each-section-answers) | What was saved offers its restart in place, and a backup made with the server stopped appears in the panel |
+| 16 | Names under `elzevir.app` | Only after Paulo decides |
+| 17 | Final audit | Both systems, SSH, sizes and people |
 
 Limits that hold in every step:
 

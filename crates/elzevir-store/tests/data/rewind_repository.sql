@@ -1,3 +1,87 @@
+-- Undo migration 265 (the identifiers a library gives to an authority or takes from it).
+DROP TABLE authority_withdrawn_identifiers;
+DROP TABLE agent_own_identifiers;
+DROP TABLE subject_own_identifiers;
+-- Undo migration 264 (the permission to choose the due date).
+DELETE FROM staff_permissions WHERE permission = 'choose_due_date';
+DELETE FROM staff_profile_permissions WHERE permission = 'choose_due_date';
+-- Undo migration 263 (where the new Items of a branch start).
+DROP TABLE IF EXISTS branch_new_item_places;
+-- Undo migration 262 (its column goes with `circulation_settings` below).
+-- Undo migration 261 (the words staff find a patron by).
+DROP TRIGGER IF EXISTS patron_names_added;
+DROP TRIGGER IF EXISTS patron_names_changed;
+DROP TRIGGER IF EXISTS patron_names_removed;
+DROP TRIGGER IF EXISTS patron_names_value_added;
+DROP TRIGGER IF EXISTS patron_names_value_removed;
+DROP TRIGGER IF EXISTS patron_names_value_changed;
+DROP TRIGGER IF EXISTS patron_names_option_renamed;
+DROP TRIGGER IF EXISTS patron_names_field_changed;
+DROP VIEW IF EXISTS patron_name_words;
+DROP TABLE IF EXISTS patron_names;
+-- Undo migration 260 (its columns go with `circulation_settings` below).
+DROP TABLE notice_placed_holds;
+-- Undo migration 259 (`koha_external_id_type`; its audit entries are data only).
+DROP TABLE koha_external_id_type;
+DROP INDEX patrons_by_external_id;
+ALTER TABLE patrons DROP COLUMN external_id;
+-- Undo migration 258 (`opening_hours`).
+DROP TABLE opening_hours;
+-- Undo migration 257 (the AI key of each person; its column goes with `ai_center`).
+DROP TABLE ai_own_keys;
+-- Undo migration 256 (each account's own navigation).
+DROP TABLE staff_hub_order;
+DROP TABLE staff_pins;
+DROP TABLE staff_navigation;
+-- Undo migration 255 (the search-only terms of authorities).
+DROP TABLE agent_search_terms;
+DROP TABLE subject_search_terms;
+-- Undo migration 254 (the privacy policy; its column goes with `circulation_settings`).
+DELETE FROM staff_permissions WHERE permission = 'privacy_policy';
+DELETE FROM staff_profile_permissions WHERE permission = 'privacy_policy';
+-- Undo migration 253 (the last save of each block).
+DROP TRIGGER last_saves_hub_deleted;
+DROP TRIGGER last_saves_work_deleted;
+DROP TRIGGER last_saves_instance_deleted;
+DROP TRIGGER last_saves_item_deleted;
+DROP TABLE last_saves;
+DROP TRIGGER last_renamings_agent_deleted;
+DROP TRIGGER last_renamings_subject_deleted;
+DROP TABLE last_renamings;
+DROP INDEX deleted_hubs_by_deletion;
+DROP INDEX deleted_works_by_deletion;
+DROP INDEX deleted_instances_by_deletion;
+DROP INDEX deleted_items_by_deletion;
+-- Undo migration 252 (its columns go with `circulation_settings` below).
+-- Undo migration 251 (the rules that hide copies from the public).
+DROP TRIGGER IF EXISTS opac_rules_item_changed;
+DROP TRIGGER IF EXISTS opac_rules_item_added;
+DROP TRIGGER IF EXISTS opac_rules_item_moved;
+DROP TRIGGER IF EXISTS opac_rules_item_removed;
+DROP TRIGGER IF EXISTS opac_rules_item_removing;
+DROP TRIGGER IF EXISTS opac_rules_deposit_changed;
+DROP TRIGGER IF EXISTS opac_rules_branch_removed;
+DROP TRIGGER IF EXISTS opac_rules_sublocation_removed;
+DROP TRIGGER IF EXISTS opac_rules_collection_removed;
+DROP TRIGGER IF EXISTS opac_rules_policy_removed;
+DROP VIEW IF EXISTS opac_hidden_instances;
+DROP VIEW IF EXISTS opac_hidden_items;
+DROP TABLE IF EXISTS opac_copy_changes;
+DROP TABLE IF EXISTS opac_record_changes;
+DROP TABLE IF EXISTS opac_settings;
+DROP TABLE IF EXISTS opac_exempt_categories;
+DROP TABLE IF EXISTS opac_item_rules;
+-- Undo migration 250 (the AI Center).
+DROP TABLE ai_center;
+-- Undo migration 249 (the name of the form a payment came from).
+DROP INDEX IF EXISTS account_lines_by_send;
+ALTER TABLE account_lines DROP COLUMN send_id;
+-- Undo migration 248 (its columns go with `circulation_settings` below).
+DROP TABLE notice_payment_lines;
+DROP TABLE notice_payments;
+-- Undo migration 247 (its column goes with `circulation_settings` below).
+-- Undo migration 246 (patrons' requests to erase their data).
+DROP TABLE patron_erasure_requests;
 -- Undo migration 245 (the index of the linking entries).
 DROP TABLE work_link_keys;
 DROP TABLE instance_link_keys;

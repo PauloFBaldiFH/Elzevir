@@ -126,6 +126,7 @@ fn lend(store: &ElzevirStore) {
             cardnumber: "FIC0001".to_owned(),
             surname: "Leitora".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -165,6 +166,7 @@ fn lend(store: &ElzevirStore) {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: "2026-11-30T10:00:00-03:00[America/Sao_Paulo]"
                     .parse()
                     .unwrap(),

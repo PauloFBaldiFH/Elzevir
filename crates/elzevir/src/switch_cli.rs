@@ -20,9 +20,10 @@ use elzevir_app::import::koha_sql::{DatabaseCatalog, UnreadableRecord, read_data
 use elzevir_app::import::{ImportOptions, ImportReport, Parallelism, import_koha_database};
 use elzevir_app::koha_left_behind::LeftBehind;
 use elzevir_app::koha_migration::{
-    HolidayLeftover, HolidayTable, KohaCalendarMigrated, KohaPlan, KohaRulesMigrated, RuleLeftover,
-    TransferLimitsLeft, plan_with,
+    HolidayLeftover, HolidayTable, HoursLeftover, KohaCalendarMigrated, KohaPlan,
+    KohaRulesMigrated, RuleLeftover, TransferLimitsLeft, plan_with,
 };
+use elzevir_app::koha_opac_rules::KohaHiding;
 use elzevir_app::koha_prefs::{PrefsConfig, prefs_config, read_preferences};
 use elzevir_app::koha_switch_report::SwitchReport;
 use elzevir_app::koha_switch_report::preview::SwitchStart;
@@ -66,6 +67,11 @@ pub(crate) struct SwitchFromKohaArgs {
     /// `REAL=BRL`; repeat it for each (docs/specs/acquisitions/budgets.md, item 7).
     #[arg(long = "currency", value_name = "NAME=CODE")]
     currencies: Vec<String>,
+    /// The code of the Koha patron attribute type whose values are the patrons' external
+    /// identifiers, such as a school's enrolment number
+    /// (docs/specs/circulation/patron-attributes.md, item 17a).
+    #[arg(long, value_name = "CODE")]
+    external_id_attribute: Option<String>,
     /// Switches without the acceptance of the report before the switch, for a directory
     /// that is thrown away afterward (docs/specs/migration/before-the-switch.md, item 17).
     #[arg(long)]
@@ -182,11 +188,7 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(crate::koha_statuses_cli::report(&read.plan, &statuses));
 
     migrate_files(store, (args, lock), &read.plan, &mut report)?;
-    // After the Items and the subscriptions, which create the places they name (item 8a).
-    report.push(
-        crate::koha_places_cli::run(store, &read.plan)
-            .map_err(|e| format!("locations and collections: {e}"))?,
-    );
+    name_and_hide(store, &read.plan, &read.config.report.hiding, &mut report)?;
 
     let started = Instant::now();
     let indexed = build_index(store, &args.data_dir).map_err(|e| format!("index: {e}"))?;
@@ -198,6 +200,26 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
         &read.left_behind,
     ));
     print!("{}", report.concat());
+    Ok(())
+}
+
+/// The names of the places, after the Items and the subscriptions, which create them
+/// (item 8a); then what the public does not see, before the index, which has a document
+/// for what it sees (item 9e).
+fn name_and_hide(
+    store: &ElzevirStore,
+    plan: &KohaPlan,
+    hiding: &KohaHiding,
+    report: &mut Vec<String>,
+) -> Result<(), String> {
+    report.push(
+        crate::koha_places_cli::run(store, plan)
+            .map_err(|e| format!("locations and collections: {e}"))?,
+    );
+    report.push(
+        crate::koha_opac_rules_cli::run(store, hiding)
+            .map_err(|e| format!("what the public does not see: {e}"))?,
+    );
     Ok(())
 }
 
@@ -341,7 +363,7 @@ fn write_preferences(read: &Read, report: &mut Vec<String>) -> Result<SwitchRepo
         preferences: read.config.report.lines.clone(),
         ..SwitchReport::default()
     };
-    lists.read_by_the_switch();
+    lists.read_by_the_switch(&read.config.report.hiding);
     report.push(crate::koha_prefs_cli::report(
         &read.config.report,
         &lists.preferences,
@@ -424,7 +446,11 @@ fn read_all(args: &SwitchFromKohaArgs, start: &SwitchStart) -> Result<Read, Stri
     let settings = read_settings(&args.data_dir, &args.dump)?;
     let catalog = read_database_catalog(open(&args.dump)?)
         .map_err(|e| format!("{}: {e}", args.dump.display()))?;
-    let plan = settings.plan(&args.dump)?;
+    let mut plan = settings.plan(&args.dump)?;
+    crate::koha_attributes_cli::choose_external_id(
+        &mut plan,
+        args.external_id_attribute.as_deref(),
+    )?;
     Ok(Read {
         today: settings.today(),
         config: settings.config,
@@ -577,6 +603,8 @@ fn migrate_calendar(store: &ElzevirStore, plan: &KohaPlan) -> Result<KohaCalenda
         };
         all.holidays += done.holidays;
         all.left.extend(done.left);
+        all.hours += done.hours;
+        all.hours_left.extend(done.hours_left);
     }
     Ok(all)
 }
@@ -596,6 +624,31 @@ pub(crate) const fn holiday_leftover(why: HolidayLeftover) -> &'static str {
         HolidayLeftover::SameDay => "an earlier row of the branch names the same day",
         HolidayLeftover::UnknownBranch => "branchcode not in the Elzevir",
     }
+}
+
+pub(crate) const fn hours_leftover(why: HoursLeftover) -> &'static str {
+    match why {
+        HoursLeftover::Incomplete => "no library_id or weekday",
+        HoursLeftover::BadTime => "a time that does not exist",
+        HoursLeftover::ClosesFirst => "it does not close after it opens",
+        HoursLeftover::UnknownBranch => "library_id not in the Elzevir",
+    }
+}
+
+/// The weekdays whose opening hours were set and the ones left out (item 7b.1).
+fn hours_lines(plan: &KohaPlan, done: &KohaCalendarMigrated) -> Vec<String> {
+    let mut left: Vec<_> = plan.hours_left.iter().chain(&done.hours_left).collect();
+    left.sort();
+    let mut lines = vec![format!(
+        "opening hours: {} set, {} left out",
+        done.hours,
+        left.len()
+    )];
+    lines.extend(
+        left.iter()
+            .map(|(name, why)| format!("  library_hours {name}: {}", hours_leftover(*why))),
+    );
+    lines
 }
 
 /// The entries set and the rows left out, by Koha's table and `id` (item 11).
@@ -622,6 +675,7 @@ fn calendar_report(plan: &KohaPlan, done: &KohaCalendarMigrated) -> String {
             holiday_leftover(why)
         ));
     }
+    lines.extend(hours_lines(plan, done));
     let mut text = lines.join("\n");
     text.push('\n');
     text

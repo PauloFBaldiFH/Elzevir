@@ -254,6 +254,10 @@ const PAST: &[(&str, E, Found)] = &[
     ("patrons.write_message", E::Patron, Id("$.patron")),
     ("patrons.close_message", E::Patron, Id("$.patron")),
     ("patrons.read_message", E::Patron, Id("$.patron")),
+    ("patrons.ask_erasure", E::Patron, Id("$.patron")),
+    ("patrons.withdraw_erasure", E::Patron, Id("$.patron")),
+    ("patrons.approve_erasure", E::Patron, Id("$.patron")),
+    ("patrons.decline_erasure", E::Patron, Id("$.patron")),
     (
         "patrons.renew_enrolment",
         E::Patron,
@@ -325,6 +329,11 @@ const PAST: &[(&str, E, Found)] = &[
         "staff.active_branch",
         E::Branch,
         Id("$.Staff.ActiveBranch.to"),
+    ),
+    (
+        "staff.navigation",
+        E::StaffAccount,
+        Id("$.Staff.Navigation.staff"),
     ),
     ("appearance.save", E::Settings, Fixed(APPEARANCE)),
     ("appearance.logo", E::Settings, Fixed(APPEARANCE)),

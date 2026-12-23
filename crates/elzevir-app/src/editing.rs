@@ -8,9 +8,9 @@ use elzevir_domain::statement::{Description, EntityKind, check_description};
 
 use crate::batch::ItemsChange;
 use crate::catalog::{
-    AgentUpdate, AuthorityLink, CatalogOutput, CatalogRefusal, ClassChoice, InstanceChange,
-    InstanceUpdate, NewIdentifier, NewInstanceOfWork, NewRecord, NewSubject, PropertyEdit,
-    SubjectUpdate, WorkAuthority, WorkChange, WorkUpdate,
+    AgentUpdate, AuthorityLink, CatalogCommand, CatalogOutput, CatalogRefusal, ClassChoice,
+    InstanceChange, InstanceUpdate, NewIdentifier, NewInstanceOfWork, NewRecord, NewSubject,
+    PropertyEdit, SubjectUpdate, WorkAuthority, WorkChange, WorkUpdate,
 };
 use crate::items::ItemsUpdate;
 use crate::registries::RegistryChange;
@@ -63,6 +63,8 @@ pub enum Edit {
     /// Deletes for good what a deletion has in the bin (docs/specs/catalog/record-bin.md,
     /// item 42).
     PurgeDeletion(crate::record_bin::PurgeDeletion),
+    /// Writes back what a save changed (docs/specs/catalog/undo.md, item 7).
+    UndoSave(crate::undo::UndoSave),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).
@@ -79,6 +81,9 @@ pub enum Edit {
     /// An authority unlinked from Works (docs/specs/catalog/authorities.md, items 17 to
     /// 27).
     Unlink(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// A name corrected in one Work only (docs/specs/catalog/authorities.md, items 49 to
+    /// 54).
+    NameInWork(Box<crate::authority_in_work::NameInWork>),
     /// Two authorities merged into one (docs/specs/catalog/authority-merge.md, items 1
     /// to 16).
     Merge(Box<crate::authority_merge::AuthorityMerge>),
@@ -96,6 +101,49 @@ pub enum Edit {
     Subject(Box<SubjectUpdate>),
     /// A reading of the shelf (docs/specs/catalog/inventory.md).
     Inventory(Box<crate::inventory::InventoryScan>),
+}
+
+impl From<Edit> for CatalogCommand {
+    /// The command an edit is.
+    fn from(edit: Edit) -> Self {
+        match edit {
+            Edit::Work(update) => Self::UpdateWork(Box::new(update)),
+            Edit::ConfirmIdentifiers(changes) => Self::ConfirmIdentifiers(changes),
+            Edit::ConfirmIdentifier(change) => Self::ConfirmIdentifier(change),
+            Edit::Instance(update) => Self::UpdateInstance(Box::new(update)),
+            Edit::NewRecord(record) => Self::AddRecord(record),
+            Edit::NewPart(part) => Self::AddPart(part),
+            Edit::NewInstance(new) => Self::AddInstance(new),
+            Edit::NewExpression(new) => Self::AddExpression(new),
+            Edit::NewRelatedWork(new) => Self::AddRelatedWork(new),
+            Edit::Items(update) => Self::SaveItems(update),
+            Edit::MoveItem(movement) => Self::MoveItem(movement),
+            Edit::MoveInstance(movement) => Self::MoveInstance(movement),
+            Edit::BatchItems(change) => Self::ChangeItems(change),
+            Edit::ItemList(change) => Self::ChangeItemList(change),
+            Edit::DeleteItems(deletion) => Self::DeleteItems(deletion),
+            Edit::DeleteBlock(deletion) => Self::DeleteBlock(deletion),
+            Edit::Restore(restore) => Self::Restore(restore),
+            Edit::RestoreDeletion(restore) => Self::RestoreDeletion(restore),
+            Edit::PurgeDeletion(purge) => Self::PurgeDeletion(purge),
+            Edit::UndoSave(undo) => Self::UndoSave(undo),
+            Edit::SavedList(change) => Self::ChangeSavedList(change),
+            Edit::SavedSearch(change) => Self::ChangeSavedSearch(change),
+            Edit::Registry(change) => Self::ChangeRegistry(change),
+            Edit::Statements(edit) => Self::EditStatements(edit),
+            Edit::Agent(update) => Self::UpdateAgent(update),
+            Edit::Link(link) => Self::LinkAuthority(link),
+            Edit::Unlink(unlink) => Self::UnlinkAuthority(unlink),
+            Edit::NameInWork(change) => Self::NameInWork(change),
+            Edit::Merge(merge) => Self::MergeAuthorities(merge),
+            Edit::Distinct(marked) => Self::MarkDistinct(marked),
+            Edit::DeleteUnused(deletion) => Self::DeleteAuthorities(deletion),
+            Edit::LinkToRecords(linking) => Self::LinkToRecords(linking),
+            Edit::HubToSeries(change) => Self::HubToSeries(change),
+            Edit::Subject(update) => Self::UpdateSubject(update),
+            Edit::Inventory(scan) => Self::Inventory(scan),
+        }
+    }
 }
 
 /// Why an edit was not stored.

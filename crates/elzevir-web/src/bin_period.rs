@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! How long the bin keeps what was deleted: the library's choice under Administration, and
-//! what is past it (docs/specs/catalog/record-bin.md, items 47 to 51).
+//! what is past it (docs/specs/catalog/record-bin.md, items 47 to 51), and whether it goes for good by
+//! itself (item 55).
 
 use std::sync::Arc;
 
@@ -14,7 +15,7 @@ use elzevir_app::catalog_settings::{
     CatalogSettingsRefusal, LastCatalogChoice, last_choice,
 };
 use elzevir_domain::bin_period::{BinDays, BinPeriod};
-use elzevir_web_templates::{BinPeriodPage, I18n};
+use elzevir_web_templates::{AutoPurgeView, BinPeriodPage, I18n};
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
@@ -30,7 +31,7 @@ pub(crate) const PAGE: &str = "/equipe/admin/lixeira";
 /// What is past the period: the last day of it, and how many lines the bin has up to then.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Past {
-    until: Date,
+    pub(crate) until: Date,
     pub(crate) count: usize,
 }
 
@@ -41,14 +42,13 @@ impl Past {
     }
 }
 
-/// The period in force; `None` when it cannot be read.
-pub(crate) async fn in_force(state: &AppState) -> Option<BinPeriod> {
+/// The choices in force; `None` when they cannot be read.
+pub(crate) async fn in_force(state: &AppState) -> Option<CatalogSettings> {
     let store = state.catalog_settings.clone()?;
     tokio::task::spawn_blocking(move || store.catalog_settings())
         .await
         .ok()?
         .ok()
-        .map(|settings| settings.bin_period_in_force())
 }
 
 /// What is past `period` now. The day is in UTC, as the bin shows and filters it. `None` for
@@ -74,7 +74,7 @@ pub(crate) async fn past(state: &AppState, period: BinPeriod) -> Option<Past> {
 
 /// The line of the Catalog hub's "Pending" section (item 50).
 pub(crate) async fn pending(state: &AppState) -> Option<(u64, Option<String>)> {
-    let past = past(state, in_force(state).await?).await?;
+    let past = past(state, in_force(state).await?.bin_period_in_force()).await?;
     Some((u64::try_from(past.count).ok()?, Some(past.href())))
 }
 
@@ -99,17 +99,21 @@ pub(crate) fn said(t: &I18n, choice: CatalogChoice) -> String {
     )
 }
 
-fn value_text(t: &I18n, choice: CatalogChoice) -> String {
+/// The value of a choice of the catalog, in words.
+pub(crate) fn value_text(t: &I18n, choice: CatalogChoice) -> String {
     match choice {
         CatalogChoice::BinDays(Some(period)) => period_text(t, period),
         CatalogChoice::BinDays(None) => t.get("bin-period-unsaved"),
+        CatalogChoice::BinAutoPurge(true) => t.get("choice-yes"),
+        CatalogChoice::BinAutoPurge(false) => t.get("choice-no"),
     }
 }
 
 /// What the page reads, together.
 struct Read {
     settings: CatalogSettings,
-    last: Option<LastCatalogChoice>,
+    /// The last change of the period, and of what happens after it.
+    last: [Option<LastCatalogChoice>; 2],
 }
 
 /// What the form holds: the option marked and the days as typed.
@@ -151,9 +155,11 @@ async fn read(state: &AppState) -> Result<Read, Box<Response>> {
     let unavailable = || Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response());
     let store = state.catalog_settings.clone().ok_or_else(unavailable)?;
     let read = move || -> Result<Read, CatalogSettingsError> {
+        let changes = store.choice_changes()?;
         Ok(Read {
             settings: store.catalog_settings()?,
-            last: last_choice(&store.choice_changes()?, CatalogChoiceKey::BinDays),
+            last: [CatalogChoiceKey::BinDays, CatalogChoiceKey::BinAutoPurge]
+                .map(|key| last_choice(&changes, key)),
         })
     };
     match tokio::task::spawn_blocking(read).await {
@@ -193,24 +199,7 @@ async fn page(
     } else {
         "bin-period-source-default"
     };
-    let last = read.last.map(|last| {
-        t.get_texts(
-            "choice-last-change",
-            &[
-                ("when", &when(t, last.change.at.as_deref())),
-                (
-                    "who",
-                    &last
-                        .change
-                        .actor
-                        .clone()
-                        .unwrap_or_else(|| t.get("trail-no-account")),
-                ),
-                ("was", &value_text(t, last.before)),
-                ("became", &value_text(t, last.change.choice)),
-            ],
-        )
-    });
+    let [last, last_purge] = read.last.map(|last| last.map(|last| last_text(t, &last)));
     let status = said
         .refused
         .as_ref()
@@ -228,10 +217,34 @@ async fn page(
         opens_bin: crate::bin_pages::opens_bin(state, session),
         saved: read.settings.bin_period.is_some(),
         last,
+        purge: AutoPurgeView {
+            on: read.settings.bin_auto_purge,
+            last: last_purge,
+        },
         notice: said.notice,
         refused: said.refused.map(|(_, message)| message),
     });
     (status, body).into_response()
+}
+
+/// Who changed a choice, when, and from what to what.
+fn last_text(t: &I18n, last: &LastCatalogChoice) -> String {
+    t.get_texts(
+        "choice-last-change",
+        &[
+            ("when", &when(t, last.change.at.as_deref())),
+            (
+                "who",
+                &last
+                    .change
+                    .actor
+                    .clone()
+                    .unwrap_or_else(|| t.get("trail-no-account")),
+            ),
+            ("was", &value_text(t, last.before)),
+            ("became", &value_text(t, last.change.choice)),
+        ],
+    )
 }
 
 fn when(t: &I18n, at: Option<&str>) -> String {
@@ -260,6 +273,8 @@ pub(crate) async fn form(
         notice: match params.feito.as_deref() {
             Some("salvo") => Some(t.get("bin-period-saved")),
             Some("padrao") => Some(t.get("bin-period-reset-done")),
+            Some("sozinha") => Some(t.get("bin-auto-purge-on")),
+            Some("revisao") => Some(t.get("bin-auto-purge-off")),
             _ => None,
         },
         ..Said::default()
@@ -279,7 +294,11 @@ pub(crate) struct Fields {
     guarda: String,
     #[serde(default)]
     dias: String,
-    /// The button: `previa`, `salvar`, `padrao` or `desfazer`.
+    /// `sim` or `nao`: whether what is past goes for good by itself.
+    #[serde(default)]
+    sozinha: String,
+    /// The button: `previa`, `salvar`, `padrao` or `desfazer`, and `salvar-sozinha` or
+    /// `desfazer-sozinha` in the second form.
     #[serde(default)]
     acao: String,
 }
@@ -323,12 +342,18 @@ pub(crate) async fn change(
         }
         ("salvar", Some(period)) => CatalogChoice::BinDays(Some(period)),
         ("padrao", _) => CatalogChoice::BinDays(None),
+        ("salvar-sozinha", _) if matches!(fields.sozinha.as_str(), "sim" | "nao") => {
+            CatalogChoice::BinAutoPurge(fields.sozinha == "sim")
+        }
         // What the last change replaced, read again: another change since raised the version.
-        ("desfazer", _) => match read(&state).await {
-            Ok(Read {
-                last: Some(last), ..
-            }) => last.before,
-            Ok(_) => return StatusCode::BAD_REQUEST.into_response(),
+        (undo @ ("desfazer" | "desfazer-sozinha"), _) => match read(&state).await {
+            Ok(Read { last, .. }) => {
+                let [period, purge] = last;
+                match if undo == "desfazer" { period } else { purge } {
+                    Some(last) => last.before,
+                    None => return StatusCode::BAD_REQUEST.into_response(),
+                }
+            }
             Err(response) => return *response,
         },
         _ => return StatusCode::BAD_REQUEST.into_response(),
@@ -343,6 +368,8 @@ pub(crate) async fn change(
             let done = match choice {
                 CatalogChoice::BinDays(Some(_)) => "salvo",
                 CatalogChoice::BinDays(None) => "padrao",
+                CatalogChoice::BinAutoPurge(true) => "sozinha",
+                CatalogChoice::BinAutoPurge(false) => "revisao",
             };
             Redirect::to(&format!("{PAGE}?feito={done}")).into_response()
         }

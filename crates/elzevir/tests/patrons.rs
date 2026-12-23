@@ -7,6 +7,8 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod after_post;
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
@@ -21,7 +23,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+    CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::catalog::BranchId;
@@ -45,6 +47,7 @@ mod overdue_list;
 mod part_history;
 mod patron_deletion;
 mod patron_history;
+mod payment_sent_again;
 mod refusal_pages;
 mod report_favorites;
 mod report_questions;
@@ -88,7 +91,19 @@ fn start(data: &Path) -> (Server, SocketAddr) {
     }
 }
 
+/// Sends the request and reads the answer, going on to the page of an operation done.
 fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let response = send(address, method, path, headers, body);
+    if method != "POST" {
+        return response;
+    }
+    after_post::shown(path, response, |page| {
+        send(address, "GET", page, headers, "")
+    })
+}
+
+/// Sends one request and reads its answer.
+fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
@@ -145,6 +160,7 @@ fn library(data: &Path) -> i64 {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
             date_of_birth: None,
             email: Some("ana@example.org".to_owned()),
@@ -154,7 +170,8 @@ fn library(data: &Path) -> i64 {
             branch,
             category,
             enrolled: date(2026, 1, 31),
-            expires: None,
+            // Never past, whatever the day the test runs on.
+            expires: Some(date(2099, 12, 31)),
             staff_note: None,
             reading_history: ReadingHistory::NotKept,
             extra: Vec::new(),
@@ -745,7 +762,8 @@ fn an_item_is_lent_renewed_and_returned_from_the_patrons_side_of_the_wall() {
     assert_status(&renewed, 422);
     assert!(renewed.contains("renewed 0 times; the rule allows 0. Source: no circulation rule"));
     let again = post("lend", "0001");
-    assert_status(&again, 422);
+    assert_status(&again, 200);
+    assert!(again.contains("had already been lent to this patron at "));
     // The Item belongs at the annex, so the desk sends it there.
     let back = post("return%3A0001", "");
     assert_status(&back, 200);
@@ -897,6 +915,7 @@ fn late_return(data: &Path, ana: i64) {
             desk: BranchId(1),
             at: at("2026-11-19T10:00:00-03:00"),
             returned: None,
+            at_desk: false,
         })),
     );
     store.shutdown().unwrap();
@@ -922,13 +941,9 @@ fn the_account_shows_the_fine_and_takes_payments_write_offs_and_settlements() {
     let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
     let action = format!("{record}/conta");
     let post = |body: &str| {
-        request(
-            address,
-            "POST",
-            &action,
-            &form,
-            &format!("csrf={token}&desk={desk}&{body}"),
-        )
+        let send = value_of(&request(address, "GET", &record, &cir, ""), "send");
+        let body = format!("csrf={token}&desk={desk}&send={send}&{body}");
+        request(address, "POST", &action, &form, &body)
     };
     assert_status(&post("op=pay&amount=abc"), 422);
     let over = post(&format!("op=pay&amount=6&line={line}"));
@@ -1613,6 +1628,7 @@ fn the_patron_renews_a_loan_on_the_opac_while_renewals_are_left() {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
@@ -1924,6 +1940,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: jiff::Zoned::now()
                 .with_time_zone(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap()),
         })),
@@ -1946,7 +1963,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
     assert!(head.contains("cache-control: no-store"));
     assert_eq!(
         (&body["name"], &body["card"], &body["expires"]),
-        (&"Ana Silva".into(), &"000123".into(), &"2027-01-31".into())
+        (&"Ana Silva".into(), &"000123".into(), &"2099-12-31".into())
     );
     assert!(!body.to_string().contains("529"), "no CPF: {body}");
     let debts = "/api/v1/patron/debts";

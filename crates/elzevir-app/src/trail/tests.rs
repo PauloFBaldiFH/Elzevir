@@ -13,6 +13,7 @@ fn fields() -> PatronFields {
         cardnumber: "000123".to_owned(),
         surname: "Silva".to_owned(),
         first_name: Some("Ana".to_owned()),
+        external_id: None,
         cpf: None,
         date_of_birth: None,
         email: None,
@@ -57,6 +58,7 @@ fn a_change_of_the_record_says_each_part_from_what_to_what() {
     changed.email = Some("ana@example.org".to_owned());
     changed.branch = BranchId(2);
     changed.cpf = Some(elzevir_domain::patron::Cpf::parse("52998224725").unwrap());
+    changed.external_id = Some("MAT-7".to_owned());
     let what = describe(&entry(2, &update(changed)), Some(&added));
     assert_eq!(
         what,
@@ -64,6 +66,10 @@ fn a_change_of_the_record_says_each_part_from_what_to_what() {
             PartChange {
                 part: Part::Patron(PatronPart::IdNumber),
                 values: None
+            },
+            PartChange {
+                part: Part::Patron(PatronPart::ExternalId),
+                values: Some((String::new(), "MAT-7".to_owned()))
             },
             PartChange {
                 part: Part::Patron(PatronPart::Email),
@@ -102,7 +108,8 @@ fn circulation_names_the_item_and_choices_say_on_or_off() {
             kind: "circ.renew".to_owned(),
             barcode: Some("0042".to_owned()),
             patron: None,
-            exception: None
+            exception: None,
+            chosen_due: None
         }
     );
     let kept = WriteCommand::Patrons(PatronCommand::SetAutoRenew {
@@ -128,6 +135,7 @@ fn a_check_in_says_the_return_date_and_who_gave_it_when_it_is_another() {
                 desk: BranchId(1),
                 at: at.clone(),
                 returned,
+                at_desk: false,
             }));
         describe(&entry(3, &command), None)
     };
@@ -136,6 +144,7 @@ fn a_check_in_says_the_return_date_and_who_gave_it_when_it_is_another() {
         barcode: Some("0042".to_owned()),
         patron: None,
         exception: None,
+        chosen_due: None,
     };
     let on: jiff::Zoned = "2026-12-18T23:59:00[America/Sao_Paulo]".parse().unwrap();
     for date in [
@@ -167,18 +176,21 @@ fn a_loan_whose_patron_left_the_log_still_names_the_item_and_the_exception() {
         at: None,
         actor: None,
         command: r#"{"Circulation":{"Checkout":{"patron":null,"barcode":"0042","desk":1,
-            "exception":{"reason":null,"note":"Leitor autorizado"}}}}"#
+            "exception":{"reason":null,"note":"Leitor autorizado"},
+            "chosen_due":"2026-12-24","on_site":false}}}"#
             .to_owned(),
     };
     let What::Done {
         barcode,
         patron,
         exception,
+        chosen_due,
         ..
     } = describe(&logged, None)
     else {
         panic!("not a line of a loan");
     };
+    assert_eq!(chosen_due, Some(date(2026, 12, 24)));
     assert_eq!((barcode.as_deref(), patron), (Some("0042"), None));
     assert_eq!(exception.unwrap().note, "Leitor autorizado");
 }
@@ -213,6 +225,7 @@ fn the_desk_is_the_one_the_command_holds() {
         desk: BranchId(5),
         at: at.clone(),
         returned: None,
+        at_desk: false,
     });
     assert_eq!(desk(back), Some(BranchId(5)));
     let paid = CirculationCommand::Pay(crate::accounts::PaymentRequest {
@@ -222,6 +235,7 @@ fn the_desk_is_the_one_the_command_holds() {
         lines: Vec::new(),
         desk: BranchId(6),
         at: at.clone(),
+        send: None,
     });
     assert_eq!(desk(paid), Some(BranchId(6)));
     let voided = CirculationCommand::VoidCredit(crate::accounts::VoidRequest {
@@ -281,7 +295,8 @@ fn an_unreadable_command_is_described_by_its_kind_alone() {
                 kind: kind.to_owned(),
                 barcode: None,
                 patron: None,
-                exception: None
+                exception: None,
+                chosen_due: None
             }
         );
     }
@@ -354,16 +369,47 @@ fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left()
     let second = entry(2, &rename("Assis, Machado de, 1839-1908"));
     assert_eq!(
         describe(&second, Some(&first)),
-        What::Renamed {
+        What::Authority(AuthorityEdited {
             was: Some("Assis, Machado".to_owned()),
-            became: "Assis, Machado de, 1839-1908".to_owned(),
-        }
+            became: Some("Assis, Machado de, 1839-1908".to_owned()),
+            ..AuthorityEdited::default()
+        })
     );
     assert_eq!(
         describe(&first, None),
-        What::Renamed {
+        What::Authority(AuthorityEdited {
             was: None,
-            became: "Assis, Machado".to_owned(),
-        }
+            became: Some("Assis, Machado".to_owned()),
+            ..AuthorityEdited::default()
+        })
+    );
+    // Search-only terms alone are not a rename, and the next edit still finds no heading.
+    let terms = entry(
+        3,
+        &WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateAgent(Box::new(
+            crate::catalog::AgentUpdate {
+                agent: elzevir_domain::catalog::AgentId(8),
+                row_version: 2,
+                changes: vec![crate::catalog::AgentChange::SearchTerms(vec![
+                    "Machadinho".to_owned(),
+                ])],
+                works: None,
+            },
+        ))),
+    );
+    assert_eq!(
+        describe(&terms, Some(&second)),
+        What::Authority(AuthorityEdited {
+            terms: Some(vec!["Machadinho".to_owned()]),
+            ..AuthorityEdited::default()
+        })
+    );
+    assert_eq!(
+        describe(&second, Some(&terms)),
+        What::Authority(AuthorityEdited {
+            was: None,
+            became: Some("Assis, Machado de, 1839-1908".to_owned()),
+            ..AuthorityEdited::default()
+        })
     );
 }

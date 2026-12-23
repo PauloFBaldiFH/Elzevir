@@ -15,7 +15,9 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::RowField;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{BarKey, BarLink, BarScope, BarSearch, I18n, ScopeKind, StaffBar};
+use elzevir_web_templates::{
+    AiButton, BarKey, BarLink, BarPin, BarScope, BarSearch, I18n, ScopeKind, StaffBar,
+};
 use jiff::Zoned;
 
 use crate::catalog::CatalogParams;
@@ -23,6 +25,7 @@ use crate::facets;
 use crate::generated::staff_screens::{
     HUBS, KEYS, MODULES, NEW_ENTRIES, SCOPES, SCREEN_KEYS, SCREENS,
 };
+use crate::personal_nav::Personal;
 use crate::return_when::ReturnChoice;
 use crate::screens::{HubEntry, LinkEntry, ScopeEntry, Screen};
 use crate::session::ActiveSession;
@@ -31,6 +34,9 @@ use crate::{AppState, render};
 
 /// The catalog's scope, whose bar carries the advanced search's other rows and filters.
 const CATALOG_SCOPE: &str = "acervo";
+
+/// The Patrons scope, whose letter goes back to a service in progress.
+const PATRONS_SCOPE: &str = "leitores";
 
 /// The repository's scope: the catalog listing kept to Instances with a deposit
 /// (docs/specs/repository/deposit.md, stage 5, item 15).
@@ -67,6 +73,12 @@ pub(crate) fn waits_holds(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some()
         && state.loans.is_some()
         && crate::waiting_holds::sees_waiting_holds(session)
+}
+
+/// Whether the operator may move a hold in the queue of its title, on a page the holds
+/// permission opens (docs/specs/circulation/holds.md, item 59).
+pub(crate) fn reorders_holds(state: &AppState, session: &ActiveSession) -> bool {
+    waits_holds(state, session) && session.identity.can(Permission::ReorderHolds)
 }
 
 pub(crate) fn catalogues(_: &AppState, session: &ActiveSession) -> bool {
@@ -115,8 +127,15 @@ pub(crate) fn sets_rules(state: &AppState, session: &ActiveSession) -> bool {
     state.rules.is_some() && sets_policy(session)
 }
 
+/// The permissions that open the page of the choices: each choice needs its own.
+pub(crate) const CHOICES: [Permission; 3] = [
+    Permission::CirculationPolicy,
+    Permission::MoneyPolicy,
+    Permission::PrivacyPolicy,
+];
+
 /// Whether the operator may change the circulation policy or the one of money and patron
-/// blocks, which share the pages of the rules and of the choices.
+/// blocks, which share the pages of the rules.
 pub(crate) fn sets_policy(session: &ActiveSession) -> bool {
     POLICIES.iter().any(|policy| session.identity.can(*policy))
 }
@@ -165,15 +184,23 @@ pub(crate) fn receives_payments(state: &AppState, session: &ActiveSession) -> bo
     circulates(state, session) && session.identity.can(Permission::ReceivePayments)
 }
 
+pub(crate) fn chooses_due_date(state: &AppState, session: &ActiveSession) -> bool {
+    circulates(state, session) && session.identity.can(Permission::ChooseDueDate)
+}
+
 pub(crate) fn manages_patrons(state: &AppState, session: &ActiveSession) -> bool {
     state.patrons.is_some() && session.identity.can(Permission::EditPatrons)
 }
 
 /// The entries this operator may use, as the templates draw them. Placeholders are open to
 /// everyone, since they lead nowhere yet.
-fn links(entries: &[LinkEntry], state: &AppState, session: &ActiveSession) -> Vec<BarLink> {
+fn links<'a>(
+    entries: impl IntoIterator<Item = &'a LinkEntry>,
+    state: &AppState,
+    session: &ActiveSession,
+) -> Vec<BarLink> {
     entries
-        .iter()
+        .into_iter()
         .filter(|entry| (entry.allowed)(state, session))
         .map(|entry| BarLink {
             label_key: entry.label_key,
@@ -191,10 +218,10 @@ fn new_entries(
     state: &AppState,
     session: &ActiveSession,
 ) -> (Vec<BarLink>, Vec<BarLink>) {
-    let (here, others): (Vec<LinkEntry>, Vec<LinkEntry>) = NEW_ENTRIES
-        .into_iter()
+    let (here, others): (Vec<&LinkEntry>, Vec<&LinkEntry>) = NEW_ENTRIES
+        .iter()
         .partition(|entry| hub.is_some_and(|hub| hub.key == entry.hub));
-    (links(&here, state, session), links(&others, state, session))
+    (links(here, state, session), links(others, state, session))
 }
 
 /// The hub whose work the screen at `path` is; `None` on the home and on an address no
@@ -204,9 +231,16 @@ fn hub_at(path: &str) -> Option<&'static HubEntry> {
     HUBS.iter().find(|entry| entry.key == hub)
 }
 
-/// The hubs of the staff home for this operator (§22 items 11 and 18).
-pub(crate) fn home_modules(state: &AppState, session: &ActiveSession) -> Vec<BarLink> {
-    links(&MODULES, state, session)
+/// The hubs of the home and the menu for this operator (§22 items 11 and 18), in the order
+/// the account gave them (docs/specs/interface/personal-navigation.md, item 4).
+pub(crate) fn modules(
+    state: &AppState,
+    session: &ActiveSession,
+    personal: &Personal,
+) -> Vec<BarLink> {
+    let mut entries: Vec<_> = MODULES.iter().collect();
+    entries.sort_by_key(|entry| personal.place(entry.hub));
+    links(entries, state, session)
 }
 
 /// What the registry knows about a screen this operator may not use.
@@ -247,6 +281,14 @@ fn closest_screen(path: &str) -> Option<&'static Screen> {
         .iter()
         .filter(|screen| covers(screen.route, path))
         .max_by_key(|screen| closeness(screen.route))
+}
+
+/// The declared screen at `route`, unless it is the home, which says nothing of where the
+/// person is.
+pub(crate) fn declared(route: &str) -> Option<&'static Screen> {
+    SCREENS
+        .iter()
+        .find(|screen| screen.route == route && screen.route != "/equipe")
 }
 
 /// How closely `route` fits a path it covers: its segments, then those that are not a
@@ -305,22 +347,16 @@ pub(crate) async fn bar(
         .get("hx-current-url")
         .and_then(|value| value.to_str().ok())
         .and_then(|url| url.parse::<axum::http::Uri>().ok());
-    let branches = crate::active_branch::branches(&state, &session).await;
     let at = Page {
         path: page.as_ref().map(axum::http::Uri::path),
         back: page
             .as_ref()
             .and_then(axum::http::Uri::path_and_query)
             .map_or("/equipe", axum::http::uri::PathAndQuery::as_str),
+        posted: false,
     };
-    let returns = returns_at(&state, &session, &branches).await;
-    render(&header_of(
-        &state,
-        &session,
-        &pairs,
-        &at,
-        (branches, returns),
-    ))
+    let around = Around::read(&state, &session).await;
+    render(&header_of(&state, &session, &pairs, &at, around))
 }
 
 /// The page a header is drawn on: its path, when known, for the screen's keys, and its
@@ -328,6 +364,23 @@ pub(crate) async fn bar(
 struct Page<'a> {
     path: Option<&'a str>,
     back: &'a str,
+    /// Whether the page answers a sent form.
+    posted: bool,
+}
+
+/// Whether the header on `page` offers the way back to the patron being served (interface
+/// §24.4, item 5): to whom may open the record, and not on that record itself, which also
+/// answers the forms under its address.
+fn returns_to_service(page: &Page<'_>, state: &AppState, session: &ActiveSession) -> bool {
+    let Some(patron) = session.serving else {
+        return false;
+    };
+    let record = format!("/equipe/leitores/{}", patron.0);
+    let on_record = page
+        .path
+        .and_then(|path| path.strip_prefix(&record))
+        .is_some_and(|rest| rest.is_empty() || (page.posted && rest.starts_with('/')));
+    circulates(state, session) && !on_record
 }
 
 /// The header of this operator for the parameters of the header's address, on the page at
@@ -337,8 +390,13 @@ fn header_of<'a>(
     session: &'a ActiveSession,
     pairs: &[(String, String)],
     page: &Page<'_>,
-    (branches, returns): AtBranch,
+    around: Around,
 ) -> StaffBar<'a> {
+    let Around {
+        branches,
+        returns,
+        personal,
+    } = around;
     let hub = page.path.and_then(hub_at);
     let escopo = last(pairs, "escopo");
     let permitted: Vec<&ScopeEntry> = SCOPES
@@ -357,6 +415,7 @@ fn header_of<'a>(
         .or_else(|| hub.and_then(|hub| hub.scope).and_then(named))
         .or_else(|| permitted.first())
         .map(|entry| entry.key);
+    let serving = returns_to_service(page, state, session);
     let mut after_search = false;
     let scopes: Vec<BarScope> = permitted
         .into_iter()
@@ -373,25 +432,41 @@ fn header_of<'a>(
                 hint_key: entry.hint_key,
                 icon: entry.icon,
                 tone: entry.tone,
-                shortcut: entry.shortcut,
+                // With a service in progress its letter goes back to the patron (§24.4).
+                shortcut: entry
+                    .shortcut
+                    .filter(|_| !(serving && entry.key == PATRONS_SCOPE)),
                 selected: Some(entry.key) == chosen,
                 kind,
             }
         })
         .collect();
-    let keys = keyboard_help(&scopes, state, session);
+    let mut keys = keyboard_help(&scopes, &personal.pins, state, session);
+    if serving {
+        keys.insert(
+            0,
+            BarKey {
+                keys: "Alt+U".to_owned(),
+                label_key: "service-back",
+            },
+        );
+    }
     let screen_keys = page
         .path
         .map_or_else(Vec::new, |page| screen_help(page, state, session));
     let (new_here, new_entries) = new_entries(hub, state, session);
     StaffBar {
+        code_limit: elzevir_app::code_list::LIMIT,
         t: &state.inner.i18n,
         login: &session.identity.login,
         csrf: &session.csrf,
         scopes,
         new_here,
         new_entries,
-        modules: links(&MODULES, state, session),
+        modules: modules(state, session, &personal),
+        pins: personal.pins,
+        customize: crate::personal_nav::offered(state, session)
+            .then_some(crate::personal_nav::PATH),
         search: if chosen == Some(CATALOG_SCOPE) || chosen == Some(REPOSITORY_SCOPE) {
             catalog_search(pairs, &state.inner.i18n)
         } else {
@@ -399,6 +474,17 @@ fn header_of<'a>(
         },
         focused: last(pairs, "foco") == "1",
         lists: crate::library_lists::keeps_library_lists(state, session),
+        ai_button: if crate::assistant::offered(state, session) {
+            let screen = page.path.and_then(closest_screen);
+            AiButton::Conversation(
+                screen
+                    .and_then(|screen| declared(screen.route))
+                    .map(|screen| (screen.route, state.inner.i18n.get(screen.name_key))),
+            )
+        } else {
+            AiButton::LocalHelp
+        },
+        service: serving.then_some(crate::service::PATH),
         keys,
         screen_keys,
         branches,
@@ -409,12 +495,28 @@ fn header_of<'a>(
     }
 }
 
-/// What the header says of where the session works: the branches, and, for who checks in,
-/// the time and the return box's day at the active one.
-type AtBranch = (
-    Vec<elzevir_web_templates::BarBranch>,
-    Option<(Zoned, Option<Zoned>)>,
-);
+/// What the header reads for the session beside the registry.
+#[derive(Default)]
+struct Around {
+    /// The branches, the active one marked.
+    branches: Vec<elzevir_web_templates::BarBranch>,
+    /// For who checks in, the time and the return box's day at the active branch.
+    returns: Option<(Zoned, Option<Zoned>)>,
+    /// What the account puts first in its navigation.
+    personal: Personal,
+}
+
+impl Around {
+    async fn read(state: &AppState, session: &ActiveSession) -> Self {
+        let branches = crate::active_branch::branches(state, session).await;
+        let returns = returns_at(state, session, &branches).await;
+        Self {
+            branches,
+            returns,
+            personal: crate::personal_nav::of(state, session).await,
+        }
+    }
+}
 
 /// The time and the return box's day at the active branch, for the Check-in scope's return
 /// date; `None` for who has no such scope or when the day cannot be read, and the header
@@ -452,9 +554,15 @@ fn screen_help(page: &str, state: &AppState, session: &ActiveSession) -> Vec<Bar
         .collect()
 }
 
-/// The keyboard help of this operator: the letter of each scope that works, then the
-/// header's own keys whose access test passes, in registry order (§22 item 6).
-fn keyboard_help(scopes: &[BarScope], state: &AppState, session: &ActiveSession) -> Vec<BarKey> {
+/// The keyboard help of this operator: the letter of each scope that works, the letters the
+/// account gave its pinned screens, then the header's own keys whose access test passes, in
+/// registry order (§22 item 6).
+fn keyboard_help(
+    scopes: &[BarScope],
+    pins: &[BarPin],
+    state: &AppState,
+    session: &ActiveSession,
+) -> Vec<BarKey> {
     scopes
         .iter()
         .filter_map(|scope| {
@@ -463,6 +571,12 @@ fn keyboard_help(scopes: &[BarScope], state: &AppState, session: &ActiveSession)
                 label_key: scope.label_key,
             })
         })
+        .chain(pins.iter().filter_map(|pin| {
+            pin.keys().map(|keys| BarKey {
+                keys,
+                label_key: pin.link.label_key,
+            })
+        }))
         .chain(
             KEYS.iter()
                 .filter(|key| (key.allowed)(state, session))
@@ -498,6 +612,7 @@ pub(crate) async fn draw_header(
 ) -> Response {
     let headers = request.headers().clone();
     let path = request.uri().path().to_owned();
+    let posted = request.method() == axum::http::Method::POST;
     // A change of branch goes back to the screen; the answer to the header's own form is
     // not one, so it goes home.
     let address = if path == "/equipe/busca" {
@@ -525,22 +640,21 @@ pub(crate) async fn draw_header(
     let Ok(bytes) = axum::body::to_bytes(body, usize::MAX).await else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    // Only a page that has the short header pays for reading the branches.
+    // Only a page that has the short header pays for what the header reads.
     let short = std::str::from_utf8(&bytes)
         .ok()
         .filter(|page| page.contains(SHORT_HEADER_OPEN));
-    let at_branch = if short.is_some() {
-        let branches = crate::active_branch::branches(&state, &session).await;
-        let returns = returns_at(&state, &session, &branches).await;
-        (branches, returns)
+    let around = if short.is_some() {
+        Around::read(&state, &session).await
     } else {
-        (Vec::new(), None)
+        Around::default()
     };
     let at = Page {
         path: Some(&path),
         back: &address,
+        posted,
     };
-    let drawn = short.and_then(|page| with_header(page, &at, &state, &session, at_branch));
+    let drawn = short.and_then(|page| with_header(page, &at, &state, &session, around));
     let Some(page) = drawn else {
         return Response::from_parts(parts, Body::from(bytes));
     };
@@ -556,7 +670,7 @@ fn with_header(
     at: &Page<'_>,
     state: &AppState,
     session: &ActiveSession,
-    at_branch: AtBranch,
+    around: Around,
 ) -> Option<String> {
     let start = page.find(SHORT_HEADER_OPEN)?;
     let query_start = start + SHORT_HEADER_OPEN.len();
@@ -568,7 +682,7 @@ fn with_header(
         + after_query.find(SHORT_HEADER_CLOSE)?
         + SHORT_HEADER_CLOSE.len();
     let pairs: Vec<(String, String)> = serde_urlencoded::from_str(&unescaped(query)).ok()?;
-    let header = header_of(state, session, &pairs, at, at_branch)
+    let header = header_of(state, session, &pairs, at, around)
         .render()
         .ok()?;
     let mut drawn = String::with_capacity(page.len() + header.len());
@@ -700,8 +814,9 @@ async fn operate(
                 crate::bar_strip::checked_in(state, &session, loans, code, desk, &returns).await
             }
             Some(desk) => {
-                crate::circulation::check_in_code(state, &session, loans, code, (desk, returns))
-                    .await
+                let at = (desk, returns);
+                let who = (headers, &session);
+                crate::circulation::check_in_code(state, who, loans, code, at).await
             }
             // No branch to return it at: the desk shows the code and asks (barcode-scan.md,
             // item 15).
@@ -715,7 +830,9 @@ async fn operate(
             }
         },
         RENEWAL_SCOPE if in_place => crate::bar_strip::renewed(state, &session, loans, code).await,
-        RENEWAL_SCOPE => crate::renewal_desk::renew_code(state, &session, loans, code).await,
+        RENEWAL_SCOPE => {
+            crate::renewal_desk::renew_code(state, (headers, &session), loans, code).await
+        }
         _ => StatusCode::BAD_REQUEST.into_response(),
     }
 }
@@ -791,7 +908,7 @@ mod tests {
             .chain(
                 MODULES
                     .iter()
-                    .chain(&NEW_ENTRIES)
+                    .chain(NEW_ENTRIES)
                     .filter(|entry| entry.icon == "mod-repositories")
                     .map(|entry| entry.tone),
             )
@@ -805,7 +922,7 @@ mod tests {
     fn addresses_and_shortcuts_do_not_change() {
         use std::fmt::Write as _;
         let mut out = String::new();
-        for scope in &SCOPES {
+        for scope in SCOPES {
             let (path, name) = scope.target;
             let target = format!("{path}?{name}=");
             writeln!(
@@ -823,7 +940,7 @@ mod tests {
             )
             .unwrap();
         }
-        for (list, entries) in [("new", &NEW_ENTRIES[..]), ("module", &MODULES[..])] {
+        for (list, entries) in [("new", NEW_ENTRIES), ("module", MODULES)] {
             for entry in entries {
                 writeln!(
                     out,
@@ -833,7 +950,7 @@ mod tests {
                 .unwrap();
             }
         }
-        for key in &KEYS {
+        for key in KEYS {
             writeln!(out, "key {} {}", key.keys, key.label_key).unwrap();
         }
         insta::assert_snapshot!(out);
@@ -843,7 +960,7 @@ mod tests {
     /// other, or the help would promise one key for two things.
     #[test]
     fn header_keys_and_scope_letters_never_meet() {
-        for key in &KEYS {
+        for key in KEYS {
             for letter in SCOPES.iter().filter_map(|scope| scope.shortcut) {
                 assert_ne!(
                     key.keys,

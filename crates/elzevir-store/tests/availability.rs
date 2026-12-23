@@ -100,6 +100,7 @@ fn library(dir: &tempfile::TempDir) -> Library {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -202,6 +203,7 @@ impl Library {
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: at("2026-11-19T10:00:00-03:00"),
             })),
         )
@@ -215,6 +217,7 @@ impl Library {
                 desk: self.branch,
                 at: at("2026-11-20T10:00:00-03:00"),
                 returned: None,
+                at_desk: false,
             })),
         );
         assert!(

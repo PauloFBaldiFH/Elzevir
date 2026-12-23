@@ -161,6 +161,9 @@ pub(crate) struct Registry {
     pub(crate) hubs: Vec<Hub>,
     pub(crate) screen_keys: Vec<ScreenKey>,
     pub(crate) pending: Vec<Pending>,
+    /// The letters an account may give, with `Alt`, to a screen it pins
+    /// (docs/specs/interface/personal-navigation.md, item 3).
+    pub(crate) personal_shortcuts: Vec<char>,
 }
 
 impl Registry {
@@ -598,6 +601,32 @@ fn pending(json: &Value, screens: &[Screen]) -> Result<Vec<Pending>, String> {
     Ok(lines)
 }
 
+/// The letters left to each account: single lower-case letters, each once, none of them the
+/// interface's own, so that a personal shortcut never competes with one of its keys.
+/// A registry without the list (the unit tests' small ones) has none.
+fn personal_shortcuts(json: &Value, scopes: &[Scope]) -> Result<Vec<char>, String> {
+    let Some(list) = json.get("personal_shortcuts") else {
+        return Ok(Vec::new());
+    };
+    let text = list
+        .as_str()
+        .filter(|text| text.chars().all(|letter| letter.is_ascii_lowercase()))
+        .ok_or_else(|| {
+            format!("{JSON}: `personal_shortcuts` is the lower-case letters, together")
+        })?;
+    let mut letters = BTreeSet::new();
+    for letter in text.chars() {
+        let taken = RESERVED_SHORTCUTS.contains(&letter)
+            || scopes.iter().any(|scope| scope.shortcut == Some(letter));
+        if taken || !letters.insert(letter) {
+            return Err(format!(
+                "{JSON}: `personal_shortcuts` offers {letter:?}, which the interface takes or the list repeats"
+            ));
+        }
+    }
+    Ok(text.chars().collect())
+}
+
 /// No route declared twice, and every screen reached `from` another one reached directly.
 fn routes_once_and_reached(screens: &[Screen], support: &[Support]) -> Result<(), String> {
     for screen in screens {
@@ -715,6 +744,7 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
     let hubs = hubs(json, &screens)?;
     scopes_of_hubs(&hubs, &scopes)?;
     Ok(Registry {
+        personal_shortcuts: personal_shortcuts(json, &scopes)?,
         hubs,
         pending: pending(json, &screens)?,
         support,
@@ -726,7 +756,9 @@ pub(crate) fn read(json: &Value) -> Result<Registry, String> {
     })
 }
 
-/// The generated files: the module index and `staff_screens.rs`.
+/// The generated files: the module index and `staff_screens.rs`. The lists are slices, not
+/// arrays: a written length would be wrong whenever two branches that each add a screen
+/// merge without a conflict.
 pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String, String)>, String> {
     let error = |e: std::fmt::Error| e.to_string();
     let mut index = header.to_owned();
@@ -740,8 +772,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
         "//! The registry of staff screens (interface §22, item 5), from `{JSON}`.\n\n\
          use crate::screens::{{Count, HubEntry, KeyEntry, LinkEntry, PendingEntry, ScopeEntry, Screen, ScreenKeyEntry}};\n\n\
          /// Every declared staff screen, in registry order.\n\
-         pub(crate) static SCREENS: [Screen; {}] = [\n",
-        registry.screens.len()
+         pub(crate) static SCREENS: &[Screen] = &[\n"
     )
     .map_err(error)?;
     for screen in &registry.screens {
@@ -755,8 +786,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     write!(
         out,
         "];\n\n/// The search scopes, in the order of the home-v11 draft.\n\
-         pub(crate) const SCOPES: [ScopeEntry; {}] = [\n",
-        registry.scopes.len()
+         pub(crate) const SCOPES: &[ScopeEntry] = &[\n"
     )
     .map_err(error)?;
     for scope in &registry.scopes {
@@ -781,8 +811,7 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     write!(
         out,
         "\n/// The \"New\" menu, in the draft's order.\n\
-         pub(crate) const NEW_ENTRIES: [LinkEntry; {}] = [\n",
-        registry.new.len()
+         pub(crate) const NEW_ENTRIES: &[LinkEntry] = &[\n"
     )
     .map_err(error)?;
     for entry in &registry.new {
@@ -804,6 +833,15 @@ pub(crate) fn generate(registry: &Registry, header: &str) -> Result<Vec<(String,
     write_screen_keys(&mut out, &registry.screen_keys).map_err(error)?;
     write_pending(&mut out, registry).map_err(error)?;
     write_patron_data(&mut out, registry).map_err(error)?;
+    write!(
+        out,
+        "\n/// The letters an account may give to a screen it pins\n\
+         /// (docs/specs/interface/personal-navigation.md, item 3).\n\
+         pub(crate) const PERSONAL_SHORTCUTS: [char; {}] = {:?};\n",
+        registry.personal_shortcuts.len(),
+        registry.personal_shortcuts
+    )
+    .map_err(error)?;
     Ok(vec![
         ("mod.rs".to_owned(), index),
         ("staff_screens.rs".to_owned(), out),
@@ -830,8 +868,7 @@ fn write_patron_data(out: &mut String, registry: &Registry) -> std::fmt::Result 
         out,
         "\n/// The staff routes whose answers may show a patron's name, card number or ID\n\
          /// number (lgpd.md, item 28): screens, then support routes.\n\
-         pub(crate) const PATRON_DATA_ROUTES: [&str; {}] = {routes:?};\n",
-        routes.len()
+         pub(crate) const PATRON_DATA_ROUTES: &[&str] = &{routes:?};\n"
     )
 }
 
@@ -842,8 +879,7 @@ fn write_modules(out: &mut String, hubs: &[Hub]) -> std::fmt::Result {
     write!(
         out,
         "\n/// The ten hubs of the home and the menu, in the order of §22 item 18.\n\
-         pub(crate) const MODULES: [LinkEntry; {}] = [\n",
-        hubs.len()
+         pub(crate) const MODULES: &[LinkEntry] = &[\n"
     )?;
     for hub in hubs {
         writeln!(
@@ -861,8 +897,7 @@ fn write_hubs(out: &mut String, hubs: &[Hub]) -> std::fmt::Result {
     write!(
         out,
         "\n/// The hubs and their pages, in the order of §22 item 18.\n\
-         pub(crate) const HUBS: [HubEntry; {}] = [\n",
-        hubs.len()
+         pub(crate) const HUBS: &[HubEntry] = &[\n"
     )?;
     for hub in hubs {
         writeln!(
@@ -880,8 +915,7 @@ fn write_pending(out: &mut String, registry: &Registry) -> std::fmt::Result {
     write!(
         out,
         "\n/// The lines of the hub pages' \"Pending\" sections (§22 item 19).\n\
-         pub(crate) const PENDING: [PendingEntry; {}] = [\n",
-        registry.pending.len()
+         pub(crate) const PENDING: &[PendingEntry] = &[\n"
     )?;
     for line in &registry.pending {
         let Some(screen) = registry.screens.get(line.screen) else {
@@ -902,8 +936,7 @@ fn write_keys(out: &mut String, keys: &[Key]) -> std::fmt::Result {
     write!(
         out,
         "\n/// The header's own keys, for the keyboard help (§22 item 6).\n\
-         pub(crate) const KEYS: [KeyEntry; {}] = [\n",
-        keys.len()
+         pub(crate) const KEYS: &[KeyEntry] = &[\n"
     )?;
     for key in keys {
         writeln!(
@@ -921,8 +954,7 @@ fn write_screen_keys(out: &mut String, keys: &[ScreenKey]) -> std::fmt::Result {
     write!(
         out,
         "\n/// The keys of single screens, for the keyboard help of each (§13, §22 item 6).\n\
-         pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; {}] = [\n",
-        keys.len()
+         pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[\n"
     )?;
     for key in keys {
         writeln!(
@@ -959,6 +991,22 @@ mod tests {
         let read = registry(SCOPE, "").unwrap();
         assert_eq!(read.scopes.len(), 1);
         assert_eq!(read.scopes[0].entry.access, "staff_bar::any_staff");
+    }
+
+    #[test]
+    fn a_personal_shortcut_is_a_letter_the_interface_leaves_free() {
+        let with = |letters: &str| {
+            let json = format!(
+                r#"{{ "screens": [{{ "route": "/equipe/a", "hub": "catalog", "kind": "worklist", "access": "staff_bar::any_staff", "name": "a" }}],
+                     "scopes": [{SCOPE}], "new": [], "personal_shortcuts": "{letters}" }}"#
+            );
+            read(&serde_json::from_str(&json).unwrap()).map(|read| read.personal_shortcuts)
+        };
+        assert_eq!(with("gj"), Ok(vec!['g', 'j']));
+        // `u` is the scope's, `n` a key of the header, `gg` a letter twice, `G` no letter.
+        for refused in ["gu", "gn", "gg", "G"] {
+            assert!(with(refused).is_err(), "{refused}");
+        }
     }
 
     #[test]

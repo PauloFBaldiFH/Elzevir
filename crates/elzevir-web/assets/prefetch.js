@@ -35,7 +35,11 @@
         link.closest("[data-no-prefetch], [hx-get], [hx-post], [hx-boost=true]") ||
         link.hasAttribute("download") || (link.target && link.target !== "_self") ||
         link.origin !== location.origin || !/^https?:$/.test(link.protocol) ||
-        link.href.includes("#") || /\/(logout|sair)(\/|$)/i.test(link.pathname)) return false;
+        link.href.includes("#") ||
+        // Opening a patron is recorded and makes them the one being served: a pointer that
+        // only passes over the link must not do it.
+        /^\/equipe\/(leitores\/\d+|atendimento)(\/|$)/.test(link.pathname) ||
+        /\/(logout|sair)(\/|$)/i.test(link.pathname)) return false;
     return true;
   }
   function cached(url) {
@@ -75,8 +79,9 @@
     if (target === hovered) cancelHover();
   }, true);
 
-  // Pages with document-lifetime editors or embedded scripts need a fresh script context.
-  const fullPage = 'main script, .wall, script[src*="elzevir-catalog.js"], script[src*="elzevir-import.js"], script[src*="elzevir-reports.js"], script[src*="elzevir-report-page.js"], script[src*="elzevir-pages.js"], script[src*="elzevir-markdown.js"]';
+  // Pages with document-lifetime editors or embedded scripts need a fresh script context, and
+  // a form that warns before losing what was typed needs a real navigation to be asked.
+  const fullPage = 'main script, .wall, form[data-unsaved], script[src*="elzevir-catalog.js"], script[src*="elzevir-import.js"], script[src*="elzevir-reports.js"], script[src*="elzevir-report-page.js"], script[src*="elzevir-pages.js"], script[src*="elzevir-markdown.js"]';
   async function navigate(url, push) {
     navigation?.abort();
     const reuse = pending?.url === url ? pending : null;

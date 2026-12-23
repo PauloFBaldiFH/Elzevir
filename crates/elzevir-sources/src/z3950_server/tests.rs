@@ -18,7 +18,9 @@ use elzevir_domain::catalog::WorkId;
 
 use super::*;
 use crate::ber::{context, context_integer, context_of};
-use crate::z3950::{self, Pdu, PresentRecord, close_request, init_request, present_request};
+use crate::z3950::{
+    self, Pdu, PresentRecord, RecordSyntax, close_request, init_request, present_request,
+};
 
 struct Found(usize);
 
@@ -207,7 +209,7 @@ fn a_session_searches_presents_and_closes() {
         vec![
             init_request("1.0"),
             search("Biblios"),
-            present_request(1, 12).unwrap(),
+            present_request(1, 12, RecordSyntax::Usmarc),
             close_request(),
         ],
         None,

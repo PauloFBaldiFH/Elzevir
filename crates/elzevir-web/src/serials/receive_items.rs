@@ -56,7 +56,7 @@ impl ItemsTyped {
     /// The block as the form first shows it: the subscription's values and the issue's
     /// number as the enumeration (Koha: `PrepareItemrecordDisplay` and the form's
     /// script, which copies the number into `enumchron`).
-    fn of_subscription(draft: &SubscriptionDraft, enumeration: &str) -> Self {
+    pub(super) fn of_subscription(draft: &SubscriptionDraft, enumeration: &str) -> Self {
         let id = |id: Option<i64>| id.map(|id| id.to_string()).unwrap_or_default();
         Self {
             posted: false,

@@ -5,12 +5,15 @@
 //! Koha's `svc/letters/preview` fills the text with a real loan or hold. Here every value
 //! is invented, so the screen of the texts never shows a patron.
 
+use elzevir_app::account_messages::{PaymentAbout, PaymentLine};
 use elzevir_app::notices::{
     CancelledHoldAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice, PhoneChannel, PhoneReach,
-    SerialIssueAbout, SuggestionAbout,
+    PlacedHoldAbout, SerialIssueAbout, SuggestionAbout,
 };
+use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
+use elzevir_domain::catalog::Money;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill, uses};
 use elzevir_web_templates::{I18n, NoticePreview, NoticePreviewCase, NoticePreviewMessage};
 use jiff::{ToSpan, Zoned};
@@ -189,6 +192,7 @@ impl Sample<'_> {
             reply_to: None,
             about,
             items,
+            left_out: 0,
             chat: None,
             text: Some(text),
         }
@@ -208,8 +212,8 @@ impl Sample<'_> {
             NoticeAbout::Overdue(_) => two(Some(-5)),
             NoticeAbout::Advance => two(Some(2)),
             NoticeAbout::Due => two(Some(0)),
-            NoticeAbout::Checkout => two(Some(14)),
-            NoticeAbout::Checkin => two(None),
+            NoticeAbout::Checkout | NoticeAbout::Renewed => two(Some(14)),
+            NoticeAbout::Checkin | NoticeAbout::HoldReminder(_) => two(None),
             NoticeAbout::HoldWaiting(_) => vec![item(1, None, None)],
             NoticeAbout::AutoRenewal => vec![
                 item(1, Some(14), Some(AutoRenewal::Renewed { last: false })),
@@ -222,7 +226,11 @@ impl Sample<'_> {
             NoticeAbout::Suggestion(_)
             | NoticeAbout::SerialIssue(_)
             | NoticeAbout::EnrolmentEnding(_)
-            | NoticeAbout::HoldCancelled(_) => Vec::new(),
+            | NoticeAbout::HoldCancelled(_)
+            | NoticeAbout::HoldPlaced(_)
+            | NoticeAbout::Welcome(_)
+            | NoticeAbout::PasswordChange
+            | NoticeAbout::Payment(_) => Vec::new(),
         }
     }
 
@@ -235,14 +243,32 @@ impl Sample<'_> {
             NoticeTextKind::Hold => {
                 NoticeAbout::HoldWaiting(self.now.saturating_add(7.days()).date())
             }
+            NoticeTextKind::HoldReminder => {
+                NoticeAbout::HoldReminder(self.now.saturating_add(2.days()).date())
+            }
             NoticeTextKind::EnrolmentEnding => {
                 NoticeAbout::EnrolmentEnding(self.now.saturating_add(30.days()).date())
             }
+            NoticeTextKind::Welcome => {
+                NoticeAbout::Welcome(self.t.get("card-sample-1-card-number"))
+            }
+            NoticeTextKind::PasswordChange => NoticeAbout::PasswordChange,
+            NoticeTextKind::Payment => NoticeAbout::Payment(self.payment(PaymentKind::Payment)),
+            NoticeTextKind::Writeoff => NoticeAbout::Payment(self.payment(PaymentKind::Writeoff)),
             NoticeTextKind::Advance => NoticeAbout::Advance,
             NoticeTextKind::Due => NoticeAbout::Due,
             NoticeTextKind::AutoRenewal => NoticeAbout::AutoRenewal,
             NoticeTextKind::Checkout => NoticeAbout::Checkout,
             NoticeTextKind::Checkin => NoticeAbout::Checkin,
+            NoticeTextKind::Renewed => NoticeAbout::Renewed,
+            NoticeTextKind::HoldPlaced | NoticeTextKind::HoldPlacedToLibrary => {
+                NoticeAbout::HoldPlaced(PlacedHoldAbout {
+                    to_library: kind == NoticeTextKind::HoldPlacedToLibrary,
+                    title: self.t.get("notices-sample-title-1"),
+                    pickup: self.library.clone(),
+                    card: self.t.get("card-sample-1-card-number"),
+                })
+            }
             NoticeTextKind::Suggestion(decision) => NoticeAbout::Suggestion(SuggestionAbout {
                 decision,
                 title: self.t.get("notices-sample-title-1"),
@@ -263,6 +289,25 @@ impl Sample<'_> {
                 return None;
             }
         })
+    }
+
+    /// A payment of two debits, the second paid in part, so that a text shows both amounts of
+    /// a line.
+    fn payment(&self, kind: PaymentKind) -> PaymentAbout {
+        let line = |debit, number: Option<u8>, paid, remaining| PaymentLine {
+            debit,
+            title: number.map(|number| self.t.get(&format!("notices-sample-title-{number}"))),
+            paid: Money(paid),
+            remaining: Money(remaining),
+        };
+        PaymentAbout {
+            kind,
+            amount: Money(12_50),
+            lines: vec![
+                line(DebitType::Overdue, Some(1), 4_50, 0),
+                line(DebitType::NewCard, None, 8_00, 2_00),
+            ],
+        }
     }
 
     /// The values of an e-mail to a fictional vendor, its lines written with the messages
@@ -350,8 +395,10 @@ mod tests {
         for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
             for kind in NoticeTextKind::ALL {
                 let mail = Previewed::Mail(built_in_text(&t, kind));
-                let short = Previewed::Short(built_in_short_text(&t, kind));
-                for text in [mail, short] {
+                let short = built_in_short_text(&t, kind);
+                assert_eq!(kind.has_short_text(), !short.is_empty(), "{kind:?}");
+                let short = kind.has_short_text().then_some(Previewed::Short(short));
+                for text in std::iter::once(mail).chain(short) {
                     let preview = sample(&t).preview(kind, &text, &EVERY);
                     for message in preview.cases.iter().flat_map(|case| &case.messages) {
                         let all = format!("{:?} {}", message.subject, message.text);

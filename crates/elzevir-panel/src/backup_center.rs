@@ -33,7 +33,9 @@ pub enum BackupPage {
     Providers,
     /// Ready connections for creating a new plan.
     PlanConnection,
-    /// Cloud management workspace.
+    /// The copy outside this computer: the built-in folder and the way to other services.
+    Cloud,
+    /// Connections and plans of the optional rclone.
     Connections,
 }
 
@@ -48,6 +50,10 @@ pub struct BackupCenter {
     pub(crate) provider_query: String,
     pub(crate) recovery_id: Option<String>,
     pub(crate) waiting_ack: bool,
+    /// The backup last sent to be checked, with its key.
+    pub(crate) checked: Option<(String, String)>,
+    /// The server is stopping for a restore, so the check goes on by itself afterwards.
+    pub(crate) resume_check: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +65,9 @@ pub(crate) enum Command {
     ClearFilter,
     NewPlan(u128),
     DailyWebdav,
+    ReplaceFolder,
+    Connect(&'static str),
+    FirstSchedule,
     SelectSchedule(u128),
     RunSchedule(u128),
     EditSchedule(u128, bool),
@@ -68,6 +77,8 @@ pub(crate) enum Command {
     RecoverySelect(u128, bool),
     RecoveryDetails(u128),
     RecoverObject(u128),
+    FindCopies,
+    RemoveExpired,
     ReviewRestore(u128),
     RestoreDownload(u128, u128),
     Details(u128),
@@ -185,6 +196,9 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         }
         Command::NewPlan(id) => crate::cloud_view::choose_connection(panel, id),
         Command::DailyWebdav => crate::schedule_view::review_daily(panel),
+        Command::ReplaceFolder => crate::schedule_view::replace_folder(panel),
+        Command::Connect(kind) => crate::cloud_folder::connect(panel, kind),
+        Command::FirstSchedule => crate::schedule_view::first(panel),
         Command::SelectSchedule(id) => {
             panel.backups.schedule = ops.and_then(|o| schedule_target(o, id));
             panel.access_notice = None;
@@ -215,6 +229,13 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         }
         Command::RetryRecovery(id) | Command::OpenRecovered(id) | Command::RecoverObject(id) => {
             crate::restore_view::recover(panel, id, cmd);
+        }
+        Command::RemoveExpired => crate::restore_view::remove_expired(panel),
+        Command::FindCopies => {
+            // The answer appears where the copies are chosen.
+            panel.backups.page = BackupPage::Restore;
+            panel.backups.offset = 0;
+            crate::restore_view::find(panel);
         }
         Command::RecoveryDetails(job) => {
             if let Some(archive) = ops.and_then(|o| crate::webdav_view::download_receipt(o, job)) {
@@ -404,7 +425,8 @@ pub(crate) fn draw(f: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, scen
             BackupPage::Restore => "desk-restore",
             BackupPage::Result => "bc-result",
             BackupPage::Schedules => "bc-schedule",
-            BackupPage::Connections => "bc-cloud",
+            BackupPage::Cloud => "bc-cloud",
+            BackupPage::Connections => "folder-rclone-page",
             BackupPage::Overview => "bc-center",
             BackupPage::Providers => "cc-choose",
             BackupPage::PlanConnection => "cc-plan-choose",
@@ -424,6 +446,7 @@ pub(crate) fn draw(f: &mut Frame, panel: &Panel, m: &Messages, ascii: bool, scen
         BackupPage::Schedules => crate::schedule_view::draw(&mut ui, work, panel, ops),
         BackupPage::PlanConnection => crate::cloud_view::connections_for_plan(&mut ui, work, panel),
         BackupPage::Providers => crate::provider_picker::draw(&mut ui, work, panel, ops),
+        BackupPage::Cloud => crate::cloud_folder::draw(&mut ui, work, panel, ops),
         BackupPage::Connections => crate::cloud_view::draw(&mut ui, work, panel, obs),
     }
     footer(&mut ui, row(r, bottom, buttons_h), panel, ops, online);
@@ -454,6 +477,8 @@ fn footer(
             area,
             &[(label, go(BackupPage::Connections), Variant::Secondary, true)],
         );
+    } else if panel.backups.page == BackupPage::Cloud {
+        crate::cloud_folder::footer(ui, area, panel, ops);
     } else if panel.backups.page == BackupPage::Connections {
         ui.buttons(
             area,
@@ -464,34 +489,31 @@ fn footer(
                     Variant::Secondary,
                     true,
                 ),
-                back,
+                (
+                    "folder-back",
+                    go(BackupPage::Cloud),
+                    Variant::Secondary,
+                    true,
+                ),
             ],
         );
     } else if panel.backups.page == BackupPage::Schedules {
         let writable =
             online && ops.is_some_and(|o| o.keep.is_some()) && !panel.diagnostics.pending;
         let mut buttons = vec![("schedule-edit", key('s'), Variant::Primary, writable)];
-        if let Some(o) = ops.filter(|o| o.keep.is_some()) {
-            let label = if o.object_destination.is_none() {
-                "dav-setup"
-            } else if o.daily_webdav.is_some() {
-                "dav-pause"
-            } else {
-                "dav-enable"
-            };
+        if let Some(o) = ops.filter(|o| o.keep.is_some() && o.object_destination.is_some()) {
             buttons.push((
-                label,
+                if o.daily_webdav.is_some() {
+                    "dav-pause"
+                } else {
+                    "dav-enable"
+                },
                 Action::Backup(Command::DailyWebdav),
                 Variant::Secondary,
                 writable,
             ));
         }
-        buttons.push((
-            "bc-cloud",
-            go(BackupPage::Connections),
-            Variant::Secondary,
-            true,
-        ));
+        buttons.push(("bc-cloud", go(BackupPage::Cloud), Variant::Secondary, true));
         buttons.push(back);
         ui.buttons(area, &buttons);
     } else if panel.backups.page == BackupPage::Result {
@@ -504,30 +526,31 @@ fn footer(
                         && matches!(j.state, "op-queued" | "op-running")
                 })
             });
-        ui.buttons(
-            area,
-            &[
-                ("desk-create", key('n'), Variant::Primary, online && !busy),
-                (
-                    "desk-restore",
-                    go(BackupPage::Restore),
-                    Variant::Secondary,
-                    ops.is_some() && !panel.diagnostics.pending,
-                ),
-                (
-                    "bc-schedule",
-                    go(BackupPage::Schedules),
-                    Variant::Secondary,
-                    true,
-                ),
-                (
-                    "bc-key",
-                    key('k'),
-                    Variant::Secondary,
-                    ops.is_some_and(|o| o.has_legacy_key) && !panel.diagnostics.pending,
-                ),
-            ],
-        );
+        let mut buttons = vec![
+            ("desk-create", key('n'), Variant::Primary, online && !busy),
+            (
+                "desk-restore",
+                go(BackupPage::Restore),
+                Variant::Secondary,
+                ops.is_some() && !panel.diagnostics.pending,
+            ),
+            (
+                "bc-schedule",
+                go(BackupPage::Schedules),
+                Variant::Secondary,
+                true,
+            ),
+        ];
+        // Only old encrypted backups have a key.
+        if ops.is_some_and(|o| o.has_legacy_key) {
+            buttons.push((
+                "bc-key",
+                key('k'),
+                Variant::Secondary,
+                !panel.diagnostics.pending,
+            ));
+        }
+        ui.buttons(area, &buttons);
     }
 }
 fn result_footer(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, ops: Option<&Operations>) {
@@ -579,8 +602,15 @@ fn navigation(ui: &mut Controls<'_, '_>, area: Rect, page: BackupPage) {
         ),
         (
             "bc-cloud",
-            go(BackupPage::Connections),
-            active(BackupPage::Connections),
+            go(BackupPage::Cloud),
+            if matches!(
+                page,
+                BackupPage::Connections | BackupPage::PlanConnection | BackupPage::Providers
+            ) {
+                Variant::Primary
+            } else {
+                active(BackupPage::Cloud)
+            },
             true,
         ),
     ];
@@ -754,6 +784,15 @@ fn catalogue(
     }
 }
 
+/// What the details say while no copy is selected.
+fn no_copy(ops: Option<&Operations>) -> &'static str {
+    if ops.is_some_and(|o| o.local_backup == LocalBackup::Empty) {
+        "bc-first-copy"
+    } else {
+        "bc-empty-detail"
+    }
+}
+
 fn details(
     ui: &mut Controls<'_, '_>,
     detail: Rect,
@@ -798,13 +837,7 @@ fn details(
             );
         }
     } else {
-        line(
-            ui.f,
-            row(d, 1, 1),
-            m.get("bc-empty-detail"),
-            theme::MUTED,
-            false,
-        );
+        line(ui.f, row(d, 1, 1), m.get(no_copy(ops)), theme::MUTED, false);
     }
     if detail.height >= 9 {
         line(

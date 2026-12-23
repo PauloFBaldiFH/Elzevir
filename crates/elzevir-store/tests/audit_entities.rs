@@ -37,6 +37,7 @@ fn patron_fields(category: elzevir_domain::patron::PatronCategoryId) -> PatronFi
         cardnumber: "000123".to_owned(),
         surname: "Silva".to_owned(),
         first_name: Some("Ana".to_owned()),
+        external_id: None,
         cpf: None,
         date_of_birth: None,
         email: None,
@@ -182,6 +183,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
             confirmed: false,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: at("2026-03-02T10:00:00"),
         })),
         WriteCommand::Circulation(CirculationCommand::Renew(RenewRequest {
@@ -197,6 +199,7 @@ fn script(patron: PatronId) -> Vec<WriteCommand> {
             desk: elzevir_domain::catalog::BranchId(1),
             at: at("2026-03-10T10:00:00"),
             returned: None,
+            at_desk: false,
         })),
         WriteCommand::Patrons(PatronCommand::View(patron)),
     ]

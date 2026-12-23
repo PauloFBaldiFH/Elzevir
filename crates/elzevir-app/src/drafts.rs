@@ -6,8 +6,10 @@
 use elzevir_domain::catalog::IdentifierKind;
 use elzevir_marc::{Field, Record, WriteError};
 
-use crate::catalog::{NewRecord, RecordItems};
+use crate::catalog::{NewRecord, OriginalRecord, RecordItems};
 use crate::marc_mapping::{MappingError, marc_to_bibframe};
+
+pub use crate::received_record::{ReceivedRecord, is_unimarc};
 
 /// Most characters of one query value.
 pub const MAX_QUERY_VALUE_CHARS: usize = 256;
@@ -226,8 +228,10 @@ impl DraftSummary {
 pub struct Draft {
     /// `sru:<server name>`, kept as the source record's origin on approval.
     pub origin: String,
-    /// The record, in UTF-8.
+    /// The record, in MARC21 and UTF-8.
     pub record: Record,
+    /// The UNIMARC record `record` is the projection of, when the source sent one.
+    pub original: Option<OriginalRecord>,
     /// What the list shows.
     pub summary: DraftSummary,
 }
@@ -235,8 +239,7 @@ pub struct Draft {
 /// What one server answered: bibliographic [`Draft`]s, or authority drafts.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SourceOutcome<D = Draft> {
-    /// The server's total and the drafts of the page; `skipped` counts records that were
-    /// not valid MARC21.
+    /// The server's total and the drafts of the page, with what is not among them.
     Found {
         /// Records the server says it has.
         total: u64,
@@ -244,6 +247,8 @@ pub enum SourceOutcome<D = Draft> {
         drafts: Vec<D>,
         /// Records of the page left out because they could not be read.
         skipped: u32,
+        /// Records of the page the server announced and did not send.
+        missing: u32,
     },
     /// No answer within the time limit, or the connection failed.
     NoResponse,
@@ -289,7 +294,7 @@ pub enum ApprovalError {
 /// The new family an approved draft starts (estacao-de-captura.md, items 11 and 13): the
 /// record's mapping without the source library's local `9XX` fields and without Items,
 /// with the record, also without `9XX`, as its source and the draft's origin as the
-/// Instance's.
+/// Instance's. A UNIMARC record is kept beside its projection, as in the import.
 ///
 /// # Errors
 ///
@@ -301,13 +306,14 @@ pub fn approved(draft: &Draft) -> Result<NewRecord, ApprovalError> {
     let mut new = marc_to_bibframe(&record, Some(source))?;
     new.items = RecordItems::default();
     new.instance.origin = Some(draft.origin.clone());
+    new.instance.original.clone_from(&draft.original);
     Ok(new)
 }
 
 /// `record` without its `9XX` fields: the holdings, types and record number of the
 /// library the draft came from, which describe its collection rather than the book (and
 /// whose incomplete `952` would make the mapping refuse the record).
-fn without_local_fields(record: &Record) -> Record {
+pub(crate) fn without_local_fields(record: &Record) -> Record {
     let mut record = record.clone();
     record
         .fields
@@ -351,6 +357,7 @@ mod tests {
         let draft = Draft {
             origin: "sru:Exemplo".to_owned(),
             record,
+            original: None,
             summary,
         };
         let new = approved(&draft).unwrap();

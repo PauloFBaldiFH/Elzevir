@@ -62,6 +62,15 @@ fn preference_reason(fate: &PreferenceFate) -> String {
         PreferenceFate::Choice(key) => {
             return format!("policy choice {key}, saved by switch-from-koha");
         }
+        PreferenceFate::ColumnsLeft(columns) => {
+            return format!(
+                "no rule of Elzevir hides by {}; the rest came",
+                columns.join(", ")
+            );
+        }
+        PreferenceFate::Unreadable => {
+            "not columns with lists of values, which is all that Koha can use"
+        }
         PreferenceFate::NoFieldYet => "Elzevir does not have the setting for it yet",
         PreferenceFate::BecomesRule => "it becomes the default of a circulation rule",
         PreferenceFate::LaterModule => "a module this version does not have",
@@ -83,7 +92,9 @@ const fn step_name(step: SwitchStep) -> &'static str {
         SwitchStep::LabelTemplates => "label templates",
         SwitchStep::AuthorityRecords => "authority records",
         SwitchStep::Appearance => "appearance",
+        SwitchStep::NewItems => "where new items start",
         SwitchStep::FineValues => "the fine values of the circulation rules",
+        SwitchStep::PublicVisibility => "what the public does not see",
         SwitchStep::GeneralRule => "the circulation rule for any branch, category and item type",
     }
 }

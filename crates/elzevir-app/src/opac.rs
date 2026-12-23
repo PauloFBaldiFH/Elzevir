@@ -12,10 +12,11 @@ use elzevir_domain::catalog::{InstanceId, WorkId};
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView, RecentInstance};
 use crate::field_search::FieldQuery;
 use crate::listing::{self, CatalogListing, FamilyHead, FamilyRow};
+use crate::opac_rules::OpacSight;
 use crate::repository::{DigitalCollectionId, DiscoveryReader, RepositoryError};
 use crate::search::{
-    Facet, FacetCounts, Filter, SearchError, SearchHit, SearchIndex, SearchQuery, SearchScope,
-    Sort, YearRange, file_format,
+    Facet, FacetCounts, Filter, SearchError, SearchHit, SearchIndex, SearchQuery, Sort, YearRange,
+    file_format,
 };
 
 /// Results per page.
@@ -100,6 +101,8 @@ pub struct OpacSearch<'a> {
     /// advanced-search.md, item 35), in both scopes (docs/specs/repository/deposit.md,
     /// stage 5, item 22).
     pub refined: Refined<'a>,
+    /// Who searches (docs/specs/catalog/opac-visibility.md, item 26).
+    pub sight: OpacSight,
 }
 
 /// What an OPAC search asks beyond its words: the advanced search's rows joined, the
@@ -273,7 +276,7 @@ where
         acquired: None,
     };
     let offset = (page - 1).saturating_mul(PAGE_SIZE);
-    let results = index.search(&words, SearchScope::Public, offset, PAGE_SIZE)?;
+    let results = index.search(&words, asked.sight.scope(), offset, PAGE_SIZE)?;
     let mut hits = results.hits;
     // The index may lag a withdrawal or a change of membership: SQLite decides (stage
     // 4b), and also gives the badge of each result in both scopes (stage 5, item 7).
@@ -299,10 +302,10 @@ where
                         .any(|(kept, _)| chosen.contains(kept))
             })
         });
-        let counts = index.facets(&words, SearchScope::Public)?;
+        let counts = index.facets(&words, asked.sight.scope())?;
         (found.collections, found.collection) = named_collections(reader, &counts, collection)?;
     }
-    found.rows = with_availability(catalog, hits)?;
+    found.rows = with_availability(catalog, hits, asked.sight)?;
     for row in &mut found.rows {
         row.digital = live.get(&row.hit.instance).map(|deposit| {
             deposit
@@ -389,11 +392,12 @@ fn named_collections(
 pub(crate) fn with_availability<C: CatalogReader + ?Sized>(
     catalog: &C,
     hits: Vec<SearchHit>,
+    sight: OpacSight,
 ) -> Result<Vec<ResultRow>, OpacError> {
     let instances: Vec<InstanceId> = hits.iter().map(|hit| hit.instance).collect();
     let mut online = catalog.online_access(&instances)?;
     let mut counts: BTreeMap<InstanceId, (u32, u32)> = BTreeMap::new();
-    for (instance, state) in catalog.item_statuses(&instances)? {
+    for (instance, state) in catalog.item_statuses(&instances, sight)? {
         let (items, available) = counts.entry(instance).or_default();
         *items = items.saturating_add(1);
         if state.is_available() {
@@ -439,8 +443,8 @@ pub struct CanvasFamily {
 
 /// The family of Instance `id` as the OPAC canvas draws it
 /// (docs/specs/opac/search-and-record.md, item 21): Instances hidden from the OPAC are
-/// left out, and so is a Work left with none, since a reader reaches a Work only through
-/// its Instances. At most [`CANVAS_WORKS`] Works are kept, in listing order around the
+/// left out, with the Items a rule hides, and so is a Work left with none, since a reader
+/// reaches a Work only through its Instances. At most [`CANVAS_WORKS`] Works are kept, in listing order around the
 /// record's own. `id` comes first in its Work, marked as found. Item pills carry no
 /// barcode or inventory number. `None` when the family
 /// does not exist or no longer holds `id` as a public Instance.
@@ -452,6 +456,7 @@ pub fn family<L: CatalogListing + ?Sized>(
     listing: &L,
     head: FamilyHead,
     id: InstanceId,
+    sight: OpacSight,
 ) -> Result<Option<CanvasFamily>, OpacError> {
     let (family, more_works) = match head {
         FamilyHead::Work(_) => match listing.families(&[head])?.into_iter().next() {
@@ -461,7 +466,7 @@ pub fn family<L: CatalogListing + ?Sized>(
         // Only the chosen Works are read: a Hub can gather hundreds.
         FamilyHead::Hub(hub) => {
             let public: Vec<(WorkId, Vec<InstanceId>)> = listing
-                .public_members(hub)?
+                .members_seen(hub, sight)?
                 .into_iter()
                 .filter(|(_, instances)| !instances.is_empty())
                 .collect();
@@ -485,7 +490,12 @@ pub fn family<L: CatalogListing + ?Sized>(
     };
     let mut family = family;
     for work in &mut family.works {
-        work.instances.retain(|instance| !instance.opac_hidden);
+        work.instances.retain(|instance| instance.is_seen(sight));
+        for instance in &mut work.instances {
+            instance
+                .items
+                .retain(|item| sight.sees_item(item.opac_hidden));
+        }
     }
     family.works.retain(|work| !work.instances.is_empty());
     let holds = family
@@ -522,7 +532,8 @@ fn canvas_window(own: usize, all: usize) -> std::ops::Range<usize> {
     end.saturating_sub(CANVAS_WORKS)..end
 }
 
-/// The record of one Instance, or `None` if it does not exist.
+/// The record of one Instance with the Items `sight` sees, or `None` if it does not
+/// exist or is hidden from who looks.
 ///
 /// # Errors
 ///
@@ -530,16 +541,34 @@ fn canvas_window(own: usize, all: usize) -> std::ops::Range<usize> {
 pub fn record<C: CatalogReader + ?Sized>(
     catalog: &C,
     id: InstanceId,
+    sight: OpacSight,
 ) -> Result<Option<RecordPage>, OpacError> {
-    // A hidden Instance is not in the public catalogue (ocultar-no-opac.md, item 3).
+    // A hidden Instance is not in the public catalogue, nor is a hidden Item of a public
+    // one (docs/specs/catalog/opac-visibility.md, items 6 and 11).
     let Some(instance) = catalog
         .instance(id)?
-        .filter(|instance| !instance.opac_hidden)
+        .filter(|instance| instance.is_seen(sight))
     else {
         return Ok(None);
     };
-    let items = catalog.items(id)?;
+    let mut items = catalog.items(id)?;
+    items.retain(|item| sight.sees_item(item.opac_hidden));
     Ok(Some(RecordPage { instance, items }))
+}
+
+/// The Items of a public Instance that the public sees (docs/specs/catalog/opac-visibility.md,
+/// item 11).
+///
+/// # Errors
+///
+/// When the catalog fails.
+pub fn public_items<C: CatalogReader + ?Sized>(
+    catalog: &C,
+    id: InstanceId,
+) -> Result<Vec<ItemView>, OpacError> {
+    let mut items = catalog.items(id)?;
+    items.retain(|item| !item.opac_hidden);
+    Ok(items)
 }
 
 #[cfg(test)]

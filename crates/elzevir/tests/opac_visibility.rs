@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The public sees what the database allows, before and after the index catches up
-//! (docs/specs/catalog/opac-visibility.md, item 7; evolution roadmap item W1-1). This is
-//! the Pass 1 probe `p1_j2` with its findings turned into assertions.
+//! (docs/specs/catalog/opac-visibility.md, items 7 to 13; evolution roadmap items W1-1 and
+//! W3-16). This is the Pass 1 probe `p1_j2` with its findings turned into assertions.
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
@@ -16,9 +16,12 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use elzevir_app::catalog::{CatalogCommand, CatalogReader, InstanceChange, InstanceUpdate};
+use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::field_search::{FieldQuery, FieldSearch};
+use elzevir_app::item_status::{ItemStatusChange, StatusKind};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
+use elzevir_app::opac_rules::{ItemRule, OpacRulesCommand, OpacRulesStore, RuleStatus};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
 use elzevir_domain::catalog::InstanceId;
@@ -332,4 +335,169 @@ fn a_rebuilt_index_follows_the_database_from_the_first_batch() {
         .unwrap()
         .total;
     assert_eq!(public(&app, &index, &store, instance), gone(all));
+}
+
+/// A status number no copy of the export has.
+const HIDDEN_NUMBER: i64 = 77;
+
+fn save_rules(store: &ElzevirStore, rules: Vec<ItemRule>) {
+    let row_version = store.opac_rules().unwrap().row_version;
+    store
+        .submit(WriteCommand::OpacRules(OpacRulesCommand::Save {
+            rules,
+            hide_emptied_records: None,
+            exempt_categories: Vec::new(),
+            row_version,
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+}
+
+/// Marks the first `count` Items of `instance` as damaged, or as sound again.
+fn damage(store: &ElzevirStore, instance: InstanceId, count: usize, on: bool) {
+    let (from, to) = if on {
+        (0, HIDDEN_NUMBER)
+    } else {
+        (HIDDEN_NUMBER, 0)
+    };
+    for item in store.items(instance).unwrap().iter().take(count) {
+        store
+            .submit(WriteCommand::Circulation(
+                CirculationCommand::SetItemStatus(ItemStatusChange {
+                    item: item.id,
+                    kind: StatusKind::Damaged,
+                    from,
+                    to,
+                    at: "2026-11-21T10:00:00-03:00[America/Sao_Paulo]"
+                        .parse()
+                        .unwrap(),
+                }),
+            ))
+            .unwrap()
+            .wait()
+            .unwrap();
+    }
+}
+
+fn damaged() -> ItemRule {
+    ItemRule::Status {
+        status: RuleStatus::Damaged,
+        number: Some(HIDDEN_NUMBER),
+    }
+}
+
+#[test]
+fn a_record_a_rule_empties_leaves_every_public_surface_before_the_index_knows() {
+    let (_dir, store) = imported();
+    let store = Arc::new(store);
+    let index = following(&store);
+    index_pending(&*store, &*store, &*index, &options()).unwrap();
+    let app = app(&store, &index);
+    let instance = yearbook(&index);
+    let copies = store.items(instance).unwrap().len();
+    assert!(copies > 0, "the probe needs a record with copies");
+    let all = index
+        .search_fields(&FieldQuery::Everything, SearchScope::Public, 0, 0)
+        .unwrap()
+        .total;
+    let catch_up = || index_pending(&*store, &*store, &*index, &options()).unwrap();
+
+    // The rule comes first and the copies match it later, as a loan marks one.
+    save_rules(&store, vec![damaged()]);
+    assert_eq!(public(&app, &index, &store, instance), shown(all));
+    damage(&store, instance, copies, true);
+    assert_eq!(public(&app, &index, &store, instance), gone(all), "pending");
+    catch_up();
+    assert_eq!(public(&app, &index, &store, instance), gone(all), "indexed");
+    // The staff still find it.
+    let staff = index
+        .search(&SearchQuery::words(WORDS), SearchScope::Staff, 0, 10)
+        .unwrap();
+    assert_eq!(staff.total, 1);
+    damage(&store, instance, copies, false);
+    catch_up();
+    assert_eq!(public(&app, &index, &store, instance), shown(all));
+
+    // The copies are there first and the rule comes later.
+    save_rules(&store, Vec::new());
+    damage(&store, instance, copies, true);
+    catch_up();
+    assert_eq!(public(&app, &index, &store, instance), shown(all));
+    save_rules(&store, vec![damaged()]);
+    assert_eq!(public(&app, &index, &store, instance), gone(all), "rule");
+    catch_up();
+    assert_eq!(public(&app, &index, &store, instance), gone(all), "rule");
+    save_rules(&store, Vec::new());
+    catch_up();
+    assert_eq!(public(&app, &index, &store, instance), shown(all));
+}
+
+#[test]
+fn a_copy_a_rule_hides_is_found_and_counted_by_the_staff_alone() {
+    let (_dir, store) = imported();
+    let store = Arc::new(store);
+    let index = following(&store);
+    index_pending(&*store, &*store, &*index, &options()).unwrap();
+    let every = SearchQuery::words("");
+    let instance = index
+        .search(&every, SearchScope::Staff, 0, 300)
+        .unwrap()
+        .hits
+        .iter()
+        .map(|hit| hit.instance)
+        .find(|id| {
+            let items = store.items(*id).unwrap();
+            items.len() > 1 && items.iter().all(|item| item.barcode.is_some())
+        })
+        .unwrap();
+    let barcodes: Vec<String> = store
+        .items(instance)
+        .unwrap()
+        .into_iter()
+        .filter_map(|item| item.barcode)
+        .collect();
+    let (hidden, kept) = (barcodes.first().unwrap(), barcodes.last().unwrap());
+    let found = |barcode: &str, scope| -> Vec<InstanceId> {
+        let query = SearchQuery::words(barcode);
+        let results = index.search(&query, scope, 0, 10).unwrap();
+        assert_eq!(results.total, results.hits.len(), "{barcode}");
+        results.hits.iter().map(|hit| hit.instance).collect()
+    };
+    let counted = |scope| {
+        let whole = index.search(&every, scope, 0, 0).unwrap().total;
+        let facets = index.facets(&every, scope).unwrap();
+        (whole, facets)
+    };
+    let staff_before = counted(SearchScope::Staff);
+    let (public_total, _) = counted(SearchScope::Public);
+
+    save_rules(&store, vec![damaged()]);
+    damage(&store, instance, 1, true);
+    // Waiting for the index: nothing public names the copy.
+    assert_eq!(found(hidden, SearchScope::Public), []);
+    assert_eq!(found(hidden, SearchScope::Staff), [instance]);
+    index_pending(&*store, &*store, &*index, &options()).unwrap();
+    assert_eq!(found(hidden, SearchScope::Public), []);
+    assert_eq!(found(kept, SearchScope::Public), [instance]);
+    for barcode in [hidden, kept] {
+        assert_eq!(found(barcode, SearchScope::Staff), [instance], "{barcode}");
+    }
+    // Two documents, and each reader sees the record once.
+    assert_eq!(counted(SearchScope::Public).0, public_total);
+    let staff = counted(SearchScope::Staff);
+    assert_eq!(staff.0, staff_before.0);
+    assert_eq!(staff.1.families, staff_before.1.families);
+
+    // A loan or any change that hides nothing keeps the record in the results.
+    set_hidden(&store, instance, false);
+    assert_eq!(found(kept, SearchScope::Public), [instance], "pending");
+
+    // Shown again: one document once more.
+    damage(&store, instance, 1, false);
+    index_pending(&*store, &*store, &*index, &options()).unwrap();
+    for scope in [SearchScope::Public, SearchScope::Staff] {
+        assert_eq!(found(hidden, scope), [instance]);
+        assert_eq!(counted(scope).0, staff_before.0);
+    }
 }

@@ -8,6 +8,8 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod after_post;
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
@@ -70,7 +72,19 @@ fn start(data: &Path) -> (Server, SocketAddr) {
     }
 }
 
+/// Sends the request and reads the answer, going on to the page of an operation done.
 fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let response = send(address, method, path, headers, body);
+    if method != "POST" {
+        return response;
+    }
+    after_post::shown(path, response, |page| {
+        send(address, "GET", page, headers, "")
+    })
+}
+
+/// Sends one request and reads its answer.
+fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
@@ -234,6 +248,7 @@ fn library(data: &Path) -> i64 {
             cardnumber: "W0001".to_owned(),
             surname: "Leitor".to_owned(),
             first_name: Some("Fictício".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -243,7 +258,8 @@ fn library(data: &Path) -> i64 {
             branch: central,
             category,
             enrolled: date(2026, 1, 31),
-            expires: None,
+            // Never past, whatever the day the test runs on.
+            expires: Some(date(2099, 12, 31)),
             staff_note: None,
             reading_history: ReadingHistory::NotKept,
             extra: Vec::new(),
@@ -343,9 +359,13 @@ fn the_desk_refusal_names_the_value_the_rule_and_the_next_step() {
     drop(server);
 }
 
+mod chosen_due_page;
+mod code_list;
 mod desk_exception_page;
+mod desk_search;
 mod patron_cords;
 mod renew_batch;
+mod renewal_surfaces;
 
 /// Opens the stopped library's store, sets `values` at the default scope and closes it.
 fn set_rules(data: &Path, values: &[(&str, Option<&str>)]) {
@@ -526,6 +546,7 @@ fn three_waiting(data: &Path) {
                 cardnumber: card.to_owned(),
                 surname: "Leitora".to_owned(),
                 first_name: Some("Fictícia".to_owned()),
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -535,7 +556,8 @@ fn three_waiting(data: &Path) {
                 branch: central,
                 category,
                 enrolled: date(2026, 1, 31),
-                expires: None,
+                // Never past, whatever the day the test runs on.
+                expires: Some(date(2099, 12, 31)),
                 staff_note: None,
                 reading_history: ReadingHistory::NotKept,
                 extra: Vec::new(),
