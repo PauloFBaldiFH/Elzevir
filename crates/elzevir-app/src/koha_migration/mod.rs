@@ -57,6 +57,7 @@ mod restrictions;
 mod rules;
 mod search_filters;
 mod serials;
+mod source_servers;
 mod staff;
 mod suggestions;
 mod transfer_limits;
@@ -174,6 +175,7 @@ pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
 };
+pub use source_servers::{ServerLeftOut, ServerNote, SourceServersRead};
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
 pub use suggestions::{
     KohaMark, KohaSuggestion, KohaSuggestionCost, KohaSuggestionRow, KohaSuggestionsBatch,
@@ -710,6 +712,8 @@ pub struct KohaPlan {
     pub uploads: Vec<KohaUpload>,
     /// The search filters (advanced-search.md, item 57).
     pub search_filters: Vec<KohaSearchFilter>,
+    /// The servers records are copied from (copy-cataloging.md, item 9).
+    pub source_servers: SourceServersRead,
     /// The acquisitions modules' letters (koha-cutover.md, item 9d).
     pub letters: Vec<KohaLetter>,
 }
@@ -850,6 +854,7 @@ pub fn plan_with(
     label_batches::read(&tables.rows, &mut plan);
     card_batches::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
+    source_servers::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
