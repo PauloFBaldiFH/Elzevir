@@ -4705,6 +4705,31 @@ shelf-offline = Sem conexão. Continue lendo: elas são enviadas sozinhas quando
 shelf-sign-in = Sua entrada expirou. Carregue esta página de novo e entre: elas são enviadas então.
 shelf-ended-waiting = A sessão foi encerrada antes de elas chegarem. Elas continuam neste aparelho.
 shelf-unsaved = Este navegador não guarda dados, então não feche esta página antes do envio.
+shelf-missing = Faltantes
+shelf-missing-hint = Livros que esta sessão espera nas suas estantes e ninguém leu nela, na ordem da estante.
+shelf-missing-total = { $count ->
+    [0] Não falta nada.
+    [one] Falta um livro
+   *[other] Faltam { $count } livros
+}
+shelf-attention = Pedem atenção
+shelf-attention-hint = Leituras desta sessão com algo a resolver, na ordem em que foram feitas. A linha continua depois que o caso é resolvido.
+shelf-attention-total = { $count ->
+    [0] Nenhuma leitura pede atenção.
+    [one] Uma leitura
+   *[other] { $count } leituras
+}
+shelf-page = página { $page } de { $pages }
+shelf-csv = Baixar tudo em CSV
+shelf-check-in = Devolver no balcão
+shelf-is-on-loan = emprestado
+shelf-last-seen = Visto pela última vez
+shelf-when-read = Lido
+shelf-read-at = { $when }, { $who }
+shelf-read-at-unknown = { $when }
+shelf-sound = Som quando um livro pede atenção
+inventory-only-with = Só algumas políticas ou situações
+inventory-only-with-hint = Sem marcas, todo livro é esperado. Com marcas, o livro precisa ter uma das marcas de cada grupo.
 shelf-end = Encerrar a sessão
 shelf-end-hint = Nenhum livro mais pode ser lido nela. O que foi marcado como visto continua marcado.
 shelf-end-confirm = Encerrar agora

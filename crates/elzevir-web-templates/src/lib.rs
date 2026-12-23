@@ -406,7 +406,8 @@ pub use staff_serials::{
     SubscriptionLink, SubscriptionOrderRow, SubscriptionRow, SuccessorView,
 };
 pub use staff_shelf_inventory::{
-    ShelfAnswer, ShelfLineView, ShelfSessionRow, StaffShelfSession, StaffShelfSessions,
+    ShelfAnswer, ShelfLineView, ShelfListLine, ShelfSessionRow, StaffShelfList, StaffShelfSession,
+    StaffShelfSessions,
 };
 pub use staff_source_servers::{
     ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink, ServerRow,
@@ -1544,6 +1545,7 @@ mod tests {
             include_str!("../templates/inventory_area.html"),
             include_str!("../templates/staff_shelf_sessions.html"),
             include_str!("../templates/staff_shelf_session.html"),
+            include_str!("../templates/staff_shelf_list.html"),
             include_str!("../templates/shelf_line.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
