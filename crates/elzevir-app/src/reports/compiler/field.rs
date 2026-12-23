@@ -28,7 +28,7 @@ pub(super) struct FieldSql {
 }
 
 impl FieldSql {
-    fn plain(value: String) -> Self {
+    pub(super) fn plain(value: String) -> Self {
         Self {
             present: format!("{value} IS NOT NULL"),
             value,
@@ -147,10 +147,11 @@ impl Builder<'_> {
         let of = |column: &str| format!("{}.{column}", row.alias);
         let column = match reach.field.source {
             Source::Column(column) => of(column),
-            Source::Name(surname, first) => {
+            Source::Name(surname, preferred, first) => {
                 format!(
-                    "{} || coalesce(', ' || nullif({}, ''), '')",
+                    "{} || coalesce(', ' || nullif(coalesce({}, {}), ''), '')",
                     of(surname),
+                    of(preferred),
                     of(first)
                 )
             }

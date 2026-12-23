@@ -248,10 +248,10 @@ fn fields_are_kept_as_said(db: &Connection, entity: &Entity, stored: &BTreeMap<S
             assert!(!at(source).required && !field.optional, "{name}");
             continue;
         }
-        if let Source::Name(surname, first) = field.source {
+        if let Source::Name(surname, preferred, first) = field.source {
             assert_eq!(
-                [at(surname), at(first)].map(|column| column.stored.as_str()),
-                ["TEXT"; 2]
+                [at(surname), at(preferred), at(first)].map(|column| column.stored.as_str()),
+                ["TEXT"; 3]
             );
             assert!(field.optional, "{name}");
             continue;

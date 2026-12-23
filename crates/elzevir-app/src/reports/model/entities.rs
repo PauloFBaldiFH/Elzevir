@@ -849,16 +849,18 @@ pub(super) static PATRON: Entity = Entity {
     fields: &[
         Field::new("id", "studio-field-patron-id", Kind::Identifier),
         Field::new("name", "studio-field-patron-name", Kind::Text)
-            .from(Source::Name("surname", "first_name"))
+            .from(Source::Name("surname", "preferred_name", "first_name"))
             .personal(),
         Field::new("surname", "patron-surname", Kind::Text).personal(),
         Field::new("first_name", "patron-first-name", Kind::Text).personal(),
+        Field::new("preferred_name", "patron-preferred-name", Kind::Text).personal(),
         Field::new("card_number", "patron-cardnumber", Kind::Text)
             .column("cardnumber")
             .personal(),
         Field::new("external_id", "patron-external-id", Kind::Text).personal(),
         Field::new("date_of_birth", "patron-date-of-birth", Kind::Date).personal(),
         Field::new("email", "patron-email", Kind::Text).personal(),
+        Field::new("second_email", "patron-second-email", Kind::Text).personal(),
         Field::new("phone", "patron-phone", Kind::Text).personal(),
         Field::new("mobile_number", "patron-mobile-number", Kind::Text).personal(),
         Field::new("address", "patron-address", Kind::Text).personal(),
