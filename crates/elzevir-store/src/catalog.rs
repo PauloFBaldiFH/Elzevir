@@ -9,6 +9,7 @@ use crate::authority_merge::merge_authorities;
 use crate::authority_search_terms as search_terms;
 use crate::authority_unlink::unlink_authority;
 use crate::authority_unused::delete_authorities;
+use crate::record_bin::restore_deletion;
 use elzevir_app::carousel::CoverOrigin;
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal,
@@ -101,9 +102,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::DeleteItems(deletion) => crate::item_deletion::delete_items(tx, deletion)?,
         CatalogCommand::DeleteBlock(deletion) => crate::block_deletion::delete(tx, deletion)?,
         CatalogCommand::Restore(restore) => crate::record_bin::restore(tx, restore)?,
-        CatalogCommand::RestoreDeletion(restore) => {
-            crate::record_bin::restore_deletion(tx, *restore)?
-        }
+        CatalogCommand::RestoreDeletion(restore) => restore_deletion(tx, *restore)?,
         CatalogCommand::FinishCataloging(instance) => {
             crate::titles_to_catalog::finish(tx, *instance)?
         }
@@ -115,6 +114,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::MergeWorks(merge) => crate::record_merge::merge_works(tx, merge)?,
         CatalogCommand::MergeHubs(merge) => crate::record_merge::merge_hubs(tx, merge)?,
         CatalogCommand::UndoMerge(undo) => crate::record_merge::undo_merge(tx, *undo)?,
+        CatalogCommand::Batch(command) => crate::record_batches::apply(tx, command)?,
         CatalogCommand::TellApart(told) => crate::record_duplicates::tell_apart(tx, told)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
