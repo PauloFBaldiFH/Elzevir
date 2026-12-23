@@ -169,6 +169,27 @@ const DESK_SEARCH_COLUMNS: [(&str, &str); 1] = [(
          CHECK (item_barcode_fallback_search IN (0, 1))",
 )];
 
+/// The group "Returns the patron claims" (migration 298; return-claims.md): whether a claim
+/// charges the patron, and the lost status of the Item; empty means Koha's value.
+const RETURN_CLAIM_COLUMNS: [(&str, &str); 2] = [
+    (
+        "claim_returned_charge_fee",
+        "ALTER TABLE circulation_settings ADD COLUMN claim_returned_charge_fee TEXT
+             CHECK (claim_returned_charge_fee IN ('ask', 'charge', 'no_charge'))",
+    ),
+    (
+        "claim_returned_lost_value",
+        "ALTER TABLE circulation_settings ADD COLUMN claim_returned_lost_value INTEGER
+             CHECK (claim_returned_lost_value BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 298: adds the columns of the group "Returns the patron claims" that the row
+/// lacks.
+pub(crate) fn add_return_claim_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RETURN_CLAIM_COLUMNS)
+}
+
 /// Migration 262: adds the column of the group "Search at the desk" when the row lacks it.
 pub(crate) fn add_desk_search_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DESK_SEARCH_COLUMNS)
@@ -670,6 +691,19 @@ pub(crate) fn add_patron_block_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &PATRON_BLOCK_COLUMNS)
 }
 
+/// The hold for who suggested a purchase (migration 293; suggestions.md, item 24a);
+/// empty means Koha's value.
+const SUGGESTER_HOLD_COLUMN: (&str, &str) = (
+    "hold_for_suggester",
+    "ALTER TABLE circulation_settings ADD COLUMN hold_for_suggester INTEGER
+         CHECK (hold_for_suggester IN (0, 1))",
+);
+
+/// Migration 293: adds the column of the hold for who suggested a purchase.
+pub(crate) fn add_suggester_hold_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &[SUGGESTER_HOLD_COLUMN])
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -748,6 +782,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ItemBarcodeFallbackSearch => "item_barcode_fallback_search",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
         ChoiceKey::HoldReminderDays => "hold_reminder_days",
+        ChoiceKey::HoldForSuggester => "hold_for_suggester",
         ChoiceKey::WelcomeEmail => "welcome_email",
         ChoiceKey::PasswordChangeEmail => "password_change_email",
         ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",
@@ -777,6 +812,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RestrictFailedNotices => "restrict_failed_notices",
         ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
+        ChoiceKey::ClaimReturnedChargeFee => "claim_returned_charge_fee",
+        ChoiceKey::ClaimReturnedLostValue => "claim_returned_lost_value",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",

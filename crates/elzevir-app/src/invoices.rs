@@ -136,7 +136,7 @@ impl InvoiceCommand {
 }
 
 /// What an invoice write did.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InvoiceOutput {
     /// The invoice is saved, at this version.
     Saved {

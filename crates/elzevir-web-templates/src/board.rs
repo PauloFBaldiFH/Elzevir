@@ -36,6 +36,28 @@ pub struct BoardCard {
     pub public: bool,
 }
 
+/// What arrived of what the staff member ordered (spec, item 10).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArrivalsCard {
+    /// The arrivals, newest first.
+    pub rows: Vec<ArrivalRow>,
+    /// How many more there are, as shown; `None` when these are all.
+    pub more: Option<String>,
+    /// The lines shown, as the button sends them.
+    pub lines: String,
+}
+
+/// One arrival.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ArrivalRow {
+    /// The title.
+    pub title: String,
+    /// The line's page, for who may open it.
+    pub url: Option<String>,
+    /// The copies and the day, as shown.
+    pub told: String,
+}
+
 /// A kind of note the form offers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KindChoice {

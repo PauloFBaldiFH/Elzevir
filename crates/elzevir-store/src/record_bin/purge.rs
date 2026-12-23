@@ -122,6 +122,7 @@ fn empty(connection: &Connection, deletion: i64) -> rusqlite::Result<()> {
         (EntityKind::Instance, ", marcxml = ''"),
         (EntityKind::Item, ", statements = '[]'"),
     ] {
+        crate::record_batches::forget(connection, kind, table(kind), deletion)?;
         connection.execute(
             &format!(
                 "UPDATE {} SET image = NULL,
