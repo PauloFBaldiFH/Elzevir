@@ -679,6 +679,7 @@ Order criteria, in this priority: (1) a failure that exposes data or denies what
 | When its condition holds | **Conditional** | `X-01` to `X-04` | 4 | Conditional |
 | No date | **Horizon** | `H-01` to `H-03` | 3 | Horizon |
 | Beside waves 2 to 4 | **Report Studio** | Phases R1 to R4 of the new report engine (ADR 0027) | 29 | A2 for `RS4-01` to `RS4-05`, through `W2-19`; Stable for the rest |
+| Beside wave 4 | **Report Studio** | Phases R5 to R8: results that work, institution and delivery, SQL and the Koha switch, qualification | 21 | Stable |
 | Around everything | **Cross-cutting work** | Koha reference, preference triage, documents, ADRs, measures, sessions with people, conformance | 40 | Several |
 
 Wave 3 and enabler R both depend only on waves 1 and 2, so their order may swap if the first library after the pilot is a network (F-16, E6). No card of wave 4 depends on a card of enabler R, so the reports and visible operations of wave 4 (groups 4.1 and 4.2) may move ahead of enabler R when no network is waiting (G-04).
@@ -1187,7 +1188,7 @@ Phase 12 is detailed as items interleaved in the waves, not as a block after the
 
 #### Report Studio: phases R1 to R4 (ADR 0027)
 
-[ADR 0027](../adr/0027-compiled-report-queries.md) changes the engine of the report studio: block definitions are compiled by the server to parameterized queries over one report model, and the 1,000-row sample stays only for SQL written by an operator. Phase R0 (the ADR, the [acceptance corpus](../specs/operations/report-acceptance-corpus.md), and the two proofs) is on `main`. This section details the next four phases as cards; phases R5 to R8 are detailed here before their first card starts, as every wave is. The cards do not replace the items of the table above: they are the engine those items assume, and they say on which of them each item is built.
+[ADR 0027](../adr/0027-compiled-report-queries.md) changes the engine of the report studio: block definitions are compiled by the server to parameterized queries over one report model, and the 1,000-row sample stays only for SQL written by an operator. Phase R0 (the ADR, the [acceptance corpus](../specs/operations/report-acceptance-corpus.md), and the two proofs) is on `main`. This section details the next four phases as cards; phases R5 to R8 are detailed in the section after this one. The cards do not replace the items of the table above: they are the engine those items assume, and they say on which of them each item is built.
 
 Paulo's decisions of 2026-12-21 that the cards follow: the engine changes; the editor is Blockly 13; SQL mode stays as the advanced tier, after the blocks; reports may show patron fields behind the permission, the granted branch, and History; and no new source or template is added on the sampled engine.
 
@@ -1294,7 +1295,106 @@ Groups: **R1** the core, **R2** grouping and measures, **R3** the block editor, 
 
 Lane E starts when `RS1-02` is on `main`; its second card, `RS3-02`, waits for the switch of `RS1-08`. Lane P starts after `RS1-08`. Every card that adds a screen declares it in the staff screen registry with its hub, and every card states its exit class and answers the ten interaction questions when it touches the interface.
 
-Done when: the 29 cards are on `main` at their exit class, 26 of the 28 saved reports of the corpus are accepted (`C-18` is not built and `C-15` waits for its own decision), and the editor was used by a person in a validation session.
+Done when: the 29 cards are on `main` at their exit class, 26 of the 28 saved reports of the corpus are accepted (`C-18` is not built and `C-15` is delivered as a count by `RS5-04`, in phase R5), and the editor was used by a person in a validation session.
+
+#### Report Studio: phases R5 to R8 (ADR 0027)
+
+Phases R1 to R4 change the engine, deliver the block editor, and bring the domains. These four phases make a result useful beyond the screen, give reports to the institution and not only to their author, bring SQL back as the advanced tier, and qualify the whole. Phase R1 is on `main` since 2026-12-22; R2, R3, and R4 are under way in lanes S, E, and P.
+
+What Koha offers here was read in its source (`reports/guided_reports.pl`, `C4/Reports/Guided.pm`, `misc/cronjobs/runreport.pl`, `tools/scheduler.pl`, `svc/report`, `opac/svc/report`, and the template of the result page): a chart of the result; the result sent to the batch tools for records, Items, lists, patrons, patron cards, and holds; reports in groups and subgroups; a permission to run apart from the permission to create; a run on a schedule, sent by e-mail or uploaded to a file server, with the result optionally stored; and a result kept for a validity and served as JSON by address, also to the public when the report is marked so. Each of these has a card below. Where a card delivers less than Koha, it says so and why.
+
+Groups: **R5** results that work, **R6** institution and delivery, **R7** SQL and the Koha switch, **R8** qualification. R5 and R6 depend on R4 and run side by side; R7 depends on R4 and R2; R8 closes the set.
+
+| # | Phase | Task | Depends on | Before code | Exit class |
+|---|---|---|---|---|---|
+| `RS5-01` | R5 | The chart of a result: bars, lines, and shares, with a second group as series, drawn by the server | `RS2-05`, `RS3-05` | — | N2, awaiting N4 |
+| `RS5-02` | R5 | From a total to its list: every total and every cell opens the rows that make it | `RS2-05`, `RS4-02` | — | N2 |
+| `RS5-03` | R5 | A result sent to the batch tools: Items, records, lists, labels, and patron cards | `RS1-06`, `RS4-02` | — | N2 |
+| `RS5-04` | R5 | Lost Items and desk exceptions as entities; OPAC sign-ins as a count | `RS4-01`, `RS4-02` | — | N2 |
+| `RS5-05` | R5 | The manager's page: the numbers the library follows, each opening its report (`W4-04`) | `RS5-01`, `RS5-02`, `RS4-06` | — | N2, awaiting N4 |
+| `RS6-01` | R6 | Reports of the institution, in groups and subgroups | `RS3-05`, `RS4-02` | — | N2 |
+| `RS6-02` | R6 | Running apart from creating: the permission to run, and the page of an account that only runs | `RS6-01`, `W2-06` | — | N2, awaiting N4 |
+| `RS6-03` | R6 | Kept results: a run stored with its date, its answers, and a validity | `RS6-02`, `W2-09` | — | N2 |
+| `RS6-04` | R6 | A report on a schedule, run once per period | `RS6-03`, `W4-06` | — | N2 |
+| `RS6-05` | R6 | Delivery to an account, by e-mail, and to a destination of the institution, with the permission checked when it is sent | `RS6-04` | — | N2 |
+| `RS6-06` | R6 | A result by address through the API, with a validity | `RS6-02` | — | N2 |
+| `RS7-01` | R7 | Measurement: the cost of publishing the model's relations to the isolated database | `RS2-06`, `RS4-06` | — | N2 (a record of measurement) |
+| `RS7-02` | R7 | SQL mode over the relations the model publishes, with joins between them | `RS7-01` | An ADR that amends ADR 0009 on what is copied | N2 |
+| `RS7-03` | R7 | Questions in a SQL report, with the same answers as in the blocks | `RS7-02`, `RS1-05` | — | N2 |
+| `RS7-04` | R7 | Every accepted entry of the corpus as a ready template | `RS2-06`, `RS4-06` | — | N2 |
+| `RS7-05` | R7 | The switch list: each saved report of the library's Koha with its destination (`W4-03`) | `RS7-04`, `W3-01` | — | N2 (the list of the oracle copy is added evidence and needs the oracle on) |
+| `RS7-06` | R7 | The reports a Brazilian library has to deliver, as templates (`W4-03`) | `RS4-06`, `RS5-04` | The official form of each report, cited | N2 |
+| `RS8-01` | R8 | Adversarial tests: scope, permission, and hostile definitions and files | `RS6-06`, `RS7-03` | — | N2 |
+| `RS8-02` | R8 | Reports beside the desk, through the real store; the largest exports | `RS7-02`, `RS6-04` | — | N2 |
+| `RS8-03` | R8 | Upgrade and restore: reports, schedules, and kept results survive | `RS6-05` | — | N2 |
+| `RS8-04` | R8 | The evidence matrix, and the session with people | every card above | — | N4 for the cards that await it |
+
+**Four choices these cards make.** Paulo approved them with this section on 2026-12-23, each as recommended; the cards follow them.
+
+1. **A kept result that shows a patron.** Koha stores a result with no limit of time. Here a result with a personal field may be kept, with three conditions: it expires in at most the number of days the library chooses (a choice under Administration, 30 days to start with); opening it asks for the patron permission again and is written to History; and anonymizing a patron removes the kept results that show that patron, with a note saying why and how to run the report again. The reason is [LGPD](../specs/circulation/lgpd.md): a kept result is a copy of personal data, and no copy may outlive the anonymization of its subject. A result with no personal field is kept for as long as the library chooses.
+2. **A result that leaves the system.** An e-mail with a personal result carries a link that asks for sign-in, never the file. A destination of the institution (a [cloud connection](../specs/operations/cloud.md), which includes file servers) receives a personal result only when an administrator marked that destination as allowed to receive personal data, and each such delivery is written to History. Results with no personal field go as files in both cases. Koha attaches or uploads any result; the difference is recorded as an improvement in privacy, and no destination is lost.
+3. **SQL mode and patron fields.** ADR 0009 copies no patron data to the isolated database. With reports allowed to show patron fields (Paulo, 2026-12-21), SQL mode publishes the personal relations too, only to an account that has both `ReportSql` and the patron permission, already cut to the granted branches when they are copied, and that History names the personal columns the statement read (SQLite's authorizer reports them). Without the patron permission the same relations are published without their personal columns. This changes a decision of ADR 0009, so an ADR comes before `RS7-02`, after the measurement of `RS7-01`.
+4. **OPAC sign-ins (corpus entry `C-15`).** Elzevir records patron sign-ins for security. They are offered to reports as a count only (sign-ins per day, per branch, per patron category), never as a list of who signed in: the record was collected for another purpose, and the library's question ("is the OPAC being used?") is answered by the count. The switch list says so for the Koha report that listed names.
+
+**How the cards meet the items already approved.** The second half of `W4-01` ("from the total to the list") is `RS5-02`, and the projections that `RS4-06` to `RS4-09` leave out (lost Items and desk exceptions) are `RS5-04`. `W4-04` is `RS5-05`. `W4-02` is `RS6-04` and `RS6-05`. `W4-03` is `RS7-05` and `RS7-06`. These four items of wave 4 are delivered by these cards, as `W2-19` is delivered by `RS4-01` to `RS4-05`: when wave 4 is detailed they point here and are not detailed again. `W4-15` keeps its dependency on `W4-01`, which is complete when `RS5-02` and `RS5-04` are on `main`. `RS6-04` waits for `W4-06` ("tasks in view"), which belongs to wave 4: a schedule nobody can see is not delivered.
+
+**Acceptance**, beyond the checks of `CLAUDE.md` and the extended Definition of Done.
+
+| # | Acceptance proof |
+|---|---|
+| `RS5-01` | The chart, the table, and each file of one run show the same numbers, compared by a test. The chart is drawn by the server, with no chart library and no inline style, and the staff security policy test stays green. Every chart has its table as the text alternative, and series are told apart without color. More groups than a chart can show are said, not cut in silence. |
+| `RS5-02` | For every grouped report of the corpus, the list a cell opens has as many rows as the cell says, in the same snapshot rule. A total with patrons opens its list only with the permission, and the opening is in History. The list is itself a definition that can be saved. |
+| `RS5-03` | A result of Items reaches batch modification, batch deletion, and a label batch; a result of records reaches a list, batch deletion, and the MARC batch; a result of patrons reaches a card batch. The destination tool applies its own permission and its own preview. A result of 30,000 rows arrives whole or the page says how many did not. Sending patrons asks for the patron permission and is in History. Batch modification of patrons and of holds, which Koha has, do not exist in Elzevir yet: the page names them as not available, and the send point is a registry they enter when they exist. |
+| `RS5-04` | Lost Items by date, branch, and replacement cost equal the Item table. Exceptions at the desk by reason, account, and branch equal the audit trail of [desk exceptions](../specs/circulation/desk-exceptions.md). OPAC sign-ins are offered as a count, with no patron field in the model (the model test against `data/elzevir/personal-data.json` proves it). |
+| `RS5-05` | Each number on the page equals the total of the report it opens, compared by a test. The page has no patron data and passes the boundary probe. A library pins a saved report to the page and removes it. The item stays "awaiting N4" until session `T-N4-4`. |
+| `RS6-01` | A report belongs to a person or to the institution. The institution's reports are listed by group and subgroup, with the list pattern. Moving a report to the institution, and each later change to it, is in the History of the report. The groups of the library's Koha come in the switch as groups (`REPORT_GROUP` and `REPORT_SUBGROUP` are read at the boundary only). |
+| `RS6-02` | An account with the permission to run and without `ReportStudio` runs a report of the institution, answers its questions, and exports the result, and gets the explaining refusal at the editor's address. A report with patron fields still asks the one who runs it for the patron permission. No profile loses a capability in the migration (the test of `W2-06`, extended). |
+| `RS6-03` | A kept result opens again without a new run and says when it was run, by whom, and with which answers. It is gone after its validity. The table of kept results is declared in `data/elzevir/personal-data.json`, and anonymizing a patron leaves no kept result that shows that patron. The validity is in the choice registry, with its effect declared and its preview. |
+| `RS6-04` | With an injected clock a schedule runs once per period, also across a restart and a change of daylight saving time, and a missed run is made up once, as the [scheduler](../specs/operations/scheduler.md) does. A run on a schedule obeys the deadline and the limit of concurrent runs, and never delays the desk (the measurement of `RS8-02`). Each schedule shows on the task screen of `W4-06` with its last result. |
+| `RS6-05` | The acceptance of `W4-02`: a report with patrons scheduled for an account without the permission is not delivered, and the schedule says why. The permission is the one the account has when the delivery is made. An e-mail with a personal result has a link and no file. A destination not marked for personal data refuses a personal result with the explaining refusal. An empty result is sent or not, as the schedule says. |
+| `RS6-06` | A report of the institution marked for it answers at `/api/v1` as JSON, with the token of an account that may run it, and declared in the OpenAPI contract. Within its validity the answer comes from the kept result. A report with a personal field is never answered without sign-in, and a report answers the public only when it has no personal field and an administrator marked it public. |
+| `RS7-01` | The record states, for 30,000, 300,000, and 2,000,000 Items, the time and the memory to publish each relation, and what follows for the limits of SQL mode. It is text, as the [record of phase R0](../performance/report-engine-cost.md). |
+| `RS7-02` | A statement joins two published relations and gives the rows the same question gives in blocks. The names of relations and columns are those of the model, with no MARC tag and no local code. The authorizer, the limits, and the isolation of ADR 0009 are unchanged, shown by its tests. Choice 3 is tested both ways: with and without the patron permission. |
+| `RS7-03` | A SQL report asks a text, a date, a choice from the library's lists, and a pasted list, each bound and never written into the statement. |
+| `RS7-04` | Each accepted corpus entry opens from a template and gives the rows of its acceptance test. No template has a local code. |
+| `RS7-05` | The 28 corpus entries appear in the switch list, each with one destination: an equivalent template, a report to assemble with the entities named, or no source with the reason (`C-18`, and `C-15` as choice 4 says). The list is built from the reading of [what does not come in the switch](../specs/migration/koha-left-behind.md), shows the SQL text only on the library's own machine, and counts and names nothing of a patron. |
+| `RS7-06` | The acceptance of `W4-03`: each official report is checked against the official source of its form, cited in the pull request, and the formula of each indicator is verified as part of the card. A form with no public source is not built from memory; it is listed as pending with what is missing. |
+| `RS8-01` | A generator of hostile definitions, files, and SQL finds no row outside the granted branches and no personal field without the permission, through the screen, the export, the kept result, the schedule, and the API. The fuzz targets of the definition and of the compiler run with the new blocks. |
+| `RS8-02` | The measurement of the writer beside reports is repeated through the real store, at 2,000,000 Items, with a schedule running: the record states the desk's write times alone and beside it. An export of 2,000,000 rows ends with flat memory. |
+| `RS8-03` | A library with reports saved before phase R1, reports of the institution, schedules, and kept results is upgraded and restored from a backup: every report opens and runs, every schedule keeps its next run, and kept results past their validity do not come back. |
+| `RS8-04` | A matrix names, for every acceptance line of phases R1 to R8, the test that proves it. A person builds, runs, schedules, and reads a report in a validation session, with a screen reader in one of them; the cards that await N4 close with the record of that session, or stay open with what the session found. |
+
+**The seven rules and Koha migration.** Three cards write: `RS6-01` (ownership and groups), `RS6-03` (kept results), and `RS6-04` (schedules). Each has its migration, numbered by the lane that holds the queue at the time, writes through the writer thread, and shows in History. From Koha come the names of the report groups (`RS6-01`) and the list of saved reports with their destinations (`RS7-05`); saved SQL is not run and not converted by machine, and the schedules of a Koha, which live in the task scheduler of its server and not in its database, are named in the switch list as not readable. Rule 3 (search) applies to the library of reports: a report of the institution is found by name and group. Rule 5 applies to `RS7-05` as reconciliation with the oracle copy.
+
+| # | Pull requests | Lane | Reversal |
+|---|---|---|---|
+| `RS5-01` | 2: the chart in the definition and one series; a second group as series | E | A definition without a chart is unaffected |
+| `RS5-02` | 1 | E | A link on a cell; the report is unchanged |
+| `RS5-03` | 2: Items and records; patrons | E | The send point is a registry; removing an entry removes one destination |
+| `RS5-04` | 1 | P | Each is a set of entities |
+| `RS5-05` | 1 | E | The page reads saved reports; removing it changes none |
+| `RS6-01` | 2: ownership and groups (one migration); the library screens | P | A personal report is unaffected |
+| `RS6-02` | 1 | P | The permission is additive |
+| `RS6-03` | 2: keeping and opening (one migration); validity and anonymization | P | Nothing is kept unless asked |
+| `RS6-04` | 2: the schedule (one migration); the task screen and the missed run | P | A report without a schedule is unaffected |
+| `RS6-05` | 2: an account and e-mail; a destination of the institution | P | A schedule with no delivery keeps its result only |
+| `RS6-06` | 1 | P | A report not marked for it does not answer |
+| `RS7-01` | 1 | S | A record |
+| `RS7-02` | 2: the published relations and joins; personal relations as choice 3 says | S | The present SQL mode answers until the first pull request merges |
+| `RS7-03` to `RS7-05` | 1 each | S | Each adds to what exists |
+| `RS7-06` | 1 or more, one per official form | S | Templates |
+| `RS8-01` to `RS8-03` | 1 each | S | Tests and records |
+| `RS8-04` | 1, and the session | This section's coordination | A record |
+
+| Lane | Subject | Cards, in order | Hot files |
+|---|---|---|---|
+| E | Results | `RS5-01`, `RS5-02`, `RS5-03`, `RS5-05`, after `RS3-06` | The result page, the Studio blocks of `main.ftl` and `elzevir.css`, `staff-screens.json`, `e2e/` |
+| P | Institution and delivery | `RS5-04`, then `RS6-01` to `RS6-06`, after `RS4-09` | The report library, `schema.rs` and the rewind files, `personal-data.json`, the choice registry, the scheduler, `api.md` |
+| S | SQL, the switch, and qualification | `RS7-01` to `RS7-06`, then `RS8-01` to `RS8-03`, after `RS2-06` | `crates/elzevir-app/src/reports/`, `crates/elzevir-store/src/reports/`, the Koha migration reading, the [reports specification](../specs/operations/reports.md) |
+
+Lane E starts `RS5-01` when its cards of phase R3 are on `main`, even before phase R4 ends; `RS5-02` and `RS5-03` wait for `RS4-02`. Lane P's `RS6-04` waits for `W4-06`; if wave 4 has not delivered it when the lane reaches the card, the lane goes on with `RS6-06` and comes back. Every card that adds a screen declares it in the staff screen registry with its hub, every card states its exit class, and every card that touches the interface answers the ten interaction questions.
+
+Done when: the 21 cards are on `main` at their exit class, the matrix of `RS8-04` has no line without a test, and the session with people was held. Only then is the Report Studio called complete.
 
 #### Copy cataloging: servers, search, panel and discovery (ADR 0032)
 

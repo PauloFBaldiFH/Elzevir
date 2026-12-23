@@ -353,6 +353,8 @@ pub(crate) async fn link_form(
             })
             .filter(|station| !station.sources.is_empty()),
         relation: None,
+        starts: Vec::new(),
+        keeps_defaults: false,
     })
 }
 
