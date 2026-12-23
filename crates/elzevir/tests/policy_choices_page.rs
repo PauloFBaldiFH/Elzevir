@@ -1151,3 +1151,132 @@ fn the_ignored_statuses_are_checked_emptied_and_undone() {
     );
     drop(server);
 }
+
+/// policy-choices.md, items 29 and 30: what the server's file says is brought into the
+/// library's choices by group, a saved choice hides the file's, and the screens follow it
+/// without a restart.
+#[test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one journey over one server, each step on what the one before left"
+)]
+fn the_files_values_are_brought_by_group_and_hidden_by_a_saved_choice() {
+    const ON_SITE: &str = "circulation.loans.on_site_checkouts";
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[circulation]\nrenewal_base = \"now\"\non_site_checkouts = true\n\
+         enrolment_renewal_base = \"expiry\"\n",
+    )
+    .unwrap();
+    let (server, address) = start(data.path());
+    let policy = sign_in(address, "policy");
+    let get = |path: &str| request(address, "GET", path, &policy, "");
+    let bring = |token: &str, version: &str, group: &str| {
+        let fields = [("csrf", token), ("row_version", version), ("group", group)];
+        post(
+            address,
+            &policy,
+            "/equipe/admin/escolhas/do-arquivo",
+            &fields,
+        )
+    };
+
+    let page = get(PAGE);
+    assert_says(
+        &page,
+        &[
+            "From when does a renewal count its new period?",
+            "In force: From the moment of the renewal, from elzevir.toml ([circulation] renewal_base)",
+            "name=\"group\" value=\"choice-group-loans-and-due-dates\"",
+            "name=\"group\" value=\"choice-group-enrolment\"",
+            "Does the desk lend items to be used inside the library, due the same day? Yes; \
+             From when does a renewal count its new period? From the moment of the renewal",
+        ],
+    );
+    let token = csrf(&page);
+
+    // Another person's forged token and an old version change nothing.
+    let group = "choice-group-loans-and-due-dates";
+    assert_status(&bring("wrong", "1", group), 403);
+    let stale = bring(&token, "9", group);
+    assert_status(&stale, 422);
+    assert_says(
+        &stale,
+        &["Someone saved the choices after you opened this page"],
+    );
+
+    let brought = bring(&token, "1", group);
+    assert_status(&brought, 303);
+    let page = get(&format!("{PAGE}?feito=arquivo"));
+    assert_says(
+        &page,
+        &[
+            "The values of the server&#39;s file were saved here.",
+            "In force: From the moment of the renewal, saved by the library",
+            "In force: From the end of the current enrolment, from elzevir.toml",
+        ],
+    );
+    assert!(!page.contains(&format!("value=\"{group}\"")), "{page}");
+    assert!(!page.contains("which is not in use"), "{page}");
+    // Nothing is left to bring, and an unknown group has nothing either.
+    let version = page
+        .split_once("name=\"row_version\" value=\"")
+        .and_then(|(_, rest)| rest.split_once('"'))
+        .unwrap()
+        .0
+        .to_owned();
+    for group in [group, "no-such-group"] {
+        let empty = bring(&token, &version, group);
+        assert_status(&empty, 422);
+        assert_says(&empty, &["has nothing left to bring for this group"]);
+    }
+
+    // A saved choice hides the file's, and the screen says so.
+    let saved = post(
+        address,
+        &policy,
+        PAGE,
+        &[
+            ("csrf", &token),
+            ("row_version", &version),
+            ("choice", ON_SITE),
+            ("action", "save"),
+            ("value", "no"),
+        ],
+    );
+    assert_status(&saved, 303);
+    assert_says(
+        &get(PAGE),
+        &["elzevir.toml, [circulation] on_site_checkouts) says &#34;Yes&#34;, which is not in use"],
+    );
+    assert_says(
+        &get("/equipe/admin/escolhas/historico"),
+        &[
+            "Choices brought from the server&#39;s file: ",
+            "From when does a renewal count its new period? From the moment of the renewal",
+        ],
+    );
+
+    // Who may not change the group sees no button and is refused.
+    let money = sign_in(address, "money");
+    let page = request(address, "GET", PAGE, &money, "");
+    assert!(!page.contains("escolhas/do-arquivo"), "{page}");
+    let fields = [
+        ("csrf", csrf(&page)),
+        ("row_version", "1".to_owned()),
+        ("group", "choice-group-enrolment".to_owned()),
+    ];
+    let fields = fields
+        .each_ref()
+        .map(|(name, value)| (*name, value.as_str()));
+    let refused = post(
+        address,
+        &money,
+        "/equipe/admin/escolhas/do-arquivo",
+        &fields,
+    );
+    assert_status(&refused, 422);
+    drop(server);
+}

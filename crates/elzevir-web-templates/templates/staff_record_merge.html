@@ -1,0 +1,76 @@
+{% macro said(value) %}{{ value.text }}{% if let Some(qualifier) = value.qualifier %} <span class="muted">{{ qualifier }}</span>{% endif %}{% endmacro %}
+<form method="dialog" class="move-form record-merge-form" data-endpoint="{{ endpoint }}" data-version="{{ absorbed.version }}"{% if let Some(kept) = kept %} data-to="{{ kept.id }}" data-to-version="{{ kept.version }}"{% endif %} data-failed="{{ t.get("merge-record-failed") }}">
+  <h2 id="move-title">{{ heading }}</h2>
+  <dl class="move-records">
+    <dt>{{ t.get("merge-removed") }}</dt>
+    <dd><span class="move-title">{{ absorbed.title }}</span> <span class="muted">· {{ absorbed.number }}</span></dd>
+    <dt>{{ t.get("merge-kept") }}</dt>
+    <dd>{% if let Some(kept) = kept %}<span class="move-title">{{ kept.title }}</span> <span class="muted">· {{ kept.number }}</span>{% if let Some((address, choose)) = swap %} <button type="button" class="quiet merge-swap" data-endpoint="{{ address }}" data-choose="{{ choose }}" title="{{ t.get("merge-swap-label") }}">{{ t.get("merge-swap") }}</button>{% endif %}{% else %}<span class="muted">{{ t.get("merge-none-chosen") }}</span>{% endif %}</dd>
+  </dl>
+  <div class="move-find">
+    <label for="move-query">{{ find_label }}</label>
+    <input id="move-query" type="text" name="para" value="{% if !query.starts_with("bf:") %}{{ query }}{% endif %}" maxlength="64" autocomplete="off" spellcheck="false" placeholder="{{ t.get("move-placeholder") }}"{% if kept.is_none() %} autofocus{% endif %}>
+    <button type="button" class="move-search">{{ t.get("move-find") }}</button>
+  </div>
+  {% include "staff_move_choices.html" %}
+  <p class="move-problem" role="alert">{% if let Some(notice) = notice %}{{ notice }}{% endif %}</p>
+  {% if !hindrances.is_empty() %}
+  <section aria-labelledby="merge-hindrances">
+    <h3 id="merge-hindrances">{{ t.get("merge-record-hindered") }}</h3>
+    <ul>{% for line in hindrances %}<li>{{ line }}</li>{% endfor %}</ul>
+  </section>
+  {% else if self.offered() %}
+  {% if self.choices_owed().next().is_some() %}
+  <section class="merge-choices" aria-labelledby="merge-choices-title">
+    <h3 id="merge-choices-title">{{ t.get("merge-record-choose") }}</h3>
+    <p class="muted">{{ t.get("merge-record-choose-why") }} <button type="button" class="quiet merge-all-kept">{{ t.get("merge-record-all-kept") }}</button></p>
+    {% for (part, row) in self.choices_owed() %}
+    <fieldset class="merge-choice">
+      <legend>{{ row.label }}</legend>
+      <label><input type="radio" name="decide-{{ part }}" value="kept"{% if self.answered(part, false) %} checked{% endif %}> <span>{% for value in row.kept %}{% call said(value) %}{% endcall %}{% endfor %} <span class="merge-side">{{ t.get("merge-record-of-kept") }}</span></span></label>
+      <label><input type="radio" name="decide-{{ part }}" value="absorbed"{% if self.answered(part, true) %} checked{% endif %}> <span>{% for other in row.absorbed %}{% call said(other.value) %}{% endcall %}{% endfor %} <span class="merge-side">{{ t.get("merge-record-of-absorbed") }}</span></span></label>
+    </fieldset>
+    {% endfor %}
+  </section>
+  {% endif %}
+  <section class="merge-gains" aria-labelledby="merge-gains-title">
+    <h3 id="merge-gains-title">{{ t.get("merge-record-gains") }}</h3>
+    {% if self.gains().next().is_some() %}
+    <dl>{% for row in self.gains() %}<dt>{{ row.label }}</dt>{% for other in row.absorbed %}{% if other.added %}<dd>{% call said(other.value) %}{% endcall %}</dd>{% endif %}{% endfor %}{% endfor %}</dl>
+    {% else %}<p class="muted">{{ t.get("merge-record-gains-nothing") }}</p>{% endif %}
+  </section>
+  <section class="merge-moves" aria-labelledby="merge-moves-title">
+    <h3 id="merge-moves-title">{{ t.get("merge-record-moves") }}</h3>
+    {% if !moves.is_empty() %}<ul>{% for line in moves %}<li>{{ line }}</li>{% endfor %}</ul>
+    {% else %}<p class="muted">{{ t.get("merge-record-moves-nothing") }}</p>{% endif %}
+    {% if let Some(queue) = queue %}<p>{{ queue }}</p>{% endif %}
+  </section>
+  {% if let Some(question) = question %}
+  <fieldset class="move-emptied">
+    <legend>{{ question.legend }}</legend>
+    {% for answer in question.answers %}<label><input type="radio" name="emptied" value="{{ answer.value }}"{% if answer.disabled %} disabled{% endif %}> {{ answer.label }}</label>
+    {% endfor %}
+    {% if let Some(why) = question.why %}<p class="muted">{{ why }}</p>{% endif %}
+  </fieldset>
+  {% endif %}
+  {% endif %}
+  {% if !rows.is_empty() %}
+  <details class="merge-whole">
+    <summary>{{ t.get("merge-record-side-by-side") }}</summary>
+    <table>
+      <thead><tr><th scope="col">{{ t.get("merge-record-property") }}</th><th scope="col">{{ t.get("merge-kept") }}</th><th scope="col">{{ t.get("merge-removed") }}</th></tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr{% if row.choice.is_some() || row.gains() %} class="merge-differs"{% endif %}><th scope="row">{{ row.label }}</th>
+          <td>{% for value in row.kept %}<p>{% call said(value) %}{% endcall %}</p>{% endfor %}</td>
+          <td>{% for other in row.absorbed %}<p>{% call said(other.value) %}{% endcall %}{% if other.added %} <span class="merge-side">{{ t.get("merge-record-added") }}</span>{% endif %}</p>{% endfor %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+  {% endif %}
+  <div class="move-actions">
+    <button type="submit" class="quiet" value="cancel" formnovalidate{% if kept.is_some() %} autofocus{% endif %}>{{ t.get("move-cancel") }}</button>
+    {% if self.offered() %}<button type="button" class="move-confirm"{% if self.owes() %} disabled{% endif %}>{{ t.get("merge-confirm") }}</button>{% endif %}
+  </div>
+</form>

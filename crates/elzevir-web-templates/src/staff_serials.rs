@@ -718,6 +718,19 @@ pub struct ClaimVendorShown {
     pub rows: Vec<ClaimRow>,
 }
 
+/// The e-mail a claim would send, before it goes (late-issues.md, item 19a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClaimPreview {
+    /// Its heading, with how many issues it names.
+    pub title: String,
+    /// The subject.
+    pub subject: String,
+    /// The text.
+    pub body: String,
+    /// The issues it names, sent again by its button.
+    pub issues: Vec<i64>,
+}
+
 /// The claims page (late-issues.md, items 17 to 20).
 #[derive(Template)]
 #[template(path = "staff_serial_claims.html")]
@@ -734,6 +747,8 @@ pub struct StaffSerialClaims<'a> {
     pub vendors: Vec<ClaimVendorLink>,
     /// The vendor chosen.
     pub vendor: Option<ClaimVendorShown>,
+    /// The e-mail of the ticked issues, when it was asked for.
+    pub preview: Option<ClaimPreview>,
     /// What the last claim did.
     pub done: Vec<String>,
     /// Why the claim was refused.

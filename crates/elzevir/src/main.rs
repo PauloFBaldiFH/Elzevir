@@ -73,6 +73,7 @@ mod koha_prefs_cli;
 mod koha_print_settings_cli;
 mod koha_search_filters_cli;
 mod koha_serials_cli;
+mod koha_source_servers_cli;
 mod koha_staff_cli;
 mod koha_statuses_cli;
 mod koha_suggestions_cli;
@@ -856,14 +857,12 @@ fn suggestion_settings(
 
 /// What the web screens take from the server settings and `elzevir.toml`.
 fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> WebConfig {
-    let policy = loaded.policy();
     WebConfig {
         secure_cookies: !settings.insecure_cookies,
         iri_base: settings.iri_base.clone(),
         public_address: settings.public_address.clone(),
         author_table: loaded.author_table.clone(),
         time_zone: loaded.time_zone.clone(),
-        patrons_suspend_holds: policy.patrons_suspend_holds().value,
         reading_history_days: loaded.retention.reading_history_days,
         anonymize_expired_days: loaded.retention.anonymize_expired_days,
         suggestions_days: loaded.retention.suggestions_days,
@@ -873,9 +872,6 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
             .as_ref()
             .is_some_and(|mail| mail.notice_copy_to.is_some()),
         notices_by_email: loaded.mail.is_some(),
-        expires_waiting_holds: policy.expire_waiting_holds().value,
-        patrons_control_auto_renewal: policy.patrons_control_automatic_renewal().value,
-        on_site_checkouts: policy.on_site_checkouts().value,
         carry_notes: loaded.carry_notes,
         previous_issue_loanable: loaded.previous_issue_loanable,
         renewal_adds_suggestion: loaded.renewal_adds_suggestion,
@@ -887,7 +883,6 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         items_made: loaded.items_made,
         receipt_item_statuses: loaded.receipt_item_statuses,
         marc_order: loaded.marc_order.clone(),
-        enrolment_renewal_base: policy.enrolment_renewal_base().value,
         patron_details: loaded.patron_details,
         password_change: loaded.password_change,
         list_sharing: loaded.list_sharing.clone(),
@@ -976,6 +971,7 @@ fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_erasure_requests(Arc::clone(store) as _)
         .with_loan_notes(Arc::clone(store) as _)
         .with_policy_answers(Arc::clone(store) as _)
+        .with_patron_batches(Arc::clone(store) as _)
         .with_own_passwords(Arc::clone(store) as _)
         .with_account_messages(Arc::clone(store) as _)
 }
@@ -1062,6 +1058,7 @@ fn web_app(
     .with_print_settings(Arc::clone(store) as _)
     .with_label_batches(Arc::clone(store) as _)
     .with_shelf_inventories(Arc::clone(store) as _)
+    .with_items_found(Arc::clone(store) as _)
     .with_card_batches(Arc::clone(store) as _)
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
@@ -1166,7 +1163,6 @@ impl Listeners {
 struct Background {
     time_zone: jiff::tz::TimeZone,
     long_overdue: Option<elzevir_domain::long_overdue::LongOverdueSettings>,
-    expire_holds: bool,
     retention: elzevir_app::patrons::Retention,
     /// Whether the installation has the address of the library's privacy policy.
     policy_published: bool,
@@ -1190,7 +1186,6 @@ impl From<&config::Loaded> for Background {
         Self {
             time_zone: loaded.time_zone.clone(),
             long_overdue: loaded.long_overdue,
-            expire_holds: loaded.policy().expire_waiting_holds().value,
             policy_published: loaded.policy_url.is_some(),
             retention: elzevir_app::patrons::Retention {
                 registration_requests: loaded
@@ -1237,7 +1232,7 @@ impl Background {
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
             (self.time_zone.clone(), !self.phone.is_empty()),
-            (self.long_overdue, self.expire_holds, retention),
+            (self.long_overdue, retention),
             self.policy_published,
             instance.to_owned(),
             control.receiver(),

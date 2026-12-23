@@ -869,6 +869,10 @@ patron-error-unknown-message = Este leitor não tem essa mensagem.
 patron-error-message-ended = Esta mensagem já foi encerrada; o cadastro mostra quando, nas mensagens anteriores.
 patron-error-registration-not-waiting = Este cadastro não aguarda mais: alguém já o confirmou.
 patron-error-erasure-answer = Escreva o motivo da recusa, em até 500 caracteres.
+patron-error-batch-size = Uma parte de um lote tem de 1 a 500 leitores.
+patron-error-unknown-batch = Não há lote com este número.
+patron-error-batch-ended = Este lote já terminou e não recebe mais leitores.
+patron-error-batch-undone = Este lote já tinha sido desfeito. Nada mudou agora.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-external-id-taken = Outro leitor já tem este identificador externo. Busque por ele para ver de quem é, ou corrija o número.
 patron-error-unknown-category = Essa categoria não existe mais.
@@ -1191,7 +1195,6 @@ koha-left-topic-offline-operations = operações feitas sem conexão e ainda nã
 koha-left-topic-patron-changes = alterações de cadastro e inscrições de leitores à espera de aprovação
 koha-left-topic-unsent-notices = avisos escritos e não enviados
 koha-left-topic-open-return-claims = alegações em aberto de que um exemplar foi devolvido
-koha-left-topic-record-servers = servidores Z39.50 e SRU para buscar registros
 koha-left-topic-mail-servers = servidores de e-mail
 koha-left-topic-sip-accounts = contas de terminais SIP2
 koha-left-topic-interlibrary-loans = pedidos de empréstimo entre bibliotecas
@@ -1273,6 +1276,31 @@ rules-error-unknown-policy = Essa política de circulação não existe mais.
 choice-group-loans-and-due-dates = Empréstimo e prazo
 choice-return-before-expiry = O vencimento deve parar no fim da validade da inscrição do leitor?
 choice-return-before-expiry-search = vencimento, prazo, validade, inscrição, fim da inscrição, matrícula, ReturnBeforeExpiry
+choice-loan-count-fields = Por que campos devem ser divididas as contagens de empréstimos do dia do leitor? Nenhum: só os totais.
+choice-loan-count-fields-search = contagens, estatísticas, empréstimos de hoje, ficha do leitor, localização, política de circulação, coleção, StatisticsFields
+choice-loan-count-fields-location = Localização
+choice-loan-count-fields-itype = Política de circulação
+choice-loan-count-fields-ccode = Coleção
+choice-loan-count-fields-homebranch = Unidade de origem
+choice-loan-count-fields-holdingbranch = Unidade atual
+choice-renewal-base = A partir de quando a renovação conta o novo prazo?
+choice-renewal-base-search = renovação, renovar, prazo, vencimento, a partir de hoje, ManualRenewalPeriodBase
+choice-renewal-base-date_due = Do vencimento que o empréstimo já tem
+choice-renewal-base-now = Do momento da renovação
+choice-automatic-renewal-base = A partir de quando a renovação automática conta o novo prazo?
+choice-automatic-renewal-base-search = renovação automática, renovar, prazo, vencimento, AutomaticRenewalPeriodBase
+choice-automatic-renewal-base-date_due = Do vencimento que o empréstimo já tem
+choice-automatic-renewal-base-now = Do momento da renovação
+choice-automatic-renewal-notices = O leitor recebe um aviso com o resultado das renovações automáticas?
+choice-automatic-renewal-notices-search = renovação automática, aviso, mensagem, resultado, AutoRenewalNotices
+choice-automatic-renewal-notices-preferences = Sim, como cada leitor escolheu
+choice-automatic-renewal-notices-never = Não, ninguém recebe
+choice-patrons-control-automatic-renewal = O leitor pode ligar e desligar a renovação automática dos próprios empréstimos na página da conta?
+choice-patrons-control-automatic-renewal-search = renovação automática, conta do leitor, desligar, AllowPatronToControlAutorenewal
+choice-on-site-checkouts = O balcão empresta exemplares para uso dentro da biblioteca, com devolução no mesmo dia?
+choice-on-site-checkouts-search = empréstimo local, sala de leitura, uso local, dentro da biblioteca, OnSiteCheckouts
+choice-record-local-use = Quando chega à devolução um exemplar que não está emprestado, conta como uso dentro da biblioteca?
+choice-record-local-use-search = uso local, consulta, devolução, estatística, RecordLocalUseOnReturn
 choice-group-debt-and-fines = Dívida e multa
 choice-checkout-debt-limit = A partir de qual dívida o leitor não pode emprestar?
 choice-checkout-debt-limit-search = dívida, empréstimo, emprestar, limite, teto, deve, débitos, balcão, autoatendimento, noissuescharge
@@ -1378,6 +1406,13 @@ choice-password-change-email = O leitor é avisado por e-mail quando a senha da 
 choice-password-change-email-search = senha, troca, mudança, conta, segurança, e-mail, mensagem, NotifyPasswordChange
 choice-payment-receipt-email = O pagamento ou o abono envia o recibo por e-mail?
 choice-payment-receipt-email-search = pagamento, abono, recibo, tarifas, multas, e-mail, mensagem, AutomaticEmailReceipts
+choice-group-holds = Reservas
+choice-patrons-suspend-holds = O leitor pode suspender e retomar as próprias reservas na página da conta?
+choice-patrons-suspend-holds-search = reserva, suspender, retomar, pausar, conta do leitor, SuspendHoldsOpac
+choice-expire-waiting-holds = A reserva é cancelada quando passa o último dia para buscar?
+choice-expire-waiting-holds-search = reserva, aguardando, retirada, vencida, cancelar, último dia, ExpireReservesMaxPickUpDelay
+choice-total-holds-limit = Quantas reservas o leitor pode ter ao mesmo tempo? Zero não limita.
+choice-total-holds-limit-search = reserva, limite, máximo, total, quantas, maxreserves
 choice-group-enrolment = Inscrição
 choice-membership-expiry-days-notice = Quantos dias antes do fim da inscrição o leitor recebe o aviso? Zero não envia aviso.
 choice-membership-expiry-days-notice-search = inscrição, validade, vencimento, fim, aviso, dias, renovar, MembershipExpiryDaysNotice
@@ -1488,6 +1523,11 @@ choice-preview-next-services = Com { $value }: vale a partir da próxima ficha a
 choice-group-desk-search = Busca no balcão
 choice-item-barcode-fallback-search = Quando nenhum exemplar tem o código digitado para emprestar, procurar no catálogo e oferecer os exemplares encontrados?
 choice-item-barcode-fallback-search-search = código de barras, bipe, busca, catálogo, título, palavra, balcão, emprestar, itemBarcodeFallbackSearch
+choice-enrolment-renewal-base = A partir de quando a inscrição renovada conta o novo período?
+choice-enrolment-renewal-base-search = inscrição, validade, renovar, período, vencimento, BorrowerRenewalPeriodBase
+choice-enrolment-renewal-base-now = Do dia da renovação
+choice-enrolment-renewal-base-dateexpiry = Do fim da inscrição atual
+choice-enrolment-renewal-base-combination = Do que vier depois
 choice-no-limit = Sem limite
 choice-limit-of = Limite de
 choice-number = Número
@@ -1554,6 +1594,11 @@ choices-reset = Usar o padrão
 choices-undo = Desfazer
 choices-saved = Escolha salva. Ela decide a partir da próxima operação.
 choices-reset-done = Escolha de volta ao padrão: o elzevir.toml ou o padrão do Koha volta a decidir.
+choice-file-hidden = O arquivo do servidor (elzevir.toml, { $key }) diz "{ $value }", que não está em uso: vale primeiro a escolha salva aqui.
+choices-take-file = Trazer do arquivo do servidor
+choices-take-file-hint = Salva aqui o que o elzevir.toml diz para este grupo, que deixa de depender do arquivo: { $choices }
+choices-file-taken = Os valores do arquivo do servidor foram salvos aqui.
+choices-error-nothing-in-file = O arquivo do servidor não tem mais nada a trazer para este grupo.
 choices-error-stale = Alguém salvou as escolhas depois que você abriu esta página. A página mostra agora o que está salvo; escolha de novo se precisar.
 choices-error-value = Esse valor não serve para a escolha "{ $choice }". Escolha sim ou não e salve de novo.
 choices-error-amount = "{ $choice }": digite um valor de zero ou mais, com no máximo duas casas decimais, como 5,00. Um limite de 0,00 para em qualquer dívida; para nenhum, escolha "Sem limite".
@@ -2111,6 +2156,8 @@ renew-error-exception-not-permitted = Esta conta não tem a permissão Exceçõe
 renew-error-too-soon = Ainda é cedo para renovar este empréstimo.
 renew-error-too-much-owing = O leitor deve mais do que o limite para renovar.
 renew-error-on-hold = Alguém está esperando este exemplar; ele não pode ser renovado.
+renew-error-changed = Este empréstimo mudou depois que foi mostrado, então não foi renovado. Veja de novo os empréstimos do leitor.
+renewal-rehearsal-too-many = Entram mais de 50 empréstimos, e no máximo 50 são preparados de uma vez. Renove na ficha do leitor.
 renew-error-restricted = Leitor com restrição renova no balcão.
 renew-why-too-many = Este empréstimo foi renovado { $count } vezes; a regra permite { $max }.
 renew-why-too-much-owing = O leitor deve { $amount }; o limite para renovar é { $limit }.
@@ -3417,6 +3464,17 @@ hold-history-ending = Resultado
 hold-history-reason = Motivo
 hold-history-filled = Retirada
 hold-history-cancelled = Cancelada
+loan-counts-title = Empréstimos de hoje, em números
+loan-counts-link-hint = Quantos exemplares o leitor tinha, levou, trouxe de volta e tem agora.
+loan-counts-hint = O que o leitor tinha antes de hoje, levou hoje, devolveu hoje e tem agora. Cada empréstimo conta, mesmo quando o mesmo exemplar sai duas vezes.
+loan-counts-no-history = Este leitor não mantém o histórico de leitura, por isso o que já devolveu hoje não entra em nenhuma contagem. O número de emprestados agora está certo.
+loan-counts-none = Este leitor não tem empréstimo agora, e nenhum devolvido hoje está guardado com o nome dele.
+loan-counts-before = Emprestados antes de hoje
+loan-counts-lent = Emprestados hoje
+loan-counts-returned = Devolvidos hoje
+loan-counts-now = Emprestados agora
+loan-counts-total = Total
+loan-counts-no-name = Sem valor
 trail-patron-title = Histórico
 trail-patron-hint = Tudo o que foi registrado sobre este leitor, do mais recente ao mais antigo. Abrir esta página fica registrado como abertura do cadastro.
 trail-summary = { $total ->
@@ -3484,6 +3542,9 @@ trail-patrons-ask-erasure = Apagamento dos dados pedido pelo leitor
 trail-patrons-withdraw-erasure = Pedido de apagamento retirado pelo leitor
 trail-patrons-approve-erasure = Anonimizado a pedido do leitor
 trail-patrons-decline-erasure = Pedido de apagamento dos dados recusado
+trail-patrons-open-batch = Lote de leitores aberto
+trail-patrons-change-batch = Alterado no lote { $batch }:
+trail-patrons-undo-batch = Lote { $batch } desfeito:
 trail-circ-checkout = Emprestado { $barcode }
 trail-chosen-due = com a data de devolução { $date } pedida no balcão
 trail-desk-exception = por exceção no balcão: { $reason }.
@@ -3496,6 +3557,7 @@ trail-return-date-box = com a data da caixa de devolução, { $date }.
 trail-return-date-given = com a data de devolução informada no balcão, { $date }.
 trail-return-date-terminal = com a data de devolução enviada pelo autoatendimento, { $date }.
 trail-circ-renew = Renovado { $barcode }
+trail-circ-rehearse-renewals = Renovação dos empréstimos preparada, ainda sem renovar nada
 trail-circ-pay = Pagamento recebido
 trail-circ-void = Crédito anulado
 trail-circ-manual-charge = Cobrança manual lançada
@@ -3690,6 +3752,7 @@ trail-patrons-create-category = Categoria cadastrada: { $name }
 trail-patrons-update-category = Categoria salva: { $name }
 trail-patrons-delete-category = Categoria apagada
 trail-patrons-set-category-guarantee = Regras de fiadores alteradas
+trail-patrons-set-category-expiry-notice = Mudou se todos são avisados de que a inscrição está perto do fim
 trail-circ-set-due-notices = Avisos de vencimento alterados
 trail-catalog-settings-profile = Perfil de número de chamada alterado
 trail-catalog-settings-save = Configurações do catálogo salvas
@@ -3699,6 +3762,7 @@ trail-author-table-rollback = Seção da tabela de autores voltou a uma versão 
 trail-circulation-settings-save = Escolha salva: { $choices }
 trail-circulation-settings-reset = Escolha de volta ao padrão: { $choices }
 trail-circulation-settings-migrate-koha = Escolhas trazidas do Koha: { $choices }
+trail-circulation-settings-take-file = Escolhas trazidas do arquivo do servidor: { $choices }
 trail-circulation-settings-add-exception-reason = Motivo de exceção no balcão incluído: { $name }
 trail-circulation-settings-rename-exception-reason = Motivo de exceção no balcão renomeado: { $name }
 trail-circulation-settings-retire-exception-reason = Motivo de exceção no balcão aposentado: { $name }
@@ -4241,6 +4305,7 @@ opac-privacy-kept-notice-payments = Pagamentos citados nos seus recibos por e-ma
 opac-privacy-kept-notice-payment-lines = Valores listados nos seus recibos por e-mail
 opac-privacy-kept-message-preferences = Suas escolhas de mensagens
 opac-privacy-kept-messages = Mensagens para você e sobre você
+opac-privacy-kept-batches = O que a biblioteca mudou no seu cadastro junto com o de outros leitores
 opac-privacy-kept-telegram-links = Conversas do Telegram ligadas a você
 opac-privacy-kept-suggestions = Suas sugestões de compra
 opac-privacy-kept-lists = Listas que você mantém ou que foram compartilhadas com você
@@ -5270,6 +5335,82 @@ import-authority-pending = Relações pendentes
 import-authority-unprojected = Campos com informação sem projeção
 import-patron-plan = Mapeamento de leitores (JSON)
 import-patron-review = Revisar cadastros de leitores
+patron-batches-title = Alterações de vários leitores
+patron-batches-hint = Cada alteração de vários leitores de uma vez tem um número. Abra uma para ver quem mudou ou para desfazê-la por inteiro.
+patron-batches-found = { $count ->
+    [0] Nenhuma alteração de vários leitores ainda
+    [one] 1 lote
+   *[other] { $count } lotes
+}
+patron-batch-pages = Páginas
+patron-batch-number = Lote
+patron-batch-change = Alteração
+patron-batch-made = Feita em
+patron-batch-state = Resultado
+patron-batch-state-done = { $changed } de { $asked } leitores alterados
+patron-batch-state-stopped = Não terminou: { $changed } de { $asked } leitores alterados
+patron-batch-state-undone = Desfeito; { $changed } de { $asked } leitores tinham sido alterados
+patron-batch-change-expires = Fim da inscrição: { $day }
+patron-batch-title = Lote { $batch }
+patron-batch-new-title = Alterar vários leitores
+patron-batch-new-hint = Escolha os leitores e a alteração e veja o que ela faria. Nada é gravado antes de você confirmar.
+patron-batch-who = Quais leitores
+patron-batch-by-cards = Os números de carteirinha abaixo
+patron-batch-cards = Números de carteirinha
+patron-batch-cards-hint = Um por linha, digitados, colados ou lidos com o leitor de código de barras. No máximo 1.000.
+patron-batch-by-filter = Todos os que atendem ao que estiver preenchido abaixo
+patron-batch-any = Qualquer
+patron-batch-from = Inscrição termina de
+patron-batch-to = até
+patron-batch-what = O que alterar
+patron-batch-expires = Novo fim da inscrição
+patron-batch-year = Daqui a 12 meses é { $day }.
+patron-batch-see = Ver o que vai mudar
+patron-batch-preview = O que vai mudar
+patron-batch-changing = { $count ->
+    [0] Nenhum leitor mudaria
+    [one] 1 leitor muda
+   *[other] { $count } leitores mudam
+}
+patron-batch-right = { $count ->
+    [one] 1 leitor já está com este valor
+   *[other] { $count } leitores já estão com este valor
+}
+patron-batch-unknown = { $count } números de carteirinha não foram encontrados; os primeiros estão abaixo
+patron-batch-not-found = Números de carteirinha não encontrados:
+patron-batch-shown = Os primeiros { $shown } de { $total }:
+patron-batch-do = { $count ->
+    [one] Alterar 1 leitor
+   *[other] Alterar { $count } leitores
+}
+patron-batch-before = Antes
+patron-batch-after = Depois
+patron-batch-since = (mudou depois: { $value })
+patron-batch-moved = Nada foi alterado. A prévia dizia { $seen } leitores, e agora { $now } mudariam: alguém editou um leitor nesse meio-tempo. Veja a nova prévia e confirme de novo.
+patron-batch-stopped = A alteração parou antes do fim. O que foi feito está na lista de lotes, onde pode ser desfeito.
+patron-batch-done = Feito.
+patron-batch-undone-now = O lote foi desfeito.
+patron-batch-undone = Desfeito em { $about }
+patron-batch-changed-since = { $count ->
+    [one] 1 leitor mudou depois; desfazer o deixa como está
+   *[other] { $count } leitores mudaram depois; desfazer os deixa como estão
+}
+patron-batch-undo = Desfazer este lote…
+patron-batch-undo-hint = { $count ->
+    [one] 1 leitor volta ao valor que tinha antes do lote.
+   *[other] { $count } leitores voltam ao valor que tinham antes do lote.
+}
+patron-batch-undo-do = { $count ->
+    [one] Desfazer para 1 leitor
+   *[other] Desfazer para { $count } leitores
+}
+patron-batch-nobody = Não há leitor deste lote para mostrar: ele não alterou ninguém, ou os cadastros foram anonimizados ou apagados.
+patron-batch-error-empty = Nenhum leitor foi escolhido. Digite os números de carteirinha ou preencha pelo menos um campo do filtro.
+patron-batch-error-list = Foram digitados { $count } números de carteirinha, e uma lista aceita no máximo { $limit }. Divida a lista ou use o filtro.
+patron-batch-error-many = O filtro encontra { $count } leitores, e um lote aceita no máximo { $limit }. Preencha outro campo do filtro.
+patron-batch-error-date = Não foi possível ler uma data. Escolha-a de novo.
+patron-batch-error-no-date = Falta o novo fim da inscrição. Escolha a data.
+patron-batch-error-form = Não foi possível ler a categoria ou a unidade. Escolha de novo.
 tool-patron-sheet = Importar leitores de planilha do Koha
 patron-sheet-title = Importar leitores de planilha do Koha
 patron-sheet-intro = Um CSV cuja primeira linha traz os nomes das colunas de leitores do Koha (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Faça primeiro a prévia: nada é gravado até você enviar o arquivo de novo com Importar.
@@ -7246,6 +7387,24 @@ call-all = Sempre
 call-later = A partir do segundo número
 call-never = Nunca
 call-separator = Separador entre partes
+call-builder = Partes do número de chamada
+call-builder-hint = Marque as partes que quer usar e ponha-as na ordem da estante. O texto antes e depois de uma parte só aparece quando a parte tem valor, como “v. ” antes do volume.
+call-builder-unread = A composição escrita abaixo não pôde ser lida em partes. Corrija-a ali ou marque as partes de novo aqui.
+call-builder-text = Este texto não pode ter chaves nem ponto e vírgula.
+call-part-class = Classificação
+call-part-notation = Notação de autor
+call-part-edition = Edição
+call-part-year = Ano de publicação
+call-part-volume = Volume
+call-part-chronology = Data do fascículo
+call-part-copy = Número do exemplar
+call-part-inventory = Tombo
+call-part-before = Texto antes
+call-part-after = Texto depois
+call-part-before-row = Texto antes: { $part }
+call-part-after-row = Texto depois: { $part }
+call-part-up = Mover para cima: { $part }
+call-part-down = Mover para baixo: { $part }
 call-layout = Composição na ordem da estante
 call-layout-hint = Separe as partes com ponto e vírgula. Use um campo por parte. Se faltar o valor, o texto ao redor também será omitido. Os campos abaixo representam classificação, notação, edição, ano, volume, data do fascículo, exemplar e tombo.
 call-remove = Apagar perfil
@@ -7335,6 +7494,25 @@ items-column-collection = Coleção
 items-column-policy = Política de circulação
 items-column-copy = Exemplar
 items-column-price = Preço
+
+## Os exemplares de uma busca em lista (docs/specs/catalog/items-as-a-list.md)
+items-found = Exemplares em lista
+items-found-hint = Uma linha para cada exemplar, com as mesmas palavras e filtros do acervo. Os números dos menus contam títulos.
+items-found-as-items = Ver como exemplares
+items-found-as-titles = Ver como títulos
+items-found-words = Palavras
+items-found-acquired-from = Adquirido de
+items-found-acquired-to = até
+items-found-show = Mostrar
+items-found-title = Título
+items-found-place = Unidade e lugar
+items-found-acquired = Adquirido em
+items-found-total = { $count ->
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+items-found-none = Nenhum exemplar atende a esta busca. Tire um filtro ou mude as palavras.
+items-found-shelf-limit = A ordem da estante vale para até { $limit } exemplares, por isso estes vieram pelo código de barras. Escolha uma unidade, uma localização ou uma classe para usá-la.
 items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha. Ctrl+V cola um bloco de células copiado de uma planilha.
 items-error-price = Digite o preço como 12,50 ou 12.50.
 items-error-branch = Nenhuma unidade tem esse ID.
@@ -8552,6 +8730,89 @@ merge-error-kind = Só autoridades da mesma classe se fundem: pessoa com pessoa,
 merge-error-records = As duas têm registro de autoridade. Revise os dois registros antes de fundir.
 merge-with-it = Fundir com ela…
 
+## Fundir blocos do acervo (docs/specs/catalog/record-merge.md, seção 8)
+merge-record-button = Fundir…
+merge-record-label = Fundir este bloco com outro igual
+merge-record-title-hub = Fundir hub
+merge-record-title-work = Fundir obra
+merge-record-title-instance = Fundir instância
+merge-record-find-hub = Hub que fica: busque por uma das obras dele
+merge-record-find-work = Obra que fica: busque por título, autor, ISBN ou código de barras
+merge-record-find-instance = Instância que fica: busque por título, autor, ISBN ou código de barras
+merge-record-not-found = Nada encontrado. Tente outras palavras do título ou do autor.
+merge-record-itself = Escolha outro bloco: este é o mesmo.
+merge-record-hindered = Estes dois não podem ser fundidos agora
+merge-record-related = Um dos dois faz parte do outro ou aponta para ele. Tire essa ligação antes de fundir.
+merge-record-both-deposited = Os dois têm depósito no repositório digital, e cada registro só pode ter um. Resolva os depósitos antes de fundir.
+merge-record-too-much = Juntos, os dois têm mais informações do que cabe em um registro. Tire o que não serve antes de fundir.
+merge-record-choose = Escolha o que fica
+merge-record-choose-why = Aqui os dois dizem coisas diferentes, e só cabe um valor.
+merge-record-all-kept = Usar tudo do bloco que fica
+merge-record-of-kept = do bloco que fica
+merge-record-of-absorbed = do bloco que sai
+merge-record-main = Entrada principal
+merge-record-no = Não
+merge-record-hub-classes = Classes do Hub
+merge-record-gains = O bloco que fica ganha
+merge-record-gains-nothing = Nada: ele já tem tudo o que o outro diz.
+merge-record-moves = O que muda de lugar
+merge-record-moves-nothing = Nada além da descrição.
+merge-record-holds = { $count ->
+    [one] 1 reserva
+   *[other] { $count } reservas
+}
+merge-record-subscriptions = { $count ->
+    [one] 1 assinatura
+   *[other] { $count } assinaturas
+}
+merge-record-order-lines = { $count ->
+    [one] 1 linha de pedido
+   *[other] { $count } linhas de pedido
+}
+merge-record-suggestions = { $count ->
+    [one] 1 sugestão de compra
+   *[other] { $count } sugestões de compra
+}
+merge-record-lists = { $count ->
+    [one] O lugar em 1 lista
+   *[other] O lugar em { $count } listas
+}
+merge-record-covers = { $count ->
+    [one] 1 capa
+   *[other] { $count } capas
+}
+merge-record-deposits = { $count ->
+    [one] 1 depósito no repositório digital, com os arquivos
+   *[other] { $count } depósitos no repositório digital, com os arquivos
+}
+merge-record-named = { $count ->
+    [one] 1 outra descrição que aponta para o bloco que sai
+   *[other] { $count } outras descrições que apontam para o bloco que sai
+}
+merge-record-queue = A fila de reservas passa a seguir a data de cada reserva: { $places }.
+merge-record-queue-kept = { $place }ª do bloco que fica
+merge-record-queue-absorbed = { $place }ª do bloco que sai
+merge-record-queue-more = { $count ->
+    [one] E mais 1.
+   *[other] E mais { $count }.
+}
+merge-record-hub-left = As duas obras estão em hubs diferentes. Se você escolher o outro, “{ $title }” fica sem obras. O que acontece com ele?
+merge-record-hubs-left = As duas obras estão em hubs diferentes, e o hub que você não escolher fica sem obras. O que acontece com ele?
+merge-record-side-by-side = Ver os dois lado a lado
+merge-record-property = Propriedade
+merge-record-added = entra
+merge-record-undecided = Nada foi fundido: ainda falta escolher o que fica.
+merge-record-emptied = Nada foi fundido: diga o que acontece com o bloco que ficaria vazio.
+merge-record-emptied-kept = Nada foi fundido: o bloco que ficaria vazio não pode ir para a lixeira, porque “{ $title }” aponta para ele.
+merge-record-stale = Alguém mudou um dos dois desde que você abriu esta janela, e nada foi fundido. Confira de novo.
+merge-record-gone = Um dos dois não está mais no acervo, e nada foi fundido.
+merge-record-failed = Não foi possível fundir. Tente de novo.
+merge-record-done = Fundidos
+merge-record-done-into = { $absorbed } agora faz parte de { $kept }.
+merge-record-done-moved = Mudou de lugar: { $what }.
+merge-record-done-emptied = Foi para a lixeira por ficar sem nada: { $block }.
+merge-record-open-kept = Abrir o bloco que ficou
+
 ## Autoridades provavelmente duplicadas (docs/specs/catalog/authority-merge.md, itens 17 e 18)
 tool-authority-duplicates = Autoridades duplicadas
 authority-duplicates-title = Autoridades provavelmente duplicadas
@@ -8942,6 +9203,7 @@ trail-source-server-gone = Servidor número { $number }, apagado
 trail-source-server-back = Voltar ao servidor
 trail-sources-add-server = Servidor cadastrado
 trail-sources-enter-servers-of-file = Servidor lido do arquivo elzevir.toml
+trail-sources-migrate-koha-servers = Servidor trazido do Koha
 trail-sources-edit-server = Servidor alterado:
 trail-sources-edit-server-whole = Servidor alterado (não há versão anterior no Histórico para comparar)
 trail-sources-set-server-state-in-use = Posto em uso
@@ -8998,6 +9260,32 @@ assistant-patron-holds = { $holds ->
 assistant-patron-enrolment = Cadastro válido até { $date }
 assistant-patron-clear = Nada impede um empréstimo, uma renovação ou uma reserva.
 assistant-patron-read-at = Como estava às { $time }
+assistant-proposal = Proposta do assistente
+assistant-proposal-loading = Abrindo a proposta…
+assistant-proposal-gone = Esta proposta não está mais aqui e não pode mais ser confirmada. Peça de novo.
+assistant-proposal-expired = O tempo para confirmar esta proposta passou, e nada foi mudado. Peça de novo para ver como está agora.
+assistant-proposal-discarded = Descartada. Nada foi mudado.
+assistant-proposal-running = Está sendo feita agora. A ficha do leitor mostra o resultado.
+assistant-proposal-done = Confirmada. O que aconteceu:
+assistant-proposal-discard = Descartar
+assistant-proposal-until = Nada foi mudado ainda. Pode ser confirmada até as { $time }.
+assistant-renewal-title = Renovação de empréstimos:
+assistant-renewal-would = { $count ->
+    [one] 1 empréstimo seria renovado.
+   *[other] { $count } empréstimos seriam renovados.
+}
+assistant-renewal-days = Devolução em { $before }, renovado até { $after }.
+assistant-renewal-fine = Multa pelo atraso: { $amount }.
+assistant-renewal-still-overdue = Continua em atraso depois da renovação, que conta da devolução anterior.
+assistant-renewal-not = Não seria renovado: { $loans }. { $why }
+assistant-renewal-none = Nenhum destes empréstimos pode ser renovado agora, então não há o que confirmar.
+assistant-renewal-confirm = { $count ->
+    [one] Renovar 1 empréstimo
+   *[other] Renovar { $count } empréstimos
+}
+assistant-renewal-changed = Os empréstimos mudaram depois de mostrados, então nenhum foi renovado. Peça de novo para ver como estão agora.
+assistant-renewal-busy = O sistema está ocupado, e nenhum empréstimo foi renovado. Peça de novo daqui a pouco.
+assistant-renewal-unsure = A renovação não terminou como esperado, e alguns empréstimos podem ter sido renovados. Confira as datas na ficha do leitor antes de renovar de novo.
 assistant-key-own = Quem responde aqui é a sua própria chave. Só você a usa, e o gasto vai para a sua conta.
 assistant-key-library = Quem responde aqui é a chave da biblioteca. O gasto vai para a conta da biblioteca.
 assistant-key-use-own = Usar uma chave só minha
@@ -9140,9 +9428,9 @@ ai-center-own-count = { $count ->
 ai-center-own-save = Salvar esta escolha
 ai-center-own-saved = Escolha salva. Já está em vigor.
 ai-center-patrons-heading = Perguntas sobre leitores
-ai-center-patrons-what = Quem opera o balcão pode escolher um leitor e perguntar, por exemplo, se há algo em atraso. Vem desligado.
+ai-center-patrons-what = Quem opera o balcão pode escolher um leitor e perguntar, por exemplo, se há algo em atraso. Também pode pedir para preparar a renovação dos empréstimos, e só o botão na tela renova. Vem desligado.
 ai-center-patrons-offer = Aceitar perguntas sobre leitores
-ai-center-patrons-sends = Envia só números e datas: quantos empréstimos, atrasos, reservas e cobranças em aberto, e quantos motivos impedem um empréstimo. Vale para a chave da biblioteca e para as chaves de cada pessoa.
+ai-center-patrons-sends = Envia só números e datas: quantos empréstimos, atrasos, reservas e cobranças em aberto, quantos motivos impedem um empréstimo, e quantos empréstimos uma renovação renovaria. Vale para a chave da biblioteca e para as chaves de cada pessoa.
 ai-center-patrons-never = Nunca envia o nome, os documentos, o contato, os títulos, os valores nem os motivos. Isso o Elzevir mostra na tela, direto deste servidor. Cada pergunta sobre um leitor fica registrada no histórico dele.
 ai-center-patrons-save = Salvar esta escolha
 ai-center-no-functions = A IA da biblioteca está desligada, porque nenhuma função está ligada. As outras escolhas foram mantidas.
@@ -10356,6 +10644,14 @@ claims-column-claimed = Última reclamação
 claims-never = Nunca
 claims-tick-label = Reclamar { $number } de { $title }
 claims-send = Reclamar os fascículos marcados
+claims-see = Ver a mensagem
+claims-see-all = Marcar todos e ver a mensagem
+claims-preview = { $count ->
+    [one] A mensagem de { $count } fascículo
+   *[other] A mensagem de { $count } fascículos
+}
+claims-preview-hint = Nada foi enviado ainda. Este é o e-mail que o fornecedor vai receber, um só para todos estes fascículos.
+claims-send-this = Enviar esta mensagem
 claims-done = { $count ->
     [0] A reclamação de { $count } fascículos foi enviada por e-mail.
     [one] A reclamação de { $count } fascículo foi enviada por e-mail.

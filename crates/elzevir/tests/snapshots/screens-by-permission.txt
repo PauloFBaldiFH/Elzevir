@@ -7,6 +7,7 @@
 /equipe/acervo/autoridades/ligar: cataloguing
 /equipe/acervo/autoridades/sem-registro: cataloguing
 /equipe/acervo/autoridades/sem-uso: cataloguing
+/equipe/acervo/exemplares: cataloguing
 /equipe/acervo/exemplares/lote: cataloguing delete_items
 /equipe/acervo/importar: cataloguing
 /equipe/acervo/importar/todos: cataloguing
@@ -105,6 +106,8 @@
 /equipe/leitores/alteracoes: edit_patrons anonymize_patrons
 /equipe/leitores/campos: edit_patrons
 /equipe/leitores/categorias: edit_patrons
+/equipe/leitores/lotes: edit_patrons
+/equipe/leitores/lotes/novo: edit_patrons
 /equipe/leitores/novo: edit_patrons
 /equipe/leitores/planilha: edit_patrons
 /equipe/listas: public_lists
