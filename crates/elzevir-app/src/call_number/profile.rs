@@ -536,7 +536,7 @@ impl Profile {
                 }
             })
             .collect();
-        if count > 0 && (mark.is_empty() || key.starts_with(|c: char| c.is_ascii_digit())) {
+        if count > 0 && (mark.is_empty() || !key.starts_with(|c: char| c.is_ascii_lowercase())) {
             return Err(EntryIssue::NoMark(text.to_owned()));
         }
         Ok(mark)
