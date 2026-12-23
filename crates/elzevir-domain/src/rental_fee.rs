@@ -128,15 +128,15 @@ fn days(period: RentalPeriod<'_>) -> i64 {
         .map_or(0, |calendar| calendar.closed_days(first, last))
 }
 
-/// The whole hours between the two ends, in either order, less 24 for each closed day.
+/// The whole hours between the two ends, in either order, less 24 for each closed day from
+/// `from` to `to`: a renewal that brings the due date forward takes none away.
 ///
 /// Koha: `Koha::Calendar::hours_between`.
 fn hours(period: RentalPeriod<'_>) -> i64 {
     let minute = |moment: &Zoned| moment.timestamp().as_second().div_euclid(60);
     let minutes = (minute(period.to) - minute(period.from)).abs();
-    let (from, to) = (period.from.date(), period.to.date());
     let closed = period.open_days.map_or(0, |calendar| {
-        calendar.closed_days(from.min(to), from.max(to))
+        calendar.closed_days(period.from.date(), period.to.date())
     });
     (minutes - closed * 24 * 60) / 60
 }

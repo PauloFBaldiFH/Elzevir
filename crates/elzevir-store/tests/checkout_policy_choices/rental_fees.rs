@@ -147,6 +147,14 @@ fn in_cents(debits: &str) -> String {
         .join(" ")
 }
 
+/// Pays every debt, so that the next loan is asked nothing about them.
+fn settle(dir: &tempfile::TempDir) {
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute_batch("UPDATE account_lines SET outstanding = 0")
+        .unwrap();
+}
+
 fn last_line(library: &Library) -> i64 {
     library.read("SELECT coalesce(max(id), 0) FROM account_lines")
 }
@@ -234,6 +242,7 @@ fn a_loan_and_its_renewal_charge_what_koha_charges() {
         discount(&library, library.annex, value(at_desk));
         discount(&library, library.central, value(at_item));
 
+        settle(&dir);
         let before = last_line(&library);
         let lent = library.lend(barcode, AT, true).unwrap();
         assert_eq!(debits(&library, before), in_cents(checkout), "{case:?}");
@@ -331,6 +340,8 @@ fn a_list_asks_the_debt_again_only_when_koha_does() {
         let dir = tempfile::tempdir().unwrap();
         let library = renting(&dir, &["1", "2", "3", "4"]);
         owe(&dir, &library, &cents(owed).to_string());
+        // As in the recording: only the limit asks.
+        decide(&library, ChoiceKey::AllFinesNeedOverride, false);
         let mine = cases.iter().filter(|case| case[0] == owed);
         for (case, barcode) in mine.zip(["1", "2", "3", "4"]) {
             let [_, later, preference, says] = case[..] else {
@@ -354,6 +365,7 @@ fn a_loan_with_a_fee_asks_to_be_confirmed_when_koha_does() {
         let [preference, fixed, daily, says] = case[..] else {
             panic!("{case:?}");
         };
+        settle(&dir);
         decide(&library, ChoiceKey::ConfirmRentalFee, preference == "1");
         library.rules(&[("rental_fee", fixed), ("rental_fee_daily", daily)]);
         let asked = match lend_in_list(&library, barcode, false) {
@@ -382,7 +394,7 @@ fn closed_days_cost_nothing_until_the_library_says_so_and_the_preview_agrees() {
     let dir = tempfile::tempdir().unwrap();
     let library = renting(&dir, &["1", "2"]);
     library.rules(&[("rental_fee_daily", "1.00")]);
-    // The branch of the Items is closed on two days of the loan.
+    // The branch of the Items is closed on two days, which also put the due date two later.
     let closed = CirculationCommand::ChangeCalendar(CalendarChange {
         branch: library.central,
         action: CalendarAction::SetDates {
@@ -394,7 +406,8 @@ fn closed_days_cost_nothing_until_the_library_says_so_and_the_preview_agrees() {
     });
     submit(&library.store, WriteCommand::Circulation(closed)).unwrap();
     let at: Zoned = format!("{AT}[America/Sao_Paulo]").parse().unwrap();
-    for (barcode, skips, days) in [("1", true, 3), ("2", false, 5)] {
+    for (barcode, skips, days) in [("1", true, 5), ("2", false, 7)] {
+        settle(&dir);
         decide(&library, ChoiceKey::RentalSkipsClosedDays, skips);
         let preview = library
             .store
