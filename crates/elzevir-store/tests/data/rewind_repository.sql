@@ -1,3 +1,5 @@
+-- Undo migration 282 (the claims; its choices go with `circulation_settings` below).
+DROP TABLE return_claims;
 -- Undo migration 281 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');

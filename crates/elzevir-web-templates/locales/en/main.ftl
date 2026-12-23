@@ -2706,6 +2706,14 @@ choice-print-notices-max-lines = How many items does a printed overdue notice li
 choice-print-notices-max-lines-search = printed notice, overdue, paper, form, lines, items, limit, PrintNoticesMaxLines
 choice-email-overdues-no-email = Is the library told by e-mail of the day's overdue notices that wait on paper because the patron has no e-mail address?
 choice-email-overdues-no-email-search = overdue, notice, paper, print, no e-mail, staff, library, report, EmailOverduesNoEmail, AddressForFailedOverdueNotices
+choice-group-return-claims = Returns the patron claims
+choice-claim-returned-charge-fee = When a patron says a book on loan was already returned, is the loss of the book charged at once?
+choice-claim-returned-charge-fee-search = claim, returned, already returned, lost, charge, fee, replacement, ClaimReturnedChargeFee
+choice-claim-returned-charge-fee-ask = The desk decides each time
+choice-claim-returned-charge-fee-charge = Always
+choice-claim-returned-charge-fee-no_charge = Never while the book is looked for
+choice-claim-returned-lost-value = Which lost status number does an item get when a patron says it was already returned? Zero uses number 1.
+choice-claim-returned-lost-value-search = claim, returned, already returned, lost, status, number, ClaimReturnedLostValue
 choice-preview-prints-shortened = { $waiting ->
     [0] No overdue notice waits to be printed now.
    *[other] Of { $waiting } overdue notices waiting to be printed now, { $shortened } would list part of their items.
@@ -5489,6 +5497,7 @@ opac-privacy-kept-holds = Holds now open
 opac-privacy-kept-ended-holds = Ended holds linked to you
 opac-privacy-kept-account-lines = Debts and payments
 opac-privacy-kept-account-offsets = Payments applied to debts
+opac-privacy-kept-return-claims = Books you said you had already returned
 opac-privacy-kept-restrictions = Suspensions and blocks
 opac-privacy-kept-notices = Notices sent to you
 opac-privacy-kept-notice-items = Items named in your notices
@@ -5713,6 +5722,10 @@ hub-pending-loan-notes = { $count ->
 checkin-patron-note = Patron’s note of { $date }: { $note }
 trail-circ-write-loan-note = Note about the loan written by the patron
 trail-circ-remove-loan-note = Note about the loan removed by the patron
+trail-circ-claim-returned = The patron said the item was already returned
+trail-circ-settle-return-claim-lost = Return the patron claimed: the item was given up as lost
+trail-circ-settle-return-claim-withdrawn = Return the patron claimed: recorded by mistake and withdrawn
+trail-circ-settle-return-claim-brought = Return the patron claimed: the patron brought the item
 trail-circ-mark-loan-notes = { $state ->
     [on] Patron’s note about the loan marked as seen
    *[off] Patron’s note about the loan marked as not seen
@@ -6076,6 +6089,12 @@ item-status-saved = Saved.
 item-status-charged = The patron was charged { $amount }.
 item-status-loan-ended = The loan ended.
 item-status-transfer-cancelled = Its transfer was cancelled.
+return-claim-error-loan = This patron no longer has this loan. Open the record again to see it as it is now.
+return-claim-error-claimed = This loan already has a claim that the item was returned.
+return-claim-error-note = A note has at most 1,000 characters.
+return-claim-error-unknown = This patron has no such claim.
+return-claim-error-open = This claim is still open: the item was not found yet.
+return-claim-error-settled = This claim was already settled meanwhile. Open the record again to see how.
 item-status-error-unknown = No such item.
 item-status-error-stale = Someone changed this status meanwhile; check it and try again.
 item-status-error-number = Choose a status from the list.

@@ -329,6 +329,7 @@ pub(crate) fn settle(
              VALUES (?1, ?2, 'APPLY', ?3, ?4)",
             params![credit, debit, -cancelled, at],
         )?;
+        crate::return_claims::loss_settled(connection, *debit, at)?;
     }
     Ok((applied, left))
 }

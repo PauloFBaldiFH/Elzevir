@@ -261,10 +261,7 @@ fn record_loan(
     )?;
     if before.lost != 0 {
         // Koha: `AddIssue` sets `itemlost` to 0, and `Koha::Item::store` runs the finding.
-        let place = crate::lost_found::FoundAt {
-            desk: Some(request.desk),
-            checkin: false,
-        };
+        let place = crate::lost_found::FoundAt::desk(request.desk);
         let rules = read_rules(connection)?;
         let found =
             crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;

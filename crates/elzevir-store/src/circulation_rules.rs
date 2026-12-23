@@ -19,7 +19,8 @@ use crate::undo_checkout::undo;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages,
     account_reductions, accounts, due_notices, hold_pickup, hold_reasons, holds, item_status,
-    loan_notes, loans, notice_center, notices, renewals, returns, transfers, waiting_holds,
+    loan_notes, loans, notice_center, notices, renewals, return_claims, returns, starting_rules,
+    transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -57,9 +58,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
     let (connection, policy) = (tx.connection(), tx.circulation_policy()?);
     match command {
         CirculationCommand::SetRules(change) => set_rules_by_staff(connection, change),
-        CirculationCommand::SetStartingRules { values } => {
-            crate::starting_rules::set(connection, values)
-        }
+        CirculationCommand::SetStartingRules { values } => starting_rules::set(connection, values),
         CirculationCommand::ChangeCalendar(change) => crate::calendar::change(connection, change),
         CirculationCommand::Checkout(request) => {
             loans::checkout(connection, (request, tx.actor()), &policy)
@@ -77,6 +76,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetItemStatus(change) => {
             item_status::set_status(connection, change, &policy)
         }
+        CirculationCommand::ReturnClaim(command) => return_claims::apply(tx, command),
         CirculationCommand::ChangeStatusName(name) => item_status::change_name(connection, name),
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
         CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),

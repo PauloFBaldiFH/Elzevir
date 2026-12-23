@@ -496,6 +496,15 @@
     `itemBarcodeFallbackSearch`: whether a code no Item has is looked for in
     the catalog at the checkout. Migration 262 adds the column. It has no
     impact preview, because it changes no loan and no record.
+36. **The group "Returns the patron claims"** (evolution roadmap item
+    `W3-19`, part 2; [return claims](../circulation/return-claims.md), items
+    3, 5 and 19). `claim_returned_charge_fee`, from
+    `ClaimReturnedChargeFee`, is one of `ask` (the default), `charge` and
+    `no_charge`: whether the patron is charged for the loss when the claim
+    is made. `claim_returned_lost_value`, from `ClaimReturnedLostValue`, is
+    the lost status a claimed Item gets; zero, the default, uses
+    number 1, Lost. Neither has a preview: what patrons will claim is not known,
+    and no open claim changes. Its migration adds the two columns.
 
 ## 2. Koha origins
 

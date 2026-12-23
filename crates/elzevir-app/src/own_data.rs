@@ -20,6 +20,7 @@ pub const SECTIONS: &[&str] = &[
     "loans",
     "loan_notes",
     "returned_loans",
+    "return_claims",
     "holds",
     "ended_holds",
     "account_lines",

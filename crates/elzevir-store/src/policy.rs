@@ -19,6 +19,7 @@ use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use rusqlite::{Connection, OptionalExtension, Row};
@@ -108,7 +109,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     restrict_failed_notices, patron_changes_pickup, patron_loan_notes,
                     patron_age_restriction, patron_self_registration_age_restriction,
                     show_patron_first_name, notice_email, policy_consent,
-                    unsubscribe_reflection_days
+                    unsubscribe_reflection_days, claim_returned_charge_fee,
+                    claim_returned_lost_value
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -176,6 +178,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     notice_email: text(row, 46)?.as_deref().and_then(NoticeEmail::from_name),
                     policy_consent: text(row, 47)?.as_deref().and_then(PolicyConsent::from_name),
                     unsubscribe_reflection_days: whole(row, 48)?,
+                    claim_returned_charge_fee: text(row, 49)?
+                        .as_deref()
+                        .and_then(ClaimCharge::from_koha),
+                    claim_returned_lost_value: whole(row, 50)?,
                 })
             },
         )

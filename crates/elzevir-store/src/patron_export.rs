@@ -88,6 +88,14 @@ const LISTS: &[(&str, &str)] = &[
          LEFT JOIN patron_field_options o ON o.id = v.option_id
          WHERE v.patron_id = ?1 ORDER BY f.name, v.id",
     ),
+    // What the patron said they had already returned (return-claims.md, item 1).
+    (
+        "return_claims",
+        "SELECT c.loan_id, i.barcode AS item_barcode, c.made_at, c.note, c.outcome, c.settled_at,
+                c.found_at
+         FROM return_claims c LEFT JOIN items i ON i.id = c.item_id
+         WHERE c.patron_id = ?1 ORDER BY c.id",
+    ),
     (
         "restrictions",
         "SELECT * FROM patron_restrictions WHERE patron_id = ?1 ORDER BY id",

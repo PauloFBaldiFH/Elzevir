@@ -1218,6 +1218,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("manual_charges.sql"),
     // 281: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
+    // 282: what patrons say they already returned (return-claims.md), and its two choices,
+    // columns added by `circulation_settings::add_return_claim_columns` when missing.
+    include_str!("return_claims.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1375,6 +1378,8 @@ const SECOND_EMAIL_VERSION: i64 = 278;
 /// The migration of the patrons' answers to the privacy policy and of the accounts closed
 /// after a refusal (W2-26).
 const POLICY_ANSWERS_VERSION: i64 = 279;
+/// The migration of the claims of returned Items and of their choices (W3-19).
+const RETURN_CLAIMS_VERSION: i64 = 282;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1623,6 +1628,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
+        }
+        RETURN_CLAIMS_VERSION => {
+            crate::circulation_settings::add_return_claim_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,

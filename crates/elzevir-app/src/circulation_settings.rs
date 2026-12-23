@@ -7,11 +7,12 @@
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
 use elzevir_domain::guarantor::SharedField;
-use elzevir_domain::high_holds::IgnoredStatus;
+use elzevir_domain::high_holds::{IgnoredStatus, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
+use elzevir_domain::return_claim::ClaimCharge;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::staff::Permission;
@@ -638,6 +639,8 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::RenewalNotice => boolean(policy.renewal_notice()),
         ChoiceKey::HoldPlacedPatronEmail => boolean(policy.hold_placed_patron_email()),
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
+        ChoiceKey::ClaimReturnedChargeFee => claim_charge(policy.return_claim_charge()),
+        ChoiceKey::ClaimReturnedLostValue => whole(policy.claim_returned_lost_value()),
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {
@@ -674,11 +677,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             whole(policy.decrease_loan_high_holds_duration())
         }
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
-            let resolved = policy.decrease_loan_high_holds_ignore_statuses();
-            set_of(
-                resolved.value.iter().map(IgnoredStatus::koha_name),
-                resolved.source,
-            )
+            ignored_statuses(policy.decrease_loan_high_holds_ignore_statuses())
         }
     }
 }
@@ -690,6 +689,19 @@ fn set_of(names: impl Iterator<Item = &'static str>, source: Source) -> Resolved
         value: ChoiceValue::OptionSet(OptionSet::of(names).unwrap_or(OptionSet::EMPTY)),
         source,
     }
+}
+
+/// The Item statuses that high holds ignore as a set choice, with its source.
+fn ignored_statuses(resolved: Resolved<IgnoredStatuses>) -> Resolved<ChoiceValue> {
+    set_of(
+        resolved.value.iter().map(IgnoredStatus::koha_name),
+        resolved.source,
+    )
+}
+
+/// Whether a claim charges the patron as a choice, with its source.
+const fn claim_charge(resolved: Resolved<ClaimCharge>) -> Resolved<ChoiceValue> {
+    named(resolved.value.koha_name(), resolved.source)
 }
 
 /// Fields of the patron form as a set choice, with its source.

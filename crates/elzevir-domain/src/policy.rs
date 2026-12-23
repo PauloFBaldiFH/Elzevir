@@ -34,6 +34,7 @@ use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
 use crate::patron_form::{FormFields, PatronForm};
 use crate::policy_consent::PolicyConsent;
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
+use crate::return_claim::ClaimCharge;
 use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
 
@@ -249,6 +250,12 @@ pub struct CirculationRow {
     /// `circulation.privacy.unsubscribe_reflection_days` (Koha:
     /// `UnsubscribeReflectionDelay`).
     pub unsubscribe_reflection_days: Option<u32>,
+    /// `circulation.return_claims.claim_returned_charge_fee` (Koha:
+    /// `ClaimReturnedChargeFee`).
+    pub claim_returned_charge_fee: Option<ClaimCharge>,
+    /// `circulation.return_claims.claim_returned_lost_value` (Koha:
+    /// `ClaimReturnedLostValue`).
+    pub claim_returned_lost_value: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -304,6 +311,8 @@ impl CirculationRow {
         notice_email: None,
         policy_consent: None,
         unsubscribe_reflection_days: None,
+        claim_returned_charge_fee: None,
+        claim_returned_lost_value: None,
         row_version: 0,
     };
 
@@ -401,6 +410,7 @@ pub struct CirculationPolicy {
     notice_email: Resolved<NoticeEmail>,
     policy_consent: Resolved<PolicyConsent>,
     unsubscribe_reflection_days: Resolved<u32>,
+    return_claims: ReturnClaimChoices,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -595,6 +605,25 @@ impl HighHoldsChoices {
     }
 }
 
+/// What a claim that an Item was returned does, by the library's choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ReturnClaimChoices {
+    charge: Resolved<ClaimCharge>,
+    lost_value: Resolved<u32>,
+}
+
+impl ReturnClaimChoices {
+    const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            charge: saved_or_koha(row.saved(row.claim_returned_charge_fee), ClaimCharge::Ask),
+            lost_value: saved_or_koha(
+                row.saved(row.claim_returned_lost_value),
+                koha_whole_number(ChoiceKey::ClaimReturnedLostValue),
+            ),
+        }
+    }
+}
+
 /// The value a new Koha installation has for `decreaseLoanHighHoldsControl`, from the
 /// registry.
 const fn koha_high_holds_control() -> HighHoldsControl {
@@ -782,6 +811,7 @@ impl CirculationPolicy {
             ),
             service_idle: saved_or_koha(row.saved(row.service_idle), default_service_idle()),
             event_notices: EventNoticeChoices::resolve(row),
+            return_claims: ReturnClaimChoices::resolve(row),
             print_notices_max_lines: saved_or_koha(
                 row.saved(row.print_notices_max_lines),
                 koha_whole_number(ChoiceKey::PrintNoticesMaxLines),
@@ -1250,6 +1280,27 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn unsubscribe_reflection_days(&self) -> Resolved<u32> {
         self.unsubscribe_reflection_days
+    }
+
+    /// Whether a claim that an Item was returned charges the patron for its loss (Koha:
+    /// `ClaimReturnedChargeFee`, `ask`).
+    #[must_use]
+    pub const fn return_claim_charge(&self) -> Resolved<ClaimCharge> {
+        self.return_claims.charge
+    }
+
+    /// The number chosen for the lost status of a claimed Item, 0 for none chosen (Koha:
+    /// `ClaimReturnedLostValue`, empty).
+    #[must_use]
+    pub const fn claim_returned_lost_value(&self) -> Resolved<u32> {
+        self.return_claims.lost_value
+    }
+
+    /// The lost status a claimed Item gets: the number chosen, else 1. Koha offers no claims
+    /// until a number is chosen.
+    #[must_use]
+    pub fn return_claim_status(&self) -> i64 {
+        i64::from(self.return_claims.lost_value.value).max(1)
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
