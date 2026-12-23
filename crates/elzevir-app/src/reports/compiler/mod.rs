@@ -21,7 +21,7 @@ use elzevir_domain::catalog::{BranchId, Money};
 
 use jiff::civil::Date;
 
-use super::definition::{Answer, Asked, Checked};
+use super::definition::{Answer, Asked, Checked, Show};
 use super::model::{Entity, Exposure, Field, Scope};
 use crate::staff::Permission;
 pub use described::{RESOURCE, WordRule};
@@ -55,7 +55,9 @@ pub struct Filled<'a> {
 pub struct Query {
     lines: Statement,
     total: Statement,
+    totals: bool,
     limit: Option<u32>,
+    of_branches: bool,
 }
 
 impl Query {
@@ -76,10 +78,23 @@ impl Query {
         page
     }
 
-    /// How many lines there are in all: one number.
+    /// Whether the branches granted to the account decided which rows were read.
+    #[must_use]
+    pub const fn of_branches(&self) -> bool {
+        self.of_branches
+    }
+
+    /// One line: how many lines there are in all and, when the report has totals, what each
+    /// column comes to, with nothing for a column that has none.
     #[must_use]
     pub const fn total(&self) -> &Statement {
         &self.total
+    }
+
+    /// Whether the report has a line of totals.
+    #[must_use]
+    pub const fn totals(&self) -> bool {
+        self.totals
     }
 }
 
@@ -156,6 +171,14 @@ pub enum CompileError {
         /// What the account lacks.
         permission: Permission,
     },
+    /// An entity whose rows the account may not read.
+    #[error("the rows of {entity} need the permission {}", permission.as_str())]
+    Closed {
+        /// The Fluent message with the name of the entity.
+        entity: &'static str,
+        /// What the account lacks.
+        permission: Permission,
+    },
 }
 
 /// The query of a report.
@@ -188,9 +211,21 @@ fn compile_under(
     let definition = filled.report.definition();
     let builder = || Builder::new(filled, access, rules);
     let limit = definition.limit.map(std::num::NonZeroU32::get);
+    let totals = match &definition.show {
+        Show::Rows(rows) => !rows.totals.is_empty(),
+        // Without groups, its one line is the total.
+        Show::Summary(summary) => summary.totals && !summary.groups.is_empty(),
+    };
+    let (lines, of_branches) = builder().lines(definition)?;
     Ok(Query {
-        lines: builder().lines(definition)?,
-        total: builder().total(definition, limit)?,
+        lines,
+        of_branches,
+        total: if totals {
+            builder().totals(definition, limit)?
+        } else {
+            builder().total(definition, limit)?
+        },
+        totals,
         limit,
     })
 }

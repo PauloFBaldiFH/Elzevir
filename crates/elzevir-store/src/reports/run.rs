@@ -9,7 +9,7 @@ use elzevir_app::reports::compiler::{
 };
 use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::projections::STUDIO;
-use elzevir_app::reports::run::{Asked, MAX_PAGE, Narrow, ReportPage, RunError};
+use elzevir_app::reports::run::{Asked, MAX_PAGE, Narrow, ReportPage, RunError, Totals};
 use elzevir_app::reports::search_text;
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
@@ -38,35 +38,65 @@ pub(super) fn page_with(
     limit: Duration,
     between: impl FnOnce(),
 ) -> Result<ReportPage, RunError> {
-    reading(db, operator, STUDIO, asked.filled, limit, |tx, query| {
-        let lines = query.lines(asked.skip, asked.most.min(MAX_PAGE));
-        let mut page = Vec::new();
-        read(tx, &lines, |line| {
-            page.push(line);
-            ControlFlow::Continue(())
-        })?;
-        between();
-        let total = tx
-            .prepare(&query.total().sql)?
-            .query_row(params_from_iter(bound(query.total())), |row| row.get(0))?;
-        Ok(ReportPage {
-            lines: page,
-            total: super::count(total),
-        })
+    reading(
+        db,
+        operator,
+        STUDIO,
+        asked.filled,
+        limit,
+        |tx, query, branches| {
+            let lines = query.lines(asked.skip, asked.most.min(MAX_PAGE));
+            let mut page = Vec::new();
+            read(tx, &lines, |line| {
+                page.push(line);
+                ControlFlow::Continue(())
+            })?;
+            between();
+            let (total, totals) = totals(tx, query)?;
+            Ok(ReportPage {
+                lines: page,
+                total,
+                totals,
+                branches: query.of_branches().then_some(branches),
+            })
+        },
+    )
+}
+
+/// How many lines there are, and what their columns come to when the report has totals.
+fn totals(db: &Connection, query: &Query) -> rusqlite::Result<(u64, Option<Totals>)> {
+    let statement = query.total();
+    let mut prepared = db.prepare(&statement.sql)?;
+    let width = prepared.column_count();
+    prepared.query_row(params_from_iter(bound(statement)), |row| {
+        let totals = (query.totals())
+            .then(|| (1..width).map(|at| cell(row.get(at)?)).collect())
+            .transpose()?;
+        Ok((super::count(row.get(0)?), totals))
     })
 }
 
-/// Gives every line to `visit` until it breaks.
+/// Gives every line to `visit` until it breaks, and returns the totals when it does not.
 pub(super) fn visit(
     db: &mut Connection,
     operator: StaffId,
     filled: Filled<'_>,
     limit: Duration,
     visit: &mut dyn FnMut(Vec<Option<Cell>>) -> ControlFlow<()>,
-) -> Result<(), RunError> {
+) -> Result<Option<Totals>, RunError> {
     let needed = [STUDIO, &[Permission::ReportExport]].concat();
-    reading(db, operator, &needed, filled, limit, |tx, query| {
-        read(tx, &query.lines(0, u64::MAX), visit)
+    reading(db, operator, &needed, filled, limit, |tx, query, _| {
+        let mut whole = true;
+        read(tx, &query.lines(0, u64::MAX), |line| {
+            let next = visit(line);
+            whole = next.is_continue();
+            next
+        })?;
+        if whole && query.totals() {
+            Ok(totals(tx, query)?.1)
+        } else {
+            Ok(None)
+        }
     })
 }
 
@@ -112,7 +142,7 @@ fn reading<T>(
     needed: &[Permission],
     filled: Filled<'_>,
     limit: Duration,
-    read: impl FnOnce(&Connection, &Query) -> rusqlite::Result<T>,
+    read: impl FnOnce(&Connection, &Query, Vec<String>) -> rusqlite::Result<T>,
 ) -> Result<T, RunError> {
     let failed = |error: rusqlite::Error| {
         if error.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
@@ -144,17 +174,16 @@ fn reading<T>(
     if !needed.iter().all(|needed| permissions.contains(needed)) {
         return Err(RunError::NotAllowed);
     }
-    let branches: Vec<BranchId> = super::circulation::branches(&tx, operator)
+    let (branches, names): (Vec<BranchId>, _) = super::circulation::branches(&tx, operator)
         .map_err(failed)?
         .into_iter()
-        .map(|(branch, _)| branch)
-        .collect();
+        .unzip();
     let access = Access {
         branches: &branches,
         permissions: &permissions,
     };
     let query = compile(filled, access)?;
-    read(&tx, &query).map_err(failed)
+    read(&tx, &query, names).map_err(failed)
 }
 
 /// A list of the library in the order a person looks for a name in it.

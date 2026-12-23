@@ -6,6 +6,7 @@
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::assistant::guide::{DeskCount, DeskCounts, Place};
 use elzevir_app::import::independent::Class;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{HubLink, HubSection, StaffHub};
@@ -217,6 +218,20 @@ impl Counts {
     }
 }
 
+/// Whether what `count` counts is this operator's: the list of the patrons' requests opens
+/// to who answers any of its three kinds, and shows each its own.
+fn answers(count: Count, state: &AppState, session: &ActiveSession) -> bool {
+    match count {
+        Count::DetailRequests => crate::staff_bar::manages_patrons(state, session),
+        // A library that takes no registration has no such list.
+        Count::SelfRegistrations => {
+            state.registration.is_some() && crate::staff_bar::manages_patrons(state, session)
+        }
+        Count::ErasureRequests => crate::patron_erasure::answers(state, session),
+        _ => true,
+    }
+}
+
 /// The size of `line`'s list as it opens, and the address that lists exactly what was
 /// counted when it is not the list's own (§22 item 19). Each count is read through the
 /// port of the domain that owns the list, the one the list itself reads.
@@ -237,7 +252,9 @@ async fn count(
             (count, href)
         })
     };
-    let edits = crate::staff_bar::manages_patrons(state, session);
+    if !answers(line.count, state, session) {
+        return None;
+    }
     match line.count {
         Count::HoldsToPull => at_branch(counts.circulation.map(|work| work.holds_to_pull)),
         // These lists are always the active branch's, so their addresses name none.
@@ -246,11 +263,8 @@ async fn count(
         Count::WaitingHolds => at_branch(counts.circulation.map(|work| work.waiting_holds)),
         Count::LoanNotes => at_branch(counts.circulation.map(|work| work.loan_notes)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
-        // The list opens to who answers any of its three kinds, and shows each its own.
-        Count::DetailRequests | Count::SelfRegistrations if !edits => None,
         Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
         Count::SelfRegistrations => own(crate::waiting_registrations::opening_count(state).await),
-        Count::ErasureRequests if !crate::patron_erasure::answers(state, session) => None,
         Count::ErasureRequests => own(counts.patrons.map(|work| work.erasure_requests)),
         Count::PendingSuggestions => own(crate::suggestion_worklist::opening_count(state).await),
         Count::LateOrderLines => own(crate::late_orders::opening_count(state).await),
@@ -265,6 +279,7 @@ async fn count(
             .await
             .map(|count| (count, Some(crate::incomplete::any_url()))),
         Count::TitlesToCatalog => own(crate::titles_to_catalog::opening_count(state).await),
+        Count::DeskRecords => own(crate::desk_records::opening_count(state).await),
         Count::SharedIdentifiers => crate::authority_duplicates::identifier_count(state)
             .await
             .map(|(count, href)| (count, Some(href))),
@@ -305,6 +320,61 @@ async fn pending(hub: &str, state: &AppState, session: &ActiveSession) -> Vec<Hu
     shown
 }
 
+/// The hubs whose work lists are the desk's, for the assistant's counters.
+const DESK: [&str; 2] = ["circulation", "patrons"];
+
+/// The desk's work lists this operator may open, each with its size, zero too
+/// (docs/specs/interface/assistant.md, section 5.8).
+pub(crate) async fn desk_counts(state: &AppState, session: &ActiveSession) -> DeskCounts {
+    let t = &state.inner.i18n;
+    let desk = || PENDING.iter().filter(|line| DESK.contains(&line.hub));
+    let lines: Vec<&PendingEntry> = desk()
+        .filter(|line| (line.allowed)(state, session) && answers(line.count, state, session))
+        .collect();
+    if lines.is_empty() {
+        let needs = crate::refusal::opened_by(session, |session| {
+            desk().any(|line| (line.allowed)(state, session))
+        });
+        return DeskCounts {
+            needs: needs
+                .into_iter()
+                .map(|one| t.get(&format!("staff-permission-{}", one.as_str())))
+                .collect(),
+            ..DeskCounts::default()
+        };
+    }
+    let branch = crate::active_branch::active(state, session).await;
+    let counts = Counts::read(&lines, state, branch).await;
+    let named = crate::active_branch::branches(state, session)
+        .await
+        .into_iter()
+        .find(|one| branch.is_some_and(|branch| one.id == branch.0))
+        .map(|one| one.name);
+    let mut work = DeskCounts {
+        branch: named,
+        ..DeskCounts::default()
+    };
+    for line in lines {
+        let Some((count, href)) = count(line, &counts, state, session).await else {
+            work.incomplete = true;
+            continue;
+        };
+        let name = |key: Option<&str>| key.map(|key| t.get(key)).unwrap_or_default();
+        let screen = SCREENS.iter().find(|screen| screen.route == line.route);
+        let hub = HUBS.iter().find(|hub| hub.key == line.hub);
+        work.counts.push(DeskCount {
+            text: t.get_numbers(line.text_key, &[("count", count)]),
+            count,
+            list: Place {
+                name: name(screen.map(|screen| screen.name_key)),
+                area: name(hub.map(|hub| hub.name_key)),
+                href: href.unwrap_or_else(|| line.route.to_owned()),
+            },
+        });
+    }
+    work
+}
+
 /// The letter of the bar's scope that leads to `screen`, for an operator who may use it.
 pub(crate) fn scope_keys(
     screen: &Screen,
@@ -340,6 +410,7 @@ mod tests {
             Count::UnusedAuthorities,
             Count::IncompleteRecords,
             Count::TitlesToCatalog,
+            Count::DeskRecords,
             Count::SharedIdentifiers,
             Count::PastBin,
             Count::StagedBatches,
