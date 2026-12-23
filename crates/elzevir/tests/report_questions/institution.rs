@@ -42,9 +42,9 @@ impl Who {
     }
 
     /// Gives one's own report to the institution.
-    fn give(&self, id: i64, name: &str, shelf: &str) -> String {
+    fn give(&self, id: i64, name: &str, place: &str) -> String {
         let path = format!("{STUDIO}/{id}/instituicao");
-        self.post(&path, &format!("revision=1&name={name}&{shelf}"))
+        self.post(&path, &format!("revision=1&name={name}&{place}"))
     }
 }
 
