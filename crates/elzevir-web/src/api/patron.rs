@@ -716,6 +716,7 @@ pub(crate) async fn renew(
             desk: None,
             at,
             by_patron: Some(patron),
+            as_shown: None,
         };
         desk.renew_own(patron, request).map(Some)
     })
@@ -755,8 +756,10 @@ pub(crate) async fn suspend_hold(
     Path(hold): Path<String>,
     body: Result<Json<SuspensionBody>, JsonRejection>,
 ) -> Response {
-    let Some((patron, hold)) = suspension_target(&state, &headers, &hold) else {
-        return suspension_denied(&state, &headers);
+    let (patron, hold) = match suspension_target(&state, &headers, &hold).await {
+        Ok(Some(target)) => target,
+        Ok(None) => return suspension_denied(&state, &headers),
+        Err(_) => return unavailable(),
     };
     let Ok(Json(body)) = body else {
         return bad_request();
@@ -776,25 +779,32 @@ pub(crate) async fn resume_hold(
     headers: HeaderMap,
     Path(hold): Path<String>,
 ) -> Response {
-    let Some((patron, hold)) = suspension_target(&state, &headers, &hold) else {
-        return suspension_denied(&state, &headers);
+    let (patron, hold) = match suspension_target(&state, &headers, &hold).await {
+        Ok(Some(target)) => target,
+        Ok(None) => return suspension_denied(&state, &headers),
+        Err(_) => return unavailable(),
     };
     change_suspension(&state, patron, hold, SuspensionChange::Resume).await
 }
 
 /// The patron and the hold of a suspension request, when the token is good, the library
-/// lets patrons suspend and the id is a number.
-fn suspension_target(
+/// lets patrons suspend and the id is a number; the error is a policy that cannot be read.
+async fn suspension_target(
     state: &AppState,
     headers: &HeaderMap,
     hold: &str,
-) -> Option<(PatronId, HoldId)> {
-    state.loans.as_ref()?;
-    if !state.inner.config.patrons_suspend_holds {
-        return None;
+) -> Result<Option<(PatronId, HoldId)>, StatusCode> {
+    if state.loans.is_none() {
+        return Ok(None);
     }
-    let (_, patron) = bearer(state, headers)?;
-    Some((patron.id, HoldId(hold.parse().ok()?)))
+    let Some((_, patron)) = bearer(state, headers) else {
+        return Ok(None);
+    };
+    let policy = crate::policy_in_force::read(state).await?;
+    let hold = hold.parse().ok().map(HoldId);
+    Ok(hold
+        .filter(|_| policy.patrons_suspend_holds().value)
+        .map(|hold| (patron.id, hold)))
 }
 
 /// Why `suspension_target` found nothing: no token, or nothing to act on.

@@ -5,6 +5,7 @@
 //! (docs/specs/circulation/lgpd.md).
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -19,6 +20,7 @@ use elzevir_web_templates::{I18n, StaffPatronTrail, StaffRefusal};
 use serde::Deserialize;
 
 use crate::circulation::open;
+use crate::patron_batch_change::{Names, PatronBatchHistory};
 use crate::patrons::{failed, full_name};
 use crate::trail_lines::{Words, desks};
 use crate::{AppState, render};
@@ -43,6 +45,7 @@ struct Read {
     patron: Patron,
     page: TrailPage,
     earlier: Vec<Option<TrailEntry>>,
+    batches: PatronBatchHistory,
     /// The branches where the operations were made.
     desks: BTreeMap<i64, String>,
 }
@@ -62,6 +65,8 @@ pub(crate) async fn history(
     let Some(trail) = state.trail.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    let batches = state.patron_batches.clone();
+    let catalog = Arc::clone(&state.inner.opac.catalog);
     let actor = session.identity.id;
     let id = PatronId(id);
     let page = query.page();
@@ -81,6 +86,14 @@ pub(crate) async fn history(
             desks: desks(trail.as_ref(), &read.entries).map_err(unavailable)?,
             page: read,
             earlier,
+            batches: batches.map_or_else(
+                || Ok(PatronBatchHistory::default()),
+                |batches| {
+                    PatronBatchHistory::read(batches.as_ref(), id, || {
+                        Names::read(&*patrons, &*catalog)
+                    })
+                },
+            )?,
         }))
     })
     .await;
@@ -150,11 +163,14 @@ fn page_of(t: &I18n, id: PatronId, page: usize, read: Read) -> Response {
         patron,
         page: trail,
         earlier,
+        batches,
         desks,
     } = read;
     let pages = trail.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     // The patron's own History: lines need not name them.
-    let words = Words::plain(t).naming_branches(desks);
+    let words = Words::plain(t)
+        .naming_branches(desks)
+        .with_batches(batches.lines(t));
     let lines = trail
         .entries
         .iter()

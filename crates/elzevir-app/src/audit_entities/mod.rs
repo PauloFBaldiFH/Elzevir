@@ -660,6 +660,14 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
                     .flat_map(|closed| closed.holds.iter().map(|hold| hold.0)),
             )
             .or(Untouched::Run),
+        PatronCommand::Batch(_) => as_variant!(output, PatronOutput::Batch).map_or(
+            Touched::Nothing(Untouched::Run),
+            |slice| {
+                Touches::default()
+                    .ids(E::Patron, slice.changed.iter().map(|id| id.0))
+                    .or(Untouched::Run)
+            },
+        ),
     }
 }
 
@@ -815,6 +823,8 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Patron, patron)
                 .or(Untouched::Run)
         }
+        // Only the patron: which loans were read is not kept (renewal.md, item 26).
+        CirculationCommand::RehearseRenewals(asked) => one(E::Patron, asked.patron.0),
         CirculationCommand::Pay(payment) => accounts::paid(payment, output),
         CirculationCommand::VoidCredit(void) => accounts::voided(void, output),
         CirculationCommand::PostManual(entry) => accounts::posted(entry, output),

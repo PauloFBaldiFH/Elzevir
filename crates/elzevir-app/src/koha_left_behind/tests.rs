@@ -272,13 +272,13 @@ fn a_plugin_and_its_tables_are_named() {
          CREATE TABLE `fictional_things` (`id` int);\n\
          INSERT INTO `fictional_things` VALUES (1),(2),(3);\n\
          CREATE TABLE `fictional_empty` (`id` int);\n\
-         CREATE TABLE `z3950servers` (`id` int);\n\
-         INSERT INTO `z3950servers` VALUES (1),(2);",
+         CREATE TABLE `smtp_servers` (`id` int);\n\
+         INSERT INTO `smtp_servers` VALUES (1),(2);",
     );
     assert_eq!(
         left.lines,
         [
-            counted(Topic::RecordServers, 2),
+            counted(Topic::MailServers, 2),
             LeftLine::Plugin {
                 class: "Koha::Plugin::Fictional".to_owned()
             },
