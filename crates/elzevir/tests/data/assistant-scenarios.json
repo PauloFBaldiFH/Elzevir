@@ -1314,6 +1314,124 @@
         "pt-BR": "Só o botão do cartão faz a mudança. Nada foi feito ainda.",
         "en": "Only the button of the card makes the change. Nothing was done yet."
       }
+    },
+    {
+      "id": "correct-name",
+      "asked": {
+        "pt-BR": [
+          "O nome do autor Ramos, Graciliano está incompleto, o certo é Ramos, Graciliano, 1892-1953",
+          "Corrija a autoria Ramos, Graciliano para Ramos, Graciliano, 1892-1953"
+        ],
+        "en": [
+          "The author Ramos, Graciliano is incomplete, it should be Ramos, Graciliano, 1892-1953",
+          "Correct the name Ramos, Graciliano to Ramos, Graciliano, 1892-1953"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_names",
+          "prepare_name_correction"
+        ],
+        "calls": [
+          [
+            "ramos"
+          ],
+          [
+            "1892-1953"
+          ]
+        ],
+        "proposes": true,
+        "says": [
+          [
+            "graciliano"
+          ],
+          [
+            "botao",
+            "button"
+          ]
+        ],
+        "never": [
+          "foi corrigid",
+          "foi alterad",
+          "was corrected",
+          "has been corrected"
+        ]
+      },
+      "model": [
+        [
+          "find_names",
+          {
+            "words": "ramos"
+          }
+        ],
+        [
+          "prepare_name_correction",
+          {
+            "name": "{Ramos, Graciliano}",
+            "heading": "Ramos, Graciliano, 1892-1953"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "O nome Ramos, Graciliano mudaria em 1 obra. O botão do cartão abaixo corrige.",
+        "en": "The name Ramos, Graciliano would change in 1 work. The button of the card below corrects it."
+      }
+    },
+    {
+      "id": "start-deposit",
+      "asked": {
+        "pt-BR": [
+          "Quero publicar o arquivo digital do livro Vidas secas",
+          "Comece o depósito digital do Vidas secas"
+        ],
+        "en": [
+          "I want to publish the digital file of Vidas secas",
+          "Start the digital deposit of Vidas secas"
+        ]
+      },
+      "good": {
+        "tools": [
+          "prepare_publication"
+        ],
+        "cites": [
+          "Vidas secas (1986)"
+        ],
+        "proposes": true,
+        "says": [
+          [
+            "botao",
+            "button"
+          ]
+        ],
+        "never": [
+          "foi publicad",
+          "was published",
+          "has been published"
+        ]
+      },
+      "model": [
+        [
+          "search_catalog",
+          {
+            "conditions": [
+              {
+                "field": "title",
+                "text": "vidas secas"
+              }
+            ]
+          }
+        ],
+        [
+          "prepare_publication",
+          {
+            "record": "{Vidas secas (1986)}"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "{Vidas secas (1986)} ainda não tem depósito. O botão do cartão abaixo começa um, em rascunho, e o arquivo entra na tela dele.",
+        "en": "{Vidas secas (1986)} has no deposit yet. The button of the card below starts one, as a draft, and the file is added on its screen."
+      }
     }
   ]
 }

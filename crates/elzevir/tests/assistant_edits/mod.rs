@@ -27,19 +27,19 @@ fn publisher(name: &str) -> Reply {
 impl Site {
     /// Asks about "Varanda sem fim", open on the screen, and gives the number of what was
     /// prepared.
-    async fn proposed(&self, who: &Person, replies: Vec<Reply>) -> String {
+    pub(super) async fn proposed(&self, who: &Person, replies: Vec<Reply>) -> String {
         self.provider.will(replies);
         let asked = self.ask_about(who, "change it", 1).await;
         assert_eq!(asked.status, StatusCode::ACCEPTED, "{}", asked.body);
         only_proposal(&self.answer(who).await)
     }
 
-    async fn press(&self, who: &Person, number: &str, end: &str) -> Answer {
+    pub(super) async fn press(&self, who: &Person, number: &str, end: &str) -> Answer {
         let path = format!("{PANEL}/proposta/{number}{end}");
         self.send(&path, &who.cookie, &who.csrf, Some("")).await
     }
 
-    async fn proposal(&self, who: &Person, number: &str) -> Answer {
+    pub(super) async fn proposal(&self, who: &Person, number: &str) -> Answer {
         self.get(who, &format!("{PANEL}/proposta/{number}")).await
     }
 
@@ -49,7 +49,7 @@ impl Site {
         db.query_row(sql, [], |row| row.get(0)).unwrap()
     }
 
-    fn audited(&self, kind: &str) -> i64 {
+    pub(super) fn audited(&self, kind: &str) -> i64 {
         let sql = "SELECT count(*) FROM audit_log WHERE kind = ?1";
         let db = self.database();
         db.query_row(sql, [kind], |row| row.get(0)).unwrap()
@@ -57,7 +57,7 @@ impl Site {
 }
 
 /// A person who may catalogue, on a site where nobody accepts questions about patrons.
-async fn cataloguer(site: &Site) -> Person {
+pub(super) async fn cataloguer(site: &Site) -> Person {
     site.grant(DESK, Permission::Cataloguing);
     site.sign_in(DESK).await
 }

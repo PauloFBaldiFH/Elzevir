@@ -32,6 +32,7 @@ fn circulate(store: &ElzevirStore, command: CirculationCommand) -> CirculationOu
 /// Five loans of the patron, renewable once. `0001` was renewed already and another
 /// fictional patron waits for `0002`. Returns the other patron.
 fn five_loans(data: &Path, patron: i64) -> i64 {
+    several_loans(data, patron);
     set_rules(
         data,
         &[
@@ -60,7 +61,6 @@ fn five_loans(data: &Path, patron: i64) -> i64 {
                 barcode: barcode.to_owned(),
                 desk,
                 on_site: false,
-                // Past the category's limit of one loan.
                 confirmed: true,
                 exception: None,
                 keep_loan_period: false,
@@ -244,6 +244,7 @@ fn only_marked_loans_of_this_patron_are_renewed() {
 
 /// Lends the first four Items ten days ago for seven days at 1.00 a day late.
 fn four_late_loans(data: &Path, patron: i64) {
+    several_loans(data, patron);
     set_rules(
         data,
         &[

@@ -34,6 +34,9 @@ impl Conditions {
         if let Some(instances) = &asked.instances {
             all.one_of("items.instance_id", instances.iter().map(|id| id.0));
         }
+        if let Some(items) = &asked.items {
+            all.one_of("items.id", items.iter().map(|id| id.0));
+        }
         let mut some = |column: &str, ids: Vec<i64>| {
             if !ids.is_empty() {
                 all.one_of(column, ids.into_iter());

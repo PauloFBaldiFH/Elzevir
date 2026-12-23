@@ -48,6 +48,7 @@ fn the_overdue_row_renews_where_koha_renews() {
             due: days(if this_overdue == "1" { -3 } else { 3 }),
             renewals: 0,
             on_site: false,
+            restricted: false,
             other_overdue: other_overdue == "1",
             balance: Money(0),
             on_hold: false,

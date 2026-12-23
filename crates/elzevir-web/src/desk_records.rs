@@ -61,15 +61,15 @@ pub(crate) async fn opening_count(state: &AppState) -> Option<u64> {
 /// What the desk typed, as the form sends it.
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(default)]
-struct Typed {
-    csrf: String,
-    codigo: String,
-    titulo: String,
-    autor: String,
-    isbn: String,
-    politica: String,
+pub(crate) struct Typed {
+    pub(crate) csrf: String,
+    pub(crate) codigo: String,
+    pub(crate) titulo: String,
+    pub(crate) autor: String,
+    pub(crate) isbn: String,
+    pub(crate) politica: String,
     /// The findings "Create anyway" confirms, by name.
-    confirmado: String,
+    pub(crate) confirmado: String,
 }
 
 /// The code read elsewhere, and what the last form created.
@@ -81,15 +81,40 @@ struct PageQuery {
     criado: Option<i64>,
 }
 
+impl Typed {
+    /// The form for a code that was read: a valid ISBN is no label of the library, so it
+    /// goes to its own field (item 12). Words, which the barcode box may take too, are no
+    /// label either: they are what the person knows of the title (item 19).
+    pub(crate) fn read(code: &str) -> Self {
+        let mut typed = Self::default();
+        match scanned_isbn(code) {
+            Some(isbn) => typed.isbn = isbn,
+            None if code.split_whitespace().nth(1).is_some() => {
+                code.trim().clone_into(&mut typed.titulo);
+            }
+            None => code.clone_into(&mut typed.codigo),
+        }
+        typed
+    }
+}
+
 /// What the page says above the form.
 #[derive(Default)]
-struct Said {
+pub(crate) struct Said {
     notice: Option<String>,
-    refused: Option<String>,
-    refused_href: Option<String>,
+    pub(crate) refused: Option<String>,
+    pub(crate) refused_href: Option<String>,
     errors: Vec<(&'static str, String)>,
     doubts: Vec<DeskDoubt>,
     status: StatusCode,
+}
+
+/// Why no minimal record was created.
+pub(crate) enum Stopped {
+    /// The person has something to correct or to confirm.
+    Said(Box<Said>),
+    /// The command could not run.
+    Answer(Box<Response>),
 }
 
 /// The signed-in operator who passes `allowed`, or the answer to who does not.
@@ -124,16 +149,12 @@ async fn form(
         Err(refused) => return *refused,
     };
     let code = query.codigo.trim();
-    let mut typed = Typed {
+    let typed = Typed {
         politica: query.politica,
-        ..Typed::default()
+        ..Typed::read(code)
     };
-    match scanned_isbn(code) {
-        Some(isbn) => typed.isbn = isbn,
-        None => code.clone_into(&mut typed.codigo),
-    }
     let notice = match query.criado {
-        Some(instance) => created(&state, InstanceId(instance)).await,
+        Some(instance) => created(&state, InstanceId(instance), "desk-record-created").await,
         None => None,
     };
     let said = Said {
@@ -143,8 +164,8 @@ async fn form(
     page(&state, &session, typed, said).await
 }
 
-/// "Created", with the title and the barcode (item 13).
-async fn created(state: &AppState, instance: InstanceId) -> Option<String> {
+/// "Created", with the title and the barcode (item 13), in the words of `key`.
+pub(crate) async fn created(state: &AppState, instance: InstanceId, key: &str) -> Option<String> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let read = tokio::task::spawn_blocking(move || {
         let record = catalog.instance(instance).ok()??;
@@ -152,16 +173,23 @@ async fn created(state: &AppState, instance: InstanceId) -> Option<String> {
         Some((record, items.into_iter().find_map(|item| item.barcode)?))
     });
     let (record, barcode) = read.await.ok()??;
-    Some(state.inner.i18n.get_texts(
-        "desk-record-created",
-        &[("title", &record.title), ("barcode", &barcode)],
-    ))
+    Some(
+        state
+            .inner
+            .i18n
+            .get_texts(key, &[("title", &record.title), ("barcode", &barcode)]),
+    )
 }
 
-async fn page(state: &AppState, session: &ActiveSession, typed: Typed, said: Said) -> Response {
+/// The form with what was typed, what is wrong in it and what waits for a confirmation;
+/// none when the catalog cannot be read.
+pub(crate) async fn filled(
+    state: &AppState,
+    typed: Typed,
+    said: &mut Said,
+) -> Option<DeskRecordForm> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
-    let doubts = said.doubts;
-    let t = &state.inner.i18n;
+    let doubts = std::mem::take(&mut said.doubts);
     let worker_state = state.clone();
     let code = typed.codigo.trim().to_owned();
     let chosen = typed.politica.trim().to_owned();
@@ -174,7 +202,23 @@ async fn page(state: &AppState, session: &ActiveSession, typed: Typed, said: Sai
             .collect();
         Some((policies, confirming.join(" "), findings))
     });
-    let Ok(Some((policies, confirming, findings))) = read.await else {
+    let (policies, confirming, findings) = read.await.ok()??;
+    Some(DeskRecordForm {
+        barcode: typed.codigo,
+        title: typed.titulo,
+        author: typed.autor,
+        isbn: typed.isbn,
+        no_policy: !policies.iter().any(|policy| policy.selected),
+        policies,
+        errors: std::mem::take(&mut said.errors),
+        findings,
+        confirming,
+        ..DeskRecordForm::default()
+    })
+}
+
+async fn page(state: &AppState, session: &ActiveSession, typed: Typed, mut said: Said) -> Response {
+    let Some(form) = filled(state, typed, &mut said).await else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let branch = crate::active_branch::branches(state, session)
@@ -183,20 +227,10 @@ async fn page(state: &AppState, session: &ActiveSession, typed: Typed, said: Sai
         .find(|branch| branch.selected)
         .map(|branch| branch.name);
     let mut response = render(&DeskRecordPage {
-        t,
+        t: &state.inner.i18n,
         csrf: &session.csrf,
         branch,
-        form: DeskRecordForm {
-            barcode: typed.codigo,
-            title: typed.titulo,
-            author: typed.autor,
-            isbn: typed.isbn,
-            no_policy: !policies.iter().any(|policy| policy.selected),
-            policies,
-            errors: said.errors,
-            findings,
-            confirming,
-        },
+        form,
         notice: said.notice,
         refused: said.refused,
         refused_href: said.refused_href,
@@ -286,15 +320,31 @@ async fn create(
         };
         return page(&state, &session, typed, said).await;
     };
-    let edit = Edit::AddDeskRecord(Box::new(command(&state, &typed, branch)));
-    let refusal = match apply(&state, &session, edit).await {
-        Ok(CatalogOutput::Record { instance, .. }) => return created_page(instance, &typed),
-        Ok(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    match register(&state, &session, &typed, branch).await {
+        Ok(instance) => created_page(instance, &typed),
+        Err(Stopped::Said(said)) => page(&state, &session, typed, *said).await,
+        Err(Stopped::Answer(response)) => *response,
+    }
+}
+
+/// Creates the record at `branch`, or says what stopped it. The same form sent again
+/// answers with the record of the first time (item 8).
+pub(crate) async fn register(
+    state: &AppState,
+    session: &ActiveSession,
+    typed: &Typed,
+    branch: BranchId,
+) -> Result<InstanceId, Stopped> {
+    let answer = |response: Response| Stopped::Answer(Box::new(response));
+    let edit = Edit::AddDeskRecord(Box::new(command(state, typed, branch)));
+    let refusal = match apply(state, session, edit).await {
+        Ok(CatalogOutput::Record { instance, .. }) => return Ok(instance),
         Err(EditFailed::Refused(CatalogRefusal::DeskRecord(refusal))) => refusal,
-        Err(error) => return failed(&error),
+        Ok(_) => return Err(answer(StatusCode::INTERNAL_SERVER_ERROR.into_response())),
+        Err(error) => return Err(answer(failed(&error))),
     };
-    let said = match refusal {
-        DeskRecordRefusal::Repeated { instance, .. } => return created_page(instance, &typed),
+    Err(Stopped::Said(Box::new(match refusal {
+        DeskRecordRefusal::Repeated { instance, .. } => return Ok(instance),
         DeskRecordRefusal::Fields(errors) => Said {
             errors: errors
                 .iter()
@@ -303,17 +353,16 @@ async fn create(
             status: StatusCode::UNPROCESSABLE_ENTITY,
             ..Said::default()
         },
-        DeskRecordRefusal::BarcodeTaken(record) => taken(&state, &typed, record).await,
+        DeskRecordRefusal::BarcodeTaken(record) => taken(state, typed, record).await,
         DeskRecordRefusal::Doubts(doubts) => Said {
             doubts,
             status: StatusCode::CONFLICT,
             ..Said::default()
         },
         DeskRecordRefusal::NotWaiting(_) => {
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            return Err(answer(StatusCode::INTERNAL_SERVER_ERROR.into_response()));
         }
-    };
-    page(&state, &session, typed, said).await
+    })))
 }
 
 /// The page ready for the next book, with the policy kept (item 13).

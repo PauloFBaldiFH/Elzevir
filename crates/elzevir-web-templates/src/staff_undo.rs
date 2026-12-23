@@ -14,6 +14,8 @@ pub struct UndoPage<'a> {
     pub t: &'a I18n,
     /// The session's token.
     pub csrf: &'a str,
+    /// What goes back and what stays, in a sentence.
+    pub hint: String,
     /// Where the form goes.
     pub endpoint: String,
     /// Who made the change, and when.
