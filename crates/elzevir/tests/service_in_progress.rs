@@ -519,6 +519,11 @@ fn a_checkout_of_this_service_is_undone_with_a_reason() {
         asked.contains("Why undo this checkout?") && asked.contains("value=\"undo:000101\""),
         "{asked}"
     );
+    // The reason has the focus, and the barcode field gives it up.
+    assert!(
+        asked.contains("rows=\"2\" autofocus>") && asked.matches(" autofocus").count() == 1,
+        "{asked}"
+    );
     assert_eq!(count("loans"), 1);
     let silent = undo(&desk, 71, "undo", "+");
     assert!(silent.starts_with("HTTP/1.0 422 "), "{silent}");
