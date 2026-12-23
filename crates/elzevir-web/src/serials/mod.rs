@@ -12,6 +12,7 @@ pub(crate) mod issue_actions;
 pub(crate) mod issues;
 pub(crate) mod opac_alerts;
 pub(crate) mod opac_subscriptions;
+mod panel;
 mod pattern_parts;
 pub(crate) mod patterns;
 pub(crate) mod receive;

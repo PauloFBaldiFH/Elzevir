@@ -82,6 +82,7 @@ mod staff_circulation_rules;
 mod staff_cords;
 mod staff_cover_receiving;
 mod staff_currencies;
+mod staff_desk_record;
 mod staff_detail_lines;
 mod staff_duplicates;
 mod staff_holds_to_pull;
@@ -282,6 +283,9 @@ pub use staff_cover_receiving::{
     StaffCoverReceiving,
 };
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
+pub use staff_desk_record::{
+    DeskFinding, DeskRecordForm, DeskRecordPage, WaitingDeskRecordView, WaitingDeskRecordsPage,
+};
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };
@@ -406,16 +410,18 @@ pub use staff_serials::{
     ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
     ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
     StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
-    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
-    SubscriptionLink, SubscriptionOrderRow, SubscriptionRow, SuccessorView,
+    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost, SubscriptionFact,
+    SubscriptionFigure, SubscriptionIssue, SubscriptionLink, SubscriptionOrderRow,
+    SubscriptionPanel, SubscriptionRow, SubscriptionSituation, SuccessorView,
 };
 pub use staff_shelf_inventory::{
     ShelfAnswer, ShelfLineView, ShelfListLine, ShelfSessionRow, StaffShelfList, StaffShelfSession,
     StaffShelfSessions,
 };
 pub use staff_source_servers::{
-    ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink, ServerRow,
-    ServerTab, ServerTestResult, ServerTestStep, SourceServerPage, SourceServersPage,
+    ChosenServer, ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink,
+    ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer,
+    SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
