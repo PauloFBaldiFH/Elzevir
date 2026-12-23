@@ -97,7 +97,9 @@
         {% if instance.more_items > 0 %}
         <li class="item-pill more-items" data-parent="i{{ instance.id }}"><a href="/record/{{ instance.id }}">{{ instance.more_items_text(t) }}</a></li>
         {% endif %}
-        {% if instance.items == 0 %}
+        {% if let Some(text) = coming(instance.id) %}
+        <li class="item-pill item-none on-the-way" data-parent="i{{ instance.id }}">{{ text }}</li>
+        {% else if instance.items == 0 %}
         <li class="item-pill item-none" data-parent="i{{ instance.id }}">{{ t.get("opac-availability-no-items") }}</li>
         {% endif %}
         {% endif %}
