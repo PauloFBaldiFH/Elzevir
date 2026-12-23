@@ -1,6 +1,6 @@
 # Inventory by barcode scanning
 
-> Status: task 5.5 complete, parts a (model and command) and b (screen and CSV). Based on Koha 26.05.05 and [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 5 table, row 5.5).
+> Status: task 5.5 complete, parts a (model and command) and b (screen and CSV); evolution roadmap item W3-17, part 1 (live inventory, section 6). Based on Koha 26.05.05 and [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 5 table, row 5.5).
 
 ## 1. Behavior
 
@@ -50,3 +50,45 @@
 - Koha stores the date and time in `datelastseen` and also changes it on checkout and check-in. Elzevir stores the date of the inventory scan.
 - Koha accepts a file of codes. Here, the file contents are pasted into the box or read directly with a barcode scanner.
 - Koha's filters by status (`notforloan`, `itemlost`, `withdrawn`, `damaged`) and item type are excluded. The area and the filters in item 4 suffice for shelf counts.
+
+## 6. Live inventory at the shelf (W3-17)
+
+Reading a whole range and looking at the report later (items 10 to 13) leaves the person far from the shelf when a problem shows. At the shelf, each reading answers at once, with the book still in hand.
+
+### The session
+
+14. **"At the shelf"** (`/equipe/acervo/inventario/estante`) opens a session and lists the open ones, each with what it counts, who opened it and when, and how many books were read; then the last 20 that ended. It needs the cataloguing permission, like the rest of the inventory. An open session is continued from any device and any day until somebody ends it.
+15. A session counts an area (item 3: branch, by default the active one of the person's session, location, collection, range of call numbers) with the filters of item 4, and says by which **shelf order** its books stand: Dewey, UDC, Library of Congress, or another one. The order is the one contract of [shelf order](shelf-order.md), the same the call number generator uses; Koha compares every call number as Dewey. With "another", Elzevir knows no order, so it does not check any.
+16. **The range follows the shelf order too.** `860` to `869` takes in what stands between them and everything that starts like either end, so `869.93` is in. With only the first number, the range is what starts like it, as in item 3. A book without a call number, or whose call number does not read by the order chosen, is in the area only when there is no range, or, the second, when it starts like an end. A range that ends before it starts is refused.
+
+### Each reading
+
+17. The screen is one field that follows the [operate by barcode](../interface/interaction-patterns.md) pattern: after each answer it is empty and focused, and each reading gives one line, the latest on top. Nothing has to be pressed between readings, so the shelf is covered with the reader alone.
+18. **The answer** is one line with the barcode, the title, the call number and one of these, in words and with a mark of its own:
+
+    | The book | What the line says |
+    | --- | --- |
+    | stands where it should | in place |
+    | comes after a book it should come before | out of order, which book was read right before it (either of the two may be the one out of its place), and between which two books it belongs: the ones right before and after among the books expected on those shelves |
+    | belongs elsewhere | the branch, location and collection of its record, which are not the ones being counted, or its call number out of the range |
+    | is set aside for a hold | it belongs on the hold shelf |
+    | is on loan | on loan, never to whom; it is not checked in |
+    | was lost | found: it is lost no more, with what the rules say about its charge ([lost items](../circulation/lost-items.md)) |
+    | is withdrawn | withdrawn, and not marked as seen |
+    | is unknown | no Item has the barcode |
+
+    Except for the last two, the Item is marked as seen on the day of the reading, as in item 5. The order compares each book with the last one the same person read in place. A place is only called wrong when both call numbers read by the order chosen, and withdrawn books and books of other shelves are nobody's neighbors.
+19. **Reading a book again** in the same session stores nothing and changes nothing: the line says when it was read first, and by whom.
+
+### Nothing is lost
+
+20. **When the network drops, the readings wait on the device.** Each reading gets a name of its own there, is kept in the browser's storage until the server answers it, and is sent in the order it was made. Its line says that it waits. The field goes on taking readings, and the screen says how many wait; they go by themselves when the connection is back, also after the page is reloaded, the browser closed, or the person signs in again. A reading that reached the server but whose answer was lost is sent again with the same name and stored once.
+21. **Two people on the same range** may read in the same session at the same time, from opposite ends if they like: what one reads counts for both, a book both read counts once (item 19), and the order of each person's shelf is checked by itself. Opening a second session for an area is allowed, since a wing may be counted twice on purpose, but the list of open sessions stands above the form so that joining is the easy way. Nothing is locked.
+22. The screen shows how many books were read and how many need attention, and the last 50 lines, also when the session is opened again on another device.
+23. Without scripts, the field is an ordinary form: each reading loads the page again with its line on top. Readings do not wait for a lost network then.
+24. **"End the session"** closes it for new readings; one that still waits on some device is refused with the reason and stays there, to be read in another session. What was marked as seen stays marked.
+
+### Records
+
+25. A session and its readings are kept in the database (`inventory_sessions`, `inventory_readings`): what it counts, who opened and ended it, and for each reading the barcode, the Item, who read it and when, and what the answer was. A deleted Item leaves its reading, by the barcode. The reading keeps the Item's number, so an Item restored from the bin is still one that was read. There is no patron in it. The commands are `inventory.open_session`, `inventory.read` and `inventory.close_session`; each reading is in the History of its Item.
+26. Koha has no live mode: `tools/inventory.pl` compares a file or a box of barcodes with the expected Items once the reading is over. Its order check looks at both neighbors, which needs the next reading; at the shelf the comparison is with the book just read.

@@ -21,7 +21,7 @@ use crate::{CommandFailed, StoreError};
 const REPORT: &str = "overdue_report_";
 
 /// The notices of `today` still to be printed whose level asked for an e-mail and whose
-/// patron has no address, by branch in the order of the names, for the branches not told
+/// patron has no address the library sends notices to (patrons.md, item 76), by branch in the order of the names, for the branches not told
 /// today; none when the library chose not to be told.
 ///
 /// Koha: `misc/cronjobs/overdue_notices.pl` (`EmailOverduesNoEmail`), which attaches the
@@ -35,13 +35,14 @@ pub(crate) fn waiting(
         return Ok(Vec::new());
     }
     let rules = read_rules(connection)?;
+    let choice = crate::notice_destinations::notice_email(connection)?;
     let mut statement = connection.prepare_cached(
-        "SELECT n.branch_id, b.name, b.email, p.category_id, n.level
+        "SELECT n.branch_id, b.name, b.email, p.category_id, n.level, p.email, p.second_email
            FROM notices n
            JOIN patrons p ON p.id = n.patron_id
            JOIN branches b ON b.id = n.branch_id
           WHERE n.status = 'pending' AND n.transport = 'print' AND n.kind = 'OVERDUE'
-            AND n.day = ?1 AND trim(coalesce(p.email, '')) = ''
+            AND n.day = ?1
             AND NOT EXISTS (SELECT 1 FROM daily_runs r
                              WHERE r.name = ?2 || n.branch_id AND r.day = ?1)",
     )?;
@@ -50,6 +51,10 @@ pub(crate) fn waiting(
     while let Some(row) = rows.next()? {
         let (branch, library): (i64, String) = (row.get(0)?, row.get(1)?);
         let (category, level): (i64, u8) = (row.get(3)?, row.get(4)?);
+        let (first, second): (Option<String>, Option<String>) = (row.get(5)?, row.get(6)?);
+        if choice.pick(first.as_deref(), second.as_deref()).is_some() {
+            continue;
+        }
         // A level that only prints is on paper by the library's own choice.
         let asked = levels_for(&rules, branch, category).is_some_and(|levels| {
             levels

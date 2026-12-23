@@ -206,7 +206,14 @@ const LISTS: &[(&str, &str)] = &[
     // A request to erase their data, with the library's answer (patron-account.md, item 83).
     (
         "erasure_request",
-        "SELECT asked_at, answered_at, answer FROM patron_erasure_requests WHERE patron_id = ?1",
+        "SELECT asked_at, answered_at, answer, closed_at FROM patron_erasure_requests
+         WHERE patron_id = ?1",
+    ),
+    // Their answer to the library's privacy policy (privacy-policy-consent.md, item 10).
+    (
+        "policy_consent",
+        "SELECT accepted, answered_at, policy_url, closed_at FROM patron_policy_answers
+         WHERE patron_id = ?1",
     ),
     // A pending link to choose a password, without the key's hash (patron-account.md,
     // item 34).
