@@ -129,7 +129,6 @@ mod import_sheets;
 mod importing;
 mod instance_move;
 mod inventory;
-mod inventory_snapshot;
 mod invoice_adjustments;
 mod invoice_lines;
 mod invoice_merge;
@@ -159,6 +158,7 @@ mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod link_lines;
+mod loan_notes;
 mod loan_refusals;
 mod move_search;
 mod new_record;
@@ -170,9 +170,11 @@ mod oai;
 mod opac;
 mod opac_account;
 mod opac_ended_holds;
+mod opac_hold_pickup;
 mod opac_holds;
 mod opac_hosts;
 mod opac_lists;
+mod opac_loan_note;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
@@ -186,6 +188,7 @@ mod order_line_items;
 mod order_line_pages;
 mod order_line_record;
 mod order_line_search;
+mod order_line_source;
 mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
@@ -228,6 +231,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod purchase_suggestions;
+mod quality_rules;
 mod quick_labels;
 mod record_fields;
 mod record_form;
@@ -551,6 +555,7 @@ pub struct AppState {
     /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
+    quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -577,6 +582,7 @@ pub struct AppState {
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
+    loan_notes: Option<Arc<dyn elzevir_app::loan_notes::LoanNotes>>,
     erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
     account_messages: Option<Arc<dyn elzevir_app::account_messages::AccountMessages>>,
@@ -756,6 +762,7 @@ impl AppState {
             appearance: None,
             catalog_settings: None,
             opac_rules: None,
+            quality_rules: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -773,6 +780,7 @@ impl AppState {
             details: None,
             messages: None,
             erasures: None,
+            loan_notes: None,
             own_passwords: None,
             account_messages: None,
             drafts: None,
@@ -1269,6 +1277,17 @@ impl AppState {
         self
     }
 
+    /// Connects what the library expects of a record (docs/specs/catalog/quality-rules.md,
+    /// item 12). Without it, its page answers 404.
+    #[must_use]
+    pub fn with_quality_rules(
+        mut self,
+        rules: Arc<dyn elzevir_app::quality_rules::QualityRulesStore>,
+    ) -> Self {
+        self.quality_rules = Some(rules);
+        self
+    }
+
     /// Connects the circulation choices (docs/specs/operations/policy-choices.md, items 17
     /// to 21). Without them the choices page answers 404; the operations still resolve the
     /// policy in the store.
@@ -1411,6 +1430,15 @@ impl AppState {
         messages: Arc<dyn elzevir_app::patron_messages::PatronMessages>,
     ) -> Self {
         self.messages = Some(messages);
+        self
+    }
+
+    /// Connects the notes patrons write about their loans
+    /// (docs/specs/circulation/loan-notes.md). Without them the account offers none and the
+    /// staff list answers 404.
+    #[must_use]
+    pub fn with_loan_notes(mut self, notes: Arc<dyn elzevir_app::loan_notes::LoanNotes>) -> Self {
+        self.loan_notes = Some(notes);
         self
     }
 
@@ -1753,6 +1781,9 @@ fn patron_routes() -> Router<AppState> {
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())
+        .merge(opac_hold_pickup::routes())
+        .merge(opac_loan_note::routes())
+        .merge(loan_notes::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
@@ -1872,6 +1903,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/visibilidade",
             get(opac_rules::form).post(opac_rules::change),
+        )
+        .route(
+            "/equipe/admin/qualidade",
+            get(quality_rules::form).post(quality_rules::change),
         )
         .route(
             "/equipe/admin/aparencia",

@@ -64,8 +64,9 @@
 <option value="table"{% if profile.method == "table" %} selected{% endif %}>{{ t.get("call-table") }}</option>
 <option value="title"{% if profile.method == "title" %} selected{% endif %}>{{ t.get("call-title") }}</option>
 <option value="letters"{% if profile.method == "letters" %} selected{% endif %}>{{ t.get("call-letters") }}</option>
+<option value="lc"{% if profile.method == "lc" %} selected{% endif %}>{{ t.get("call-lc") }}</option>
 <option value="none"{% if profile.method == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
-</select></label>
+</select><small>{{ t.get("call-method-help") }}</small></label>
 {% if !table_names.is_empty() || !profile.table_name.is_empty() %}
 <label>{{ t.get("call-table-source") }}<select name="table_name">
 <option value="">{{ t.get("call-table-default") }}</option>
@@ -142,7 +143,7 @@
 <label>{{ t.get("call-separator") }}<input name="separator" maxlength="8" value="{{ profile.separator }}"></label>
 <label class="call-wide">{{ t.get("call-layout") }}<input name="layout" required maxlength="256" spellcheck="false" value="{{ profile.layout }}"></label>
 <p class="form-hint call-wide">{{ t.get("call-layout-hint") }}
-<code>&#123;class&#125; &#123;notation&#125; &#123;edition&#125; &#123;year&#125; &#123;volume&#125; &#123;copy&#125; &#123;inventory&#125;</code></p>
+<code>&#123;class&#125; &#123;notation&#125; &#123;edition&#125; &#123;year&#125; &#123;volume&#125; &#123;chronology&#125; &#123;copy&#125; &#123;inventory&#125;</code></p>
 <div class="form-actions call-wide">
 <button type="button" class="call-example" data-error="{{ t.get("edit-failed") }}">{{ t.get("call-example") }}</button>
 <button type="submit" name="action" value="{% if profile.name.is_empty() %}create{% else %}save{% endif %}">{{ t.get("catalog-settings-save") }}</button>
