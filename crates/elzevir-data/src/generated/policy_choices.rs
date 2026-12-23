@@ -1873,118 +1873,7 @@ impl ChoiceKey {
     /// Looks a choice up by its stable key.
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
-        match key {
-            "circulation.account_messages.password_change_email" => Some(Self::PasswordChangeEmail),
-            "circulation.account_messages.payment_receipt_email" => Some(Self::PaymentReceiptEmail),
-            "circulation.account_messages.welcome_email" => Some(Self::WelcomeEmail),
-            "circulation.closed_days.charge_fines_on_closed_days" => {
-                Some(Self::ChargeFinesOnClosedDays)
-            }
-            "circulation.closed_days.cumulative_restriction_periods" => {
-                Some(Self::CumulativeRestrictionPeriods)
-            }
-            "circulation.closed_days.fines_calendar" => Some(Self::FinesCalendar),
-            "circulation.closed_days.fines_include_grace_period" => {
-                Some(Self::FinesIncludeGracePeriod)
-            }
-            "circulation.closed_days.overdue_notice_calendar" => Some(Self::OverdueNoticeCalendar),
-            "circulation.closed_days.suspensions_calendar" => Some(Self::SuspensionsCalendar),
-            "circulation.debt.checkout_debt_limit" => Some(Self::CheckoutDebtLimit),
-            "circulation.debt.hold_debt_limit" => Some(Self::HoldDebtLimit),
-            "circulation.debt.overdue_fine_cap" => Some(Self::OverdueFineCap),
-            "circulation.debt.renewal_debt_limit" => Some(Self::RenewalDebtLimit),
-            "circulation.debt.require_payment_method" => Some(Self::RequirePaymentMethod),
-            "circulation.desk_blocks.all_fines_need_override" => Some(Self::AllFinesNeedOverride),
-            "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
-            "circulation.desk_blocks.allow_not_for_loan_override" => {
-                Some(Self::AllowNotForLoanOverride)
-            }
-            "circulation.desk_blocks.allow_too_many_override" => Some(Self::AllowTooManyOverride),
-            "circulation.desk_blocks.auto_return_checked_out" => Some(Self::AutoReturnCheckedOut),
-            "circulation.desk_blocks.block_lost_returns" => Some(Self::BlockLostReturns),
-            "circulation.desk_blocks.block_withdrawn_returns" => Some(Self::BlockWithdrawnReturns),
-            "circulation.desk_blocks.lost_item_checkout" => Some(Self::LostItemCheckout),
-            "circulation.desk_blocks.overdues_block_checkout" => Some(Self::OverduesBlockCheckout),
-            "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
-            "circulation.desk_blocks.restrict_failed_notices" => Some(Self::RestrictFailedNotices),
-            "circulation.desk_blocks.restriction_blocks_renewing" => {
-                Some(Self::RestrictionBlocksRenewing)
-            }
-            "circulation.desk_search.item_barcode_fallback_search" => {
-                Some(Self::ItemBarcodeFallbackSearch)
-            }
-            "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
-            "circulation.enrolment.cardnumber_longest" => Some(Self::CardnumberLongest),
-            "circulation.enrolment.cardnumber_shortest" => Some(Self::CardnumberShortest),
-            "circulation.enrolment.dependent_prefill_fields" => Some(Self::DependentPrefillFields),
-            "circulation.enrolment.enrolment_renewal_base" => Some(Self::EnrolmentRenewalBase),
-            "circulation.enrolment.membership_expiry_days_notice" => {
-                Some(Self::MembershipExpiryDaysNotice)
-            }
-            "circulation.enrolment.notice_email" => Some(Self::NoticeEmail),
-            "circulation.enrolment.notify_borrower_departure" => {
-                Some(Self::NotifyBorrowerDeparture)
-            }
-            "circulation.enrolment.patron_age_restriction" => Some(Self::PatronAgeRestriction),
-            "circulation.enrolment.patron_hidden_fields" => Some(Self::PatronHiddenFields),
-            "circulation.enrolment.patron_required_fields" => Some(Self::PatronRequiredFields),
-            "circulation.enrolment.patron_self_registration_age_restriction" => {
-                Some(Self::PatronSelfRegistrationAgeRestriction)
-            }
-            "circulation.enrolment.show_patron_first_name" => Some(Self::ShowPatronFirstName),
-            "circulation.enrolment.update_expiry_date_on_category_change" => {
-                Some(Self::UpdateExpiryDateOnCategoryChange)
-            }
-            "circulation.enrolment.update_messaging_prefs_on_category_change" => {
-                Some(Self::UpdateMessagingPrefsOnCategoryChange)
-            }
-            "circulation.high_holds.decrease_loan_high_holds" => Some(Self::DecreaseLoanHighHolds),
-            "circulation.high_holds.decrease_loan_high_holds_control" => {
-                Some(Self::DecreaseLoanHighHoldsControl)
-            }
-            "circulation.high_holds.decrease_loan_high_holds_duration" => {
-                Some(Self::DecreaseLoanHighHoldsDuration)
-            }
-            "circulation.high_holds.decrease_loan_high_holds_ignore_statuses" => {
-                Some(Self::DecreaseLoanHighHoldsIgnoreStatuses)
-            }
-            "circulation.high_holds.decrease_loan_high_holds_value" => {
-                Some(Self::DecreaseLoanHighHoldsValue)
-            }
-            "circulation.hold_notices.hold_placed_library_email" => {
-                Some(Self::HoldPlacedLibraryEmail)
-            }
-            "circulation.hold_notices.hold_placed_patron_email" => {
-                Some(Self::HoldPlacedPatronEmail)
-            }
-            "circulation.hold_notices.hold_reminder_days" => Some(Self::HoldReminderDays),
-            "circulation.holds.expire_waiting_holds" => Some(Self::ExpireWaitingHolds),
-            "circulation.holds.patron_changes_pickup" => Some(Self::PatronChangesPickup),
-            "circulation.holds.patrons_suspend_holds" => Some(Self::PatronsSuspendHolds),
-            "circulation.holds.total_holds_limit" => Some(Self::TotalHoldsLimit),
-            "circulation.loans.automatic_renewal_base" => Some(Self::AutomaticRenewalBase),
-            "circulation.loans.automatic_renewal_notices" => Some(Self::AutomaticRenewalNotices),
-            "circulation.loans.on_site_checkouts" => Some(Self::OnSiteCheckouts),
-            "circulation.loans.patron_loan_notes" => Some(Self::PatronLoanNotes),
-            "circulation.loans.patrons_control_automatic_renewal" => {
-                Some(Self::PatronsControlAutomaticRenewal)
-            }
-            "circulation.loans.record_local_use" => Some(Self::RecordLocalUse),
-            "circulation.loans.renewal_base" => Some(Self::RenewalBase),
-            "circulation.printed_notices.email_overdues_no_email" => {
-                Some(Self::EmailOverduesNoEmail)
-            }
-            "circulation.printed_notices.print_notices_max_lines" => {
-                Some(Self::PrintNoticesMaxLines)
-            }
-            "circulation.privacy.policy_consent" => Some(Self::PolicyConsent),
-            "circulation.privacy.unsubscribe_reflection_days" => {
-                Some(Self::UnsubscribeReflectionDays)
-            }
-            "circulation.renewal_notices.renewal_notice" => Some(Self::RenewalNotice),
-            "circulation.service.service_idle" => Some(Self::ServiceIdle),
-            _ => None,
-        }
+        Self::ALL.iter().copied().find(|choice| choice.key() == key)
     }
 }
 
@@ -2013,10 +1902,6 @@ impl CatalogChoiceKey {
     /// Looks a choice up by its stable key.
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
-        match key {
-            "catalog.bin.bin_auto_purge" => Some(Self::BinAutoPurge),
-            "catalog.bin.bin_days" => Some(Self::BinDays),
-            _ => None,
-        }
+        Self::ALL.iter().copied().find(|choice| choice.key() == key)
     }
 }

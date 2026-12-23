@@ -778,19 +778,27 @@ async fn told(
     (alerts, lists, notices)
 }
 
-/// The desks of the forms, the patron's messages and the library's choices, or the answer
+/// What the record needs besides the patron: the desks of the forms, the messages and the
+/// library's choices.
+type Around = (Vec<DeskOption>, Option<MessagesPanel>, CirculationPolicy);
+
+/// Reads it, with the name of the account form (account.md, item 37), or gives the answer
 /// that ends the request.
 async fn around(
     state: &AppState,
-    desk: Option<BranchId>,
+    at: Option<BranchId>,
     patron: &Patron,
     messages: crate::patron_messages::Shown,
-) -> Result<(Vec<DeskOption>, Option<MessagesPanel>, CirculationPolicy), Response> {
+) -> Result<(Around, String), Response> {
     let policy = crate::policy_in_force::read(state)
         .await
         .map_err(IntoResponse::into_response)?;
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
-    Ok((desks(state, desk).await?, messages, policy))
+    // The patron's own branch stands in only without branches to read.
+    let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
+    let send = crate::security::random_token()
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
+    Ok(((desks, messages, policy), send))
 }
 
 pub(crate) async fn page(
@@ -822,14 +830,10 @@ pub(crate) async fn page(
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
     let chosen_due = crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due));
-    // The patron's own branch stands in only without branches to read.
-    let desk = at.or(Some(patron.fields.branch));
-    let (desks, messages, policy) = match around(state, desk, &patron, outcome.messages).await {
+    let around = around(state, at, &patron, outcome.messages).await;
+    let ((desks, messages, policy), send) = match around {
         Ok(read) => read,
         Err(response) => return response,
-    };
-    let Ok(send) = crate::security::random_token() else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let (serial_alerts, routing_lists, sent_notices) = told(state, session, id).await;
     let may_hold = session.identity.can(Permission::Holds);
