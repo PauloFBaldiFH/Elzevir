@@ -1,0 +1,18 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/checkin_blocks.pl
+# preference	value	status	on loan	returned	messages	still lost	still on loan
+BlockReturnOfWithdrawnItems	0	0	0	0	NotIssued	0	0
+BlockReturnOfWithdrawnItems	0	0	1	1	none	0	0
+BlockReturnOfWithdrawnItems	0	1	0	0	withdrawn,NotIssued	0	0
+BlockReturnOfWithdrawnItems	0	1	1	1	withdrawn	0	0
+BlockReturnOfWithdrawnItems	1	0	0	0	NotIssued	0	0
+BlockReturnOfWithdrawnItems	1	0	1	1	none	0	0
+BlockReturnOfWithdrawnItems	1	1	0	0	withdrawn,NotIssued	0	0
+BlockReturnOfWithdrawnItems	1	1	1	0	withdrawn	0	1
+BlockReturnOfLostItems	0	0	0	0	NotIssued	0	0
+BlockReturnOfLostItems	0	0	1	1	none	0	0
+BlockReturnOfLostItems	0	1	0	0	WasLost,NotIssued	0	0
+BlockReturnOfLostItems	0	1	1	1	WasLost	0	0
+BlockReturnOfLostItems	1	0	0	0	NotIssued	0	0
+BlockReturnOfLostItems	1	0	1	1	none	0	0
+BlockReturnOfLostItems	1	1	0	0	WasLost,NotIssued	1	0
+BlockReturnOfLostItems	1	1	1	0	WasLost	1	1

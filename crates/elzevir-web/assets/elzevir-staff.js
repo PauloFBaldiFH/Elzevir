@@ -2074,9 +2074,10 @@ document.addEventListener("submit", async (event) => {
     return field.selectedIndex !== Math.max(0, [...field.options].findIndex(option => option.defaultSelected));
   };
   const changed = form => form.dataset.unsaved === "true" || [...form.elements].some(touched);
-  for (const form of forms) {
-    form.addEventListener("submit", () => { sent = form; });
-  }
+  // On the window, after the page itself had its chance to keep the form from being sent.
+  window.addEventListener("submit", event => {
+    if (!event.defaultPrevented && forms.includes(event.target)) sent = event.target;
+  });
   window.addEventListener("beforeunload", event => {
     const leaving = sent;
     sent = null;
