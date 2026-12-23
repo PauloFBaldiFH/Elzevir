@@ -124,9 +124,8 @@ async fn complete(
         Ok(session) => session,
         Err(status) => return status.into_response(),
     };
-    let found = match drafted(&state, &body.draft) {
-        Ok(Drafted { start, .. }) => start,
-        Err(_) => return refusal(&state, "draft", "draft-expired"),
+    let Ok(Drafted { start: found, .. }) = drafted(&state, &body.draft) else {
+        return refusal(&state, "draft", "draft-expired");
     };
     let (view, stored) = match (
         view(&state, InstanceId(id)).await,
