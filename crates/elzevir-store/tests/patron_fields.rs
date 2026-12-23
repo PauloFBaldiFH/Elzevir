@@ -390,6 +390,7 @@ fn save(
             patron,
             row_version: stored.row_version,
             category_notices: false,
+            checked_on: None,
             fields: PatronFields {
                 extra,
                 ..stored.fields
@@ -620,6 +621,7 @@ fn a_second_save_from_an_old_form_is_stale() {
             patron,
             row_version: read.row_version,
             category_notices: false,
+            checked_on: None,
             fields: PatronFields {
                 extra: vec![text(locker, "13")],
                 ..read.fields

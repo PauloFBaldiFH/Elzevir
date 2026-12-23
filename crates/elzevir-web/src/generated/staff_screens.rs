@@ -1282,6 +1282,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
+        route: "/equipe/leitores/categorias/{id}/idades",
+        name_key: "category-ages-title",
+        hub: "administration",
+        kind: "register",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::manages_patrons,
+    },
+    Screen {
         route: "/equipe/leitores/categorias/{id}/renovacao",
         name_key: "self-renewal-title",
         hub: "administration",
@@ -2483,6 +2492,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         from: None,
         words: &[],
         allowed: crate::cover_choices::looks_for_covers,
+    },
+    Screen {
+        route: "/equipe/acervo/instancia/{id}/assuntos-por-foto",
+        name_key: "photo-subjects-title",
+        hub: "catalog",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::capture_station::suggests_subjects,
     },
     Screen {
         route: "/equipe/acervo/instancia/{instance}/deposito",
