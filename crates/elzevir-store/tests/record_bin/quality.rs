@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The bin and what the library expects of a record (docs/specs/catalog/quality-rules.md,
+//! items 5 and 10), over the record that has every property filled.
+
+use elzevir_app::quality_rules::{QualityRules, QualityRulesError, QualityRulesStore};
+use elzevir_app::staff::Permission;
+use elzevir_domain::quality::{QualityRule, offered};
+use elzevir_domain::statement::EntityKind;
+
+use crate::library::{Library, at, plain_record};
+
+fn missed_by(library: &Library, instance: i64) -> i64 {
+    library.number_of(&format!(
+        "SELECT count(*) FROM quality_misses WHERE instance_id = {instance}"
+    ))
+}
+
+/// Puts every rule there is in force.
+fn expect_everything(library: &Library) -> QualityRules {
+    let every: Vec<QualityRule> = EntityKind::ALL.into_iter().flat_map(offered).collect();
+    let version = library.store.quality_rules().unwrap().row_version;
+    let save = |staff| {
+        library
+            .store
+            .save_quality_rules(staff, every.clone(), version)
+    };
+    assert_eq!(
+        save(library.staff),
+        Err(QualityRulesError::Denied),
+        "cataloging does not say what a record must have"
+    );
+    save(library.account("politica", &[Permission::CatalogPolicy])).unwrap();
+    library.store.quality_rules().unwrap()
+}
+
+#[test]
+fn a_record_with_everything_filled_misses_no_rule() {
+    let library = Library::new();
+    let rules = expect_everything(&library);
+    assert!(rules.rules.iter().all(|rule| rule.measured));
+    // The bare copy beside the described one misses what the described one has.
+    library.delete(&[library.full.plain]);
+    let connection = library.connection();
+    let missed: Vec<String> = connection
+        .prepare(
+            "SELECT r.property FROM quality_misses m JOIN quality_rules r ON r.id = m.rule_id
+             WHERE m.instance_id = ?1 ORDER BY r.property",
+        )
+        .unwrap()
+        .query_map([library.full.instance], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    // The full record is a translation and an adaptation, and has no other relation.
+    assert_eq!(missed, ["continues", "partOf", "supplementTo"]);
+
+    // The one beside it has little more than a title and a copy.
+    assert!(missed_by(&library, library.full.other) > 200);
+}
+
+#[test]
+fn a_record_leaves_its_marks_in_the_bin_and_returns_to_the_rules_in_force() {
+    let library = Library::new();
+    expect_everything(&library);
+    library.import(&plain_record("9660009", "Registro avulso", "FICT-A1"));
+    let item = library.number_of("SELECT id FROM items WHERE barcode = 'FICT-A1'");
+    let instance = library.number_of("SELECT instance_id FROM items WHERE barcode = 'FICT-A1'");
+    let before = missed_by(&library, instance);
+    assert!(before > 200, "an import is read as any other record");
+    library.delete(&[item]);
+    assert_eq!(missed_by(&library, instance), 0, "gone with the record");
+
+    library.restore(at(EntityKind::Instance, instance));
+    assert_eq!(missed_by(&library, instance), before);
+}
+
+#[test]
+fn a_merge_reads_the_rules_for_the_record_that_stays_and_its_undoing_for_both() {
+    let library = Library::new();
+    expect_everything(&library);
+    let staff = library.merger();
+    let (absorbed, kept) = (library.full.instance, library.full.other);
+    let before = [absorbed, kept].map(|instance| missed_by(&library, instance));
+
+    let merged = library.merge(staff, library.merging(kept, absorbed));
+    assert_eq!(missed_by(&library, absorbed), 0, "gone with the record");
+    let after = missed_by(&library, kept);
+    assert!(after < before[1], "it received what the other had");
+
+    library.unmerge(staff, merged.batch);
+    assert_eq!(
+        [absorbed, kept].map(|instance| missed_by(&library, instance)),
+        before
+    );
+}
