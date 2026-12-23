@@ -7,6 +7,7 @@ use elzevir_app::acquisition_search::{
 use elzevir_app::authority_search::REINDEX_AUTHORITY;
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::invoices::InvoiceId;
+use elzevir_app::lone_works::REINDEX_LONE_WORK;
 use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::order_lines::LineId;
 use elzevir_app::page_search::REINDEX_PAGES;
@@ -17,7 +18,7 @@ use elzevir_app::search::{
 use elzevir_app::subscription_search::REINDEX_SUBSCRIPTION;
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_app::vendors::VendorId;
-use elzevir_domain::catalog::{AgentId, InstanceId, SubjectId};
+use elzevir_domain::catalog::{AgentId, InstanceId, SubjectId, WorkId};
 use rusqlite::params;
 
 use crate::{CommandHandler, Store};
@@ -56,6 +57,12 @@ struct InvoicePayload {
 #[derive(serde::Deserialize)]
 struct SubscriptionPayload {
     subscription: i64,
+}
+
+/// Payload of [`REINDEX_LONE_WORK`].
+#[derive(serde::Deserialize)]
+struct WorkPayload {
+    work: i64,
 }
 
 /// Payload of [`REINDEX_AUTHORITY`]: `{"agent": id}` or `{"subject": id}`.
@@ -124,6 +131,10 @@ where
                         AuthorityPayload::Agent(id) => LinkedAuthority::Agent(AgentId(id)),
                         AuthorityPayload::Subject(id) => LinkedAuthority::Subject(SubjectId(id)),
                     })
+                } else if kind == REINDEX_LONE_WORK {
+                    let payload: WorkPayload =
+                        serde_json::from_str(&payload).map_err(unreadable)?;
+                    Effect::ReindexLoneWork(WorkId(payload.work))
                 } else if kind == REINDEX_PAGES {
                     Effect::ReindexPages
                 } else {

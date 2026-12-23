@@ -1279,6 +1279,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("source_server_health.sql"),
     // 302: which of them may be on the library's own network (copy-cataloging.md, item 22).
     include_str!("source_server_own_network.sql"),
+    // 303: the Works with no Instance, in an index of their own (moving.md, item 28).
+    include_str!("lone_works.sql"),
 ];
 
 /// The migration that creates `match_keys`.

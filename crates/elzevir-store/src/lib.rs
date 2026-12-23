@@ -198,6 +198,7 @@ mod loan_desk;
 mod loan_notes;
 mod loans;
 mod local_subjects;
+mod lone_works;
 mod long_overdue;
 mod lost_found;
 mod manual_restrictions;

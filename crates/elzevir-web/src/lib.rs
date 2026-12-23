@@ -169,6 +169,7 @@ mod link_lines;
 mod loan_counts;
 mod loan_notes;
 mod loan_refusals;
+mod lone_works;
 mod manual_entry;
 mod move_search;
 mod new_record;
@@ -590,6 +591,8 @@ pub struct AppState {
     serial_issues: Option<Arc<dyn elzevir_app::serial_issues::SerialIssues>>,
     /// The subscriptions' search index, for their list (subscriptions.md, item 20).
     subscription_index: Option<Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>>,
+    /// The Works with no Instance (docs/specs/catalog/moving.md, item 28).
+    lone_works: Option<Arc<dyn elzevir_app::lone_works::LoneWorkIndex>>,
     /// Patrons' requests for alerts of new issues (history-and-alerts.md, items 18 to 25).
     serial_alerts: Option<Arc<dyn elzevir_app::serial_alerts::SerialAlerts>>,
     /// Subscriptions' routing lists (routing-lists.md, items 1 to 10).
@@ -802,6 +805,7 @@ impl AppState {
             subscriptions: None,
             serial_issues: None,
             subscription_index: None,
+            lone_works: None,
             serial_alerts: None,
             routing_lists: None,
             staff_profiles: None,
@@ -1426,6 +1430,18 @@ impl AppState {
         self.routing_lists = Some(Arc::clone(&store) as _);
         self.serial_issues = Some(store);
         self.subscription_index = Some(index);
+        self
+    }
+
+    /// Connects the index of the Works with no Instance, which the staff search, the move
+    /// dialog and the warnings read (docs/specs/catalog/moving.md, items 29 to 31).
+    /// Without it they show only Works that have an Instance.
+    #[must_use]
+    pub fn with_lone_works(
+        mut self,
+        index: Arc<dyn elzevir_app::lone_works::LoneWorkIndex>,
+    ) -> Self {
+        self.lone_works = Some(index);
         self
     }
 

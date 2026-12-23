@@ -6991,6 +6991,11 @@ browse-pages = Páginas de cabeçalhos
 browse-previous = Anteriores
 browse-next = Próximos
 did-you-mean = Você quis dizer:
+lone-works-found = { $count ->
+    [one] Uma obra ainda sem instância
+   *[other] { $count } obras ainda sem instância
+}
+lone-works-more = Digite mais palavras para ver as outras.
 see-reference = Você buscou “{ $typed }”; veja
 see-reference-adopted = “{ $typed }” também é um cabeçalho próprio:
 see-reference-agent = ({ $count ->

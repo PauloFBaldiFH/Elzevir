@@ -15,6 +15,7 @@ mod carousel;
 mod facet_cache;
 mod facets;
 mod fields;
+mod lone_works;
 mod merge;
 mod pages;
 mod schema;
@@ -24,6 +25,7 @@ mod visibility;
 
 pub use acquisitions::AcquisitionsIndex;
 pub use authorities::TantivyAuthorities;
+pub use lone_works::TantivyLoneWorks;
 pub use pages::PagesIndex;
 
 use std::collections::HashSet;

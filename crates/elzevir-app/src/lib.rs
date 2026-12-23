@@ -129,6 +129,7 @@ pub mod linking;
 pub mod listing;
 pub mod loan_notes;
 pub mod loans;
+pub mod lone_works;
 pub mod marc_mapping;
 pub mod matching;
 pub mod material;

@@ -219,6 +219,18 @@ struct Read {
     suggestion: Option<Rows>,
 }
 
+impl Read {
+    /// The words of the first page of a search by words alone, with no filter.
+    fn searches_words(&self) -> Option<&str> {
+        let params = &self.params;
+        let alone = SearchQuery::words(params.words());
+        (matches!(self.page, Page::Search(_, Scan::Text))
+            && params.from.is_none()
+            && params.asked() == alone)
+            .then(|| params.words())
+    }
+}
+
 /// What the team saved, for the strip and the selection bar.
 #[derive(Default)]
 struct Saved {
@@ -334,6 +346,8 @@ struct Decor {
     used: BTreeMap<InstanceId, elzevir_app::record_use::RecordUse>,
     /// Whether the account may open the queue of a title (holds.md, item 59).
     opens_queue: bool,
+    /// The Works with no Instance that the words found (moving.md, item 29).
+    lone: Option<crate::lone_works::Found>,
 }
 
 impl Decor {
@@ -654,6 +668,7 @@ pub(crate) async fn catalog(
         headings: shown.headings,
         suggestion: suggestion
             .map(|fixed| crate::browse_view::suggestion(&fixed, params.listing())),
+        lone: decor.lone.map(|found| crate::lone_works::line(t, found)),
     };
     respond(&page, rows_only)
 }
@@ -755,6 +770,10 @@ async fn read_with_covers(
         let orders = crate::record_order_lines::page_counts(&reading, sees_lines, &instances);
         let misses = crate::incomplete::page_misses(&reading, catalogues, &instances);
         let used = crate::record_use::page_counts(&reading, &instances);
+        let lone = read
+            .searches_words()
+            .filter(|_| !rows_only)
+            .and_then(|text| crate::lone_works::found(&reading, text));
         Some((
             read,
             Decor {
@@ -771,6 +790,7 @@ async fn read_with_covers(
                 },
                 used,
                 opens_queue: false,
+                lone,
             },
         ))
     })

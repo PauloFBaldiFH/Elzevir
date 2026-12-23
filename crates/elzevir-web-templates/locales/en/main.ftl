@@ -876,6 +876,11 @@ browse-pages = Pages of headings
 browse-previous = Previous
 browse-next = Next
 did-you-mean = Did you mean:
+lone-works-found = { $count ->
+    [one] One Work with no Instance yet
+   *[other] { $count } Works with no Instance yet
+}
+lone-works-more = Type more words to see the others.
 see-reference = You searched for “{ $typed }”; see
 see-reference-adopted = “{ $typed }” is also a heading of its own:
 see-reference-agent = ({ $count ->

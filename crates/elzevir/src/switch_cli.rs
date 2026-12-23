@@ -794,5 +794,9 @@ fn build_index(store: &ElzevirStore, data_dir: &Path) -> Result<u64, String> {
         || false,
     )
     .map_err(|e| e.to_string())?;
+    let lone = crate::open_lone_works(data_dir)?;
+    let batch = crate::INDEX_BATCH;
+    elzevir_app::lone_works::index_lone_works_until(store, store, &lone, batch, || false)
+        .map_err(|e| e.to_string())?;
     Ok(indexed)
 }

@@ -1,3 +1,15 @@
+-- Undo migration 303 (the Works with no Instance, in an index of their own).
+DROP TRIGGER lone_work_contributor_renamed;
+DROP TRIGGER lone_work_contributor_removed;
+DROP TRIGGER lone_work_contributor_changed;
+DROP TRIGGER lone_work_contributor_added;
+DROP TRIGGER lone_work_instance_moved;
+DROP TRIGGER lone_work_last_instance;
+DROP TRIGGER lone_work_first_instance;
+DROP TRIGGER lone_work_removed;
+DROP TRIGGER lone_work_retitled;
+DROP TRIGGER lone_work_stored;
+DROP TABLE lone_work_changes;
 -- Undo migration 302 (which servers records are copied from may be on the library's own network).
 DROP TABLE source_server_own_network;
 -- Undo migration 301 (how the servers records are copied from have been answering).

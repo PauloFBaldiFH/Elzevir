@@ -66,6 +66,31 @@ pub struct StaffCatalog<'a> {
     /// A corrected search, when this one found nothing
     /// (docs/specs/catalog/advanced-search.md, item 60).
     pub suggestion: Option<Suggestion>,
+    /// The Works with no Instance that the words found, over the results
+    /// (docs/specs/catalog/moving.md, item 29).
+    pub lone: Option<LoneWorksLine>,
+}
+
+/// The Works with no Instance that a search found.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoneWorksLine {
+    /// What they are, with how many.
+    pub heading: String,
+    /// The first of them.
+    pub works: Vec<LoneWorkLine>,
+    /// Whether there are more than the ones listed.
+    pub more: bool,
+}
+
+/// One of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoneWorkLine {
+    /// The page of its family, where "+ Instance" is.
+    pub url: String,
+    /// Its title.
+    pub title: String,
+    /// Its main contributor.
+    pub agent: Option<String>,
 }
 
 /// Whether the blocks offer something only some of the staff may do: their deletion
