@@ -99,6 +99,7 @@ mod staff_account;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
+mod staff_enrolments_ending;
 mod staff_expiry_worklist;
 mod staff_hold_queue;
 mod staff_hold_slip;
@@ -295,6 +296,7 @@ pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
+pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,

@@ -274,6 +274,10 @@ hub-pending-detail-requests = { $count ->
     [one] 1 pedido de alteração de dados
    *[other] { $count } pedidos de alteração de dados
 }
+hub-pending-enrolments-ending = { $count ->
+    [one] 1 inscrição perto do fim
+   *[other] { $count } inscrições perto do fim
+}
 hub-pending-erasure-requests = { $count ->
     [one] 1 pedido para apagar dados
    *[other] { $count } pedidos para apagar dados
@@ -614,6 +618,16 @@ patron-enrolment-title = Inscrição e carteirinha
 patron-enrolment-renew = Renovar inscrição
 patron-enrolment-ending = A inscrição termina em { $date }.
 enrolment-ending-loans = Nenhum empréstimo vence depois desse dia.
+ending-title = Inscrições perto do fim
+ending-intro = Leitores cuja inscrição termina de hoje até { $date }. As que já terminaram não aparecem aqui.
+ending-intro-branch = Leitores de { $branch } cuja inscrição termina de hoje até { $date }. As que já terminaram não aparecem aqui. Para ver outra unidade, troque-a no cabeçalho.
+ending-never = A biblioteca escolheu não ser avisada das inscrições perto do fim, por isso esta lista fica vazia. O número de dias fica em Administração, em Escolhas de política.
+ending-empty = Nenhuma inscrição está perto do fim.
+ending-range = Leitores { $first } a { $last } de { $total }.
+ending-by-day = As que terminam primeiro
+ending-by-name = Por nome
+ending-last-day = Termina em
+ending-change-all = Alterar o fim de todas elas
 patron-enrolment-renewed = Inscrição renovada até { $date }.
 patron-card-new = Nova carteirinha
 patron-card-next = Vazio: o próximo número

@@ -222,6 +222,7 @@ impl Counts {
 fn answers(count: Count, state: &AppState, session: &ActiveSession) -> bool {
     match count {
         Count::DetailRequests => crate::staff_bar::manages_patrons(state, session),
+        Count::EnrolmentsEnding => crate::staff_bar::manages_patrons(state, session),
         // A library that takes no registration has no such list.
         Count::SelfRegistrations => {
             state.registration.is_some() && crate::staff_bar::manages_patrons(state, session)
@@ -264,6 +265,10 @@ async fn count(
         Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
         Count::SelfRegistrations => own(crate::waiting_registrations::opening_count(state).await),
         Count::ErasureRequests => own(counts.patrons.map(|work| work.erasure_requests)),
+        // The list is always the active branch's, so its address names none.
+        Count::EnrolmentsEnding => {
+            own(crate::enrolments_ending::opening_count(state, session).await)
+        }
         Count::PendingSuggestions => own(crate::suggestion_worklist::opening_count(state).await),
         Count::LateOrderLines => own(crate::late_orders::opening_count(state).await),
         Count::ExpiringSubscriptions => crate::serials::expiry::expiring(state)
@@ -400,6 +405,7 @@ mod tests {
             Count::SelfRegistrations,
             Count::DetailRequests,
             Count::ErasureRequests,
+            Count::EnrolmentsEnding,
             Count::PendingSuggestions,
             Count::LateOrderLines,
             Count::ExpiringSubscriptions,
