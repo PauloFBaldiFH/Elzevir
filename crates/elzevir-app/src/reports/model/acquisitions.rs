@@ -213,7 +213,8 @@ pub(in crate::reports) static BASKET: Entity = Entity {
             ("contract_id", "contract_id"),
             (
                 "group_id",
-                "(SELECT g.group_id FROM basket_group_baskets g WHERE g.basket_id = baskets.id)",
+                "CAST((SELECT g.group_id FROM basket_group_baskets g
+                       WHERE g.basket_id = baskets.id) AS INTEGER)",
             ),
             ("created_on", "created_on"),
             ("closed_on", "closed_on"),
