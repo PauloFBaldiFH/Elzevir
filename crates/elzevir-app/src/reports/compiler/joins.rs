@@ -5,7 +5,7 @@ use jiff::civil::Date;
 
 use super::{Access, Bound, CompileError, Filled, Given, Rules, Statement};
 use crate::reports::definition::Question;
-use crate::reports::model::{Entity, EntityId, Exposure, Field, Link, Relation, Scope};
+use crate::reports::model::{Entity, EntityId, Exposure, Field, Link, Relation, Scope, Stored};
 
 /// What the parts of one statement share: its values and the numbers of its aliases.
 pub(super) struct Builder<'a> {
@@ -63,10 +63,6 @@ impl From {
         self.within.clone()
     }
 
-    pub(super) fn alias(&self) -> &str {
-        &self.root.alias
-    }
-
     pub(super) fn sql(&self) -> String {
         self.tables.join("\n")
     }
@@ -116,9 +112,23 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Whether something read so far is limited by the branches of the account.
+    pub(super) const fn limited(&self) -> bool {
+        self.branches.is_some()
+    }
+
     /// What keeps the rows under this alias to those the account may read, if anything does.
+    /// Whatever reads an entity passes here, so it also notes one the account may not open.
     pub(super) fn scope(&mut self, entity: &'static Entity, alias: &str) -> Option<String> {
-        let Scope::GrantedBranch(column) = (self.rules.scope)(entity) else {
+        if let Some(permission) = entity.needs
+            && !self.access.permissions.contains(&permission)
+        {
+            self.refused.get_or_insert(CompileError::Closed {
+                entity: entity.label,
+                permission,
+            });
+        }
+        let Scope::GrantedBranch(columns) = (self.rules.scope)(entity) else {
             return None;
         };
         let branches = if let Some(known) = &self.branches {
@@ -128,9 +138,14 @@ impl<'a> Builder<'a> {
             let list = self.bind(Bound::Text(list.to_string()));
             self.branches.insert(list).clone()
         };
-        Some(format!(
-            "{alias}.{column} IN (SELECT value FROM json_each({branches}))"
-        ))
+        let of: Vec<_> = columns
+            .iter()
+            .map(|column| format!("{alias}.{column} IN (SELECT value FROM json_each({branches}))"))
+            .collect();
+        Some(match of.as_slice() {
+            [one] => one.clone(),
+            several => format!("({})", several.join(" OR ")),
+        })
     }
 
     /// Binds a value and returns its parameter.
@@ -155,11 +170,25 @@ impl<'a> Builder<'a> {
     }
 
     pub(super) fn from(&mut self, entity: EntityId) -> From {
+        self.rows_of(entity, None)
+    }
+
+    /// The rows of a list whose `column` is this key.
+    pub(super) fn list(&mut self, entity: EntityId, column: &str, key: &str) -> From {
+        self.rows_of(entity, Some((column, key)))
+    }
+
+    fn rows_of(&mut self, entity: EntityId, of: Option<(&str, &str)>) -> From {
         let entity = entity.entity();
         let alias = self.alias();
+        let belongs = match (entity.stored, of) {
+            (Stored::Table(_), Some((column, key))) => Some(format!("{alias}.{column} = {key}")),
+            _ => None,
+        };
+        let within = belongs.into_iter().chain(self.scope(entity, &alias));
         From {
-            within: self.scope(entity, &alias),
-            tables: vec![format!("{} {alias}", entity.table)],
+            within: within.reduce(|belongs, scope| format!("{belongs} AND {scope}")),
+            tables: vec![format!("{} {alias}", rows(entity, of))],
             root: Reached {
                 entity,
                 alias,
@@ -211,7 +240,13 @@ impl<'a> Builder<'a> {
         let within = scope
             .map(|scope| format!(" AND {scope}"))
             .unwrap_or_default();
-        let join = if optional { "LEFT JOIN" } else { "JOIN" };
+        let join = match from.root.entity.stored {
+            _ if optional => "LEFT JOIN",
+            Stored::Table(_) => "JOIN",
+            // There is no index on rows of several tables, so they are read first and lead to
+            // the others. Left to choose, SQLite can build one for each run.
+            Stored::Arms(_) => "CROSS JOIN",
+        };
         let reached = Reached {
             entity,
             alias,
@@ -219,10 +254,33 @@ impl<'a> Builder<'a> {
         };
         from.tables.push(format!(
             "{join} {table} {alias} ON {key} = {target}{within}",
-            table = entity.table,
+            table = rows(entity, None),
             alias = reached.alias,
             key = reached.key(),
         ));
         reached
     }
+}
+
+/// Where the rows of an entity are read, all of them or those of a list, whose column has this
+/// key. In several tables, each looks for the key in an index of its own: a condition on what
+/// they are together would read all of them for every key.
+pub(super) fn rows(entity: &Entity, of: Option<(&str, &str)>) -> String {
+    let arms = match entity.stored {
+        Stored::Table(table) => return table.to_owned(),
+        Stored::Arms(arms) => arms,
+    };
+    let arms: Vec<_> = arms
+        .iter()
+        .map(|arm| {
+            let columns: Vec<_> = (arm.columns.iter())
+                .map(|(name, is)| format!("{is} AS {name}"))
+                .collect();
+            let of = of
+                .and_then(|(column, key)| Some((arm.column(column)?, key)))
+                .map_or_else(String::new, |(is, key)| format!(" WHERE {is} = {key}"));
+            format!("SELECT {} FROM {}{of}", columns.join(", "), arm.table)
+        })
+        .collect();
+    format!("({})", arms.join(" UNION ALL "))
 }

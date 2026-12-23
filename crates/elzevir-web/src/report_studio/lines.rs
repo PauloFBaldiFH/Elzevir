@@ -11,6 +11,7 @@ use elzevir_app::reports::run::ReportPage;
 use elzevir_app::reports::studio::Cell;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
 use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
+use jiff::civil::DateTime;
 
 use crate::circulation::money;
 use crate::icons::{carrier_badge, content_badge};
@@ -85,6 +86,7 @@ enum Holds {
     Money,
     Mean,
     Day,
+    Moment,
     YesNo,
     Named(Vec<(i64, String)>),
 }
@@ -206,6 +208,7 @@ pub(super) fn shown(
     });
     ReportRunLines {
         count,
+        branches: page.branches.map(|names| branches(t, &names)),
         lines: lines.collect(),
         headings: headings
             .into_iter()
@@ -220,6 +223,15 @@ pub(super) fn shown(
         pages,
         sizes: SIZES.map(|size| (size, size == view.size)).to_vec(),
         file,
+    }
+}
+
+/// Which branches the lines are of, and why: other branches have loans that are not here.
+fn branches(t: &I18n, names: &[String]) -> String {
+    if names.is_empty() {
+        t.get("studio-run-no-branches")
+    } else {
+        t.get_with("studio-run-branches", "branches", &names.join(", "))
     }
 }
 
@@ -239,6 +251,7 @@ fn holds(t: &I18n, kind: Kind) -> Holds {
         }
         Kind::Money => Holds::Money,
         Kind::Date => Holds::Day,
+        Kind::Moment => Holds::Moment,
         Kind::YesNo => Holds::YesNo,
         Kind::Fixed(list) => Holds::Named(fixed(t, list)),
     }
@@ -286,6 +299,7 @@ impl Heading {
             }
             // The database keeps a day as `YYYY-MM-DD`.
             (Holds::Day, Cell::Text(day)) => FileCell::Text(day),
+            (Holds::Moment, Cell::Text(moment)) => FileCell::Text(moment.replacen('T', " ", 1)),
             (_, cell) => FileCell::Text(self.holds.write(t, cell)),
         }
     }
@@ -311,6 +325,14 @@ impl Holds {
             (Self::Day, Cell::Text(day)) => match day.parse() {
                 Ok(date) => crate::patrons::shown(t, date),
                 Err(_) => day,
+            },
+            (Self::Moment, Cell::Text(moment)) => match moment.parse::<DateTime>() {
+                Ok(at) => format!(
+                    "{} {}",
+                    crate::patrons::shown(t, at.date()),
+                    at.strftime("%H:%M")
+                ),
+                Err(_) => moment,
             },
             (_, cell) => cell.to_string(),
         }

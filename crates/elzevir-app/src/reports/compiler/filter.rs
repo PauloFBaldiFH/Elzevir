@@ -27,18 +27,15 @@ impl Builder<'_> {
             }
             Filter::Some(Related { of, filter }) => {
                 let row = self.follow(from, &of.steps);
-                let mut list = self.from(of.many.target);
-                let belongs = format!("{}.{} = {}", list.alias(), of.many.column, row.key());
+                let mut list = self.list(of.many.target, of.many.column, &row.key());
                 let filter = filter.as_ref().map(|filter| self.filter(&mut list, filter));
-                let conditions: Vec<_> = std::iter::once(belongs)
-                    .chain(list.within())
-                    .chain(filter)
-                    .collect();
-                format!(
-                    "(EXISTS (SELECT 1 FROM {} WHERE {}))",
-                    list.sql(),
-                    conditions.join(" AND ")
-                )
+                let conditions: Vec<_> = list.within().into_iter().chain(filter).collect();
+                let passing = if conditions.is_empty() {
+                    String::new()
+                } else {
+                    format!(" WHERE {}", conditions.join(" AND "))
+                };
+                format!("(EXISTS (SELECT 1 FROM {}{passing}))", list.sql())
             }
         }
     }
@@ -49,7 +46,7 @@ impl Builder<'_> {
     }
 
     fn test(&mut self, field: &FieldSql, test: &Test) -> String {
-        let value = &field.value;
+        let value = field.day.as_ref().unwrap_or(&field.value);
         let compared = match test {
             Test::Equal(operand) => format!("{value} = {}", self.operand(operand)),
             Test::NotEqual(operand) => format!("{value} <> {}", self.operand(operand)),
@@ -85,7 +82,10 @@ impl Builder<'_> {
                 let key = self.bind(Bound::Text(order.key(&text)));
                 format!("{} {sign} {key}", order.of(&field.value))
             }
-            (_, value) => format!("{} {sign} {}", field.value, self.bind(value)),
+            (_, given) => {
+                let value = field.day.as_ref().unwrap_or(&field.value);
+                format!("{value} {sign} {}", self.bind(given))
+            }
         }
     }
 
