@@ -1639,6 +1639,9 @@ a.card-works { text-decoration: none; }
 .draft-query { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
 .draft-query label { display: flex; flex-direction: column; gap: 2px; font-size: 0.8rem; color: var(--text-muted); }
 .draft-query input { font: inherit; min-width: 0; width: 12rem; max-width: 100%; padding: 5px 8px; border: 1px solid var(--card-border); border-radius: 6px; background: var(--card-bg); color: var(--text-main); }
+.draft-more-fields { flex-basis: 100%; }
+.draft-more-fields summary { cursor: pointer; font-size: 0.8rem; color: var(--text-muted); }
+.draft-more-fields .draft-query { margin-block-start: 6px; }
 .draft-query-error { color: var(--elzevir-color-error); margin: 8px 0 0; }
 .draft-choice { margin: 10px 0 0; font-size: 0.88rem; }
 .draft-choice summary { cursor: pointer; width: fit-content; }

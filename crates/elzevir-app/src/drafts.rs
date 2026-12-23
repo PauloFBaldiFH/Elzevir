@@ -10,7 +10,7 @@ use jiff::Timestamp;
 use crate::catalog::{NewRecord, OriginalRecord, RecordItems};
 use crate::marc_mapping::{MappingError, marc_to_bibframe};
 use crate::source_search::{AskedServer, Listener, NoAnswer, Stop, gathered, one_by_one};
-use crate::source_servers::ServerId;
+use crate::source_servers::{ServerId, ServerRecords};
 
 pub use crate::received_record::{ReceivedRecord, is_unimarc};
 
@@ -24,16 +24,8 @@ pub const MAX_DRAFT_PAGE: u32 = 50;
 /// The fields a draft search fills; at least one has a value.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DraftQuery {
-    /// ISBN, without hyphens or spaces.
-    pub isbn: Option<String>,
-    /// ISSN.
-    pub issn: Option<String>,
-    /// Title words.
-    pub title: Option<String>,
-    /// Author words.
-    pub author: Option<String>,
-    /// Words in any field.
-    pub any: Option<String>,
+    /// The filled fields, in the order Koha joins them.
+    fields: Vec<(DraftField, String)>,
 }
 
 /// The fields of a draft search as typed.
@@ -49,6 +41,37 @@ pub struct TypedQuery<'a> {
     pub author: &'a str,
     /// Words in any field.
     pub any: &'a str,
+    /// Year of publication.
+    pub year: &'a str,
+    /// Subject words.
+    pub subject: &'a str,
+    /// Library of Congress call number.
+    pub lc_call_number: &'a str,
+    /// Dewey number.
+    pub dewey: &'a str,
+    /// Number of the record at the other library.
+    pub control_number: &'a str,
+    /// Any standard number.
+    pub standard_identifier: &'a str,
+}
+
+impl TypedQuery<'_> {
+    /// What was typed for each field.
+    const fn values(&self) -> [(DraftField, &str); 11] {
+        [
+            (DraftField::Isbn, self.isbn),
+            (DraftField::Issn, self.issn),
+            (DraftField::Title, self.title),
+            (DraftField::Author, self.author),
+            (DraftField::Any, self.any),
+            (DraftField::Year, self.year),
+            (DraftField::Subject, self.subject),
+            (DraftField::LcCallNumber, self.lc_call_number),
+            (DraftField::Dewey, self.dewey),
+            (DraftField::ControlNumber, self.control_number),
+            (DraftField::StandardIdentifier, self.standard_identifier),
+        ]
+    }
 }
 
 /// Why a draft query cannot be sent.
@@ -70,45 +93,43 @@ impl DraftQuery {
     ///
     /// When nothing is filled in or a value is too long.
     pub fn new(typed: &TypedQuery<'_>) -> Result<Self, DraftQueryError> {
-        let value = |text: &str| -> Result<Option<String>, DraftQueryError> {
-            let text = text.trim();
-            if text.chars().count() > MAX_QUERY_VALUE_CHARS {
+        let mut fields = Vec::new();
+        for (field, value) in typed.values() {
+            let value = value.trim();
+            if value.chars().count() > MAX_QUERY_VALUE_CHARS {
                 return Err(DraftQueryError::TooLong);
             }
-            Ok((!text.is_empty()).then(|| text.to_owned()))
-        };
-        let isbn = value(typed.isbn)?
-            .map(|isbn| {
-                isbn.chars()
-                    .filter(|c| *c != '-' && !c.is_whitespace())
-                    .collect()
-            })
-            .filter(|isbn: &String| !isbn.is_empty());
-        let query = Self {
-            isbn,
-            issn: value(typed.issn)?,
-            title: value(typed.title)?,
-            author: value(typed.author)?,
-            any: value(typed.any)?,
-        };
-        if query.fields().next().is_none() {
+            let value: String = if field == DraftField::Isbn {
+                let hyphen = |c: char| c == '-' || c.is_whitespace();
+                value.chars().filter(|c| !hyphen(*c)).collect()
+            } else {
+                value.to_owned()
+            };
+            if !value.is_empty() {
+                fields.push((field, value));
+            }
+        }
+        if fields.is_empty() {
             return Err(DraftQueryError::Empty);
         }
-        Ok(query)
+        fields.sort_by_key(|(field, _)| field.koha_name());
+        Ok(Self { fields })
     }
 
-    /// The filled fields by name, in alphabetical order of the name, as Koha joins them
-    /// (`C4::Breeding::_build_query`).
+    /// The query of one ISBN already checked.
+    #[must_use]
+    pub fn of_isbn(isbn: &str) -> Self {
+        Self {
+            fields: vec![(DraftField::Isbn, isbn.to_owned())],
+        }
+    }
+
+    /// The filled fields, in the order Koha joins them
+    /// (`C4::Breeding::_build_query`): alphabetical by the name it gives each one.
     pub fn fields(&self) -> impl Iterator<Item = (DraftField, &str)> {
-        [
-            (DraftField::Any, &self.any),
-            (DraftField::Author, &self.author),
-            (DraftField::Isbn, &self.isbn),
-            (DraftField::Issn, &self.issn),
-            (DraftField::Title, &self.title),
-        ]
-        .into_iter()
-        .filter_map(|(field, value)| value.as_deref().map(|value| (field, value)))
+        self.fields
+            .iter()
+            .map(|(field, value)| (*field, value.as_str()))
     }
 }
 
@@ -135,15 +156,25 @@ pub enum DraftField {
     MeetingName,
     /// Any name heading (Koha `nameany`).
     Name,
-    /// A subject heading (Koha `subject`).
+    /// A subject heading (Koha `subject`), in searches of both kinds.
     Subject,
     /// A uniform title (Koha `uniformtitle`).
     UniformTitle,
+    /// Year of publication.
+    Year,
+    /// Library of Congress call number.
+    LcCallNumber,
+    /// Dewey number.
+    Dewey,
+    /// Number of the record at the other library.
+    ControlNumber,
+    /// Any standard number.
+    StandardIdentifier,
 }
 
 impl DraftField {
     /// Every field.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 16] = [
         Self::Any,
         Self::Author,
         Self::Isbn,
@@ -155,6 +186,11 @@ impl DraftField {
         Self::Name,
         Self::Subject,
         Self::UniformTitle,
+        Self::Year,
+        Self::LcCallNumber,
+        Self::Dewey,
+        Self::ControlNumber,
+        Self::StandardIdentifier,
     ];
 
     /// The field's name in the configuration.
@@ -172,6 +208,37 @@ impl DraftField {
             Self::Name => "name",
             Self::Subject => "subject",
             Self::UniformTitle => "uniform_title",
+            Self::Year => "year",
+            Self::LcCallNumber => "lc_call_number",
+            Self::Dewey => "dewey",
+            Self::ControlNumber => "control_number",
+            Self::StandardIdentifier => "standard_identifier",
+        }
+    }
+
+    /// The name Koha gives the field, which its servers' indexes use and whose alphabetical
+    /// order is the one of the terms of a search.
+    ///
+    /// Koha: `C4::Breeding::_bib_build_query` and `_auth_build_query`.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Any => "srchany",
+            Self::Author => "author",
+            Self::Isbn => "isbn",
+            Self::Issn => "issn",
+            Self::Title => "title",
+            Self::PersonalName => "authorpersonal",
+            Self::CorporateName => "authorcorp",
+            Self::MeetingName => "authormeetingcon",
+            Self::Name => "nameany",
+            Self::Subject => "subject",
+            Self::UniformTitle => "uniformtitle",
+            Self::Year => "publicationyear",
+            Self::LcCallNumber => "lccall",
+            Self::Dewey => "dewey",
+            Self::ControlNumber => "controlnumber",
+            Self::StandardIdentifier => "stdid",
         }
     }
 
@@ -181,18 +248,32 @@ impl DraftField {
         Self::ALL.into_iter().find(|field| field.name() == name)
     }
 
-    /// Whether the field belongs to authority searches rather than bibliographic ones.
+    /// The records the field searches; `None` when it searches both kinds.
     #[must_use]
-    pub const fn is_authority(self) -> bool {
-        matches!(
-            self,
+    pub const fn records(self) -> Option<ServerRecords> {
+        match self {
+            Self::Any | Self::Subject => None,
             Self::PersonalName
-                | Self::CorporateName
-                | Self::MeetingName
-                | Self::Name
-                | Self::Subject
-                | Self::UniformTitle
-        )
+            | Self::CorporateName
+            | Self::MeetingName
+            | Self::Name
+            | Self::UniformTitle => Some(ServerRecords::Authority),
+            Self::Author
+            | Self::Isbn
+            | Self::Issn
+            | Self::Title
+            | Self::Year
+            | Self::LcCallNumber
+            | Self::Dewey
+            | Self::ControlNumber
+            | Self::StandardIdentifier => Some(ServerRecords::Bibliographic),
+        }
+    }
+
+    /// Whether a search of `records` has the field.
+    #[must_use]
+    pub fn searches(self, records: ServerRecords) -> bool {
+        self.records().is_none_or(|own| own == records)
     }
 }
 
@@ -430,7 +511,6 @@ mod tests {
             ..TypedQuery::default()
         })
         .unwrap();
-        assert_eq!(query.isbn.as_deref(), Some("9788535902771"));
         assert_eq!(
             query.fields().collect::<Vec<_>>(),
             [
@@ -438,6 +518,26 @@ mod tests {
                 (DraftField::Title, "Dom Casmurro")
             ]
         );
+        // The whole form of Koha, in its order, whatever the names here.
+        let whole = DraftQuery::new(&TypedQuery {
+            isbn: "1",
+            issn: "2",
+            title: "3",
+            author: "4",
+            any: "5",
+            year: "6",
+            subject: "7",
+            lc_call_number: "8",
+            dewey: "9",
+            control_number: "10",
+            standard_identifier: "11",
+        })
+        .unwrap();
+        let order: String = whole
+            .fields()
+            .map(|(_, value)| format!("{value} "))
+            .collect();
+        assert_eq!(order, "4 10 9 1 2 8 6 5 11 7 3 ");
         assert_eq!(
             DraftQuery::new(&TypedQuery {
                 isbn: " ",

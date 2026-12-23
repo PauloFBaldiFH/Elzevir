@@ -532,10 +532,7 @@ impl elzevir_app::drafts::DraftSource for Sources {
     fn search(&self, query: &elzevir_app::drafts::DraftQuery, page: u32) -> Vec<SourceResult> {
         assert_eq!(
             query,
-            &elzevir_app::drafts::DraftQuery {
-                isbn: Some("9780306406157".into()),
-                ..Default::default()
-            }
+            &elzevir_app::drafts::DraftQuery::of_isbn("9780306406157")
         );
         assert_eq!(page, 1);
         vec![

@@ -171,6 +171,11 @@ struct DraftFields {
     name: Option<String>,
     subject: Option<String>,
     uniform_title: Option<String>,
+    year: Option<String>,
+    lc_call_number: Option<String>,
+    dewey: Option<String>,
+    control_number: Option<String>,
+    standard_identifier: Option<String>,
 }
 
 impl DraftFields {
@@ -188,6 +193,14 @@ impl DraftFields {
             (DraftField::Name, self.name.as_deref()),
             (DraftField::Subject, self.subject.as_deref()),
             (DraftField::UniformTitle, self.uniform_title.as_deref()),
+            (DraftField::Year, self.year.as_deref()),
+            (DraftField::LcCallNumber, self.lc_call_number.as_deref()),
+            (DraftField::Dewey, self.dewey.as_deref()),
+            (DraftField::ControlNumber, self.control_number.as_deref()),
+            (
+                DraftField::StandardIdentifier,
+                self.standard_identifier.as_deref(),
+            ),
         ]
     }
 }
