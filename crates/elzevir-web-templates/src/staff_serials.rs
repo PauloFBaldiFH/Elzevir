@@ -339,6 +339,8 @@ pub struct StaffSubscription<'a> {
     pub latest: Vec<IssueRow>,
     /// The list of issues' address.
     pub issues_url: String,
+    /// The relation map, already drawn (docs/specs/interface/relation-map.md, item 9).
+    pub relations: String,
     /// The link to the list of issues, with how many there are.
     pub all_issues: String,
     /// The history: its period, both lists, both notes and how its lists are kept

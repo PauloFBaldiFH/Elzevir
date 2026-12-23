@@ -1,4 +1,4 @@
--- Undo migration 271 (the loan, enrolment and hold choices that elzevir.toml could already set).
+-- Undo migration 284 (the loan, enrolment and hold choices that elzevir.toml could already set).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;
 ALTER TABLE circulation_settings DROP COLUMN patrons_suspend_holds;
@@ -9,17 +9,56 @@ ALTER TABLE circulation_settings DROP COLUMN patrons_control_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_notices;
 ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_base;
 ALTER TABLE circulation_settings DROP COLUMN renewal_base;
--- Undo migration 270 (the choice to require a payment method).
+-- Undo migration 283 (the choice to require a payment method).
 ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
--- Undo migration 269 (the methods payments are received in).
+-- Undo migration 282 (the methods payments are received in).
 DROP TABLE IF EXISTS patron_payment_methods;
 ALTER TABLE account_lines DROP COLUMN payment_method;
--- Undo migration 268 (the permissions to discount and to refund a charge).
+-- Undo migration 281 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
--- Undo migration 267 (the permission to post manual charges and credits).
+-- Undo migration 280 (the permission to post manual charges and credits).
 DELETE FROM staff_permissions WHERE permission = 'manual_charges';
 DELETE FROM staff_profile_permissions WHERE permission = 'manual_charges';
+-- Undo migration 279 (its columns go with `patron_erasure_requests` and
+-- `circulation_settings` below).
+DROP TABLE patron_policy_answers;
+-- Undo migration 278 (its choice goes with `circulation_settings` below).
+ALTER TABLE patrons DROP COLUMN second_email;
+-- Undo migration 277 (its choice goes with `circulation_settings` below).
+DROP TRIGGER patron_names_changed;
+DROP VIEW patron_name_words;
+-- The other triggers name the view, and SQLite reads them when a column goes.
+CREATE VIEW patron_name_words AS SELECT id AS patron_id, surname AS name, '' AS fields FROM patrons;
+ALTER TABLE patrons DROP COLUMN preferred_name;
+-- Undo migration 276 (its columns go with `circulation_settings` below).
+-- Undo migration 275 (the inventory sessions at the shelf).
+DROP TABLE inventory_readings;
+DROP TABLE inventory_sessions;
+-- Undo migration 274 (what the library expects of a record).
+DROP TABLE IF EXISTS record_defaults;
+DROP TABLE IF EXISTS instances_to_catalog;
+DROP TABLE IF EXISTS quality_misses;
+DROP TABLE IF EXISTS quality_rules;
+DROP TABLE IF EXISTS quality_settings;
+-- Undo migration 273 (questions about patrons; its column goes with `ai_center` below).
+-- Undo migration 272. The kind of a failed notice in `patron_restrictions` rebuilds the table:
+-- run again, it gives the same one. Its columns go with `circulation_settings` below.
+DROP TABLE notice_loan_notes;
+DROP TABLE loan_notes;
+-- Undo migration 271 (its columns go with `circulation_settings` below).
+-- Undo migration 270 (its column goes with `circulation_settings` below).
+-- Undo migration 269 (its columns go with `circulation_settings` below).
+-- Undo migration 268 (batches and merges of records).
+DROP TABLE record_merges;
+DROP TABLE operation_batches;
+-- Undo migration 267 (the list of servers records are copied from).
+DROP TABLE source_server_entry;
+DROP TABLE source_server_marks;
+DROP TABLE source_server_fields;
+DROP TABLE source_servers;
+DELETE FROM staff_permissions WHERE permission = 'catalog_servers';
+DELETE FROM staff_profile_permissions WHERE permission = 'catalog_servers';
 -- Undo migration 266 (restrictions placed by the staff).
 DROP TABLE IF EXISTS restriction_types;
 DROP TABLE IF EXISTS patron_restrictions_new;

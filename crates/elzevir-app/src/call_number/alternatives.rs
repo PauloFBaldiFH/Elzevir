@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 
 use super::biography::Life;
 use super::{
-    Adjustment, EntrySource, EventUsed, Issue, Mark, NewRecord, Prepared, Profile, ShelfKind,
-    ShelfMatch, Tables,
+    Adjustment, EntrySource, EventUsed, Issue, ItemParts, LcOrder, Mark, NewRecord, Prepared,
+    Profile, ShelfKind, ShelfMatch, Tables,
 };
 
 /// The digits that may extend an author number, in the order they are tried. 0 and 1 are
@@ -21,6 +21,8 @@ const DIGITS: [char; 8] = ['5', '3', '7', '2', '4', '6', '8', '9'];
 pub enum Way {
     /// The author number this author already has on the shelf.
     Established,
+    /// A Library of Congress Cutter between the authors before and after this one.
+    Ordered,
     /// The whole number of the table, which the profile abbreviates.
     WholeNumber,
     /// One more digit in the author number.
@@ -59,14 +61,13 @@ pub struct Request<'a> {
     pub choice: &'a str,
     /// The choices made for this preview only.
     pub adjustment: &'a Adjustment,
-    /// Copy, inventory number and volume of the row.
-    pub row: [&'a str; 3],
+    /// The parts of the row.
+    pub row: ItemParts<'a>,
 }
 
 impl Request<'_> {
     fn compose(&self, base: &Prepared<'_>) -> Result<String, Issue> {
-        let [copy, inventory, volume] = self.row;
-        base.compose(copy, inventory, volume)
+        base.compose_item(&self.row)
     }
 }
 
@@ -223,9 +224,29 @@ impl Profile {
     }
 }
 
+/// The ways of [`Profile::alternatives`] with the Cutter that keeps the alphabetical order
+/// first. It takes the place of one more digit, which says nothing about the order, and
+/// gives way to a number the author already has.
+#[must_use]
+pub fn in_order(
+    mut found: Vec<Alternative>,
+    order: LcOrder,
+    closest: Option<ShelfKind>,
+) -> Vec<Alternative> {
+    let same_author = matches!(closest, Some(ShelfKind::Instance | ShelfKind::Agent))
+        || found.iter().any(|other| other.way == Way::Established);
+    if let LcOrder::Fitted(fitted) = order
+        && !same_author
+    {
+        found.retain(|other| other.way != Way::ExtraDigit);
+        found.insert(0, fitted);
+    }
+    found
+}
+
 impl Prepared<'_> {
     /// The same parts with another author number.
-    fn numbered(mut self, number: &str) -> Self {
+    pub(super) fn numbered(mut self, number: &str) -> Self {
         self.notation = self.notation.replacen(&self.shown, number, 1);
         number.clone_into(&mut self.shown);
         self
@@ -326,7 +347,11 @@ mod tests {
             tables: &Tables::file(Some(Arc::new(table))),
             choice: "",
             adjustment,
-            row: ["2", "", "3"],
+            row: ItemParts {
+                copy: "2",
+                volume: "3",
+                ..ItemParts::default()
+            },
         };
         let found = profile.alternatives(&request, closest, &author).unwrap();
         found
@@ -428,7 +453,7 @@ mod tests {
                 tables: &Tables::file(Some(Arc::new(table))),
                 choice: "",
                 adjustment,
-                row: ["", "", ""],
+                row: ItemParts::default(),
             };
             let found = profile.alternatives(&request, Some(closest), &[]).unwrap();
             let shown = |other: Alternative| format!("{:?} {}", other.way, other.number);
@@ -489,7 +514,7 @@ mod tests {
                 tables: &Tables::file(Some(Arc::new(table))),
                 choice: "",
                 adjustment: &Adjustment::default(),
-                row: ["", "", ""],
+                row: ItemParts::default(),
             };
             let profile = Profile {
                 biography: BiographyRule::Subject,
@@ -545,7 +570,7 @@ mod tests {
             tables: &Tables::file(Some(Arc::new(table))),
             choice: "",
             adjustment: &Adjustment::default(),
-            row: ["", "", ""],
+            row: ItemParts::default(),
         };
         let profile = Profile {
             compiled: CompiledRule::Title,
@@ -569,7 +594,7 @@ mod tests {
             tables: &Tables::file(Some(Arc::new(table))),
             choice: "",
             adjustment: &Adjustment::default(),
-            row: ["", "", ""],
+            row: ItemParts::default(),
         };
         let profile = Profile {
             corporate: Corporate::Full,

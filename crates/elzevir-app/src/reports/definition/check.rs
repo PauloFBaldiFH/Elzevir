@@ -2,8 +2,9 @@
 //! What makes a written definition a report that can be compiled.
 
 use super::{
-    Column, Condition, Definition, Filter, MAX_TEXT, Measure, Measurement, Operand, Order, Path,
-    Question, Reach, ReachMany, Related, Rows, Show, Summary, Test,
+    By, Column, Condition, Definition, Filter, ListColumn, MAX_TEXT, Measure, Measurement, Operand,
+    Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read, Related, Rows, Show, Shown,
+    Summary, Test,
 };
 use crate::reports::model::{BRANCHES, CodeList, EntityId, Field, FixedList, Kind, Relation};
 use crate::reports::search_text;
@@ -61,6 +62,9 @@ pub enum Flaw {
     /// Two columns, two levels of sorting, or two equal measures on one field.
     #[error("{0} is repeated")]
     Repeated(String),
+    /// A summary sorted by a group or a measure it does not show.
+    #[error("the summary does not show {0}, so it cannot follow it")]
+    NotShown(String),
     /// A heading or a question that is blank, too long, or has control characters.
     #[error("not a title: {0:?}")]
     BadTitle(String),
@@ -108,6 +112,12 @@ pub enum Flaw {
     /// A sum, a mean, or an extreme of what has none.
     #[error("{0} cannot be measured this way")]
     NotMeasured(String),
+    /// A field whose values are written by the page, one by one, in a joined text.
+    #[error("{0} cannot be joined in one text")]
+    NotJoined(String),
+    /// Sorting by the place of a column that is not over a list.
+    #[error("no column over a list at {0}")]
+    NoListAt(usize),
     /// "Yes" or "no" on a field that is neither.
     #[error("{0} is not a yes or no")]
     NotYesNo(String),
@@ -185,6 +195,25 @@ pub enum Choice {
     YesNo,
 }
 
+impl Choice {
+    /// What a value of a field is picked from: a field of this type, of this entity.
+    #[must_use]
+    pub fn of(entity: EntityId, kind: Kind) -> Option<Self> {
+        match kind {
+            Kind::Coded(list) => Some(Self::Named(list)),
+            Kind::Fixed(list) => Some(Self::Fixed(list)),
+            Kind::YesNo => Some(Self::YesNo),
+            Kind::Identifier if entity == EntityId::Branch => Some(Self::Named(BRANCHES)),
+            Kind::Identifier
+            | Kind::Number
+            | Kind::Text
+            | Kind::CallNumber
+            | Kind::Date
+            | Kind::Money => None,
+        }
+    }
+}
+
 impl Asked {
     fn of(entity: EntityId, reach: &Reach, several: bool) -> Self {
         let field = reach.field;
@@ -195,18 +224,7 @@ impl Asked {
             several,
             field,
             through,
-            choice: match field.kind {
-                Kind::Coded(list) => Some(Choice::Named(list)),
-                Kind::Fixed(list) => Some(Choice::Fixed(list)),
-                Kind::YesNo => Some(Choice::YesNo),
-                Kind::Identifier if entity == EntityId::Branch => Some(Choice::Named(BRANCHES)),
-                Kind::Identifier
-                | Kind::Number
-                | Kind::Text
-                | Kind::CallNumber
-                | Kind::Date
-                | Kind::Money => None,
-            },
+            choice: Choice::of(entity, field.kind),
         }
     }
 }
@@ -227,26 +245,48 @@ impl Checked {
     }
 
     /// Whether [`Checked::sorted`] gives the same lines in another order. A report that keeps
-    /// its first lines would keep others, and a summary follows its groups.
+    /// its first lines would keep others, and a summary without groups has one line.
     #[must_use]
     pub const fn sorts(&self) -> bool {
-        matches!(self.definition.show, Show::Rows(_)) && self.definition.limit.is_none()
+        let several = match &self.definition.show {
+            Show::Rows(_) => true,
+            Show::Summary(summary) => !summary.groups.is_empty(),
+        };
+        several && self.definition.limit.is_none()
     }
 
     /// The same report sorted by one of its columns, from 0, and then as its author sorted
-    /// it. Nothing when it does not sort or has no such column.
+    /// it. The columns of a summary are its groups and then its measures. Nothing when it does not sort or has no such column.
     #[must_use]
     pub fn sorted(&self, column: usize, descending: bool) -> Option<Self> {
         if !self.sorts() {
             return None;
         }
         let mut report = self.clone();
-        let Show::Rows(rows) = &mut report.definition.show else {
-            return None;
-        };
-        let by = rows.columns.get(column)?.field.clone();
-        rows.order.retain(|level| level.by != by);
-        rows.order.insert(0, Order { by, descending });
+        match &mut report.definition.show {
+            Show::Rows(rows) => {
+                let by = match rows.columns.get(column)? {
+                    Shown::Field(shown) => By::Field(shown.field.clone()),
+                    Shown::List(_) => By::Column { column: column + 1 },
+                };
+                rows.order.retain(|level| level.by != by);
+                rows.order.insert(0, Order { by, descending });
+            }
+            Show::Summary(summary) => {
+                let groups = summary.groups.iter();
+                let by = groups
+                    .map(|group| Ranked::Group(group.field.clone()))
+                    .chain(
+                        summary
+                            .measures
+                            .iter()
+                            .map(|of| Ranked::Measure(of.of.clone())),
+                    )
+                    .nth(column)?;
+                summary.order.retain(|level| level.by != by);
+                summary.order.insert(0, Rank { by, descending });
+            }
+        }
         Some(report)
     }
 
@@ -291,7 +331,7 @@ impl Definition {
             parts: 0,
         };
         let show = match show {
-            Show::Rows(rows) => Show::Rows(rows_of(entity, rows)?),
+            Show::Rows(rows) => Show::Rows(check.rows(entity, rows)?),
             Show::Summary(summary) => Show::Summary(summary_of(entity, summary)?),
         };
         let filter = filter
@@ -316,32 +356,18 @@ impl Definition {
     }
 }
 
-fn rows_of(entity: EntityId, rows: Rows) -> Result<Rows<Reach>, Flaw> {
-    let Rows { columns, order } = rows;
-    within(Part::Columns, columns.len(), MAX_COLUMNS)?;
-    within(Part::Order, order.len(), MAX_ORDER)?;
-    if columns.is_empty() {
-        return Err(Flaw::NothingShown);
-    }
-    distinct(order.iter().map(|level| &level.by))?;
-    Ok(Rows {
-        columns: columns_of(entity, columns)?,
-        order: order
-            .into_iter()
-            .map(|Order { by, descending }| {
-                let by = reach(entity, &by)?;
-                Ok(Order { by, descending })
-            })
-            .collect::<Result<_, Flaw>>()?,
-    })
-}
-
 fn summary_of(entity: EntityId, summary: Summary) -> Result<Summary<Reach>, Flaw> {
-    let Summary { groups, measures } = summary;
+    let Summary {
+        groups,
+        measures,
+        order,
+    } = summary;
     within(Part::Columns, groups.len() + measures.len(), MAX_COLUMNS)?;
+    within(Part::Order, order.len(), MAX_ORDER)?;
     if measures.is_empty() {
         return Err(Flaw::NothingShown);
     }
+    let order = order_of(entity, order, &groups, &measures)?;
     let groups = columns_of(entity, groups)?;
     for (at, measure) in measures.iter().enumerate() {
         if (measures.iter().take(at)).any(|earlier| earlier.of == measure.of) {
@@ -356,19 +382,56 @@ fn summary_of(entity: EntityId, summary: Summary) -> Result<Summary<Reach>, Flaw
             Ok(Measure { of, title })
         })
         .collect::<Result<_, Flaw>>()?;
-    Ok(Summary { groups, measures })
+    Ok(Summary {
+        groups,
+        measures,
+        order,
+    })
+}
+
+/// The levels of a summary, each of which must be one of its groups or measures.
+fn order_of(
+    entity: EntityId,
+    order: Vec<Rank>,
+    groups: &[Column],
+    measures: &[Measure],
+) -> Result<Vec<Rank<Reach>>, Flaw> {
+    for (at, Rank { by, .. }) in order.iter().enumerate() {
+        let (shown, path) = match by {
+            Ranked::Group(path) => (groups.iter().any(|group| group.field == *path), path),
+            Ranked::Measure(of) => (measures.iter().any(|one| one.of == *of), of.field()),
+        };
+        if !shown {
+            return Err(Flaw::NotShown(path.0.clone()));
+        }
+        if order.iter().take(at).any(|earlier| earlier.by == *by) {
+            return Err(Flaw::Repeated(path.0.clone()));
+        }
+    }
+    order
+        .into_iter()
+        .map(|Rank { by, descending }| {
+            let by = match by {
+                Ranked::Group(path) => Ranked::Group(reach(entity, &path)?),
+                Ranked::Measure(of) => Ranked::Measure(measurement(entity, of)?),
+            };
+            Ok(Rank { by, descending })
+        })
+        .collect()
 }
 
 fn columns_of(entity: EntityId, columns: Vec<Column>) -> Result<Vec<Column<Reach>>, Flaw> {
     distinct(columns.iter().map(|column| &column.field))?;
     columns
         .into_iter()
-        .map(|Column { field, title }| {
-            titled(title.as_deref())?;
-            let field = reach(entity, &field)?;
-            Ok(Column { field, title })
-        })
+        .map(|column| column_of(entity, column))
         .collect()
+}
+
+fn column_of(entity: EntityId, Column { field, title }: Column) -> Result<Column<Reach>, Flaw> {
+    titled(title.as_deref())?;
+    let field = reach(entity, &field)?;
+    Ok(Column { field, title })
 }
 
 impl<F> Measurement<F> {
@@ -405,6 +468,37 @@ fn measurement(entity: EntityId, of: Measurement) -> Result<Measurement<Reach>, 
     })
 }
 
+/// What sorts rows, each once, and a column over a list only where there is one.
+fn levels_of(
+    entity: EntityId,
+    order: Vec<Order>,
+    columns: &[Shown],
+) -> Result<Vec<Order<Reach>>, Flaw> {
+    within(Part::Order, order.len(), MAX_ORDER)?;
+    distinct(order.iter().filter_map(|level| match &level.by {
+        By::Field(path) => Some(path),
+        By::Column { .. } => None,
+    }))?;
+    let mut places = Vec::new();
+    order
+        .into_iter()
+        .map(|Order { by, descending }| {
+            let by = match by {
+                By::Field(path) => By::Field(reach(entity, &path)?),
+                By::Column { column } => {
+                    let shown = column.checked_sub(1).and_then(|at| columns.get(at));
+                    if !matches!(shown, Some(Shown::List(_))) || places.contains(&column) {
+                        return Err(Flaw::NoListAt(column));
+                    }
+                    places.push(column);
+                    By::Column { column }
+                }
+            };
+            Ok(Order { by, descending })
+        })
+        .collect()
+}
+
 struct Check {
     /// Each question, with what the fields seen so far ask of it.
     questions: Vec<(String, Option<Asked>)>,
@@ -431,17 +525,75 @@ impl Check {
                 self.test(entity, path, &field, &is)?;
                 Filter::Where(Condition { field, is })
             }
-            Filter::Some(Related { of, filter }) => {
-                let of = follow(entity, &of.0, |entity, name| entity.entity().many(name))
-                    .map(|(steps, many)| ReachMany { steps, many })
-                    .ok_or(Flaw::UnknownList(of.0))?;
-                let filter = filter
-                    .map(|filter| self.filter(of.many.target, *filter, depth + 1))
-                    .transpose()?
-                    .map(Box::new);
-                Filter::Some(Related { of, filter })
-            }
+            Filter::Some(list) => Filter::Some(self.related(entity, list, depth)?),
         })
+    }
+
+    fn related(
+        &mut self,
+        entity: EntityId,
+        Related { of, filter }: Related,
+        depth: usize,
+    ) -> Result<Related<Reach, ReachMany>, Flaw> {
+        let of = follow(entity, &of.0, |entity, name| entity.entity().many(name))
+            .map(|(steps, many)| ReachMany { steps, many })
+            .ok_or(Flaw::UnknownList(of.0))?;
+        let filter = filter
+            .map(|filter| self.filter(of.many.target, *filter, depth + 1))
+            .transpose()?
+            .map(Box::new);
+        Ok(Related { of, filter })
+    }
+
+    fn rows(&mut self, entity: EntityId, rows: Rows) -> Result<Rows<Reach, ReachMany>, Flaw> {
+        let Rows { columns, order } = rows;
+        within(Part::Columns, columns.len(), MAX_COLUMNS)?;
+        if columns.is_empty() {
+            return Err(Flaw::NothingShown);
+        }
+        distinct(columns.iter().filter_map(|column| match column {
+            Shown::Field(column) => Some(&column.field),
+            Shown::List(_) => None,
+        }))?;
+        let order = levels_of(entity, order, &columns)?;
+        let columns = columns
+            .into_iter()
+            .map(|column| {
+                Ok(match column {
+                    Shown::Field(column) => Shown::Field(column_of(entity, column)?),
+                    Shown::List(column) => Shown::List(self.list_column(entity, column)?),
+                })
+            })
+            .collect::<Result<_, Flaw>>()?;
+        Ok(Rows { columns, order })
+    }
+
+    fn list_column(
+        &mut self,
+        entity: EntityId,
+        ListColumn { list, read, title }: ListColumn,
+    ) -> Result<ListColumn<Reach, ReachMany>, Flaw> {
+        titled(title.as_deref())?;
+        let list = self.related(entity, list, 1)?;
+        let of = list.of.many.target;
+        let read = match read {
+            Read::Measure(measure) => Read::Measure(measurement(of, measure)?),
+            Read::Joined(path) => {
+                let field = reach(of, &path)?;
+                // The others are written by the page, in the words and signs of its language.
+                match field.field.kind {
+                    Kind::Text
+                    | Kind::CallNumber
+                    | Kind::Coded(_)
+                    | Kind::Number
+                    | Kind::Identifier => Read::Joined(field),
+                    Kind::Date | Kind::Money | Kind::YesNo | Kind::Fixed(_) => {
+                        return Err(Flaw::NotJoined(path.0));
+                    }
+                }
+            }
+        };
+        Ok(ListColumn { list, read, title })
     }
 
     fn group(

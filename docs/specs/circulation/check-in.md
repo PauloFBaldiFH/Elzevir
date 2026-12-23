@@ -51,7 +51,7 @@
 
 ### What the check-in found, in one line (evolution roadmap `W2-15`)
 
-28. **One line for each reading.** The check-in desk and the header's result strip answer a reading with the same line: the code, the Item's title, everything the check-in found, and the next step. The facts come in this order: returned (with both dates when they differ, item 25) or not on loan; recorded as in-house use; overdue; the fine charged; the suspension; a lost Item found or still lost; what the finding did to its charges, with the amounts given back or charged ([lost items](lost-items.md), item 15); a waiting hold cancelled because its patron had asked ([holds](holds.md), item 44); a transfer that arrived; the hold it answers, with the pickup branch.
+28. **One line for each reading.** The check-in desk and the header's result strip answer a reading with the same line: the code, the Item's title, everything the check-in found, and the next step. The facts come in this order: returned (with both dates when they differ, item 25) or not on loan; recorded as in-house use; overdue; the note the patron wrote about the loan ([notes about loans](loan-notes.md), item 7); the fine charged; the suspension; a lost Item found or still lost; what the finding did to its charges, with the amounts given back or charged ([lost items](lost-items.md), item 15); a waiting hold cancelled because its patron had asked ([holds](holds.md), item 44); a transfer that arrived; the hold it answers, with the pickup branch.
 29. **The next step ends the line, and there is only one**, the one that comes first:
     1. an Item that stays lost (`BlockReturnOfLostItems`): keep it at the desk until the loss is settled;
     2. an Item in transit to another branch: send it there;

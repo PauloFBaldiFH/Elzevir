@@ -207,6 +207,7 @@ pub(crate) fn applies_text(t: &I18n, info: &ChoiceInfo) -> String {
 
 /// What saving `value` would touch (items 19 and 23).
 fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue) -> String {
+    let shown_value = value_text(t, choice, Some(value));
     let (key, loans, patrons) = match impact {
         Impact::LoansPastEnrolment { loans, patrons } => {
             ("choice-preview-past-enrolment", loans, patrons)
@@ -215,11 +216,7 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             ("choice-preview-at-enrolment-end", loans, patrons)
         }
         Impact::NextServices => {
-            return t.get_with(
-                "choice-preview-next-services",
-                "value",
-                &value_text(t, choice, Some(value)),
-            );
+            return t.get_with("choice-preview-next-services", "value", &shown_value);
         }
         Impact::PatronsToTell { day, ending, told } => {
             return t.get_texts(
@@ -259,32 +256,33 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
                 &[("waiting", waiting), ("shortened", shortened)],
             );
         }
-        Impact::PatronsOverLimit { now, after } => {
-            return counts(
-                t,
-                "choice-preview-debt-limit",
-                now,
-                after,
-                &value_text(t, choice, Some(value)),
+        Impact::HoldsThatMayMove { now, after, holds } => {
+            return t.get_numbers(
+                "choice-preview-holds-that-may-move",
+                &[("now", now), ("after", after), ("holds", holds)],
             );
+        }
+        Impact::PatronsWithoutAddress { patrons } => {
+            let key = "choice-preview-patrons-without-address";
+            return t.get_numbers(key, &[("patrons", patrons)]);
+        }
+        Impact::PatronsToAccept { patrons } => {
+            return t.get_numbers("choice-preview-patrons-to-accept", &[("patrons", patrons)]);
+        }
+        Impact::AccountsToClose { accounts: n } => {
+            return t.get_numbers("choice-preview-accounts-to-close", &[("accounts", n)]);
+        }
+        Impact::PatronsOverLimit { now, after } => {
+            return counts(t, "choice-preview-debt-limit", now, after, &shown_value);
         }
         Impact::PatronsAtFineCap { now, after } => {
-            return counts(
-                t,
-                "choice-preview-fine-cap",
-                now,
-                after,
-                &value_text(t, choice, Some(value)),
-            );
+            return counts(t, "choice-preview-fine-cap", now, after, &shown_value);
+        }
+        Impact::EnrolmentsEnding { now, after } => {
+            return counts(t, "choice-preview-ending-soon", now, after, &shown_value);
         }
         Impact::LoansNotRenewing { now, after } => {
-            return counts(
-                t,
-                "choice-preview-not-renewing",
-                now,
-                after,
-                &value_text(t, choice, Some(value)),
-            );
+            return counts(t, "choice-preview-not-renewing", now, after, &shown_value);
         }
     };
     t.get_numbers(key, &[("loans", loans), ("patrons", patrons)])
@@ -446,6 +444,15 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::WelcomeEmail => row.welcome_email.is_some(),
         ChoiceKey::PasswordChangeEmail => row.password_change_email.is_some(),
         ChoiceKey::PaymentReceiptEmail => row.payment_receipt_email.is_some(),
+        ChoiceKey::NotifyBorrowerDeparture => row.notify_borrower_departure.is_some(),
+        ChoiceKey::CardnumberShortest => row.cardnumber_shortest.is_some(),
+        ChoiceKey::CardnumberLongest => row.cardnumber_longest.is_some(),
+        ChoiceKey::PatronAgeRestriction => row.patron_age_restriction.is_some(),
+        ChoiceKey::PatronSelfRegistrationAgeRestriction => {
+            row.patron_self_registration_age_restriction.is_some()
+        }
+        ChoiceKey::ShowPatronFirstName => row.show_patron_first_name.is_some(),
+        ChoiceKey::NoticeEmail => row.notice_email.is_some(),
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::ServiceIdle => row.service_idle.is_some(),
@@ -454,6 +461,18 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
         ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
         ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
+        ChoiceKey::DependentPrefillFields => row.dependent_prefill_fields.is_some(),
+        ChoiceKey::UpdateExpiryDateOnCategoryChange => {
+            row.update_expiry_date_on_category_change.is_some()
+        }
+        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
+            row.update_messaging_prefs_on_category_change.is_some()
+        }
+        ChoiceKey::RestrictFailedNotices => row.restrict_failed_notices.is_some(),
+        ChoiceKey::PatronChangesPickup => row.patron_changes_pickup.is_some(),
+        ChoiceKey::PatronLoanNotes => row.patron_loan_notes.is_some(),
+        ChoiceKey::PolicyConsent => row.policy_consent.is_some(),
+        ChoiceKey::UnsubscribeReflectionDays => row.unsubscribe_reflection_days.is_some(),
         ChoiceKey::RenewalBase => row.renewal_base.is_some(),
         ChoiceKey::AutomaticRenewalBase => row.automatic_renewal_base.is_some(),
         ChoiceKey::AutomaticRenewalNotices => row.automatic_renewal_notices.is_some(),

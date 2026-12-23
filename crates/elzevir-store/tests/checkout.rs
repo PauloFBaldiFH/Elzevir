@@ -34,6 +34,7 @@ use elzevir_app::loans::{
     CheckedIn, CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest,
     LoanDesk, RenewRefusal, RenewRequest, Renewed,
 };
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -46,7 +47,7 @@ use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
-use elzevir_domain::patron::{Enrolment, PatronId};
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationFile;
 use elzevir_domain::policy::{CirculationPolicy, Source};
 use elzevir_domain::renewal::RenewalRefusal;
@@ -72,6 +73,37 @@ struct Library {
 
 fn library(dir: &tempfile::TempDir) -> Library {
     library_with(dir, CirculationFile::default())
+}
+
+/// The library's patron, of the branch `central`.
+fn add_patron(store: &ElzevirStore, central: BranchId, category: PatronCategoryId) -> PatronId {
+    let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
+        store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+            cardnumber: "000123".to_owned(),
+            surname: "Silva".to_owned(),
+            first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
+            external_id: None,
+            cpf: None,
+            date_of_birth: None,
+            email: None,
+            phone: None,
+            mobile_number: None,
+            address: None,
+            branch: central,
+            category,
+            enrolled: date(2026, 1, 31),
+            expires: None,
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        }))),
+    ) else {
+        panic!("no patron");
+    };
+    patron
 }
 
 /// A library whose `elzevir.toml` sets `circulation`.
@@ -119,30 +151,7 @@ fn library_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> Librar
     ) else {
         panic!("no category");
     };
-    let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
-        &store,
-        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
-            cardnumber: "000123".to_owned(),
-            surname: "Silva".to_owned(),
-            first_name: Some("Ana".to_owned()),
-            external_id: None,
-            cpf: None,
-            date_of_birth: None,
-            email: None,
-            phone: None,
-            mobile_number: None,
-            address: None,
-            branch: central,
-            category,
-            enrolled: date(2026, 1, 31),
-            expires: None,
-            staff_note: None,
-            reading_history: ReadingHistory::NotKept,
-            extra: Vec::new(),
-        }))),
-    ) else {
-        panic!("no patron");
-    };
+    let patron = add_patron(&store, central, category);
     let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
         &store,
         WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
@@ -314,6 +323,8 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Souza".to_owned(),
                 first_name: None,
+                preferred_name: None,
+                second_email: None,
                 external_id: None,
                 cpf: None,
                 date_of_birth: None,
@@ -322,7 +333,7 @@ impl Library {
                 mobile_number: Some("+5544998765432".to_owned().try_into().unwrap()),
                 address: None,
                 branch,
-                category: elzevir_domain::patron::PatronCategoryId(category),
+                category: PatronCategoryId(category),
                 enrolled: date(2026, 1, 31),
                 expires: None,
                 staff_note: None,
@@ -573,6 +584,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
     assert_eq!(
         back,
         CheckedIn {
+            note: None,
             patron: Some(library.patron),
             loan: LoanOutcome::Ended { overdue: false },
             returned: None,
@@ -1987,7 +1999,7 @@ fn the_public_catalog_sees_loans_transfers_and_the_hold_shelf() {
     let states = || {
         library
             .store
-            .item_statuses(&[library.instance])
+            .item_statuses(&[library.instance], OpacSight::Public)
             .unwrap()
             .into_iter()
             .map(|(_, state)| (state.on_loan, state.movement, state.is_available()))
@@ -2388,6 +2400,7 @@ fn circulation_keeps_the_category_at_return_after_patron_changes() {
     change(PatronCommand::Update(Box::new(PatronUpdate {
         patron: library.patron,
         row_version: stored.row_version,
+        category_notices: false,
         fields: PatronFields {
             category: new_category,
             reading_history: ReadingHistory::Kept,

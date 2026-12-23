@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Receiving serial issues by their covers (docs/specs/serials/receiving.md, items 38, 41
-// and 42). Each reading leaves the field at once and is sent in the order read; its answer
+// Receiving serial issues by their covers (docs/specs/serials/receiving.md, items 38 and
+// 41 to 44). Each reading leaves the field at once and is sent in the order read; its answer
 // is one line, the newest on top. A choice left open is answered with the arrows and
 // Enter, and the next reading dismisses it. Without this script the same form answers
 // with a page per reading.
@@ -88,7 +88,9 @@
     const input = form?.querySelector("#cover-code");
     if (!(input instanceof HTMLInputElement)) return;
     event.preventDefault();
-    const code = input.value.trim();
+    const supplement = form.querySelector("#cover-supplement");
+    // A cover read while the supplement's number has the focus is a reading all the same.
+    const code = input.value.trim() || (supplement?.value.match(/977\d{10}[\s\d]*$/)?.[0] ?? "").trim();
     const csrf = form.querySelector('input[name="csrf"]')?.value ?? "";
     input.value = "";
     input.focus();
@@ -100,11 +102,16 @@
       const chosen = open?.querySelector('input[name="escolha"]:checked');
       // A choice is answered once, and only while it is the one shown.
       if (!chosen || sending) return;
+      const named = "supplement" in chosen.dataset ? supplement.value.trim() : "";
+      if ("supplement" in chosen.dataset && !named) {
+        supplement.focus();
+        return;
+      }
       const cover = open.querySelector('input[name="capa"]')?.value ?? "";
       const answers = asked;
       dismiss();
       pending.push({
-        fields: { csrf, codigo: "", capa: cover, escolha: chosen.value },
+        fields: { csrf, codigo: "", capa: cover, escolha: chosen.value, suplemento: named },
         code: cover,
         answers,
       });
@@ -112,9 +119,26 @@
     send(form);
   });
 
+  /** Chooses the supplement, unless one of them is chosen already. */
+  const chooseSupplement = (open) => {
+    const options = [...open.querySelectorAll("input[data-supplement]")];
+    if (options[0] && !options.some((option) => option.checked)) options[0].checked = true;
+  };
+  document.addEventListener("input", (event) => {
+    const open = choice();
+    if (open && event.target.id === "cover-supplement" && event.target.value) chooseSupplement(open);
+  });
+
   document.addEventListener("keydown", (event) => {
     if (!formOf(event.target)) return;
     const open = choice();
+    if (event.key === "F7") {
+      event.preventDefault();
+      if (!open) return;
+      chooseSupplement(open);
+      document.getElementById("cover-supplement")?.focus();
+      return;
+    }
     if (!open) return;
     if (event.key === "Escape") {
       event.preventDefault();
@@ -122,7 +146,7 @@
       document.getElementById("cover-code")?.focus();
       return;
     }
-    if (event.target.id !== "cover-code") return;
+    if (event.target.id !== "cover-code" && event.target.id !== "cover-supplement") return;
     const step = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (!step) return;
     event.preventDefault();
@@ -132,7 +156,10 @@
     const option = options[(next + options.length) % options.length];
     if (!option) return;
     option.checked = true;
-    // The focus stays in the field, so the option is said here.
+    // A supplement is named next; any other answer is confirmed in the empty field.
+    const field = "supplement" in option.dataset ? "cover-supplement" : "cover-code";
+    document.getElementById(field)?.focus();
+    // The focus is not on the option, so it is said here.
     const said = document.getElementById("cover-said");
     if (said) said.textContent = option.closest("label")?.innerText ?? "";
   });
