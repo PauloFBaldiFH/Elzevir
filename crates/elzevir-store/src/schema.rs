@@ -1215,10 +1215,10 @@ const MIGRATIONS: &[&str] = &[
     // missing.
     include_str!("policy_answers.sql"),
     // 280: the loans by the day they were made, for reports of a period (reports.md, "Loans in
-    // a report", item 7).
+    // a report", item 8).
     "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
      CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
-    // 276: the channel each hold was placed through (holds.md, item 7), two columns and an
+    // 281: the channel each hold was placed through (holds.md, item 7), two columns and an
     // index that `hold_channel::migrate` adds when missing.
     "SELECT 1;",
 ];
@@ -1345,7 +1345,7 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
-const HOLD_CHANNEL_VERSION: i64 = 276;
+const HOLD_CHANNEL_VERSION: i64 = 281;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
