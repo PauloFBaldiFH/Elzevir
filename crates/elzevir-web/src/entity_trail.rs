@@ -263,6 +263,19 @@ const SOURCE_SERVER: Kept = Kept {
     back: "trail-source-server-back",
 };
 
+/// What the library expects of a record, one entity.
+const QUALITY_RULES: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::quality_rules::offered,
+    scope: "",
+    page: |_| crate::quality_rules::PAGE.to_owned(),
+    address: |_| format!("{}/historico", crate::quality_rules::PAGE),
+    about: "trail-quality-rules-about",
+    gone: "trail-quality-rules-about",
+    list: crate::quality_rules::PAGE,
+    back: "trail-opac-rules-back",
+};
+
 /// The institution's policy choices, the row `circulation_settings`
 /// (docs/specs/operations/policy-choices.md, item 21).
 const CIRCULATION_CHOICES: Kept = Kept {
@@ -365,6 +378,11 @@ const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ),
     (
         "administration",
+        &QUALITY_RULES,
+        Some(elzevir_app::audit_entities::QUALITY_SETTINGS),
+    ),
+    (
+        "administration",
         &APPEARANCE,
         Some(elzevir_app::audit_entities::APPEARANCE),
     ),
@@ -449,6 +467,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/admin/regras/historico", get(rules))
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
         .route("/equipe/admin/visibilidade/historico", get(opac_rules))
+        .route("/equipe/admin/qualidade/historico", get(quality_rules))
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
         .route("/equipe/admin/ia/historico", get(ai_center))
@@ -582,6 +601,13 @@ one!(
     opac_rules,
     OPAC_RULES,
     elzevir_app::audit_entities::OPAC_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/qualidade/historico`: the History of what the library expects of
+    /// a record.
+    quality_rules,
+    QUALITY_RULES,
+    elzevir_app::audit_entities::QUALITY_SETTINGS
 );
 one!(
     /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.

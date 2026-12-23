@@ -106,15 +106,28 @@
 {% else %}<p class="form-hint">{{ t.get("ai-center-functions-later") }}</p>{% endif %}
 </section>
 
+<section aria-labelledby="ai-patrons">
+<h2 id="ai-patrons">{{ t.get("ai-center-patrons-heading") }}</h2>
+<p class="form-hint">{{ t.get("ai-center-patrons-what") }}</p>
+<form method="post" action="/equipe/admin/ia/leitores">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revision" value="{{ revision }}">
+  <label><input type="checkbox" name="offered" value="yes"{% if accepted.patrons %} checked{% endif %} aria-describedby="ai-patrons-sends ai-patrons-never"> {{ t.get("ai-center-patrons-offer") }}</label>
+  <p class="form-hint" id="ai-patrons-sends">{{ t.get("ai-center-patrons-sends") }}</p>
+  <p class="form-hint" id="ai-patrons-never">{{ t.get("ai-center-patrons-never") }}</p>
+  <div class="form-actions"><button type="submit">{{ t.get("ai-center-patrons-save") }}</button></div>
+</form>
+</section>
+
 <section aria-labelledby="ai-own-keys">
 <h2 id="ai-own-keys">{{ t.get("ai-center-own-heading") }}</h2>
 <p class="form-hint">{{ t.get("ai-center-own-what") }}</p>
 <form method="post" action="/equipe/admin/ia/chaves-pessoais">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="revision" value="{{ revision }}">
-  <label><input type="checkbox" name="offered" value="yes"{% if own.offered %} checked{% endif %} aria-describedby="ai-own-sends"> {{ t.get("ai-center-own-offer") }}</label>
+  <label><input type="checkbox" name="offered" value="yes"{% if accepted.own_keys %} checked{% endif %} aria-describedby="ai-own-sends"> {{ t.get("ai-center-own-offer") }}</label>
   <p class="form-hint" id="ai-own-sends">{{ t.get("ai-center-own-sends") }}</p>
-  <p class="form-hint" data-ai-own-count>{{ own.count }}</p>
+  <p class="form-hint" data-ai-own-count>{{ accepted.own_count }}</p>
   <div class="form-actions"><button type="submit">{{ t.get("ai-center-own-save") }}</button></div>
 </form>
 </section>

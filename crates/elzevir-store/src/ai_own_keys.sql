@@ -2,7 +2,7 @@
 -- 257: the provider that each person uses with a key of their own
 -- (docs/specs/interface/assistant.md, item 2.11). The key stays in a file of the server,
 -- whose drawn name is here, so a restored database pairs nobody with another's key.
--- `own_ai_key::add_choice_column` adds the column of `ai_center` when missing.
+-- `ai_center::add_choice` adds the column of `ai_center` when missing.
 CREATE TABLE IF NOT EXISTS ai_own_keys (
     staff_id INTEGER PRIMARY KEY REFERENCES staff_accounts (id) ON DELETE CASCADE,
     revision INTEGER NOT NULL CHECK (revision > 0),
