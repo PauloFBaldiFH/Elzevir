@@ -14,6 +14,7 @@ use elzevir_app::patrons::{CategoryChange, PatronOutput, checked_category};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::patron::PatronCategoryId;
+use elzevir_domain::suspension::RestrictionOrigin;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::places::{Coded, by_code, set_code};
@@ -261,11 +262,17 @@ fn add_patron(
                 ("MANUAL", type_name.as_deref(), comment.as_deref())
             }
         };
+        // One a rule made says that it came from Koha; one of the staff says who and why.
+        let origin = (kind != "MANUAL")
+            .then(|| crate::restrictions::stored_origin(&RestrictionOrigin::Koha))
+            .transpose()
+            .map_err(StoreError::from)?;
         connection
             .execute(
                 "INSERT INTO patron_restrictions
-                     (patron_id, kind, expires, created_at, type_name, reason, patron_text)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
+                     (patron_id, kind, expires, created_at, type_name, reason, patron_text,
+                      origin)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6, ?7)",
                 params![
                     id.0,
                     kind,
@@ -273,6 +280,7 @@ fn add_patron(
                     restriction.created_at,
                     type_name,
                     comment,
+                    origin,
                 ],
             )
             .map_err(StoreError::from)?;
