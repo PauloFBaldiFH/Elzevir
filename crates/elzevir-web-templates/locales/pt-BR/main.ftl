@@ -1416,6 +1416,8 @@ choice-preview-holds-that-may-move = { $holds ->
 }
 choice-hold-reminder-days = Quantos dias antes do último dia para retirada o leitor recebe um lembrete da reserva que ainda espera? Zero não envia lembrete.
 choice-hold-reminder-days-search = reserva, reservas, lembrete, retirada, espera, último dia, aviso, dias, HOLD_REMINDER
+choice-hold-for-suggester = O leitor que sugeriu uma compra ganha a reserva do título quando ele é encomendado, ou quando chega, se antes não havia exemplar para reservar?
+choice-hold-for-suggester-search = reserva, reservas, sugestão de aquisição, sugestão de compra, sugeriu, encomenda, automática, PlaceHoldsOnOrdersFromSuggestions
 choice-group-event-notices = Avisos de renovação e de reserva nova
 choice-renewal-notice = A renovação envia um aviso ao leitor que pediu a mensagem de empréstimo?
 choice-renewal-notice-search = renovação, renovar, empréstimo, aviso, mensagem, e-mail, RenewalSendNotice
@@ -4168,11 +4170,13 @@ notice-suggestion-rejected-body =
 
     Motivo: { $reason }
 notice-suggestion-ordered-subject = Sua sugestão de aquisição foi encomendada
-notice-suggestion-ordered-body = A biblioteca fez a encomenda. Avisaremos de novo quando estiver disponível para empréstimo.
+notice-suggestion-ordered-body = A biblioteca fez a encomenda. Avisaremos de novo quando estiver disponível para empréstimo. { $hold }
 notice-suggestion-available-subject = Sua sugestão de aquisição está disponível
-notice-suggestion-available-body = Agora ela faz parte do acervo e está disponível para empréstimo.
+notice-suggestion-available-body = Agora ela faz parte do acervo e está disponível para empréstimo. { $hold }
 notice-suggestion-no-author = não informado
 notice-suggestion-no-reason = não informado
+notice-suggestion-hold-offered = Para guardá-la para você, faça a reserva em sua conta, em Sugestões de aquisição.
+notice-suggestion-hold-placed = Você já tem uma reserva, e avisaremos quando puder retirar.
 notice-claim-subject = Reclamação de fascículos não recebidos
 notice-claim-body =
     À { $vendor },
@@ -4207,8 +4211,8 @@ notice-order-claim-line-isbn = { $title } (ISBN { $isbn }): cesta { $basket }, f
 notice-order-claim-price = { $price } { $currency }
 notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
-notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
-notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo.
+notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada. { $hold }
+notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo. { $hold }
 notice-mobile-serial-alert = { $library }: chegou o fascículo { $issue } de { $title }, em { $branch }.
 notice-serial-alert-subject = Novo fascículo disponível: { $title }
 notice-serial-alert-body =
@@ -4268,6 +4272,16 @@ board-cancel = Cancelar
 board-remove = Apagar recado
 board-edit = Editar
 board-opac-badge = OPAC
+board-arrivals = Chegou o que você pediu
+board-arrival = { $count ->
+    [one] 1 exemplar, { $day }
+   *[other] { $count } exemplares, { $day }
+}
+board-arrivals-more = { $count ->
+    [one] E mais 1.
+   *[other] E mais { $count }.
+}
+board-arrivals-seen = Já vi
 board-error-empty = O recado não pode ficar vazio.
 board-error-long = O recado passa de 1.400 caracteres.
 board-error-full = O mural já guarda 50 recados. Apague um antigo antes.
@@ -11225,6 +11239,8 @@ opac-suggestion-reason = Motivo da biblioteca: { $reason }
 opac-suggestion-delete = Apagar
 opac-suggestion-sent = Sua sugestão foi enviada.
 opac-suggestion-deleted = Sua sugestão foi apagada.
+opac-suggestion-hold = Reservar, para retirar em { $branch }
+opac-suggestion-waiting = Você tem uma reserva
 staff-suggestion-title = Sugerir uma aquisição
 staff-suggestion-hint = Para um leitor, digite o número da carteirinha; deixe vazio para uma sugestão da própria biblioteca. Os limites do leitor não valem aqui.
 staff-suggestion-card = Carteirinha do leitor

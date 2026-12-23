@@ -1,6 +1,10 @@
--- Undo migration 293 (the batches of records).
+-- Undo migration 295 (the batches of records).
 DROP TABLE record_batch_rows;
 DROP TABLE record_batches;
+-- Undo migration 294 (what arrived of what a staff member ordered).
+DROP TABLE order_arrivals;
+-- Undo migration 293 (its columns go with `circulation_settings` and `notice_suggestions`
+-- below).
 -- Undo migration 292 (the rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
