@@ -708,6 +708,7 @@ const fn category_kind(change: &CategoryChange) -> &'static str {
         CategoryChange::Delete(_) => "patrons.delete_category",
         CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
         CategoryChange::SetExpiryNotice { .. } => "patrons.set_category_expiry_notice",
+        CategoryChange::SetSelfRenewal { .. } => "patrons.set_category_self_renewal",
     }
 }
 
@@ -807,6 +808,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::MergeWorks(_) => "catalog.merge_works",
         CatalogCommand::MergeHubs(_) => "catalog.merge_hubs",
         CatalogCommand::UndoMerge(_) => "catalog.undo_merge",
+        CatalogCommand::TellApart(_) => "catalog.tell_records_apart",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
         CatalogCommand::NameCodes(_) => "catalog.name_codes",
@@ -848,6 +850,7 @@ const fn board_kind(command: &BoardCommand) -> &'static str {
         BoardCommand::Add(_) => "board.add",
         BoardCommand::Update { .. } => "board.update",
         BoardCommand::Remove { .. } => "board.remove",
+        BoardCommand::ArrivalsSeen(_) => "board.arrivals_seen",
     }
 }
 
@@ -1617,7 +1620,8 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::MergeInstances(_)
         | CatalogCommand::MergeWorks(_)
         | CatalogCommand::MergeHubs(_)
-        | CatalogCommand::UndoMerge(_) => Permission::MergeRecords,
+        | CatalogCommand::UndoMerge(_)
+        | CatalogCommand::TellApart(_) => Permission::MergeRecords,
         _ => Permission::Cataloguing,
     }
 }

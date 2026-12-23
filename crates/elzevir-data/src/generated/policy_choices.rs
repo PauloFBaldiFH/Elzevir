@@ -1405,6 +1405,28 @@ const EXPIRE_WAITING_HOLDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.holds.hold_for_suggester`.
+const HOLD_FOR_SUGGESTER: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.hold_for_suggester",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_for_suggester",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PlaceHoldsOnOrdersFromSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-hold-for-suggester",
+    search_words: "choice-hold-for-suggester-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.patron_changes_pickup`.
 const PATRON_CHANGES_PICKUP: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.patron_changes_pickup",
@@ -1969,6 +1991,8 @@ pub enum ChoiceKey {
     HoldReminderDays,
     /// `circulation.holds.expire_waiting_holds`.
     ExpireWaitingHolds,
+    /// `circulation.holds.hold_for_suggester`.
+    HoldForSuggester,
     /// `circulation.holds.patron_changes_pickup`.
     PatronChangesPickup,
     /// `circulation.holds.patrons_suspend_holds`.
@@ -2013,7 +2037,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 78] = [
+    pub const ALL: [Self; 79] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2072,6 +2096,7 @@ impl ChoiceKey {
         Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
         Self::ExpireWaitingHolds,
+        Self::HoldForSuggester,
         Self::PatronChangesPickup,
         Self::PatronsSuspendHolds,
         Self::TotalHoldsLimit,
@@ -2158,6 +2183,7 @@ impl ChoiceKey {
             Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
+            Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
             Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,

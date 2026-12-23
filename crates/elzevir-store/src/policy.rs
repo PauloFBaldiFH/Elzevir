@@ -18,7 +18,6 @@ use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::opac_policy::OpacRow;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -104,27 +103,6 @@ fn named<T>(
         .and_then(from_koha))
 }
 
-/// The institution row of the `opac` domain, `opac_account_settings`; empty when a fixture rebuilt
-/// a schema without it.
-pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
-    Ok(connection
-        .query_row(
-            "SELECT patron_details, approve_details, password_change, row_version
-               FROM opac_account_settings WHERE id = 1",
-            [],
-            |row| {
-                Ok(OpacRow {
-                    patron_details: flag(row, 0)?,
-                    approve_details: flag(row, 1)?,
-                    password_change: flag(row, 2)?,
-                    row_version: row.get(3)?,
-                })
-            },
-        )
-        .optional()?
-        .unwrap_or(OpacRow::EMPTY))
-}
-
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 #[expect(clippy::too_many_lines, reason = "one line for each column")]
@@ -156,8 +134,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     total_holds_limit, allow_too_many_override, allow_not_for_loan_override,
                     lost_item_checkout, block_withdrawn_returns, block_lost_returns,
                     overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out,
-                    charge_lost_items, forgive_lost_item_fine, lost_refund_days,
-                    paid_lost_refund_days, auto_use_credits
+                    hold_for_suggester, charge_lost_items, forgive_lost_item_fine,
+                    lost_refund_days, paid_lost_refund_days, auto_use_credits
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -241,11 +219,12 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdues_block_checkout: named(row, 68, OverduesBlockCheckout::from_koha)?,
                     restriction_blocks_renewing: flag(row, 69)?,
                     auto_return_checked_out: flag(row, 70)?,
-                    charge_lost_items: flag(row, 71)?,
-                    forgive_lost_item_fine: flag(row, 72)?,
-                    lost_refund_days: whole(row, 73)?,
-                    paid_lost_refund_days: whole(row, 74)?,
-                    auto_use_credits: flag(row, 75)?,
+                    hold_for_suggester: flag(row, 71)?,
+                    charge_lost_items: flag(row, 72)?,
+                    forgive_lost_item_fine: flag(row, 73)?,
+                    lost_refund_days: whole(row, 74)?,
+                    paid_lost_refund_days: whole(row, 75)?,
+                    auto_use_credits: flag(row, 76)?,
                 })
             },
         )

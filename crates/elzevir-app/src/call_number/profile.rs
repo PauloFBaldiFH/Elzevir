@@ -230,6 +230,8 @@ pub struct Prepared<'a> {
     /// Why that text was used; absent when the layout has no author portion.
     pub reasons: Option<Reasons>,
     edition: String,
+    /// Whether the edition of the record has a number, which the profile may leave out.
+    numbered: bool,
     year: String,
     /// Whether the Cutter takes the point that divides it from a Library of Congress class.
     point: bool,
@@ -347,6 +349,7 @@ impl Profile {
             filing: String::new(),
             reasons: None,
             edition: String::new(),
+            numbered: true,
             year: "2026".into(),
             point: self.method == Method::Lc && self.scheme == "lcc",
         };
@@ -471,10 +474,8 @@ impl Profile {
             .unwrap_or_default()
             .trim();
         let digits: String = statement.chars().take_while(char::is_ascii_digit).collect();
-        let edition = if digits.len() <= 3
-            && digits.parse::<u16>().is_ok_and(|n| n > 0)
-            && display(self.edition, &digits)
-        {
+        let numbered = digits.len() <= 3 && digits.parse::<u16>().is_ok_and(|n| n > 0);
+        let edition = if numbered && display(self.edition, &digits) {
             digits
         } else {
             String::new()
@@ -503,6 +504,7 @@ impl Profile {
             filing: filed.filing,
             reasons: filed.reasons,
             edition,
+            numbered,
             year: event.unwrap_or_else(|| published.to_owned()),
             point,
         };
@@ -658,7 +660,43 @@ fn display(rule: Frequency, value: &str) -> bool {
     }
 }
 
+/// Why a part of the layout does not show in the number of one Item.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LeftOut {
+    /// The record or the Item does not have it.
+    NoData,
+    /// A rule of the profile leaves it out.
+    Rule,
+}
+
 impl Prepared<'_> {
+    /// The parts of the layout that the number of `item` does not show, by their names in
+    /// the layout, and why (call-number.md, section 38).
+    #[must_use]
+    pub fn left_out(&self, item: &ItemParts<'_>) -> Vec<(&str, LeftOut)> {
+        let missing = |value: &str| value.trim().is_empty().then_some(LeftOut::NoData);
+        self.parts
+            .iter()
+            .filter_map(|part| {
+                let why = match part.key {
+                    "notation" if self.profile.method == Method::None => Some(LeftOut::Rule),
+                    "notation" => missing(&self.notation),
+                    "edition" if !self.numbered => Some(LeftOut::NoData),
+                    "edition" => self.edition.is_empty().then_some(LeftOut::Rule),
+                    "year" => missing(&self.year),
+                    "volume" => missing(item.volume),
+                    "chronology" => missing(item.chronology),
+                    "inventory" => missing(item.inventory),
+                    "copy" => missing(item.copy).or_else(|| {
+                        (!display(self.profile.copy, item.copy)).then_some(LeftOut::Rule)
+                    }),
+                    _ => None,
+                };
+                why.map(|why| (part.key, why))
+            })
+            .collect()
+    }
+
     /// Whether the layout has a place for the chronology.
     #[must_use]
     pub fn shows_chronology(&self) -> bool {

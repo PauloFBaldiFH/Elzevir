@@ -720,6 +720,21 @@
       "consumers": ["desk", "opac", "api"]
     },
     {
+      "key": "circulation.holds.hold_for_suggester",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["PlaceHoldsOnOrdersFromSuggestions"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-hold-for-suggester",
+      "search_words": "choice-hold-for-suggester-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.enrolment.membership_expiry_days_notice",
       "type": "whole_number",
       "koha_default": "",
