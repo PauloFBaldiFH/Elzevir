@@ -82,7 +82,7 @@ pub(crate) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
         },
         by_itself: policy.category_change_by_age().value,
         rows: categories
-            .into_iter()
+            .iter()
             .map(|category| row(t, filter.branch, category, changes))
             .collect(),
     })
@@ -91,7 +91,7 @@ pub(crate) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
 fn row(
     t: &I18n,
     branch: Option<BranchId>,
-    category: CategoryOutside,
+    category: &CategoryOutside,
     changes: bool,
 ) -> OutsideAgesRow {
     let side = |count: u64, side: AgeSide| {
