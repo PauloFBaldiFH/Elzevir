@@ -58,8 +58,15 @@
 </fieldset>
 </template>
 {% for profile in profiles %}
-<details{% if profile.name.is_empty() && profiles.len() == 1 %} open{% endif %}>
+<details{% if profile.name.is_empty() %} id="call-new"{% if profiles.len() == 1 || self.started() %} open{% endif %}{% endif %}>
 <summary>{% if profile.name.is_empty() %}{{ t.get("call-profile-new") }}{% else %}{{ profile.name }}{% endif %}</summary>
+{% if profile.name.is_empty() %}<nav class="call-starters" aria-labelledby="call-starters-title">
+<h3 id="call-starters-title">{{ t.get("call-starters") }}</h3>
+<p class="form-hint">{{ t.get("call-starters-hint") }}</p>
+<ul>{% for starter in starters %}
+<li><a href="/equipe/admin/catalogo?modelo={{ starter.code }}#call-new"{% if starter.selected %} aria-current="true"{% endif %}>{{ starter.label }}</a> <code>{{ starter.example }}</code></li>{% endfor %}
+</ul>
+</nav>{% endif %}
 <form method="post" action="/equipe/admin/catalogo/chamada" class="call-profile">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="row_version" value="{{ row_version }}">

@@ -26,6 +26,7 @@ mod profile;
 mod reason;
 mod scope;
 mod shelf;
+mod starters;
 mod tables;
 mod translation;
 mod volume;
@@ -35,6 +36,7 @@ pub use scope::{Scope, automatic_profile};
 pub use shelf::{
     Neighbors, ShelfArea, ShelfItem, ShelfKind, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery,
 };
+pub use starters::Starter;
 pub use tables::{Managed, Origin, Tables, Unverified};
 pub use translation::{
     LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue, TranslatorMark, TranslatorUsed,

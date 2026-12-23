@@ -4,6 +4,7 @@
 //! function of one text, and the same rule reads what the text is compared with.
 
 use elzevir_domain::inventory::shelf_key;
+use elzevir_domain::labels::dewey_main_class;
 
 use crate::listing::sort_key;
 use crate::reports::search_text;
@@ -12,13 +13,19 @@ use crate::search::year_of;
 /// A rule that makes one text of another.
 pub type Rule = fn(&str) -> String;
 
+/// A function that finds a number in a text, by its name in a statement.
+pub type NumberRule = (&'static str, fn(&str) -> Option<i64>);
+
 /// Each function of a text the database must have, by its name in a statement. One that is
 /// given no text gives back what it got.
 pub const FUNCTIONS: [(&str, Rule); 3] =
     [(FOLDED, search_text), (FILED, sort_key), (SHELF, shelf_key)];
 
 /// The function that finds the year in a date as a publication writes it, if there is one.
-pub const YEAR: (&str, fn(&str) -> Option<i64>) = ("year_of", |date| year_of(date)?.parse().ok());
+pub const YEAR: NumberRule = ("year_of", |date| year_of(date)?.parse().ok());
+
+/// The function that finds the Dewey main class of a call number, if it begins with one.
+pub const MAIN_CLASS: NumberRule = ("main_class", |text| Some(dewey_main_class(text)?.into()));
 
 /// Without accents, upper case, or repeated spaces, to look for part of a text.
 const FOLDED: &str = "folded";
