@@ -2260,7 +2260,7 @@ const CLAIM_RETURNED_CHARGE_FEE: ChoiceInfo = ChoiceInfo {
     question: "choice-claim-returned-charge-fee",
     search_words: "choice-claim-returned-charge-fee-search",
     permission: ChoicePermission::MoneyPolicy,
-    sensitivity: Sensitivity::Ordinary,
+    sensitivity: Sensitivity::Money,
     consumers: &[Channel::Desk],
 };
 
