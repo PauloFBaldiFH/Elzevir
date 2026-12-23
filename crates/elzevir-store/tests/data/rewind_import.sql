@@ -1,3 +1,7 @@
+-- Undo migration 301 (the donors and the permission `gifts`).
+DROP TABLE donors;
+DELETE FROM staff_permissions WHERE permission = 'gifts';
+DELETE FROM staff_profile_permissions WHERE permission = 'gifts';
 -- Undo migration 300 (what undoes a merge of authorities).
 DROP TABLE authority_merge_works;
 DROP TABLE authority_merge_undo;
