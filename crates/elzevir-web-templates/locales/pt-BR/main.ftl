@@ -9776,6 +9776,35 @@ subscription-preview-skip-issue = { $number } não sai
 subscription-preview-incomplete = Os fascículos aparecem aqui quando a previsão estiver preenchida.
 subscription-page-back = Todas as assinaturas
 subscription-continued = Este título continua como
+subscription-situation-title = Situação
+subscription-situation-clear = Em dia: nada a reclamar, e não vence em breve.
+subscription-situation-closed = Encerrada: nenhum fascículo é esperado nem reclamado até ser reaberta.
+subscription-situation-to-claim = { $count ->
+    [one] { $count } fascículo a reclamar
+   *[other] { $count } fascículos a reclamar
+}
+subscription-situation-vendor = De { $name }.
+subscription-situation-no-vendor = Sem fornecedor: não dá para reclamar os fascículos atrasados.
+subscription-situation-choose-vendor = Escolher fornecedor
+subscription-situation-absent = { $count ->
+    [one] { $count } fascículo não veio.
+   *[other] { $count } fascículos não vieram.
+}
+subscription-situation-days-left = { $count ->
+    [0] Termina hoje.
+    [one] Falta { $count } dia.
+   *[other] Faltam { $count } dias.
+}
+subscription-situation-days-past = { $count ->
+    [one] Há { $count } dia.
+   *[other] Há { $count } dias.
+}
+subscription-situation-nothing-expected = Nenhum fascículo previsto, então nenhum será marcado como atrasado.
+subscription-claim = Reclamar fascículos
+subscription-sections = Seções desta assinatura
+subscription-panel-came = Fascículos que vieram
+subscription-panel-latest = o último de { $date }
+subscription-panel-absent = Fascículos que não vieram
 subscription-page-expected = Próximo fascículo
 subscription-page-none-expected = Nenhum fascículo previsto.
 subscription-page-delivery = Onde os fascículos chegam
@@ -9850,6 +9879,12 @@ subscription-history-lists-hint = Separe os fascículos com “; ”.
 subscription-history-save = Salvar histórico
 subscription-page-preview = Previsão dos fascículos
 subscription-page-preview-intro = Do fascículo esperado em diante, como a assinatura os prevê.
+subscription-cost = Custo
+subscription-cost-none = Nenhuma linha de pedido paga esta assinatura.
+subscription-cost-unread = Não deu para ler o custo agora. Abra a página de novo daqui a pouco.
+subscription-cost-years = Custo por ano
+subscription-cost-years-how = Com imposto, pelo dia em que cada linha foi criada, sem as linhas canceladas.
+subscription-orders-invoice = Nota fiscal
 subscription-orders-title = Linhas de pedido
 subscription-orders-line = Linha
 subscription-orders-basket = Cesta

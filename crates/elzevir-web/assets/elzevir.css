@@ -3761,10 +3761,22 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 @media (max-width: 60rem) {
   .family-grid.relation-map { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; }
 }
-.subscription-expected { margin: 18px 0; padding: 14px 18px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
-.subscription-page .subscription-expected h2 { margin: 0 0 4px; font-size: 0.85rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--elzevir-color-muted); }
-.subscription-expected p { margin: 0; }
-.subscription-expected-number { font-size: 1.5rem; font-weight: 700; }
+/* The subscription's panel: its situation, its actions and the links to its sections. */
+.subscription-situation { margin: 14px 0 0; }
+.subscription-figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); gap: 10px; margin: 12px 0 0; }
+.subscription-figures > div { padding: 10px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
+.subscription-figures dt { font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.subscription-figures dd { display: grid; margin: 2px 0 0; }
+.subscription-figure { font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
+.subscription-panel-actions { margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--elzevir-color-border); }
+.subscription-sections { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 14px 0 0; padding-top: 14px; border-top: 1px solid var(--elzevir-color-border); }
+.subscription-orders-table { width: 100%; border-collapse: collapse; }
+.subscription-orders-table th, .subscription-orders-table td { padding: 6px 10px; text-align: left; white-space: nowrap; }
+.subscription-orders-table .currency-rate { text-align: right; font-variant-numeric: tabular-nums; }
+/* A jump to a section stops below the fixed header, which has three rows on a phone. */
+.subscription-page section[id] { scroll-margin-top: 10rem; }
+@media (max-width: 40rem) { .subscription-page section[id] { scroll-margin-top: 13rem; } }
+.subscription-page .subscription-orders h3 { margin: 14px 0 0; font-size: 1rem; }
 /* Long labels (the circulation policies) wrap at under half the width, so values keep room on a phone. */
 .subscription-facts { grid-template-columns: fit-content(45%) minmax(0, 1fr); }
 .subscription-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 8px 32px; }
