@@ -25,7 +25,7 @@ fn a_summary_asks_what_a_line_must_measure_to_stay() {
             }}
         }}
     });
-    assert_status(&import(addr, &sender, "Large branches", &by_branch), 303);
+    assert_status(&keep(addr, &sender, "Large branches", &by_branch), 303);
     let path = format!("{STUDIO}/1/rodar");
     let form = request(addr, "GET", &path, &sender, "");
     assert!(
