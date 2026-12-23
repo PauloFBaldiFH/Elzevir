@@ -218,6 +218,7 @@ fn preview(state: &AppState, text: &str) -> Result<Json<Value>, StatusCode> {
         filters: &[],
         years: plan.years,
         acquired: None,
+        incomplete: None,
         sort: None,
     };
     let t = &state.inner.i18n;

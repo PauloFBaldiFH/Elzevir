@@ -198,6 +198,9 @@ jobs:
       - name: Check the pages of rules the library marks in Chromium and Firefox
         working-directory: e2e
         run: npm run opac-rules -- ../target/debug/elzevir chromium firefox
+      - name: Check that the mark of an incomplete record leads to the field to fill in Chromium and Firefox
+        working-directory: e2e
+        run: npm run quality-marks -- ../target/debug/elzevir chromium firefox
       - name: Check that AI goes on and off from the AI Center, with the key on no page, in Chromium and Firefox
         working-directory: e2e
         run: npm run ai-center -- ../target/debug/elzevir chromium firefox
