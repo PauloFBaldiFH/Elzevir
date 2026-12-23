@@ -16,8 +16,8 @@
 </select></label>{% endif %}
 <label><input type="checkbox" name="favoritos" value="true"{% if favorites %} checked{% endif %}> {{ t.get("studio-favorites-only") }}</label>
 <label>{{ t.get("studio-sort") }} <select name="ordem"><option value="grupo">{{ t.get("report-group") }}</option>
-<option value="titulo"{% if *order == "titulo" %} selected{% endif %}>{{ t.get("studio-name") }}</option>
-<option value="recentes"{% if *order == "recentes" %} selected{% endif %}>{{ t.get("studio-recent") }}</option></select></label>
+<option value="titulo"{% if order == "titulo" %} selected{% endif %}>{{ t.get("studio-name") }}</option>
+<option value="recentes"{% if order == "recentes" %} selected{% endif %}>{{ t.get("studio-recent") }}</option></select></label>
 <button type="submit">{{ t.get("studio-search") }}</button>
 {% if narrowed %}<a href="/equipe/relatorios/instituicao">{{ t.get("facet-clear") }}</a>{% endif %}
 </form>
