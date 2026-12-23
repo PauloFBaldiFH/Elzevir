@@ -1196,21 +1196,23 @@ const MIGRATIONS: &[&str] = &[
     // 274: what the library expects of a record, and the records that miss it
     // (docs/specs/catalog/quality-rules.md).
     include_str!("quality_rules.sql"),
-    // 275: the age limits of a registration (patrons.md, item 63), two columns added by
+    // 275: the inventory sessions at the shelf (inventory.md, section 6).
+    include_str!("shelf_inventory.sql"),
+    // 276: the age limits of a registration (patrons.md, item 63), two columns added by
     // `circulation_settings::add_age_columns` when missing.
     "SELECT 1;",
-    // 276: the name a patron uses in place of the first name (patrons.md, item 68), a column
+    // 277: the name a patron uses in place of the first name (patrons.md, item 68), a column
     // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
     // `circulation_settings::add_first_name_column`, each when missing.
     "SELECT 1;",
-    // 277: a patron's second e-mail address (patrons.md, item 75), a column added by
+    // 278: a patron's second e-mail address (patrons.md, item 75), a column added by
     // `patrons::add_second_email`, and which of the two the notices go to, one added by
     // `circulation_settings::add_notice_email_column`, each when missing.
     "SELECT 1;",
-    // 278: the fields the desk form folds (patron-form.md, item 11), a column added by
+    // 279: the fields the desk form folds (patron-form.md, item 11), a column added by
     // `circulation_settings::add_folded_column` when missing.
     "SELECT 1;",
-    // 279: what each batch changed in the patrons (patron-batches.md).
+    // 280: what each batch changed in the patrons (patron-batches.md).
     include_str!("patron_batches.sql"),
 ];
 
@@ -1361,13 +1363,13 @@ const PATRON_CHOICES_VERSION: i64 = 272;
 /// Migration that adds the choice of accepting questions about patrons.
 const AI_PATRONS_VERSION: i64 = 273;
 /// Migration that adds the age limits of a registration.
-const AGE_LIMIT_VERSION: i64 = 275;
+const AGE_LIMIT_VERSION: i64 = 276;
 /// The migration that adds the preferred name of a patron.
-const PREFERRED_NAME_VERSION: i64 = 276;
+const PREFERRED_NAME_VERSION: i64 = 277;
 /// The migration that adds the second e-mail address of a patron.
-const SECOND_EMAIL_VERSION: i64 = 277;
+const SECOND_EMAIL_VERSION: i64 = 278;
 /// The migration that adds the fields the desk form folds.
-const FOLDED_VERSION: i64 = 278;
+const FOLDED_VERSION: i64 = 279;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
