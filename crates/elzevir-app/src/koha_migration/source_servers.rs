@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's Z39.50 and SRU servers (`z3950servers`) for the switch
 //! (docs/specs/catalog/copy-cataloging.md, items 9 to 9i): each row becomes a server of
-//! the library's list, and what has no place there is named, never a user or a password.
+//! the library's list, and what has no place there is named, never a password.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufRead;
@@ -13,8 +13,9 @@ use crate::drafts::DraftField;
 use crate::import::koha_sql::{self, DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
 use crate::source_servers::{
     DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, MAX_ADDRESS_CHARS, MAX_NAME_CHARS,
-    MAX_TIMEOUT_SECONDS, QueryAttributes, QuerySettings, RecordCharset, RecordSyntax, ServerAccess,
-    ServerEntry, ServerProblem, ServerRecords, ServerState, SruAccess, SruVersion, Z3950Access,
+    MAX_TIMEOUT_SECONDS, PasswordState, QueryAttributes, QuerySettings, RecordCharset,
+    RecordSyntax, ServerAccess, ServerEntry, ServerLogin, ServerProblem, ServerRecords,
+    ServerState, SruAccess, SruVersion, Z3950Access,
 };
 
 /// Koha's database name when `db` is empty, which its ZOOM library fills in.
@@ -36,7 +37,7 @@ pub enum ServerLeftOut {
 /// What a server that comes loses or changes (items 9a to 9g).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ServerNote {
-    /// It needs a user or a password, to be typed again.
+    /// It needs a password, to be typed again.
     Password,
     /// `add_xslt`: its records were transformed in Koha.
     Transformation,
@@ -245,11 +246,21 @@ fn server(row: &Row, name: String) -> Result<(ServerEntry, BTreeSet<ServerNote>)
         "UNIMARC" if records == ServerRecords::Bibliographic => RecordSyntax::Unimarc,
         _ => return Err(ServerLeftOut::Format),
     };
-    let access = if text(row, "servertype").as_deref() == Some("sru") {
-        ServerAccess::Sru(sru(row, records, &mut notes)?)
+    let (access, login) = if text(row, "servertype").as_deref() == Some("sru") {
+        let (sru, login) = sru(row, records, &mut notes)?;
+        (ServerAccess::Sru(sru), login)
     } else {
-        ServerAccess::Z3950(z3950(row, syntax, &mut notes)?)
+        let login = login(text(row, "userid"), text(row, "password").is_some());
+        (ServerAccess::Z3950(z3950(row, syntax, &mut notes)?), login)
     };
+    // A login no server can have here is typed again, with its password.
+    let login = login.checked(&access).unwrap_or(ServerLogin {
+        password: PasswordState::Needed,
+        ..ServerLogin::default()
+    });
+    if login.password == PasswordState::Needed {
+        notes.insert(ServerNote::Password);
+    }
     if text(row, "add_xslt").is_some() {
         notes.insert(ServerNote::Transformation);
     }
@@ -265,6 +276,7 @@ fn server(row: &Row, name: String) -> Result<(ServerEntry, BTreeSet<ServerNote>)
         } else {
             ServerState::Listed
         },
+        login,
     };
     let entry = entry.checked().map_err(|problem| match problem {
         ServerProblem::Database => ServerLeftOut::Database,
@@ -287,6 +299,19 @@ fn time_limit(row: &Row, notes: &mut BTreeSet<ServerNote>) -> u8 {
         })
 }
 
+/// The login `name`, and whether a password goes with it. Of the password only that is read.
+fn login(name: Option<String>, password: bool) -> ServerLogin {
+    ServerLogin {
+        group: String::new(),
+        name: name.unwrap_or_default(),
+        password: if password {
+            PasswordState::Needed
+        } else {
+            PasswordState::None
+        },
+    }
+}
+
 /// The port, when one is written; `Err` when it is no port.
 fn port(row: &Row) -> Result<Option<u16>, ServerLeftOut> {
     match text(row, "port").as_deref() {
@@ -301,9 +326,6 @@ fn z3950(
     syntax: RecordSyntax,
     notes: &mut BTreeSet<ServerNote>,
 ) -> Result<Z3950Access, ServerLeftOut> {
-    if text(row, "userid").is_some() || text(row, "password").is_some() {
-        notes.insert(ServerNote::Password);
-    }
     // Koha writes the column before the query, so whatever its library reads may be there.
     let every = QueryAttributes::parse(&text(row, "attributes").unwrap_or_default());
     if every.is_none() {
@@ -355,7 +377,7 @@ fn sru(
     row: &Row,
     records: ServerRecords,
     notes: &mut BTreeSet<ServerNote>,
-) -> Result<SruAccess, ServerLeftOut> {
+) -> Result<(SruAccess, ServerLogin), ServerLeftOut> {
     let host = text(row, "host").ok_or(ServerLeftOut::Address)?;
     let (scheme, usual, host) = match host.strip_prefix("https://") {
         Some(host) => ("https", 443, host),
@@ -377,6 +399,7 @@ fn sru(
         record_schema: DEFAULT_SCHEMA.to_owned(),
         fields: BTreeMap::new(),
     };
+    let (mut name, mut password) = (None, false);
     for (option, value) in pairs(row, "sru_options") {
         match (option.as_str(), value.as_str()) {
             ("sru", how) if how.eq_ignore_ascii_case("get") => {}
@@ -384,9 +407,8 @@ fn sru(
                 access.version = SruVersion::from_name(version).unwrap_or_default();
             }
             ("schema", asked) if !asked.is_empty() => asked.clone_into(&mut access.record_schema),
-            ("user" | "password", _) => {
-                notes.insert(ServerNote::Password);
-            }
+            ("user", _) => name = Some(value),
+            ("password", _) => password |= !value.is_empty(),
             _ => {
                 notes.insert(ServerNote::Options);
             }
@@ -405,7 +427,7 @@ fn sru(
             }
         }
     }
-    Ok(access)
+    Ok((access, login(name, password)))
 }
 
 /// The `name=value` pairs of a column, separated by commas.
@@ -649,7 +671,25 @@ mod tests {
         assert_eq!(read.servers[0].state, ServerState::Listed);
         assert_eq!(read.servers[0].timeout_seconds, MAX_TIMEOUT_SECONDS);
         let kept = format!("{read:?}");
-        assert!(!kept.contains("segredo") && !kept.contains("biblioteca"));
+        assert!(!kept.contains("segredo"));
+        assert_eq!(read.servers[0].login.name, "biblioteca");
+    }
+
+    #[test]
+    fn a_login_without_a_password_comes_whole() {
+        let (entry, notes) = one(&[("userid", "biblioteca"), ("checked", "1")]);
+        assert_eq!((&*entry.login.name, notes), ("biblioteca", vec![]));
+        assert_eq!(entry.state, ServerState::InUse);
+        let long = "x".repeat(300);
+        let (entry, notes) = one(&[("userid", &long), ("checked", "1")]);
+        assert_eq!(notes, [ServerNote::Password]);
+        assert!(entry.login.name.is_empty() && entry.needs_password());
+        let (entry, _) = one(&[
+            ("servertype", "sru"),
+            ("sru_options", "user=biblioteca,password=segredo"),
+        ]);
+        assert_eq!(entry.login.name, "biblioteca");
+        assert!(entry.needs_password());
     }
 
     #[test]

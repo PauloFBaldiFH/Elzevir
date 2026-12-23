@@ -168,8 +168,8 @@ fn the_configured_servers_answer_from_the_command_line() {
 #[test]
 fn the_list_in_the_database_is_asked_in_place_of_the_file_while_elzevir_runs() {
     use elzevir_app::source_servers::{
-        ServerAccess, ServerCommand, ServerEntry, ServerRecords, ServerState, SourceServers as _,
-        SruAccess, SruVersion,
+        ServerAccess, ServerCommand, ServerEntry, ServerLogin, ServerRecords, ServerState,
+        SourceServers as _, SruAccess, SruVersion,
     };
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path().to_str().unwrap();
@@ -197,6 +197,7 @@ fn the_list_in_the_database_is_asked_in_place_of_the_file_while_elzevir_runs() {
         timeout_seconds: 5,
         country: None,
         state,
+        login: ServerLogin::default(),
     };
     let listed = vec![
         server("Of the list", ServerState::InUse),
