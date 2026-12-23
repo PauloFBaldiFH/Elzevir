@@ -57,7 +57,8 @@
     </li>
   {% endfor %}
   </ul>{% endif %}
-  {% if let Some(ending) = ending %}<p class="situation-line tone-warn"><span class="situation-fact">{{ ending.text }}</span>{% if ending.renew %} <button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/matricula">{{ t.get("patron-enrolment-renew") }}</button>{% endif %}</p>{% endif %}
+  {% if let Some(ending) = warnings.ending %}<p class="situation-line tone-warn"><span class="situation-fact">{{ ending.text }}</span>{% if ending.renew %} <button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/matricula">{{ t.get("patron-enrolment-renew") }}</button>{% endif %}</p>{% endif %}
+  {% if let Some(ages) = warnings.ages %}<p class="situation-line tone-warn"><span class="situation-fact">{{ ages.text }}</span>{% if ages.edit %} <a href="/equipe/leitores/{{ id }}/editar">{{ t.get("category-ages-warning-edit") }}</a>{% endif %}</p>{% endif %}
 </section>
 {% if let Some(messages) = messages %}{% include "staff_patron_messages.html" %}{% endif %}
 </div>

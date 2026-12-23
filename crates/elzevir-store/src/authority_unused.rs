@@ -142,6 +142,7 @@ pub(crate) fn delete_authorities(
     }
     for deleted in &deletion.authorities {
         let (class, id) = class_of(deleted.authority);
+        crate::authority_unmerge::forget(connection, deleted.authority)?;
         // The redirects that led to it and its "Not the same" marks go with it (item 26).
         connection
             .execute(
