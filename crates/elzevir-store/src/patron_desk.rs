@@ -441,7 +441,7 @@ impl PatronDesk for ElzevirStore {
                         expiry_notice: row.get(9)?,
                         self_renewal: crate::self_renewal::rule(row, 10)?,
                         long_overdue_spared: row.get(16)?,
-                        shelf_pickup_allowed: row.get(11)?,
+                        shelf_pickup_allowed: row.get(17)?,
                     })
                 })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()

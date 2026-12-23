@@ -248,8 +248,9 @@ fn subjects(connection: &Connection, work: WorkId) -> Result<Vec<SubjectImage>, 
         .collect()
 }
 
-/// The image of an Instance.
-pub(super) fn instance(
+/// What an Instance says of itself: its columns, identifiers, notes, classes and
+/// statements. Where it came from, its covers and its places in lists are left empty.
+pub(super) fn described_instance(
     connection: &Connection,
     id: InstanceId,
 ) -> Result<InstanceImage, ReadFailure> {
@@ -294,6 +295,15 @@ pub(super) fn instance(
     image.identifiers = identifiers(connection, id)?;
     image.notes = notes(connection, id)?;
     image.description = read_description(connection, entity(EntityKind::Instance, id.0))?;
+    Ok(image)
+}
+
+/// The image of an Instance.
+pub(super) fn instance(
+    connection: &Connection,
+    id: InstanceId,
+) -> Result<InstanceImage, ReadFailure> {
+    let mut image = described_instance(connection, id)?;
     origins(connection, &mut image)?;
     covers(connection, &mut image)?;
     image.lists = rows(
