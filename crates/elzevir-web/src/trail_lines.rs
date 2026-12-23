@@ -11,20 +11,24 @@ use elzevir_app::item_status::StatusName;
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{
     AuthorityEdited, Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What,
+    describe,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
 
-/// The names of the branches where the page's operations were made, by id. A branch that is
-/// gone has none, and its line gives its number.
+/// The names of the branches where the page's operations were made, and of those its holds
+/// were moved to, by id. A branch that is gone has none, and its line gives its number.
 pub(crate) fn desks(
     trail: &dyn TrailReader,
     entries: &[TrailEntry],
 ) -> Result<BTreeMap<i64, String>, CatalogReadError> {
     let desks: BTreeSet<i64> = entries
         .iter()
-        .filter_map(|entry| entry.desk().map(|desk| desk.0))
+        .filter_map(|entry| match describe(entry, None) {
+            What::HoldPickup { branch } => Some(branch),
+            _ => entry.desk().map(|desk| desk.0),
+        })
         .collect();
     let mut names = BTreeMap::new();
     for desk in desks {
@@ -172,6 +176,9 @@ impl<'a> Words<'a> {
                 Vec::new(),
             ),
             What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
+            What::Restricted { until, reason } => {
+                (restricted_text(t, said(&[]), until, &reason), Vec::new())
+            }
             What::Status { status, from, to } => {
                 let label = |number| crate::item_status::label(t, &self.statuses, status, number);
                 (
@@ -208,6 +215,7 @@ impl<'a> Words<'a> {
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }
+            | What::HoldPickup { .. }
             | What::Reach { .. }
             | What::MovedInQueue { .. }) => (self.of_place(&what), Vec::new()),
             What::Chose {
@@ -234,8 +242,8 @@ impl<'a> Words<'a> {
     }
 
     /// A line about a place: a report branch given to an account or taken back, the session's
-    /// active branch changed, the reach set, or a hold moved in its queue; empty for any
-    /// other line.
+    /// active branch changed, the reach set, a hold moved in its queue or picked up
+    /// elsewhere; empty for any other line.
     fn of_place(&self, what: &What) -> String {
         let t = self.t;
         match what {
@@ -254,6 +262,11 @@ impl<'a> Words<'a> {
             What::ActiveBranch { branch } => {
                 t.get_with("trail-staff-active-branch", "branch", &self.branch(*branch))
             }
+            What::HoldPickup { branch } => t.get_with(
+                "trail-circ-change-hold-pickup",
+                "branch",
+                &self.branch(*branch),
+            ),
             What::MovedInQueue {
                 hold,
                 from,
@@ -340,6 +353,7 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::StaffNote => "patron-staff-note",
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
+        PatronPart::CategoryNotices => "trail-category-notices",
     }
 }
 
@@ -352,6 +366,26 @@ fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
         PaymentKind::Compensation => "trail-paid-compensation",
     };
     t.get_with(kind, "amount", &crate::circulation::money(t, amount))
+}
+
+/// The line of a restriction the staff placed or lifted, `said`: until when it holds, and why
+/// (suspension.md, item 20).
+fn restricted_text(
+    t: &I18n,
+    mut said: String,
+    until: Option<jiff::civil::Date>,
+    reason: &str,
+) -> String {
+    if let Some(until) = until {
+        let day = crate::patrons::shown(t, until);
+        said.push(' ');
+        said.push_str(&t.get_with("trail-restricted-until", "date", &day));
+    }
+    if !reason.is_empty() {
+        said.push(' ');
+        said.push_str(&t.get_with("choice-reason-said", "reason", reason));
+    }
+    said
 }
 
 /// The line of a policy choice, with why when a reason was given.

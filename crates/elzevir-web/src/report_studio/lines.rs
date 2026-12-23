@@ -59,6 +59,11 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
     }
 }
 
+/// Yes and no with the numbers that stand for them.
+pub(super) fn yes_or_no(t: &I18n) -> Vec<(i64, String)> {
+    vec![(1, t.get("choice-yes")), (0, t.get("choice-no"))]
+}
+
 /// The name of a field, after the relation that leads to it: an Item has two branches.
 pub(super) fn heading(t: &I18n, through: Option<&Relation>, field: &Field) -> String {
     let name = t.get(field.label);

@@ -11,12 +11,30 @@ use elzevir_app::opac_rules::{
     OpacRulesRefusal, OpacRulesStore, OpacSight,
 };
 use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use rusqlite::types::Type;
 use rusqlite::{Connection, params};
 
 use crate::cached::CachedStatements;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
+
+/// Keeps whether the public sees `instance` before the command takes its Items away without
+/// deleting them, for the bin to say so (docs/specs/catalog/record-bin.md, item 58). The
+/// triggers do it for an Item that is deleted.
+pub(crate) fn remember_visibility(
+    connection: &Connection,
+    instance: InstanceId,
+) -> rusqlite::Result<()> {
+    connection
+        .prepare_cached(
+            "INSERT OR IGNORE INTO opac_record_changes (instance_id, was_hidden)
+             SELECT ?1, EXISTS (SELECT 1 FROM opac_hidden_instances WHERE id = ?1)
+             WHERE EXISTS (SELECT 1 FROM opac_item_rules)",
+        )?
+        .execute([instance.0])
+        .map(|_| ())
+}
 
 /// The registry a rule names a row of, if any.
 const fn registry(rule: ItemRule) -> Option<(&'static str, i64)> {
