@@ -12,15 +12,19 @@ use elzevir_app::description::printed_book;
 use elzevir_app::drafts::approved;
 use elzevir_app::export::stored_record;
 use elzevir_app::listing::{ScanCode, scanned_isbn};
+use elzevir_app::record_defaults::{RecordDefaults, TEXT, content_of};
+use elzevir_app::source_servers::ServerRecords;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId, WorkId};
-use elzevir_domain::statement::Description;
+use elzevir_domain::statement::{Description, Statement};
 use elzevir_web_templates::{DraftNote, DraftStation, FormPart, FormSection, I18n, NewRecordForm};
 use serde::Deserialize;
 
 use crate::form_sections::{instance_sections, work_sections};
 use crate::host_field::{ChosenHost, new_instance_sections};
+use crate::record_defaults::{self, mark_defaults};
 use crate::record_form::is_filled;
+use crate::source_servers::station_sources;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
@@ -42,6 +46,9 @@ pub(crate) struct NewFamilyParams {
     /// "New part": the Instance the new family is contained in
     /// (docs/specs/catalog/parts-and-host.md, item 23).
     parte_de: Option<i64>,
+    /// The content type whose default values the new family starts with, chosen in the
+    /// form; what the previous record gives is then left out (item 41).
+    comecar: Option<String>,
 }
 
 /// `GET /equipe/acervo/nova?from=&isbn=`: the form of a new family (items 14 and 17).
@@ -54,12 +61,16 @@ pub(crate) async fn new_family(
         return refused;
     }
     if let Some(key) = &params.rascunho {
-        return drafted_family(&state, key).await;
+        return drafted_family(&state, &headers, key).await;
     }
+    let sets = match record_defaults::kept(&state).await {
+        Ok(sets) => sets,
+        Err(response) => return *response,
+    };
     if let Some(host) = params.parte_de {
-        return new_part(&state, InstanceId(host)).await;
+        return new_part(&state, &headers, InstanceId(host), &sets).await;
     }
-    let previous = match params.from {
+    let previous = match params.from.filter(|_| params.comecar.is_none()) {
         Some(id) => match read(&state, InstanceId(id)).await {
             Ok(record) => record,
             Err(response) => return response,
@@ -67,10 +78,17 @@ pub(crate) async fn new_family(
         None => None,
     };
     let t = &state.inner.i18n;
-    let (mut start, inherited) = if let Some(previous) = &previous {
-        (carried_over(previous), true)
-    } else {
-        (blank(), false)
+    let content = params
+        .comecar
+        .as_deref()
+        .or_else(|| previous.as_ref().and_then(content_of))
+        .unwrap_or(TEXT);
+    let defaults = record_defaults::of(&sets, content);
+    let start = defaults.cloned().unwrap_or_else(blank);
+    let inherited = previous.is_some();
+    let mut start = match &previous {
+        Some(previous) => carried_over(previous, start),
+        None => start,
     };
     // Checked again here: only a valid ISBN is taken, as its 13 digits.
     let isbn = params.isbn.as_deref().and_then(scanned_isbn);
@@ -81,25 +99,29 @@ pub(crate) async fn new_family(
             qualifier: None,
         }];
     }
-    let mut form = family_form(t, &start, inherited, None);
+    let mut form = family_form(t, &start, inherited, None, defaults);
+    form.starts = record_defaults::starts(t, &sets, content);
+    form.keeps_defaults = keeps_defaults(&state, &headers);
     // A scanned ISBN the catalog lacks is looked up in the sources at once (item 6).
-    form.station = station(&state, isbn);
+    form.station = station(&state, &headers, isbn);
     render(&form)
 }
 
 /// The new family can offer source search, photo intake or both.
-fn station(state: &AppState, isbn: Option<String>) -> Option<DraftStation> {
+fn station(state: &AppState, headers: &HeaderMap, isbn: Option<String>) -> Option<DraftStation> {
     let photos = state.photos.is_open();
-    let sources = state
-        .drafts
-        .as_ref()
-        .map_or_else(Vec::new, |drafts| drafts.sources());
-    if !photos && sources.is_empty() {
+    let sources = current_session(state, headers).and_then(|session| {
+        station_sources(state, session.identity.id, ServerRecords::Bibliographic)
+    });
+    if !photos && sources.is_none() {
         return None;
     }
+    let asks = sources
+        .as_ref()
+        .is_some_and(|sources| !sources.slots.is_empty());
     Some(DraftStation {
         photos,
-        auto: !sources.is_empty() && isbn.is_some(),
+        auto: asks && isbn.is_some(),
         sources,
         isbn: isbn.unwrap_or_default(),
     })
@@ -107,7 +129,7 @@ fn station(state: &AppState, isbn: Option<String>) -> Option<DraftStation> {
 
 /// The form of a new family filled from the draft kept under `key`, with the ISBNs the
 /// catalog already has (docs/specs/catalog/capture-station.md, items 11 and 12).
-async fn drafted_family(state: &AppState, key: &str) -> Response {
+async fn drafted_family(state: &AppState, headers: &HeaderMap, key: &str) -> Response {
     let Some(draft) = state.drafts.as_ref().and_then(|drafts| drafts.kept(key)) else {
         return (StatusCode::NOT_FOUND, state.inner.i18n.get("draft-expired")).into_response();
     };
@@ -136,8 +158,8 @@ async fn drafted_family(state: &AppState, key: &str) -> Response {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let t = &state.inner.i18n;
-    let mut form = family_form(t, &start, false, None);
-    form.station = station(state, None);
+    let mut form = family_form(t, &start, false, None, None);
+    form.station = station(state, headers, None);
     form.draft = Some(DraftNote {
         key: key.to_owned(),
         source: draft
@@ -153,7 +175,12 @@ async fn drafted_family(state: &AppState, key: &str) -> Response {
 /// "New part" (docs/specs/catalog/parts-and-host.md, item 23): a blank family whose
 /// "Contained in" already names `host`, as Koha's "New child record" does; nothing of the
 /// previous record carries over.
-async fn new_part(state: &AppState, host: InstanceId) -> Response {
+async fn new_part(
+    state: &AppState,
+    headers: &HeaderMap,
+    host: InstanceId,
+    sets: &[RecordDefaults],
+) -> Response {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let found =
         tokio::task::spawn_blocking(move || crate::item_move::record(&*catalog, host)).await;
@@ -166,9 +193,11 @@ async fn new_part(state: &AppState, host: InstanceId) -> Response {
         _ => return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response(),
     };
     let t = &state.inner.i18n;
-    let mut form = family_form(t, &blank(), false, Some(chosen));
+    let defaults = record_defaults::of(sets, TEXT);
+    let start = defaults.cloned().unwrap_or_else(blank);
+    let mut form = family_form(t, &start, false, Some(chosen), defaults);
     form.heading_key = "new-part-heading";
-    form.station = station(state, None);
+    form.station = station(state, headers, None);
     render(&form)
 }
 
@@ -233,6 +262,8 @@ pub(crate) async fn new_instance(
         draft: None,
         authority_station: None,
         relation: None,
+        starts: Vec::new(),
+        keeps_defaults: false,
     })
 }
 
@@ -270,6 +301,8 @@ pub(crate) async fn new_instance_of_work(
         draft: None,
         authority_station: None,
         relation: None,
+        starts: Vec::new(),
+        keeps_defaults: false,
     })
 }
 
@@ -338,32 +371,47 @@ fn copied(mut source: NewRecord) -> NewRecord {
     source
 }
 
-/// What the next family starts with after `previous` (item 17).
-fn carried_over(previous: &NewRecord) -> NewRecord {
-    let mut start = blank();
+/// Whether the operator may keep the form's values as defaults (item 38).
+fn keeps_defaults(state: &AppState, headers: &HeaderMap) -> bool {
+    current_session(state, headers).is_some_and(|session| record_defaults::offered(state, &session))
+}
+
+/// What the next family starts with after `previous` (item 17), over `start`, which the
+/// default values of its content type may have filled: they stay where the previous
+/// record is empty (item 42).
+fn carried_over(previous: &NewRecord, mut start: NewRecord) -> NewRecord {
+    let content = |statement: &&Statement| statement.property == "content";
+    let carried = previous.work_description.statements.iter().filter(content);
+    let mut statements: Vec<_> = carried.cloned().collect();
+    start
+        .work_description
+        .statements
+        .retain(|statement| !content(&statement));
+    statements.append(&mut start.work_description.statements);
     start.work_description = Description {
         classes: previous.work_description.classes.clone(),
-        statements: previous
-            .work_description
-            .statements
-            .iter()
-            .filter(|statement| statement.property == "content")
-            .cloned()
-            .collect(),
+        statements,
     };
-    start.languages.clone_from(&previous.languages);
-    start.subjects.clone_from(&previous.subjects);
+    if !previous.languages.is_empty() {
+        start.languages.clone_from(&previous.languages);
+    }
+    if !previous.subjects.is_empty() {
+        start.subjects.clone_from(&previous.subjects);
+    }
     start
         .instance
         .description
         .classes
         .clone_from(&previous.instance.description.classes);
-    start
-        .instance
-        .publisher
-        .clone_from(&previous.instance.publisher);
-    start.instance.place.clone_from(&previous.instance.place);
-    start.instance.date.clone_from(&previous.instance.date);
+    for (field, carried) in [
+        (&mut start.instance.publisher, &previous.instance.publisher),
+        (&mut start.instance.place, &previous.instance.place),
+        (&mut start.instance.date, &previous.instance.date),
+    ] {
+        if carried.is_some() {
+            field.clone_from(carried);
+        }
+    }
     start
 }
 
@@ -375,7 +423,11 @@ pub(crate) fn mark(
     mark_key: Option<&'static str>,
 ) -> Vec<FormSection> {
     for field in sections.iter_mut().flat_map(|section| &mut section.fields) {
-        field.inherited = mark_key.filter(|_| is_filled(field) && carried.contains(&field.change));
+        // A value the defaults gave says so instead (item 43).
+        if field.inherited.is_none() {
+            field.inherited =
+                mark_key.filter(|_| is_filled(field) && carried.contains(&field.change));
+        }
     }
     sections
 }
@@ -385,15 +437,23 @@ fn family_form<'a>(
     start: &NewRecord,
     inherited: bool,
     host: Option<ChosenHost>,
+    defaults: Option<&NewRecord>,
 ) -> NewRecordForm<'a> {
     let mark_key = inherited.then_some("edit-inherited");
-    let work = mark(CARRIED_WORK, work_sections(t, start), mark_key);
+    let mut work = work_sections(t, start);
     // The Instance's title is left empty: it takes the Work's (item 9).
-    let instance = mark(
-        CARRIED_INSTANCE,
-        new_instance_sections(t, start, host),
-        mark_key,
-    );
+    let mut instance = new_instance_sections(t, start, host);
+    if let Some(defaults) = defaults {
+        let blank = blank();
+        work = mark_defaults(work, &work_sections(t, defaults), &work_sections(t, &blank));
+        instance = mark_defaults(
+            instance,
+            &instance_sections(t, defaults),
+            &instance_sections(t, &blank),
+        );
+    }
+    let work = mark(CARRIED_WORK, work, mark_key);
+    let instance = mark(CARRIED_INSTANCE, instance, mark_key);
     NewRecordForm {
         t,
         endpoint: "/equipe/acervo/nova".to_owned(),
@@ -416,6 +476,8 @@ fn family_form<'a>(
         draft: None,
         authority_station: None,
         relation: None,
+        starts: Vec::new(),
+        keeps_defaults: false,
     }
 }
 
@@ -423,7 +485,7 @@ fn family_form<'a>(
 mod tests {
     use elzevir_app::catalog::NewNote;
     use elzevir_domain::catalog::NoteKind;
-    use elzevir_domain::statement::{Statement, Value};
+    use elzevir_domain::statement::Value;
 
     use super::*;
 
@@ -472,7 +534,7 @@ mod tests {
         // Each name is a field change of the profile, or the mark would never show.
         let t = I18n::english().unwrap();
         let start = blank();
-        let form = family_form(&t, &start, false, None);
+        let form = family_form(&t, &start, false, None, None);
         let changes = |name: &str| -> Vec<&str> {
             form.parts
                 .iter()

@@ -9,7 +9,7 @@ use crate::library::Library;
 use crate::merge_refusals::refusal;
 
 /// Three patrons with holds on both records, the Items free of what else names them.
-fn library() -> Library {
+pub(crate) fn library() -> Library {
     let library = Library::new();
     library.write(
         "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (50, 'Leitor fictício', 12);
@@ -34,7 +34,7 @@ fn hold(library: &Library, id: i64, patron: i64, record: &str, priority: i64, pl
 }
 
 /// The holds of `record` in the order of the queue, each with its priority.
-fn queue(library: &Library, record: i64) -> Vec<(i64, i64)> {
+pub(crate) fn queue(library: &Library, record: i64) -> Vec<(i64, i64)> {
     library
         .connection()
         .prepare("SELECT id, priority FROM holds WHERE instance_id = ?1 ORDER BY priority, id")

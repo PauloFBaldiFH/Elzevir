@@ -1218,6 +1218,22 @@ const MIGRATIONS: &[&str] = &[
     include_str!("manual_charges.sql"),
     // 281: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
+    // 282: whose password the staff set, and whether such a patron has to choose another one
+    // (patron-account.md, items 84 to 90): the two columns
+    // `staff_set_passwords::add_columns` adds when missing.
+    "",
+    // 283: the fields the desk form folds (patron-form.md, item 11), a column added by
+    // `circulation_settings::add_folded_column` when missing.
+    "SELECT 1;",
+    // 284: the methods payments are received in (account.md, items 50 to 53); the column of
+    // the account lines is added by `patron_payment_methods::add_column`.
+    include_str!("patron_payment_methods.sql"),
+    // 285: the choice to require a payment method (account.md, item 54), a column added by
+    // `circulation_settings::add_payment_method_column`.
+    "",
+    // 286: why a rule restricted a patron (suspension.md, items 25 to 27), a column added by
+    // `restrictions::add_origin` when missing.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1375,6 +1391,16 @@ const SECOND_EMAIL_VERSION: i64 = 278;
 /// The migration of the patrons' answers to the privacy policy and of the accounts closed
 /// after a refusal (W2-26).
 const POLICY_ANSWERS_VERSION: i64 = 279;
+/// The migration of the passwords the staff set (W2-26).
+const STAFF_PASSWORDS_VERSION: i64 = 282;
+/// The migration that adds the fields the desk form folds.
+const FOLDED_VERSION: i64 = 283;
+/// The migration that adds the method a payment was received in (W2-13).
+const PAYMENT_METHOD_VERSION: i64 = 284;
+/// The migration that adds the choice to require it (W2-13).
+const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
+/// The migration that adds why a rule restricted a patron (W2-32).
+const RESTRICTION_ORIGIN_VERSION: i64 = 286;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1639,11 +1665,18 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::patrons::add_preferred_name(connection)?;
             crate::circulation_settings::add_first_name_column(connection)?;
         }
+        FOLDED_VERSION => crate::circulation_settings::add_folded_column(connection)?,
         SECOND_EMAIL_VERSION => {
             crate::patrons::add_second_email(connection)?;
             crate::circulation_settings::add_notice_email_column(connection)?;
         }
         POLICY_ANSWERS_VERSION => crate::account_closing::add_columns(connection)?,
+        STAFF_PASSWORDS_VERSION => crate::staff_set_passwords::add_columns(connection)?,
+        PAYMENT_METHOD_VERSION => crate::patron_payment_methods::add_column(connection)?,
+        REQUIRE_PAYMENT_METHOD_VERSION => {
+            crate::circulation_settings::add_payment_method_column(connection)?;
+        }
+        RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
         _ => {}
     }
     Ok(())
