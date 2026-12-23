@@ -136,7 +136,7 @@
     {% if !strip.deposits.is_empty() %}<nav class="work-lists deposit-states" aria-label="{{ t.get("facet-deposit") }}">{% for segment in strip.deposits %}<a href="{{ segment.url }}"{% if segment.current %} aria-current="page"{% endif %}>{{ segment.label }}</a>{% endfor %}</nav>{% endif %}
     {% if let Some(text) = strip.families_text(t) %}<span class="facet-families muted">{{ text }}</span>{% endif %}
     {% if let Some(url) = strip.items_url.as_ref() %}<a class="facet-items" href="{{ url }}">{{ t.get("items-found-as-items") }}</a>{% endif %}
-    {% if let Some(url) = strip.batch_url.as_ref() %}<a class="facet-items" href="{{ url }}">{{ t.get("record-batch-all") }}</a>{% endif %}
+    {% if let Some(url) = strip.batch_url.as_ref() %}<a class="facet-batch" href="{{ url }}">{{ t.get("record-batch-all") }}</a>{% endif %}
     {% include "facet_menus.html" %}
     {% if strip.panel.is_some() %}<span class="advanced-stale" role="status" hidden>{{ t.get("advanced-stale") }} <button type="submit" form="advanced-form">{{ t.get("advanced-search") }}</button></span>{% endif %}
   </div>
