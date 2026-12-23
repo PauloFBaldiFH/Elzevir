@@ -36,7 +36,10 @@ pub mod tools;
 mod tests;
 
 pub use deposit::{DepositDone, DepositFile, DepositShown, DepositSide, DepositStep};
-pub use edit::{EditField, EditShown, EditSide, Edited, FieldChange};
+pub use edit::{
+    EditField, EditShown, EditSide, Edited, FieldChange, MoreSubjects, WorkSubjects, more_subjects,
+    work_subjects,
+};
 pub use item::ItemSide;
 pub use name::{NameShown, Named};
 pub use patron::{Numbers, PatronShown, PatronSide};

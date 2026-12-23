@@ -58,7 +58,7 @@ fn profile() -> Profile {
     Profile::new("private provider", "private text model")
 }
 
-fn proposal() -> Reply {
+fn proposal() -> Reply<Proposal> {
     Reply::from(Ok(GapOutcome::Completed {
         suggestion: Some(validate_proposal(br#"{"Work":{"title":"private title"}}"#).unwrap()),
         usage: None,
@@ -92,7 +92,7 @@ async fn only_a_committed_exchange_releases_a_scoped_proposal() {
 async fn denied_before_dispatch_or_revoked_during_the_exchange() {
     let (_dir, audit, db) = institution();
     let denied = audit
-        .exchange(StaffId(2), profile(), Operation::SuggestGaps, || async {
+        .exchange::<Proposal, _>(StaffId(2), profile(), Operation::SuggestGaps, || async {
             panic!("unauthorized dispatch")
         })
         .await;
@@ -197,6 +197,55 @@ async fn invalid_photos_fail_locally_and_use_the_vision_identity() {
 }
 
 #[tokio::test]
+async fn subjects_have_their_own_operation_and_leave_only_after_the_audit() {
+    let (_dir, audit, db) = institution();
+    let operation = Operation::Subjects {
+        images: 2,
+        bytes: 70,
+    };
+    let terms = |reply: &[u8]| elzevir_ai::subjects::validate_subjects(reply).unwrap();
+    let reading = |terms: Option<SubjectTerms>| {
+        Reply::from(Ok(SubjectReading {
+            terms,
+            usage: Some(usage()),
+        }))
+    };
+    let some = reading(Some(terms(br#"{"Work":{"subject":["private heading"]}}"#)));
+    let read = audit.exchange(ACTOR, profile(), operation, || async { some });
+    assert_eq!(
+        read.await.unwrap(),
+        Some(vec!["private heading".to_owned()])
+    );
+    let none = audit.exchange(ACTOR, profile(), operation, || async { reading(None) });
+    assert_eq!(none.await.unwrap(), None);
+    let rows = events(&db);
+    assert_eq!(
+        rows[0],
+        json!({"operation":{"subjects":{"images":2,"bytes":70}}, "profile":profile()})
+    );
+    assert_eq!(rows[1]["outcome"], "proposed");
+    assert_eq!(rows[3]["outcome"], "empty");
+    // The use of the day counts them with the photographs.
+    let store = Arc::clone(&audit.store);
+    let day = Day::of(Timestamp::now(), &TimeZone::UTC).unwrap();
+    let used = elzevir_app::ai_settings::CaptureSettings::daily_usage(&*store, day)
+        .unwrap()
+        .unwrap();
+    assert_eq!((used.photos, used.suggestions), (2, 0));
+
+    // Without the end in the audit, no heading leaves.
+    db.execute_batch(
+        "CREATE TRIGGER fail_finish BEFORE INSERT ON audit_log
+         WHEN NEW.kind='catalog.capture_finished'
+         BEGIN SELECT RAISE(ABORT, 'private failure'); END;",
+    )
+    .unwrap();
+    let some = reading(Some(terms(br#"{"Work":{"subject":["private heading"]}}"#)));
+    let lost = audit.exchange(ACTOR, profile(), operation, || async { some });
+    assert!(matches!(lost.await, Err(Error::Unavailable)));
+}
+
+#[tokio::test]
 async fn failed_completion_cannot_disclose_fields_or_retry() {
     let (_dir, audit, db) = institution();
     db.execute_batch(
@@ -223,7 +272,7 @@ async fn cancellation_during_dispatch_leaves_billing_unknown() {
     let (started, sent) = tokio::sync::oneshot::channel();
     let exchange = audit.exchange(ACTOR, profile(), Operation::SuggestGaps, || async {
         started.send(()).unwrap();
-        std::future::pending().await
+        std::future::pending::<Reply<Proposal>>().await
     });
     tokio::select! {
         result = sent => result.unwrap(),

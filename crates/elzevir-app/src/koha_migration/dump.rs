@@ -830,6 +830,8 @@ impl Table {
                 "noissueschargeguarantees",
                 "noissueschargeguarantorswithguarantees",
                 "enforce_expiry_notice",
+                "dateofbirthrequired",
+                "upperagelimit",
                 "self_renewal_enabled",
                 "self_renewal_availability_start",
                 "self_renewal_if_expired",

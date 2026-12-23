@@ -52,6 +52,8 @@ pub enum Movement {
     Lists,
     /// Another patron has this one as guarantor.
     Guarantor,
+    /// The patron is a donor of the library.
+    Donor,
     /// A circulation command in the audit log.
     Desk,
 }
