@@ -238,6 +238,91 @@ impl AssistantRenewal<'_> {
     }
 }
 
+/// A field that would change.
+#[derive(Clone, Eq, PartialEq)]
+pub struct AssistantEditRow {
+    /// Its name in the form.
+    pub label: String,
+    /// Its value now.
+    pub before: Option<String>,
+    /// Its value after.
+    pub after: Option<String>,
+}
+
+/// A subject that would be added.
+#[derive(Clone, Eq, PartialEq)]
+pub struct AssistantSubject {
+    /// Its heading.
+    pub heading: String,
+    /// What it names and its thesaurus.
+    pub detail: String,
+}
+
+/// What an edit of a record would change.
+#[derive(Clone, Eq, PartialEq)]
+pub enum AssistantEdits {
+    /// Fields of one text.
+    Fields(Vec<AssistantEditRow>),
+    /// More subjects.
+    Subjects {
+        /// The ones that would be added.
+        added: Vec<AssistantSubject>,
+        /// The headings the work has now.
+        existing: Vec<String>,
+    },
+}
+
+/// The edit of a record, as it was prepared.
+#[derive(Clone, Eq, PartialEq)]
+pub struct AssistantEditCard {
+    /// The record in the catalog.
+    pub href: String,
+    /// Its title.
+    pub title: String,
+    /// What changes.
+    pub edits: AssistantEdits,
+    /// How many editions show it, when it is of the work.
+    pub editions: Option<usize>,
+    /// The hour until which it may be confirmed.
+    pub until: String,
+}
+
+/// A prepared edit where it is now.
+#[derive(Template)]
+#[template(path = "staff_assistant_edit.html")]
+pub struct AssistantEdit<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Its number in the conversation.
+    pub number: u64,
+    /// The card.
+    pub card: &'a AssistantEditCard,
+    /// Why it can no longer be confirmed, unless it can.
+    pub standing: Option<String>,
+    /// What it did.
+    pub outcome: &'a [Notice],
+    /// The page that undoes it.
+    pub undo: Option<&'a str>,
+}
+
+impl AssistantEdit<'_> {
+    fn count(&self, key: &str, count: usize) -> String {
+        let count = u64::try_from(count).unwrap_or(u64::MAX);
+        self.t.get_numbers(key, &[("count", count)])
+    }
+
+    fn editions(&self) -> Option<String> {
+        let editions = self.card.editions?;
+        Some(self.count("assistant-edit-editions", editions))
+    }
+
+    /// A value in the message `key`, or that there is none.
+    fn value(&self, key: &str, value: Option<&str>) -> String {
+        let empty = self.t.get("assistant-edit-empty");
+        self.t.get_with(key, "value", value.unwrap_or(&empty))
+    }
+}
+
 /// The turns of a conversation.
 #[derive(Template)]
 #[template(path = "staff_assistant_log.html")]
