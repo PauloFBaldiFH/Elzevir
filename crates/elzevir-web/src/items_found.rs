@@ -9,6 +9,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::items_found::{FoundItem, ItemOrder, ItemsFound, SHELF_ORDER_LIMIT, items_of};
+use elzevir_app::quality_rules::QualityRules;
 use elzevir_app::search::{Facet, FacetCounts, SearchScope};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{
@@ -106,15 +107,17 @@ async fn list(
     let read = tokio::task::spawn_blocking(move || {
         let _slot = slot;
         let index = &*reading.inner.opac.index;
+        let params = params.narrowed(&reading).ok()?;
         let query = params.asked();
         let part = ((view.page - 1).saturating_mul(PAGE), PAGE);
         let order = (view.order, view.descending);
         let found = items_of(index, &*items, &query, order, part).ok()?;
         let counts = index.facets(&query, SearchScope::Staff).ok()?;
         let codes = reading.inner.opac.catalog.codes().ok()?;
-        Some((params, found, counts, codes))
+        let rules = crate::incomplete::in_force(&reading);
+        Some((params, found, counts, codes, rules))
     });
-    let Ok(Some((params, found, counts, codes))) = read.await else {
+    let Ok(Some((params, found, counts, codes, rules))) = read.await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     render(&shown(
@@ -122,7 +125,7 @@ async fn list(
         &params,
         view,
         &found,
-        (counts, &codes),
+        (counts, &codes, &rules),
     ))
 }
 
@@ -131,7 +134,7 @@ fn shown<'a>(
     params: &CatalogParams,
     view: View,
     found: &ItemsFound,
-    (counts, codes): (FacetCounts, &CodeLists),
+    (counts, codes, rules): (FacetCounts, &CodeLists, &QualityRules),
 ) -> StaffItemsFound<'a> {
     let titles = params.listing();
     let asked = Asked {
@@ -141,6 +144,7 @@ fn shown<'a>(
     let address = asked.url();
     let suffix = view.suffix();
     let mut strip = facets::item_strip(asked, counts, t, codes);
+    crate::incomplete::with_menu(&mut strip, rules, asked, t);
     keep_order(&mut strip, &suffix);
     let day = |name: &str| {
         let pair = asked.kept().into_iter().find(|(key, _)| key == name);
@@ -194,7 +198,11 @@ fn shown<'a>(
 /// Every address of the strip keeps the order of the list (item 7).
 fn keep_order(strip: &mut FacetStrip, suffix: &str) {
     let options = strip.menus.iter_mut().flat_map(|menu| &mut menu.options);
-    let added = options.filter_map(|option| option.add_url.as_mut());
+    let missing = strip.incomplete.iter_mut();
+    let missing = missing.flat_map(|menu| &mut menu.options);
+    let added = options
+        .filter_map(|option| option.add_url.as_mut())
+        .chain(missing.filter_map(|option| option.add_url.as_mut()));
     let removed = strip.active.iter_mut().map(|filter| &mut filter.remove_url);
     for url in added.chain(removed).chain(strip.clear_url.as_mut()) {
         url.push_str(suffix);

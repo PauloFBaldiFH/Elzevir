@@ -129,13 +129,19 @@ fn moment(seconds: i64) -> rusqlite::Result<Timestamp> {
 
 impl PasswordRecoveries for ElzevirStore {
     fn targets(&self, key: &RecoveryKey) -> Result<Vec<RecoveryTarget>, PatronAccountError> {
-        const BY_CARD: &str = "SELECT p.id, p.cardnumber, p.email, r.asked_at FROM patrons p
+        // Neither follows the choice of the notices' address (patrons.md, item 79).
+        const BY_CARD: &str = "SELECT p.id, p.cardnumber,
+                    coalesce(nullif(trim(p.email), ''), p.second_email), r.asked_at
+             FROM patrons p
              LEFT JOIN patron_password_recovery r ON r.patron_id = p.id
              WHERE p.cardnumber = ?1 AND p.anonymized_at IS NULL ORDER BY p.id LIMIT 3";
         // Koha compares the address without case (`opac-password-recovery.pl`).
-        const BY_EMAIL: &str = "SELECT p.id, p.cardnumber, p.email, r.asked_at FROM patrons p
+        const BY_EMAIL: &str = "SELECT p.id, p.cardnumber,
+                    iif(lower(trim(p.email)) = ?1, p.email, p.second_email), r.asked_at
+             FROM patrons p
              LEFT JOIN patron_password_recovery r ON r.patron_id = p.id
-             WHERE lower(trim(p.email)) = ?1 AND p.anonymized_at IS NULL ORDER BY p.id LIMIT 3";
+             WHERE (lower(trim(p.email)) = ?1 OR lower(trim(p.second_email)) = ?1)
+               AND p.anonymized_at IS NULL ORDER BY p.id LIMIT 3";
         let (query, text) = match key {
             RecoveryKey::Card(card) => (BY_CARD, card),
             RecoveryKey::Email(email) => (BY_EMAIL, email),
