@@ -2787,7 +2787,7 @@ fn admin_routes() -> Router<AppState> {
 fn authority_routes() -> Router<AppState> {
     Router::new()
         .route(
-            "/equipe/acervo/fontes-de-autoridade/{n}",
+            "/equipe/acervo/fontes-de-autoridade/{id}",
             get(authority_station::answer),
         )
         .route(

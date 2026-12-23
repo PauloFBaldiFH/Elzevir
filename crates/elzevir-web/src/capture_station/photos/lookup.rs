@@ -74,7 +74,7 @@ fn fits_session(page: &CaptureLookup) -> bool {
     for source in &page.sources {
         bytes += size_of_val(source) + source.source.capacity();
         match &source.outcome {
-            SourceOutcome::NoResponse => (),
+            SourceOutcome::NoResponse(_) => (),
             SourceOutcome::Refused(message) => bytes += message.capacity(),
             SourceOutcome::Found { drafts, .. } => {
                 for draft in drafts {
@@ -121,7 +121,9 @@ fn summary(t: &I18n, key: [u8; 16], page: &CaptureLookup) -> Value {
 fn source(t: &I18n, result: &SourceResult<SourceCandidate>) -> Value {
     let name = &result.source;
     match &result.outcome {
-        SourceOutcome::NoResponse => json!({"name": name, "status": t.get("draft-no-response")}),
+        SourceOutcome::NoResponse(why) => {
+            json!({"name": name, "status": crate::draft_station::silence(t, *why)})
+        }
         SourceOutcome::Refused(_) => {
             json!({"name": name, "status": t.get("capture-source-refused")})
         }

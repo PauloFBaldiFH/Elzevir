@@ -19,6 +19,7 @@ use elzevir_app::order_lines::{
     LineOutput, LinesError, OrderLines, StoredLine,
 };
 use elzevir_app::purchase_suggestions::SuggestionId;
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_app::suggestion_cost::CostChoices;
 use elzevir_domain::acquisitions::amount::{Amount, DecimalMark};
@@ -944,7 +945,7 @@ pub(crate) struct NewLineParams {
     rascunho: Option<String>,
     /// The source whose answer is asked for, and its page.
     #[serde(default)]
-    fonte: Option<usize>,
+    fonte: Option<i64>,
     #[serde(default)]
     pagina: Option<u32>,
 }
@@ -1018,7 +1019,7 @@ pub(crate) async fn new(
         return StatusCode::NOT_FOUND.into_response();
     };
     let mut asked = Asked {
-        source: params.fonte,
+        source: params.fonte.map(ServerId),
         page: params.pagina,
         suggestion: None,
     };

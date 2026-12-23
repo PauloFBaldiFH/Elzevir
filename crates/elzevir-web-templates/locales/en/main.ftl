@@ -1763,7 +1763,13 @@ draft-found = { $total ->
    *[other] { $total } found
 }
 draft-nothing = Nothing found.
-draft-no-response = No response.
+draft-no-address = No response: no computer on the network answers to the server’s name.
+draft-not-listening = No response: nothing answers on the server’s port.
+draft-insecure = No response: the server’s certificate is not valid.
+draft-broken = No response: the server closed the connection.
+draft-slow-name = No response: the server’s name was not found in { $limit } s.
+draft-slow-connection = No response: the connection did not open in { $limit } s.
+draft-slow-answer = No response: the answer did not come in { $limit } s.
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
 draft-missing = Records the server did not send:
@@ -9623,7 +9629,8 @@ sources-test-step-search = Search
 sources-test-step-record = Read a record
 sources-test-no-address = No computer on the network answers to the name “{ $address }”. Next step: check the address with what the other library publishes.
 sources-test-timed-out = The server did not answer within its time limit of { $limit } s. Next step: try again later, or give it a longer time limit.
-sources-test-timed-out-connection = The server did not answer within its time limit of { $limit } s. Next step: check the address and the port. If they are right, ask whoever looks after the network of your library whether it blocks this port.
+sources-test-timed-out-name = The address of the server’s name did not come in { $limit } s. Next step: try again. If it repeats, tell whoever looks after the network of your library.
+sources-test-timed-out-connection = The connection did not open in { $limit } s. Next step: check the address and the port. If they are right, ask whoever looks after the network of your library whether it blocks this port.
 sources-test-not-listening = The computer at “{ $address }” exists, and nothing answers on this port. Next step: check the port with what the other library publishes.
 sources-test-broken = The server closed the connection without answering. Next step: check that the protocol and the port are the ones the other library publishes, and try again later.
 sources-test-insecure = The certificate of “{ $address }” is not valid, so the connection was not used. Next step: tell the library that runs the server.
