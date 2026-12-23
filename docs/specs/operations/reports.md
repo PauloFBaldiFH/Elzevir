@@ -599,8 +599,8 @@ A report can ask something each time it runs ("Report definition", item 6). `elz
 6. **Bound.** An answer is a value of the statement, never part of its text, and a list is one value whatever its length ("Report query").
 
 7. **The screen.** `/equipe/relatorios/estudio/{id}/rodar` asks the questions of a report of the operator's library and, once they are answered, shows its lines under them ("Report result"). The answers stay on the page to be changed and run again. It is a form of plain HTML and needs no script. A report shared with the operator is asked and run the same way at the address it is received.
-8. **Which reports.** Any report of blocks that opens in format version 2, so one of version 1 too. The library and the received reports lead there for a definition of version 2, which the editor of today cannot show; one of version 1 opens in the editor, which runs it too. What has no version 2 yet goes to the editor.
-9. **How a definition of version 2 gets in.** By its definition file, until the block editor writes it. It is checked and saved under its title at once, because there is no editor to show it first, and then opens where it runs. A title already in the library is refused. It can be downloaded, shared, and marked like any other, and its revisions are listed; it cannot be changed or copied before the block editor.
+8. **Which reports.** Any report of blocks that opens in format version 2, so one of version 1 too. The library and the received reports lead there for a definition of version 2, which the form editor cannot show; one of version 1 opens in the editor, which runs it too. What has no version 2 yet goes to the form editor.
+9. **How a definition of version 2 gets in.** From the block editor ("Page of the block editor"), or by its definition file. A file is checked and saved under its title at once, and then opens where it runs, with a link to its blocks. A title already in the library is refused. It can be downloaded, shared, and marked like any other, and its revisions are listed. It is changed in the block editor. It cannot be copied yet (`RS3-05`).
 10. **What is kept.** The run is listed under "My recent runs" with the report and its revision, and shown only once it is noted. The answers are kept nowhere.
 11. **When it does not run.** The page says why, with the answers still on it: stopped by the deadline, with what to narrow; a field that needs a permission, with both; an account that lost the Studio; two reports running already; a report changed meanwhile; answers over 512 KiB.
 12. **How a line reads.** A heading is the author's, or the name of the field after the relation that leads to it, because an Item has two branches; a field with another read instead has both names. Amounts and days are written as the language writes them, a day that is not one of the calendar as it is stored, yes and no in words, a class of the product by its name, and a term of BIBFRAME as the ontology has it. No value is an empty cell.
@@ -651,7 +651,7 @@ Blocks over the catalog run on the whole collection, from the editor as from the
 
 ## Loans in a report
 
-> Status: `RS4-01`, first part. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. The index by day of issue is the second part. The patron of a loan comes with `RS4-02`.
+> Status: `RS4-01`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. The patron of a loan comes with `RS4-02`.
 
 1. **One row for each loan**, open or returned. The desk keeps the open ones in a table and moves each to another when it comes back; a report reads the two one after the other, so a loan is there once before and after. A loan declared lost and closed is a returned one, as in the History of the Item.
 2. **Fields.**
@@ -672,7 +672,7 @@ Blocks over the catalog run on the whole collection, from the editor as from the
 4. **Who reads them.** Whoever operates the desk, and only the loans that one of the account's [report branches](#report-branches) lent or received: the rules of the lists of [open loans](#individual-open-loans) and of [daily returns](#daily-returns), together. The page names those branches ("Report result", item 6).
 5. **On an Item.** "On loan" and "times lent" are facts of the Item: every branch counts and no permission of the desk is asked, as the catalog already shows whether an Item is out. The list of an Item's loans, which a filter can look into ("lent since March", "never lent"), has only the loans of item 4 and asks for the desk. So "never lent" by the list means never by these branches, and "times lent" equal to zero means never.
 6. **The count agrees.** Tests compare the loans of a period with the two tables counted by hand, before and after a return.
-7. **Cost.** Each table is read once, and a test of the loans of an Item uses the index each table has by Item, without going through the whole history. A test reads the plan.
+7. **Cost.** Each table is read once, and a test of the loans of an Item uses the index each table has by Item, without going through the whole history. Each table also has an index by the day of issue, so a report of a period reads the loans of that period and no others. A test reads the plan of each.
 
 ## Reporting Studio • first analytical surface
 
@@ -1526,7 +1526,7 @@ A search with no matches produces only a header in those formats.
 
 ## Block editor
 
-> Status: `RS3-01`, the first part of `RS3-02`, and `RS3-03` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions", item 1, and the [block editor proof](../../evidence/reports-studio/r0-block-editor-proof.md). No page loads the editor yet: the Studio keeps its form editor until `RS3-05`.
+> Status: `RS3-01` to `RS3-03` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions", item 1, and the [block editor proof](../../evidence/reports-studio/r0-block-editor-proof.md). The Studio keeps its form editor beside it until `RS3-05`.
 
 1. **Library.** The editor is Blockly 13.5.1, served by Elzevir itself from `/static/blockly/`, with no outside address. The file is the one the project publishes, unchanged, with its license (Apache-2.0) beside it. It is about 650 KB, so only the page of the editor asks for it.
 2. **Security policy.** The editor works under the policy every staff page has. It needs no exception for inline style, no hash, and no `data:` image. If a new version of the library breaks this, the set-up of the editor changes, never the policy. The set-up is one script, `elzevir-report-blocks.js`, and every editor starts through it.
@@ -1537,11 +1537,11 @@ A search with no matches produces only a header in those formats.
 
 ### Blocks of a report
 
-> The first part of `RS3-02`: the blocks and the way between them and a definition. The page that opens and saves a report with them is the second part.
+> The first part of `RS3-02`: the blocks and the way between them and a definition. The second part is "Page of the block editor".
 
-1. **One contract.** What is saved is the definition of "Report definition", version 2, and the blocks are a view of it. No position, color, or fold of a block is saved. Opening a definition and reading the blocks back gives the same definition, for every definition the server accepts, except two kinds the editor refuses to open instead of changing them: one with a number over 2^53, which a browser cannot hold, and one with a part that has no block yet, which are the order of a summary, the lines it keeps, a share, the totals, and a column over a list.
+1. **One contract.** What is saved is the definition of "Report definition", version 2, and the blocks are a view of it. No position, color, or fold of a block is saved. Opening a definition and reading the blocks back gives the same definition, for every definition the server accepts, except two kinds the editor refuses to open instead of changing them: one with a number over 2^53, which a browser cannot hold, and one with a part that has no block yet, which are the lines a summary keeps, a share, the totals, and a column over a list.
 2. **From the model.** `GET /equipe/relatorios/estudio/blocos` gives, as data and in the language of the interface, the entities of the report model with their fields, relations, and lists; the tests and measurements of each type of field; the names in each list a value is picked from; and the texts of the blocks. A field or an entity added to the model appears in the editor with no change to it. It needs the permission of the Studio, and it leaves out the fields the account is not permitted to see. A report that names one opens with the name as the definition has it, and says that a field is missing there. So does one that names a part of a day (`acquired_on.month`), until the editor offers them, except in a condition that compares it with a value, which is refused.
-3. **What there is.** One block is the report, and there is one: the list of its rows, or the summary by group. It names the entity, and holds stacks of the others: questions, columns, levels of sorting, measures, and conditions. A condition tests a field, or is "all of these", "any of these", "not true that", or "has at least one", for the rows of a list. A value is typed, picked by name, a day counted from the run, or the answer to a question.
+3. **What there is.** One block is the report, and there is one: the list of its rows, or the summary by group. It names the entity, and holds stacks of the others: questions, columns, levels of sorting, measures, and conditions. Rows are sorted by any field. A summary is sorted by its groups and measures, and the block offers only those; when one of them becomes another, the order follows it. A condition tests a field, or is "all of these", "any of these", "not true that", or "has at least one", for the rows of a list. A value is typed, picked by name, a day counted from the run, or the answer to a question.
 4. **What is offered.** Each field offers the tests that say something of it: the order of two locations says nothing, since it would be the order of their numbers. A definition from a file can still use one, and it opens with it. Two or more conditions in one place mean "all of these", with no block to say so.
 5. **Choosing a field.** An Item reaches about 70 fields, its own and those of its Instance, its Work, and its branches. The choice opens a box to type in, which filters by every word typed, whatever the accents and the case, and says how many are left. It works by keyboard alone: arrows, Home and End move, Enter takes, Escape leaves the field as it was. Each field is named with the way to it (`Instance · Work · Preferred title`). A list of up to eight choices opens as a plain list. Values of long lists, such as languages, are chosen the same way.
 6. **The value follows the field.** Once a field is chosen, the place of the value already has a box of its type: a list, a text, a number, a day, or an amount. Another value can be put over it, and it comes back when that one is taken away.
@@ -1550,6 +1550,20 @@ A search with no matches produces only a header in those formats.
 9. **What is not finished.** Reading the blocks says each place where something is missing (a field not chosen, an empty group, a block left outside the report) with the block it is in, and gives no definition until there is none. `RS3-04` shows it on the block.
 10. **Out of scope.** Running, warnings, and undoing across saves (`RS3-04`); the entities of loans and patrons (`RS4`), which come with the model.
 11. **Proof.** A browser test, in Chromium and Firefox, opens and reads back every report of the acceptance corpus that phase R1 delivers, every template of version 1 that converts, and reports drawn at random from the model among those that have a block for every part. It also proves that what has no block is refused, with the report that was there kept. It chooses a field by typing and builds a condition with keys alone, under the policy of the staff pages.
+
+### Page of the block editor
+
+> The second part of `RS3-02`.
+
+1. **Where.** **Report from blocks** on the page of the Studio opens an empty board at `/equipe/relatorios/estudio/montar`. A report of one's own in version 2 of the format opens as blocks at `/equipe/relatorios/estudio/{id}/montar`, from the list of reports, from the page that runs it, and from its history, which can also open an earlier revision. A report in version 1 or in SQL still opens in the form editor, until `RS3-05`. Another person's report is not found.
+2. **Saving.** The page has the name of the report, one button, and the board. Saving writes the next revision and opens the report again, saying which revision it is. As in the form editor, the report stays private, and saving over one that is shared ends the sharing.
+3. **What is not finished stays.** With an empty place, or a block outside the report, nothing is sent: the page says so and goes to the first block with something missing.
+4. **Refusals.** The server checks the definition again. A refusal gives back the page with the blocks as they were sent and says the reason: no name or a name over 100 characters, a definition over 8,192 bytes, one the server does not accept, a newer revision than the one that was opened, another report with the same name, or the limits of 100 reports for each person and 100 revisions for each report. Starting from an earlier revision and saving follows the latest one, not that one.
+5. **Without scripts.** The page says that the editor needs them. Running a saved report does not.
+6. **A page of its own.** The links of the staff pages change only the middle of the page. This one is always loaded whole, coming and leaving, because it holds the editor.
+7. **Focus.** A new report starts at its name, a saved one at its first block, and a refusal at its reason.
+8. **Out of scope.** The mistake written on its block, the result beside the blocks, the warning before leaving, and choosing between two versions of a report (`RS3-04`).
+9. **Proof.** An integration test opens, saves, and is refused for each reason. The browser test builds a report on the page, saves it, runs it, and opens it again.
 
 ### Texts of the library
 
