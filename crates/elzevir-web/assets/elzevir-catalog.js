@@ -1608,7 +1608,9 @@ function toggleStation(form, open) {
 // (pile-cataloging.md, item 7).
 function walkDrafts(form, event) {
   const station = stationOf(form);
-  const stops = [...station.querySelectorAll('[data-action="draft-approve"], [data-action="draft-again"], [data-action="draft-more"]')];
+  // What is inside a closed list of sources is not a stop.
+  const stops = [...station.querySelectorAll('[data-action="draft-approve"], .draft-others summary, [data-action="draft-again"], [data-action="draft-more"]')]
+    .filter((stop) => stop.checkVisibility());
   const at = stops.indexOf(event.target);
   if (at < 0 && !(event.key === "ArrowDown" && event.target.closest(".draft-query input"))) return;
   event.preventDefault();
@@ -1652,6 +1654,47 @@ function stopSearch(station) {
   searches.get(station)?.abort();
 }
 
+// Puts the lines an answer changed in the list of the search, the most complete first
+// (copy-cataloging.md, items 23 to 24b). The line that has the focus stays where it is.
+function joinLines(station, slot) {
+  const joined = slot.querySelector(".draft-joined");
+  const list = station.querySelector(".draft-lines");
+  if (!joined || !list) return;
+  if (station.dataset.search !== joined.dataset.search) {
+    // The kept search expired, and its drafts with it.
+    list.replaceChildren();
+    station.dataset.search = joined.dataset.search;
+  }
+  const points = (line) => Number(line.dataset.points);
+  for (const line of [...joined.content.querySelectorAll(":scope > [data-line]")]) {
+    const old = [...list.children].find((other) => other.dataset.line === line.dataset.line);
+    const held = old?.contains(document.activeElement);
+    const open = old?.querySelector(".draft-others")?.open;
+    if (open && line.querySelector(".draft-others")) line.querySelector(".draft-others").open = true;
+    if ("gone" in line.dataset) {
+      old?.remove();
+      if (held) focusDrafts(station);
+    } else if (held) {
+      const key = document.activeElement.dataset.draft;
+      old.replaceWith(line);
+      const same = [...line.querySelectorAll("[data-draft]")].find((button) => button.dataset.draft === key);
+      (same ?? line.querySelector('[data-action="draft-approve"]')).focus();
+    } else {
+      old?.remove();
+      const next = [...list.children].find((other) => points(other) < points(line));
+      list.insertBefore(line, next ?? null);
+    }
+  }
+  joined.remove();
+}
+
+// The first draft that came, or the search itself.
+function focusDrafts(station) {
+  const next = station.querySelector('[data-action$="-approve"]')
+    ?? station.querySelector('.draft-query input, [data-action="authority-search"]');
+  (next ?? station.closest(".form-row")?.querySelector('.cell[data-name="heading"]'))?.focus();
+}
+
 // Asks every server the operator chose, in one search. The page leaves a server that is
 // still to answer saying why it did not: stopped, or the search broke.
 async function askServers(station, params, refine) {
@@ -1667,6 +1710,8 @@ async function askServers(station, params, refine) {
   const waiting = new Set(list.children);
   station.querySelector(".draft-query-error").hidden = true;
   station.dataset.asked = params.toString();
+  station.querySelector(".draft-lines")?.replaceChildren();
+  delete station.dataset.search;
   status.textContent = state.dataset.waiting;
   stop.hidden = false;
   for (const one of waiting) say(one, state.dataset.queued);
@@ -1708,6 +1753,7 @@ async function askServers(station, params, refine) {
           // Server-rendered by Askama, which escapes every value.
           one.querySelector(".draft-answer").innerHTML = body;
           one.dataset.query = params.toString();
+          joinLines(station, one);
           refine?.(one);
         } else if (name === "ended") {
           said = body;
@@ -1724,9 +1770,7 @@ async function askServers(station, params, refine) {
   status.textContent = said ?? (stopped ? state.dataset.ended : list.dataset.failed);
   if (document.activeElement === stop) {
     // The button goes away; the drafts that came, or the search itself, take its focus.
-    const next = station.querySelector('[data-action$="-approve"]')
-      ?? station.querySelector('.draft-query input, [data-action="authority-search"]');
-    (next ?? station.closest(".form-row")?.querySelector('.cell[data-name="heading"]'))?.focus();
+    focusDrafts(station);
   }
   stop.hidden = true;
 }
@@ -1739,7 +1783,7 @@ async function askSource(station, slot, params, again = false) {
   let response;
   try {
     const endpoint = list.dataset.endpoint ?? "/equipe/acervo/fontes";
-    const anew = again ? "&again=1" : "";
+    const anew = (again ? "&again=1" : "") + (station.dataset.search ? `&search=${encodeURIComponent(station.dataset.search)}` : "");
     response = await fetch(`${endpoint}/${encodeURIComponent(slot.dataset.server)}?${params}${anew}`, {
       credentials: "same-origin",
       headers: { Accept: "text/html" },
@@ -1763,6 +1807,7 @@ async function askSource(station, slot, params, again = false) {
   // Server-rendered by Askama, which escapes every value.
   answer.innerHTML = await response.text();
   slot.dataset.query = params.toString();
+  joinLines(station, slot);
 }
 
 // Which servers this operator's search asks (copy-cataloging.md, items 4c to 4f). Each box
@@ -1852,7 +1897,7 @@ async function askAgain(button) {
   answer.tabIndex = -1;
   answer.focus();
   await askSource(station, slot, new URLSearchParams(slot.dataset.query ?? ""), true);
-  if (document.activeElement === answer) slot.querySelector('[data-action$="-approve"]')?.focus();
+  if (document.activeElement === answer) (slot.querySelector('[data-action$="-approve"]') ?? station.querySelector('[data-action$="-approve"]'))?.focus();
 }
 
 // The search of authority sources under the "+ Authority" row (fontes-de-autoridade.md,

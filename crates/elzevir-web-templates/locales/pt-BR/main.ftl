@@ -4792,6 +4792,25 @@ draft-wrong-certificate = Não consultado: o certificado do servidor não é vá
 draft-refused = Recusa:
 draft-unreadable = Registros ilegíveis:
 draft-missing = Registros que o servidor não enviou:
+draft-lines = Registros achados
+draft-line-sources = { $records } registros de { $sources ->
+    [one] 1 fonte
+   *[other] { $sources } fontes
+}
+draft-completeness = Completude { $points } de { $most }
+draft-has-contributors = { $count ->
+    [one] 1 contribuição
+   *[other] { $count } contribuições
+}
+draft-has-subjects = { $count ->
+    [one] 1 assunto
+   *[other] { $count } assuntos
+}
+draft-has-edition = edição
+draft-has-language = idioma
+draft-has-extent = extensão
+draft-has-classification = classificação
+draft-has-rules = regras de descrição
 draft-next = Próxima página
 draft-kept = Resposta guardada: o servidor a enviou em { $when }.
 draft-again = Perguntar de novo

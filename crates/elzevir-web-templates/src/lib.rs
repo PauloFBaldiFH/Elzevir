@@ -403,8 +403,8 @@ pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
     DraftNote, DraftOutcome, DraftStation, FormCell, FormColumn, FormField, FormInput, FormOption,
     FormPart, FormSection, History, HistoryLine, IdentifierChip, ImpactLine, ImpactNote,
-    ImportOriginPanel, NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption,
-    RelatorList, StartOption,
+    ImportOriginPanel, JoinedLine, JoinedLines, JoinedRecord, NewRecordForm, OriginLine,
+    RecordForm, RelationChoice, RelationOption, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
