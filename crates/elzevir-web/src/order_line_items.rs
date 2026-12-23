@@ -5,6 +5,7 @@
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::items::ItemFields;
 use elzevir_app::order_line_items::{ItemsRefusal, LineCopies};
+use elzevir_app::order_receipts::ReceivedItem;
 use elzevir_app::serial_items::ItemsProblem;
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, PolicyId, SublocationId};
@@ -43,6 +44,19 @@ impl ItemsTyped {
         value.clone_into(slot);
         self.posted = true;
         true
+    }
+
+    /// The fields as the last Item received on the same invoice has them, for the next
+    /// receipt to offer (receiving.md, item 26). Its call number and barcode are its own.
+    pub(crate) fn like(item: &ReceivedItem) -> Self {
+        let place = |id: Option<i64>| id.map(|id| id.to_string()).unwrap_or_default();
+        Self {
+            branch: item.branch.0.to_string(),
+            location: place(item.location.map(|location| location.0)),
+            collection: place(item.collection.map(|collection| collection.0)),
+            policy: item.policy.0.to_string(),
+            ..Self::default()
+        }
     }
 
     /// Whether the form sent the Items' fields.
