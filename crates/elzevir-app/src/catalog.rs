@@ -2006,6 +2006,19 @@ pub trait CatalogReader: Send + Sync {
         block: EntityRef,
     ) -> Result<Option<crate::block_deletion::DeletionPreview>, CatalogReadError>;
 
+    /// The two blocks side by side, and what merging `absorbed` into `kept` would move
+    /// (docs/specs/catalog/record-merge.md, section 8). `None` when one of them is not in
+    /// the catalog, when they are not of one level, or when they are Items.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn merge_preview(
+        &self,
+        kept: EntityRef,
+        absorbed: EntityRef,
+    ) -> Result<Option<crate::record_merge::MergePreview>, CatalogReadError>;
+
     /// A page of the deletions that still have something in the bin
     /// (docs/specs/catalog/record-bin.md, item 35).
     ///

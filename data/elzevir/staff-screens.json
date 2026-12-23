@@ -130,6 +130,7 @@
     { "route": "/equipe/circulacao/exemplar/{id}/historico", "hub": "circulation", "kind": "record", "access": "item_trail::sees_item_history", "name": "history-heading" },
     { "route": "/equipe/circulacao/transferencias", "hub": "circulation", "kind": "worklist", "access": "staff_bar::backs_circulation", "name": "transfer-title", "words": ["transfer", "transferência"] },
     { "route": "/equipe/circulacao/limites", "hub": "administration", "kind": "register", "access": "transfer_limits::sets_limits", "name": "transfer-limits-title" },
+    { "route": "/equipe/circulacao/formas-de-pagamento", "hub": "administration", "kind": "register", "access": "patron_payment_methods::keeps_methods", "name": "patron-methods-title", "words": ["payment", "cash", "card", "pix", "pagamento", "dinheiro", "cartão"] },
     { "route": "/equipe/circulacao/restricoes", "hub": "administration", "kind": "register", "access": "staff_bar::backs_circulation", "name": "restriction-types-title" },
     { "route": "/equipe/circulacao/motivos", "hub": "administration", "kind": "register", "access": "staff_bar::backs_circulation", "name": "hold-reasons-title" },
     { "route": "/equipe/circulacao/situacoes", "hub": "administration", "kind": "register", "access": "item_status::marks_items", "name": "status-names-title" },

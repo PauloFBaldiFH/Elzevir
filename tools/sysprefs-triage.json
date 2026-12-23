@@ -814,9 +814,8 @@
       "nota": "The card makes the public pages carry the data that search engines and reference managers read."
     },
     "CollapseFieldsPatronAddForm": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_folded_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the sections Koha collapsed and the columns its quick form left out into fields."
     },
     "ComponentSortField": {
       "destino": "planejada",
@@ -2899,9 +2898,8 @@
       "nota": "A photo is personal data with its own consent. It is decided together with the registration of minors (patron-cards.md, item 17)."
     },
     "PatronQuickAddFields": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "There is one short form (patrons.md, item 4). Which fields come first and which stay folded comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_folded_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the sections Koha collapsed and the columns its quick form left out into fields."
     },
     "PatronRemovalDelay": {
       "destino": "fixo",
@@ -3213,9 +3211,8 @@
       "nota": "Any cataloger may create an authority today. Limiting it to authorities that exist, for libraries with a closed vocabulary, becomes one of the quality rules the library defines."
     },
     "RequirePaymentType": {
-      "destino": "planejada",
-      "item": "W2-13",
-      "nota": "The card creates the types of payment (cash, card, Pix and others) and the choice to require one."
+      "destino": "escolha",
+      "nota": "`circulation.debt.require_payment_method` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/account.md, item 54), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RequireStrongPassword": {
       "destino": "fixo",
