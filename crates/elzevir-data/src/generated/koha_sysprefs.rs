@@ -1132,14 +1132,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "ask",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ClaimReturnedLostValue",
         default: "",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "ClaimReturnedWarningThreshold",

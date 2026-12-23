@@ -1503,6 +1503,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::UndoCheckout(_)
         | CirculationCommand::Checkin(_)
         | CirculationCommand::Renew(_)
+        | CirculationCommand::ReturnClaim(_)
         | CirculationCommand::RehearseRenewals(_)
         | CirculationCommand::MarkNotice { .. }
         | CirculationCommand::ResendNotice { .. } => Permission::OperateDesk,

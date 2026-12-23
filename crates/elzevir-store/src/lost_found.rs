@@ -41,6 +41,15 @@ impl FoundAt {
             lost_on,
         }
     }
+
+    /// At `desk`, but not by a checkin.
+    pub(crate) const fn desk(desk: BranchId, lost_on: Option<Date>) -> Self {
+        Self {
+            desk: Some(desk),
+            checkin: false,
+            lost_on,
+        }
+    }
 }
 
 /// The day the Item was lost, in the time zone of `at`; `None` when it is not lost or the
@@ -259,8 +268,24 @@ pub(crate) fn found_by_rules(
     found(connection, &rules, item, place, (at, policy))
 }
 
-/// Runs the steps of a finding for the Item, which was lost and is not any more.
+/// Runs the steps of a finding for the Item, which was lost and is not any more: what its
+/// loss charged is given back, and an open claim that it was returned is settled
+/// (docs/specs/circulation/return-claims.md, items 8 and 9).
 pub(crate) fn found(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    item: i64,
+    place: FoundAt,
+    (at, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<LostFound> {
+    // Before the charges: the `charge` policy looks for the last loan among those ended.
+    crate::return_claims::item_found(connection, item, place, &at.to_string())?;
+    give_back(connection, rules, item, place, (at, policy))
+}
+
+/// What a finding does to the charges of the loss (docs/specs/circulation/lost-items.md,
+/// items 10 to 14).
+pub(crate) fn give_back(
     connection: &Connection,
     rules: &[CirculationRule],
     item: i64,
@@ -364,6 +389,30 @@ pub(crate) fn found(
         use_credits(connection, &mut done, charge.patron, (at, policy))?;
     }
     Ok(done)
+}
+
+/// Takes back whole, whatever the rules say, what a claim charged by mistake
+/// (docs/specs/circulation/return-claims.md, item 14).
+pub(crate) fn undo_charges(
+    connection: &Connection,
+    item: i64,
+    desk: BranchId,
+    at: &str,
+) -> rusqlite::Result<LostFound> {
+    let undo = |kind, credit| {
+        newest_charge(connection, item, kind)?
+            .map(|charge| {
+                let whole = (LostReturn::Refund, credit);
+                settle(connection, (item, Some(desk)), &charge, whole, at)
+            })
+            .transpose()
+            .map(Option::flatten)
+    };
+    Ok(LostFound {
+        lost_refunded: undo(DebitType::Lost, CreditType::LostFound)?,
+        processing_refunded: undo(DebitType::Processing, CreditType::ProcessingFound)?,
+        ..LostFound::default()
+    })
 }
 
 /// Pays what the patron owes with the credits waiting, when the library uses them by itself
