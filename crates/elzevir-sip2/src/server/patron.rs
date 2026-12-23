@@ -9,6 +9,7 @@ use elzevir_app::holds::PatronHold;
 use elzevir_app::loans::PatronLoan;
 use elzevir_app::patron_account;
 use elzevir_app::patrons::Patron;
+use elzevir_app::restrictions::{HeldRestriction, RestrictionCause};
 use elzevir_app::self_check::{OverLimit, Standing, perl_number, two_decimals};
 use elzevir_domain::account::DebtSettings;
 use elzevir_domain::catalog::Money;
@@ -36,6 +37,8 @@ pub(crate) struct FoundPatron {
     pub(crate) owed: Money,
     pub(crate) balance: Money,
     pub(crate) standing: Standing,
+    /// What the staff wrote for the patron with each restriction that holds today.
+    pub(crate) restriction_texts: Vec<String>,
     /// The debt settings the standing was decided with.
     pub(crate) debt: DebtSettings,
     /// Whether the terminal says that the enrolment is about to end.
@@ -51,6 +54,15 @@ impl FoundPatron {
             fields.first_name.as_deref().unwrap_or_default(),
             fields.surname
         )
+    }
+
+    /// The loans, the latest lent first.
+    ///
+    /// Koha: `Koha::Patron::pending_checkouts`.
+    pub(crate) fn latest_first(&self) -> Vec<&PatronLoan> {
+        let mut loans: Vec<&PatronLoan> = self.loans.iter().collect();
+        loans.sort_by_key(|loan| std::cmp::Reverse(loan.issued.timestamp()));
+        loans
     }
 
     /// Whether `password` is the patron's OPAC password, also when it is still Koha's
@@ -91,11 +103,10 @@ pub(crate) fn find(
     };
     let id = credentials.id;
     let today = now.date();
-    let restricted = !desk
+    let restrictions = desk
         .loans
         .restrictions(id, today)
-        .map_err(|_| Unavailable)?
-        .is_empty();
+        .map_err(|_| Unavailable)?;
     let owed = desk.loans.owed(id).map_err(|_| Unavailable)?;
     let balance = desk
         .loans
@@ -111,7 +122,12 @@ pub(crate) fn find(
     let debt = policy.debt();
     let ends_soon =
         terminal_tells_enrolment_end(expires, today, policy.notify_borrower_departure().value);
-    let standing = Standing::of(restricted, (expires, today), (owed, family), &debt);
+    let standing = Standing::of(
+        !restrictions.is_empty(),
+        (expires, today),
+        (owed, family),
+        &debt,
+    );
     Ok(Some(FoundPatron {
         patron,
         password_hash: credentials.password_hash,
@@ -120,9 +136,24 @@ pub(crate) fn find(
         owed,
         balance,
         standing,
+        restriction_texts: texts_for_patron(restrictions),
         debt,
         ends_soon,
     }))
+}
+
+/// What the staff wrote for the patron with each of `restrictions`, never the staff's own
+/// reason (docs/specs/circulation/suspension.md, item 17).
+///
+/// Koha: `borrowers.debarredcomment`, which `UpdateBorrowerDebarmentFlags` joins.
+fn texts_for_patron(restrictions: Vec<HeldRestriction>) -> Vec<String> {
+    restrictions
+        .into_iter()
+        .filter_map(|held| match held.cause {
+            RestrictionCause::Staff(placed) => placed.patron_text,
+            RestrictionCause::Rule(_) => None,
+        })
+        .collect()
 }
 
 /// A date as the screen messages write it.
@@ -172,6 +203,10 @@ fn known(session: &Session<'_>, found: &FoundPatron, password_ok: Option<bool>) 
             message.push_str(") on guaranteed accounts");
         }
         None => {}
+    }
+    if !found.restriction_texts.is_empty() {
+        message.push_str(" -- ");
+        message.push_str(&found.restriction_texts.join("\n"));
     }
     if found.owed.0 > 0 {
         message.push_str(" -- Patron owes ");
@@ -249,8 +284,8 @@ fn details(found: &FoundPatron, asked: &PatronInformation, now: &Zoned) -> Patro
         .map(|loan| loan.barcode.clone())
         .collect();
     let charged: Vec<String> = found
-        .loans
-        .iter()
+        .latest_first()
+        .into_iter()
         .map(|loan| loan.barcode.clone())
         .collect();
     let hold_barcode = |hold: &PatronHold| hold.barcode.clone().unwrap_or_default();

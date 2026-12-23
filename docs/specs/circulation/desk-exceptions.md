@@ -5,7 +5,8 @@
 > (items 1 to 7). Pull request 2 adds the debt rows of the block matrix and
 > the exception at the desk (items 8 to 15); pull request 3 the renewal of
 > overdue loans (items 16 to 18); pull request 4 the matrix screen and the
-> record of what each permission opens (items 19 and 20).
+> record of what each permission opens (items 19 and 20). Card `W2-28` adds
+> the checkout rows (items 21 to 24).
 
 Koha spreads the confirmations and blocks of the desk over independent
 preferences (`AllowFineOverride`, `AllFinesNeedOverride`,
@@ -158,9 +159,9 @@ becomes data.
     value and `can_renew`: every answer is Koha's (24 of 24). Exit class: N3
     for the row, N2 for the exception at renewal.
 19. **The matrix screen.** Administration › Policy choices › Block matrix
-    (`/equipe/admin/escolhas/matriz`, with either permission of the choices) shows one row per situation of this wave: a debt over the
-    checkout limit, a debt within it, and a renewal while the patron has
-    overdue loans. Each row names the answer in force (Blocks, Needs an
+    (`/equipe/admin/escolhas/matriz`, with either permission of the choices) shows one row per situation: a debt over the checkout limit, a
+    debt within it, the loan limit, an Item not for loan, a lost Item, and a
+    renewal while the patron has overdue loans. Each row names the answer in force (Blocks, Needs an
     exception, Asks to confirm, Only warns, or Allows; for the overdue row,
     which loans it stops), the answers the library may choose, where the value
     comes from (Koha's default, `elzevir.toml` or the library, with the
@@ -178,14 +179,128 @@ becomes data.
     who may open what fails the test until that file changes with it, so the
     pull request shows it permission by permission. `W2-06` (the split of the
     circulation permission) reuses it as its before and after.
+21. **The loan limit** (evolution roadmap item `W2-28`). The choice
+    `circulation.desk_blocks.allow_too_many_override` (Koha:
+    `AllowTooManyOverride`, default yes) decides whether a patron with as
+    many loans as the rules allow can still borrow. On, it **needs an
+    exception**; off, it **blocks**. Until this item any desk account
+    confirmed it with one gesture. The Elzevir now asks for the permission
+    and a reason, as it does for the debt over the limit (item 10); every
+    account that confirmed it already has the permission (item 2), so nobody
+    stops being able to do it. A limit of zero asks the same way, with its
+    own line. The limit, like item 22, stops one reading of a sequence, so
+    the focus stays in the barcode field, empty, and the next reading is
+    handled by itself ([interaction patterns](../interface/interaction-patterns.md),
+    1.12), while the form waits below; a debt over the limit stops them all,
+    so there the focus goes to the reason (item 10).
+22. **An Item not for loan.** The choice
+    `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
+    `AllowNotForLoanOverride`, default no) decides whether such an Item can
+    be lent. Off, it **blocks**; on, it **needs an exception**. The loan
+    leaves the Item's status as it is, as in Koha.
+23. **A lost Item.** The choice
+    `circulation.desk_blocks.lost_item_checkout` (Koha: `IssueLostItem`)
+    takes one of three values: `confirm` **asks to confirm**, `alert`
+    (Koha's default) lends and **only warns**, and `nothing` lends and says
+    nothing. With the three, the loan marks the Item found, as in Koha.
+24. **Proof against the oracle.** `tools/koha-parity/checkout_blocks.pl`
+    runs Koha's `CanBookBeIssued` with the three preferences at each value
+    (through `OVERRIDE_SYSPREF_<name>`), in the situation and out of it, for
+    a fictional patron and Item inserted in one transaction that is undone
+    (14 lines, recorded on Koha 26.05.06 on 2026-12-22, in
+    `koha-checkout-blocks-oracle.tsv`). The domain test replays each line
+    through `CirculationPolicy::resolve` with the institution row at that
+    value and `check_checkout`: every answer is Koha's. Exit class: N3 for
+    the rows, N2 for the exception at the desk. The matrix screen (item 19)
+    shows the three rows.
+25. **A withdrawn Item at check-in** (evolution roadmap item `W2-28`). The
+    choice `circulation.desk_blocks.block_withdrawn_returns` (Koha:
+    `BlockReturnOfWithdrawnItems`, default yes) decides whether the return
+    is taken. On, it **blocks**: nothing is written, the loan stays open,
+    and the refusal says which choice decided it. Off, the desk takes the
+    Item back and is **only warned** that it is withdrawn; the status stays
+    and the Item answers no hold, as in Koha.
+26. **A lost Item at check-in.** The choice
+    `circulation.desk_blocks.block_lost_returns` (Koha:
+    `BlockReturnOfLostItems`, default no) decides whether the return finds
+    the Item. Off, it is found and the desk is told, with the refund rule of
+    [lost items](lost-items.md). On, it **blocks**: the Item stays lost, its
+    loan stays open, and it is not sent anywhere. The desk reads "Not
+    returned" with the reason; it used to read "Returned" with a second line
+    that contradicted it. Neither row has an exception, because Koha has
+    none: the way out is to take the status off the Item, which the message
+    says.
+27. **Proof against the oracle.** `tools/koha-parity/checkin_blocks.pl`
+    runs Koha's `AddReturn` with the two preferences at each value, for an
+    Item with the status and without it, on loan and not, in one transaction
+    that is undone (16 lines, recorded on Koha 26.05.06 on 2026-12-22, in
+    `koha-checkin-blocks-oracle.tsv`). The domain test replays each line
+    through `CirculationPolicy::resolve` and `checkin`: whether the loan
+    ended, whether the Item is still lost and which facts the desk is told
+    are Koha's. Exit class: N3 for the rows. Over SIP2 a refused return
+    answers `99` as in Koha ([SIP2](sip2.md), item 27).
+28. **A patron with overdue loans at checkout** (evolution roadmap item
+    `W2-28`). The choice `circulation.desk_blocks.overdues_block_checkout`
+    (Koha: `OverduesBlockCirc`) takes one of three values: `noblock` (Koha's
+    default) lends, `confirmation` **asks to confirm**, and `block` refuses.
+    The refusal and the question state how many loans are overdue, the
+    choice that decided and the next step. As in Koha, a suspended patron is
+    told of the suspension only. A row that stops or asks also shows in the
+    patron's situation ([patrons](patrons.md), item 37), because it is the
+    same decision.
+29. **A suspended patron at renewal.** The choice
+    `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
+    `RestrictionBlockRenewing`, default no) decides whether a suspended or
+    restricted patron renews what they already have. On, the desk, SIP2
+    (`restriction`) and the automatic renewal refuse, and the automatic
+    renewal tells the patron as Koha's does. The refusal comes after the
+    renewal count and before the overdue row, Koha's order. In their own
+    account a suspended patron is sent to the desk with either value, as
+    before ([renewal](renewal.md)). The staff override of Koha
+    (`override_renewals`) is the renewal by exception of `W2-17`; until it,
+    the way out is to lift the suspension.
+30. **Proof against the oracle.** `tools/koha-parity/patron_blocks.pl` runs
+    Koha's `CanBookBeIssued` and `CanBookBeRenewed` with the two preferences
+    at each value, for a patron with an overdue loan or not and suspended or
+    not, in one transaction that is undone (20 lines, recorded on Koha
+    26.05.06 on 2026-12-22, in `koha-patron-blocks-oracle.tsv`). The domain
+    test replays each line: every answer is Koha's. Exit class: N3 for the
+    rows, N2 for the desk.
+31. **An Item on loan to another patron** (evolution roadmap item `W2-28`).
+    The checkout returns it and lends it in one step, in one transaction, as
+    Koha's `AddIssue` does; it used to refuse even after the staff had
+    confirmed. The choice
+    `circulation.desk_blocks.auto_return_checked_out` (Koha:
+    `AutoReturnCheckedOutItems`, default no) decides only whether the desk is
+    asked first: off, it **asks to confirm**; on, it lends and **only warns**
+    that the Item was returned.
+    - The return is an ordinary one at the desk's branch, now
+      ([check-in](check-in.md)): the late loan is charged to whoever had it,
+      suspensions and notices follow, and a transfer limit still refuses
+      it, and with it the checkout. The Item stays at the desk, so nothing
+      sends it to another branch in between, and a lost status does not hold
+      the return back, because the lost row (item 23) already answered.
+    - A checkout refused for any other reason returns nothing.
+    - The History of the patron who had the Item says "Returned …, when it
+      was lent to someone else" and names nobody. That line leaves their
+      History with their ended loans ([LGPD](lgpd.md), item 35), and the new
+      borrower's line stays.
+    - A SIP2 terminal refuses the Item with either value, as Koha's does by
+      default; Koha's `AllowItemsOnLoanCheckoutSIP` is `W4-16`.
+32. **Proof against the oracle.** `tools/koha-parity/auto_return.pl` runs
+    Koha's `CanBookBeIssued` and then `AddIssue` with the preference at each
+    value, for an Item on loan to another patron and for one that is not, in
+    one transaction that is undone (4 lines, recorded on Koha 26.05.06 on
+    2026-12-22, in `koha-auto-return-oracle.tsv`). The domain test replays
+    each line, and the store test proves the same end: one loan closed, one
+    open. Exit class: N3 for the row, N2 for the desk.
 
 ## 2. Out of scope
 
 - Authorization by another account at the same screen (form B of S-SEG-02)
   and requests in a queue (form C): roadmap evolution wave 2 and the network
   study.
-- The other rows of the matrix (loan limit, not for loan, lost Item, Item on
-  loan to another patron, renewal limit and earliest renewal date, suspended patron, withdrawn and lost
-  Items at check-in): roadmap card `W2-28`.
+- The other rows of the matrix: the renewal limit and the earliest renewal
+  date, with the renewal by exception of `W2-17`.
 - The split of the circulation permission into operate the desk, manage
   restrictions and back office (staff profiles, items 40 to 49): `W2-06`.

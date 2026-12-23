@@ -19,7 +19,7 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
    1. An on-site loan is not renewed (`onsite_checkout`).
    2. **Too late** (`auto_too_late`): with `no_auto_renewal_after`, from the moment the loan was made plus that many days (or hours with `lengthunit` `hours`), when the run is at that moment or after it; with `no_auto_renewal_after_hard_limit`, from the start of that day.
    3. **Too soon** (`auto_too_soon`): the soonest moment is the due date less `noautorenewalbefore` days (or hours), at the start of the day with `NoRenewalBeforePrecision` = `date` and a loan in days, as at the desk. With `noautorenewalbefore` empty, the soonest moment is the due date itself. A run before the soonest moment does not renew.
-   4. Then the limits of the desk renewal, in its order: no renewals left (`too_many`), overdue loans (`overdue`, by `OverduesBlockRenewing`), the balance over `FineNoRenewals` (`too_much_owing`), and a hold (`on_reserve`).
+   4. Then the limits of the desk renewal, in its order: no renewals left (`too_many`), a suspended patron where the library chose it (`restriction`, by `RestrictionBlockRenewing`; [desk exceptions](desk-exceptions.md), item 29), overdue loans (`overdue`, by `OverduesBlockRenewing`), the balance over `FineNoRenewals` (`too_much_owing`), and a hold (`on_reserve`).
    5. Otherwise the loan is renewed. It is the last renewal (`auto_renew_final`) when the renewals the rule allows are exactly one more than those made.
 
    `FineNoRenewalsBlockAutoRenew` (off), `BlockExpiredPatronOpacActions` (empty), `ItemsDeniedRenewal` (empty), `UnseenRenewals` (off), recalls and bookings stay at Koha's defaults and do not refuse.
@@ -30,7 +30,7 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 ### The result notice
 
 9. **The preference** (Koha: the message `Auto_Renewals` of `borrower_message_preferences`). Beside the notices before and on the due date ([due notices](due-notices.md), items 1 to 3), a patron and a patron category have at most one preference for the automatic renewal notice: whether the patron wants one notice for all the loans of the run ("digest") or one per loan. It means an e-mail; no preference is no notice. It is written, copied to new patrons and refused in the same way as the other two.
-10. **One per loan.** Without digest, a loan gives a notice when the run renews it, or refuses it with a changed result (item 8) for one of `too_many`, `on_reserve`, `overdue` or `auto_too_late`. A refusal for `too_much_owing` or `onsite_checkout` gives none, because Koha's cron lists the reasons it notifies and those two are not among them; `auto_too_soon` never gives one. Each notice has that one Item and its result.
+10. **One per loan.** Without digest, a loan gives a notice when the run renews it, or refuses it with a changed result (item 8) for one of `too_many`, `on_reserve`, `restriction`, `overdue` or `auto_too_late`. A refusal for `too_much_owing` or `onsite_checkout` gives none, because Koha's cron lists the reasons it notifies and those two are not among them; `auto_too_soon` never gives one. Each notice has that one Item and its result.
 11. **Digest.** With digest, the patron gets one notice for the run when any of the patron's loans was renewed or refused with a changed result other than `auto_too_soon`. It lists every loan of the patron the run looked at, except those refused for `auto_too_soon`, each with its result, changed or not (Koha: the letter `AUTO_RENEWALS_DGST`, whose items skip `auto_too_soon`). Here `too_much_owing` and `onsite_checkout` count as Koha's digest counts them.
 12. **Sender and address.** Both kinds come from the patron's home branch (Koha: `branchcode` and `from_address` of the patron's library). The notice goes to the patron's e-mail address; a patron without one gets it in the queue as failed, like the other e-mail notices ([due notices](due-notices.md), item 12).
 13. **Turning it off.** The policy choice ([policy choices](../operations/policy-choices.md), item 29), else `[circulation] automatic_renewal_notices` in `elzevir.toml` (on by default), is Koha's `AutoRenewalNotices` = `preferences`, the default. Off is `never`; `cron` is off as well, because it follows the cron's `--send-notices`, which Koha's `koha-common.cron.daily` does not pass. The switch from Koha saves it.
@@ -45,7 +45,7 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 ### Migration from Koha
 
 18. **The switch** (`migrate-koha` and `switch-from-koha`) brings each patron's `borrowers.autorenew_checkouts` (absent or empty is on, Koha's default), each current loan's `issues.auto_renew` and its `issues.auto_renew_error`, and the rows of the message `Auto_Renewals` as the third preference (item 9), with the same rules as the other two ([due notices](due-notices.md), item 16): by e-mail and SMS, phone only counted, a row without transport counted as never sent.
-19. **A result Koha names but the Elzevir does not have** (`restriction`, `too_unseen`, `auto_unseen_final`, `auto_account_expired`, `auto_too_much_owing`, `item_denied_renewal`, `recalled` and the like, which only preferences left at their defaults here never give) comes as no result, and the report counts it. The next run then counts its result as changed (item 8).
+19. **A result Koha names but the Elzevir does not have** (`too_unseen`, `auto_unseen_final`, `auto_account_expired`, `auto_too_much_owing`, `item_denied_renewal`, `recalled` and the like, which only preferences left at their defaults here never give) comes as no result, and the report counts it. The next run then counts its result as changed (item 8).
 20. `verify-koha` compares the patron's flag (field `autorenew_checkouts` of `borrowers`) and each loan's flag and result (fields `auto_renew` and `auto_renew_error` of `issues`), and the preferences with the other two (field `borrower_message_preferences`).
 
 ### Proof on the oracle
@@ -72,7 +72,7 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 14. `patrons_control_automatic_renewal` off: the OPAC has no choice, and a post of it is refused.
 15. A loan refused for a hold shows the reason; one too soon shows only the mark.
 16. In the switch, a patron with `autorenew_checkouts` 0 keeps it off; a loan with `auto_renew` 1 and `auto_renew_error` `on_reserve` keeps both, and the next run with the same hold sends no notice.
-17. In the switch, a loan whose `auto_renew_error` is `restriction` comes without a result, and the report counts it.
+17. In the switch, a loan whose `auto_renew_error` is `too_unseen` comes without a result, and the report counts it.
 
 ## 3. Origin in Koha
 

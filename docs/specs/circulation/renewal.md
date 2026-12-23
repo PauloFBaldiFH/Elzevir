@@ -1,6 +1,6 @@
 # Renewal
 
-> Status: task 3.5, parts b and d. Holds and outstanding debt were added in task 3.10c. Suspension does not block desk renewal (`RestrictionBlockRenewing` off). Based on Koha 26.05.05.
+> Status: task 3.5, parts b and d. Holds and outstanding debt were added in task 3.10c. Suspension blocks desk renewal only where the library chose it (`RestrictionBlockRenewing`, off by default; [desk exceptions](desk-exceptions.md), item 29). Based on Koha 26.05.05.
 
 ## 1. Behavior
 
@@ -57,7 +57,7 @@
 ### What a loan says, and the same answer everywhere (item `W2-17`)
 
 20. A loan on the patron record and on the patron's own account says how many renewals are left and, while it is too soon, the moment it can be renewed from (Koha: `GetSoonestRenewDate`, shown in the renewal column of the checkout table). It is the moment the renewal itself compares with (item 2, `too_soon`), read from the same rule, so the line and the refusal never disagree. Nothing is said when no rule sets it, when it has passed, when no renewal is left, or for an on-site loan. A hold of someone else and the last result of the [automatic renewal](automatic-renewal.md) (item 17) are told beside it.
-21. The same loan is refused for the same reason wherever the renewal is asked for: the header's Renewal scope, the patron record, the patron's own account, and a self-check terminal (SIP2 message `29`). All four send the same command to the same rules; only the words change, because the desk names the source and the next step, the patron is told what they can do, and the terminal gets Koha's message. Two checks come before the rules and are not reasons of the loan: a restriction in effect, which sends the patron to the desk ([patron account](../opac/patron-account.md)), and a terminal's blocked patron ([SIP2](sip2.md), item 28).
+21. The same loan is refused for the same reason wherever the renewal is asked for: the header's Renewal scope, the patron record, the patron's own account, and a self-check terminal (SIP2 message `29`, and `65` for all loans at once). All four send the same command to the same rules; only the words change, because the desk names the source and the next step, the patron is told what they can do, and the terminal gets Koha's message. Two checks come before the rules and are not reasons of the loan: a restriction in effect, which sends the patron to the desk ([patron account](../opac/patron-account.md)), and a terminal's blocked patron ([SIP2](sip2.md), items 28 and 28a).
 
 ### Renewals prepared first and confirmed after (assistant, stage E6)
 
