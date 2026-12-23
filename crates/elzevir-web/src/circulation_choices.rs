@@ -471,6 +471,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::PolicyConsent => row.policy_consent.is_some(),
         ChoiceKey::UnsubscribeReflectionDays => row.unsubscribe_reflection_days.is_some(),
         ChoiceKey::ChangeStaffPassword => row.change_staff_password.is_some(),
+        ChoiceKey::LoanCountFields => row.loan_count_fields.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }

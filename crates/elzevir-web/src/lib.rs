@@ -162,6 +162,7 @@ mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod link_lines;
+mod loan_counts;
 mod loan_notes;
 mod loan_refusals;
 mod manual_entry;

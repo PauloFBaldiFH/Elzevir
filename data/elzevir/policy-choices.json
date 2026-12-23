@@ -17,6 +17,22 @@
       "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     },
     {
+      "key": "circulation.loans.loan_count_fields",
+      "type": "option_set",
+      "options": ["location", "itype", "ccode", "homebranch", "holdingbranch"],
+      "koha_default": "location|itype|ccode",
+      "exceptions": [],
+      "koha_origin": ["StatisticsFields"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-loan-count-fields",
+      "search_words": "choice-loan-count-fields-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.debt.checkout_debt_limit",
       "type": "money_limit",
       "koha_default": "5",
