@@ -13,13 +13,14 @@ use elzevir_domain::account::{
     CreditType, DebitType, FineUpdate, ManualKind, OverdueStatus, adjusted_outstanding,
     apply_credit, check_payment, update_fine,
 };
-use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::exists;
+use crate::loss_settled::loss_settled;
 use crate::{CommandFailed, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -306,18 +307,29 @@ pub(crate) fn recorded(
         .optional()
 }
 
-/// Applies `credit` to `debits`, in their order, with one `APPLY` movement each: what each
-/// took, and what is left.
+/// What a credit settled.
+pub(crate) struct Settled {
+    /// The debits it paid, with what each took.
+    pub(crate) applied: Vec<(i64, Money)>,
+    /// What is left of it.
+    pub(crate) left: Money,
+    /// The Items whose loss it settled whole.
+    pub(crate) items: Vec<ItemId>,
+}
+
+/// Applies `credit`, of an amount, to `debits`, in their order, with one `APPLY` movement
+/// each.
 ///
 /// Koha: `Koha::Account::Line::apply`.
 pub(crate) fn settle(
     connection: &Connection,
-    credit: i64,
-    amount: Money,
+    policy: &CirculationPolicy,
+    (credit, amount): (i64, Money),
     debits: &[(i64, Money)],
     at: &str,
-) -> rusqlite::Result<(Vec<(i64, Money)>, Money)> {
+) -> rusqlite::Result<Settled> {
     let (applied, left) = apply_credit(amount, debits);
+    let mut items = Vec::new();
     for (debit, Money(cancelled)) in &applied {
         connection.execute(
             "UPDATE account_lines SET outstanding = outstanding - ?2, updated_at = ?3
@@ -329,9 +341,13 @@ pub(crate) fn settle(
              VALUES (?1, ?2, 'APPLY', ?3, ?4)",
             params![credit, debit, -cancelled, at],
         )?;
-        crate::return_claims::loss_settled(connection, *debit, at)?;
+        items.extend(loss_settled(connection, policy, (credit, *debit), at)?);
     }
-    Ok((applied, left))
+    Ok(Settled {
+        applied,
+        left,
+        items,
+    })
 }
 
 /// Applies `circ.pay`: a credit for the amount, applied to the debits chosen and then to
@@ -396,8 +412,11 @@ pub(crate) fn pay(
             params![credit, -request.amount.0, at],
         )
         .map_err(storage)?;
-    let (applied, mut left) =
-        settle(connection, credit, request.amount, &chosen, &at).map_err(storage)?;
+    let Settled {
+        applied,
+        mut left,
+        mut items,
+    } = settle(connection, policy, (credit, request.amount), &chosen, &at).map_err(storage)?;
     // Koha's `pay` goes on to every other debit with what is left.
     if left.0 > 0 {
         let others = owing(connection, request.patron, &[])
@@ -406,9 +425,9 @@ pub(crate) fn pay(
             .into_iter()
             .filter(|(id, _)| !applied.iter().any(|(done, _)| done == id))
             .collect::<Vec<_>>();
-        left = settle(connection, credit, left, &others, &at)
-            .map_err(storage)?
-            .1;
+        let rest = settle(connection, policy, (credit, left), &others, &at).map_err(storage)?;
+        left = rest.left;
+        items.extend(rest.items);
     }
     connection
         .execute(
@@ -421,6 +440,7 @@ pub(crate) fn pay(
     Ok(WriteOutput::Circulation(CirculationOutput::Paid(Paid {
         credit: AccountLineId(credit),
         owed: owed(connection, request.patron).map_err(storage)?,
+        items,
     })))
 }
 
@@ -509,7 +529,11 @@ pub(crate) fn post_manual(connection: &Connection, entry: &ManualEntry) -> Appli
 /// (account.md, item 40).
 ///
 /// Koha: `Koha::Account::reconcile_balance`.
-pub(crate) fn use_credits(connection: &Connection, request: &UseCredits) -> Applied {
+pub(crate) fn use_credits(
+    connection: &Connection,
+    request: &UseCredits,
+    policy: &CirculationPolicy,
+) -> Applied {
     let refused = |refusal: UseCreditsRefusal| {
         CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::UseCredits(
             refusal,
@@ -539,7 +563,7 @@ pub(crate) fn use_credits(connection: &Connection, request: &UseCredits) -> Appl
         .map_err(storage)?;
     let at = request.at.to_string();
     let mut used = 0;
-    let mut lines = Vec::new();
+    let (mut lines, mut items) = (Vec::new(), Vec::new());
     for (credit, waiting) in credits {
         let debts = owing(connection, request.patron, &[])
             .map_err(storage)?
@@ -547,7 +571,12 @@ pub(crate) fn use_credits(connection: &Connection, request: &UseCredits) -> Appl
         if debts.is_empty() {
             break;
         }
-        let (applied, left) = settle(connection, credit, waiting, &debts, &at).map_err(storage)?;
+        let Settled {
+            applied,
+            left,
+            items: settled,
+        } = settle(connection, policy, (credit, waiting), &debts, &at).map_err(storage)?;
+        items.extend(settled);
         connection
             .execute(
                 "UPDATE account_lines SET outstanding = ?2, updated_at = ?3 WHERE id = ?1",
@@ -568,6 +597,7 @@ pub(crate) fn use_credits(connection: &Connection, request: &UseCredits) -> Appl
             used: Money(used),
             lines,
             owed: owed(connection, request.patron).map_err(storage)?,
+            items,
         },
     )))
 }

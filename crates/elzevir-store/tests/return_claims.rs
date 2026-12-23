@@ -1057,3 +1057,47 @@ fn the_books_looked_for_come_in_the_order_of_the_shelves_and_leave_when_settled(
     library.set_lost(comic.item, 1, date(2026, 3, 6));
     assert_eq!(order(None), ["150 B2", "028.5 A1", ""]);
 }
+
+#[test]
+fn a_loss_paid_or_written_off_gives_the_status_the_library_chose() {
+    let library = library();
+    let lost_status = |lent: &Lent| library.lost(lent.item);
+    let (day, later) = (date(2026, 3, 5), date(2026, 3, 6));
+    let lose = || {
+        let lent = library.lent();
+        library.set_lost(lent.item, 1, day);
+        lent
+    };
+    // As in a new Koha, nothing was chosen: the status stays.
+    let untouched = lose();
+    library.pay(untouched.patron, PaymentKind::Payment, later);
+    assert_eq!(lost_status(&untouched), 1);
+
+    library.sql(
+        "UPDATE circulation_settings SET update_item_lost_status_when_paid = 5,
+                                         update_item_lost_status_when_writeoff = 6",
+    );
+    let (paid, written_off) = (lose(), lose());
+    library.pay(paid.patron, PaymentKind::Payment, later);
+    library.pay(written_off.patron, PaymentKind::Writeoff, later);
+    assert_eq!((lost_status(&paid), lost_status(&written_off)), (5, 6));
+    let since: String = library.read("SELECT lost_on FROM items WHERE id = ?1", paid.item.0);
+    assert!(since.starts_with("2026-03-05"), "{since}");
+    // The History of the Item tells the payment that changed it.
+    let told: i64 = library.read(
+        &format!(
+            "SELECT count(*) FROM audit_log l JOIN audit_entities e ON e.audit_seq = l.seq
+             WHERE l.kind = 'circ.pay' AND e.entity_id = ?1 AND e.entity_kind = {}",
+            AuditEntity::Item.number()
+        ),
+        paid.item.0,
+    );
+    assert_eq!(told, 1);
+
+    // Found with the charge kept: the book is on the shelf, and paying does not lose it again.
+    library.rules(&[("lostreturn", "0")]);
+    let found = lose();
+    library.checkin(&found.barcode, later);
+    library.pay(found.patron, PaymentKind::Payment, later);
+    assert_eq!(lost_status(&found), 0);
+}

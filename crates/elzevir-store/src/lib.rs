@@ -194,6 +194,7 @@ mod loan_notes;
 mod loans;
 mod local_subjects;
 mod long_overdue;
+mod loss_settled;
 mod lost_found;
 mod manual_restrictions;
 mod matching;

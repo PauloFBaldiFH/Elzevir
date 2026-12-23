@@ -88,6 +88,7 @@ fn text(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<String>> {
 
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
+#[expect(clippy::too_many_lines, reason = "one field for each choice")]
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
     Ok(connection
         .query_row(
@@ -111,7 +112,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     show_patron_first_name, notice_email, policy_consent,
                     unsubscribe_reflection_days, claim_returned_charge_fee,
                     claim_returned_lost_value, claim_returned_term_days,
-                    claim_returned_warning_threshold, clean_up_return_claims_days
+                    claim_returned_warning_threshold, clean_up_return_claims_days,
+                    update_item_lost_status_when_paid, update_item_lost_status_when_writeoff
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -186,6 +188,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     claim_returned_term_days: whole(row, 51)?,
                     claim_returned_warning_threshold: whole(row, 52)?,
                     clean_up_return_claims_days: whole(row, 53)?,
+                    update_item_lost_status_when_paid: whole(row, 54)?,
+                    update_item_lost_status_when_writeoff: whole(row, 55)?,
                 })
             },
         )

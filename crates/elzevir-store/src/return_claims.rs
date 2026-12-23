@@ -213,7 +213,12 @@ fn claim_of_loan(connection: &Connection, loan: LoanId) -> rusqlite::Result<Opti
 }
 
 /// Gives the Item the lost status `to`, keeping the moment it was first lost.
-fn set_lost(connection: &Connection, item: ItemId, to: i64, at: &str) -> rusqlite::Result<()> {
+pub(crate) fn set_lost(
+    connection: &Connection,
+    item: ItemId,
+    to: i64,
+    at: &str,
+) -> rusqlite::Result<()> {
     connection.execute(
         "UPDATE items SET lost = ?2,
                 lost_on = CASE WHEN ?2 = 0 THEN NULL ELSE coalesce(lost_on, ?3) END,
@@ -270,7 +275,7 @@ fn open_claim(connection: &Connection, item: i64) -> rusqlite::Result<Option<Cla
 }
 
 /// Where the Item is, while the loan is open.
-fn still_out(connection: &Connection, loan: i64) -> rusqlite::Result<Option<BranchId>> {
+pub(crate) fn still_out(connection: &Connection, loan: i64) -> rusqlite::Result<Option<BranchId>> {
     connection
         .query_row(
             "SELECT i.holding_branch FROM loans l JOIN items i ON i.id = l.item_id
@@ -435,28 +440,6 @@ pub(crate) fn item_given_up(
 ) -> rusqlite::Result<()> {
     if let Some(claim) = open_claim(connection, item.0)? {
         close(connection, claim.id, ClaimOutcome::Lost, at)?;
-    }
-    Ok(())
-}
-
-/// Ends the loan whose charge for the loss was paid or written off to the last cent (item 6).
-/// Only a claim, or Koha before the switch, leaves such a loan open.
-///
-/// Koha: `Koha::Account::Line::apply`, with `onpayment` in `MarkLostItemsAsReturned`.
-pub(crate) fn loss_settled(connection: &Connection, debit: i64, at: &str) -> rusqlite::Result<()> {
-    let loan: Option<i64> = connection
-        .query_row(
-            "SELECT l.id FROM account_lines a
-             JOIN loans l ON l.id = a.loan_id AND l.item_id = a.item_id
-             WHERE a.id = ?1 AND a.debit_type = 'LOST' AND a.outstanding = 0",
-            [debit],
-            |row| row.get(0),
-        )
-        .optional()?;
-    if let Some(loan) = loan
-        && let Some(holding) = still_out(connection, loan)?
-    {
-        close_loan(connection, loan, at, holding)?;
     }
     Ok(())
 }

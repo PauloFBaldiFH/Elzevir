@@ -1224,6 +1224,9 @@ const MIGRATIONS: &[&str] = &[
     // 283: the term, the warning and the keeping of claims (return-claims.md), columns added
     // by `circulation_settings::add_return_claim_days_columns` when missing.
     "SELECT 1;",
+    // 284: the lost status of an Item whose loss is paid or written off (lost-items.md),
+    // columns added by `circulation_settings::add_settled_loss_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1385,6 +1388,8 @@ const POLICY_ANSWERS_VERSION: i64 = 279;
 const RETURN_CLAIMS_VERSION: i64 = 282;
 /// The migration of the term, the warning and the keeping of those claims (W3-19).
 const RETURN_CLAIM_DAYS_VERSION: i64 = 283;
+/// The migration of the lost status of a loss paid or written off (W3-19).
+const SETTLED_LOSS_VERSION: i64 = 284;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1639,6 +1644,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         RETURN_CLAIM_DAYS_VERSION => {
             crate::circulation_settings::add_return_claim_days_columns(connection)?;
+        }
+        SETTLED_LOSS_VERSION => {
+            crate::circulation_settings::add_settled_loss_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,

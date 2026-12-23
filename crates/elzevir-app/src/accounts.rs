@@ -4,7 +4,7 @@
 use elzevir_domain::account::{
     CreditType, DebitType, ManualKind, PaymentKind, PaymentRefusal, Reduction,
 };
-use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -91,12 +91,15 @@ pub struct AlreadyRecorded {
 }
 
 /// A payment or write-off that happened.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paid {
     /// The credit it made.
     pub credit: AccountLineId,
     /// What the patron owes now.
     pub owed: Money,
+    /// The Items whose loss this settled to the last cent (lost-items.md, item 20): each may
+    /// have got another lost status, or had its loan ended.
+    pub items: Vec<ItemId>,
 }
 
 /// Why a payment or a write-off did not happen.
@@ -352,7 +355,7 @@ impl ReduceCharge {
 }
 
 /// A discount or a refund that was posted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reduced {
     /// The credit it made.
     pub credit: AccountLineId,
@@ -360,6 +363,9 @@ pub struct Reduced {
     pub payout: Option<AccountLineId>,
     /// What the patron owes now.
     pub owed: Money,
+    /// The Items whose loss this settled to the last cent (lost-items.md, item 20): each may
+    /// have got another lost status, or had its loan ended.
+    pub items: Vec<ItemId>,
 }
 
 /// Why a charge was neither discounted nor refunded.
@@ -430,6 +436,9 @@ pub struct CreditsUsed {
     pub lines: Vec<AccountLineId>,
     /// What the patron owes now.
     pub owed: Money,
+    /// The Items whose loss this settled to the last cent (lost-items.md, item 20): each may
+    /// have got another lost status, or had its loan ended.
+    pub items: Vec<ItemId>,
 }
 
 /// Why no credit was used.

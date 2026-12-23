@@ -592,6 +592,7 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
 /// The value of `choice` in force under `policy`, with its source (item 17). Each choice
 /// names its getter, so a new one does not compile without it.
 #[must_use]
+#[expect(clippy::too_many_lines, reason = "one arm for each choice")]
 pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<ChoiceValue> {
     match choice {
         ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),
@@ -657,6 +658,12 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             whole(policy.claim_returned_warning_threshold())
         }
         ChoiceKey::CleanUpReturnClaimsDays => whole(policy.clean_up_return_claims_days()),
+        ChoiceKey::UpdateItemLostStatusWhenPaid => {
+            whole(policy.update_item_lost_status_when_paid())
+        }
+        ChoiceKey::UpdateItemLostStatusWhenWriteoff => {
+            whole(policy.update_item_lost_status_when_writeoff())
+        }
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {
