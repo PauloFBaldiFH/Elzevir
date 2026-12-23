@@ -71,10 +71,16 @@ async fn form_page(
 ) -> Response {
     let csrf = form_token();
     let form = crate::patron_form_rules::in_force(state).await;
+    let policy = match crate::policy_consent::asked_of_new_patrons(state).await {
+        Ok(policy) => policy,
+        Err(response) => return response,
+    };
     let step = RegistrationStep::Form {
+        policy,
         rules: crate::patron_form_rules::registration(form, registration.verify.is_some()),
+        age_limit: crate::patron_form_rules::age_limit(state, true).await,
         csrf: csrf.clone().unwrap_or_default(),
-        values,
+        values: Box::new(values),
         branches: registration
             .offer
             .branches
@@ -113,6 +119,8 @@ pub(crate) struct RegistrationFields {
     #[serde(default)]
     first_name: String,
     #[serde(default)]
+    preferred_name: String,
+    #[serde(default)]
     date_of_birth: String,
     #[serde(default)]
     email: String,
@@ -128,6 +136,9 @@ pub(crate) struct RegistrationFields {
     repetir: String,
     #[serde(default)]
     site: String,
+    /// The box of the privacy policy (privacy-policy-consent.md, item 8).
+    #[serde(default)]
+    politica: String,
 }
 
 impl RegistrationFields {
@@ -135,11 +146,13 @@ impl RegistrationFields {
         RegistrationValues {
             surname: self.surname.clone(),
             first_name: self.first_name.clone(),
+            preferred_name: self.preferred_name.clone(),
             date_of_birth: self.date_of_birth.clone(),
             email: self.email.clone(),
             phone: self.phone.clone(),
             address: self.address.clone(),
             branch: self.branch.trim().parse().unwrap_or(0),
+            accepts_policy: !self.politica.is_empty(),
         }
     }
 }
@@ -182,6 +195,7 @@ fn typed(
     let registration = SelfRegistration {
         surname: fields.surname.trim().to_owned(),
         first_name,
+        preferred_name: optional(&fields.preferred_name),
         date_of_birth,
         email: optional(&fields.email),
         phone: optional(&fields.phone),
@@ -190,6 +204,7 @@ fn typed(
         category: offer.category,
         enrolled: today,
         password_hash: String::new(),
+        accepted_policy: None,
     };
     // The same rules as the staff form; the writer checks them again.
     let person = checked_patron(registration.fields("1".to_owned()));
@@ -236,6 +251,14 @@ pub(crate) async fn register(
             return form_page(&state, &registration, fields.values(), refusal).await;
         }
     };
+    match crate::policy_consent::asked_of_new_patrons(&state).await {
+        Ok(Some(_)) if fields.politica.is_empty() => {
+            let refusal = Some(("opac-policy-required", StatusCode::UNPROCESSABLE_ENTITY));
+            return form_page(&state, &registration, fields.values(), refusal).await;
+        }
+        Ok(policy) => person.accepted_policy = policy.map(|url| (Timestamp::now(), url)),
+        Err(response) => return response,
+    }
     if registration.verify.is_some() && person.email.is_none() {
         let refusal = Some((
             PatronRefusal::BadField(PatronField::Email).message_key(),
