@@ -903,10 +903,6 @@ fn automatic_box(policy: &CirculationPolicy, patron_on: bool, ticked: bool) -> A
     }
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "one line for each field of the record"
-)]
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -1343,7 +1339,7 @@ pub(crate) async fn circulate(
             chosen,
         };
         let outcome =
-            crate::code_list::lend((&state, &session, &headers), &loans, lending, form.codes).await;
+            crate::code_list::lend((&state, &session, headers), &loans, lending, form.codes).await;
         let desks = (patrons, loans);
         return answer(&state, &session, headers, desks, patron, outcome).await;
     }
@@ -1432,7 +1428,7 @@ async fn told_after(
                 Ok(names) => names,
                 Err(response) => return Err(response),
             };
-            outcome.notices = crate::checkin_line::card_notices(&state, barcode, &back, &names);
+            outcome.notices = crate::checkin_line::card_notices(state, barcode, &back, &names);
             let moved = crate::desk_statuses::moved_notice(state, &back).await;
             outcome.notices.extend(moved);
         }
