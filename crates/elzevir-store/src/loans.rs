@@ -4,8 +4,8 @@
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{
-    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, MovementKind,
-    RecentLoan, checked_barcode,
+    CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, LoanId, MovementKind, RecentLoan,
+    checked_barcode,
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::undo_checkout::BeforeCheckout;
