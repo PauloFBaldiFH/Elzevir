@@ -49,6 +49,7 @@ pub const SECTIONS: &[&str] = &[
     "detail_request",
     "erasure_request",
     "policy_consent",
+    "donor",
     "password_recovery",
     "origins",
     "record_access",

@@ -1277,6 +1277,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("source_server_logins.sql"),
     // 300: what undoes a merge of authorities (authority-merge.md, item 56).
     include_str!("authority_merge_undo.sql"),
+    // 301: the donors (gifts.md, items 1 to 14).
+    include_str!("donors.sql"),
 ];
 
 /// The migration that creates `match_keys`.
