@@ -53,6 +53,8 @@ pub enum Operation {
     },
     /// Request an operating-system reboot.
     Reboot,
+    /// Delete the copies that earlier restores kept and whose time has passed.
+    RemoveExpiredCopies,
     /// Create an encrypted managed backup.
     BackupNow {
         /// Scope and compression.
@@ -133,6 +135,7 @@ impl Operation {
             Self::Network { .. } => "network-title",
             Self::Restart { .. } => "op-restart",
             Self::Reboot => "op-reboot",
+            Self::RemoveExpiredCopies => "op-previous-remove",
             Self::BackupNow { .. } => "op-backup-now",
             Self::VerifyArtifact(_) => "bc-verify-selected",
             Self::VerifyLatest => "op-backup-verify",
@@ -200,6 +203,8 @@ pub struct RestoreReview {
     pub token: String,
     /// Name of the library in the backup, when the backup holds its settings.
     pub library: Option<String>,
+    /// The backup holds cloud connections or schedules, which wait after the restore.
+    pub cloud: bool,
     /// Archive identity.
     pub id: String,
     /// Format verified while opening the archive.
@@ -617,6 +622,7 @@ impl Form {
             | Operation::Update { .. }
             | Operation::Reopen
             | Operation::Reboot
+            | Operation::RemoveExpiredCopies
             | Operation::VerifyArtifact(_)
             | Operation::VerifyLatest => (vec![], vec![]),
             Operation::ExportLatest { output } => {
@@ -819,6 +825,7 @@ impl Form {
                 name: values.next()?,
             },
             Operation::Reboot => Operation::Reboot,
+            Operation::RemoveExpiredCopies => Operation::RemoveExpiredCopies,
             Operation::BackupNow { .. } => Operation::BackupNow {
                 options: crate::BackupOptions {
                     scope: match values.next()?.as_str() {

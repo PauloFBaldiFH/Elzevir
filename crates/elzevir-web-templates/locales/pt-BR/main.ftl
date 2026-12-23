@@ -3338,6 +3338,10 @@ trail-opac-rules-save = { $count ->
     }
 trail-opac-rules-emptied-leave = Um registro que fica sem exemplares sai do OPAC.
 trail-opac-rules-emptied-stay = Um registro que fica sem exemplares continua no OPAC.
+trail-opac-rules-exempt = { $count ->
+        [one] Os leitores de uma categoria veem o que elas ocultam.
+       *[other] Os leitores de { $count } categorias veem o que elas ocultam.
+    }
 trail-choices-about = Escolhas de política
 trail-choices-back = Voltar às escolhas de política
 trail-appearance-about = Aparência do portal
@@ -6378,7 +6382,7 @@ call-later = A partir do segundo número
 call-never = Nunca
 call-separator = Separador entre partes
 call-layout = Composição na ordem da estante
-call-layout-hint = Separe as partes com ponto e vírgula. Use um campo por parte. Se faltar o valor, o texto ao redor também será omitido. Os campos abaixo representam classificação, notação, edição, ano, volume, exemplar e tombo.
+call-layout-hint = Separe as partes com ponto e vírgula. Use um campo por parte. Se faltar o valor, o texto ao redor também será omitido. Os campos abaixo representam classificação, notação, edição, ano, volume, data do fascículo, exemplar e tombo.
 call-remove = Apagar perfil
 call-remove-confirm = Confirmar e apagar
 call-scope = Aplicar automaticamente em
@@ -6433,6 +6437,7 @@ call-why-event = É um evento, e por isso o ano { $year }, que está no nome del
 call-why-event-no-year = É um evento, mas o nome dele no registro não tem um só ano, e por isso nada foi acrescentado. Registre a data no nome do evento.
 call-why-volume = O volume é o que está gravado no exemplar. Digite outro em “Volume” para trocar nesta prévia.
 call-why-volume-left-out = O volume digitado ficou de fora, porque a composição deste perfil não tem lugar para ele.
+call-why-chronology = A data do fascículo é a que está gravada no exemplar.
 call-why-no-main = Entrada: o título, porque a obra não tem entrada principal.
 call-why-compiled = Entrada: o título, porque a entrada principal do registro só organizou a coletânea.
 call-why-profile-title = Entrada: o título, pela regra do perfil.
@@ -8284,10 +8289,13 @@ opac-rules-emptied-stays = O registro fica, sem exemplares
 opac-rules-emptied-default = Este é o padrão, o mesmo do Koha.
 opac-rules-emptied-library = A biblioteca escolheu assim.
 opac-rules-emptied-hint = Um registro com arquivo publicado ou endereço para ler on-line nunca sai.
+opac-rules-exempt = Categorias de leitores que veem esses exemplares mesmo assim
+opac-rules-exempt-hint = Com a conta aberta no OPAC, os leitores destas categorias encontram e reservam o que as regras ocultam. Um registro ocultado um a um, no próprio formulário, continua oculto também para eles.
 opac-rules-saved = Regras salvas. Já estão valendo.
 opac-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
 opac-rules-error-too-many = Nada foi salvo: há { $given } regras marcadas e a biblioteca guarda no máximo { $limit }. Desmarque algumas e salve de novo.
 opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, coleção ou política de circulação que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
+opac-rules-error-category = Nada foi salvo: uma categoria de leitores que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-no-status = Nada foi salvo: o número 0 de “{ $status }” é o exemplar sem problema. Marque outro número.
 
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
@@ -8879,6 +8887,13 @@ cover-nothing-expected = Não recebido: a assinatura não espera nenhum fascícu
 cover-open-form = Abrir o formulário de recebimento
 cover-choose-first = Ainda não recebido: escolha o fascículo.
 cover-changed = Não recebido: o fascículo mudou nesse meio-tempo. Leia a capa de novo.
+cover-absent = { $number } não veio: esta capa é do fascículo seguinte
+cover-absent-marked = { $number } marcado como faltando, nunca recebido.
+cover-supplement = É um suplemento ou número especial (F7)
+cover-supplement-number = Número ou nome do suplemento
+cover-supplement-unnamed = Não recebido: escreva o número ou o nome do suplemento.
+cover-supplement-not-chosen = Não recebido: há um nome de suplemento escrito e outra resposta escolhida. Leia a capa de novo e escolha uma das duas.
+cover-supplement-key = Receber suplemento ou número especial
 cover-already = { $number } já tinha sido recebido.
 cover-received = { $number } recebido.
 cover-not-received = { $number } não foi recebido.
