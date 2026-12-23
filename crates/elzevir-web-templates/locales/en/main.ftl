@@ -9610,6 +9610,35 @@ subscription-preview-skip-issue = { $number } does not come out
 subscription-preview-incomplete = The issues show here once the prediction is filled in.
 subscription-page-back = All subscriptions
 subscription-continued = This title continues as
+subscription-situation-title = Situation
+subscription-situation-clear = Up to date: nothing to claim, and it does not end soon.
+subscription-situation-closed = Closed: no issue is expected or claimed until it is reopened.
+subscription-situation-to-claim = { $count ->
+    [one] { $count } issue to claim
+   *[other] { $count } issues to claim
+}
+subscription-situation-vendor = From { $name }.
+subscription-situation-no-vendor = No vendor: its late issues cannot be claimed.
+subscription-situation-choose-vendor = Choose a vendor
+subscription-situation-absent = { $count ->
+    [one] { $count } issue did not come.
+   *[other] { $count } issues did not come.
+}
+subscription-situation-days-left = { $count ->
+    [0] It ends today.
+    [one] { $count } day left.
+   *[other] { $count } days left.
+}
+subscription-situation-days-past = { $count ->
+    [one] { $count } day ago.
+   *[other] { $count } days ago.
+}
+subscription-situation-nothing-expected = No issue is expected, so none will be marked late.
+subscription-claim = Claim issues
+subscription-sections = Sections of this subscription
+subscription-panel-came = Issues that came
+subscription-panel-latest = the latest of { $date }
+subscription-panel-absent = Issues that did not come
 subscription-page-expected = Next expected issue
 subscription-page-none-expected = No issue is expected.
 subscription-page-delivery = Where issues go
@@ -9684,6 +9713,12 @@ subscription-history-lists-hint = Separate the issues with “; ”.
 subscription-history-save = Save history
 subscription-page-preview = Issue preview
 subscription-page-preview-intro = From the expected issue on, as the subscription predicts them.
+subscription-cost = Cost
+subscription-cost-none = No order line pays for this subscription.
+subscription-cost-unread = The cost could not be read now. Open the page again in a moment.
+subscription-cost-years = Cost by year
+subscription-cost-years-how = With tax, by the day each line was created, without cancelled lines.
+subscription-orders-invoice = Invoice
 subscription-orders-title = Order lines
 subscription-orders-line = Line
 subscription-orders-basket = Basket

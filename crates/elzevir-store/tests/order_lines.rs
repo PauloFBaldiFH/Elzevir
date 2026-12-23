@@ -2270,6 +2270,8 @@ fn a_subscription_lists_its_lines_newest_first() {
             .collect::<Vec<_>>(),
         [(second, "Livros 2027"), (first, "Livros 2027")]
     );
+    // Neither was received on an invoice.
+    assert!(paid.iter().all(|paid| paid.invoice.is_none()));
     assert!(
         library
             .store
