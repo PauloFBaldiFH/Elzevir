@@ -572,6 +572,52 @@ pub fn public_items<C: CatalogReader + ?Sized>(
     Ok(items)
 }
 
+/// The record that the number `id` leads to: the one of that number, or the one it was
+/// merged into (docs/specs/catalog/record-merge.md, item 42).
+///
+/// # Errors
+///
+/// When the catalog fails.
+pub fn standing_record<C: CatalogReader + ?Sized>(
+    catalog: &C,
+    id: InstanceId,
+    sight: OpacSight,
+) -> Result<Option<RecordPage>, OpacError> {
+    record(catalog, catalog.standing(id)?, sight)
+}
+
+/// Why the OPAC has no page for a number.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Missing {
+    /// No record had it, or the one it leads to is hidden from the OPAC.
+    Unknown,
+    /// The record was public and left the catalog (docs/specs/catalog/record-bin.md, item
+    /// 57).
+    Withdrawn,
+    /// The record was merged into this one, which the OPAC shows.
+    Merged(InstanceId),
+}
+
+/// What the address of `id`, which [`record`] does not find, answers (record-merge.md, item
+/// 39). A merge leads to what became of the record that stayed.
+///
+/// # Errors
+///
+/// When the catalog fails.
+pub fn missing<C: CatalogReader + ?Sized>(
+    catalog: &C,
+    id: InstanceId,
+    sight: OpacSight,
+) -> Result<Missing, CatalogReadError> {
+    let stands = catalog.standing(id)?;
+    Ok(match catalog.instance(stands)? {
+        Some(kept) if !kept.is_seen(sight) || stands == id => Missing::Unknown,
+        Some(_) => Missing::Merged(stands),
+        None if catalog.withdrawn(stands)? => Missing::Withdrawn,
+        None => Missing::Unknown,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::{CANVAS_WORKS, canvas_window};

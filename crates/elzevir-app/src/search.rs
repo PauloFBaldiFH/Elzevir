@@ -1586,6 +1586,10 @@ mod tests {
             Ok(false)
         }
 
+        fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError> {
+            Ok(id)
+        }
+
         fn items(&self, _: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
             Ok(Vec::new())
         }

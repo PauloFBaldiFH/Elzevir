@@ -6,6 +6,8 @@ use elzevir_app::block_deletion::EmptiedAbove;
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal};
 use elzevir_app::host_view::ShownHost;
 use elzevir_app::linking::LinkReader;
+use elzevir_app::opac::{Missing, missing};
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::record_bin::{PurgeDeletion, RestoreRefusal, RestoredItems};
 use elzevir_app::record_merge::{
     Decision, InstanceMerge, Merged, ReadInstance, Side, Standing, UndoMerge, UnmergeRefusal,
@@ -213,6 +215,32 @@ fn a_record_whose_copies_a_rule_hid_goes_to_the_bin_as_hidden() {
         library.number_of("SELECT count(*) FROM opac_record_changes"),
         0
     );
+}
+
+/// Where the old number leads (record-merge.md, items 39 and 40) depends on who asks, when
+/// a rule hides the record that stayed: only the exempt categories see it.
+#[test]
+fn the_old_number_leads_to_a_record_a_rule_hides_only_for_who_sees_it() {
+    let library = Library::new();
+    let staff = library.merger();
+    let kept = library.full.other;
+    let gone = library.imported(&plain_record("77", "Livro sumido", "S-1"), "Livro sumido");
+    library.merge(staff, library.merging(kept, gone));
+    let answer = |sight| missing(&library.store, InstanceId(gone), sight).unwrap();
+    let there = Missing::Merged(InstanceId(kept));
+    assert_eq!(answer(OpacSight::Public), there);
+
+    library.write(&format!(
+        "UPDATE items SET lost = 1 WHERE instance_id = {kept};
+         INSERT INTO opac_item_rules (criterion) VALUES ('lost');"
+    ));
+    assert_eq!(answer(OpacSight::Public), Missing::Unknown);
+    assert_eq!(answer(OpacSight::Exempt), there);
+
+    library.write(&format!(
+        "UPDATE instances SET opac_hidden = 1 WHERE id = {kept};"
+    ));
+    assert_eq!(answer(OpacSight::Exempt), Missing::Unknown);
 }
 
 #[test]

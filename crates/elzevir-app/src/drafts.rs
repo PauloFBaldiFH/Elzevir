@@ -139,6 +139,21 @@ pub enum DraftField {
 }
 
 impl DraftField {
+    /// Every field.
+    pub const ALL: [Self; 11] = [
+        Self::Any,
+        Self::Author,
+        Self::Isbn,
+        Self::Issn,
+        Self::Title,
+        Self::PersonalName,
+        Self::CorporateName,
+        Self::MeetingName,
+        Self::Name,
+        Self::Subject,
+        Self::UniformTitle,
+    ];
+
     /// The field's name in the configuration.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -160,21 +175,7 @@ impl DraftField {
     /// The field with this name.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        [
-            Self::Any,
-            Self::Author,
-            Self::Isbn,
-            Self::Issn,
-            Self::Title,
-            Self::PersonalName,
-            Self::CorporateName,
-            Self::MeetingName,
-            Self::Name,
-            Self::Subject,
-            Self::UniformTitle,
-        ]
-        .into_iter()
-        .find(|field| field.name() == name)
+        Self::ALL.into_iter().find(|field| field.name() == name)
     }
 
     /// Whether the field belongs to authority searches rather than bibliographic ones.

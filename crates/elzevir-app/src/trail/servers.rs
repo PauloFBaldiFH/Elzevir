@@ -128,7 +128,8 @@ pub(super) fn line(
         | ServerCommand::Remove { .. }
         | ServerCommand::Mark { .. }
         | ServerCommand::EnterFromFile(_)
-        | ServerCommand::MigrateKoha(_) => What::Done {
+        | ServerCommand::MigrateKoha(_)
+        | ServerCommand::Import(_) => What::Done {
             kind: kind.to_owned(),
             barcode: None,
             patron: None,
