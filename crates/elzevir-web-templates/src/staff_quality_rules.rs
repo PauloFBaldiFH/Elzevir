@@ -66,6 +66,17 @@ pub struct QualityEntity {
     pub groups: Vec<QualityGroup>,
 }
 
+/// What the library's Koha required and the rules in force do not ask yet
+/// (quality-rules.md, section 6).
+pub struct QualitySuggestion {
+    /// The properties, one line for each entity.
+    pub groups: Vec<String>,
+    /// The page with them marked; `None` when they are.
+    pub mark_url: Option<String>,
+    /// The Koha fields no rule answers for, in words.
+    pub without_rule: Option<String>,
+}
+
 /// `GET /equipe/admin/qualidade`.
 #[derive(Template)]
 #[template(path = "staff_quality_rules.html")]
@@ -80,6 +91,8 @@ pub struct QualityRulesPage<'a> {
     pub now: String,
     /// Whether a rule is still reading the catalog.
     pub measuring: bool,
+    /// What Koha required, while some of it is not in force.
+    pub suggestion: Option<QualitySuggestion>,
     /// The properties offered.
     pub entities: Vec<QualityEntity>,
     /// What the rules marked would find, when asked.

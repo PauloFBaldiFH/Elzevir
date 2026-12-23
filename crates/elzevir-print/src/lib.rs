@@ -450,6 +450,7 @@ mod tests {
             number: 42,
             patron: "Recebido de Ana Silva".to_owned(),
             cardnumber: "000123".to_owned(),
+            method: Some("Forma de pagamento: Pix".to_owned()),
             void: true,
             paid: vec![row("Multa por atraso · Dom Casmurro"), row("Taxa")],
             available: Some("1,00".to_owned()),
@@ -462,6 +463,7 @@ mod tests {
         assert!(String::from_utf8_lossy(&pdf).contains("/Count 1"));
         let bare = Receipt {
             branch: None,
+            method: None,
             void: false,
             paid: Vec::new(),
             available: None,

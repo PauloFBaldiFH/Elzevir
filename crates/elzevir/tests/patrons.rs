@@ -33,6 +33,7 @@ use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
 use jiff::civil::date;
 use store_access::{open, submit};
 
+mod charge_reduction_page;
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
 mod contract;
@@ -42,6 +43,7 @@ mod entries;
 mod hold_cancellation_requests;
 mod hold_pickup_change;
 mod item_history;
+mod manual_entry_page;
 mod opac_item_holds;
 mod operate_by_code;
 mod overdue_list;
@@ -49,6 +51,7 @@ mod part_history;
 mod patron_deletion;
 mod patron_history;
 mod patron_restrictions_page;
+mod payment_methods_page;
 mod payment_sent_again;
 mod refusal_pages;
 mod report_favorites;
@@ -1075,6 +1078,7 @@ fn a_restriction_for_overdues_is_shown_and_lifted_on_the_record() {
     assert_status(&page, 200);
     assert!(
         page.contains("Restricted for overdue items until the staff lift it.")
+            && page.contains("Overdue notice 1 restricted the patron, by the overdue rule set for")
             && page.contains("name=\"lift\" value=\"OVERDUES\""),
         "{page}"
     );
@@ -1560,6 +1564,7 @@ fn the_patron_sees_their_loans_restriction_and_fines_on_the_opac() {
         "<code>0001</code>",
         "overdue",
         "blocked because of overdue items",
+        "Overdue notice 1 was sent to you.",
         // The open loan keeps accruing on the real clock, so only the returned one is exact.
         "You owe ",
         "Overdue fine · 0001</td><td class=\"account-money\">5.00</td>",

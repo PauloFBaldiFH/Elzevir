@@ -210,9 +210,14 @@ struct Restriction {
 /// A restriction as the patron's application reads it.
 fn restriction(held: HeldRestriction) -> Restriction {
     let (kind, message) = match held.cause {
-        RestrictionCause::Rule(RestrictionKind::Suspension) => ("suspension", None),
-        RestrictionCause::Rule(RestrictionKind::Overdues) => ("overdues", None),
-        RestrictionCause::Rule(RestrictionKind::FailedNotice) => ("failed_notice", None),
+        RestrictionCause::Rule(made) => (
+            match made.kind {
+                RestrictionKind::Suspension => "suspension",
+                RestrictionKind::Overdues => "overdues",
+                RestrictionKind::FailedNotice => "failed_notice",
+            },
+            None,
+        ),
         RestrictionCause::Staff(placed) => ("staff", placed.patron_text),
     };
     Restriction {
@@ -411,12 +416,9 @@ struct DebtJson {
     kind: String,
     amount: i64,
     outstanding: i64,
+    reason: Option<String>,
 }
 
-#[expect(
-    clippy::needless_pass_by_value,
-    reason = "read_own maps the rows it owns"
-)]
 fn debt_json(line: AccountLine) -> DebtJson {
     DebtJson {
         date: line.day.to_string(),
@@ -427,6 +429,7 @@ fn debt_json(line: AccountLine) -> DebtJson {
         .to_ascii_lowercase(),
         amount: line.amount.0,
         outstanding: line.outstanding.0,
+        reason: line.reason,
     }
 }
 

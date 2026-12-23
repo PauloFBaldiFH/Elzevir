@@ -1,0 +1,17 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ title }} · {{ session.title }}{% endblock %}
+{% block content %}
+<div class="inventory shelf-results">
+<h1>{{ title }}</h1>
+<p class="form-hint"><a href="{{ session.url }}">{{ session.title }}</a> · <span>{{ session.plan }}</span> · <span>{{ session.stamp }}</span></p>
+<p class="form-hint">{{ hint }}</p>
+<p role="status">{{ status }}{% if !lines.is_empty() %} · <a href="{{ csv }}" download data-no-prefetch>{{ t.get("shelf-csv") }}</a>{% endif %}</p>
+{% if !lines.is_empty() %}<table class="inventory-lines">
+  <thead><tr><th scope="col">{{ t.get("inventory-barcode") }}</th><th scope="col">{{ t.get("inventory-item-title") }}</th><th scope="col">{{ t.get("inventory-call-number") }}</th><th scope="col">{{ t.get("inventory-problems") }}</th><th scope="col">{{ when }}</th></tr></thead>
+  <tbody>
+  {% for line in lines %}<tr><td>{{ line.barcode }}</td><td>{% if let Some(url) = line.url.as_ref() %}<a href="{{ url }}">{{ line.title }}</a>{% else %}{{ line.title }}{% endif %}</td><td>{{ line.call_number }}</td><td>{{ line.text }}{% if let Some(url) = line.checkin.as_ref() %} <a href="{{ url }}">{{ t.get("shelf-check-in") }}</a>{% endif %}</td><td>{{ line.when }}</td></tr>
+  {% endfor %}</tbody>
+</table>{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("trail-pages") }}">{% if let Some(previous) = previous.as_ref() %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next.as_ref() %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}
