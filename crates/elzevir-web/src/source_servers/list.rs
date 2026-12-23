@@ -9,7 +9,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::authority_duplicates::folded;
 use elzevir_app::source_servers::{
-    MAX_ASKED, ServerAccess, ServerId, ServerRecords, ServerState, SourceServer,
+    MAX_ASKED, ServerAccess, ServerEntry, ServerId, ServerRecords, ServerState, SourceServer,
 };
 use elzevir_web_templates::{
     I18n, Notice, ServerAction, ServerChoice, ServerLink, ServerRow, ServerTab, SourceServersPage,
@@ -354,6 +354,7 @@ impl Shown<'_> {
             order: place.map(|place| place + 1),
             left_out: place.is_some_and(|place| place >= MAX_ASKED),
             state: (entry.state.as_str(), self.t.get(state_key(entry.state))),
+            needs_password: entry.needs_password(),
             address: address(&entry.access),
             format: format_of(&entry.access),
             country: entry.country.clone().unwrap_or_default(),
@@ -501,10 +502,10 @@ fn page(
         .iter()
         .filter(|server| server.entry.records == records)
         .collect();
-    let within = |state: fn(ServerState) -> bool| -> Vec<ServerId> {
+    let within = |takes: fn(&ServerEntry) -> bool| -> Vec<ServerId> {
         of_kind
             .iter()
-            .filter(|server| state(server.entry.state))
+            .filter(|server| takes(&server.entry))
             .map(|server| server.id)
             .collect()
     };
@@ -512,8 +513,8 @@ fn page(
         t,
         params,
         can_test: state.server_tester.is_some(),
-        asked: within(|state| state == ServerState::InUse),
-        order: within(|state| state != ServerState::Hidden),
+        asked: within(|entry| entry.state == ServerState::InUse && entry.can_be_asked()),
+        order: within(|entry| entry.state != ServerState::Hidden),
     };
     let words = folded(params.nome.trim());
     let mut listed: Vec<&SourceServer> = of_kind

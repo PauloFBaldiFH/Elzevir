@@ -53,6 +53,9 @@ The task has two parts, each in its own PR:
     syntax = "usmarc"          # opcional: usmarc ou unimarc
     encoding = "auto"          # opcional: auto, utf-8, marc-8 (usmarc) ou iso-5426 (unimarc)
     attributes = "4=1"         # opcional: atributos de toda busca
+    group = "grupo"            # opcional, com login
+    login = "biblioteca"       # opcional
+    needs_password = true      # opcional: a senha é digitada na tela
     timeout_seconds = 10       # opcional, de 1 a 60
     enabled = true             # opcional
 
@@ -60,7 +63,7 @@ The task has two parts, each in its own PR:
     title = "1=4 5=100"
     ```
 
-16. `name`, `timeout_seconds`, and `enabled` work as in SRU. `host` is required (name or address, with no scheme or port, colons only in an IPv6 address). `port` goes from 1 to 65535. `database` is required, with each name at most 64 characters. `syntax` is Koha's setting of the same name; `unimarc` is refused on a server of authority records, because UNIMARC authorities are not read from servers yet. `encoding` accepts `marc-8` only with `usmarc` and `iso-5426` only with `unimarc`. `attributes` and `fields` are the attributes of [copy cataloging](copy-cataloging.md), item 12. SRU keys (`url`, `version`, `record_schema`) are errors on a Z39.50 server, and Z39.50 keys are errors on an SRU server.
+16. `name`, `timeout_seconds`, and `enabled` work as in SRU. `host` is required (name or address, with no scheme or port, colons only in an IPv6 address). `port` goes from 1 to 65535. `database` is required, with each name at most 64 characters. `syntax` is Koha's setting of the same name; `unimarc` is refused on a server of authority records, because UNIMARC authorities are not read from servers yet. `encoding` accepts `marc-8` only with `usmarc` and `iso-5426` only with `unimarc`. `attributes` and `fields` are the attributes of [copy cataloging](copy-cataloging.md), item 12, and `group`, `login` and `needs_password` are its items 10 to 10e; no key holds a password. SRU keys (`url`, `version`, `record_schema`) are errors on a Z39.50 server, and Z39.50 keys are errors on an SRU server.
 17. A draft's origin is `z3950:<name>`.
 18. The exchange is connect, Init, Search, and Present if the total reaches the requested page, then Close. The server timeout applies to the whole exchange, rather than each step.
 18a. **A page sent in parts.** A server sends only the records that fit its message size (`presentStatus` `partial-2`, for example) and may send fewer than asked for other reasons. Elzevir counts what came, without relying on the status, and asks again for the rest of the page, on the same connection and within the same deadline, until the page is whole. It stops when the server sends nothing, sends a diagnostic, closes, runs out of time, or repeats the page from its start. What already came is kept, and the number of records the server did not send goes to the result (**missing**), which the screen and the command show.
@@ -80,7 +83,7 @@ The task has two parts, each in its own PR:
 - Search: `C4::Breeding::Z3950Search`, `_bib_build_query`, `_build_query`, and `_create_connection` (ZOOM with `elementSetName = F`, `preferredRecordSyntax`, `databaseName`, `user`, `password`).
 - Character set: `C4::Breeding::_handle_one_result` and `C4::Charset::MarcToUTF8Record`.
 - Registry: table `z3950servers` (`host`, `port`, `db`, `syntax`, `encoding`, `timeout`, `userid`, `password`, `attributes`).
-- Intentional differences: no extra attributes per server (`attributes`), no username or password, and no per-server XSLT in this task. Configuration is kept in `elzevir.toml`.
+- Intentional differences: no extra attributes per server (`attributes`), and no per-server XSLT in this task. The attributes, the login and the password came with `CC2-04` ([copy cataloging](copy-cataloging.md), section 3).
 
 ## 3. Parity
 
@@ -88,5 +91,5 @@ CLAUDE.md puts Z39.50 on the parity list. Parity applies to the **server** (task
 
 ## 4. Outside this task
 
-- Authentication (`idAuthentication`), extra per-server attributes, other syntaxes (XML), UNIMARC authorities, UNIMARC in character sets other than ISO 5426 and UTF-8, and `Scan`.
+- Other syntaxes (XML), UNIMARC authorities, UNIMARC in character sets other than ISO 5426 and UTF-8, and `Scan`.
 - Named result sets and multiple searches on one connection.
