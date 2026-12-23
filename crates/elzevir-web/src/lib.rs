@@ -94,6 +94,7 @@ mod currencies;
 mod delivery;
 mod dependents;
 mod described;
+mod desk_record_loan;
 mod desk_records;
 mod desk_registration;
 mod desk_search;
@@ -103,6 +104,7 @@ mod due_notices;
 mod duplicates;
 mod editing;
 mod enrolment_ending;
+mod enrolments_ending;
 mod entity_trail;
 mod exception_reasons;
 mod facets;
@@ -2605,6 +2607,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-pile.js", get(assets::pile_script))
         .route("/static/elzevir-shelf.js", get(assets::shelf_script))
+        .route("/static/elzevir-items.js", get(assets::items_script))
         .route("/static/elzevir-covers.js", get(assets::covers_script))
         .route(
             "/static/elzevir-relations.js",
