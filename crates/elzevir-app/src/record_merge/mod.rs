@@ -3,6 +3,7 @@
 //! (docs/specs/catalog/record-merge.md; ADR 0026, decisions 7 to 12): the union of what the
 //! two say, what the person decides, and what is kept to undo it.
 
+mod kept;
 mod preview;
 mod titles;
 
@@ -17,6 +18,7 @@ use crate::entity_image::{ExternalIdentity, InstanceImage, MatchKeyImage};
 use crate::record_bin::Unfit;
 use crate::undo::{InstancePart, WorkPart};
 
+pub use kept::KeptMerge;
 pub use preview::{Compared, Hindrance, MergePreview, Moves, Pair};
 pub use titles::{
     HubManifest, HubMerge, LeftPlace, ListPlaces, RelatedBy, WorkConflict, WorkManifest, WorkMerge,
@@ -356,6 +358,8 @@ pub struct NamedBy {
 pub struct Merged {
     /// The batch, by which it is undone.
     pub batch: BatchId,
+    /// Its place in the log, by which the screens name it.
+    pub entry: i64,
     /// The record that stayed.
     pub kept: EntityRef,
     /// The record that went.
@@ -453,6 +457,12 @@ pub enum MergeRefusal {
     /// The union has more classes or statements than one record holds.
     #[error("the two records have too many statements for one")]
     TooMuch,
+    /// "Not the same" names more records than one command takes.
+    #[error("more than {limit} records to tell apart at once")]
+    TooManyApart {
+        /// The most it takes.
+        limit: usize,
+    },
     /// One is the host or a part of the other, or names it.
     #[error("one of the records refers to the other")]
     Related,

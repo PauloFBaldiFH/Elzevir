@@ -861,7 +861,11 @@ mod managed_tables;
 mod neighbors;
 #[path = "catalog_settings_page/preferred_title.rs"]
 mod preferred_title;
+#[path = "catalog_settings_page/starters.rs"]
+mod starters;
 #[path = "catalog_settings_page/translation.rs"]
 mod translation;
+#[path = "catalog_settings_page/trial.rs"]
+mod trial;
 #[path = "catalog_settings_page/volumes.rs"]
 mod volumes;

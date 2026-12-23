@@ -11,8 +11,9 @@ use elzevir_sip2::{
     AcsStatus, Channel, CheckedOut, CheckinItem, CheckinResponse, CheckoutRefused,
     CheckoutResponse, CirculationStatus, Encoding, EndSessionResponse, Fee,
     ItemInformationResponse, KnownItem, KnownPatron, PatronCounts, PatronDetails, PatronFlag,
-    PatronFlags, PatronInformationResponse, PatronStatusResponse, Received, RenewRefused,
-    RenewResponse, Renewed, Request, Response, Summary, SummaryKind, Terminator, Version, checksum,
+    PatronFlags, PatronInformationResponse, PatronStatusResponse, Received, RenewAllResponse,
+    RenewRefused, RenewResponse, Renewed, RenewedAll, Request, Response, Summary, SummaryKind,
+    Terminator, Version, checksum,
 };
 use jiff::civil::{DateTime, date};
 
@@ -80,7 +81,7 @@ fn a_login_moves_to_2_00_and_the_acs_status_lists_the_messages_answered() {
     ));
     assert_eq!(
         text(channel.reply(&acs_status())),
-        format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYN|\r\n")
+        format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYY|\r\n")
     );
 
     let mut old = Channel::new(Terminator::Cr);
@@ -125,7 +126,7 @@ fn error_detection_checks_the_sum_and_signs_each_response() {
         request(&mut channel, status.as_bytes()),
         Request::ScStatus(_)
     ));
-    let status_text = format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYN|");
+    let status_text = format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYY|");
     let signed = with_checksum(&format!("{status_text}AY4AZ"));
     assert_eq!(text(channel.reply(&acs_status())), format!("{signed}\r"));
     let again = with_checksum("97AY5AZ");
@@ -141,11 +142,11 @@ fn error_detection_checks_the_sum_and_signs_each_response() {
     );
     assert_eq!(
         reply(&mut channel, b"97"),
-        format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYN|\r")
+        format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYY|\r")
     );
     assert_eq!(
         reply(&mut channel, b"97"),
-        format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYN|\r")
+        format!("98YYYNNN010003{NOW}2.00AOCentral|BXYYYNYYYYYNYNNNYY|\r")
     );
 }
 
@@ -440,6 +441,28 @@ fn a_renewal_and_the_end_of_a_session() {
     assert_eq!(
         renew(Err(refused)),
         format!("300NUN{NOW}AA0001|AB1001|AJ|AH|AOCentral|AFItem renewed|")
+    );
+    let renew_all = |outcome, message: Option<&str>| {
+        Response::RenewAll(RenewAllResponse {
+            now: now(),
+            institution: "Central".to_owned(),
+            outcome,
+            screen_message: message.map(str::to_owned),
+            print_line: None,
+        })
+        .encode(Version::V2)
+    };
+    let loans = RenewedAll {
+        renewed: vec!["1001".to_owned(), "1002".to_owned()],
+        unrenewed: vec![String::new()],
+    };
+    assert_eq!(
+        renew_all(Some(loans), None),
+        format!("66100020001{NOW}AOCentral|BM1001|BM1002|BN|")
+    );
+    assert_eq!(
+        renew_all(None, Some("Renewals not allowed.")),
+        format!("66000000000{NOW}AOCentral|AFRenewals not allowed.|")
     );
     let end = Response::EndPatronSession(EndSessionResponse {
         ended: true,

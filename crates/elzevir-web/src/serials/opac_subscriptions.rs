@@ -177,7 +177,9 @@ pub(crate) async fn issues_page(
     .await;
     let (found, offers) = match found {
         Ok(Ok(Some(found))) => found,
-        Ok(Ok(None)) => return missing(&state, id).await,
+        Ok(Ok(None)) => {
+            return missing(&state, id, None, |kept| format!("/record/{kept}/issues")).await;
+        }
         _ => return unavailable(),
     };
     let t = &state.inner.i18n;

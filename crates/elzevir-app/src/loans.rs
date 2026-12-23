@@ -66,6 +66,9 @@ pub struct CheckedOut {
     pub alerts: Vec<Alert>,
     /// What the checkout found and changed, to undo it (checkout.md, item 40).
     pub before: crate::undo_checkout::BeforeCheckout,
+    /// Who had the Item, when the checkout returned it first (Koha: `AddIssue` calls
+    /// `AddReturn`).
+    pub returned_from: Option<PatronId>,
 }
 
 /// Why a checkout did not happen.
@@ -207,6 +210,9 @@ pub struct CheckedIn {
     pub fine: Option<Money>,
     /// The hold the Item answers, if any (docs/specs/circulation/holds.md).
     pub hold: Option<CheckinHold>,
+    /// The Item is withdrawn and the library takes it back all the same (Koha:
+    /// `BlockReturnOfWithdrawnItems` off), which the desk is told.
+    pub withdrawn: bool,
     /// The hold that waited for the Item and was cancelled first, as its patron had asked
     /// (docs/specs/circulation/holds.md, item 44).
     pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
@@ -343,6 +349,7 @@ impl RenewRefusal {
             Self::NotOnLoan => "renew-error-not-on-loan",
             Self::Refused(RenewalRefusal::OnSite) => "renew-error-on-site",
             Self::Refused(RenewalRefusal::TooMany { .. }) => "renew-error-too-many",
+            Self::Refused(RenewalRefusal::Restricted { .. }) => "renew-error-suspended",
             Self::Refused(RenewalRefusal::Overdue { .. }) => "renew-error-overdue",
             Self::Refused(RenewalRefusal::TooSoon { .. }) => "renew-error-too-soon",
             Self::Refused(RenewalRefusal::TooMuchOwing { .. }) => "renew-error-too-much-owing",
