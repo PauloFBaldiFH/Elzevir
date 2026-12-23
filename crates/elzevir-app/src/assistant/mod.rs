@@ -19,6 +19,7 @@ use crate::staff::Permission;
 pub mod audit;
 pub mod guide;
 pub mod host;
+mod item;
 mod patron;
 mod record;
 mod search;
@@ -27,6 +28,7 @@ pub mod tools;
 #[cfg(test)]
 mod tests;
 
+pub use item::ItemSide;
 pub use patron::{Numbers, PatronShown, PatronSide};
 pub use record::{Holding, RecordShown};
 pub use search::{RecordLine, SearchShown};

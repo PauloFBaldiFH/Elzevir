@@ -36,7 +36,7 @@ The switch brings a library's records, patrons, circulation, serials and acquisi
    | Lists of authorized values | the categories no step reads (item 12) | keep them in Koha |
    | Additional fields | each field of `additional_fields`, none of them of patrons, with how many records fill it | keep them in Koha |
    | Files kept inside the database | files attached to patrons, to invoices and other records, patron photographs | save the ones it needs |
-   | Cataloging frameworks and rules over MARC fields | each framework with the fields it requires, modification templates, macros, matching and overlay rules, import and export profiles | nothing, or note what it wants again |
+   | Cataloging frameworks and rules over MARC fields | each framework with the fields it requires, modification templates, macros, matching and overlay rules, import and export profiles | nothing, or note what it wants again; the required fields come back as suggested rules ([quality rules](../catalog/quality-rules.md), section 6) |
    | Plugins | each plugin with data or methods | look for the same function in Elzevir |
    | Tables Koha 26.05 does not create | item 5 | ask who made them |
    | History that stays in Koha | deleted records, Items, authorities and patrons, the staff log, statistics other than local use, notices sent, each renewal, ended transfers, resolved return claims, import batches, searches made | consult it in the Koha copy kept |

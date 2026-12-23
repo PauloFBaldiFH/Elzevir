@@ -6,11 +6,11 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use elzevir_app::ai_control::{AiCause, Waiting};
-use elzevir_app::assistant::guide::Place;
+use elzevir_app::assistant::guide::{DeskCounts, Place};
 use elzevir_app::assistant::tools::{Tool, Toolbox};
 use elzevir_app::assistant::{
-    Call, NoAnswer, OnScreen, PatronSide, Progress, Ran, RecordLine, RecordShown, References,
-    RunTools, SearchShown, Shown, TURNS_SENT, ToolsFailure, Turn, about, answer, cited,
+    Call, ItemSide, NoAnswer, OnScreen, PatronSide, Progress, Ran, RecordLine, RecordShown,
+    References, RunTools, SearchShown, Shown, TURNS_SENT, ToolsFailure, Turn, about, answer, cited,
 };
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::staff::{Permission, StaffIdentity};
@@ -27,8 +27,10 @@ use super::patron;
 use super::talk::{Begun, Talk, paragraphs};
 use crate::catalog::count_key;
 use crate::circulation::{desk_at, now};
+use crate::hub_pages::desk_counts;
 use crate::patrons::shown as shown_day;
 use crate::session::ActiveSession;
+use crate::staff_bar::waits_holds;
 use crate::{AppState, facets};
 
 /// The ceiling of time of a turn (item 3).
@@ -107,11 +109,20 @@ impl RunTools for Tools {
             let state = self.state.clone();
             let asker = self.asker.clone();
             let references = Arc::clone(&self.references);
+            let session = asker.session_of(asker.identity.clone());
             let desk = if self.patrons {
-                let session = asker.session_of(asker.identity.clone());
                 desk_at(&state, &session, None).await
             } else {
                 None
+            };
+            let counts = if calls
+                .iter()
+                .any(|call| call.name == Tool::DeskCounts.name())
+            {
+                // The permission was checked when the question came, and again below.
+                desk_counts(&state, &session).await
+            } else {
+                DeskCounts::default()
             };
             let patrons = self.patrons;
             spawn_blocking(move || {
@@ -138,8 +149,13 @@ impl RunTools for Tools {
                     guide: &Guide {
                         state: &state,
                         session: &session,
+                        desk: counts,
                     },
                     patrons: side,
+                    items: state.loans.as_deref().map(|loans| ItemSide {
+                        loans,
+                        sees_holds: waits_holds(&state, &session),
+                    }),
                 }
                 .run(&mut references, calls)
             })
@@ -328,7 +344,7 @@ fn draw(
         stopped: turn.answer == Err(NoAnswer::Stopped),
         records: records
             .iter()
-            .map(|line| record(line, read(turn, line), t))
+            .map(|line| record(line, read(turn, line).as_ref(), t))
             .collect(),
         places: cited.places.into_iter().map(place).collect(),
         searches: searches.collect(),
@@ -375,12 +391,32 @@ const fn problem(why: &NoAnswer, own_key: bool) -> Option<&'static str> {
     })
 }
 
-/// The record as this turn read it in full, if it did.
-fn read<'a>(turn: &'a Turn, line: &RecordLine) -> Option<&'a RecordShown> {
-    turn.shown.iter().rev().find_map(|shown| match shown {
+/// The record as this turn read it, if it did: whole when it was read whole, or else with
+/// each of the Items that were asked for one by one.
+fn read(turn: &Turn, line: &RecordLine) -> Option<RecordShown> {
+    let mut readings = turn.shown.iter().rev().filter_map(|shown| match shown {
         Shown::Record(record) if record.line.instance == line.instance => Some(&**record),
         _ => None,
-    })
+    });
+    let mut read = readings.next()?.clone();
+    for other in readings {
+        if whole(&read) {
+            break;
+        }
+        if whole(other) {
+            return Some(other.clone());
+        }
+        for holding in &other.holdings {
+            if !read.holdings.contains(holding) {
+                read.holdings.push(holding.clone());
+            }
+        }
+    }
+    Some(read)
+}
+
+fn whole(read: &RecordShown) -> bool {
+    read.holdings.iter().map(|one| one.items).sum::<usize>() >= read.line.items
 }
 
 fn holdings(record: &RecordShown, t: &I18n) -> AssistantRead {

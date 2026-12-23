@@ -34,7 +34,7 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 ### Koha's account in both outcomes (part 1)
 
 17. `tools/koha-parity/return_claims.pl` runs Koha's own `Koha::Checkout::claim_returned`, `LostItem`, `AddReturn` and `AddIssue` over cases with a fictional patron and Item, in a transaction rolled back, and prints after each step the lost status, the loan, the claim, the suspension and the lines of the account. The recording is `crates/elzevir-domain/tests/data/koha-return-claims-oracle.tsv`.
-18. It shows, besides the items above, that a **suspension** for lateness (`finedays`) does not stop at the claim: a loan due 8 days ago, claimed at 5 and found at 8, stops its fine at 5 days and suspends for 8. See section 5.
+18. It shows, besides the items above, that a **suspension** for lateness (`finedays`) does not stop at the claim: a loan due 8 days ago, claimed at 5 and found at 8, stops its fine at 5 days and suspends for 8. Here it suspends for 5: **the days late stop counting at the claim**, for the suspension as for the fine (Paulo, 2026-12-23; DEV-0023). The suspension still starts on the day of the check-in, and a loan claimed before it was due suspends nobody. A claim withdrawn does not count (item 14). The reason of the suspension says the day of the claim ([suspension](suspension.md), items 25, 28 and 29).
 
 ### Choices, privacy and permission (part 2)
 
@@ -87,7 +87,7 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 
 ## 5. Deviations
 
-None in the account. Whether a suspension should stop at the claim, as the fine does, is a question open with Paulo: until he decides, Koha's answer holds.
+None in the account. The suspension stops at the claim (item 18): [DEV-0023](../../known-deviations.md).
 
 ## 6. Out of this version
 

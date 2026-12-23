@@ -111,7 +111,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     restrict_failed_notices, patron_changes_pickup, patron_loan_notes,
                     patron_age_restriction, patron_self_registration_age_restriction,
                     show_patron_first_name, notice_email, policy_consent,
-                    unsubscribe_reflection_days, claim_returned_charge_fee,
+                    unsubscribe_reflection_days, change_staff_password, patron_folded_fields,
+                    require_payment_method, claim_returned_charge_fee,
                     claim_returned_lost_value, claim_returned_term_days,
                     claim_returned_warning_threshold, clean_up_return_claims_days,
                     update_item_lost_status_when_paid, update_item_lost_status_when_writeoff,
@@ -140,7 +141,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .as_deref()
                         .and_then(SuspensionsCalendar::from_koha),
                     cumulative_restriction_periods: row.get(13)?,
-                    overdue_notice_calendar: row.get::<_, Option<i64>>(14)?.map(|saved| saved != 0),
+                    overdue_notice_calendar: row.get(14)?,
                     decrease_loan_high_holds: row.get(15)?,
                     decrease_loan_high_holds_control: text(row, 16)?
                         .as_deref()
@@ -183,19 +184,22 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     notice_email: text(row, 46)?.as_deref().and_then(NoticeEmail::from_name),
                     policy_consent: text(row, 47)?.as_deref().and_then(PolicyConsent::from_name),
                     unsubscribe_reflection_days: whole(row, 48)?,
-                    claim_returned_charge_fee: text(row, 49)?
+                    change_staff_password: row.get(49)?,
+                    patron_folded_fields: form_fields(row, 50)?,
+                    require_payment_method: row.get(51)?,
+                    claim_returned_charge_fee: text(row, 52)?
                         .as_deref()
                         .and_then(ClaimCharge::from_koha),
-                    claim_returned_lost_value: whole(row, 50)?,
-                    claim_returned_term_days: whole(row, 51)?,
-                    claim_returned_warning_threshold: whole(row, 52)?,
-                    clean_up_return_claims_days: whole(row, 53)?,
-                    update_item_lost_status_when_paid: whole(row, 54)?,
-                    update_item_lost_status_when_writeoff: whole(row, 55)?,
-                    can_mark_holds_to_pull_as_lost: text(row, 56)?
+                    claim_returned_lost_value: whole(row, 53)?,
+                    claim_returned_term_days: whole(row, 54)?,
+                    claim_returned_warning_threshold: whole(row, 55)?,
+                    clean_up_return_claims_days: whole(row, 56)?,
+                    update_item_lost_status_when_paid: whole(row, 57)?,
+                    update_item_lost_status_when_writeoff: whole(row, 58)?,
+                    can_mark_holds_to_pull_as_lost: text(row, 59)?
                         .as_deref()
                         .and_then(PullLoss::from_koha),
-                    update_item_when_lost_from_hold_list: whole(row, 57)?,
+                    update_item_when_lost_from_hold_list: whole(row, 60)?,
                 })
             },
         )

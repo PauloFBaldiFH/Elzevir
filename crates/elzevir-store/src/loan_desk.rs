@@ -189,6 +189,14 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn payment_methods(
+        &self,
+    ) -> Result<Vec<elzevir_app::patron_payment_methods::PaymentMethod>, CirculationDeskError> {
+        self.readers()
+            .read(crate::patron_payment_methods::methods)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn owed(&self, patron: PatronId) -> Result<Money, CirculationDeskError> {
         self.readers()
             .read(|c| crate::accounts::owed(c, patron))
