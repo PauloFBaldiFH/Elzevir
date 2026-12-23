@@ -64,7 +64,7 @@ fn open(
 }
 
 /// The value a rule is posted with, such as `obra:subject`.
-fn posted(rule: &QualityRule) -> String {
+pub(crate) fn posted(rule: &QualityRule) -> String {
     let entity = ENTITIES
         .iter()
         .find(|(entity, _, _)| *entity == rule.entity())
@@ -73,14 +73,14 @@ fn posted(rule: &QualityRule) -> String {
 }
 
 /// The rule of a posted value.
-fn rule_of(posted: &str) -> Option<QualityRule> {
+pub(crate) fn rule_of(posted: &str) -> Option<QualityRule> {
     let (name, property) = posted.split_once(':')?;
     let (entity, _, _) = ENTITIES.iter().find(|(_, entity, _)| *entity == name)?;
     QualityRule::new(*entity, property).ok()
 }
 
 /// The property as the record form calls it.
-fn label(t: &I18n, rule: &QualityRule) -> String {
+pub(crate) fn label(t: &I18n, rule: &QualityRule) -> String {
     match rule.property() {
         "provisionActivity.place" => t.get("staff-fields-place"),
         "provisionActivity.agent" => t.get("staff-fields-publisher"),
@@ -100,6 +100,7 @@ fn count_text(t: &I18n, key: &str, count: u64) -> String {
 fn entities(
     t: &I18n,
     marked: &BTreeSet<QualityRule>,
+    in_force: &BTreeSet<QualityRule>,
     missing: &BTreeMap<QualityRule, u64>,
 ) -> Vec<QualityEntity> {
     let option = |rule: QualityRule| QualityOption {
@@ -108,6 +109,9 @@ fn entities(
         missing: missing
             .get(&rule)
             .map(|count| count_text(t, "quality-rules-missing", *count)),
+        records: in_force
+            .contains(&rule)
+            .then(|| crate::incomplete::listing_url(&rule)),
         checked: marked.contains(&rule),
     };
     ENTITIES
@@ -181,7 +185,7 @@ fn page(
             count_text(t, "quality-rules-now", rules.incomplete)
         },
         measuring: rules.rules.iter().any(|kept| !kept.measured),
-        entities: entities(t, &marked, &missing),
+        entities: entities(t, &marked, &saved, &missing),
         preview: answer.preview,
         unsaved: marked != saved,
         notice: answer.notice,

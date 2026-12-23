@@ -77,6 +77,8 @@ fn library(data: &Path, config: &str) -> PatronId {
             cardnumber: "00012345".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
             date_of_birth: None,
@@ -430,6 +432,31 @@ fn asking_to_erase_needs_the_password_and_the_box_and_can_be_taken_back() {
     assert!(erase_part(address, &session).contains("Ask to erase my data"));
     let again = send(address, &session, WITHDRAW, "");
     assert_eq!(status(&again), 422, "{again}");
+}
+
+/// docs/specs/opac/privacy-policy-consent.md, item 17: the page says what happens after the
+/// days, before and while the request waits.
+#[test]
+fn a_library_that_closes_accounts_says_until_when_the_request_can_be_withdrawn() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "");
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE circulation_settings SET unsubscribe_reflection_days = 3",
+            [],
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address).unwrap();
+    let before = "If you ask and do not withdraw the request within 3 days, the library closes \
+                  your account";
+    let until = "You can withdraw the request until ";
+    let own = erase_part(address, &session);
+    assert!(own.contains(before) && !own.contains(until), "{own}");
+    ask_erasure(address, &session);
+    let own = erase_part(address, &session);
+    assert!(own.contains(until) && !own.contains(before), "{own}");
 }
 
 #[test]
