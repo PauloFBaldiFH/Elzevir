@@ -220,7 +220,7 @@ pub(crate) fn worklist(
         .collect();
     let mut statement = connection.prepare_cached(&format!(
         "SELECT s.id, s.title, s.author, s.isbn, s.format, p.id, p.surname,
-                p.first_name, p.cardnumber, b.name, s.suggested_on, a.login, s.staff_reason,
+                coalesce(p.preferred_name, p.first_name), p.cardnumber, b.name, s.suggested_on, a.login, s.staff_reason,
                 s.archived, f.code, f.name, c.total
          FROM suggestions s
          LEFT JOIN patrons p ON p.id = s.patron_id

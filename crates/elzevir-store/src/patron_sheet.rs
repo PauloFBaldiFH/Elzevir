@@ -43,9 +43,9 @@ fn line_refusal(failed: Failed) -> Result<LineRefusal, Failed> {
         return Err(failed);
     };
     Ok(match refusal {
-        PatronRefusal::BadField(PatronField::Cardnumber) | PatronRefusal::CardnumberTaken => {
-            LineRefusal::Cardnumber
-        }
+        PatronRefusal::BadField(PatronField::Cardnumber)
+        | PatronRefusal::CardnumberTaken
+        | PatronRefusal::CardnumberLength => LineRefusal::Cardnumber,
         PatronRefusal::BadField(field) => LineRefusal::Field(*field),
         PatronRefusal::RequiredField(field) => LineRefusal::Required(*field),
         PatronRefusal::CpfTaken => LineRefusal::Field(PatronField::Cpf),
@@ -382,6 +382,8 @@ fn add(
         cardnumber: String::new(),
         surname: String::new(),
         first_name: None,
+        preferred_name: None,
+        second_email: None,
         external_id: None,
         cpf: None,
         date_of_birth: None,
@@ -404,6 +406,7 @@ fn add(
         None,
     );
     match crate::patrons::check_form(connection, &fields, &FormField::ALL)
+        .and_then(|()| crate::patrons::check_card(connection, &fields.cardnumber, None))
         .and_then(|()| crate::patrons::add(connection, &fields))
     {
         Ok(PatronOutput::Added(id)) => {
@@ -467,9 +470,12 @@ fn overwrite(
     let update = PatronUpdate {
         patron: PatronId(id),
         row_version: patron.row_version,
+        category_notices: false,
         fields: patron.fields,
     };
+    let card = &update.fields.cardnumber;
     match crate::patrons::check_form(connection, &update.fields, &FormField::ALL)
+        .and_then(|()| crate::patrons::check_card(connection, card, Some(update.patron)))
         .and_then(|()| crate::patrons::update_patron(connection, &update))
     {
         Ok(_) => {
@@ -488,6 +494,7 @@ fn set_password(connection: &Connection, id: i64, line: &SheetLine) -> Result<()
             "UPDATE patrons SET password_hash = ?2 WHERE id = ?1",
             params![id, hash],
         )?;
+        crate::staff_set_passwords::mark(connection, PatronId(id), true)?;
     }
     Ok(())
 }

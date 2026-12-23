@@ -40,7 +40,7 @@ pub(crate) fn waiting_holds(
     // `found = 'W'` is the predicate of the home count (pending.rs), so with no branch
     // the list and the count agree.
     let mut statement = connection.prepare_cached(
-        "SELECT h.id, h.patron_id, p.surname, p.first_name, n.title, i.barcode,
+        "SELECT h.id, h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), n.title, i.barcode,
                 h.pickup_id, b.name, h.waiting_since, h.expires_on, r.hold_id IS NOT NULL
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id

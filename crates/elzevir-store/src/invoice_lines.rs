@@ -8,7 +8,7 @@ use elzevir_app::baskets::BasketId;
 use elzevir_app::invoices::InvoiceId;
 use elzevir_app::order_lines::LineId;
 use elzevir_app::order_receipts::{
-    AwaitingLine, InvoiceLine, LineSuggestion, OrderedItem, ReceiptCount,
+    AwaitingLine, InvoiceLine, LineSuggestion, OrderedItem, ReceiptCount, ReceivedItem,
 };
 use elzevir_app::suggestion_worklist::WorklistPatron;
 use elzevir_app::vendors::VendorId;
@@ -18,8 +18,9 @@ use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_price::Taxed;
 use elzevir_domain::acquisitions::rate::TaxRate;
-use elzevir_domain::catalog::IdentifierKind;
-use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::catalog::{
+    BranchId, CollectionId, IdentifierKind, InstanceId, ItemId, PolicyId, SublocationId,
+};
 use elzevir_domain::patron::PatronId;
 use rusqlite::types::Type;
 use rusqlite::{Connection, Row};
@@ -112,8 +113,9 @@ pub(crate) fn awaiting_lines(
     let mut statement = connection.prepare(
         "SELECT l.id, l.row_version, l.basket_id, b.name, l.instance_id,
                 coalesce(i.title, ''),
-                (SELECT value FROM instance_identifiers
-                 WHERE instance_id = i.id AND kind = ?2 ORDER BY position LIMIT 1),
+                (SELECT json_group_array(value) FROM
+                    (SELECT value FROM instance_identifiers
+                     WHERE instance_id = i.id AND kind = ?2 ORDER BY position)),
                 f.code, l.quantity, l.received, l.estimated_tax_included,
                 l.estimated_tax_excluded, b.standing, b.items_made
          FROM order_lines l
@@ -141,7 +143,8 @@ pub(crate) fn awaiting_lines(
                     basket_name: row.get(3)?,
                     instance: row.get::<_, Option<i64>>(4)?.map(InstanceId),
                     title: row.get(5)?,
-                    isbn: row.get(6)?,
+                    isbns: serde_json::from_str(&row.get::<_, String>(6)?)
+                        .map_err(|error| conversion(6, Type::Text, &error))?,
                     fund_code: row.get(7)?,
                     quantity: row.get(8)?,
                     received: row.get(9)?,
@@ -185,6 +188,32 @@ pub(crate) fn ordered_items(
         .collect()
 }
 
+/// The Items of the lines received on `invoice`, by Item (receiving items 25 and 26).
+pub(crate) fn received_items(
+    connection: &Connection,
+    invoice: InvoiceId,
+) -> Result<Vec<ReceivedItem>, rusqlite::Error> {
+    connection
+        .prepare_cached(
+            "SELECT i.id, i.home_branch, i.sublocation_id, i.collection_id, i.policy_id
+             FROM order_line_receipts r
+             JOIN order_line_items o ON o.line_id = r.line_id
+             JOIN items i ON i.id = o.item_id
+             WHERE r.invoice_id = ?1
+             ORDER BY i.id",
+        )?
+        .query_map([invoice.0], |row| {
+            Ok(ReceivedItem {
+                item: ItemId(row.get(0)?),
+                branch: BranchId(row.get(1)?),
+                location: row.get::<_, Option<i64>>(2)?.map(SublocationId),
+                collection: row.get::<_, Option<i64>>(3)?.map(CollectionId),
+                policy: PolicyId(row.get(4)?),
+            })
+        })?
+        .collect()
+}
+
 /// The suggestion line `line` was ordered for, with its reader (receiving item 18).
 pub(crate) fn line_suggestion(
     connection: &Connection,
@@ -195,7 +224,7 @@ pub(crate) fn line_suggestion(
     };
     connection
         .query_row(
-            "SELECT s.title, p.id, p.surname, p.first_name, p.cardnumber
+            "SELECT s.title, p.id, p.surname, coalesce(p.preferred_name, p.first_name), p.cardnumber
              FROM suggestions s LEFT JOIN patrons p ON p.id = s.patron_id
              WHERE s.id = ?1",
             [id.0],
