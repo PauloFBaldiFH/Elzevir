@@ -33,7 +33,7 @@ impl Library {
 
     fn edit_of(&self, shown: &EditShown) -> Option<Edit> {
         shown
-            .edit(&self.store, &self.store, editing(&self.store))
+            .edit(&*self.store, &*self.store, editing(&self.store))
             .unwrap()
     }
 

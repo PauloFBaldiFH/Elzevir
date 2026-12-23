@@ -221,6 +221,9 @@ pub struct StaffPatron<'a> {
     /// The operation the exception form posts: `except` lends, `renew-except` renews and
     /// `undo` undoes a checkout.
     pub exception_op: &'static str,
+    /// The minimal record offered when nothing has the code read
+    /// (docs/specs/circulation/desk-record.md, item 18).
+    pub desk_record: Option<crate::DeskRecordOffer>,
     /// The note already typed in that form, when it comes back for its reason.
     pub exception_note: String,
     /// Whether the focus goes to the exception's reason; the barcode field keeps it when
@@ -298,6 +301,14 @@ fn loan_cards(loans: &[LoanLine]) -> Vec<&LoanLine> {
 impl StaffPatron<'_> {
     fn cards(&self) -> Vec<&LoanLine> {
         loan_cards(&self.loans)
+    }
+
+    /// Whether the focus starts in the barcode box: not when another field waits for a
+    /// correction or a reason.
+    fn starts_at_barcode(&self) -> bool {
+        (self.exception.is_none() || !self.exception_focus)
+            && !self.message_refused()
+            && !self.desk_record.as_ref().is_some_and(|offer| offer.open)
     }
 
     /// Whether a message was refused, so the focus goes to its text and not to the barcode.
