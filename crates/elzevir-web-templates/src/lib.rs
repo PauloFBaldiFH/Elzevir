@@ -380,7 +380,7 @@ pub use staff_profiles::{
 };
 pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
-    QualityRulesPage,
+    QualityRulesPage, QualitySuggestion,
 };
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
@@ -413,7 +413,7 @@ pub use staff_shelf_inventory::{
 };
 pub use staff_source_servers::{
     ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink, ServerRow,
-    ServerTab, SourceServerPage, SourceServersPage,
+    ServerTab, ServerTestResult, ServerTestStep, SourceServerPage, SourceServersPage,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
