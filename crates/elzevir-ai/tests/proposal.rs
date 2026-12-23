@@ -3,6 +3,7 @@
 
 use elzevir_ai::{MAX_PROPOSAL_BYTES, ProposalError, validate_proposal};
 use elzevir_data::bibframe::{Entity, is_a, property};
+use elzevir_domain::capture::StatedText;
 use elzevir_domain::catalog::AgentKind;
 use serde_json::json;
 
@@ -32,8 +33,17 @@ fn accepted_property_paths_belong_to_the_pinned_ontology() {
         (Entity::Work, "title", "Title"),
         (Entity::Work, "contribution", "Contribution"),
         (Entity::Instance, "identifiedBy", "Identifier"),
+        (Entity::Instance, "provisionActivity", "ProvisionActivity"),
+        (Entity::Instance, "extent", "Extent"),
     ] {
         assert!(property(key).is_some_and(|p| p.applies_to(entity) && p.ranges.contains(&range)));
+    }
+    // The ontology declares no range for a language, only the class it suggests.
+    assert!(property("language").is_some_and(|p| {
+        p.applies_to(Entity::Work) && p.suggested_values.contains(&"Language")
+    }));
+    for key in ["editionStatement", "seriesStatement"] {
+        assert!(property(key).is_some_and(|p| p.applies_to(Entity::Instance)));
     }
     assert!(is_a("Isbn", "Identifier") && is_a("Person", "Agent") && is_a("Organization", "Agent"));
 }
@@ -243,4 +253,70 @@ fn raw_identifier_bound_precedes_normalization() {
     };
     assert_eq!(input(256).unwrap().isbns(), ["9780306406157"]);
     assert_eq!(input(257), Err(ProposalError::InvalidIsbn));
+}
+
+const IMPRINT: &str = r#"{"Work":{"language":["por","spa"]},"Instance":{
+    "editionStatement":"3ª edição","extent":"256 p.","seriesStatement":"Coleção Azul ; 4",
+    "provisionActivity":{"place":"Olinda","agent":"Editora Buriti","date":"2008"}}}"#;
+
+#[test]
+fn what_the_publication_states_is_read_property_by_property() {
+    let proposal = validate_proposal(IMPRINT.as_bytes()).unwrap();
+    let stated = [
+        (StatedText::Edition, "3ª edição"),
+        (StatedText::Place, "Olinda"),
+        (StatedText::Publisher, "Editora Buriti"),
+        (StatedText::Date, "2008"),
+        (StatedText::Extent, "256 p."),
+        (StatedText::Series, "Coleção Azul ; 4"),
+    ]
+    .map(|(text, value)| (text, value.to_owned()));
+    assert_eq!(*proposal.stated(), stated.into());
+    assert_eq!(proposal.languages(), ["por", "spa"]);
+    assert!(!format!("{proposal:?}").contains("Buriti"));
+    // One of them alone is already a proposal.
+    for alone in [
+        r#"{"Instance":{"extent":"256 p."}}"#,
+        r#"{"Instance":{"provisionActivity":{"date":"2008"}}}"#,
+        r#"{"Work":{"language":["por"]}}"#,
+    ] {
+        assert!(validate_proposal(alone.as_bytes()).is_ok(), "{alone}");
+    }
+}
+
+#[test]
+fn one_wrong_value_refuses_the_whole_wider_reading() {
+    for (from, to, error) in [
+        (r#""256 p.""#, "null", ProposalError::InvalidStructure),
+        (r#""256 p.""#, "256", ProposalError::InvalidStructure),
+        (r#""256 p.""#, r#"" ""#, ProposalError::InvalidText),
+        ("Olinda", r"Olin\u202eda", ProposalError::InvalidText),
+        (
+            r#""agent""#,
+            r#""publisher""#,
+            ProposalError::InvalidStructure,
+        ),
+        (
+            r#""extent""#,
+            r#""dimensions""#,
+            ProposalError::InvalidStructure,
+        ),
+        (r#""spa""#, r#""por""#, ProposalError::InvalidLanguage),
+        (r#""spa""#, r#""pt-BR""#, ProposalError::InvalidLanguage),
+        (r#""spa""#, r#""ESP""#, ProposalError::InvalidLanguage),
+    ] {
+        let changed = IMPRINT.replacen(from, to, 1);
+        assert_ne!(changed, IMPRINT);
+        assert_eq!(validate_proposal(changed.as_bytes()), Err(error), "{to}");
+    }
+    for wrong in [
+        r#"{"Instance":{"provisionActivity":["Olinda","Buriti","2008"]}}"#,
+        r#"{"Instance":{"provisionActivity":null}}"#,
+        r#"{"Work":{"language":"por"}}"#,
+    ] {
+        let read = validate_proposal(wrong.as_bytes());
+        assert_eq!(read, Err(ProposalError::InvalidStructure), "{wrong}");
+    }
+    let empty = br#"{"Instance":{"provisionActivity":{}},"Work":{"language":[]}}"#;
+    assert_eq!(validate_proposal(empty), Err(ProposalError::Empty));
 }

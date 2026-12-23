@@ -155,6 +155,24 @@ pub(crate) fn work_now(connection: &Connection, work: WorkId) -> Result<WorkImag
     image::work(connection, work).map_err(unread)
 }
 
+/// What `block`, a Work or an Instance in the catalog, says of itself; of an Instance,
+/// without where it came from, its covers and its places in lists. `None` for another kind.
+pub(crate) fn image_now(
+    connection: &Connection,
+    block: EntityRef,
+) -> Result<Option<EntityImage>, StoreError> {
+    Ok(match block.entity {
+        EntityKind::Work => Some(EntityImage::Work(Box::new(work_now(
+            connection,
+            WorkId(block.id),
+        )?))),
+        EntityKind::Instance => Some(EntityImage::Instance(Box::new(
+            image::described_instance(connection, InstanceId(block.id)).map_err(unread)?,
+        ))),
+        EntityKind::Hub | EntityKind::Item => None,
+    })
+}
+
 /// The image of `hub`, which is in the catalog.
 pub(crate) fn hub_now(connection: &Connection, hub: HubId) -> Result<HubImage, StoreError> {
     image::hub(connection, hub)
