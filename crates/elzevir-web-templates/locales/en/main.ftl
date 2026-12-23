@@ -11745,6 +11745,7 @@ vendors-count = { $total ->
     [one] { $shown } of { $total } vendor
    *[other] { $shown } of { $total } vendors
 }
+vendors-range = Vendors { $first } to { $last } of { $total }, by name
 vendors-name = Name
 vendors-state = State
 vendors-contacts = Contacts
