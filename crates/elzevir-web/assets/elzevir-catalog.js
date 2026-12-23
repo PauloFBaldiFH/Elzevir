@@ -1338,10 +1338,13 @@ async function openNew(url, place) {
   pileStep("check");
 }
 
-async function newFamily(isbn) {
+// `content` starts the family with the default values of that content type, and with
+// nothing of the previous record (record-creation.md, item 41).
+async function newFamily(isbn, content) {
   const params = new URLSearchParams();
   const previous = recalled(PREVIOUS);
-  if (previous) params.set("from", previous);
+  if (content) params.set("comecar", content);
+  else if (previous) params.set("from", previous);
   // A scanned ISBN the catalog does not have (bipe.md, item 10).
   if (isbn) params.set("isbn", isbn);
   const query = params.toString();
@@ -1495,6 +1498,45 @@ async function submitNew(form, options = {}) {
     if (expired) return showAlert(form, expired.message);
     if (answer?.errors) return showFieldErrors(form, answer);
   }
+  showAlert(form, form.dataset.failed);
+}
+
+// "Keep as default values": the form's values start the next records of its content type
+// (record-creation.md, items 38 to 40). A type that has a set already asks for a second
+// press, which names the version it replaces.
+async function keepDefaults(form, button) {
+  clearErrors(form);
+  const answered = form.querySelector(".defaults-answer");
+  const say = (text) => {
+    answered.textContent = text;
+    answered.hidden = false;
+  };
+  answered.hidden = true;
+  form.querySelector(".form-alert").hidden = true;
+  const body = createBody(form);
+  if (button.dataset.replaces) body.replaces = Number(button.dataset.replaces);
+  delete button.dataset.replaces;
+  button.textContent = button.dataset.keep;
+  let response;
+  try {
+    response = await fetch("/equipe/acervo/nova/padrao", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": document.querySelector(".catalog")?.dataset.csrf ?? "" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    showAlert(form, form.dataset.failed);
+    return;
+  }
+  const answer = await response.json().catch(() => null);
+  if (response.ok && answer) return say(answer.message);
+  if (response.status === 409 && answer?.replaces) {
+    button.dataset.replaces = String(answer.replaces);
+    button.textContent = button.dataset.replace;
+    return say(answer.message);
+  }
+  if (response.status === 422 && answer?.errors) return showFieldErrors(form, answer);
   showAlert(form, form.dataset.failed);
 }
 
@@ -1788,6 +1830,12 @@ document.addEventListener("click", (event) => {
       case "keep":
         form.querySelector(".form-discard").hidden = true;
         form.querySelector(".form-field :is(input, textarea, select)")?.focus();
+        break;
+      case "keep-defaults":
+        keepDefaults(form, action);
+        break;
+      case "start-with":
+        newFamily(null, action.dataset.content);
         break;
       case "photo-open":
       case "photo-read":
