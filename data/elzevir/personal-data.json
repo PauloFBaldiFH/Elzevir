@@ -99,12 +99,12 @@
     {
       "table": "patron_restrictions",
       "links": ["patron_id"],
-      "personal": ["reason", "patron_text"],
+      "personal": ["reason", "patron_text", "origin"],
       "other": ["id", "kind", "expires", "created_at", "type_name", "staff_id"],
       "export": ["restrictions"],
       "movement": {"patron_id": "restrictions"},
       "anonymize": "clear",
-      "why": "The restriction stays on the anonymized record, which names no one; what the staff wrote about the person goes, here and in the audit log (item 5)."
+      "why": "The restriction stays on the anonymized record, which names no one; what the staff wrote about the person goes, here and in the audit log (item 5), and so does the late return a suspension came from."
     },
     {
       "table": "notices",
