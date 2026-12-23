@@ -11,6 +11,13 @@ use serde::{Deserialize, Serialize};
 use crate::drafts::DraftField;
 use crate::staff::StaffId;
 
+mod list_file;
+
+pub use list_file::{
+    Cells, LineProblem, ListFormat, ListLine, ListRead, ListUnreadable, MAX_LIST_BYTES,
+    MAX_LIST_SERVERS, Standing, compact, read_compact, read_list, standings, write_list,
+};
+
 /// Most characters of a server's name.
 pub const MAX_NAME_CHARS: usize = 80;
 /// Most characters of a Z39.50 database name.
@@ -509,6 +516,8 @@ pub enum ServerCommand {
     EnterFromFile(Vec<ServerEntry>),
     /// The servers of the Koha the library comes from (item 9), after those listed.
     MigrateKoha(Vec<ServerEntry>),
+    /// The servers chosen from a file (item 7), after those listed. None enters in use.
+    Import(Vec<ServerEntry>),
 }
 
 impl ServerCommand {
@@ -530,6 +539,7 @@ impl ServerCommand {
             Self::Mark { .. } => "sources.mark_server",
             Self::EnterFromFile(_) => "sources.enter_servers_of_file",
             Self::MigrateKoha(_) => "sources.migrate_koha_servers",
+            Self::Import(_) => "sources.import_servers",
         }
     }
 }

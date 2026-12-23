@@ -24,11 +24,12 @@ pub use staff_repository::{
 mod ai_settings;
 mod assistant;
 pub use assistant::{
+    AssistantDeposit, AssistantDepositCard, AssistantDepositFile, AssistantDepositStep,
     AssistantEdit, AssistantEditCard, AssistantEditRow, AssistantEdits, AssistantHolding,
-    AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel, AssistantPatronCard,
-    AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace, AssistantRead,
-    AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow, AssistantSearch,
-    AssistantSubject, AssistantTurn,
+    AssistantLive, AssistantLog, AssistantName, AssistantNameCard, AssistantNoKey, AssistantPanel,
+    AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
+    AssistantRead, AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow,
+    AssistantSearch, AssistantSubject, AssistantTurn,
 };
 mod appearance;
 mod board;
@@ -102,6 +103,7 @@ mod staff_account;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
+mod staff_enrolments_ending;
 mod staff_expiry_worklist;
 mod staff_hold_queue;
 mod staff_hold_slip;
@@ -295,12 +297,14 @@ pub use staff_cover_receiving::{
 };
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_desk_record::{
-    DeskFinding, DeskRecordForm, DeskRecordPage, WaitingDeskRecordView, WaitingDeskRecordsPage,
+    DeskFinding, DeskRecordForm, DeskRecordOffer, DeskRecordPage, WaitingDeskRecordView,
+    WaitingDeskRecordsPage,
 };
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
+pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
@@ -434,9 +438,10 @@ pub use staff_shelf_inventory::{
     StaffShelfSessions,
 };
 pub use staff_source_servers::{
-    ChosenServer, ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink,
-    ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer,
-    SourceServerPage, SourceServersPage, SourceSlot, StationSources,
+    ChosenServer, ImportedServer, KeptServer, ServerAction, ServerChoice, ServerConflict,
+    ServerForm, ServerImportPage, ServerIndex, ServerLink, ServerPreview, ServerRow, ServerTab,
+    ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer, SourceServerPage,
+    SourceServersPage, SourceSlot, StationSources,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,

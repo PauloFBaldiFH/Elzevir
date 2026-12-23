@@ -60,7 +60,7 @@ fn show(
 }
 
 /// The bytes of a field, at most `limit`; `None` past it or on a broken upload.
-async fn bytes(mut field: Field<'_>, limit: usize) -> Option<Vec<u8>> {
+pub(crate) async fn bytes(mut field: Field<'_>, limit: usize) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
     loop {
         match field.chunk().await {
