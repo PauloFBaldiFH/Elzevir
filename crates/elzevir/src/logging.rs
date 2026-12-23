@@ -380,6 +380,24 @@ fn auto_renewals(instance: &str, done: Option<(u64, u64)>) {
     }
 }
 
+/// How many waiting holds the run cancelled; `None` when it failed.
+fn expired_holds(instance: &str, cancelled: Option<u64>) {
+    if let Some(cancelled) = cancelled {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, "waiting holds past their pickup day cancelled");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.expiry_failed", "expired holds run failed; retried next hour");
+    }
+}
+
+/// How many suspended holds the run resumed; `None` when it failed.
+fn suspended_holds(instance: &str, resumed: Option<u64>) {
+    if let Some(resumed) = resumed {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "holds.resumed", resumed, "suspended holds whose day came resumed");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.resume_failed", "suspended holds run failed; retried next hour");
+    }
+}
+
 /// What the run of the hold reminders queued and took away; `None` when it failed.
 fn hold_reminders(instance: &str, done: Option<(u64, u64)>) {
     if let Some((queued, dropped)) = done {
@@ -419,18 +437,10 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::LongOverdueFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "long_overdue.failed", "long overdue run failed; retried next hour");
         }
-        Event::HoldsExpired { cancelled } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "holds.expired", cancelled, "waiting holds past their pickup day cancelled");
-        }
-        Event::HoldsExpiryFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.expiry_failed", "expired holds run failed; retried next hour");
-        }
-        Event::SuspendedHoldsResumed { resumed } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "holds.resumed", resumed, "suspended holds whose day came resumed");
-        }
-        Event::SuspendedHoldsFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.resume_failed", "suspended holds run failed; retried next hour");
-        }
+        Event::HoldsExpired { cancelled } => expired_holds(instance, Some(cancelled)),
+        Event::HoldsExpiryFailed => expired_holds(instance, None),
+        Event::SuspendedHoldsResumed { resumed } => suspended_holds(instance, Some(resumed)),
+        Event::SuspendedHoldsFailed => suspended_holds(instance, None),
         Event::OverdueNoticesQueued { queued } => overdue_notices(instance, Some(queued)),
         Event::OverdueNoticesFailed => overdue_notices(instance, None),
         Event::DueNoticesQueued { queued } => due_notices(instance, Some(queued)),
