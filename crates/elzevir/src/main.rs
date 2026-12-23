@@ -132,6 +132,7 @@ mod status;
 mod suggestions_config;
 mod support_archive;
 mod switch_cli;
+mod task_runs;
 mod tools_cli;
 mod tray;
 mod update;
@@ -1213,7 +1214,7 @@ impl Background {
     fn spawn(
         self,
         runtime: &tokio::runtime::Runtime,
-        store: &Arc<ElzevirStore>,
+        (tasks, store): (&task_runs::Tasks, &Arc<ElzevirStore>),
         language: &str,
         (instance, control): (&str, &shutdown::Control),
     ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
@@ -1230,7 +1231,7 @@ impl Background {
         }
         let t = Arc::new(language_bundle(language)?);
         let mut runs = vec![runtime.spawn(overdue_run::run(
-            Arc::clone(store),
+            (tasks.clone(), Arc::clone(store)),
             (self.time_zone.clone(), !self.phone.is_empty()),
             (self.long_overdue, retention),
             self.policy_published,
@@ -1238,7 +1239,7 @@ impl Background {
             control.receiver(),
         ))];
         runs.push(runtime.spawn(late_issues_run::run(
-            Arc::clone(store),
+            (tasks.clone(), Arc::clone(store)),
             self.time_zone.clone(),
             (elzevir_web::late_numbering(&t), self.carry_notes),
             instance.to_owned(),
@@ -1251,7 +1252,8 @@ impl Background {
             control.receiver(),
         )));
         runs.push(runtime.spawn(bin_purge_run::run(
-            Arc::clone(store),
+            (tasks.clone(), Arc::clone(store)),
+            self.time_zone.clone(),
             instance.to_owned(),
             control.receiver(),
         )));
@@ -1376,8 +1378,11 @@ fn serve_controlled(
             ),
         )?;
         let runtime = server_runtime(settings.blocking_threads)?;
-        let mut runs = background.spawn(&runtime, &store, &settings.lang, (&instance, control))?;
+        let tasks = task_runs::Tasks::open(Arc::clone(&store), instance.clone());
+        let ran_by = (&instance[..], control);
+        let mut runs = background.spawn(&runtime, (&tasks, &store), &settings.lang, ran_by)?;
         runs.push(runtime.spawn(import_expiry_run::run(
+            tasks,
             data_dir.clone(),
             (loaded.import_retention, loaded.time_zone.clone()),
             instance.clone(),

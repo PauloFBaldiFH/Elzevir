@@ -103,6 +103,9 @@ pub(crate) enum Event {
     /// The accounts the daily run closed after a refusal of the privacy policy or a request to
     /// erase, or `None` when it failed (docs/specs/opac/privacy-policy-consent.md, item 15).
     AccountsClosed(Option<u64>),
+    /// The history of the tasks could not be written for a run of this task, or for the runs
+    /// a stopped server left (docs/specs/operations/tasks.md).
+    TaskNotRecorded(Option<elzevir_app::tasks::Task>),
     /// Notices sent and failed in one run, `by` e-mail or to the phone.
     NoticesSent {
         by: &'static str,
@@ -253,6 +256,12 @@ fn bin_purged(instance: &str, counts: Option<[u64; 2]>) {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.bin_purge_failed", "deleting for good what is past the period of the bin failed; retried next hour");
         }
     }
+}
+
+/// A run the history could not take.
+fn task_not_recorded(instance: &str, task: Option<elzevir_app::tasks::Task>) {
+    let task = task.map_or("all", elzevir_app::tasks::Task::as_str);
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "tasks.not_recorded", task, "the history of the tasks could not be written; retried at the next run");
 }
 
 /// The accounts closed once the days to change one's mind were over.
@@ -451,6 +460,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
         Event::BinPurged(counts) => bin_purged(instance, counts),
         Event::AccountsClosed(closed) => accounts_closed(instance, closed),
+        Event::TaskNotRecorded(task) => task_not_recorded(instance, task),
         Event::NoticesSent { by, sent, failed } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
         }

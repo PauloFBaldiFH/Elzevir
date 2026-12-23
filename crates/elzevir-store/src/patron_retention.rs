@@ -6,6 +6,7 @@
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patrons::{PatronOutput, Retention, RetentionApplied};
+use elzevir_app::tasks::Task;
 use elzevir_domain::patron::PatronId;
 use jiff::Span;
 use jiff::civil::Date;
@@ -14,7 +15,7 @@ use rusqlite::Connection;
 use crate::{CommandFailed, StoreError};
 
 /// The name of the run in `daily_runs`.
-const RUN: &str = "patrons.retention";
+const RUN: &str = Task::Retention.as_str();
 
 /// Expired patrons, the day given or before, not yet anonymized; whether each can be (no
 /// loan, no hold and no debt).

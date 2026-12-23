@@ -8,10 +8,10 @@ use elzevir_app::notice_center::{
 };
 use elzevir_app::notices::{NoticeFailure, NoticeId, NoticeOutcome, NoticeQueue};
 use elzevir_app::patrons::PatronUpdate;
+use elzevir_app::tasks::{Task, TaskCommand, TaskEnd, TaskOutput};
 use elzevir_app::trail::TrailReader;
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
-use jiff::tz::TimeZone;
 
 use super::*;
 
@@ -280,10 +280,8 @@ fn the_list_filters_counts_and_pages() {
 fn each_run_says_when_it_last_went_through_and_what_it_queued() {
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
-    let zone = TimeZone::get("America/Sao_Paulo").unwrap();
-    let runs = || library.store.runs(&zone).unwrap();
     assert_eq!(
-        runs(),
+        library.store.runs().unwrap(),
         RunName::ALL.map(|name| DailyRun {
             name,
             day: None,
@@ -294,14 +292,25 @@ fn each_run_says_when_it_last_went_through_and_what_it_queued() {
 
     let dir = tempfile::tempdir().unwrap();
     let (library, ..) = queued(&dir);
-    submit(
-        &library.store,
-        WriteCommand::Circulation(CirculationCommand::ChargeOverdues {
-            at: at("2026-11-19"),
-        }),
-    )
+    // The fines go every hour: the history of the tasks has their day.
+    let tasks = |command| submit(&library.store, WriteCommand::Tasks(command));
+    let moment = at("2026-11-19").timestamp();
+    let begun = tasks(TaskCommand::Begin {
+        task: Task::Fines,
+        day: date(2026, 11, 19),
+        at: moment,
+    });
+    let Ok(WriteOutput::Tasks(TaskOutput::Begun(run))) = begun else {
+        panic!("{begun:?}");
+    };
+    let end = TaskEnd::done(3);
+    tasks(TaskCommand::Finish {
+        run,
+        at: moment,
+        end,
+    })
     .unwrap();
-    let runs = library.store.runs(&zone).unwrap();
+    let runs = library.store.runs().unwrap();
     assert_eq!(
         runs[0],
         DailyRun {
@@ -311,22 +320,15 @@ fn each_run_says_when_it_last_went_through_and_what_it_queued() {
         }
     );
     assert_eq!(runs[1].day, None, "the due date notices never ran");
-    // The fines run goes every hour: its day is the logged one, in the library's zone.
-    let today = jiff::Timestamp::now().to_zoned(zone).date();
     let fines = runs.iter().find(|run| run.name == RunName::Fines).unwrap();
-    let day = fines.day.unwrap();
-    assert!(
-        (day - today).get_days().abs() <= 1,
-        "{day} is not around {today}"
-    );
-    assert_eq!(fines.queued, None);
+    assert_eq!((fines.day, fines.queued), (Some(date(2026, 11, 19)), None));
 
     // The next day without a loan three days late queues none, and says so.
     assert_eq!(library.run("2026-11-20"), 0);
     assert_eq!(
         library
             .store
-            .runs(&TimeZone::UTC)
+            .runs()
             .unwrap()
             .into_iter()
             .next()

@@ -1,3 +1,5 @@
+-- Undo migration 293 (the history of the server's tasks).
+DROP TABLE task_runs;
 -- Undo migration 292 (the rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;

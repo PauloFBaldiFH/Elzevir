@@ -1256,6 +1256,8 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_patron_block_columns`,
     // `circulation_settings::add_auto_return_column`.
     "",
+    // 293: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
+    include_str!("task_runs.sql"),
 ];
 
 /// The migration that creates `match_keys`.

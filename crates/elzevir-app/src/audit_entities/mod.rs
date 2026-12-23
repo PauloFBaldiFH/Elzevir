@@ -419,6 +419,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Invoices(command) => families::invoice(command, output),
         WriteCommand::LateOrders(command) => families::late_order(command),
         WriteCommand::Budgets(command) => families::budget(command, output),
+        // The run is in the history of its task (tasks.md, item 5).
+        WriteCommand::Tasks(_) => Touched::Nothing(Untouched::Run),
     }
 }
 
