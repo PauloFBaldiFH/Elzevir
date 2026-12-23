@@ -12,14 +12,17 @@
 //!   them);
 //! - both;
 //! - a merge of two records, one of them with 200 Items, and its undoing, again and again
-//!   (`CatalogCommand::MergeInstances`, docs/specs/catalog/record-merge.md, item 1).
+//!   (`CatalogCommand::MergeInstances`, docs/specs/catalog/record-merge.md, item 1);
+//! - a change of the end of the enrolment of 20,000 patrons, in slices of 500, again and
+//!   again (docs/specs/circulation/patron-batches.md, item 3).
 //!
 //! Criterion reports the mean wait of a checkout. Each scenario also prints the median, the
 //! 95th and 99th percentiles and the maximum over every checkout it timed, and how often the
 //! queue was full and the desk was told "The system is busy. Try again.", which is what the
 //! budget is about: a 95th percentile under 50 ms with 8 desks and a batch in progress.
 //! The results and what they decide are in `docs/performance/t-med-01-writer-queue.md`.
-//! Run with `cargo bench -p elzevir --bench writer_queue`.
+//! Run with `cargo bench -p elzevir --bench writer_queue`, and one load alone with its name
+//! at the end, such as `-- "change of 20,000 patrons"`.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -41,15 +44,17 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
-use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
 use elzevir_app::marc_mapping::marc_to_bibframe;
 use elzevir_app::parallelism::Parallelism;
+use elzevir_app::patron_batches::{MAX_PATRONS, PatronChange, change_all};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::record_merge::{InstanceMerge, ReadInstance, UndoMerge};
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronId};
@@ -84,6 +89,7 @@ enum Load {
     Import,
     Both,
     Merge,
+    Patrons,
 }
 
 impl Load {
@@ -94,6 +100,7 @@ impl Load {
             Self::Import => "import of 10,000 records",
             Self::Both => "batch and import",
             Self::Merge => "merge of 200 Items",
+            Self::Patrons => "change of 20,000 patrons",
         }
     }
 }
@@ -107,6 +114,8 @@ struct Library {
     batch: Vec<InstanceId>,
     /// The record that stays and the one with 200 Items that goes.
     merge: (InstanceId, InstanceId),
+    readers: Vec<PatronId>,
+    clerk: StaffId,
     import: Vec<u8>,
     directory: TempDir,
 }
@@ -130,6 +139,7 @@ fn writer_queue(criterion: &mut Criterion) {
         Load::Import,
         Load::Both,
         Load::Merge,
+        Load::Patrons,
     ] {
         let timings = Timings::default();
         let stop = AtomicBool::new(false);
@@ -146,6 +156,9 @@ fn writer_queue(criterion: &mut Criterion) {
             }
             if load == Load::Merge {
                 scope.spawn(|| merge_and_undo(&library, &stop, &merges));
+            }
+            if load == Load::Patrons {
+                scope.spawn(|| patron_changes(&library, &stop, &changes));
             }
             group.bench_function(load.name(), |bench| {
                 bench.iter_custom(|iterations| desks(&library, iterations, &timings));
@@ -265,6 +278,29 @@ fn batch_changes(library: &Library, stop: &AtomicBool, changes: &AtomicU64) {
             .unwrap()
             .wait()
             .unwrap();
+        changes.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+/// The change of the enrolment of every patron of the batch, to one day and to another,
+/// until told to stop. Counts the patrons changed.
+fn patron_changes(library: &Library, stop: &AtomicBool, changes: &AtomicU64) {
+    let mut turn = false;
+    while !stop.load(Ordering::Relaxed) {
+        turn = !turn;
+        let day = if turn {
+            date(2028, 12, 31)
+        } else {
+            date(2027, 12, 31)
+        };
+        change_all(
+            &library.store,
+            library.clerk,
+            &library.readers,
+            PatronChange::Expires(day),
+            jiff::Timestamp::UNIX_EPOCH,
+        )
+        .unwrap();
         changes.fetch_add(1, Ordering::Relaxed);
     }
 }
@@ -392,7 +428,8 @@ fn library() -> Library {
     let import = without_barcodes(STAFF_EXPORT).repeat(IMPORT_COPIES);
     create_codes(&store, &import);
     let (desk, other) = desk_codes(&store);
-    let patrons = patrons(&store, desk);
+    let clerk = clerk(&store);
+    let (patrons, readers) = patrons(&store, desk);
     let lent = record(&store, "Desk copies".to_owned());
     for desk in 0..DESKS {
         for number in 0..DESK_ITEMS {
@@ -422,6 +459,8 @@ fn library() -> Library {
         patrons,
         batch,
         merge,
+        readers,
+        clerk,
         import,
         directory,
     }
@@ -471,8 +510,22 @@ fn desk_codes(store: &ElzevirStore) -> (BranchId, BranchId) {
     (branch("Central"), branch("Anexo"))
 }
 
-/// 64 fictional patrons of one category, enrolled at `branch`.
-fn patrons(store: &ElzevirStore, branch: BranchId) -> Vec<PatronId> {
+/// The staff account that changes patrons, the first of the library.
+fn clerk(store: &ElzevirStore) -> StaffId {
+    submit(
+        store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "clerk".to_owned(),
+            password_hash: "disabled".to_owned(),
+            permissions: Permission::ALL.into_iter().collect(),
+        }),
+    );
+    StaffId(1)
+}
+
+/// Fictional patrons of one category, enrolled at `branch`: 64 who borrow, and the 20,000
+/// of a batch.
+fn patrons(store: &ElzevirStore, branch: BranchId) -> (Vec<PatronId>, Vec<PatronId>) {
     let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
         store,
         WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
@@ -482,10 +535,10 @@ fn patrons(store: &ElzevirStore, branch: BranchId) -> Vec<PatronId> {
     ) else {
         panic!("no category");
     };
-    (0..64)
+    let pending: Vec<_> = (0..64 + MAX_PATRONS)
         .map(|number| {
             let fields = PatronFields {
-                cardnumber: format!("P{number:04}"),
+                cardnumber: format!("P{number:05}"),
                 surname: format!("Leitor {number}"),
                 first_name: None,
                 preferred_name: None,
@@ -505,15 +558,22 @@ fn patrons(store: &ElzevirStore, branch: BranchId) -> Vec<PatronId> {
                 reading_history: ReadingHistory::NotKept,
                 extra: Vec::new(),
             };
-            let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(
-                store,
-                WriteCommand::Patrons(PatronCommand::Add(Box::new(fields))),
-            ) else {
+            store
+                .submit_waiting(WriteCommand::Patrons(PatronCommand::Add(Box::new(fields))))
+                .unwrap()
+        })
+        .collect();
+    let mut added: Vec<PatronId> = pending
+        .into_iter()
+        .map(|pending| {
+            let WriteOutput::Patrons(PatronOutput::Added(patron)) = pending.wait().unwrap() else {
                 panic!("no patron");
             };
             patron
         })
-        .collect()
+        .collect();
+    let readers = added.split_off(64);
+    (added, readers)
 }
 
 /// A Work and Instance titled `title`, without Items.

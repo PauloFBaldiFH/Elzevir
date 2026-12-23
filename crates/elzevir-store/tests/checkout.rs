@@ -305,6 +305,7 @@ impl Library {
                 desk: None,
                 at,
                 by_patron: None,
+                as_shown: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => Ok(done),
@@ -2223,6 +2224,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
                 desk: None,
                 at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
                 by_patron: None,
+                as_shown: None,
             },
         )
     };

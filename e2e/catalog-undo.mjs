@@ -193,7 +193,8 @@ async function check(name, browser, base, dir) {
   await page.keyboard.press("Control+Enter");
   await until(page, async () => codes().includes("000999"), `${name}: the grid saved`);
   await says("Saved.");
-  await notice.getByRole("button", { name: "Undo" }).click();
+  // Undoing with nothing typed reads the page again: the next address waits for that.
+  await Promise.all([page.waitForEvent("load"), notice.getByRole("button", { name: "Undo" }).click()]);
   await until(page, async () => codes() === all, `${name}: the barcodes back: ${codes()}`);
   await says("Undone. 1 block");
 

@@ -113,6 +113,7 @@ mod tests {
             several,
             field: field_of(field),
             through: None,
+            part: None,
             measure: None,
             choice: None,
         }

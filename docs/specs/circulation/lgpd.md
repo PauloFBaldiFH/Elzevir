@@ -35,6 +35,7 @@
    - `lists`: the patron's own lists with their titles, sharees and waiting links, and the lists shared with them by name and owner ([OPAC lists](../opac/lists.md), item 28);
    - `message_preferences`: the patron's own choices of messages, without the category's defaults ([message preferences](message-preferences.md));
    - `messages`: the messages for the patron and those about the patron for the desk, with their days ([patron messages](patron-messages.md), item 7);
+   - `batches`: what each batch changed in the patron, with its number and day and the value before and after ([changing many patrons](patron-batches.md), item 2);
    - `origins`: where an import plan brought the patron from, with the ID they have in that system;
    - `record_access`: when the record was opened, the CPF shown, or a copy made, without identifying who did it (the login is staff data, not patron data).
    Each list includes every table column, so a new column appears automatically.
@@ -132,7 +133,7 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
     | guarantor | the patron is the guarantor of another patron |
     | desk | a circulation command in the audit log that still names the patron |
 
-    What only describes the record is not movement and goes with it: additional fields, message preferences, the password and its recovery link, linked Telegram chats, the patron's own guarantors, and the note of where an import brought the record from.
+    What only describes the record is not movement and goes with it: additional fields, message preferences, the password and its recovery link, linked Telegram chats, the patron's own guarantors, the note of where an import brought the record from, and the values a batch changed ([changing many patrons](patron-batches.md), item 2).
 42. **Declared, not listed in code.** Each table of the declaration (item 22) with a column that references the patron says, in `movement`, which of those columns are movement and of which kind; the others go with the record. `codegen` refuses a table that does not say, so a table declared later blocks the deletion or goes with the record by decision, never by oversight. A table that follows another (`through`) says nothing: its rows exist only with the rows of the other.
 43. **In one transaction.** The check and the deletion are one command of the writer, so a loan made a moment before is seen, and a loan sent a moment after finds no patron. An anonymized patron and an unknown number are refused as unknown (item 16).
 44. **The audit log.** The logged commands that name the patron lose the personal fields, as in item 5 (card numbers and CPFs, current and former). The command itself logs only the patron's number and who did it.
@@ -198,4 +199,4 @@ Decided by Paulo on 2026-12-21, before the Microsoft Store release: what a patro
 
 ## 6. Limits
 
-Outside the command's reach: server logs on disk, earlier backups, and printed copies of notices and receipts. The library manages them under its retention policy.
+Outside the command's reach: server logs on disk, earlier backups, printed copies of notices and receipts, and the copies of notices in the library's mailbox ([notices](notices.md), item 18d). The library manages them under its retention policy.
