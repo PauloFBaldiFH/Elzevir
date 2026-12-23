@@ -21,7 +21,7 @@ use elzevir_domain::hold_fee::HoldFeeDue;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_web_templates::{
-    HoldItemChoice, HoldTitle, Notice, PatronPick, StaffTitleHolds, TitleHolding,
+    HoldItemChoice, HoldTitle, I18n, Notice, PatronPick, StaffTitleHolds, TitleHolding,
 };
 use jiff::civil::Date;
 
@@ -118,7 +118,7 @@ impl Typed {
 }
 
 /// A title asked for, with the Items its holds are placed through.
-struct Title {
+struct AskedTitle {
     instance: InstanceId,
     title: String,
     /// What a hold on it costs the patron being served, when it does.
@@ -135,7 +135,7 @@ struct Copy {
     label: String,
 }
 
-impl Title {
+impl AskedTitle {
     fn shown(self, why: Option<String>) -> HoldTitle {
         HoldTitle {
             instance: self.instance.0,
@@ -180,7 +180,7 @@ async fn asked(
 }
 
 /// Reads the titles; one deleted since it was selected is left out.
-async fn titles(state: &AppState, asked: Vec<InstanceId>) -> Result<Vec<Title>, StatusCode> {
+async fn titles(state: &AppState, asked: Vec<InstanceId>) -> Result<Vec<AskedTitle>, StatusCode> {
     let worker = state.clone();
     tokio::task::spawn_blocking(move || {
         let (catalog, t) = (&worker.inner.opac.catalog, &worker.inner.i18n);
@@ -191,7 +191,7 @@ async fn titles(state: &AppState, asked: Vec<InstanceId>) -> Result<Vec<Title>, 
                 continue;
             };
             let items = catalog.items(instance)?;
-            titles.push(Title {
+            titles.push(AskedTitle {
                 instance,
                 title: view.title,
                 fee: None,
@@ -331,7 +331,7 @@ async fn page(
 
 /// The Items of the only title of `titles`, with the ones `chosen`: nothing to choose with
 /// several titles, or with one Item only.
-fn choosable(titles: &[Title], chosen: &[ItemId]) -> Vec<HoldItemChoice> {
+fn choosable(titles: &[AskedTitle], chosen: &[ItemId]) -> Vec<HoldItemChoice> {
     let [title] = titles else { return Vec::new() };
     if title.items.len() < 2 {
         return Vec::new();
@@ -395,7 +395,7 @@ async fn tell_fees(
     state: &AppState,
     loans: Arc<dyn LoanDesk>,
     patron: PatronId,
-    titles: &mut [Title],
+    titles: &mut [AskedTitle],
 ) {
     let instances: Vec<InstanceId> = titles.iter().map(|title| title.instance).collect();
     let (worker, today) = (state.clone(), now(state).date());
@@ -473,6 +473,36 @@ async fn choose(
     answer
 }
 
+/// The patron the form means, when it is one and nothing else is refused; what is missing
+/// joins `shown`.
+async fn one_patron(
+    t: &I18n,
+    patrons: Arc<dyn PatronDesk>,
+    typed: Typed,
+    shown: &mut Shown,
+) -> Result<(Option<PatronId>, Typed), Box<Response>> {
+    let read = tokio::task::spawn_blocking(move || (patron_of(&*patrons, &typed), typed)).await;
+    let (found, typed) = match read {
+        Ok((Ok(found), typed)) => (found, typed),
+        Ok((Err(error), _)) => return Err(Box::new(crate::patrons::failed(&error))),
+        Err(_) => return Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
+    };
+    let patron = match found {
+        For::One(patron) if shown.notices.is_empty() => Some(patron),
+        For::One(_) => None,
+        For::Pick(picks) => {
+            shown.picks = picks;
+            shown.notices.push(refused(t.get("title-holds-pick")));
+            None
+        }
+        For::Nobody(why) => {
+            shown.notices.push(refused(t.get(why)));
+            None
+        }
+    };
+    Ok((patron, typed))
+}
+
 /// `POST /equipe/circulacao/reservar`: one record-level hold on each title for the patron,
 /// in order. Without `op=place` it is the page itself, for a form of titles that posts.
 ///
@@ -514,24 +544,9 @@ async fn place(
     shown
         .notices
         .extend(too_many(&state, &policy, titles.len()));
-    let (found, typed) =
-        match tokio::task::spawn_blocking(move || (patron_of(&*patrons, &typed), typed)).await {
-            Ok((Ok(found), typed)) => (found, typed),
-            Ok((Err(error), _)) => return crate::patrons::failed(&error),
-            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
-        };
-    let patron = match found {
-        For::One(patron) if shown.notices.is_empty() => Some(patron),
-        For::One(_) => None,
-        For::Pick(picks) => {
-            shown.picks = picks;
-            shown.notices.push(refused(t.get("title-holds-pick")));
-            None
-        }
-        For::Nobody(why) => {
-            shown.notices.push(refused(t.get(why)));
-            None
-        }
+    let (patron, typed) = match one_patron(t, patrons, typed, &mut shown).await {
+        Ok(read) => read,
+        Err(response) => return *response,
     };
     // One title with Items chosen places a hold on each of them.
     let on_items = titles.len() == 1 && !typed.items.is_empty();
@@ -624,7 +639,7 @@ async fn on_each_item(
     state: &AppState,
     by: (&ActiveSession, &Arc<dyn LoanDesk>),
     wanted: &Wanted,
-    (title, chosen): (&Title, &[ItemId]),
+    (title, chosen): (&AskedTitle, &[ItemId]),
     items: &mut Vec<HoldItemChoice>,
 ) -> Done {
     let mut done = Done::NONE;

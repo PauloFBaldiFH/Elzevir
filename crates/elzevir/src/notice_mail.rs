@@ -415,9 +415,9 @@ fn send_reports(
     let (mut sent, mut failed) = (0, 0);
     for report in reports {
         match tell_branch(store, settings, report)? {
-            Some(NoticeOutcome::Sent) => sent += 1,
-            Some(_) => failed += 1,
-            None => {}
+            Told::Sent => sent += 1,
+            Told::Failed => failed += 1,
+            Told::NoAddress => {}
         }
     }
     Some((sent, failed))
@@ -435,27 +435,41 @@ struct BranchReport {
     told: CirculationCommand,
 }
 
+/// What became of a report.
+enum Told {
+    /// It went out.
+    Sent,
+    /// The server refused it.
+    Failed,
+    /// The branch has nowhere to be told.
+    NoAddress,
+}
+
 /// Sends `report` to the address the library set, else to the branch's, else to the
-/// library's reply address, and records that the branch was told. With no address the branch
-/// is not told, and the inner answer is `None`; the outer one is `None` when the storage or
-/// the server could not be reached.
+/// library's reply address, and records that the branch was told. `None` when the storage
+/// or the server could not be reached.
 fn tell_branch(
     store: &ElzevirStore,
     settings: &MailSettings,
     report: BranchReport,
-) -> Option<Option<NoticeOutcome>> {
+) -> Option<Told> {
     let branch = report.branch.as_deref().and_then(|text| text.parse().ok());
     let Some(to) = report.to.or(branch).or_else(|| settings.reply_to.clone()) else {
-        return Some(None);
+        return Some(Told::NoAddress);
     };
     let transport = settings.transport().ok()?;
     let Delivery::Done(outcome) = deliver_to(&transport, settings, report.text, (to, None)) else {
         return None;
     };
+    let told = if outcome == NoticeOutcome::Sent {
+        Told::Sent
+    } else {
+        Told::Failed
+    };
     let marked = store
         .submit(WriteCommand::Circulation(report.told))
         .map(elzevir_store::Pending::wait);
-    matches!(marked, Ok(Ok(_))).then_some(Some(outcome))
+    matches!(marked, Ok(Ok(_))).then_some(told)
 }
 
 /// Sends up to [`BATCH`] pending notices and records each outcome; how many were sent and
@@ -953,13 +967,13 @@ mod tests {
                 .collect::<Vec<_>>()
         };
         let central = ("Central".to_owned(), 1);
-        assert_eq!(waiting(&store), [central.clone()]);
+        assert_eq!(waiting(&store), std::slice::from_ref(&central));
         // Nobody listens on the port: tried again later.
-        let nobody = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let nobody = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = nobody.local_addr().unwrap().port();
         drop(nobody);
         assert_eq!(send_reports(&store, &settings(port), &t, day(19)), None);
-        assert_eq!(waiting(&store), [central.clone()]);
+        assert_eq!(waiting(&store), std::slice::from_ref(&central));
 
         let (port, server) = mail_server(false);
         assert_eq!(

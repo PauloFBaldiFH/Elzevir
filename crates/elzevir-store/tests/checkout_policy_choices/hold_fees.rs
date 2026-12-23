@@ -115,8 +115,8 @@ fn third(state: &str) -> ItemStatus {
             lost: 1,
             ..ItemStatus::default()
         },
-        Some((_, "for reference")) => super::desk_statuses::with_status(1),
-        Some((_, "on order")) => super::desk_statuses::with_status(-1),
+        Some((_, "for reference")) => desk_statuses::with_status(1),
+        Some((_, "on order")) => desk_statuses::with_status(-1),
         _ => ItemStatus::default(),
     }
 }

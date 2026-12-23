@@ -1847,6 +1847,27 @@ fn api_token(address: SocketAddr) -> String {
     body.get("token").unwrap().as_str().unwrap().to_owned()
 }
 
+/// Lends 0001 now, as the server reads the real clock: the loan is not overdue.
+fn lend_now(store: &elzevir_store::ElzevirStore, patron: i64) {
+    submit(
+        store,
+        WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+            patron: PatronId(patron),
+            barcode: "0001".to_owned(),
+            desk: BranchId(1),
+            on_site: false,
+            confirmed: true,
+            exception: None,
+            keep_loan_period: false,
+            later_in_list: false,
+            chosen_due: None,
+            automatic_renewal: false,
+            at: jiff::Zoned::now()
+                .with_time_zone(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap()),
+        })),
+    );
+}
+
 #[test]
 fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
     let data = tempfile::tempdir().unwrap();
@@ -1864,24 +1885,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
             ],
         })),
     );
-    // Lent now, as the server reads the real clock: the loan is not overdue.
-    submit(
-        &store,
-        WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
-            patron: PatronId(ana),
-            barcode: "0001".to_owned(),
-            desk: BranchId(1),
-            on_site: false,
-            confirmed: true,
-            exception: None,
-            keep_loan_period: false,
-            later_in_list: false,
-            chosen_due: None,
-            automatic_renewal: false,
-            at: jiff::Zoned::now()
-                .with_time_zone(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap()),
-        })),
-    );
+    lend_now(&store, ana);
     store.shutdown().unwrap();
     let (_server, address) = start_with_password(data.path(), ana);
     let account = "/api/v1/patron/account";

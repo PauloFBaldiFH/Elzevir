@@ -19,6 +19,7 @@ use elzevir_domain::policy::Source;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{I18n, Notice};
+use jiff::Zoned;
 
 use crate::AppState;
 use crate::circulation::{due_text, money, refusal_notices, refused};
@@ -214,8 +215,40 @@ const fn held_key(held: HeldFor) -> &'static str {
     }
 }
 
+/// What comes next for a refusal an exception goes past: who may open one is told to, and
+/// the others whom to ask.
+const fn by_exception(
+    sources: &Sources<'_>,
+    opens: &'static str,
+    asks: &'static str,
+) -> &'static str {
+    if sources.may_open_exception {
+        opens
+    } else {
+        asks
+    }
+}
+
+/// A date chosen after the one of the loan period.
+fn due_beyond(t: &I18n, (chosen, period): (&Zoned, &Zoned), sources: &Sources<'_>) -> Explained {
+    let dates = [
+        ("chosen", &*due_text(t, chosen)),
+        ("period", &*due_text(t, period)),
+    ];
+    line(
+        t.get_texts("checkout-confirm-due-beyond", &dates),
+        t.get("loan-source-loan-period"),
+        t.get(by_exception(
+            sources,
+            "loan-next-open-exception-or-sooner",
+            "loan-next-ask-exception-or-sooner",
+        )),
+    )
+}
+
 /// The parts of a reason a checkout asks to confirm.
 pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Explained {
+    let next = |opens, asks| by_exception(sources, opens, asks);
     match reason {
         Confirm::Renew => line(
             t.get("checkout-confirm-renew"),
@@ -255,22 +288,20 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             limit_source(t, too_many, sources),
             next_for_rule(
                 t,
-                if sources.may_open_exception {
-                    "loan-next-open-exception-or-return"
-                } else {
-                    "loan-next-ask-exception-or-return"
-                },
+                next(
+                    "loan-next-open-exception-or-return",
+                    "loan-next-ask-exception-or-return",
+                ),
                 sources,
             ),
         ),
         Confirm::NotForLoan(_) => line(
             t.get("checkout-confirm-not-for-loan"),
             t.get("loan-source-item"),
-            t.get(if sources.may_open_exception {
-                "loan-next-open-exception-or-status"
-            } else {
-                "loan-next-ask-exception-or-status"
-            }),
+            t.get(next(
+                "loan-next-open-exception-or-status",
+                "loan-next-ask-exception-or-status",
+            )),
         ),
         Confirm::Lost { origin, .. } => line(
             t.get("checkout-confirm-lost"),
@@ -301,21 +332,7 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-source-chosen-date"),
             t.get("loan-next-confirm-past-date"),
         ),
-        Confirm::DueBeyond { chosen, period } => line(
-            t.get_texts(
-                "checkout-confirm-due-beyond",
-                &[
-                    ("chosen", &due_text(t, chosen)),
-                    ("period", &due_text(t, period)),
-                ],
-            ),
-            t.get("loan-source-loan-period"),
-            t.get(if sources.may_open_exception {
-                "loan-next-open-exception-or-sooner"
-            } else {
-                "loan-next-ask-exception-or-sooner"
-            }),
-        ),
+        Confirm::DueBeyond { chosen, period } => due_beyond(t, (chosen, period), sources),
         Confirm::Held(held) => line(
             t.get(held_key(*held)),
             t.get("loan-source-hold"),

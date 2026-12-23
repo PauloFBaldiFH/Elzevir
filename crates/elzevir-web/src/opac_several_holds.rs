@@ -54,7 +54,7 @@ struct Asks {
 }
 
 /// A title asked for: its Instance, its title and the barcode its holds are placed through.
-struct Title {
+struct AskedTitle {
     instance: InstanceId,
     title: String,
     /// What a hold on it costs, when it does.
@@ -81,7 +81,7 @@ async fn read(
     state: &AppState,
     patron: &PatronIdentity,
     asked: Vec<InstanceId>,
-) -> Result<(Vec<Title>, Vec<PickupChoice>), StatusCode> {
+) -> Result<(Vec<AskedTitle>, Vec<PickupChoice>), StatusCode> {
     let worker = state.clone();
     let patron = patron.id;
     tokio::task::spawn_blocking(move || {
@@ -98,7 +98,7 @@ async fn read(
             let page = opac::record(catalog, instance)
                 .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
                 .ok_or(StatusCode::NOT_FOUND)?;
-            titles.push(Title {
+            titles.push(AskedTitle {
                 instance,
                 title: page.instance.title,
                 fee,
@@ -219,7 +219,7 @@ async fn form(
     }
 }
 
-fn shown(title: Title, why: Option<String>) -> HoldTitle {
+fn shown(title: AskedTitle, why: Option<String>) -> HoldTitle {
     HoldTitle {
         instance: title.instance.0,
         title: title.title,
