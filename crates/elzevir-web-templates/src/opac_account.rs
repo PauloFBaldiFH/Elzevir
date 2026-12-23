@@ -84,6 +84,8 @@ pub enum OwnPasswordStep {
     Form {
         /// Message key of the refusal, if any.
         error: Option<&'static str>,
+        /// Whether the staff set the password and the account waits for another one (item 86).
+        must_change: bool,
     },
     /// The password changed.
     Done,
