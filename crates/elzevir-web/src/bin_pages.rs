@@ -755,6 +755,9 @@ pub(crate) fn refusal_text(t: &I18n, refusal: &RestoreRefusal) -> String {
             ),
         ),
         RestoreRefusal::PlaceMissing(missing) => missing_text(t, missing),
+        RestoreRefusal::Merged { into, .. } => {
+            t.get_with("bin-refused-merged", "block", &number_text(t, *into))
+        }
         // The page is read again right after, with what the deletion has now.
         RestoreRefusal::DeletionGone(_) | RestoreRefusal::DeletionOfRecords(_) => {
             t.get("bin-refused-changed")
@@ -770,7 +773,7 @@ fn missing_text(t: &I18n, missing: &MissingPlace) -> String {
 }
 
 /// What no longer fits, in words (item 13).
-fn unfit_text(t: &I18n, unfit: &Unfit) -> String {
+pub(crate) fn unfit_text(t: &I18n, unfit: &Unfit) -> String {
     let id = |id: i64| id.to_string();
     let numbered = |entity, id| number_text(t, EntityRef { entity, id });
     match unfit {
@@ -892,6 +895,10 @@ mod tests {
             RestoreRefusal::WorkMissing(WorkId(3)),
             RestoreRefusal::PlaceMissing(MissingPlace::Branch(name())),
             RestoreRefusal::PlaceMissing(MissingPlace::Policy(name())),
+            RestoreRefusal::Merged {
+                into: block,
+                batch: elzevir_domain::catalog::BatchId(1),
+            },
             RestoreRefusal::DeletionGone(1),
             RestoreRefusal::DeletionOfRecords(1),
         ];

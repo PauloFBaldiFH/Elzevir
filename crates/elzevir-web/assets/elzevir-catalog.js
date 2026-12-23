@@ -1086,7 +1086,7 @@ function changeOf(field, value) {
   return property ? { [field.dataset.change]: { property, rows: value } } : { [field.dataset.change]: value };
 }
 
-function snapshot(form) {
+export function snapshot(form) {
   const values = {};
   for (const field of form.querySelectorAll(".form-field[data-change]")) {
     values[fieldKey(field)] = JSON.stringify(fieldValue(field));
@@ -1094,7 +1094,7 @@ function snapshot(form) {
   return values;
 }
 
-function changes(form) {
+export function changes(form) {
   const before = JSON.parse(form.dataset.initial || "{}");
   const now = snapshot(form);
   const list = [];
@@ -1135,7 +1135,7 @@ function createBody(form) {
 const dirty = (form) => changes(form).length > 0;
 
 // A form or an item grid with something not sent yet.
-function dirtyForm(scope) {
+export function dirtyForm(scope) {
   return [...scope.querySelectorAll(".record-form, elz-item-grid")].find((editor) => (editor.localName === "elz-item-grid" ? editor.dirty : dirty(editor))) ?? null;
 }
 
@@ -1164,14 +1164,20 @@ function clearErrors(form) {
   for (const row of form.querySelectorAll(".form-row.invalid-row")) row.classList.remove("invalid-row");
 }
 
-function showAlert(form, text) {
+export function showAlert(form, text) {
   const alert = form.querySelector(".form-alert");
   if (!alert) return;
   alert.textContent = text;
   alert.hidden = false;
 }
 
-async function reloadFields(card) {
+// The answer to a save says where to undo it (undo.md, item 24): the page's notice offers it.
+function offerUndo(response) {
+  const address = response.headers.get("X-Elzevir-Undo");
+  if (address) document.dispatchEvent(new CustomEvent("elzevir-saved", { detail: address }));
+}
+
+export async function reloadFields(card) {
   card.querySelector(".all-fields-box")?.remove();
   delete card.dataset.fieldsState;
   await loadFields(card);
@@ -1217,6 +1223,7 @@ async function submitForm(form) {
     return;
   }
   if (response.ok) {
+    offerUndo(response);
     const title = list.find((change) => "Title" in change)?.Title;
     if (title !== undefined) {
       const shown = card.querySelector(".title-main");
@@ -1465,6 +1472,7 @@ async function submitNew(form, options = {}) {
   }
   // A link answers with the Work's new version; a creation with 201.
   if (response.status === 201 || (form.dataset.create === "authority" && response.ok)) {
+    offerUndo(response);
     const answer = await response.json().catch(() => ({}));
     // Nothing is pending any more: the panel goes before the page moves.
     form.dataset.initial = JSON.stringify(snapshot(form));
@@ -2595,6 +2603,19 @@ class ItemGridElement extends HTMLElement {
     } else {
       cell.textContent = value;
     }
+    this.tellFirstPlace(cell.parentElement);
+  }
+
+  // A new row without a location says where the save puts it: the first location of its
+  // home branch (items.md, item 45).
+  tellFirstPlace(row) {
+    if (row.dataset.id) return;
+    const index = this.columns.findIndex((column) => column.list === "locations");
+    const cell = this.cells(row)[index];
+    if (!cell) return;
+    const first = this.offered(cell, this.columns[index]).find((option) => "first" in option.dataset);
+    if (first) cell.dataset.placeholder = first.value;
+    else delete cell.dataset.placeholder;
   }
 
   // A typed name or code becomes the code; anything else stays as typed.
@@ -2964,6 +2985,7 @@ class ItemGridElement extends HTMLElement {
         language: languageChoice,
       },
       volume: tools.querySelector(".call-volume").value,
+      volume_each: tools.querySelector(".call-volume-each").checked,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
       rows: before.map(([, copy, inventory, home, collection], i) => ({
         copy, inventory, home, collection, item: Number(targets[i].dataset.id) || null,
@@ -3463,6 +3485,7 @@ class ItemGridElement extends HTMLElement {
       return;
     }
     if (response.ok) {
+      offerUndo(response);
       const answer = await response.json();
       this.dataset.version = String(answer.version);
       const created = [];
@@ -4134,8 +4157,9 @@ async function confirmMove(form) {
   }
   const confirm = form.querySelector(".move-confirm");
   const problem = form.querySelector(".move-problem");
-  // The list of likely duplicates opens the merge dialog outside the catalog screen.
-  const token = document.querySelector(".catalog, .authority-duplicates")?.dataset.csrf ?? "";
+  // The lists of likely duplicates and of headings without a record open the merge dialog
+  // outside the catalog screen.
+  const token = document.querySelector(".catalog, .authority-duplicates, .authority-unrecorded")?.dataset.csrf ?? "";
   confirm.disabled = true;
   let response;
   try {
@@ -4151,6 +4175,7 @@ async function confirmMove(form) {
     return;
   }
   if (response.ok) {
+    offerUndo(response);
     // An Instance opens the destination's family; an Item's records are read again, and
     // the open family stays open by its fragment.
     if (form.dataset.family) goTo(form.dataset.family);

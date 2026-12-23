@@ -14,7 +14,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::Money;
-use elzevir_domain::policy::{CirculationPolicy, CirculationRow, MoneyLimit};
+use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use rusqlite::{Connection, params};
 
@@ -161,6 +161,19 @@ const ENROLMENT_COLUMNS: [(&str, &str); 1] = [(
          CHECK (membership_expiry_days_notice BETWEEN 0 AND 4294967295)",
 )];
 
+/// The group "Search at the desk" (migration 262; desk-search.md): whether a code no Item
+/// has is looked for in the catalog.
+const DESK_SEARCH_COLUMNS: [(&str, &str); 1] = [(
+    "item_barcode_fallback_search",
+    "ALTER TABLE circulation_settings ADD COLUMN item_barcode_fallback_search INTEGER
+         CHECK (item_barcode_fallback_search IN (0, 1))",
+)];
+
+/// Migration 262: adds the column of the group "Search at the desk" when the row lacks it.
+pub(crate) fn add_desk_search_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DESK_SEARCH_COLUMNS)
+}
+
 /// Migration 236: adds each column of the group "Enrolment" that the row lacks,
 /// and to the patron categories whether they require the notice.
 pub(crate) fn add_enrolment_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -252,6 +265,140 @@ pub(crate) fn add_service_columns(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &SERVICE_COLUMNS)
 }
 
+/// The notices of a renewal and of a hold placed (migration 260;
+/// renewal-and-hold-placed-notices.md, item 1): whether the library sends each; empty means
+/// Koha's value.
+const EVENT_NOTICE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "renewal_notice",
+        "ALTER TABLE circulation_settings ADD COLUMN renewal_notice INTEGER
+             CHECK (renewal_notice IN (0, 1))",
+    ),
+    (
+        "hold_placed_patron_email",
+        "ALTER TABLE circulation_settings ADD COLUMN hold_placed_patron_email INTEGER
+             CHECK (hold_placed_patron_email IN (0, 1))",
+    ),
+    (
+        "hold_placed_library_email",
+        "ALTER TABLE circulation_settings ADD COLUMN hold_placed_library_email INTEGER
+             CHECK (hold_placed_library_email IN (0, 1))",
+    ),
+];
+
+/// The printed overdue notices (migration 260; notices.md, items 33a and 33d): the most
+/// Items one lists, and whether the library is told by e-mail of those that wait on paper
+/// for want of an address; empty means Koha's value.
+const PRINTED_NOTICE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "print_notices_max_lines",
+        "ALTER TABLE circulation_settings ADD COLUMN print_notices_max_lines INTEGER
+             CHECK (print_notices_max_lines BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "email_overdues_no_email",
+        "ALTER TABLE circulation_settings ADD COLUMN email_overdues_no_email INTEGER
+             CHECK (email_overdues_no_email IN (0, 1))",
+    ),
+];
+
+/// Migration 260: adds the columns of the notices of a renewal and of a hold placed, and of
+/// the printed notices, that the row lacks.
+pub(crate) fn add_event_notice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &EVENT_NOTICE_COLUMNS)?;
+    add_missing(connection, &PRINTED_NOTICE_COLUMNS)
+}
+
+/// The days before the end of an enrolment its warning starts (expiry-notices.md, item 11)
+/// and the length of the card numbers (patrons.md, item 53); empty means Koha's default.
+const DEPARTURE_COLUMNS: [(&str, &str); 3] = [
+    (
+        "notify_borrower_departure",
+        "ALTER TABLE circulation_settings ADD COLUMN notify_borrower_departure INTEGER
+             CHECK (notify_borrower_departure BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "cardnumber_shortest",
+        "ALTER TABLE circulation_settings ADD COLUMN cardnumber_shortest INTEGER
+             CHECK (cardnumber_shortest BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "cardnumber_longest",
+        "ALTER TABLE circulation_settings ADD COLUMN cardnumber_longest INTEGER
+             CHECK (cardnumber_longest BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 269: adds each column of the warning and of the card numbers that the row
+/// lacks.
+pub(crate) fn add_departure_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DEPARTURE_COLUMNS)
+}
+
+/// The guarantor's fields copied into a dependent's form (guarantors.md, item 17): their
+/// names joined by commas, empty for none; `NULL` means Koha's default.
+const DEPENDENT_COLUMNS: [(&str, &str); 1] = [(
+    "dependent_prefill_fields",
+    "ALTER TABLE circulation_settings ADD COLUMN dependent_prefill_fields TEXT
+         CHECK (length(dependent_prefill_fields) <= 40)",
+)];
+
+/// Migration 270: adds the column of the dependents' form when the row lacks it.
+pub(crate) fn add_dependent_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DEPENDENT_COLUMNS)
+}
+
+/// What a patron who changes category takes from the new one (patrons.md, item 58):
+/// Koha's names; `NULL` means Koha's default.
+const CATEGORY_MOVE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "update_expiry_date_on_category_change",
+        "ALTER TABLE circulation_settings ADD COLUMN update_expiry_date_on_category_change TEXT
+             CHECK (update_expiry_date_on_category_change IN ('yes', 'softyes', 'softno', 'no'))",
+    ),
+    (
+        "update_messaging_prefs_on_category_change",
+        "ALTER TABLE circulation_settings
+             ADD COLUMN update_messaging_prefs_on_category_change TEXT
+             CHECK (update_messaging_prefs_on_category_change IN ('yes', 'softyes', 'softno', 'no'))",
+    ),
+];
+
+/// Migration 271: adds each column of a change of category that the row lacks.
+pub(crate) fn add_category_move_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CATEGORY_MOVE_COLUMNS)
+}
+
+/// What the library lets its patrons do, and what a failed notice does to them; empty means
+/// Koha's value.
+const PATRON_CHOICE_COLUMNS: [(&str, &str); 3] = [
+    // Whether a failed notice restricts its patron (notices.md, item 17a).
+    (
+        "restrict_failed_notices",
+        "ALTER TABLE circulation_settings ADD COLUMN restrict_failed_notices INTEGER
+         CHECK (restrict_failed_notices IN (0, 1))",
+    ),
+    // In which states a patron moves their hold to another pickup branch (patron-account.md,
+    // item 25b), Koha's names joined by commas.
+    (
+        "patron_changes_pickup",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_changes_pickup
+         TEXT CHECK (length(patron_changes_pickup) <= 64)",
+    ),
+    // Whether patrons write notes about their loans (loan-notes.md, item 1).
+    (
+        "patron_loan_notes",
+        "ALTER TABLE circulation_settings ADD COLUMN patron_loan_notes
+         INTEGER CHECK (patron_loan_notes IN (0, 1))",
+    ),
+];
+
+/// Adds the columns of those choices that the row lacks (schema.rs,
+/// `PATRON_CHOICES_VERSION`).
+pub(crate) fn add_patron_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PATRON_CHOICE_COLUMNS)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -318,14 +465,31 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::DecreaseLoanHighHoldsControl => "decrease_loan_high_holds_control",
         ChoiceKey::DecreaseLoanHighHoldsValue => "decrease_loan_high_holds_value",
         ChoiceKey::DecreaseLoanHighHoldsDuration => "decrease_loan_high_holds_duration",
+        ChoiceKey::ItemBarcodeFallbackSearch => "item_barcode_fallback_search",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
         ChoiceKey::HoldReminderDays => "hold_reminder_days",
         ChoiceKey::WelcomeEmail => "welcome_email",
         ChoiceKey::PasswordChangeEmail => "password_change_email",
         ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",
+        ChoiceKey::NotifyBorrowerDeparture => "notify_borrower_departure",
+        ChoiceKey::CardnumberShortest => "cardnumber_shortest",
+        ChoiceKey::CardnumberLongest => "cardnumber_longest",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::ServiceIdle => "service_idle",
+        ChoiceKey::RenewalNotice => "renewal_notice",
+        ChoiceKey::HoldPlacedPatronEmail => "hold_placed_patron_email",
+        ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",
+        ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
+        ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
+        ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
+        ChoiceKey::UpdateExpiryDateOnCategoryChange => "update_expiry_date_on_category_change",
+        ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
+            "update_messaging_prefs_on_category_change"
+        }
+        ChoiceKey::RestrictFailedNotices => "restrict_failed_notices",
+        ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
+        ChoiceKey::PatronLoanNotes => "patron_loan_notes",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -503,6 +667,78 @@ fn patrons_at_fine_cap(connection: &Connection, cap: MoneyLimit) -> rusqlite::Re
         .map(|n| u64::try_from(n).unwrap_or(0))
 }
 
+/// The preview of a choice about notices; `None` for a choice without one, and for a value
+/// of another type, which `check` refuses before any write.
+fn notice_impact(
+    connection: &Connection,
+    choice: ChoiceKey,
+    value: ChoiceValue,
+    today: jiff::civil::Date,
+) -> rusqlite::Result<Option<Impact>> {
+    match (choice, value) {
+        (ChoiceKey::MembershipExpiryDaysNotice, ChoiceValue::WholeNumber(days)) => {
+            crate::expiry_notices::impact(connection, today, days)
+        }
+        (ChoiceKey::HoldReminderDays, ChoiceValue::WholeNumber(days)) => {
+            crate::hold_reminders::impact(connection, today, days)
+        }
+        (
+            ChoiceKey::HoldPlacedLibraryEmail
+            | ChoiceKey::EmailOverduesNoEmail
+            | ChoiceKey::PatronLoanNotes,
+            ChoiceValue::Boolean(true),
+        ) => crate::hold_placed_notices::impact(connection).map(Some),
+        (ChoiceKey::PrintNoticesMaxLines, ChoiceValue::WholeNumber(most)) => {
+            crate::notices::prints_shortened(connection, most).map(Some)
+        }
+        (ChoiceKey::RestrictFailedNotices, ChoiceValue::Boolean(true)) => {
+            crate::restrictions::impact(connection).map(Some)
+        }
+        (ChoiceKey::ServiceIdle, ChoiceValue::Option(_)) => Ok(Some(Impact::NextServices)),
+        // A value of another type: `check` refuses it before any write.
+        (_, _) => Ok(None),
+    }
+}
+
+/// How many enrolments the desk marks as about to end, with the days in force and with `days`.
+fn departure_impact(
+    connection: &Connection,
+    file: &CirculationFile,
+    today: jiff::civil::Date,
+    days: u32,
+) -> rusqlite::Result<Impact> {
+    let now = crate::policy::circulation_policy(connection, file)?
+        .notify_borrower_departure()
+        .value;
+    Ok(Impact::EnrolmentsEnding {
+        now: crate::expiry_notices::ending_soon(connection, today, now)?,
+        after: crate::expiry_notices::ending_soon(connection, today, days)?,
+    })
+}
+
+impl ElzevirStore {
+    /// The previews that need the policy in force and the moment, and those of the notices.
+    fn other_impact(
+        &self,
+        connection: &Connection,
+        choice: ChoiceKey,
+        value: ChoiceValue,
+        at: &jiff::Zoned,
+    ) -> rusqlite::Result<Option<Impact>> {
+        match (choice, value) {
+            (ChoiceKey::PatronChangesPickup, ChoiceValue::OptionSet(statuses)) => {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                let in_force = policy.patron_changes_pickup().value;
+                crate::hold_pickup::impact(connection, in_force, statuses).map(Some)
+            }
+            (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => {
+                departure_impact(connection, &self.circulation, at.date(), days).map(Some)
+            }
+            _ => notice_impact(connection, choice, value, at.date()),
+        }
+    }
+}
+
 impl CirculationSettingsStore for ElzevirStore {
     fn circulation_row(&self) -> Result<CirculationRow, CirculationSettingsError> {
         self.readers()
@@ -522,7 +758,6 @@ impl CirculationSettingsStore for ElzevirStore {
         value: ChoiceValue,
         at: &jiff::Zoned,
     ) -> Result<Option<Impact>, CirculationSettingsError> {
-        // Each choice says what it previews, so a new one does not compile without it.
         match (choice, value) {
             (ChoiceKey::ReturnBeforeExpiry, ChoiceValue::Boolean(on)) => self
                 .readers()
@@ -605,17 +840,10 @@ impl CirculationSettingsStore for ElzevirStore {
                     .map(Some)
                     .map_err(|e| unavailable(&e))
             }
-            (ChoiceKey::MembershipExpiryDaysNotice, ChoiceValue::WholeNumber(days)) => self
+            _ => self
                 .readers()
-                .read(|connection| crate::expiry_notices::impact(connection, at.date(), days))
+                .read(|connection| self.other_impact(connection, choice, value, at))
                 .map_err(|e| unavailable(&e)),
-            (ChoiceKey::HoldReminderDays, ChoiceValue::WholeNumber(days)) => self
-                .readers()
-                .read(|connection| crate::hold_reminders::impact(connection, at.date(), days))
-                .map_err(|e| unavailable(&e)),
-            (ChoiceKey::ServiceIdle, ChoiceValue::Option(_)) => Ok(Some(Impact::NextServices)),
-            // A value of another type: `check` refuses it before any write.
-            (_, _) => Ok(None),
         }
     }
 

@@ -1,8 +1,11 @@
-{# Receiving serial issues by their covers (docs/specs/serials/receiving.md, items 35 to 42). #}
+{# Receiving serial issues by their covers (docs/specs/serials/receiving.md, items 35 to 44). #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get("cover-receive-title") }}{% endblock %}
 {% block content %}
+{# Before the field and not deferred, so a reading made as the page opens finds it there;
+   in `main`, so the page is opened whole and not changed in place without it. #}
+<script src="/static/elzevir-covers.js"></script>
 <div class="contents-admin cover-receiving">
 <h1>{{ t.get("cover-receive-title") }}</h1>
 <form method="post" action="/equipe/periodicos/receber" class="cover-form">
@@ -15,7 +18,9 @@
   <p class="form-hint" id="cover-hint">{{ t.get("cover-hint") }}</p>
   {% if let Some(choice) = answer.choice %}{% include "staff_cover_choice.html" %}{% endif %}
 </form>
-<section class="cover-results" id="cover-results" aria-label="{{ t.get("cover-results") }}"{% if answer.line.is_none() %} hidden{% endif %}>
+<p class="visually-hidden" id="cover-said" aria-live="polite"></p>
+<section class="cover-results" id="cover-results" aria-label="{{ t.get("cover-results") }}" data-count="{{ self.count() }}" data-failed="{{ self.failed() }}"{% if answer.line.is_none() %} hidden{% endif %}>
+  <p class="strip-count" id="cover-count"></p>
   <ol class="strip-lines" aria-live="polite">{% if let Some(line) = answer.line %}{% include "staff_cover_line.html" %}{% endif %}</ol>
 </section>
 </div>

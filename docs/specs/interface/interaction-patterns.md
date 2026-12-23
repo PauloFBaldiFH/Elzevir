@@ -59,7 +59,7 @@ Items: `W1-19` (scan after a refusal with confirmation), `W3-04` (merging).
 
 1. After a write, the result offers "Undo" when the command has an inverse.
 2. When it has none, the confirmation **before** the write says so.
-3. The catalog has three levels of undo (`W3-03`). The other modules have the first level wherever an inverse exists: receiving, which already has it; a check-in done by mistake; a payment recorded wrongly, by reversal.
+3. The catalog has three levels of undo (`W3-03`, [undoing the last change](../catalog/undo.md)). The other modules have the first level wherever an inverse exists: receiving, which already has it; a check-in done by mistake; a payment recorded wrongly, by reversal.
 4. An undo is a new command. History is never rewritten.
 
 Items: `W2-34`, `W3-03`, `W3-06`.
@@ -135,7 +135,8 @@ One key, one meaning, in the whole system.
 | `Esc` | One level out | Never discards a draft in silence |
 | `Esc` twice | End the service in progress | Only on the patron card with nothing open. The first says so; never drops what was typed (interaction specification, §24.4, item 5) |
 | `F2` | Edit what is in focus | Block, cell, patron record |
-| `F4`, `F8`, `F9` | Actions of the service in progress: renew, receipt, receive payment | Only on the patron card |
+| `F4`, `F7`, `F8`, `F9` | Actions of the service in progress: renew, choose the due date, receipt, receive payment | Only on the patron card |
+| `F7` | Supplement or special issue | Only when receiving serials by the cover |
 | `↑` `↓` `←` `→` | Move the focus in lists, grids, and blocks | |
 | `Space` | Mark the row | `Ctrl+Space` when the focus lives in a field |
 | `Ctrl+D` | Copy the cell above | In every grid |

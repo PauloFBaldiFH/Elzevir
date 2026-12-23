@@ -3,7 +3,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{I18n, SituationRow};
 
 /// A record under an answer.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -90,6 +90,8 @@ pub struct AssistantTurn {
     pub question: String,
     /// The title of the record, or the name of the screen, that was open and went with it.
     pub about: Option<String>,
+    /// Whether it was about a patron the person chose. Who, only the card says.
+    pub patron: bool,
     /// How far its answer is, until there is one.
     pub live: Option<AssistantLive>,
     /// The answer.
@@ -104,6 +106,66 @@ pub struct AssistantTurn {
     pub places: Vec<AssistantPlace>,
     /// The searches it made.
     pub searches: Vec<AssistantSearch>,
+    /// The numbers of the cards of the patrons it read. The page asks for each card by its
+    /// own route (section 5.6, item 7).
+    pub patrons: Vec<u64>,
+}
+
+/// A patron the search of the panel found.
+#[derive(Clone, Eq, PartialEq)]
+pub struct AssistantPatronRow {
+    /// The patron, for the question that goes to this server.
+    pub id: i64,
+    /// Name.
+    pub name: String,
+    /// Library card number.
+    pub cardnumber: String,
+    /// Name of the category.
+    pub category: String,
+}
+
+/// What the search of patrons in the panel found.
+#[derive(Template)]
+#[template(path = "staff_assistant_patrons.html")]
+pub struct AssistantPatronList<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The first ones.
+    pub rows: Vec<AssistantPatronRow>,
+    /// Whether a number named exactly this one, which is then chosen at once.
+    pub only: bool,
+    /// How many more there are.
+    pub more: usize,
+}
+
+impl AssistantPatronList<'_> {
+    fn rest(&self) -> String {
+        let more = u64::try_from(self.more).unwrap_or(u64::MAX);
+        self.t
+            .get_numbers("assistant-patrons-more", &[("count", more)])
+    }
+}
+
+/// How a patron stood when the assistant read it.
+#[derive(Template)]
+#[template(path = "staff_assistant_patron.html")]
+pub struct AssistantPatronCard<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The patron's record.
+    pub href: String,
+    /// Name.
+    pub name: String,
+    /// Library card number.
+    pub cardnumber: String,
+    /// Name of the category.
+    pub category: String,
+    /// Loans, holds, what is owed and the enrolment, in words.
+    pub numbers: Vec<String>,
+    /// What stops or conditions serving the patron, as on the record.
+    pub situation: Vec<SituationRow>,
+    /// The hour of the reading.
+    pub read_at: String,
 }
 
 /// The turns of a conversation.
@@ -159,8 +221,21 @@ pub struct AssistantPanel<'a> {
     pub own_key: bool,
     /// Whether people may use keys of their own.
     pub own_offered: bool,
+    /// Whether this person may ask about a patron here.
+    pub patrons: bool,
     /// The three above as the question sends them back.
     pub destination: String,
     /// The conversation.
     pub log: AssistantLog<'a>,
+}
+
+impl AssistantPanel<'_> {
+    /// What the notice under the question says of what leaves the library.
+    const fn privacy(&self) -> &'static str {
+        if self.patrons {
+            "assistant-privacy-patrons"
+        } else {
+            "assistant-privacy"
+        }
+    }
 }

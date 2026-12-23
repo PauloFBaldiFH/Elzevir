@@ -7,8 +7,8 @@
 
 use elzevir_app::account_messages::{PaymentAbout, PaymentLine};
 use elzevir_app::notices::{
-    CancelledHoldAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice, PhoneChannel, PhoneReach,
-    SerialIssueAbout, SuggestionAbout,
+    CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice,
+    PhoneChannel, PhoneReach, PlacedHoldAbout, SerialIssueAbout, SuggestionAbout,
 };
 use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::acquisitions::amount::Amount;
@@ -192,6 +192,7 @@ impl Sample<'_> {
             reply_to: None,
             about,
             items,
+            left_out: 0,
             chat: None,
             text: Some(text),
         }
@@ -211,7 +212,7 @@ impl Sample<'_> {
             NoticeAbout::Overdue(_) => two(Some(-5)),
             NoticeAbout::Advance => two(Some(2)),
             NoticeAbout::Due => two(Some(0)),
-            NoticeAbout::Checkout => two(Some(14)),
+            NoticeAbout::Checkout | NoticeAbout::Renewed => two(Some(14)),
             NoticeAbout::Checkin | NoticeAbout::HoldReminder(_) => two(None),
             NoticeAbout::HoldWaiting(_) => vec![item(1, None, None)],
             NoticeAbout::AutoRenewal => vec![
@@ -226,6 +227,8 @@ impl Sample<'_> {
             | NoticeAbout::SerialIssue(_)
             | NoticeAbout::EnrolmentEnding(_)
             | NoticeAbout::HoldCancelled(_)
+            | NoticeAbout::HoldPlaced(_)
+            | NoticeAbout::LoanNote(_)
             | NoticeAbout::Welcome(_)
             | NoticeAbout::PasswordChange
             | NoticeAbout::Payment(_) => Vec::new(),
@@ -258,6 +261,20 @@ impl Sample<'_> {
             NoticeTextKind::AutoRenewal => NoticeAbout::AutoRenewal,
             NoticeTextKind::Checkout => NoticeAbout::Checkout,
             NoticeTextKind::Checkin => NoticeAbout::Checkin,
+            NoticeTextKind::Renewed => NoticeAbout::Renewed,
+            NoticeTextKind::HoldPlaced | NoticeTextKind::HoldPlacedToLibrary => {
+                NoticeAbout::HoldPlaced(PlacedHoldAbout {
+                    to_library: kind == NoticeTextKind::HoldPlacedToLibrary,
+                    title: self.t.get("notices-sample-title-1"),
+                    pickup: self.library.clone(),
+                    card: self.t.get("card-sample-1-card-number"),
+                })
+            }
+            NoticeTextKind::LoanNote => NoticeAbout::LoanNote(LoanNoteAbout {
+                title: self.t.get("notices-sample-title-1"),
+                barcode: "0001".to_owned(),
+                note: self.t.get("notices-sample-note"),
+            }),
             NoticeTextKind::Suggestion(decision) => NoticeAbout::Suggestion(SuggestionAbout {
                 decision,
                 title: self.t.get("notices-sample-title-1"),

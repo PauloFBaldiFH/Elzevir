@@ -269,6 +269,17 @@ pub(crate) async fn cords_script() -> impl IntoResponse {
     )
 }
 
+/// Receiving serial issues by their covers (docs/specs/serials/receiving.md, items 38 to 42).
+pub(crate) async fn covers_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-covers.js"),
+    )
+}
+
 /// Finding a field in a long record form (docs/specs/catalog/editing.md, items 64 to 68).
 pub(crate) async fn form_script() -> impl IntoResponse {
     (
@@ -288,6 +299,17 @@ pub(crate) async fn card_script() -> impl IntoResponse {
             (header::CACHE_CONTROL, CACHE),
         ],
         include_str!("../assets/elzevir-card.js"),
+    )
+}
+
+/// The notice that offers to undo a save (docs/specs/catalog/undo.md, items 24 to 26).
+pub(crate) async fn undo_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-undo.js"),
     )
 }
 
