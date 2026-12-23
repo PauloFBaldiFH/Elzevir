@@ -16,7 +16,14 @@ use serde_json::Value;
 pub(crate) const JSON: &str = "data/elzevir/policy-choices.json";
 
 /// The domains that have a settings row (ADR 0021, item 4). Later groups add theirs.
-const DOMAINS: [(&str, &str); 1] = [("circulation", "Circulation")];
+const DOMAINS: [(&str, &str); 2] = [("circulation", "Circulation"), ("catalog", "Catalog")];
+
+/// The enumeration generated for each domain, so that code which matches every choice of a
+/// domain never has to answer for another's.
+const ENUMS: [(&str, &str); 2] = [
+    ("Circulation", "ChoiceKey"),
+    ("Catalog", "CatalogChoiceKey"),
+];
 
 /// Moments of application, by their registry name.
 const MOMENTS: [(&str, &str); 1] = [("next_operations", "NextOperations")];
@@ -29,18 +36,21 @@ const SENSITIVITIES: [(&str, &str); 3] = [
 ];
 
 /// The staff permissions that may change a choice, by their registry name.
-const PERMISSIONS: [(&str, &str); 2] = [
+const PERMISSIONS: [(&str, &str); 4] = [
     ("circulation_policy", "CirculationPolicy"),
     ("money_policy", "MoneyPolicy"),
+    ("privacy_policy", "PrivacyPolicy"),
+    ("catalog_policy", "CatalogPolicy"),
 ];
 
 /// Channels, by their registry name, in the order the generated lists keep.
-const CHANNELS: [(&str, &str); 5] = [
+const CHANNELS: [(&str, &str); 6] = [
     ("desk", "Desk"),
     ("opac", "Opac"),
     ("api", "Api"),
     ("sip2", "Sip2"),
     ("periodic_run", "PeriodicRun"),
+    ("catalog", "Catalog"),
 ];
 
 /// One validated choice.
@@ -51,6 +61,9 @@ pub(crate) struct Choice {
     column: String,
     value: String,
     koha_origin: Vec<String>,
+    /// Fluent ID of the reason why Koha has no preference for it, when `koha_origin` is empty.
+    no_koha_origin: Option<String>,
+    koha_job: Option<String>,
     effect: String,
     moment: &'static str,
     fluent: [String; 3],
@@ -60,9 +73,13 @@ pub(crate) struct Choice {
 }
 
 impl Choice {
-    /// The Fluent IDs the choice names: group, question and search words.
+    /// The Fluent IDs the choice names: group, question, search words and, for a choice
+    /// without a Koha origin, the reason.
     pub(crate) fn fluent_keys(&self) -> impl Iterator<Item = &str> {
-        self.fluent.iter().map(String::as_str)
+        self.fluent
+            .iter()
+            .chain(&self.no_koha_origin)
+            .map(String::as_str)
     }
 }
 
@@ -267,7 +284,8 @@ fn whole_number(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<Strin
 }
 
 /// Any of a closed list of values; Koha's `multiple` preferences, stored as the names
-/// joined by commas, Koha's default among them.
+/// joined by commas, Koha's default among them. Koha joins the columns of its field
+/// preferences by bars.
 fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, String> {
     let values = strings(value, "options", at)?;
     let named = |name: &&str| {
@@ -288,7 +306,21 @@ fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
         ));
     }
     let default = same_default(value, at, koha_defaults)?;
-    let chosen: Vec<&str> = default.split(',').filter(|name| !name.is_empty()).collect();
+    // Names Koha lists that Elzevir always applies, such as a surname nobody may leave out:
+    // no option of the choice, so they do not count in its default.
+    let always = match value.get("koha_always") {
+        Some(_) => strings(value, "koha_always", at)?,
+        None => Vec::new(),
+    };
+    if let Some(offered) = always.iter().find(|name| values.contains(name)) {
+        return Err(format!(
+            "{JSON}: {at}: `koha_always` names {offered:?}, which is one of the `options`"
+        ));
+    }
+    let chosen: Vec<&str> = default
+        .split([',', '|'])
+        .filter(|name| !name.is_empty() && !always.contains(name))
+        .collect();
     if let Some(unknown) = chosen.iter().find(|name| !values.contains(name)) {
         return Err(format!(
             "{JSON}: {at}: `koha_default` names {unknown:?}, which is not one of the `options`"
@@ -359,16 +391,45 @@ fn koha_defaults<'a>(
         .collect()
 }
 
+/// The Fluent ID of the reason why Koha has nothing for a choice. Each choice says where it
+/// comes from in exactly one way: Koha preferences, the option of a Koha job, or this reason
+/// (policy-choices.md, items 28 and 32).
+fn no_origin(
+    value: &Value,
+    origin: &[&str],
+    job: bool,
+    at: &str,
+) -> Result<Option<String>, String> {
+    let reason = match value.get("no_koha_origin") {
+        None => None,
+        Some(_) => Some(text(value, "no_koha_origin", at)?.to_owned()),
+    };
+    if [!origin.is_empty(), job, reason.is_some()]
+        .iter()
+        .filter(|given| **given)
+        .count()
+        != 1
+    {
+        return Err(format!(
+            "{JSON}: {at}: a choice gives exactly one of these: `koha_origin` names at least one \
+             Koha preference, `koha_job` names the option of a Koha job, or `no_koha_origin` says \
+             why there is neither"
+        ));
+    }
+    Ok(reason)
+}
+
 fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, String> {
     let at = format!("choices[{index}]");
     let key = text(value, "key", &at)?;
     let (domain, column) = key_parts(key, &at)?;
     let origin = strings(value, "koha_origin", &at)?;
-    if origin.is_empty() {
-        return Err(format!(
-            "{JSON}: {at}: `koha_origin` names at least one Koha preference"
-        ));
-    }
+    // Some of Koha's institutional choices are options of a scheduled job, not preferences.
+    let job = match value.get("koha_job") {
+        None => None,
+        Some(_) => Some(text(value, "koha_job", &at)?.to_owned()),
+    };
+    let no_koha_origin = no_origin(value, &origin, job.is_some(), &at)?;
     let defaults = koha_defaults(&origin, inventory, &at)?;
     // The exception by level is designed and off until R-03 (ADR 0021, item 5).
     if !strings(value, "exceptions", &at)?.is_empty() {
@@ -395,6 +456,8 @@ fn choice(value: &Value, index: usize, inventory: &Value) -> Result<Choice, Stri
         column: column.to_owned(),
         value: value_type(value, &at, &defaults)?,
         koha_origin: origin.into_iter().map(str::to_owned).collect(),
+        koha_job: job,
+        no_koha_origin,
         effect: effect(value, &at)?,
         moment: named(value, "moment", &at, &MOMENTS)?,
         fluent: [
@@ -461,60 +524,85 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
          use crate::policy_choice::{{\n\
              Channel, ChoiceDomain, ChoiceEffect, ChoiceInfo, ChoicePermission, ChoiceType, Moment, Sensitivity,\n\
          }};\n\n\
-         /// A policy choice, one per entry of the registry.\n\
-         #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]\n\
-         pub enum ChoiceKey {{\n"
+         /// No choice allows an exception by level before roadmap item R-03.\n\
+         const NO_EXCEPTION: &[RuleScope] = &[];\n"
     )
     .map_err(error)?;
-    for choice in choices {
-        writeln!(out, "    /// `{}`.\n    {},", choice.key, choice.variant).map_err(error)?;
-    }
-    out.push_str(
-        "}\n\n\
-         /// No choice allows an exception by level before roadmap item R-03.\n\
-         const NO_EXCEPTION: &[RuleScope] = &[];\n",
-    );
     // One constant per choice keeps `info` one line per choice, however many there are.
     for choice in choices {
-        let consumers = choice
-            .consumers
+        constant(&mut out, choice).map_err(error)?;
+    }
+    for (domain, name) in ENUMS {
+        let own: Vec<&Choice> = choices
             .iter()
-            .map(|channel| format!("Channel::{channel}"))
-            .collect::<Vec<_>>()
-            .join(", ");
-        let [group, question, search_words] = &choice.fluent;
-        writeln!(
-            out,
-            "\n/// `{}`.\nconst {}: ChoiceInfo = ChoiceInfo {{ key: {:?}, \
-             domain: ChoiceDomain::{}, column: {:?}, \
-             value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, effect: {}, \
-             moment: Moment::{}, group: {group:?}, question: {question:?}, \
-             search_words: {search_words:?}, permission: ChoicePermission::{}, \
-             sensitivity: Sensitivity::{}, consumers: &[{consumers}] }};",
-            choice.key,
-            choice.column.to_uppercase(),
-            choice.key,
-            choice.domain,
-            choice.column,
-            choice.value,
-            choice.koha_origin,
-            choice.effect,
-            choice.moment,
-            choice.permission,
-            choice.sensitivity,
-        )
-        .map_err(error)?;
+            .filter(|choice| choice.domain == domain)
+            .collect();
+        if !own.is_empty() {
+            enumeration(&mut out, domain, name, &own).map_err(error)?;
+        }
+    }
+    Ok(out)
+}
+
+/// The constant that holds what the registry declares about `choice`.
+fn constant(out: &mut String, choice: &Choice) -> std::fmt::Result {
+    let consumers = choice
+        .consumers
+        .iter()
+        .map(|channel| format!("Channel::{channel}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let [group, question, search_words] = &choice.fluent;
+    writeln!(
+        out,
+        "\n/// `{}`.\nconst {}: ChoiceInfo = ChoiceInfo {{ key: {:?}, \
+         domain: ChoiceDomain::{}, column: {:?}, \
+         value: {}, exceptions: NO_EXCEPTION, koha_origin: &{:?}, koha_job: {:?}, no_koha_origin: {:?}, effect: {}, \
+         moment: Moment::{}, group: {group:?}, question: {question:?}, \
+         search_words: {search_words:?}, permission: ChoicePermission::{}, \
+         sensitivity: Sensitivity::{}, consumers: &[{consumers}] }};",
+        choice.key,
+        choice.column.to_uppercase(),
+        choice.key,
+        choice.domain,
+        choice.column,
+        choice.value,
+        choice.koha_origin,
+        choice.koha_job,
+        choice.no_koha_origin,
+        choice.effect,
+        choice.moment,
+        choice.permission,
+        choice.sensitivity,
+    )
+}
+
+/// The enumeration `name` of the choices of one domain, with its table.
+fn enumeration(
+    out: &mut String,
+    domain: &str,
+    name: &str,
+    choices: &[&Choice],
+) -> std::fmt::Result {
+    write!(
+        out,
+        "\n/// A policy choice of the domain `{}`, one per entry of the registry.\n\
+         #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]\n\
+         pub enum {name} {{\n",
+        domain.to_lowercase()
+    )?;
+    for choice in choices {
+        writeln!(out, "    /// `{}`.\n    {},", choice.key, choice.variant)?;
     }
     write!(
         out,
-        "\nimpl ChoiceKey {{\n\
+        "}}\n\nimpl {name} {{\n\
          /// Every choice, sorted by key.\n\
          pub const ALL: [Self; {}] = [\n",
         choices.len()
-    )
-    .map_err(error)?;
+    )?;
     for choice in choices {
-        writeln!(out, "Self::{},", choice.variant).map_err(error)?;
+        writeln!(out, "Self::{},", choice.variant)?;
     }
     out.push_str(
         "];\n\n\
@@ -529,8 +617,7 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
             "Self::{} => &{},",
             choice.variant,
             choice.column.to_uppercase()
-        )
-        .map_err(error)?;
+        )?;
     }
     out.push_str(
         "}\n}\n\n\
@@ -540,10 +627,10 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
          match key {\n",
     );
     for choice in choices {
-        writeln!(out, "{:?} => Some(Self::{}),", choice.key, choice.variant).map_err(error)?;
+        writeln!(out, "{:?} => Some(Self::{}),", choice.key, choice.variant)?;
     }
     out.push_str("_ => None,\n}\n}\n}\n");
-    Ok(out)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -576,6 +663,25 @@ mod tests {
         })
     }
 
+    /// A choice Koha keeps as an option of a job names it, and has an enumeration of its
+    /// domain.
+    #[test]
+    fn a_choice_of_another_domain_has_its_own_enumeration() {
+        let mut other = entry();
+        other["key"] = json!("catalog.bin.bin_days");
+        other["type"] = json!("whole_number");
+        other["koha_default"] = json!("0");
+        other["koha_origin"] = json!([]);
+        other["koha_job"] = json!("cleanup_database.pl --deleted-catalog");
+        other["consumers"] = json!(["catalog"]);
+        let choices = read(&json!({ "choices": [entry(), other] }), &inventory()).unwrap();
+        let source = generate(&choices, "").unwrap();
+        assert!(source.contains("pub enum ChoiceKey {\n    /// `circulation."));
+        assert!(source.contains("pub enum CatalogChoiceKey {\n    /// `catalog.bin.bin_days`."));
+        assert!(source.contains(r#"koha_job: Some("cleanup_database.pl --deleted-catalog")"#));
+        assert!(source.contains("consumers: &[Channel::Catalog]"));
+    }
+
     fn refusal(change: impl FnOnce(&mut Value)) -> String {
         let mut value = entry();
         change(&mut value);
@@ -594,6 +700,17 @@ mod tests {
         assert!(source.contains("ChoiceType::Boolean { koha_default: false }"));
     }
 
+    /// A choice Koha keeps as an option of a script, with no preference to compare.
+    #[test]
+    fn a_choice_may_come_from_an_option_of_a_koha_job() {
+        let mut value = entry();
+        value["koha_origin"] = json!([]);
+        value["koha_job"] = json!("misc/cronjobs/holds/holds_reminder.pl");
+        let choices = read(&json!({ "choices": [value] }), &inventory()).unwrap();
+        let source = generate(&choices, "").unwrap();
+        assert!(source.contains("koha_job: Some(\"misc/cronjobs/holds/holds_reminder.pl\")"));
+    }
+
     #[test]
     fn refuses_what_would_make_the_registry_lie() {
         assert!(
@@ -606,6 +723,8 @@ mod tests {
                 .contains("not a preference")
         );
         assert!(refusal(|v| v["koha_origin"] = json!([])).contains("at least one"));
+        assert!(refusal(|v| v["koha_job"] = json!("job.pl --days")).contains("koha_job"));
+        assert!(refusal(|v| v["no_koha_origin"] = json!("why")).contains("exactly one"));
         assert!(refusal(|v| v["koha_default"] = json!(true)).contains("Koha installs"));
         assert!(refusal(|v| v["type"] = json!("money")).contains("not supported yet"));
         assert!(
@@ -728,6 +847,27 @@ mod tests {
         assert!(with(json!(["damaged", "itemlost"]), "withdrawn").is_err());
         assert!(with(json!([]), "").is_err());
         assert!(with(json!(["damaged", "damaged"]), "").is_err());
+    }
+
+    /// Koha's field preferences join columns by bars and name some that Elzevir always
+    /// asks, which `koha_always` sets apart from the options.
+    #[test]
+    fn an_option_set_leaves_out_what_koha_always_names() {
+        let with = |always: Value| {
+            let mut value = entry();
+            value["type"] = json!("option_set");
+            value["options"] = json!(["email", "phone"]);
+            value["koha_default"] = json!("surname|email");
+            value["koha_always"] = always;
+            let inventory = with_preference(&mut value, "BorrowerMandatoryField", "surname|email");
+            read(&json!({ "choices": [value] }), &inventory)
+        };
+        let choices = with(json!(["surname"])).unwrap();
+        assert!(generate(&choices, "").unwrap().contains(
+            r#"ChoiceType::OptionSet { values: &["email", "phone"], koha_default: &["email"] }"#
+        ));
+        assert!(with(json!(["cardnumber"])).is_err());
+        assert!(with(json!(["surname", "email"])).is_err());
     }
 
     #[test]

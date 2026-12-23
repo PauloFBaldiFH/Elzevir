@@ -352,6 +352,17 @@ pub trait ItemGridSource: Send + Sync {
         query: &crate::call_number::ShelfQuery,
     ) -> Result<crate::call_number::ShelfPlace, CatalogReadError>;
 
+    /// The call numbers the main author of the Instance's Work already has in an area, from
+    /// every Item there that is not withdrawn. The number of `area` does not matter.
+    ///
+    /// # Errors
+    /// When the shelf cannot be read.
+    fn author_numbers(
+        &self,
+        instance: InstanceId,
+        area: &crate::call_number::ShelfProbe,
+    ) -> Result<Vec<String>, CatalogReadError>;
+
     /// The uniform title of a Hub, or `None` when no Hub has this id.
     ///
     /// # Errors
@@ -368,6 +379,17 @@ pub trait ItemGridSource: Send + Sync {
     ///
     /// When storage fails.
     fn grid_items(&self, instance: InstanceId) -> Result<Vec<GridItem>, CatalogReadError>;
+
+    /// The volume and the chronology saved with the Items of `instance` that have any
+    /// (call-number.md, sections 31 and 32).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn volumes(
+        &self,
+        instance: InstanceId,
+    ) -> Result<HashMap<ItemId, crate::call_number::SavedVolume>, CatalogReadError>;
 
     /// Each line of `list` with the Item it names, in the list's order
     /// (docs/specs/catalog/item-batches.md, items 5 and 6). A barcode is matched as typed,

@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use elzevir_app::call_number::SavedVolume;
 use elzevir_app::catalog::{
     CatalogOutput, CatalogReadError, CatalogRefusal, CodeLists, ItemData, ItemNotes, ItemStatus,
     Named, Place,
@@ -24,7 +25,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::automatic_barcodes::AutomaticRun;
 use crate::catalog::{Places, insert_item, lookup, record_changed, refused, status_at};
 use crate::editing::{check_version, version};
-use crate::registries::barcode_prefix;
+use crate::registries::{barcode_prefix, with_first_place};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
 type Saved = Result<CatalogOutput, CommandFailed<WriteRefusal>>;
@@ -359,7 +360,7 @@ pub(crate) fn add_grid_item(
     instance: InstanceId,
     fields: &ItemFields,
 ) -> Result<ItemId, CommandFailed<WriteRefusal>> {
-    let places = places(fields);
+    let places = with_first_place(connection, places(fields))?;
     let item = ItemData {
         issue_statement: None,
         enumeration: None,
@@ -417,6 +418,16 @@ impl ItemGridSource for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn author_numbers(
+        &self,
+        instance: InstanceId,
+        area: &elzevir_app::call_number::ShelfProbe,
+    ) -> Result<Vec<String>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::shelf::author_numbers(c, instance, area))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn hub_title(
         &self,
         hub: elzevir_domain::catalog::HubId,
@@ -427,6 +438,33 @@ impl ItemGridSource for ElzevirStore {
                     row.get(0)
                 })
                 .optional()
+            })
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn volumes(
+        &self,
+        instance: InstanceId,
+    ) -> Result<HashMap<ItemId, SavedVolume>, CatalogReadError> {
+        self.readers()
+            .read(|c| {
+                let mut statement = c.prepare(
+                    "SELECT item_issues.item_id, enumeration, chronology, statement
+                     FROM items JOIN item_issues ON item_issues.item_id = items.id
+                     WHERE items.instance_id = ?1",
+                )?;
+                statement
+                    .query_map([instance.0], |row| {
+                        let part = |at| row.get::<_, Option<String>>(at);
+                        let [enumeration, chronology, designation] = [part(1)?, part(2)?, part(3)?];
+                        let saved = SavedVolume::new(
+                            enumeration.as_deref(),
+                            chronology.as_deref(),
+                            designation.as_deref(),
+                        );
+                        Ok((ItemId(row.get(0)?), saved))
+                    })?
+                    .collect()
             })
             .map_err(|e| CatalogReadError(e.to_string()))
     }
@@ -491,6 +529,7 @@ pub(crate) fn code_lists(c: &Connection) -> Result<CodeLists, rusqlite::Error> {
         branches,
         contacts: crate::registries::contacts(c)?,
         barcode_prefixes: crate::registries::barcode_prefixes(c)?,
+        new_item_places: crate::registries::new_item_places(c)?,
         policies,
         locations: places_of(
             c,

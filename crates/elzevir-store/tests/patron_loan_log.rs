@@ -111,6 +111,7 @@ fn library() -> Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some(name.to_owned()),
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -199,6 +200,7 @@ impl Library {
             on_site: false,
             confirmed: true,
             exception: None,
+            chosen_due: None,
             keep_loan_period: false,
             at: day(on),
         }));
@@ -221,6 +223,7 @@ impl Library {
             desk: DESK,
             at: day(on),
             returned: None,
+            at_desk: false,
         }));
     }
 

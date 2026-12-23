@@ -64,6 +64,7 @@ fn owing(data: &Path) -> i64 {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: at("2026-11-01"),
         })),
     );
@@ -74,6 +75,7 @@ fn owing(data: &Path) -> i64 {
             desk: central,
             at: at("2026-11-10"),
             returned: None,
+            at_desk: false,
         })),
     );
     submit(

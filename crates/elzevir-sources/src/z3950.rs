@@ -2,7 +2,7 @@
 //! The Z39.50 messages a draft search needs: Init, Search, Present and Close
 //! (docs/specs/catalog/z3950-client.md, items 4 to 13), encoded and read with [`crate::ber`].
 
-use elzevir_app::drafts::{DRAFTS_PER_PAGE, DraftField, DraftQuery};
+use elzevir_app::drafts::{DraftField, DraftQuery};
 
 use crate::ber::{
     self, BerError, Class, EXTERNAL, Element, INTEGER, OBJECT_IDENTIFIER, OCTET_STRING, context,
@@ -13,6 +13,30 @@ use crate::ber::{
 const BIB1: [u32; 6] = [1, 2, 840, 10003, 3, 1];
 /// The USMARC (MARC21) record syntax.
 pub const USMARC: [u32; 6] = [1, 2, 840, 10003, 5, 10];
+/// The UNIMARC record syntax.
+pub const UNIMARC: [u32; 6] = [1, 2, 840, 10003, 5, 1];
+
+/// The record syntax a server is asked for (Koha `z3950servers.syntax`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum RecordSyntax {
+    /// USMARC, that is, MARC21.
+    #[default]
+    Usmarc,
+    /// UNIMARC.
+    Unimarc,
+}
+
+impl RecordSyntax {
+    /// Its object identifier.
+    #[must_use]
+    pub const fn oid(self) -> [u32; 6] {
+        match self {
+            Self::Usmarc => USMARC,
+            Self::Unimarc => UNIMARC,
+        }
+    }
+}
+
 /// Longest diagnostic text kept, as in the SRU client.
 const MAX_DIAGNOSTIC_CHARS: usize = 300;
 /// Message and record size offered in the Init.
@@ -55,6 +79,8 @@ impl Diagnostic {
 pub enum PresentRecord {
     /// A MARC21 record, as the ISO 2709 bytes the server sent.
     Marc(Vec<u8>),
+    /// A UNIMARC record, as the ISO 2709 bytes the server sent.
+    Unimarc(Vec<u8>),
     /// A diagnostic in its place, or a record in another syntax (item 10).
     Unusable,
 }
@@ -209,26 +235,20 @@ fn rpn(fields: &[(DraftField, &str)]) -> Vec<u8> {
     tree
 }
 
-/// The Present of page `page` (from 1): up to 20 records from `(page - 1) × 20 + 1`,
-/// never past `total` (item 9). `None` when the page starts after the last record.
+/// The Present of `count` records in `syntax` from position `start`, from 1 (item 9).
 #[must_use]
-pub fn present_request(page: u32, total: u64) -> Option<Vec<u8>> {
-    let start = u64::from(page.max(1) - 1) * u64::from(DRAFTS_PER_PAGE) + 1;
-    if start > total {
-        return None;
-    }
-    let count = (total - start + 1).min(u64::from(DRAFTS_PER_PAGE));
-    Some(context_of(
+pub fn present_request(start: u64, count: u32, syntax: RecordSyntax) -> Vec<u8> {
+    context_of(
         PRESENT_REQUEST,
         &[
             context(31, b"default"),
             context_integer(30, i64::try_from(start).unwrap_or(i64::MAX)),
-            context_integer(29, i64::try_from(count).unwrap_or(0)),
+            context_integer(29, i64::from(count)),
             // simple [19] ElementSetNames, the generic name F (full).
             context_of(19, &[context(0, b"F")]),
-            context(104, &ber::oid_content(&USMARC)),
+            context(104, &ber::oid_content(&syntax.oid())),
         ],
-    ))
+    )
 }
 
 /// The Close, with reason `finished` (item 11).
@@ -327,7 +347,8 @@ fn default_diagnostic(format: &Element<'_>) -> Result<Diagnostic, BerError> {
 }
 
 /// One `NamePlusRecord`: `record [1] { retrievalRecord [1] EXTERNAL | surrogateDiagnostic
-/// [2] ... }`. Only a USMARC record carried as octets is usable.
+/// [2] ... }`. Only a USMARC or
+/// UNIMARC record carried as octets is usable.
 fn present_record(name_plus_record: &Element<'_>) -> Result<PresentRecord, BerError> {
     let parts = name_plus_record.children()?;
     let Some(record) = field(&parts, 1) else {
@@ -353,6 +374,9 @@ fn present_record(name_plus_record: &Element<'_>) -> Result<PresentRecord, BerEr
     match (syntax.as_deref(), octets) {
         (Some(syntax), Some(octets)) if syntax == USMARC && !octets.constructed => {
             Ok(PresentRecord::Marc(octets.content.to_vec()))
+        }
+        (Some(syntax), Some(octets)) if syntax == UNIMARC && !octets.constructed => {
+            Ok(PresentRecord::Unimarc(octets.content.to_vec()))
         }
         _ => Ok(PresentRecord::Unusable),
     }
@@ -488,20 +512,11 @@ mod tests {
     }
 
     #[test]
-    fn the_present_asks_for_the_page_within_the_total() {
-        let fields = |encoded: Vec<u8>| -> (i64, i64) {
-            let fields = ber::read(&encoded).unwrap().0.children().unwrap();
-            (
-                field(&fields, 30).unwrap().integer().unwrap(),
-                field(&fields, 29).unwrap().integer().unwrap(),
-            )
-        };
-        assert_eq!(fields(present_request(1, 37).unwrap()), (1, 20));
-        assert_eq!(fields(present_request(2, 37).unwrap()), (21, 17));
-        assert_eq!(present_request(3, 37), None);
-        assert_eq!(present_request(1, 0), None);
-        let encoded = present_request(1, 1).unwrap();
+    fn the_present_asks_for_full_marc21_records_by_position() {
+        let encoded = present_request(21, 17, RecordSyntax::Usmarc);
         let all = ber::read(&encoded).unwrap().0.children().unwrap();
+        assert_eq!(field(&all, 30).unwrap().integer().unwrap(), 21);
+        assert_eq!(field(&all, 29).unwrap().integer().unwrap(), 17);
         assert_eq!(field(&all, 19).unwrap().inner().unwrap().content, b"F");
         assert_eq!(field(&all, 104).unwrap().content, ber::oid_content(&USMARC));
     }

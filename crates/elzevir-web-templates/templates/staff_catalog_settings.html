@@ -64,8 +64,9 @@
 <option value="table"{% if profile.method == "table" %} selected{% endif %}>{{ t.get("call-table") }}</option>
 <option value="title"{% if profile.method == "title" %} selected{% endif %}>{{ t.get("call-title") }}</option>
 <option value="letters"{% if profile.method == "letters" %} selected{% endif %}>{{ t.get("call-letters") }}</option>
+<option value="lc"{% if profile.method == "lc" %} selected{% endif %}>{{ t.get("call-lc") }}</option>
 <option value="none"{% if profile.method == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
-</select></label>
+</select><small>{{ t.get("call-method-help") }}</small></label>
 {% if !table_names.is_empty() || !profile.table_name.is_empty() %}
 <label>{{ t.get("call-table-source") }}<select name="table_name">
 <option value="">{{ t.get("call-table-default") }}</option>
@@ -92,10 +93,37 @@
 <option value="base"{% if profile.corporate == "base" %} selected{% endif %}>{{ t.get("filing-base") }}</option>
 <option value="full"{% if profile.corporate == "full" %} selected{% endif %}>{{ t.get("filing-full") }}</option>
 </select><small>{{ t.get("filing-corporate-help") }}</small></label>
+<label>{{ t.get("filing-biography") }}<select name="biography">
+<option value="writer"{% if profile.biography == "writer" %} selected{% endif %}>{{ t.get("filing-biography-writer") }}</option>
+<option value="subject"{% if profile.biography == "subject" %} selected{% endif %}>{{ t.get("filing-biography-subject") }}</option>
+</select><small>{{ t.get("filing-biography-help") }}</small></label>
+<label>{{ t.get("filing-criticism") }}<select name="criticism">
+<option value="critic"{% if profile.criticism == "critic" %} selected{% endif %}>{{ t.get("filing-biography-writer") }}</option>
+<option value="author"{% if profile.criticism == "author" %} selected{% endif %}>{{ t.get("filing-criticism-author") }}</option>
+</select><small>{{ t.get("filing-criticism-help") }}</small></label>
+<label>{{ t.get("filing-compiled") }}<select name="compiled">
+<option value="organizer"{% if profile.compiled == "organizer" %} selected{% endif %}>{{ t.get("filing-biography-writer") }}</option>
+<option value="title"{% if profile.compiled == "title" %} selected{% endif %}>{{ t.get("filing-compiled-title") }}</option>
+</select><small>{{ t.get("filing-compiled-help") }}</small></label>
+<label>{{ t.get("filing-event") }}<select name="event">
+<option value="usual"{% if profile.event == "usual" %} selected{% endif %}>{{ t.get("filing-event-usual") }}</option>
+<option value="year"{% if profile.event == "year" %} selected{% endif %}>{{ t.get("filing-event-year") }}</option>
+</select><small>{{ t.get("filing-event-help") }}</small></label>
 <label>{{ t.get("filing-which-title") }}<select name="title">
 <option value="instance"{% if profile.title == "instance" %} selected{% endif %}>{{ t.get("filing-title-instance") }}</option>
 <option value="preferred"{% if profile.title == "preferred" %} selected{% endif %}>{{ t.get("filing-title-preferred") }}</option>
 </select><small>{{ t.get("filing-title-help") }}</small></label>
+<label>{{ t.get("call-translation") }}<select name="translation">
+<option value="none"{% if profile.translation == "none" %} selected{% endif %}>{{ t.get("call-translation-none") }}</option>
+<option value="joined"{% if profile.translation == "joined" %} selected{% endif %}>{{ t.get("call-translation-joined") }}</option>
+<option value="point"{% if profile.translation == "point" %} selected{% endif %}>{{ t.get("call-translation-point") }}</option>
+<option value="colon"{% if profile.translation == "colon" %} selected{% endif %}>{{ t.get("call-translation-colon") }}</option>
+</select><small>{{ t.get("call-translation-help") }}</small></label>
+<label>{{ t.get("call-translator") }}<select name="translator">
+<option value="never"{% if profile.translator == "never" %} selected{% endif %}>{{ t.get("call-translator-never") }}</option>
+<option value="always"{% if profile.translator == "always" %} selected{% endif %}>{{ t.get("call-translator-always") }}</option>
+</select><small>{{ t.get("call-translator-help") }}</small></label>
+<label>{{ t.get("call-language-letters") }}<input name="language_letters" maxlength="1024" spellcheck="false" value="{{ profile.language_letters }}"><small>{{ t.get("call-language-letters-help") }}</small></label>
 <label>{{ t.get("call-mark") }}<select name="mark">
 <option value="none"{% if profile.mark == "none" %} selected{% endif %}>{{ t.get("call-none") }}</option>
 <option value="one"{% if profile.mark == "one" %} selected{% endif %}>{{ t.get("call-one") }}</option>
@@ -115,7 +143,7 @@
 <label>{{ t.get("call-separator") }}<input name="separator" maxlength="8" value="{{ profile.separator }}"></label>
 <label class="call-wide">{{ t.get("call-layout") }}<input name="layout" required maxlength="256" spellcheck="false" value="{{ profile.layout }}"></label>
 <p class="form-hint call-wide">{{ t.get("call-layout-hint") }}
-<code>&#123;class&#125; &#123;notation&#125; &#123;edition&#125; &#123;year&#125; &#123;volume&#125; &#123;copy&#125; &#123;inventory&#125;</code></p>
+<code>&#123;class&#125; &#123;notation&#125; &#123;edition&#125; &#123;year&#125; &#123;volume&#125; &#123;chronology&#125; &#123;copy&#125; &#123;inventory&#125;</code></p>
 <div class="form-actions call-wide">
 <button type="button" class="call-example" data-error="{{ t.get("edit-failed") }}">{{ t.get("call-example") }}</button>
 <button type="submit" name="action" value="{% if profile.name.is_empty() %}create{% else %}save{% endif %}">{{ t.get("catalog-settings-save") }}</button>

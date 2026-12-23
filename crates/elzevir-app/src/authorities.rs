@@ -13,7 +13,12 @@ use crate::editing::FieldError;
 /// Most characters of an agent's heading.
 pub const MAX_HEADING: usize = 2000;
 
-/// Most identifiers an authority's block shows.
+/// Most characters of a search-only term, and most terms of an authority.
+pub const MAX_SEARCH_TERM: usize = 200;
+/// Most search-only terms one edit gives an authority.
+pub const MAX_SEARCH_TERMS: usize = 50;
+
+/// Most identifiers an authority's block shows, and one edit gives it.
 pub const MAX_IDENTIFIERS: usize = 50;
 
 /// An agent as its focused block shows it.
@@ -34,6 +39,10 @@ pub struct AgentView {
     /// Its identifiers in other datasets (LC, VIAF, Wikidata), each once, as the Works
     /// that name it carry them.
     pub identifiers: Vec<AuthorityLink>,
+    /// Its search-only terms, in order.
+    pub search_terms: Vec<String>,
+    /// Those of [`Self::identifiers`] that are the authority's own, which its block edits.
+    pub own_identifiers: Vec<String>,
 }
 
 /// A subject as its focused block shows it.
@@ -56,6 +65,10 @@ pub struct SubjectView {
     /// Its identifiers in other datasets (LC, VIAF, Wikidata), each once, as the Works
     /// that name it carry them.
     pub identifiers: Vec<AuthorityLink>,
+    /// Its search-only terms, in order.
+    pub search_terms: Vec<String>,
+    /// Those of [`Self::identifiers`] that are the authority's own, which its block edits.
+    pub own_identifiers: Vec<String>,
 }
 
 /// Port: reads the authorities records share. The store implements it.
@@ -98,6 +111,18 @@ pub trait AuthorityReader: Send + Sync {
         authority: crate::authority_unlink::LinkedAuthority,
     ) -> Result<Option<crate::authority_works::AuthorityWorks>, CatalogReadError>;
 
+    /// What an operation of `scope` on the authority changes and what else shows its name
+    /// (authorities.md, items 42 to 49); `None` when the authority does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn impact(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+        scope: crate::authority_impact::ImpactScope,
+    ) -> Result<Option<crate::authority_impact::AuthorityImpact>, CatalogReadError>;
+
     /// How many Works name both authorities of `pair`: those that keep one link where
     /// they had two (authority-merge.md, items 4 and 14).
     ///
@@ -131,6 +156,31 @@ pub trait AuthorityReader: Send + Sync {
         &self,
     ) -> Result<crate::authority_duplicates::DuplicateInput, CatalogReadError>;
 
+    /// The groups of likely duplicates ([`crate::authority_duplicates::groups`]). Every
+    /// heading of the catalog is compared, so a store may keep the answer until a command
+    /// that may change it.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn duplicate_groups(
+        &self,
+    ) -> Result<Vec<crate::authority_duplicates::DuplicateGroup>, CatalogReadError> {
+        self.duplicate_input()
+            .map(|input| crate::authority_duplicates::groups(&input))
+    }
+
+    /// The part of [`AuthorityReader::duplicate_input`] that tells which authorities carry
+    /// one identifier: their rows alone, so it is read in the time a hub page has
+    /// (authority-merge.md, items 47 and 48).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn shared_identifiers(
+        &self,
+    ) -> Result<crate::authority_duplicates::DuplicateInput, CatalogReadError>;
+
     /// The agents and subjects that no Work names, in no order, and how many an authority
     /// record keeps (authority-merge.md, items 23 and 24).
     ///
@@ -138,6 +188,26 @@ pub trait AuthorityReader: Send + Sync {
     ///
     /// When storage fails.
     fn unused(&self) -> Result<crate::authority_unused::UnusedAuthorities, CatalogReadError>;
+
+    /// How many authority records the library has, and how many headings its Works use
+    /// that no record names (authority-merge.md, item 50).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn unrecorded_count(
+        &self,
+    ) -> Result<crate::authority_unrecorded::UnrecordedCount, CatalogReadError>;
+
+    /// Page `page`, from 1, of those headings, the most used first (item 51).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn unrecorded(
+        &self,
+        page: usize,
+    ) -> Result<Vec<crate::authority_unrecorded::UnrecordedHeading>, CatalogReadError>;
 
     /// The authorities independent records name, with their variant forms, and the catalog
     /// headings no record names (authority-merge.md, item 29).
@@ -166,6 +236,48 @@ pub fn validate_agent_changes(changes: &mut [AgentChange]) -> Result<(), Vec<Fie
                     });
                 }
                 *heading = trimmed.to_owned();
+            }
+            AgentChange::DropOldForm(_) => {}
+            AgentChange::SearchTerms(terms) => {
+                let mut seen = Vec::with_capacity(terms.len());
+                *terms = std::mem::take(terms)
+                    .iter()
+                    .map(|term| term.split_whitespace().collect::<Vec<_>>().join(" "))
+                    .filter(|term| {
+                        let key = crate::authority_duplicates::folded(term);
+                        let new = !key.is_empty() && !seen.contains(&key);
+                        seen.push(key);
+                        new
+                    })
+                    .collect();
+                if terms.len() > MAX_SEARCH_TERMS
+                    || terms
+                        .iter()
+                        .any(|term| term.chars().count() > MAX_SEARCH_TERM)
+                {
+                    errors.push(FieldError {
+                        field: "search-terms",
+                        message_key: "edit-error-search-terms",
+                    });
+                }
+            }
+            AgentChange::Identifiers(values) => {
+                let mut seen = Vec::with_capacity(values.len());
+                *values = std::mem::take(values)
+                    .iter()
+                    .map(|value| value.trim().to_owned())
+                    .filter(|value| {
+                        let new = !value.is_empty() && !seen.contains(value);
+                        seen.push(value.clone());
+                        new
+                    })
+                    .collect();
+                if values.len() > MAX_IDENTIFIERS {
+                    errors.push(FieldError {
+                        field: "identifiers",
+                        message_key: "edit-error-identifiers",
+                    });
+                }
             }
         }
     }

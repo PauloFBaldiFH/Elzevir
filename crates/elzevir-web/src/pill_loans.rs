@@ -47,7 +47,7 @@ enum Lent {
 }
 
 /// The patron with exactly this card number; never a match by name or CPF.
-fn card_holder(
+pub(crate) fn card_holder(
     patrons: &dyn elzevir_app::patrons::PatronDesk,
     cardnumber: &str,
 ) -> Option<PatronId> {
@@ -97,6 +97,7 @@ pub(crate) async fn lend(
                             confirmed: false,
                             exception: None,
                             keep_loan_period: false,
+                            chosen_due: None,
                             at,
                         });
                         match loans.circulate(actor, command) {
@@ -146,6 +147,7 @@ pub(crate) async fn lend(
         t,
         csrf: &session.csrf,
         can_circulate: true,
+        lend_served: crate::service::lend_served(&session),
         can_catalogue: session.identity.can(Permission::Cataloguing),
         instance: PillInstance {
             id: instance.0,

@@ -76,6 +76,9 @@ pub(super) enum Chunk {
     /// Compared digit by digit, as decimals: `49` comes before `5`.
     Decimal(String),
     Letters(String),
+    /// A capital `Z` against an author number: criticism, after every book of the author,
+    /// also one whose title starts with `z`.
+    Criticism(String),
 }
 
 /// A run of letters or of digits.
@@ -88,6 +91,8 @@ pub(super) struct Run {
     lower: bool,
     /// What stands between it and the run before.
     gap: Gap,
+    /// Only a point or a colon stands between it and the run before, with no space.
+    tight: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -148,6 +153,7 @@ pub(super) fn runs(text: &str) -> Vec<Run> {
             digits,
             lower: !run.chars().any(char::is_uppercase),
             gap: Gap::of(between),
+            tight: matches!(between, "." | ":"),
         });
         rest = after;
     }
@@ -270,18 +276,38 @@ fn next(runs: &[Run], before: &[Part], scheme: ShelfScheme) -> Option<(Part, usi
             return Some((kind(numbered), used + 1));
         }
     }
-    let chunks: Vec<Chunk> = std::iter::once(first)
-        .chain(runs.iter().skip(1).take_while(|run| run.gap == Gap::None))
-        .map(|run| {
-            if run.digits {
-                Chunk::Decimal(run.text.clone())
-            } else {
-                Chunk::Letters(run.text.clone())
-            }
-        })
-        .collect();
+    let mut chunks: Vec<Chunk> = Vec::new();
+    for (at, run) in runs.iter().enumerate() {
+        if at > 0 && run.gap != Gap::None {
+            break;
+        }
+        chunks.push(if run.digits {
+            Chunk::Decimal(run.text.clone())
+        } else if at > 0 && !run.lower && run.text.starts_with('Z') {
+            Chunk::Criticism(run.text.clone())
+        } else {
+            Chunk::Letters(run.text.clone())
+        });
+    }
+    // The language of a translation: `S544s.P` stands right after `S544s`.
+    if chunks.len() > 1
+        && let Some(language) = language_letters(runs.get(chunks.len()..).unwrap_or_default())
+    {
+        chunks.push(Chunk::Letters(language.to_owned()));
+    }
     let used = chunks.len();
     Some((Part::Mark(chunks), used))
+}
+
+/// The letters `runs` starts with, when they are the language of a translation, written
+/// against a book number with a capital. Letters with a number of their own, as in `.V2` or
+/// `.E85`, are a volume or another book number.
+fn language_letters(runs: &[Run]) -> Option<&str> {
+    let (first, after) = runs.split_first()?;
+    let numbered = after
+        .first()
+        .is_some_and(|run| run.digits && matches!(run.gap, Gap::None | Gap::Point));
+    (first.tight && !first.digits && !first.lower && !numbered).then_some(first.text.as_str())
 }
 
 /// The number after a label, with its letters or the end of its range.

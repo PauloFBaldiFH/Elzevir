@@ -84,9 +84,9 @@
       "nota": "Each record found outside opens as a whole draft before it is accepted, so no column is needed to recognize it (draft-sources.md)."
     },
     "AddressForFailedOverdueNotices": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "An overdue notice of a patron without an e-mail address is printed (notices.md, item 12), and the notice center lists what failed, with the reason (items 41 to 44). A message to the staff about it comes with the rest of the card."
+      "destino": "config",
+      "campo": "[notices] overdue_report_to",
+      "nota": "See docs/specs/circulation/notices.md, item 33e."
     },
     "AddressFormat": {
       "destino": "planejada",
@@ -459,9 +459,8 @@
       "nota": "A receipt shows the number of the payment line, one sequence for the whole library. The numbering by year or by branch that public accounting asks for comes with receiving payment."
     },
     "AutoEmailNewUser": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A new patron gets no welcome message. It comes with the missing notices."
+      "destino": "escolha",
+      "nota": "`circulation.account_messages.welcome_email` of data/elzevir/policy-choices.json, in the group \"Messages about the account\" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutoILLBackendPriority": {
       "destino": "planejada",
@@ -482,9 +481,8 @@
       "nota": "There is no dialog to dismiss: the check-in itself sends the item to its branch and says so (check-in.md, item 8)."
     },
     "AutomaticEmailReceipts": {
-      "destino": "planejada",
-      "item": "W2-13",
-      "nota": "The receipt of a payment is printed (receipts.md). Sending it by e-mail comes with receiving payment."
+      "destino": "escolha",
+      "nota": "`circulation.account_messages.payment_receipt_email` of data/elzevir/policy-choices.json, in the group \"Messages about the account\" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutomaticItemReturn": {
       "destino": "planejada",
@@ -572,14 +570,12 @@
       "nota": "No second question: closing a basket has its own button with its effect written beside it, and reopening undoes it."
     },
     "BatchCheckouts": {
-      "destino": "planejada",
-      "item": "W2-18",
-      "nota": "One barcode at a time today. The card lets the same field take a list of barcodes, for a class or a box of books."
+      "destino": "interface",
+      "nota": "The patron record takes a list of up to 100 barcodes, one per line, at any time: each code goes through the same checks as one read alone, so there is nothing to turn on (barcode-scan.md, items 21 to 26)."
     },
     "BatchCheckoutsValidCategories": {
-      "destino": "planejada",
-      "item": "W2-18",
-      "nota": "It limits lists of barcodes to some patron categories. Whether a library needs that limit is decided with the list itself; the loan limits of each category apply to every item either way."
+      "destino": "interface",
+      "nota": "Koha hides the batch tab from the other categories, whose Items can still be lent one by one, so the preference protects no rule. The loan rules of the patron's category apply to every code of the list (barcode-scan.md, item 24)."
     },
     "BiblioDefaultView": {
       "destino": "interface",
@@ -609,9 +605,8 @@
       "nota": "Refused today, as in Koha by default. Refusing leaves the loan open on the patron, with the fine running, for something the library did to the item, so it becomes a row of the block matrix (decision F-01)."
     },
     "BorrowerMandatoryField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The card lets the library choose what its patron form asks for and what it requires."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_required_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the columns Koha had into fields."
     },
     "borrowerRelationship": {
       "destino": "regra",
@@ -631,9 +626,8 @@
       "nota": "A library that uses titles such as \"Dr.\" registers an additional field with its list of values (patron-attributes.md)."
     },
     "BorrowerUnwantedField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The card lets the library choose what its patron form asks for and what it requires."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_hidden_fields` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patron-form.md), set under Administration > Policy choices; the switch turns the columns Koha had into fields."
     },
     "BranchTransferLimitsType": {
       "destino": "regra",
@@ -850,7 +844,7 @@
     "ConsiderLibraryHoursInCirculation": {
       "destino": "planejada",
       "item": "U-03",
-      "nota": "The calculation exists (due-date.md), and it waits for the opening hours of the library and for hourly loans."
+      "nota": "The calculation exists (due-date.md) and the calendar keeps the opening hours (docs/specs/circulation/calendar.md, item 15); the choice comes with hourly loans."
     },
     "ConsiderOnSiteCheckoutsAsNormalCheckouts": {
       "destino": "planejada",
@@ -1181,9 +1175,8 @@
       "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
     },
     "emailLibrarianWhenHoldIsPlaced": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "The work list of holds to pull tells staff (holds-to-pull.md), and no message goes to them. An e-mail to the branch comes with the missing notices."
+      "destino": "escolha",
+      "nota": "`circulation.hold_notices.hold_placed_library_email` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailNoticeCSS": {
       "destino": "plataforma",
@@ -1194,9 +1187,8 @@
       "nota": "They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside."
     },
     "EmailOverduesNoEmail": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "An overdue notice of a patron without an e-mail address is printed (notices.md, item 12), and the notice center lists what failed, with the reason (items 41 to 44). A message to the staff about it comes with the rest of the card."
+      "destino": "escolha",
+      "nota": "`circulation.printed_notices.email_overdues_no_email` of data/elzevir/policy-choices.json, in the group \"Printed notices\" (docs/specs/circulation/notices.md, item 33d), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailPatronRegistrations": {
       "destino": "planejada",
@@ -1204,9 +1196,8 @@
       "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
     },
     "EmailPatronWhenHoldIsPlaced": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "The OPAC confirms on the screen, and a notice goes when the item is ready. The confirmation by e-mail comes with the missing notices."
+      "destino": "escolha",
+      "nota": "`circulation.hold_notices.hold_placed_patron_email` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "EmailPurchaseSuggestions": {
       "destino": "planejada",
@@ -1498,9 +1489,8 @@
       "nota": "The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md)."
     },
     "hidelostitems": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A lost copy shows as lost (search-and-record.md, item 7). Leaving out items by their status is one of the rules of what the public sees."
+      "destino": "regra",
+      "nota": "Koha hides every lost item with one switch. In Elzevir it is one of the rules of what the public does not see (opac-visibility.md, item 8), and the switch brings it when it was on."
     },
     "HidePatronName": {
       "destino": "interface",
@@ -1560,14 +1550,12 @@
       "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "HoldsSplitQueue": {
-      "destino": "planejada",
-      "item": "W2-21",
-      "nota": "The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen."
+      "destino": "interface",
+      "nota": "The queue of a title is one, as the check-in reads it, and the page narrows it to one pickup branch (holds.md, item 54)."
     },
     "HoldsSplitQueueNumbering": {
-      "destino": "planejada",
-      "item": "W2-21",
-      "nota": "The card shows the queue of a title to staff. Whether it is split by pickup branch or material is decided with that screen."
+      "destino": "fixo",
+      "nota": "The positions shown are always those of the whole queue, Koha's actual numbering: one that starts again in each group shows a position the hold does not have (holds.md, item 54)."
     },
     "HoldsToPullStartDate": {
       "destino": "interface",
@@ -1794,9 +1782,8 @@
       "nota": "The circulation policy belongs to each item (items.md). One policy for the whole record cannot tell the reference copy from the one that is lent."
     },
     "itemBarcodeFallbackSearch": {
-      "destino": "planejada",
-      "item": "W2-10",
-      "nota": "A barcode that is not found answers that it does not exist. Going to the catalog with the same text comes with the navigation that follows the work."
+      "destino": "escolha",
+      "nota": "`circulation.desk_search.item_barcode_fallback_search` of data/elzevir/policy-choices.json, in the group \"Search at the desk\" (docs/specs/circulation/desk-search.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "itemBarcodeInputFilter": {
       "destino": "planejada",
@@ -2064,9 +2051,8 @@
       "nota": "At least 8 characters for patrons (patron-account.md). Fewer would be unsafe, and a patron who wants a longer one types it."
     },
     "NewItemsDefaultLocation": {
-      "destino": "planejada",
-      "item": "W3-10",
-      "nota": "A new item starts in the location of the previous one (items.md, item 19). A fixed first location, such as \"processing\", comes with the grid for repetitive work."
+      "destino": "regra",
+      "nota": "Each branch chooses, under Branches and policies, the location where its new items start when they name none (items.md, items 44 to 47). Locations belong to a branch in Elzevir, so the switch gives every branch the one of Koha's code."
     },
     "NewsAuthorDisplay": {
       "destino": "fixo",
@@ -2126,9 +2112,8 @@
       "nota": "The desk is told when the enrolment has expired, not before. How many days ahead comes with the enrolment cycle."
     },
     "NotifyPasswordChange": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The page and the History say that the password changed (patron-account.md, item 62), and no notice goes out. The notice, which warns of a change the patron did not make, comes with the complete account."
+      "destino": "escolha",
+      "nota": "`circulation.account_messages.password_change_email` of data/elzevir/policy-choices.json, in the group \"Messages about the account\" (docs/specs/circulation/account-messages.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "NovelistSelectEnabled": {
       "destino": "fora-v1",
@@ -2402,19 +2387,16 @@
       "nota": "The other editions are the other Instances of the same Work, from the collection itself, on every page of a record (search-and-record.md, item 21). No outside service has to be asked."
     },
     "OpacHiddenItems": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
+      "destino": "regra",
+      "nota": "The library marks what the public does not see by status, circulation policy, collection, place and branch (opac-visibility.md, items 8 to 21). The switch turns Koha's text into those rules and names the columns that no rule says."
     },
     "OpacHiddenItemsExceptions": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
+      "destino": "regra",
+      "nota": "The same page marks the patron categories that see, signed in, what the rules hide (opac-visibility.md, items 26 to 29); the switch marks the ones Koha listed."
     },
     "OpacHiddenItemsHidesRecord": {
-      "destino": "planejada",
-      "item": "W3-16",
-      "nota": "A record is hidden one by one (opac-visibility.md). The card brings the rules by status, collection and type, with what happens to a record left with no visible copy."
+      "destino": "regra",
+      "nota": "The same page asks what happens to a record left without copies (opac-visibility.md, item 10); the switch brings the answer."
     },
     "OpacHighlightedWords": {
       "destino": "fixo",
@@ -2941,14 +2923,12 @@
       "nota": "The card brings the restriction placed by staff, with its reason."
     },
     "PatronSelfModificationBorrowerUnwantedField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library."
+      "destino": "fixo",
+      "nota": "One patron form serves the desk and the portal: the fields BorrowerUnwantedField gives are left out here too. See docs/specs/circulation/patron-form.md, item 7."
     },
     "PatronSelfModificationMandatoryField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library."
+      "destino": "fixo",
+      "nota": "One patron form serves the desk and the portal: a patron may not empty a field BorrowerMandatoryField gives. See docs/specs/circulation/patron-form.md, item 7."
     },
     "PatronSelfRegistration": {
       "destino": "config",
@@ -2966,14 +2946,12 @@
       "nota": "The registrations that wait are in one list for the staff, counted on the pages where they look (patron-account.md, items 40a and 40b). A message to an address when one arrives comes with the rest of the card."
     },
     "PatronSelfRegistrationBorrowerMandatoryField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library."
+      "destino": "fixo",
+      "nota": "One patron form serves the desk and the portal: the fields BorrowerMandatoryField gives are required here too, and the first name while it shows. See docs/specs/circulation/patron-form.md, item 6."
     },
     "PatronSelfRegistrationBorrowerUnwantedField": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The form asks for a fixed set of fields (patron-account.md, items 36 and 48). Which ones it shows and requires comes with the registration form of the library."
+      "destino": "fixo",
+      "nota": "One patron form serves the desk and the portal: the fields BorrowerUnwantedField gives are left out here too. See docs/specs/circulation/patron-form.md, item 6."
     },
     "PatronSelfRegistrationConfirmEmail": {
       "destino": "fixo",
@@ -3065,9 +3043,8 @@
       "nota": "They are styles for notices written in HTML. A notice is plain text that the library edits (notices.md, item 35), which every mail program and telephone shows, and no message loads a file from outside."
     },
     "PrintNoticesMaxLines": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A printed overdue notice lists every item. A limit of lines, for a preprinted form, comes with the texts of the notices."
+      "destino": "escolha",
+      "nota": "`circulation.printed_notices.print_notices_max_lines` of data/elzevir/policy-choices.json, in the group \"Printed notices\" (docs/specs/circulation/notices.md, item 33a), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PrintNoticeStylesheet": {
       "destino": "plataforma",
@@ -3208,9 +3185,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "RenewalSendNotice": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "A renewal at the desk sends no message, as in Koha by default (message-preferences.md, item 12). It is one of the missing notices of this card."
+      "destino": "escolha",
+      "nota": "`circulation.renewal_notices.renewal_notice` of data/elzevir/policy-choices.json, in the group \"Notices of renewals and new holds\" (docs/specs/circulation/renewal-and-hold-placed-notices.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RenewSerialAddsSuggestion": {
       "destino": "config",
@@ -3223,9 +3199,9 @@
       "nota": "Rental fees come with this card, which states the fee before charging it."
     },
     "ReplytoDefault": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "Notices to patrons leave from one address and have no separate one for answers or returned mail (notices.md, item 18). Purchase orders and claims to vendors already have theirs."
+      "destino": "config",
+      "campo": "[notices] email_reply_to",
+      "nota": "See docs/specs/circulation/notices.md, item 18a."
     },
     "ReportsExportFormatODS": {
       "destino": "interface",
@@ -3341,9 +3317,9 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "ReturnpathDefault": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "Notices to patrons leave from one address and have no separate one for answers or returned mail (notices.md, item 18). Purchase orders and claims to vendors already have theirs."
+      "destino": "config",
+      "campo": "[notices] email_return_path",
+      "nota": "See docs/specs/circulation/notices.md, item 18b."
     },
     "RisExportAdditionalFields": {
       "destino": "plataforma",
@@ -3598,18 +3574,16 @@
       "nota": "There are no buttons of social networks. They tell the network which page the person is reading, and the address of the record can be shared from any browser."
     },
     "SpecifyDueDate": {
-      "destino": "planejada",
-      "item": "W2-16",
-      "nota": "The card shows the due date before the loan and lets staff choose another."
+      "destino": "fixo",
+      "nota": "Choosing the due date is a permission of each account, not one switch for the library (staff-profiles.md, item 41; checkout.md, items 33 to 37). `switch-from-koha` gives it with the desk while Koha has the preference on."
     },
     "SpecifyReturnDate": {
       "destino": "fixo",
       "nota": "Always offered, as with Koha's default (on): the check-in desk and the header date a return now, on the return box's day or on a date given (check-in.md, items 22 to 27). Turning it off in Koha only hides the field, against a date left on by mistake; here the mode is a visible band that ends on its own, and the History keeps who gave which date."
     },
     "SpineLabelAutoPrint": {
-      "destino": "planejada",
-      "item": "W3-10",
-      "nota": "A label is printed from the item or in a batch (labels.md). Printing it by itself when the item is prepared comes with the grid for repetitive work."
+      "destino": "interface",
+      "nota": "After a save, the pile offers the labels of every new item at once, ready to print on one sheet or to keep in a batch (pile-cataloging.md, items 15 and 16). A print dialog for each item would spend a sheet of many labels on one."
     },
     "SpineLabelFormat": {
       "destino": "fixo",

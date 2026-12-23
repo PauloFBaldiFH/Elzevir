@@ -25,7 +25,8 @@ const samples = JSON.parse(readFileSync(new URL("report-definitions.json", impor
 
 const dir = mkdtempSync(join(tmpdir(), "elzevir-report-editor-"));
 writeFileSync(join(dir, "elzevir.lock"), "");
-execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--report-studio"], {
+// The staff note of an Item is a field for catalogers only.
+execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing", "--report-studio"], {
   env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
 });
 const db = new DatabaseSync(join(dir, "elzevir.db"));

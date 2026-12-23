@@ -5,6 +5,7 @@
 // convenience kept in localStorage. No inline script or style: the CSP forbids them, so
 // everything is set from this module.
 import { closePhotos, photoAction } from "/static/elzevir-capture.js";
+import { bookSaved, drawPile, expected, expectItems, inPile, labelLinks, nextBook, pileStep, resumePile, togglePile } from "/static/elzevir-pile.js";
 import "/static/elzevir-form.js";
 import { chain, draw, element, light, measure, nodeId, redrawAll, unlight, watch } from "/static/elzevir-cords.js";
 // Column toggles: `data-toggle` names the class set on the catalog when the column is hidden.
@@ -693,6 +694,12 @@ document.addEventListener("keydown", (event) => {
     document.getElementById("bar-query")?.focus();
     return;
   }
+  // P processes a pile of books (pile-cataloging.md, item 1).
+  if (event.key.toLowerCase() === "p" && !event.shiftKey && document.querySelector("[data-action=pile]")) {
+    event.preventDefault();
+    pile();
+    return;
+  }
   // N creates (criacao.md, item 14), where the screen offers it.
   if (event.key.toLowerCase() === "n" && document.querySelector("[data-action=new-family]")) {
     event.preventDefault();
@@ -771,7 +778,7 @@ document.addEventListener("keydown", (event) => {
     const creating = newPanel()?.querySelector(".record-form");
     if (creating) {
       if (dirty(creating)) askDiscard(creating);
-      else closeNew();
+      else leaveNew();
       return;
     }
     if (fullView()) {
@@ -1020,7 +1027,7 @@ function fieldValue(field) {
     case "select":
       return part.querySelector("select").value || null;
     case "values":
-      return [...part.querySelectorAll(".form-rows select")].map((input) => input.value).filter((value) => value.trim());
+      return [...part.querySelectorAll(".form-rows select, .form-rows input")].map((input) => input.value).filter((value) => value.trim());
     case "rows":
       return [...part.querySelectorAll(".form-rows > .form-row")].map(rowObject);
     case "group":
@@ -1045,7 +1052,7 @@ function changeOf(field, value) {
   return property ? { [field.dataset.change]: { property, rows: value } } : { [field.dataset.change]: value };
 }
 
-function snapshot(form) {
+export function snapshot(form) {
   const values = {};
   for (const field of form.querySelectorAll(".form-field[data-change]")) {
     values[fieldKey(field)] = JSON.stringify(fieldValue(field));
@@ -1053,7 +1060,7 @@ function snapshot(form) {
   return values;
 }
 
-function changes(form) {
+export function changes(form) {
   const before = JSON.parse(form.dataset.initial || "{}");
   const now = snapshot(form);
   const list = [];
@@ -1094,7 +1101,7 @@ function createBody(form) {
 const dirty = (form) => changes(form).length > 0;
 
 // A form or an item grid with something not sent yet.
-function dirtyForm(scope) {
+export function dirtyForm(scope) {
   return [...scope.querySelectorAll(".record-form, elz-item-grid")].find((editor) => (editor.localName === "elz-item-grid" ? editor.dirty : dirty(editor))) ?? null;
 }
 
@@ -1123,14 +1130,20 @@ function clearErrors(form) {
   for (const row of form.querySelectorAll(".form-row.invalid-row")) row.classList.remove("invalid-row");
 }
 
-function showAlert(form, text) {
+export function showAlert(form, text) {
   const alert = form.querySelector(".form-alert");
   if (!alert) return;
   alert.textContent = text;
   alert.hidden = false;
 }
 
-async function reloadFields(card) {
+// The answer to a save says where to undo it (undo.md, item 24): the page's notice offers it.
+function offerUndo(response) {
+  const address = response.headers.get("X-Elzevir-Undo");
+  if (address) document.dispatchEvent(new CustomEvent("elzevir-saved", { detail: address }));
+}
+
+export async function reloadFields(card) {
   card.querySelector(".all-fields-box")?.remove();
   delete card.dataset.fieldsState;
   await loadFields(card);
@@ -1158,6 +1171,9 @@ async function submitForm(form) {
   const list = changes(form);
   clearErrors(form);
   if (!card || list.length === 0) return;
+  // The notice of the edit before this one says nothing of this one.
+  const told = form.querySelector(".form-saved");
+  if (told) told.hidden = true;
   const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
   let response;
   try {
@@ -1165,13 +1181,15 @@ async function submitForm(form) {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
-      body: JSON.stringify({ version: Number(form.dataset.version), changes: list }),
+      // An authority's edit also says how many Works the form told (autoridades.md, item 47).
+      body: JSON.stringify({ version: Number(form.dataset.version), changes: list, ...(form.dataset.works && { works: Number(form.dataset.works) }) }),
     });
   } catch {
     showAlert(form, form.dataset.failed);
     return;
   }
   if (response.ok) {
+    offerUndo(response);
     const title = list.find((change) => "Title" in change)?.Title;
     if (title !== undefined) {
       const shown = card.querySelector(".title-main");
@@ -1244,6 +1262,21 @@ function closeNew() {
   newPanel()?.remove();
 }
 
+// The pile's button: turning it on may change the page, so an edit under way is asked
+// about first, as before any other change of page.
+function pile() {
+  const pending = inPile() ? null : dirtyForm(document);
+  if (pending) askDiscard(pending);
+  else togglePile();
+}
+
+// The form closed without creating; in a pile the next book starts (pile-cataloging.md,
+// item 12).
+function leaveNew() {
+  closeNew();
+  nextBook();
+}
+
 async function openNew(url, place) {
   const pending = dirtyForm(document);
   if (pending) return askDiscard(pending);
@@ -1268,6 +1301,7 @@ async function openNew(url, place) {
   // The cursor goes to the first empty field (item 13).
   const empty = [...form.querySelectorAll(".form-field input[type=text], .form-field textarea")].find((input) => !input.value);
   (empty ?? form.querySelector(".form-field :is(input, textarea, select)"))?.focus();
+  pileStep("check");
 }
 
 async function newFamily(isbn) {
@@ -1401,9 +1435,11 @@ async function submitNew(form, options = {}) {
   }
   // A link answers with the Work's new version; a creation with 201.
   if (response.status === 201 || (form.dataset.create === "authority" && response.ok)) {
+    offerUndo(response);
     const answer = await response.json().catch(() => ({}));
     // Nothing is pending any more: the panel goes before the page moves.
     form.dataset.initial = JSON.stringify(snapshot(form));
+    expectItems(answer.instance);
     if (options.family) {
       goTo(options.family);
     } else if (form.dataset.create === "family") {
@@ -1476,6 +1512,7 @@ function toggleStation(form, open) {
   if (!station) return;
   station.hidden = !open;
   for (const part of form.querySelectorAll(".form-index, .form-part, .form-actions, .draft-tools")) part.hidden = open;
+  pileStep(open ? "draft" : "check");
   if (!open) {
     form.querySelector(".form-field input, .form-field textarea")?.focus();
     return;
@@ -1484,7 +1521,23 @@ function toggleStation(form, open) {
   const typed = form.querySelector('[data-part="work"] .form-field[data-change="Title"] input');
   if (title && !title.value && typed?.value) title.value = typed.value;
   const isbn = station.querySelector('input[name="isbn"]');
-  (isbn && !isbn.value && title?.value ? title : isbn)?.focus();
+  const first = isbn && !isbn.value && title?.value ? title : isbn;
+  first?.focus();
+  // Another reading replaces the ISBN instead of joining it (pile-cataloging.md, item 7).
+  first?.select();
+}
+
+// The arrows walk the drafts of every source, from the query to the last one and back
+// (pile-cataloging.md, item 7).
+function walkDrafts(form, event) {
+  const station = stationOf(form);
+  const stops = [...station.querySelectorAll('[data-action="draft-approve"], [data-action="draft-more"]')];
+  const at = stops.indexOf(event.target);
+  if (at < 0 && !(event.key === "ArrowDown" && event.target.closest(".draft-query input"))) return;
+  event.preventDefault();
+  const next = at + (event.key === "ArrowDown" ? 1 : -1);
+  if (next < 0) station.querySelector('input[name="isbn"]')?.focus();
+  else stops[next]?.focus();
 }
 
 function stationQuery(station, page) {
@@ -1633,6 +1686,7 @@ document.addEventListener("click", (event) => {
     else if (action.dataset.action === "edit-block") editBlock(action.closest(".card[data-level]"));
     else if (action.dataset.action === "collapse-family") collapseFamily(action);
     else if (action.dataset.action === "family-to-list") familyToList(action.dataset.head);
+    if (action.dataset.action === "pile") return pile();
     if (action.dataset.action === "new-family") newFamily();
     else if (action.dataset.action === "new-instance" && action.dataset.from) newInstance(focusedInstance(action));
     else if (action.dataset.action === "new-work" && action.dataset.from) newWork(focusedInstance(action));
@@ -1685,7 +1739,7 @@ document.addEventListener("click", (event) => {
       }
       case "discard": {
         if (form.dataset.create) {
-          closeNew();
+          leaveNew();
           break;
         }
         const card = form.closest(".card");
@@ -1694,7 +1748,7 @@ document.addEventListener("click", (event) => {
       }
       case "cancel-new":
         if (dirty(form)) askDiscard(form);
-        else closeNew();
+        else leaveNew();
         break;
       case "keep":
         form.querySelector(".form-discard").hidden = true;
@@ -1774,6 +1828,7 @@ document.addEventListener("keydown", (event) => {
     else searchStation(form);
     return;
   }
+  if (stationOpen(form) && (event.key === "ArrowDown" || event.key === "ArrowUp")) return walkDrafts(form, event);
   if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
     event.preventDefault();
     submitForm(form);
@@ -1782,7 +1837,7 @@ document.addEventListener("keydown", (event) => {
     if (event.target.closest(".form-row")?.querySelector(":scope > .suggestions")) return;
     event.preventDefault();
     if (dirty(form)) askDiscard(form);
-    else if (form.dataset.create) closeNew();
+    else if (form.dataset.create) leaveNew();
     else form.closest(".card")?.focus();
   }
 }, true);
@@ -2281,18 +2336,47 @@ function nextInventory(start, step) {
   return start.slice(0, match.index) + grown + start.slice(match.index + match[1].length);
 }
 
+// Most rows one batch carries, and most characters one cell takes (items.md, items 11 and 40).
+const GRID_ROWS = 500;
+const CELL_LENGTH = 256;
+
+// The cells a spreadsheet puts on the clipboard: a tab between columns, a line break
+// between lines, and quotes around a cell that has either inside.
+function clipboardCells(text) {
+  const source = text.replace(/\r\n?/g, "\n");
+  const quoted = /"((?:[^"]|"")*)"(?=[\t\n]|$)/y;
+  const plain = /[^\t\n]*/y;
+  const lines = [[]];
+  for (let at = 0; ; at += 1) {
+    quoted.lastIndex = plain.lastIndex = at;
+    const found = quoted.exec(source);
+    const value = found ? found[1].replaceAll('""', '"') : plain.exec(source)[0];
+    at = found ? quoted.lastIndex : plain.lastIndex;
+    lines.at(-1).push(value.replace(/\s+/g, " ").trim());
+    if (at >= source.length) break;
+    if (source[at] === "\n") lines.push([]);
+  }
+  while (lines.length && lines.at(-1).every((value) => !value)) lines.pop();
+  return lines;
+}
+
 class ItemGridElement extends HTMLElement {
   connectedCallback() {
     if (this.ready) return;
     this.ready = true;
     this.callTools = this.querySelector(".call-tools");
     this.callTools?.addEventListener("input", (event) => {
+      // A choice among the suggestions belongs to the open preview.
+      if (event.target.closest(".call-alternatives")) return;
       this.cancelNumbers();
       if (event.target.matches(".call-source")) {
         this.callTools.querySelector(".call-local").closest("label").hidden = event.target.value !== "local";
       }
       if (event.target.matches(".call-title")) {
         this.callTools.querySelector(".call-title-text").closest("label").hidden = event.target.value !== "typed";
+      }
+      if (event.target.matches(".call-language")) {
+        this.callTools.querySelector(".call-language-text").closest("label").hidden = event.target.value !== "typed";
       }
       if (event.target.matches(".call-profile-name")) this.callTools.querySelector(".call-choice").hidden = true;
     });
@@ -2321,6 +2405,7 @@ class ItemGridElement extends HTMLElement {
     this.saved = false;
     this.addEventListener("keydown", (event) => this.key(event));
     this.addEventListener("click", (event) => this.click(event));
+    this.addEventListener("paste", (event) => this.paste(event));
     this.addEventListener("dblclick", (event) => {
       const cell = event.target instanceof Element ? event.target.closest("td[role=gridcell]") : null;
       if (cell && !this.input) this.edit(cell);
@@ -2390,6 +2475,36 @@ class ItemGridElement extends HTMLElement {
     return `${this.dataset.row} ${row.sectionRowIndex + 1}, ${heading}: ${cell.dataset.reason ?? ""}`;
   }
 
+  // Marks a cell as refused, with its reason in text (items.md, item 33).
+  refuse(cell, reason) {
+    cell.classList.add("invalid");
+    cell.title = reason;
+    cell.dataset.reason = reason;
+    cell.setAttribute("aria-invalid", "true");
+    cell.setAttribute("aria-describedby", "grid-cell-reason");
+  }
+
+  // Another value, or another save, takes the refusal away (items.md, item 43).
+  accept(cell) {
+    if (!cell.classList.contains("invalid")) return;
+    cell.classList.remove("invalid");
+    cell.removeAttribute("title");
+    cell.removeAttribute("aria-invalid");
+    cell.removeAttribute("aria-describedby");
+    delete cell.dataset.reason;
+    delete cell.dataset.unusable;
+    if (cell.tabIndex === 0) this.tellReason(cell);
+  }
+
+  // Every refused cell with its reason under one heading, and the focus on the first.
+  showRefusals(heading) {
+    const reasons = [...this.querySelectorAll("td.invalid")].map((cell) => this.reasonOf(cell));
+    const rowReasons = [...this.querySelectorAll("tr.invalid")].map((row) => `${this.dataset.row} ${row.sectionRowIndex + 1}: ${row.title}`);
+    this.alert([heading, ...rowReasons, ...reasons].join("\n"));
+    const first = this.querySelector("td.invalid");
+    if (first) this.place(first);
+  }
+
   // What the batch carries: the code of a coded cell, which shows the name (item 29).
   value(cell) {
     return cell.dataset.value ?? cell.textContent;
@@ -2397,6 +2512,7 @@ class ItemGridElement extends HTMLElement {
 
   setValue(cell, value) {
     cell.classList.remove("cell-suggested");
+    this.accept(cell);
     const list = this.lists[this.columns[this.cells(cell.parentElement).indexOf(cell)]?.list ?? ""];
     if (list) {
       cell.dataset.value = value;
@@ -2404,6 +2520,19 @@ class ItemGridElement extends HTMLElement {
     } else {
       cell.textContent = value;
     }
+    this.tellFirstPlace(cell.parentElement);
+  }
+
+  // A new row without a location says where the save puts it: the first location of its
+  // home branch (items.md, item 45).
+  tellFirstPlace(row) {
+    if (row.dataset.id) return;
+    const index = this.columns.findIndex((column) => column.list === "locations");
+    const cell = this.cells(row)[index];
+    if (!cell) return;
+    const first = this.offered(cell, this.columns[index]).find((option) => "first" in option.dataset);
+    if (first) cell.dataset.placeholder = first.value;
+    else delete cell.dataset.placeholder;
   }
 
   // A typed name or code becomes the code; anything else stays as typed.
@@ -2424,11 +2553,14 @@ class ItemGridElement extends HTMLElement {
     for (const other of this.querySelectorAll("tbody td[tabindex='0']")) other.tabIndex = -1;
     cell.tabIndex = 0;
     cell.focus();
+    this.tellReason(cell);
+  }
+
+  tellReason(cell) {
     const reason = this.querySelector(".grid-cell-reason");
-    if (reason) {
-      reason.textContent = this.reasonOf(cell);
-      reason.hidden = !reason.textContent;
-    }
+    if (!reason) return;
+    reason.textContent = this.reasonOf(cell);
+    reason.hidden = !reason.textContent;
   }
 
   at(cell) {
@@ -2470,12 +2602,8 @@ class ItemGridElement extends HTMLElement {
     const select = document.createElement("select");
     select.dataset.before = cell.textContent;
     select.setAttribute("aria-label", this.querySelector(`th[data-col="${column.name}"]`)?.textContent ?? "");
-    const home = this.columns.findIndex((other) => other.name === "home_branch");
-    const branch = home >= 0 ? this.value(this.cells(cell.parentElement)[home]) : "";
-    const perBranch = column.list === "locations" || column.list === "collections";
     select.append(new Option("", ""));
-    for (const option of this.querySelector(`#grid-list-${column.list}`)?.options ?? []) {
-      if (perBranch && option.dataset.branch !== branch) continue;
+    for (const option of this.offered(cell, column)) {
       select.append(new Option(option.value, option.dataset.code ?? option.value));
     }
     select.value = this.value(cell);
@@ -2518,8 +2646,19 @@ class ItemGridElement extends HTMLElement {
     row.classList.toggle("row-changed", this.cells(row).some((cell) => this.value(cell) !== cell.dataset.orig));
   }
 
-  // A new row copies the inherited columns of `from` (item 19).
-  newRow(from) {
+  // What a cell not yet saved starts with: the batch value, the one it copies from the row
+  // above, or, for a call number, the suggested one, marked until it is confirmed by
+  // saving or typed over (call-number.md).
+  start(cell, column, copied = "") {
+    this.setValue(cell, this.batchValue(column.name) || copied);
+    if (column.name !== "call_number" || this.value(cell) || !this.dataset.suggested) return;
+    this.setValue(cell, this.dataset.suggested);
+    cell.classList.add("cell-suggested");
+  }
+
+  // A new row copies the inherited columns of `from` (item 19), but not those a pasted
+  // block `covers` (item 37).
+  newRow(from, covers = () => false) {
     const row = document.createElement("tr");
     row.className = "row-new";
     const signal = document.createElement("td");
@@ -2531,14 +2670,7 @@ class ItemGridElement extends HTMLElement {
       cell.setAttribute("role", "gridcell");
       cell.tabIndex = -1;
       row.append(cell);
-      const batch = this.batchValue(column.name);
-      this.setValue(cell, batch || (column.inherited && above[index] ? this.value(above[index]) : ""));
-      // The first call number starts as the suggested one, marked until it is confirmed
-      // by saving or typed over (numero-de-chamada.md).
-      if (column.name === "call_number" && !this.value(cell) && this.dataset.suggested) {
-        this.setValue(cell, this.dataset.suggested);
-        cell.classList.add("cell-suggested");
-      }
+      this.start(cell, column, column.inherited && above[index] && !covers(index) ? this.value(above[index]) : "");
       // The save gives an empty barcode the automatic one (automatic-barcodes.md, item 8).
       if (column.name === "barcode" && this.dataset.automatic) cell.dataset.placeholder = this.dataset.automatic;
     });
@@ -2567,6 +2699,106 @@ class ItemGridElement extends HTMLElement {
     if (first) this.place(this.cells(first)[0]);
   }
 
+  // A block copied from a spreadsheet fills the grid from the focused cell (items.md,
+  // items 36 to 42).
+  paste(event) {
+    const cell = event.target instanceof Element ? event.target.closest("td[role=gridcell]") : null;
+    if (!cell) return; // the tools above the grid are ordinary fields
+    const lines = clipboardCells(event.clipboardData?.getData("text/plain") ?? "");
+    const width = Math.max(0, ...lines.map((line) => line.findLastIndex((value) => value) + 1));
+    // One value goes into the text being typed, as in any field.
+    if (this.input && lines.length <= 1 && width <= 1) return;
+    event.preventDefault();
+    if (!width) return;
+    this.cancel();
+    const { row, rows, column } = this.at(cell);
+    const refusal = this.tooMuch(lines, width, rows.slice(rows.indexOf(row)), column);
+    if (refusal) {
+      this.alert(refusal);
+      this.place(cell);
+      return;
+    }
+    const covers = (index) => index >= column && index < column + width;
+    const filled = [];
+    let created = 0;
+    lines.forEach((line, index) => {
+      if (!line.some((value) => value)) return;
+      let target = rows[rows.indexOf(row) + index];
+      if (!target) {
+        target = this.newRow(this.body.rows[this.body.rows.length - 1], covers);
+        created += 1;
+      }
+      this.fill(target, column, width, line);
+      filled.push(target);
+    });
+    if (filled.some((each) => each.querySelector("td[data-unusable]"))) return this.showRefusals(this.dataset.pastedRefused);
+    this.alert(this.dataset.pasted.replace("{rows}", filled.length).replace("{added}", created));
+    this.place(this.cells(filled[0])[column]);
+  }
+
+  // Why a block does not fit: too many columns, or too many rows left to save (item 41).
+  tooMuch(lines, width, below, column) {
+    const room = this.columns.length - column;
+    if (width > room) return this.dataset.pasteWide.replace("{columns}", width).replace("{room}", room);
+    const waiting = new Set(this.body.querySelectorAll("tr.row-new, tr.row-changed"));
+    let added = 0;
+    lines.forEach((line, index) => {
+      if (!line.some((value) => value)) return;
+      if (below[index]) waiting.add(below[index]);
+      else added += 1;
+    });
+    const total = waiting.size + added;
+    return total > GRID_ROWS ? this.dataset.pasteLong.replace("{rows}", total).replace("{most}", GRID_ROWS) : "";
+  }
+
+  // One line of the block over one row, in the grid's order, so the home branch is known
+  // before its places.
+  fill(row, from, width, line) {
+    const cells = this.cells(row);
+    delete row.dataset.auto;
+    for (let index = from; index < from + width; index += 1) {
+      const text = line[index - from] ?? "";
+      if (text) this.pasteInto(cells[index], this.columns[index], text);
+      else if (!row.dataset.id) this.start(cells[index], this.columns[index]);
+    }
+    this.mark(row);
+  }
+
+  // A pasted text a column cannot take stays in the cell, refused (item 40).
+  pasteInto(cell, column, text) {
+    let problem = text.length > CELL_LENGTH ? this.dataset.pasteText.replace("{most}", CELL_LENGTH) : "";
+    let value = text;
+    if (column.list && !problem) {
+      const found = this.named(cell, column, text);
+      if (found.length === 1) [value] = found;
+      else problem = (found.length ? this.dataset.pasteTwice : this.dataset.pasteUnknown).replace("{name}", () => text);
+    }
+    this.setValue(cell, value);
+    if (!problem) return;
+    cell.textContent = text;
+    this.refuse(cell, problem);
+    cell.dataset.unusable = "";
+  }
+
+  // The options of a column with this name, for this row (item 39); the exact letter case
+  // decides between two.
+  named(cell, column, text) {
+    const wanted = text.toLowerCase();
+    const options = this.offered(cell, column).filter((option) => option.value.replace(/\s+/g, " ").trim().toLowerCase() === wanted);
+    const exact = options.filter((option) => option.value === text);
+    return (exact.length === 1 ? exact : options).map((option) => option.dataset.code ?? option.value);
+  }
+
+  // The options a list column has for a row: shelving places and collections are those of
+  // its home branch.
+  offered(cell, column) {
+    const options = [...(this.querySelector(`#grid-list-${column.list}`)?.options ?? [])];
+    if (column.list !== "locations" && column.list !== "collections") return options;
+    const home = this.columns.findIndex((other) => other.name === "home_branch");
+    const branch = home >= 0 ? this.value(this.cells(cell.parentElement)[home]) : "";
+    return options.filter((option) => option.dataset.branch === branch);
+  }
+
   // The free barcodes from the typed one on, from the server, so the grid never saves a
   // taken one (item-batches.md, items 35 and 36), counted by the library's format with the
   // new rows' home branch, which they copy from the last row (automatic-barcodes.md,
@@ -2592,10 +2824,27 @@ class ItemGridElement extends HTMLElement {
     return answer.barcodes;
   }
 
+  // A row waiting for the first barcode of a book of the pile (pile-cataloging.md, item 5).
+  // With automatic barcodes the row is an Item already, numbered by the save.
+  awaitScan() {
+    let row = this.body.rows[this.body.rows.length - 1] ?? null;
+    if (!row || row.dataset.id) {
+      row = this.newRow(row);
+      if (!this.dataset.automatic) row.dataset.auto = "";
+    }
+    const cell = this.cells(row)[this.columns.findIndex((column) => column.name === "barcode")];
+    this.place(cell);
+    this.edit(cell, "");
+  }
+
+  told(created) {
+    this.dispatchEvent(new CustomEvent("grid-saved", { bubbles: true, detail: { created } }));
+  }
+
   // "+N rows" with the tools' count, first inventory number and step, and first barcode.
   async add() {
     this.commit();
-    const count = Math.min(Math.max(Number(this.querySelector(".grid-add-count")?.value) || 1, 1), 500);
+    const count = Math.min(Math.max(Number(this.querySelector(".grid-add-count")?.value) || 1, 1), GRID_ROWS);
     const start = this.querySelector(".grid-add-inventory")?.value.trim() ?? "";
     const step = Math.max(Number(this.querySelector(".grid-add-step")?.value) || 1, 1);
     const firstBarcode = this.querySelector(".grid-add-barcode")?.value.trim() ?? "";
@@ -2639,6 +2888,9 @@ class ItemGridElement extends HTMLElement {
     const choices = tools.querySelector(".call-choice");
     const sourceChoice = tools.querySelector(".call-source").value;
     const titleChoice = tools.querySelector(".call-title").value;
+    const languageChoice = {
+      none: "left_out", typed: { typed: tools.querySelector(".call-language-text").value },
+    }[tools.querySelector(".call-language").value] ?? null;
     const request = {
       name: tools.querySelector(".call-profile-name").value,
       adjustment: {
@@ -2647,8 +2899,10 @@ class ItemGridElement extends HTMLElement {
         mark: tools.querySelector(".call-mark").value || null,
         title: titleChoice === "typed" ? null : titleChoice || null,
         typed_title: titleChoice === "typed" ? tools.querySelector(".call-title-text").value : null,
+        language: languageChoice,
       },
       volume: tools.querySelector(".call-volume").value,
+      volume_each: tools.querySelector(".call-volume-each").checked,
       choice: choices.hidden ? "" : choices.querySelector("select").value,
       rows: before.map(([, copy, inventory, home, collection], i) => ({
         copy, inventory, home, collection, item: Number(targets[i].dataset.id) || null,
@@ -2688,6 +2942,11 @@ class ItemGridElement extends HTMLElement {
     if (!current()) return this.alert(tools.dataset.changed);
     pending.values = result.values;
     pending.pinned = { pin: result.pin ?? "", names: result.names ?? [] };
+    // What the preview says about other books, compared again on apply (section 24).
+    pending.compared = result.sources.map((source, i) => ({
+      name: source.name, home: before[i][3], collection: before[i][4],
+      seen: this.seenBooks(result, source),
+    }));
     const panel = tools.querySelector(".call-result");
     const filingLabel = tools.querySelector(".call-adjust").dataset.filing;
     const lines = result.values.map((value, i) => {
@@ -2708,9 +2967,47 @@ class ItemGridElement extends HTMLElement {
         " · " + (before[i][0] ? before[i][0] + " → " : "") + value + why + (notice ? "\n↳ " + notice : "");
     });
     panel.querySelector("output").textContent = lines.join("\n");
-    this.showPlace(panel.querySelector(".call-place"), result.sources[0]?.place);
+    const place = panel.querySelector(".call-place");
+    this.showPlace(place, result.sources[0]?.place);
+    this.showAlternatives(panel.querySelector(".call-alternatives"), result, (number, at, seen) => {
+      pending.values = [number];
+      pending.compared[0].seen = seen;
+      this.showPlace(place, at);
+    });
     panel.hidden = false;
     panel.querySelector("button").focus();
+  }
+
+  // How many other books the preview said have the number, or null when it did not compare.
+  seenBooks(result, source) {
+    return result.matches?.[source.check]?.reduce((sum, hit) => sum + hit.count, 0) ?? null;
+  }
+
+  // A shared number stays chosen until the person picks another (call-number.md, section 23).
+  showAlternatives(box, result, choose) {
+    const [source] = result.sources;
+    const other = source?.alternatives;
+    box.hidden = !other;
+    if (!other) return;
+    const legend = box.querySelector("legend");
+    legend.textContent = other.heading;
+    const seen = this.seenBooks(result, source);
+    const shared = { number: result.values[0], why: other.keep, place: source.place, seen };
+    // Each option was free when the server offered it.
+    const free = other.options.map((option) => ({ ...option, seen: 0 }));
+    const options = free.length ? [shared, ...free] : [];
+    box.replaceChildren(legend, ...options.map((option, i) => {
+      const label = document.createElement("label");
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "call-alternative";
+      radio.checked = i === 0;
+      radio.addEventListener("change", () => choose(option.number, option.place, option.seen));
+      const number = document.createElement("span");
+      number.textContent = option.number;
+      label.append(radio, " ", number, " · " + option.why);
+      return label;
+    }));
   }
 
   // The saved Items on each side of a single previewed number (call-number.md, section 22).
@@ -2742,7 +3039,10 @@ class ItemGridElement extends HTMLElement {
       const response = await fetch(this.dataset.endpoint + "/chamada/vigente", {
         method: "POST", credentials: "same-origin",
         headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
-        body: JSON.stringify(preview.pinned),
+        body: JSON.stringify({
+          ...preview.pinned,
+          numbers: preview.values.map((number, i) => ({ number, ...preview.compared[i] })),
+        }),
       });
       if (response.ok) answer = await response.json();
     } catch {
@@ -3058,13 +3358,11 @@ class ItemGridElement extends HTMLElement {
     alert.hidden = false;
   }
 
-  // The Items a save created are offered to a label batch (labels.md, item 56).
+  // The labels of the Items a save created: printed at once or kept in a label batch
+  // (labels.md, item 56).
   offerLabels(created) {
     const offer = this.querySelector(".grid-label-batch");
-    if (!offer) return;
-    offer.hidden = created.length === 0;
-    const items = created.map((id) => `item=${encodeURIComponent(id)}`).join("&");
-    offer.querySelector("a").href = `/equipe/etiquetas/lotes/adicionar?${items}`;
+    if (offer) labelLinks(offer, created);
   }
 
   async save() {
@@ -3074,19 +3372,15 @@ class ItemGridElement extends HTMLElement {
       if (row.previousElementSibling) row.remove();
     }
     const sent = [...this.body.rows].filter((row) => row.classList.contains("row-new") || row.classList.contains("row-changed"));
-    for (const cell of this.querySelectorAll("td.invalid")) {
-      cell.classList.remove("invalid");
-      cell.removeAttribute("title");
-      cell.removeAttribute("aria-invalid");
-      cell.removeAttribute("aria-describedby");
-      delete cell.dataset.reason;
-    }
+    for (const cell of this.querySelectorAll("td.invalid:not([data-unusable])")) this.accept(cell);
     for (const row of this.querySelectorAll("tr.invalid")) row.classList.remove("invalid");
     this.querySelector(".grid-alert").hidden = true;
     const reason = this.querySelector(".grid-cell-reason");
     if (reason) reason.hidden = true;
     this.offerLabels([]);
-    if (sent.length === 0) return;
+    if (sent.length === 0) return this.told([]);
+    // A pasted text no column accepts stays here until it is put right (item 40).
+    if (this.querySelector("td[data-unusable]")) return this.showRefusals(this.dataset.refused);
     const rows = sent.map((row) => {
       const object = { id: row.dataset.id ? Number(row.dataset.id) : null };
       this.cells(row).forEach((cell, index) => {
@@ -3108,6 +3402,7 @@ class ItemGridElement extends HTMLElement {
       return;
     }
     if (response.ok) {
+      offerUndo(response);
       const answer = await response.json();
       this.dataset.version = String(answer.version);
       const created = [];
@@ -3123,6 +3418,7 @@ class ItemGridElement extends HTMLElement {
       this.saved = true;
       this.alert(this.dataset.saved);
       this.offerLabels(created);
+      this.told(created);
       return;
     }
     if (response.status === 409) {
@@ -3145,17 +3441,9 @@ class ItemGridElement extends HTMLElement {
         row.title = error.message;
         continue;
       }
-      cell.classList.add("invalid");
-      cell.title = error.message;
-      cell.dataset.reason = error.message;
-      cell.setAttribute("aria-invalid", "true");
-      cell.setAttribute("aria-describedby", "grid-cell-reason");
+      this.refuse(cell, error.message);
     }
-    const reasons = [...this.querySelectorAll("td.invalid")].map((cell) => this.reasonOf(cell));
-    const rowReasons = [...this.querySelectorAll("tr.invalid")].map((row) => `${this.dataset.row} ${row.sectionRowIndex + 1}: ${row.title}`);
-    this.alert([this.dataset.refused, ...rowReasons, ...reasons].join("\n"));
-    const first = this.querySelector("td.invalid");
-    if (first) this.place(first);
+    this.showRefusals(this.dataset.refused);
   }
 }
 
@@ -3220,26 +3508,61 @@ async function openScanned() {
   // Once per answer: the attributes stay in the page while it is edited.
   delete families.dataset.scan;
   if (kind === "new-isbn") {
-    if (document.querySelector('[data-action="new-family"]')) newFamily(families.dataset.scanIsbn);
+    if (document.querySelector('[data-action="new-family"]')) await newFamily(families.dataset.scanIsbn);
     return;
   }
-  const button = families.querySelector(`[data-action="edit-items"][data-from="${CSS.escape(families.dataset.scanInstance ?? "")}"]`);
+  // The header of the Items column has a button of the same name for the first Instance.
+  const button = families.querySelector(`.card-instance [data-action="edit-items"][data-from="${CSS.escape(families.dataset.scanInstance ?? "")}"]`);
   if (!button) return;
   await openItemGrid(button);
   const grid = families.querySelector("elz-item-grid");
+  if (!grid) return nextBook();
   const item = families.dataset.scanItem;
-  const row = item ? grid?.querySelector(`tbody tr[data-id="${CSS.escape(item)}"]`) : null;
+  const row = item ? grid.querySelector(`tbody tr[data-id="${CSS.escape(item)}"]`) : null;
   const cell = row?.querySelector("td[role=gridcell]");
   if (cell) grid.place(cell);
+  else if (inPile()) grid.awaitScan();
+  pileStep("items");
 }
-openScanned();
+
+// What a page of the catalog opens by itself: the grid of the Instance just created in a
+// pile (pile-cataloging.md, item 9), or what was scanned.
+async function openWaiting() {
+  drawPile();
+  const created = expected();
+  const button = created ? document.querySelector(`.card-instance [data-action="edit-items"][data-from="${CSS.escape(created)}"]`) : null;
+  if (button) {
+    const details = button.closest(".family-focus");
+    if (details) details.open = true;
+    await openItemGrid(button);
+    button.closest(".family-grid")?.querySelector("elz-item-grid")?.awaitScan();
+    pileStep("items");
+    return;
+  }
+  if (document.getElementById("families")?.dataset.scan) return openScanned();
+  resumePile();
+}
+openWaiting();
 document.addEventListener("htmx:afterSettle", openScanned);
+document.addEventListener("grid-saved", (event) => {
+  const family = event.target.closest?.(".family-focus");
+  const instance = event.target.closest?.(".grid-slot")?.dataset.parent ?? "";
+  bookSaved(instance, family?.querySelector(".row-title")?.textContent.trim() ?? "", event.detail.created);
+});
 
 document.addEventListener("grid-close", (event) => {
   const element = event.target;
   if (!(element instanceof HTMLElement)) return;
   const grid = element.closest(".family-grid");
   const instance = grid?.querySelector(`[data-node="${element.closest(".grid-slot")?.dataset.parent}"]`);
+  if (grid && inPile()) {
+    // The next book's page reads the list again.
+    closeItemGrids(grid);
+    clearLevel(grid);
+    follow(grid);
+    nextBook();
+    return;
+  }
   if (element.saved) {
     // The pills show the saved Items after the family is read again (item 24).
     location.reload();
@@ -3655,15 +3978,34 @@ document.addEventListener("keydown", (event) => {
   box.querySelector("summary")?.focus();
 }, true);
 
-// A box that opens takes the card number at once; one swapped in after a refusal too.
+document.addEventListener("click", (event) => {
+  const box = event.target instanceof Element && event.target.closest("[data-lend-cancel]")?.closest("details.lend-box");
+  if (!box) return;
+  box.open = false;
+  box.querySelector("summary")?.focus();
+});
+
+// A box that opens takes the card number at once; one swapped in after a refusal too. One
+// that closes forgets who was being served: no name stays in the catalog (§24.4, item 5).
 document.addEventListener("toggle", (event) => {
   const box = event.target;
+  if (box instanceof HTMLDetailsElement && box.classList.contains("lend-box") && !box.open) {
+    box.querySelector(".lend-ask")?.replaceChildren();
+  }
   if (box instanceof HTMLDetailsElement && box.classList.contains("lend-box") && box.open) {
     box.querySelector("input[name=cardnumber]")?.focus();
   }
 }, true);
 document.addEventListener("htmx:afterSwap", (event) => {
-  event.target?.querySelector?.("details.lend-box[open] input[name=cardnumber]")?.focus();
+  event.target?.querySelector?.("details.lend-box[open] input[type=text][name=cardnumber]")?.focus();
+});
+// The question takes the focus once htmx has taken over its form: an Enter before that would
+// leave the catalog for the bare answer.
+document.addEventListener("htmx:afterSettle", (event) => {
+  if (!(event.target instanceof Element) || !event.target.matches(".lend-ask")) return;
+  // The box may have been closed while the server was answering.
+  if (event.target.closest("details.lend-box")?.open) event.target.querySelector("button")?.focus();
+  else event.target.replaceChildren();
 });
 
 // The "Contained in" row that opened the find-a-record dialog (parts-and-host.md,
@@ -3732,8 +4074,9 @@ async function confirmMove(form) {
   }
   const confirm = form.querySelector(".move-confirm");
   const problem = form.querySelector(".move-problem");
-  // The list of likely duplicates opens the merge dialog outside the catalog screen.
-  const token = document.querySelector(".catalog, .authority-duplicates")?.dataset.csrf ?? "";
+  // The lists of likely duplicates and of headings without a record open the merge dialog
+  // outside the catalog screen.
+  const token = document.querySelector(".catalog, .authority-duplicates, .authority-unrecorded")?.dataset.csrf ?? "";
   confirm.disabled = true;
   let response;
   try {
@@ -3749,6 +4092,7 @@ async function confirmMove(form) {
     return;
   }
   if (response.ok) {
+    offerUndo(response);
     // An Instance opens the destination's family; an Item's records are read again, and
     // the open family stays open by its fragment.
     if (form.dataset.family) goTo(form.dataset.family);
@@ -3775,6 +4119,10 @@ function moveBody(form) {
   if (form.classList.contains("unlink-form")) {
     const works = [...form.querySelectorAll("[name=work]:checked")];
     return { works: works.map((input) => ({ work: Number(input.value), version: Number(input.dataset.version) })) };
+  }
+  if (form.classList.contains("in-work-form")) {
+    const work = form.querySelector("[name=work]:checked");
+    return { work: Number(work.value), version: Number(work.dataset.version), heading: form.querySelector("[name=heading]").value };
   }
   if (form.classList.contains("series-form")) {
     return {
@@ -3806,7 +4154,16 @@ document.addEventListener("click", (event) => {
   const unlink = target?.closest('[data-action="unlink-authority"]');
   if (unlink) {
     event.preventDefault();
-    openMove(unlinker(unlink));
+    openMove(`${unlink.dataset.unlink}?${familyWorks(unlink)}`);
+    return;
+  }
+  // "Correct in one Work only" takes the name already typed in the block (authorities.md,
+  // item 49).
+  const inWork = target?.closest('[data-action="name-in-work"]');
+  if (inWork) {
+    event.preventDefault();
+    const typed = inWork.closest("form")?.querySelector('[data-change="Heading"] input')?.value ?? "";
+    openMove(`${inWork.dataset.inWork}?${familyWorks(inWork)}&nome=${encodeURIComponent(typed)}`);
     return;
   }
   const merge = target?.closest('[data-action="merge-authority"]');
@@ -3946,12 +4303,12 @@ document.addEventListener("close", (event) => {
   if (event.target instanceof Element && event.target.querySelector(".delete-done")) location.reload();
 }, true);
 
-// The unlink dialog of an authority block lists the Works of its family that name it
-// (authorities.md, items 17 and 18).
-function unlinker(button) {
+// The Works of an authority block's family, for the dialogs that list those that name it
+// (authorities.md, items 17, 18 and 49).
+function familyWorks(button) {
   const family = button.closest(".family-grid");
   const works = [...(family?.querySelectorAll(".card-work[data-node]") ?? [])].map((card) => card.dataset.node.slice(1));
-  return `${button.dataset.unlink}?obras=${works.slice(0, 64).join(",")}`;
+  return `obras=${works.slice(0, 64).join(",")}`;
 }
 
 // "Unlink" waits for a Work, and warns when a checked Work loses its main entry
@@ -3975,13 +4332,24 @@ document.addEventListener("change", (event) => {
   if (confirm && form.dataset.ready) confirm.disabled = false;
 });
 
-// Enter in the series dialog turns the Hub into a series; it never submits the cancel.
+// A name typed again after a refusal can be sent again (authorities.md, item 54).
+document.addEventListener("input", (event) => {
+  const form = event.target instanceof HTMLInputElement ? event.target.closest("form.in-work-form") : null;
+  if (!form || !form.querySelector("[name=work]:checked")) return;
+  form.querySelector(".move-confirm").disabled = false;
+  form.querySelector("[role=alert]").textContent = "";
+});
+
+// Enter in the series dialog turns the Hub into a series, and in the name of one Work
+// corrects it; it never submits the cancel.
 document.addEventListener("keydown", (event) => {
   const input = event.target;
   if (event.key !== "Enter" || !(input instanceof HTMLInputElement)) return;
-  const form = input.closest("form.series-form");
+  const form = input.closest("form.series-form, form.in-work-form");
   if (!form) return;
   event.preventDefault();
+  // Without a Work chosen there is nothing to correct yet.
+  if (form.classList.contains("in-work-form") && !form.querySelector("[name=work]:checked")) return;
   confirmMove(form);
 });
 

@@ -190,6 +190,8 @@ pub struct StaffSuggestionForm<'a> {
     pub csrf: &'a str,
     /// What the last send did.
     pub notice: Option<Notice>,
+    /// The Instance whose hold queue it comes from (item 12a).
+    pub record: Option<i64>,
     /// The card number as typed or filled in from the patron's record.
     pub card: String,
     /// The patron the card names, with a link to their record.

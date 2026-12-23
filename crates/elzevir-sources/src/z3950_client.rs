@@ -5,11 +5,13 @@
 use std::io::{self, Read, Write};
 use std::time::{Duration, Instant};
 
-use elzevir_app::drafts::{DraftField, SourceOutcome};
+use elzevir_app::drafts::{DraftField, ReceivedRecord, SourceOutcome, is_unimarc};
+use elzevir_app::unimarc::UnimarcCharset;
 use elzevir_marc::{Field, Limits, Record, RecordRef, marc8_to_utf8};
 
-use crate::ber::{self, BerError};
-use crate::z3950::{self, Pdu, PresentRecord};
+use crate::Page;
+use crate::ber::{BerError, Frame, Progress};
+use crate::z3950::{self, Pdu, PresentRecord, RecordSyntax};
 
 /// The port of a server that names none.
 pub const DEFAULT_Z3950_PORT: u16 = 210;
@@ -20,13 +22,16 @@ const READ_CHUNK: usize = 64 * 1024;
 /// The character set the records of a server are read in (item 21).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum RecordCharset {
-    /// UTF-8 when leader position 09 is `a`, MARC-8 otherwise.
+    /// What the record says: in MARC21, UTF-8 when leader position 09 is `a` and MARC-8
+    /// otherwise; in UNIMARC, the character set of `100`.
     #[default]
     Auto,
     /// Always UTF-8.
     Utf8,
-    /// Always MARC-8.
+    /// Always MARC-8. Only MARC21 uses it.
     Marc8,
+    /// Always ISO 5426. Only UNIMARC uses it.
+    Iso5426,
 }
 
 /// One Z39.50 server of the institution, from `[[draft_sources]]` in `elzevir.toml`.
@@ -40,6 +45,8 @@ pub struct Z3950Server {
     pub port: u16,
     /// The databases searched, at least one.
     pub databases: Vec<String>,
+    /// The record syntax asked for.
+    pub syntax: RecordSyntax,
     /// How the records' characters are read.
     pub charset: RecordCharset,
     /// How long the whole conversation may take.
@@ -87,7 +94,7 @@ pub(crate) fn ask<R>(
     server: &Z3950Server,
     fields: &[(DraftField, &str)],
     page: u32,
-    read: &dyn Fn(Record, &str) -> Option<R>,
+    read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
 ) -> SourceOutcome<R> {
     let started = Instant::now();
     let deadline = started.checked_add(server.timeout).unwrap_or(started);
@@ -106,13 +113,13 @@ pub(crate) fn ask<R>(
     }
 }
 
-/// Init, Search and, when the page holds records, Present.
+/// Init, Search and, while the page lacks records, Present.
 fn converse<R>(
     stream: &mut (impl Read + Write),
     server: &Z3950Server,
     fields: &[(DraftField, &str)],
     page: u32,
-    read: &dyn Fn(Record, &str) -> Option<R>,
+    read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
 ) -> Result<SourceOutcome<R>, Stop> {
     stream.write_all(&z3950::init_request(env!("CARGO_PKG_VERSION")))?;
     match read_pdu(stream)? {
@@ -134,11 +141,36 @@ fn converse<R>(
         Pdu::SearchResponse { total, .. } => total,
         other => return Err(unexpected(&other)),
     };
-    // A page past the total asks for nothing more (item 20).
-    let Some(present) = z3950::present_request(page, total) else {
-        return Ok(crate::found(&origin(server), total, Vec::new(), 0, read));
-    };
-    stream.write_all(&present)?;
+    let mut found = Page::new(page, total);
+    // A page past the total asks for nothing more (item 20). A server sends only what fits
+    // its message size, so the rest is asked for again (item 18a).
+    while found.missing() > 0 {
+        let batch = present(stream, server, &found);
+        match batch {
+            Ok((records, skipped)) => {
+                if !found.add(records, skipped) {
+                    break;
+                }
+            }
+            // What already came is worth more than the failure after it.
+            Err(_) if found.received() > 0 => break,
+            Err(stop) => return Err(stop),
+        }
+    }
+    Ok(found.outcome(&origin(server), read))
+}
+
+/// One Present of what `page` lacks: the readable records and how many were not.
+fn present(
+    stream: &mut (impl Read + Write),
+    server: &Z3950Server,
+    page: &Page,
+) -> Result<(Vec<ReceivedRecord>, u32), Stop> {
+    stream.write_all(&z3950::present_request(
+        page.next(),
+        page.missing(),
+        server.syntax,
+    ))?;
     let records = match read_pdu(stream)? {
         Pdu::PresentResponse {
             records,
@@ -152,7 +184,8 @@ fn converse<R>(
         .into_iter()
         .filter_map(|record| {
             let read = match record {
-                PresentRecord::Marc(bytes) => marc_record(&bytes, server.charset),
+                PresentRecord::Marc(bytes) => marc_record(&bytes, false, server.charset),
+                PresentRecord::Unimarc(bytes) => marc_record(&bytes, true, server.charset),
                 PresentRecord::Unusable => None,
             };
             if read.is_none() {
@@ -161,13 +194,7 @@ fn converse<R>(
             read
         })
         .collect();
-    Ok(crate::found(
-        &origin(server),
-        total,
-        readable,
-        skipped,
-        read,
-    ))
+    Ok((readable, skipped))
 }
 
 fn origin(server: &Z3950Server) -> String {
@@ -185,17 +212,16 @@ fn unexpected(pdu: &Pdu) -> Stop {
     })
 }
 
-/// Reads one whole message: the BER header says how many bytes it has.
+/// Reads one whole message: its BER headers say how many bytes it has.
 fn read_pdu(stream: &mut impl Read) -> Result<Pdu, Stop> {
     let mut message = Vec::new();
+    let mut frame = Frame::default();
     let mut chunk = vec![0_u8; READ_CHUNK];
     loop {
-        let wanted = match ber::frame_length(&message)? {
-            Some(length) if message.len() >= length => return Ok(z3950::parse(&message)?),
-            // Only up to the end of the message: nothing of a next one is taken.
-            Some(length) => (length - message.len()).min(READ_CHUNK),
-            // The header is a few bytes; read them one at a time.
-            None => 1,
+        let wanted = match frame.advance(&message)? {
+            Progress::Whole(_) => return Ok(z3950::parse(&message)?),
+            // Never past the end of the message: nothing of a next one is taken.
+            Progress::Needs(more) => more.min(READ_CHUNK),
         };
         let buffer = chunk.get_mut(..wanted).ok_or(Stop::Silent)?;
         let read = stream.read(buffer)?;
@@ -206,12 +232,24 @@ fn read_pdu(stream: &mut impl Read) -> Result<Pdu, Stop> {
     }
 }
 
-/// The ISO 2709 `bytes` as a UTF-8 record, or `None` when they are not valid MARC or do
-/// not convert (items 21 and 22).
-fn marc_record(bytes: &[u8], charset: RecordCharset) -> Option<Record> {
+/// The ISO 2709 `bytes` as a record in UTF-8, or `None` when they are not valid MARC or do
+/// not convert (items 21 to 22). A record is UNIMARC when the server says so (`unimarc`),
+/// or when it is one under the name of MARC21.
+fn marc_record(bytes: &[u8], unimarc: bool, charset: RecordCharset) -> Option<ReceivedRecord> {
     let read = RecordRef::parse(bytes, &Limits::default()).ok()?;
     let mut record = Record::from_ref(&read);
-    to_utf8(&mut record, charset).then_some(record)
+    if unimarc || is_unimarc(&record) {
+        let charset = match charset {
+            RecordCharset::Auto | RecordCharset::Marc8 => UnimarcCharset::Declared,
+            RecordCharset::Utf8 => UnimarcCharset::Utf8,
+            RecordCharset::Iso5426 => UnimarcCharset::Iso5426,
+        };
+        return ReceivedRecord::unimarc(&record, charset);
+    }
+    to_utf8(&mut record, charset).then_some(ReceivedRecord {
+        record,
+        original: None,
+    })
 }
 
 /// Brings `record` to UTF-8 from `charset` and sets leader position 09 to `a`; `false`,
@@ -221,7 +259,8 @@ fn marc_record(bytes: &[u8], charset: RecordCharset) -> Option<Record> {
 /// trusts leader position 09, which Koha reads only from the server's setting.
 pub fn to_utf8(record: &mut Record, charset: RecordCharset) -> bool {
     let marc8 = match charset {
-        RecordCharset::Auto => record.leader.get(9) != Some(&b'a'),
+        // ISO 5426 is a UNIMARC setting; a MARC21 record among them says its own.
+        RecordCharset::Auto | RecordCharset::Iso5426 => record.leader.get(9) != Some(&b'a'),
         RecordCharset::Utf8 => false,
         RecordCharset::Marc8 => true,
     };

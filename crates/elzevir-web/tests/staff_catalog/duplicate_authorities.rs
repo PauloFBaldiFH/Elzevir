@@ -142,3 +142,31 @@ async fn not_the_same_keeps_an_authority_apart_from_its_group() {
     .await;
     assert_eq!(reader.status(), StatusCode::FORBIDDEN);
 }
+
+#[tokio::test]
+async fn the_same_identifier_is_a_list_of_its_own_that_the_hub_counts() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let hub = body(send(&app, get("/equipe/modulo/autoridades", Some(&ana), None)).await).await;
+    let href = "/equipe/acervo/autoridades/duplicadas?motivo=identificador";
+    assert!(hub.contains(href), "{hub}");
+    assert!(hub.contains("1 group of authorities with the same identifier"));
+    let page = body(send(&app, get(href, Some(&ana), None)).await).await;
+    assert!(page.contains("1 group<"), "{page}");
+    assert!(page.contains(r#"data-merge="/equipe/acervo/assunto/1/fundir""#));
+    assert!(!page.contains("Same heading"));
+    assert!(page.contains(&format!(r#"<a href="{href}" aria-current="page">"#)));
+
+    // "Not the same" comes back to the same list.
+    let token = list_token(&page);
+    let marked = send(
+        &app,
+        post_form(
+            LIST,
+            Some(&ana),
+            &format!("csrf={token}&pagina=1&motivo=identificador&one=s1&others=s2"),
+        ),
+    )
+    .await;
+    assert_eq!(marked.headers()[header::LOCATION], href);
+}

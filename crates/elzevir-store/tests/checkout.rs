@@ -8,7 +8,7 @@
 )]
 
 use elzevir_app::accounts::{
-    AccountLineId, Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided,
+    AccountLineId, Paid, PayRefusal, PaymentRequest, SendId, VoidRefusal, VoidRequest, Voided,
 };
 use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::catalog::{
@@ -34,6 +34,7 @@ use elzevir_app::loans::{
     CheckedIn, CheckedOut, CheckinRefusal, CheckinRequest, CheckoutRefusal, CheckoutRequest,
     LoanDesk, RenewRefusal, RenewRequest, Renewed,
 };
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -125,6 +126,7 @@ fn library_with(dir: &tempfile::TempDir, circulation: CirculationFile) -> Librar
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -241,6 +243,7 @@ impl Library {
                 confirmed,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at,
             })),
         ) {
@@ -266,6 +269,7 @@ impl Library {
                 desk,
                 at,
                 returned: None,
+                at_desk: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),
@@ -311,6 +315,7 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Souza".to_owned(),
                 first_name: None,
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -583,6 +588,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             cancelled_on_request: None,
             found: LostFound::default(),
             local_use: false,
+            repeats: None,
         }
     );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);
@@ -883,6 +889,16 @@ fn pay(
     amount: i64,
     lines: &[i64],
 ) -> Result<Paid, PayRefusal> {
+    pay_from(library, kind, amount, lines, None)
+}
+
+fn pay_from(
+    library: &Library,
+    kind: PaymentKind,
+    amount: i64,
+    lines: &[i64],
+    send: Option<&str>,
+) -> Result<Paid, PayRefusal> {
     let at: Zoned = "2026-12-22T10:00:00-03:00[America/Sao_Paulo]"
         .parse()
         .unwrap();
@@ -895,6 +911,7 @@ fn pay(
             lines: lines.iter().copied().map(AccountLineId).collect(),
             desk: library.central,
             at,
+            send: send.map(|name| SendId::parse(name).unwrap()),
         })),
     ) {
         Ok(WriteOutput::Circulation(CirculationOutput::Paid(done))) => Ok(done),
@@ -1071,6 +1088,7 @@ fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, Void
 }
 
 /// docs/specs/circulation/account.md, items 28 to 31 and edge cases 8 to 10.
+mod checkout_payments;
 mod checkout_policy_choices;
 mod checkout_voids;
 
@@ -1964,7 +1982,7 @@ fn the_public_catalog_sees_loans_transfers_and_the_hold_shelf() {
     let states = || {
         library
             .store
-            .item_statuses(&[library.instance])
+            .item_statuses(&[library.instance], OpacSight::Public)
             .unwrap()
             .into_iter()
             .map(|(_, state)| (state.on_loan, state.movement, state.is_available()))

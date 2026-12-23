@@ -18,7 +18,7 @@ use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySo
 use elzevir_app::catalog::AuthorityRole;
 use elzevir_app::catalog::{
     InstanceView, ItemData, ItemNotes, ItemStatus, ItemView, NewContribution, NewIdentifier,
-    NewInstance, NewNote, NewRecord,
+    NewInstance, NewNote, NewRecord, OriginalRecord,
 };
 use elzevir_app::drafts::{
     Draft, DraftQuery, DraftSource, DraftSummary, SourceOutcome, SourceResult,
@@ -101,6 +101,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             }],
             instances: vec![FamilyInstance {
                 opac_hidden: false,
+                hidden_by_rule: false,
                 id: InstanceId(n * 10),
                 version: 1,
                 title: title.to_owned(),
@@ -129,6 +130,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                     due: None,
                     movement: elzevir_app::catalog::Movement::Shelved,
                     acquired_on: None,
+                    opac_hidden: false,
                 }],
             }],
         }],
@@ -276,6 +278,7 @@ fn catalog_with_record() -> common::Catalog {
         hosts: elzevir_app::host_view::IndexedHosts::default(),
         electronic_locations: Vec::new(),
         opac_hidden: false,
+        hidden_by_rule: false,
         cover: None,
     };
     // Another edition, where an Item of Instance 10 can move (moving.md).
@@ -1915,6 +1918,30 @@ async fn the_history_of_a_block_is_shown_to_cataloguers_only() {
     assert!(form.contains(r#"data-history="/equipe/acervo/instancia/10/historico""#));
 }
 
+/// A pile of books is processed by who catalogs (docs/specs/catalog/pile-cataloging.md,
+/// items 1 and 2).
+#[tokio::test]
+async fn only_a_cataloguer_is_offered_the_pile_of_books() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let html = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
+    assert!(html.contains(r#"data-action="pile" aria-pressed="false" aria-keyshortcuts="P""#));
+    assert!(html.contains(r#"<section class="pile-strip""#));
+    assert!(html.contains(r#"<p class="pile-step" role="status"></p>"#));
+    // What the script fills in is left as named placeholders.
+    assert!(html.contains(r#"data-count="Books: {books} · Items: {items}""#));
+
+    let bia = signed_in_as(&app, "bia").await;
+    let html = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
+    assert!(html.contains("card-instance"));
+    assert!(!html.contains(r#"data-action="pile""#));
+    assert!(!html.contains("pile-strip"));
+
+    let script = send(&app, get("/static/elzevir-pile.js", None, None)).await;
+    assert_eq!(script.status(), StatusCode::OK);
+    assert!(body(script).await.contains("sessionStorage"));
+}
+
 #[tokio::test]
 async fn a_cataloguer_creates_a_family_or_an_instance_from_the_screen() {
     let app = app();
@@ -2126,6 +2153,10 @@ async fn a_cataloguer_lists_and_changes_the_registries() {
     assert!(page.contains(r#"name="name" value="Normal loan""#));
     // No Koha code on the page: the core does not know them.
     assert!(!page.contains("STACKS"));
+    // Where the branch's new Items start (items.md, item 44); a branch with no shelving
+    // place has nothing to choose.
+    assert_eq!(page.matches(r#"name="new_item_place""#).count(), 1);
+    assert!(page.contains(r#"<option value="1" selected>General stacks</option>"#));
     assert!(!page.contains("Saved."));
 
     let rename = |csrf: &str, name: &str| {
@@ -2185,6 +2216,16 @@ async fn a_cataloguer_lists_and_changes_the_registries() {
         place.headers().get(header::LOCATION).unwrap(),
         "/equipe/admin/cadastros?saved=1#branch-1"
     );
+    for (place, status) in [
+        ("1", StatusCode::SEE_OTHER),
+        ("", StatusCode::SEE_OTHER),
+        ("PROC", StatusCode::BAD_REQUEST),
+    ] {
+        let form =
+            format!("csrf={token}&action=new-item-place&list=branches&id=1&new_item_place={place}");
+        let answer = send(&app, post_form(uri, Some(&ana), &form)).await;
+        assert_eq!(answer.status(), status, "{place:?}");
+    }
     let after = body(
         send(
             &app,
@@ -2236,95 +2277,6 @@ async fn a_scanned_code_opens_its_family_and_tells_the_page_what_to_open() {
     assert!(form.contains("9788535902778"));
     let invalid = page("/equipe/acervo/nova?isbn=9788535902779", ana).await;
     assert!(!invalid.contains("978853590277"));
-}
-
-/// docs/specs/catalog/authorities.md.
-#[tokio::test]
-async fn a_cataloguer_renames_an_agent_knowing_how_many_records_change() {
-    let app = app();
-    let ana = signed_in(&app).await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
-    assert!(listing.contains(r#"data-fields="/equipe/acervo/autoridade/1/campos""#));
-    let bia = signed_in_as(&app, "bia").await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    // A reader opens no block: only the read-only Works dialog (authorities.md, item 28).
-    assert!(!listing.contains("/equipe/acervo/autoridade/1/campos"));
-    assert!(listing.contains(r#"data-works="/equipe/acervo/autoridade/1/obras""#));
-    let refused = send(
-        &app,
-        get("/equipe/acervo/autoridade/1/campos", Some(&bia), None),
-    )
-    .await;
-    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-
-    let form = body(
-        send(
-            &app,
-            get("/equipe/acervo/autoridade/1/campos", Some(&ana), None),
-        )
-        .await,
-    )
-    .await;
-    assert!(form.contains(r#"data-endpoint="/equipe/acervo/autoridade/1" data-version="1""#));
-    assert!(form.contains(r#"data-change="Heading""#));
-    assert!(form.contains(r#"value="Assis, Machado de, 1839-1908""#));
-    assert!(form.contains("Saving changes 3 Works and 4 records."));
-    // Its identifiers elsewhere are chips: a web address opens under its dataset's name.
-    assert!(form.contains(r#"<a class="chip chip-identifier" href="http://viaf.org/viaf/27068555" target="_blank" rel="noopener noreferrer" title="http://viaf.org/viaf/27068555">VIAF</a>"#));
-    assert!(form.contains(
-        r#"<span class="chip chip-identifier" title="(DLC)n  79021164">(DLC)n  79021164</span>"#
-    ));
-    let missing = send(
-        &app,
-        get("/equipe/acervo/autoridade/7/campos", Some(&ana), None),
-    )
-    .await;
-    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-
-    let token = page_token(&app, &ana).await;
-    let post = |json: &'static str| {
-        post_json(
-            "/equipe/acervo/autoridade/1",
-            Some(&ana),
-            Some(&token),
-            json,
-        )
-    };
-    let empty = body(
-        send(
-            &app,
-            post(r#"{"version": 1, "changes": [{"Heading": " "}]}"#),
-        )
-        .await,
-    )
-    .await;
-    assert!(empty.contains(r#""field":"heading","key":"edit-error-heading-empty""#));
-    let duplicate = body(
-        send(
-            &app,
-            post(r#"{"version": 1, "changes": [{"Heading": "Taken"}]}"#),
-        )
-        .await,
-    )
-    .await;
-    assert!(duplicate.contains(r#""key":"edit-error-heading-taken""#));
-    // Merge with it… opens this agent's merge dialog with the one that has the heading
-    // chosen (authority-merge.md, item 15).
-    assert!(duplicate.contains(
-        r#""merge":{"endpoint":"/equipe/acervo/autoridade/1/fundir","choose":"bf:Agent/2","label":"Merge with it…"}"#
-    ));
-    let stale = send(
-        &app,
-        post(r#"{"version": 7, "changes": [{"Heading": "Assis, M."}]}"#),
-    )
-    .await;
-    assert_eq!(stale.status(), StatusCode::CONFLICT);
-    let saved = send(
-        &app,
-        post(r#"{"version": 1, "changes": [{"Heading": " Assis, M. "}]}"#),
-    )
-    .await;
-    assert_eq!(body(saved).await, r#"{"version":2}"#);
 }
 
 #[tokio::test]
@@ -2424,62 +2376,15 @@ async fn a_cataloguer_links_an_authority_by_its_role() {
     assert_eq!(body(placed).await, r#"{"version":2}"#);
 }
 
-#[tokio::test]
-async fn a_cataloguer_renames_a_subject_from_the_authorities_column() {
-    let app = app();
-    let ana = signed_in(&app).await;
-    let listing = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
-    assert!(listing.contains(r#"data-fields="/equipe/acervo/assunto/1/campos""#));
-    assert!(listing.contains("elzevir-icons.svg#subject-topic"));
-    let bia = signed_in_as(&app, "bia").await;
-    let refused = send(
-        &app,
-        get("/equipe/acervo/assunto/1/campos", Some(&bia), None),
-    )
-    .await;
-    assert_eq!(refused.status(), StatusCode::FORBIDDEN);
-
-    let form = body(
-        send(
-            &app,
-            get("/equipe/acervo/assunto/1/campos", Some(&ana), None),
-        )
-        .await,
-    )
-    .await;
-    assert!(form.contains(r#"data-endpoint="/equipe/acervo/assunto/1" data-version="1""#));
-    assert!(form.contains(r#"value="Romance brasileiro""#));
-    assert!(form.contains("Saving changes 2 Works and 2 records."));
-    assert!(!form.contains("form-identifiers"));
-    let missing = send(
-        &app,
-        get("/equipe/acervo/assunto/2/campos", Some(&ana), None),
-    )
-    .await;
-    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
-
-    let token = page_token(&app, &ana).await;
-    let post =
-        |json: &'static str| post_json("/equipe/acervo/assunto/1", Some(&ana), Some(&token), json);
-    let duplicate = body(
-        send(
-            &app,
-            post(r#"{"version": 1, "changes": [{"Heading": "Taken"}]}"#),
-        )
-        .await,
-    )
-    .await;
-    assert!(duplicate.contains(r#""key":"edit-error-subject-taken""#));
-    assert!(
-        duplicate
-            .contains(r#""endpoint":"/equipe/acervo/assunto/1/fundir","choose":"bf:Subject/2""#)
-    );
-    let saved = send(
-        &app,
-        post(r#"{"version": 1, "changes": [{"Heading": "Ficcao brasileira"}]}"#),
-    )
-    .await;
-    assert_eq!(body(saved).await, r#"{"version":2}"#);
+/// The UNIMARC record a source sent, as the draft keeps it.
+fn unimarc_original() -> OriginalRecord {
+    OriginalRecord {
+        serialization: "ISO 2709".to_owned(),
+        bytes: b"synthetic".to_vec(),
+        declared: "50  ".to_owned(),
+        decoded: "UTF-8".to_owned(),
+        family: "UNIMARC".to_owned(),
+    }
 }
 
 /// Two made-up sources: `Exemplo` finds one draft of Instance 10's record (25 in all), and
@@ -2506,8 +2411,10 @@ impl DraftSource for Sources {
                     origin: "sru:Exemplo".to_owned(),
                     summary: DraftSummary::of(&record).unwrap(),
                     record,
+                    original: Some(unimarc_original()),
                 }],
                 skipped: 0,
+                missing: 19,
             },
             1 => SourceOutcome::NoResponse,
             _ => return None,
@@ -2609,6 +2516,11 @@ async fn the_capture_station_asks_each_source_on_its_own() {
     )
     .await;
     assert!(found.contains("25 found"), "{found}");
+    // The page has twenty records and one came (z3950-client.md, item 18a).
+    assert!(
+        found.contains("Records the server did not send: 19"),
+        "{found}"
+    );
     assert!(found.contains(r#"<span class="draft-title">Dom Casmurro</span>"#));
     assert!(found.contains("ISBN 9788535910667"));
     assert!(found.contains(r#"data-action="draft-approve" data-draft=""#));
@@ -2682,6 +2594,8 @@ async fn an_approved_draft_fills_the_new_family_and_is_stored_only_on_create() {
             panic!("no new record");
         };
         assert_eq!(record.instance.origin.as_deref(), Some("sru:Exemplo"));
+        // The UNIMARC record behind the draft is kept too (draft sources, item 14b).
+        assert_eq!(record.instance.original, Some(unimarc_original()));
         assert!(
             record
                 .source
@@ -2744,6 +2658,7 @@ impl AuthoritySource for Authorities {
                     },
                 }],
                 skipped: 0,
+                missing: 0,
             },
         })
     }
@@ -2908,8 +2823,12 @@ mod moving;
 
 #[path = "staff_catalog/authority_linking.rs"]
 mod authority_linking;
+#[path = "staff_catalog/correcting.rs"]
+mod correcting;
 #[path = "staff_catalog/duplicate_authorities.rs"]
 mod duplicate_authorities;
+#[path = "staff_catalog/in_work.rs"]
+mod in_work;
 #[path = "staff_catalog/merging.rs"]
 mod merging;
 #[path = "staff_catalog/new_record.rs"]

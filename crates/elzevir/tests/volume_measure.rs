@@ -235,6 +235,7 @@ fn desks(data: &Path) {
                                     confirmed: true,
                                     exception: None,
                                     keep_loan_period: false,
+                                    chosen_due: None,
                                     at: at.clone(),
                                 },
                             ))
@@ -246,6 +247,7 @@ fn desks(data: &Path) {
                                 desk: BranchId(i64::from(branch)),
                                 at: at.clone(),
                                 returned: None,
+                                at_desk: false,
                             }))
                         });
                         busy.fetch_add(refused + refused_back, Ordering::Relaxed);

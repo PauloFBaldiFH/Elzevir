@@ -9,7 +9,7 @@ Elzevir reads and writes bibliographic UNIMARC through a **MARC21 projection**. 
 ### Reading
 
 1. **Recognition.** A record is UNIMARC if it has `200` (title) and no `245`. This applies to ISO 2709, MARCXML, and the other [universal import](universal-import.md) readers. An authority record (Leader/06 `x`, `y`, `z`) is rejected, as in MARC21.
-2. **Character set.** `100 $a/26-29` declares the character set. `01` and `03` are ISO 5426 and are converted to UTF-8. `50` is UTF-8. Without a declaration, bytes must be valid UTF-8. Any other set rejects the record ("encoding"). The record is stored as received (`original_records`, family `UNIMARC`), with its declaration and the decoder used.
+2. **Character set.** `100 $a/26-29` declares the character set. `01` and `03` are ISO 5426 and are converted to UTF-8. `50` is UTF-8. Without a declaration, bytes must be valid UTF-8. Any other set rejects the record ("encoding"). The record is stored as received (`original_records`, family `UNIMARC`), with its declaration and the decoder used. A record copied from a Z39.50 or SRU server is kept in UTF-8 and without `9XX` ([draft sources](draft-sources.md), item 14b).
 
 ### Coded data
 

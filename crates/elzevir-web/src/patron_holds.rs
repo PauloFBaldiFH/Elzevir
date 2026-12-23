@@ -25,7 +25,9 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::AppState;
-use crate::circulation::{Outcome, checkin_page, now, ok, open, page, refusal_notices, refused};
+use crate::circulation::{
+    Outcome, answer, checkin_answer, now, ok, open, refusal_notices, refused,
+};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 
@@ -45,6 +47,10 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
                 status(t, hold)
             },
             slip: hold.found.map(|_| crate::hold_slip::url(hold.id.0)),
+            queue: hold
+                .found
+                .is_none()
+                .then(|| crate::hold_queue::url(hold.instance.0)),
             suspension: match (hold.found, hold.suspended) {
                 (Some(_), _) => HoldSuspensionAction::None,
                 (None, Some(_)) => HoldSuspensionAction::Resume,
@@ -198,17 +204,7 @@ pub(crate) async fn set_aside(
         }
     }
     line.title = crate::checkin_line::ItemRead::of(&state, &code).await.title;
-    checkin_page(
-        &state,
-        &session,
-        Some(desk),
-        crate::circulation::CheckinView {
-            line: Some(line),
-            returns,
-            ..crate::circulation::CheckinView::default()
-        },
-    )
-    .await
+    checkin_answer(&state, (&headers, &session), (desk, returns), line).await
 }
 
 /// What the hold form asked for.
@@ -355,7 +351,7 @@ pub(crate) async fn change(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     }
-    page(
+    answer(
         &state,
         &session,
         &headers,
@@ -416,7 +412,7 @@ pub(crate) async fn lift_restriction(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     }
-    page(
+    answer(
         &state,
         &session,
         &headers,
@@ -441,6 +437,7 @@ mod tests {
     fn hold(pickup: &str, found: Option<Found>, expires_on: Option<&str>) -> PatronHold {
         PatronHold {
             id: HoldId(1),
+            instance: elzevir_domain::catalog::InstanceId(1),
             title: "Dom Casmurro".to_owned(),
             barcode: None,
             pickup: pickup.to_owned(),

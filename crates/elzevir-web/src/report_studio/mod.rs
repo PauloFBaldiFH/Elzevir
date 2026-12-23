@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of bounded analytical projections.
 
+mod blocks;
 mod circulation;
 mod fund_orders;
 mod guided;
@@ -29,7 +30,7 @@ use elzevir_app::reports::catalog::{
     Membership, MembershipOperand,
 };
 use elzevir_app::reports::studio::{
-    Definition, Draft, Library, LibraryChange, PageCursor, PreviewError, valid_category,
+    Definition, Draft, Library, LibraryChange, PreviewError, valid_category,
 };
 use elzevir_app::reports::{BranchQuery, ConversionError, ReportError, ReportReader, search_text};
 use elzevir_app::staff::{Permission, StaffAccount};
@@ -38,11 +39,10 @@ use elzevir_domain::catalog::{
     AgentKind, IdentifierKind, SubjectKind, Vocabulary, WorkRelationKind,
 };
 use elzevir_web_templates::{
-    CsvOptions, ReportHistory, ReportStudio, StudioCodeList, StudioResult, StudioScope,
+    CsvOptions, ReportHistory, ReportStudio, StudioCodeList, StudioResult,
 };
 use serde::Deserialize;
 
-use crate::inventory_snapshot::{self, Action, Prepared};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -71,8 +71,6 @@ const DEFAULT_BLOCKS: &str = r#"{"version":1,"columns":["item_id","instance_id",
 #[derive(Deserialize)]
 #[serde(default)]
 pub(crate) struct Input {
-    after: Option<i64>,
-    after_position: Option<i64>,
     source_revision: Option<i64>,
     id: i64,
     revision: i64,
@@ -90,13 +88,14 @@ pub(crate) struct Input {
     format: String,
     csv_semicolon: bool,
     csv_bom: bool,
+    page: String,
+    size: String,
+    sort: String,
 }
 
 impl Default for Input {
     fn default() -> Self {
         Self {
-            after: None,
-            after_position: None,
             source_revision: None,
             id: 0,
             revision: 0,
@@ -114,6 +113,9 @@ impl Default for Input {
             format: "html".into(),
             csv_semicolon: false,
             csv_bom: false,
+            page: String::new(),
+            size: String::new(),
+            sort: String::new(),
         }
     }
 }
@@ -375,8 +377,8 @@ fn screen<'a>(
         value: input.value,
         message: None,
         sql_position: None,
-        generated: None,
-        scope: StudioScope::Preview,
+        refusal: None,
+        lines: None,
         result: None,
         matching_items: None,
         circulation_notes: Vec::new(),
@@ -873,7 +875,7 @@ pub(crate) async fn run(
     if (needs_sql && !page.can_sql)
         || (!matches!(
             input.format.as_str(),
-            "html" | "browse" | "summary" | "count" | "save" | "to_sql" | "to_blocks"
+            "html" | "count" | "save" | "to_sql" | "to_blocks"
         ) && !page.can_export)
     {
         return StatusCode::FORBIDDEN.into_response();
@@ -897,25 +899,19 @@ pub(crate) async fn run(
     if matches!(input.format.as_str(), "to_blocks" | "to_sql") {
         return convert(&state, &session, &account, &mut input);
     }
-    let csv = super::report_download::Delimited::csv(input.csv_semicolon, input.csv_bom);
-    let full = Action::from_action(&input.format, csv);
-    if input.mode == "blocks"
-        && page.count_label.is_some()
-        && !matches!(full, Some(Action::Summary(_)))
-        && (full.is_some() || input.format == "browse")
-    {
-        let mut page = page;
-        page.message = Some("studio-count-scope");
-        return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
+    let over_catalog = page.period.is_none() && page.funds.is_none();
+    if input.mode == "blocks" && over_catalog && input.format != "save" {
+        return blocks::run(&state, &account, &input, page).await;
     }
-    let response = if let Some(action) = full {
-        full_inventory(&state, &headers, &account, &input, page, action).await
-    } else if input.format == "browse" {
-        browse(&state, &input, page).await
-    } else {
-        preview(&state, &headers, &account, &input, page, csv).await
+    let csv = super::report_download::Delimited::csv(input.csv_semicolon, input.csv_bom);
+    let response = preview(&state, &headers, &account, &input, page, csv).await;
+    if input.format == "save" {
+        return response;
+    }
+    let Some(ran) = runs::sample(&input.format) else {
+        return StatusCode::BAD_REQUEST.into_response();
     };
-    runs::release(&state, account.id, &input, full, response).await
+    runs::release(&state, account.id, &input, ran, response).await
 }
 
 async fn preview(
@@ -941,11 +937,6 @@ async fn preview(
             return invalid(page, message);
         }
     };
-    if let PreviewQuery::Inventory(sql) = &query
-        && input.mode == "blocks"
-    {
-        page.generated = Some(sql.clone());
-    }
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -1009,7 +1000,7 @@ async fn preview(
     if let Some(comparison) = comparison {
         page.circulation_notes = guided::explain(page.t, &comparison, &result);
     }
-    page.result = Some(display_groups(state, &page, result).await);
+    page.result = Some(display(result));
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
 
@@ -1047,165 +1038,6 @@ fn display(result: elzevir_app::reports::studio::Preview) -> StudioResult {
         sampled: result.sampled,
         partial_source: result.partial_source,
         partial_result: result.partial_result,
-    }
-}
-
-// Only the block compiler guarantees that the leading columns are group keys.
-// A SQL draft may use the same column names while retaining inactive blocks.
-async fn display_groups(
-    state: &AppState,
-    page: &ReportStudio<'_>,
-    result: elzevir_app::reports::studio::Preview,
-) -> StudioResult {
-    let mut table = display(result);
-    if page.mode != "blocks" || table.rows.is_empty() || page.group_labels.is_empty() {
-        return table;
-    }
-    let Some(source) = InventorySource::for_version(page.source_version) else {
-        return table;
-    };
-    let dimension = source.count_dimension().name();
-    let keys = table
-        .columns
-        .iter()
-        .take(page.group_labels.len())
-        .map(String::as_str);
-    let is_branch =
-        |key: &str| key == Field::HomeBranchId.name() || key == Field::HoldingBranchId.name();
-    // Directory names are optional. A missing directory must not hide chart categories.
-    let mut branches = std::collections::HashMap::new();
-    if keys.clone().any(is_branch)
-        && let Ok(names) = templates::branches(state).await
-    {
-        branches.extend(names.into_iter().map(|(id, name)| (id.to_string(), name)));
-    }
-    for (index, key) in keys.enumerate() {
-        let categories;
-        let labels = if key == dimension {
-            let (_, zero, one) = elzevir_web_templates::SourceCounts::dimension_labels(dimension);
-            categories = std::collections::HashMap::from([
-                ("0".to_owned(), page.t.get(zero)),
-                ("1".to_owned(), page.t.get(one)),
-            ]);
-            &categories
-        } else if is_branch(key) {
-            &branches
-        } else if let Some(choices) = source.field(key).and_then(kind_choices) {
-            categories = choices
-                .into_iter()
-                .map(|(code, label)| (code.to_string(), page.t.get(label)))
-                .collect();
-            &categories
-        } else {
-            continue;
-        };
-        for row in &mut table.rows {
-            if let Some(Some(value)) = row.get_mut(index)
-                && let Some(label) = labels.get(value)
-            {
-                value.push_str(" · ");
-                value.push_str(label);
-            }
-        }
-    }
-    table
-}
-
-async fn full_inventory(
-    state: &AppState,
-    headers: &HeaderMap,
-    account: &StaffAccount,
-    input: &Input,
-    mut page: ReportStudio<'_>,
-    action: Action,
-) -> Response {
-    if input.mode != "blocks" {
-        return StatusCode::BAD_REQUEST.into_response();
-    }
-    let Ok(definition) = serde_json::from_str::<Definition>(&input.definition) else {
-        page.message = Some("studio-invalid-blocks");
-        return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
-    };
-    let prepared = match inventory_snapshot::prepare(state, definition, input.value, action).await {
-        Ok(export) => export,
-        Err(StatusCode::UNPROCESSABLE_ENTITY) => {
-            page.message = Some(match action {
-                Action::Summary(_) => "studio-summary-refused",
-                Action::Count => "studio-count-refused",
-                Action::Download(_) => "studio-full-export-refused",
-            });
-            return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
-        }
-        Err(status) => return status.into_response(),
-    };
-    match access(state, headers).await {
-        Ok((_, current)) if current.id == account.id => match prepared {
-            Prepared::Summary(result, None, _) => {
-                page.scope = StudioScope::Summary;
-                page.result = Some(display_groups(state, &page, result).await);
-                ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
-            }
-            Prepared::Count(count) => {
-                page.matching_items = Some(count);
-                ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
-            }
-            Prepared::Summary(result, Some(format), source)
-                if current.permissions.contains(&Permission::ReportExport) =>
-            {
-                format.summary(source, &result)
-            }
-            Prepared::Download(export)
-                if current.permissions.contains(&Permission::ReportExport) =>
-            {
-                export.response()
-            }
-            Prepared::Summary(_, Some(_), _) | Prepared::Download(_) => {
-                StatusCode::FORBIDDEN.into_response()
-            }
-        },
-        Ok(_) => StatusCode::FORBIDDEN.into_response(),
-        Err(response) => *response,
-    }
-}
-
-async fn browse(state: &AppState, input: &Input, mut page: ReportStudio<'_>) -> Response {
-    if input.mode != "blocks" {
-        return StatusCode::BAD_REQUEST.into_response();
-    }
-    let Ok(definition) = serde_json::from_str::<Definition>(&input.definition) else {
-        page.message = Some("studio-invalid-blocks");
-        return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
-    };
-    let Some(reader) = state.reports.clone() else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
-        return StatusCode::TOO_MANY_REQUESTS.into_response();
-    };
-    if input.after.is_none() && input.after_position.is_some() {
-        return StatusCode::BAD_REQUEST.into_response();
-    }
-    let value = input.value;
-    let after = input.after.map(|id| PageCursor {
-        id,
-        position: input.after_position,
-    });
-    match tokio::task::spawn_blocking(move || {
-        let _slot = slot;
-        reader.inventory_page(definition, value, after)
-    })
-    .await
-    {
-        Ok(Ok((result, next))) => {
-            page.scope = StudioScope::Live(next.map(|c| (c.id, c.position)));
-            page.result = Some(display(result));
-            ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
-        }
-        Ok(Err(PreviewError::Refused)) => {
-            page.message = Some("studio-invalid-blocks");
-            (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response()
-        }
-        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
 

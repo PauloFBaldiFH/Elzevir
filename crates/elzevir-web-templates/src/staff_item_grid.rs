@@ -40,6 +40,8 @@ pub struct ItemGrid<'a> {
     pub has_scopes: bool,
     /// Recorded access points for an explicit filing choice.
     pub headings: Vec<String>,
+    /// The people the Work is about, for a biography.
+    pub people: Vec<String>,
 }
 
 /// A call number suggested from the classification and the author table.
@@ -106,4 +108,6 @@ pub struct GridOption {
     pub name: String,
     /// The branch the row belongs to, for shelving places and collections.
     pub branch: Option<String>,
+    /// Whether the new Items of `branch` start here when they name no place.
+    pub first: bool,
 }

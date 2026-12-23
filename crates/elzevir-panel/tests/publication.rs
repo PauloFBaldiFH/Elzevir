@@ -10,7 +10,7 @@
 use elzevir_panel::{
     AddressBook, Component, Details, Institution, Messages, Mode, ObservationRequest, Operation,
     Panel, Publication, PublicationAction, PublicationDraft, PublicationPhase, PublicationProblem,
-    Section, ServerStatus, Snapshot, StaffAccess, draw,
+    PublicationRoute, Section, ServerStatus, Snapshot, StaffAccess, TunnelCode, draw,
 };
 use jiff::tz::TimeZone;
 use ratatui::{
@@ -18,6 +18,10 @@ use ratatui::{
     backend::TestBackend,
     crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers},
 };
+
+/// The port the form suggests in a personal installation (publishing.md): any account may
+/// open 443 on Windows, and on Linux that needs administrator rights.
+const PERSONAL_PORT: &str = if cfg!(windows) { "443" } else { "7443" };
 
 const SIZES: [(u16, u16); 5] = [(80, 18), (80, 24), (100, 30), (160, 50), (240, 70)];
 
@@ -149,7 +153,7 @@ fn publishing_goes_through_a_form_and_a_review_that_starts_on_back() {
     press(&mut panel, KeyCode::Enter);
     assert!(asked(&mut panel).is_none());
     let form = screen(&panel, "pt-BR", (80, 24));
-    assert!(form.contains("biblioteca.example.org") && form.contains("7443"));
+    assert!(form.contains("biblioteca.example.org") && form.contains(PERSONAL_PORT));
     for _ in 0..3 {
         press(&mut panel, KeyCode::Enter);
     }
@@ -158,8 +162,11 @@ fn publishing_goes_through_a_form_and_a_review_that_starts_on_back() {
     assert_eq!(
         asked(&mut panel),
         Some(PublicationAction::Publish(PublicationDraft {
+            route: PublicationRoute::Direct,
+            code: TunnelCode::default(),
+            other_port: "7480".into(),
             name: "biblioteca.example.org".into(),
-            port: "7443".into(),
+            port: PERSONAL_PORT.into(),
             staff: Some(false),
         }))
     );
@@ -363,4 +370,158 @@ fn home_says_how_the_library_is_on_the_internet_only_when_it_was_published() {
         panel.section = Section::Dashboard;
         assert!(whole(&mut panel, "pt-BR", size).contains("Internet: A visita que confere"));
     }
+}
+
+const COMMAND: &str =
+    "sudo cloudflared service install eyJhIjoiYWNjb3VudCIsInQiOiJ0dW5uZWwiLCJzIjoiYzJWamNtVjAifQ==";
+
+fn through_tunnel() -> Publication {
+    Publication {
+        route: PublicationRoute::Tunnel,
+        port: 7480,
+        until: None,
+        connector: Some("2026.12.0".into()),
+        has_connector: true,
+        ..published()
+    }
+}
+
+#[test]
+fn the_tunnel_is_a_choice_of_the_form_that_keeps_the_name_and_hides_the_code() {
+    let mut panel = library(false, Some(Publication::default()));
+    press(&mut panel, KeyCode::Char('i'));
+    for c in "biblioteca.example.org".chars() {
+        press(&mut panel, KeyCode::Char(c));
+    }
+    press(&mut panel, KeyCode::BackTab);
+    press(&mut panel, KeyCode::Right);
+    let form = flat(&screen(&panel, "pt-BR", (80, 24)));
+    for text in [
+        "(*) Túnel na Cloudflare",
+        "biblioteca.example.org",
+        "Create Tunnel",
+        "7480",
+        "( ) Catálogo e equipe",
+    ] {
+        assert!(form.contains(text), "{text}\n{form}");
+    }
+    panel.submit_form();
+    let form = screen(&panel, "pt-BR", (80, 24));
+    assert!(form.contains("Cole o comando inteiro"), "{form}");
+    // The whole command, as people copy it, with the line break of a web page.
+    panel.handle(&Event::Paste(format!("{COMMAND}\n")), 80, 24);
+    let form = screen(&panel, "pt-BR", (80, 24));
+    assert!(form.contains("****") && !form.contains("eyJ"), "{form}");
+    panel.submit_form();
+    let review = flat(&screen(&panel, "pt-BR", (80, 24)));
+    for text in [
+        "https://biblioteca.example.org",
+        "http://localhost:7480",
+        "pode ver o que passa",
+        "será baixado agora",
+        "A área da equipe fica fora da internet",
+        "(*) Voltar",
+        "Confirmar escolha",
+    ] {
+        assert!(review.contains(text), "{text}\n{review}");
+    }
+    assert!(!review.contains("eyJ") && !review.contains("Let's Encrypt"));
+    // Back keeps the code, and going on asks for the publication.
+    press(&mut panel, KeyCode::Enter);
+    panel.submit_form();
+    press(&mut panel, KeyCode::Right);
+    press(&mut panel, KeyCode::Enter);
+    let Some(PublicationAction::Publish(draft)) = asked(&mut panel) else {
+        panic!("nothing was asked");
+    };
+    assert_eq!(draft.route, PublicationRoute::Tunnel);
+    assert_eq!((draft.port.as_str(), draft.staff), ("7480", Some(false)));
+    assert_eq!(Some(draft.code.expose()), COMMAND.split(' ').next_back());
+    assert!(!format!("{draft:?}").contains("eyJ"));
+}
+
+#[test]
+fn a_tunnel_in_use_does_not_ask_for_its_code_again() {
+    let mut panel = library(false, Some(through_tunnel()));
+    press(&mut panel, KeyCode::Char('i'));
+    let form = flat(&screen(&panel, "en", (80, 24)));
+    assert!(form.contains("already saved"), "{form}");
+    panel.submit_form();
+    let review = flat(&screen(&panel, "en", (80, 24)));
+    assert!(review.contains("http://localhost:7480"), "{review}");
+    assert!(!review.contains("will be downloaded"), "{review}");
+    // The other way has its own port and needs no code.
+    let mut panel = library(false, Some(through_tunnel()));
+    press(&mut panel, KeyCode::Char('i'));
+    press(&mut panel, KeyCode::BackTab);
+    press(&mut panel, KeyCode::Right);
+    let form = screen(&panel, "en", (80, 24));
+    assert!(
+        form.contains("(*) Straight") && form.contains("443"),
+        "{form}"
+    );
+}
+
+#[test]
+fn the_card_of_a_tunnel_says_its_way_its_protection_and_each_problem() {
+    use PublicationProblem as P;
+    for size in SIZES {
+        let mut panel = library(false, Some(through_tunnel()));
+        let shown = whole(&mut panel, "pt-BR", size);
+        for text in [
+            "A biblioteca está na internet",
+            "Túnel na conta da biblioteca",
+            "certificado da Cloudflare",
+            "2026.12.0",
+            "Despublicar [p]",
+        ] {
+            assert!(shown.contains(text), "{text} {size:?}\n{shown}");
+        }
+        assert!(!shown.contains("roteador"), "{shown}");
+    }
+    for lang in ["en", "pt-BR"] {
+        let m = Messages::new(lang).unwrap();
+        for (problem, reason) in [
+            (P::NoConnector, "publish-no-program"),
+            (P::CodeRefused, "publish-code-refused"),
+            (P::NoTunnel, "publish-no-tunnel"),
+            (P::WrongRoute, "publish-wrong-route"),
+            (P::NotConfirmed, "publish-not-confirmed"),
+        ] {
+            let mut panel = library(
+                false,
+                Some(Publication {
+                    phase: PublicationPhase::Waiting,
+                    problem: Some(problem),
+                    ..through_tunnel()
+                }),
+            );
+            let shown = whole(&mut panel, lang, (100, 30));
+            assert!(shown.contains(&flat(&m.get(reason))), "{reason}\n{shown}");
+            let help = m.values(&format!("{reason}-help"), &[("port", "7480".into())]);
+            assert!(shown.contains(&flat(&help)), "{help}\n{shown}");
+        }
+    }
+}
+
+#[test]
+fn the_program_of_the_tunnel_is_updated_where_versions_are_and_only_with_a_tunnel() {
+    let mut panel = library(false, Some(published()));
+    panel.section = Section::Updates;
+    assert!(!whole(&mut panel, "pt-BR", (80, 24)).contains("programa do túnel"));
+    press(&mut panel, KeyCode::Char('t'));
+    assert!(panel.form.is_none());
+    let mut panel = library(false, Some(through_tunnel()));
+    panel.section = Section::Updates;
+    let shown = screen(&panel, "pt-BR", (80, 24));
+    assert!(shown.contains("[t]"), "{shown}");
+    press(&mut panel, KeyCode::Char('t'));
+    let form = flat(&screen(&panel, "pt-BR", (80, 24)));
+    assert!(form.contains("para por alguns instantes"), "{form}");
+    press(&mut panel, KeyCode::Char('y'));
+    assert_eq!(asked(&mut panel), Some(PublicationAction::UpdateConnector));
+
+    let mut panel = library(false, Some(through_tunnel()));
+    press(&mut panel, KeyCode::Char('p'));
+    assert!(flat(&screen(&panel, "pt-BR", (80, 24))).contains("código do túnel é apagado"));
 }

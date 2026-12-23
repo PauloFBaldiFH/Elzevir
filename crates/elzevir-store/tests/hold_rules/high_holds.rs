@@ -23,6 +23,7 @@ struct Asked {
     on_site: bool,
     confirmed: bool,
     keep_loan_period: bool,
+    chosen_due: Option<jiff::civil::Date>,
 }
 
 impl Library {
@@ -69,6 +70,7 @@ impl Library {
                 confirmed: asked.confirmed,
                 exception: None,
                 keep_loan_period: asked.keep_loan_period,
+                chosen_due: asked.chosen_due,
                 at: AT.parse().unwrap(),
             })),
         ) {
@@ -325,4 +327,47 @@ fn decreaseloanholds_decides_since_w2_20() {
         [None, Some("1"), Some("0"), Some("")].map(due),
         ["3", "1", "0", "3"]
     );
+}
+
+/// A date chosen up to the shorter loan already brings the Item back in time and asks
+/// nothing; a later one asks for the shorter loan, which then wins, or keeps the date
+/// chosen when the desk keeps the loan period (checkout.md, item 37).
+#[test]
+fn a_chosen_date_meets_the_shorter_loan() {
+    let today = AT.parse::<Zoned>().unwrap().date();
+    let after = |days: i64| today.checked_add(jiff::Span::new().days(days)).unwrap();
+    let chosen = |days| Asked {
+        chosen_due: Some(after(days)),
+        ..Asked::default()
+    };
+    let lent = |asked: Asked| {
+        let (library, borrower) = waiting(2);
+        library.lend_as(borrower, "000A", asked)
+    };
+    let sooner = lent(chosen(2)).unwrap();
+    assert_eq!(sooner.due.date(), after(2));
+    assert_eq!(sooner.alerts, []);
+    let asks = lent(chosen(5));
+    let Err(CheckoutRefusal::NeedsConfirmation(confirms)) = &asks else {
+        panic!("{asks:?}");
+    };
+    assert!(
+        matches!(confirms.as_slice(), [Confirm::HighHolds { .. }]),
+        "{confirms:?}"
+    );
+    let confirmed = Asked {
+        confirmed: true,
+        ..chosen(5)
+    };
+    let shorter = lent(confirmed).unwrap().due;
+    let usual = lent(Asked {
+        confirmed: true,
+        ..Asked::default()
+    });
+    assert_eq!(shorter, usual.unwrap().due);
+    let kept = lent(Asked {
+        keep_loan_period: true,
+        ..confirmed
+    });
+    assert_eq!(kept.unwrap().due.date(), after(5));
 }

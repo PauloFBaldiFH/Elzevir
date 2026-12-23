@@ -5,7 +5,7 @@ expression: "screen(&panel, \"pt-BR\")"
   ELZEVIR    Biblioteca de teste                                                                                                   * No ar
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
                Central de backups                                 Histórico                                      Nuvem
-  Nuvem
+  Outros serviços, com o rclone
 
 
               Conexões                            Planos                           Na nuvem                          Histórico
@@ -17,7 +17,7 @@ expression: "screen(&panel, \"pt-BR\")"
 
    Na nuvem
    Noite · Biblioteca / Acervo/noite
-   l listar/página · , . escolher arquivo · D baixar · O validar último download
+   l listar/página · , . escolher arquivo · D baixar · O conferir último download
    Página: 1 / 1
    Espaço livre na nuvem: Indisponível
    > elzevir-cccccccccccccccccccccccccccccccc.age   128 B
@@ -28,7 +28,7 @@ expression: "screen(&panel, \"pt-BR\")"
 
 
 
-                              Agendamentos                                                      Voltar à central
+                              Agendamentos                                                       Voltar à Nuvem
 
 
   Tab, Enter · Esc volta · Ctrl+P seções · Q sai

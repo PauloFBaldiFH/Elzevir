@@ -129,6 +129,7 @@ impl Library {
                 cardnumber: card.to_owned(),
                 surname: "Ávila".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                external_id: None,
                 cpf: cpf.map(|cpf| Cpf::parse(cpf).unwrap()),
                 date_of_birth: None,
                 email: None,
@@ -185,6 +186,7 @@ impl Library {
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: AT.parse().unwrap(),
             })),
         ) else {

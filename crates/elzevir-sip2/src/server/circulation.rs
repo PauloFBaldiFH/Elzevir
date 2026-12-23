@@ -191,6 +191,7 @@ fn lend(
             // A terminal never opens a desk exception (desk-exceptions.md, item 3).
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: now.clone(),
         })
     };
@@ -405,6 +406,7 @@ pub(crate) fn checkin(
         desk: session.terminal.unit,
         at: now.clone(),
         returned: return_date(&asked.return_date, now).map(ReturnDate::Terminal),
+        at_desk: false,
     });
     match circulate(session, command)? {
         Ok(CirculationOutput::CheckedIn(done)) => {

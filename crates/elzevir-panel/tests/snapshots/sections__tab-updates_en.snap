@@ -10,12 +10,12 @@ expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
    Installed               0.1.0                             Elzevir makes a backup and checks it before changing
    Newest                  0.2.0                             versions. If the new version does not work, the previous
                                                              one comes back by itself. The catalog is unavailable for
-                                                             a few moments. Use Recover only if an installation was
-   Cloud tool                                                interrupted.
+                                                             a few moments.
+   Cloud tool
    rclone is an optional program used to send backups to
-   services such as Google Drive and Dropbox. Elzevir
-   downloads and checks the official version.                Activity
-                                                             2026-12-21 22:20   Install version · Completed
+   services such as OneDrive and Dropbox. Google Drive, S3   Activity
+   and WebDAV do not need it. Elzevir downloads and checks   2026-12-21 22:20   Install version · Completed
+   the official version.
 
 
    What is new in this version
@@ -32,7 +32,7 @@ expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
 
 
 
-           Search [c]                   Install [i]                   Recover [r]                Get rclone [l]
+                Search [c]                             Install [i]                          Get rclone [l]
 
 
   Tab, Enter · Esc back · Ctrl+P sections · Q quit

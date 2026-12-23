@@ -319,6 +319,7 @@ fn first_patron(
             cardnumber: "000123".to_owned(),
             surname: "Fictional".to_owned(),
             first_name: None,
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -409,6 +410,7 @@ fn first_loan(store: &ElzevirStore) -> elzevir_app::circulation_rules::Circulati
             // What the desk would have to confirm refuses here.
             confirmed: false,
             exception: None,
+            chosen_due: None,
             keep_loan_period: false,
             at: "2026-12-21T10:00[America/Sao_Paulo]".parse().unwrap(),
         },

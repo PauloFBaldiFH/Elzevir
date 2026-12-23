@@ -212,6 +212,50 @@ fn volumes_and_copies_are_whole_numbers_and_book_numbers_decimals() {
 }
 
 #[test]
+fn a_translation_stands_right_after_its_original() {
+    for sign in [".", ":", ""] {
+        let shelf = [
+            "813 S544r".to_owned(),
+            "813 S544s".to_owned(),
+            "813 S544s ex. 2".to_owned(),
+            "813 S544s 2. ed.".to_owned(),
+            format!("813 S544s{sign}E"),
+            // The language is not the label of a copy, an issue or a volume.
+            format!("813 S544s{sign}E v. 2"),
+            format!("813 S544s{sign}E 2. ed."),
+            format!("813 S544s{sign}P"),
+            format!("813 S544s{sign}P ex. 2"),
+            format!("813 S544s{sign}V 2. ed."),
+            "813 S544t".to_owned(),
+        ];
+        let shelf: Vec<&str> = shelf.iter().map(String::as_str).collect();
+        assert_shelf(Dewey, &shelf);
+    }
+    // A volume written against the book number is still a volume.
+    assert_shelf(Dewey, &["869 A848d.V2", "869 A848d.V10"]);
+}
+
+#[test]
+fn criticism_stands_after_every_book_of_its_author() {
+    assert_shelf(
+        Dewey,
+        &[
+            "869.3 A481",
+            "869.3 A481c",
+            "869.3 A481z",
+            "869.3 A481z 2. ed.",
+            "869.3 A481Z",
+            "869.3 A481Z 2. ed.",
+            "869.3 A481Zs",
+            "869.3 A481Zso",
+            "869.3 A482a",
+        ],
+    );
+    // A capital that starts a book number is only its author's.
+    assert_shelf(Dewey, &["869.3 Y1a", "869.3 Z68n", "869.3 Z68Z"]);
+}
+
+#[test]
 fn a_prefix_sets_a_collection_apart() {
     assert_shelf(
         Dewey,

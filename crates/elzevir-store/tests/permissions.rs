@@ -11,6 +11,7 @@ use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{AccountLineId, PaymentRequest, VoidRequest};
+use elzevir_app::assistant::audit::{TurnEvent, TurnOutcome};
 use elzevir_app::basket_groups::{GroupCommand, GroupId};
 use elzevir_app::baskets::{BasketCommand, BasketDeletion, BasketId};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
@@ -18,6 +19,7 @@ use elzevir_app::budgets::BudgetCommand;
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::catalog_settings::CatalogSettingsCommand;
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::circulation_settings::{Choice, ChoiceKey, CirculationSettingsCommand};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::contents::{ContentCommand, ContentId};
 use elzevir_app::currencies::CurrencyCommand;
@@ -111,6 +113,7 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 desk: BranchId(1),
                 at,
                 returned: None,
+                at_desk: false,
             }))
         }
         Permission::CirculationBackOffice => {
@@ -131,6 +134,14 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 reason: None,
             }))
         }
+        Permission::ReorderHolds => WriteCommand::Circulation(CirculationCommand::MoveHold(
+            elzevir_app::hold_queue::HoldMove {
+                hold: HoldId(1),
+                from: 2,
+                to: 1,
+                reason: "Prova amanhã".to_owned(),
+            },
+        )),
         Permission::ReceivePayments => {
             WriteCommand::Circulation(CirculationCommand::Pay(PaymentRequest {
                 patron: PatronId(1),
@@ -139,6 +150,7 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 lines: Vec::new(),
                 desk: BranchId(1),
                 at,
+                send: None,
             }))
         }
         Permission::WriteOff => {
@@ -187,6 +199,26 @@ fn rules(kinds: &[&str]) -> WriteCommand {
     }))
 }
 
+/// Refused as an end without its beginning, once the permission is there.
+fn assistant_command() -> WriteCommand {
+    let end = TurnEvent::Finished {
+        authorization: 0,
+        outcome: TurnOutcome::Answered,
+        tools: Vec::new(),
+        usage: None,
+    };
+    WriteCommand::AssistantTurn([0; 16], Box::new(end))
+}
+
+/// The first choice of the privacy policy, back to its default.
+fn privacy_choice() -> WriteCommand {
+    WriteCommand::CirculationSettings(CirculationSettingsCommand::Reset {
+        choice: Choice(ChoiceKey::ServiceIdle),
+        row_version: 1,
+        reason: None,
+    })
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -194,6 +226,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         .unwrap();
     match permission {
         Permission::StaffInterface => note(Audience::Staff, author),
+        Permission::Assistant => assistant_command(),
         Permission::OpacAppearance => note(Audience::Public, author),
         Permission::CatalogPolicy => WriteCommand::CatalogSettings(CatalogSettingsCommand::Save {
             auto_barcode: AutoBarcode::Off,
@@ -202,6 +235,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
         Permission::CirculationPolicy => rules(&["issuelength"]),
         Permission::MoneyPolicy => rules(&["fine"]),
+        Permission::PrivacyPolicy => privacy_choice(),
         Permission::NoticesPolicy => {
             WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
                 kind: NoticeTextKind::Hold,
@@ -227,6 +261,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::CirculationBackOffice
         | Permission::ManageRestrictions
         | Permission::Holds
+        | Permission::ReorderHolds
         | Permission::ReceivePayments
         | Permission::WriteOff => circulation_command(permission, at),
         Permission::EditPatrons
@@ -279,14 +314,16 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         )),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
-        // The desk exception is checked with the checkout it allows (desk-exceptions.md).
+        // The desk exception and the chosen due date are checked with the checkout they allow
+        // (desk-exceptions.md; checkout.md, item 36).
         // Seeing patrons opens a record and a card batch, which operating the desk opens too
         // (staff-profiles.md, item 43b).
         Permission::SeePatrons
         | Permission::ReportSql
         | Permission::ReportExport
         | Permission::CheckExpiry
-        | Permission::DeskException => {
+        | Permission::DeskException
+        | Permission::ChooseDueDate => {
             panic!("{permission:?} guards no command")
         }
     }
@@ -518,9 +555,11 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
     let store = open(&dir);
     let commanded = [
         Permission::StaffInterface,
+        Permission::Assistant,
         Permission::System,
         Permission::CirculationPolicy,
         Permission::MoneyPolicy,
+        Permission::PrivacyPolicy,
         Permission::NoticesPolicy,
         Permission::CatalogPolicy,
         Permission::OpacAppearance,

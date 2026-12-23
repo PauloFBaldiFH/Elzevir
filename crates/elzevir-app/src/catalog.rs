@@ -22,6 +22,7 @@ use crate::items::{ItemColumn, ItemFields, ItemsUpdate, RowProblem, RowRefusal};
 use crate::koha_types::TypeTranslations;
 use crate::matching::Matching;
 use crate::material::Material;
+use crate::opac_rules::{Hiding, OpacSight};
 use crate::registries::{BranchContact, RegistryChange, RegistryEntry, RegistryRefusal};
 use crate::repository::DigitalCollectionId;
 pub use elzevir_domain::item_note::ItemNotes;
@@ -114,6 +115,8 @@ pub enum CatalogCommand {
     /// Deletes for good what one deletion still has in the bin
     /// (docs/specs/catalog/record-bin.md, item 42).
     PurgeDeletion(crate::record_bin::PurgeDeletion),
+    /// Writes back what a save of blocks changed (docs/specs/catalog/undo.md, item 7).
+    UndoSave(crate::undo::UndoSave),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -147,6 +150,9 @@ pub enum CatalogCommand {
     /// Unlinks an agent or a subject from Works still at their `row_version`; the
     /// authority stays (docs/specs/catalog/authorities.md, items 17 to 27).
     UnlinkAuthority(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// Corrects a name in one Work only, which names another authority from then on
+    /// (docs/specs/catalog/authorities.md, items 49 to 54).
+    NameInWork(Box<crate::authority_in_work::NameInWork>),
     /// Merges two agents or two subjects of the same class, both still at their
     /// `row_version`: the links of one move to the other, which keeps its heading as a
     /// variant (docs/specs/catalog/authority-merge.md, items 1 to 12).
@@ -181,6 +187,10 @@ pub struct SubjectUpdate {
     /// What changes, in order; a later change of the same part wins. A subject's parts
     /// are an agent's, so [`AgentChange`] names them.
     pub changes: Vec<AgentChange>,
+    /// How many Works the editor was told the edit changes; a save that would change
+    /// another number is refused (authorities.md, item 47). `None` does not ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works: Option<usize>,
 }
 
 /// An authority linked to a Work in one role.
@@ -241,6 +251,10 @@ pub struct AgentUpdate {
     pub row_version: i64,
     /// What changes, in order; a later change of the same part wins.
     pub changes: Vec<AgentChange>,
+    /// How many Works the editor was told the edit changes; a save that would change
+    /// another number is refused (authorities.md, item 47). `None` does not ask.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub works: Option<usize>,
 }
 
 /// One part of an agent that an edit replaces.
@@ -248,6 +262,16 @@ pub struct AgentUpdate {
 pub enum AgentChange {
     /// The authorized heading, such as `Assis, Machado de, 1839-1908`.
     Heading(String),
+    /// Whether the heading replaced is forgotten. It becomes a variant form otherwise, so
+    /// a search for it still finds the records (authorities.md, item 46).
+    DropOldForm(bool),
+    /// Every search-only term, in order: words that find the records of the authority and
+    /// are shown nowhere as its name (docs/specs/catalog/authorities.md, items 56 to 64).
+    SearchTerms(Vec<String>),
+    /// Every identifier of the authority's own in other datasets, in order, as typed: a web
+    /// address, a number whose dataset is plain, or a control number with its agency. Those
+    /// the Works carry are not here (docs/specs/catalog/authorities.md, items 65 to 73).
+    Identifiers(Vec<String>),
 }
 
 /// The statements of some properties of one entity, each property replaced whole.
@@ -1244,6 +1268,8 @@ pub enum CatalogOutput {
     /// What a deletion had in the bin went for good (docs/specs/catalog/record-bin.md, item
     /// 42).
     Purged(crate::record_bin::Purged),
+    /// What a save changed went back (docs/specs/catalog/undo.md).
+    Undone(crate::undo::Undone),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1361,6 +1387,9 @@ pub enum CatalogRefusal {
     /// Nothing of the bin was deleted for good (docs/specs/catalog/record-bin.md, item 43).
     #[error("purge refused: {0}")]
     Purge(crate::record_bin::PurgeRefusal),
+    /// Nothing of a save can go back (docs/specs/catalog/undo.md, item 15).
+    #[error(transparent)]
+    Undo(crate::undo::UndoRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),
@@ -1436,16 +1465,42 @@ pub enum CatalogRefusal {
     /// The order of a title was asked to start where none of its words does.
     #[error("no word of the title starts after {0} characters")]
     NotAWordOfTheTitle(u8),
+    /// A search-only term is already a name of the authority, which the search finds.
+    #[error("the search-only term `{term}` is already the name `{name}` of the authority")]
+    SearchTermIsAName {
+        /// The term asked for.
+        term: String,
+        /// The heading or variant form it repeats.
+        name: String,
+    },
+    /// What was typed is no identifier of a dataset, or its number is misspelt.
+    #[error("`{0}` is not an identifier")]
+    NotAnIdentifier(String),
     /// The new heading has a different number of subdivisions than the typed ones the
     /// subject keeps; they are changed in the Work's form.
     #[error("the heading `{0}` does not keep the subject's subdivisions")]
     SubdivisionsChanged(String),
+    /// The edit of an authority would change another number of Works than the editor was
+    /// told.
+    #[error("the edit was to change {read} Works and would change {current}")]
+    ReachChanged {
+        /// The Works the editor was told.
+        read: usize,
+        /// The Works the edit would change now.
+        current: usize,
+    },
     /// The Work does not name the authority being unlinked.
     #[error("work {} does not name this authority", .0.0)]
     NotLinked(WorkId),
     /// An unlink named no Work.
     #[error("no work to unlink the authority from")]
     NothingToUnlink,
+    /// The name typed for one Work is the authority's own.
+    #[error("the authority is already named `{0}`")]
+    SameName(String),
+    /// More than one other authority has the name typed for one Work.
+    #[error("more than one authority is named `{0}`")]
+    SeveralNamed(String),
     /// A merge named the same authority twice.
     #[error("an authority cannot be merged into itself")]
     MergeIntoItself,
@@ -1563,11 +1618,31 @@ pub struct InstanceView {
     /// The Instance's electronic locations, in order (docs/specs/opac/search-and-record.md,
     /// item 22).
     pub electronic_locations: Vec<crate::description::ElectronicLocation>,
-    /// Hidden from the public catalogue.
+    /// Hidden from the public catalogue by its own flag, which the staff edits and MARC
+    /// carries. The public asks [`InstanceView::is_public`].
     pub opac_hidden: bool,
+    /// Hidden from the public catalogue because the rules hide every Item it has
+    /// (docs/specs/catalog/opac-visibility.md, item 10).
+    pub hidden_by_rule: bool,
     /// Where the cover it shows comes from, if it has one from a source: a kept main
     /// cover, or else an outside address (docs/specs/opac/cover-carousel.md, item 1).
     pub cover: Option<crate::carousel::CoverOrigin>,
+}
+
+impl InstanceView {
+    /// Whether the public sees this Instance: neither its flag nor a rule hides it
+    /// (docs/specs/catalog/opac-visibility.md, item 9).
+    #[must_use]
+    pub const fn is_public(&self) -> bool {
+        self.is_seen(OpacSight::Public)
+    }
+
+    /// Whether `sight` sees this Instance in the OPAC (docs/specs/catalog/
+    /// opac-visibility.md, item 26).
+    #[must_use]
+    pub const fn is_seen(&self, sight: OpacSight) -> bool {
+        sight.sees_instance(Hiding::of(self.opac_hidden, self.hidden_by_rule))
+    }
 }
 
 /// An Item as the catalog shows it.
@@ -1598,6 +1673,8 @@ pub struct ItemView {
     /// The acquisition date as recorded (`952 $d`), read by
     /// [`acquisition_day`](crate::search::acquisition_day).
     pub acquired_on: Option<String>,
+    /// Hidden from the public by a rule (docs/specs/catalog/opac-visibility.md, item 8).
+    pub opac_hidden: bool,
 }
 
 impl ItemView {
@@ -1689,6 +1766,9 @@ pub struct CodeLists {
     /// The barcode prefix of each branch that has one, in branch name order
     /// (docs/specs/catalog/automatic-barcodes.md, item 6).
     pub barcode_prefixes: Vec<(BranchId, BarcodePrefix)>,
+    /// Where the new Items of each branch that chose a shelving place start
+    /// (docs/specs/catalog/items.md, item 44).
+    pub new_item_places: BTreeMap<BranchId, SublocationId>,
     /// Circulation policies.
     pub policies: Vec<Named<PolicyId>>,
     /// Shelving places of every branch.
@@ -1762,6 +1842,15 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails or holds a value this build does not understand.
     fn instance(&self, id: InstanceId) -> Result<Option<InstanceView>, CatalogReadError>;
 
+    /// Whether `id` left the catalog while the OPAC showed it, so that its address says it
+    /// was withdrawn (docs/specs/catalog/record-bin.md, item 57). One hidden from the OPAC
+    /// when it was deleted, one that came back and one that never was are not.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn withdrawn(&self, id: InstanceId) -> Result<bool, CatalogReadError>;
+
     /// The Items of an Instance, in creation order.
     ///
     /// # Errors
@@ -1786,12 +1875,13 @@ pub trait CatalogReader: Send + Sync {
 
     /// The version of an Instance's record: it grows whenever the Instance, its Work or its
     /// Items change, so a page rendered for one version is valid until the next. `None` if
-    /// the Instance does not exist.
+    /// the Instance does not exist or the public does not see it: a rule hides a record
+    /// without moving its version (docs/specs/catalog/opac-visibility.md, item 9).
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError>;
+    fn public_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError>;
 
     /// A Work's preferred title, or `None` when no Work has this id.
     ///
@@ -1800,7 +1890,8 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails.
     fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError>;
 
-    /// The status of every Item of these Instances, in one read, for a page of results.
+    /// The status of every Item of these Instances that `sight` sees, in one read, for a
+    /// page of the OPAC's results.
     ///
     /// # Errors
     ///
@@ -1808,6 +1899,7 @@ pub trait CatalogReader: Send + Sync {
     fn item_statuses(
         &self,
         instances: &[InstanceId],
+        sight: OpacSight,
     ) -> Result<Vec<(InstanceId, ItemState)>, CatalogReadError>;
 
     /// The address that opens each of `instances` online: its first electronic location
@@ -1897,6 +1989,15 @@ pub trait CatalogReader: Send + Sync {
         query: &crate::bin_listing::BinQuery,
     ) -> Result<crate::bin_listing::BinPage, CatalogReadError>;
 
+    /// The deletions with something in the bin that can be purged, deleted on `until` or
+    /// before, the oldest first, by their entries in the audit log
+    /// (docs/specs/catalog/record-bin.md, item 52).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn past_deletions(&self, until: Date) -> Result<Vec<i64>, CatalogReadError>;
+
     /// What is left in the bin of one deletion, by its entry in the audit log
     /// (docs/specs/catalog/record-bin.md, item 38). `None` when nothing is.
     ///
@@ -1907,6 +2008,17 @@ pub trait CatalogReader: Send + Sync {
         &self,
         deletion: i64,
     ) -> Result<Option<crate::bin_listing::BinDeletion>, CatalogReadError>;
+
+    /// What was kept of a block deleted before the bin kept images
+    /// (docs/specs/catalog/record-bin.md, item 65). `None` when it is not one in the bin.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn described(
+        &self,
+        block: EntityRef,
+    ) -> Result<Option<crate::bin_listing::DescribedBlock>, CatalogReadError>;
 
     /// A Hub as the series dialog shows it (docs/specs/catalog/series.md, item 5). `None`
     /// when there is no such Hub.

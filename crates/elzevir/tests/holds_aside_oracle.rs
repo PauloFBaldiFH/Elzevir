@@ -184,6 +184,7 @@ fn a_returned_item_is_set_aside_as_the_oracle_did() {
                 desk: pickup,
                 at: at.clone(),
                 returned: None,
+                at_desk: false,
             })),
         ) else {
             panic!("step {number}: no checkin");
@@ -242,6 +243,7 @@ fn borrow(library: &Library, barcode: &str, desk: BranchId, at: &str) -> Borrowe
                 confirmed,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: local(at),
             })),
         )
@@ -300,6 +302,7 @@ fn add_holder(library: &Library, branch: BranchId) -> PatronId {
             cardnumber: "000002".to_owned(),
             surname: "Ficticio".to_owned(),
             first_name: None,
+            external_id: None,
             cpf: None,
             date_of_birth: None,
             email: None,
@@ -371,6 +374,7 @@ fn a_hold_is_not_set_aside_for_an_item_lent_meanwhile_as_the_oracle_refused() {
             desk: pickup,
             at: at.clone(),
             returned: None,
+            at_desk: false,
         })),
     ) else {
         panic!("no checkin");

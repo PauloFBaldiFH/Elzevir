@@ -90,7 +90,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &RoutingListCommand) -> Result<Wr
         RoutingChange::PlaceHolds { at } => {
             // Printing changes the holds, not the list, so its version stays.
             output.row_version = version;
-            output.holds = crate::routing_holds::place(connection, subscription, &list, at)?;
+            let policy = tx.circulation_policy()?;
+            output.holds =
+                crate::routing_holds::place(connection, subscription, &list, (at, &policy))?;
             return Ok(WriteOutput::RoutingLists(output));
         }
         RoutingChange::Delete => {
@@ -280,7 +282,8 @@ impl RoutingLists for ElzevirStore {
             .read(|connection| {
                 connection
                     .prepare_cached(
-                        "SELECT s.id, n.id, n.title, b.name, p.position, n.opac_hidden
+                        "SELECT s.id, n.id, n.title, b.name, p.position,
+                                EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = n.id)
                          FROM routing_list_patrons p
                          JOIN subscriptions s ON s.id = p.subscription_id
                          JOIN instances n ON n.id = s.instance_id

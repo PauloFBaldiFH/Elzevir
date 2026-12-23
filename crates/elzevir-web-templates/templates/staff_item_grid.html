@@ -1,5 +1,6 @@
 <elz-item-grid class="item-grid" data-endpoint="{{ endpoint }}" data-version="{{ version }}" data-barcodes="/equipe/acervo/exemplares/codigos"{% if let Some(text) = automatic %} data-automatic="{{ text }}"{% endif %}
-     data-failed="{{ t.get("edit-failed") }}" data-stale="{{ t.get("edit-stale") }}" data-refused="{{ t.get("items-refused") }}" data-row="{{ t.get("items-row") }}" data-saved="{{ t.get("edit-saved") }}"{% if let Some(suggestion) = suggestion %} data-suggested="{{ suggestion.call_number }}"{% endif %}>
+     data-failed="{{ t.get("edit-failed") }}" data-stale="{{ t.get("edit-stale") }}" data-refused="{{ t.get("items-refused") }}" data-row="{{ t.get("items-row") }}" data-saved="{{ t.get("edit-saved") }}"
+     data-pasted="{{ t.get("items-pasted") }}" data-pasted-refused="{{ t.get("items-pasted-refused") }}" data-paste-wide="{{ t.get("items-paste-wide") }}" data-paste-long="{{ t.get("items-paste-long") }}" data-paste-unknown="{{ t.get("items-paste-unknown") }}" data-paste-twice="{{ t.get("items-paste-twice") }}" data-paste-text="{{ t.get("items-paste-text") }}"{% if let Some(suggestion) = suggestion %} data-suggested="{{ suggestion.call_number }}"{% endif %}>
   <div class="grid-tools">
     <strong class="grid-title">{{ t.get("items-grid-title") }}</strong>
     <label>{{ t.get("items-add-count") }} <input type="number" class="grid-add-count" min="1" max="500" value="1"></label>
@@ -23,6 +24,7 @@
   <div class="grid-tools call-tools" data-unmatched="{{ t.get("call-unmatched") }}" data-manual="{{ t.get("call-explicit") }}" data-empty="{{ t.get("call-empty") }}" data-changed="{{ t.get("call-changed") }}" data-entry="{{ t.get("items-suggested-entry") }}">
     <label>{{ t.get("call-profile") }}<select class="call-profile-name">{% if has_scopes %}<option value="">{{ t.get("call-auto") }}</option>{% endif %}{% for name in profiles %}<option>{{ name }}</option>{% endfor %}</select></label>
     <label>{{ t.get("call-volume") }}<input class="call-volume" maxlength="32"></label>
+    <label title="{{ t.get("call-volume-each-hint") }}"><input type="checkbox" class="call-volume-each"> {{ t.get("call-volume-each") }}</label>
     <details class="call-adjust" data-filing="{{ t.get("filing-used") }}">
       <summary>{{ t.get("filing-adjust") }}</summary>
       <p class="form-hint">{{ t.get("filing-hint") }}</p>
@@ -30,6 +32,7 @@
         <option value="">{{ t.get("filing-default") }}</option>
         <option value="title">{{ t.get("filing-title") }}</option>
         {% for heading in headings %}<option value="agent:{{ heading }}">{{ heading }}</option>{% endfor %}
+        {% if !people.is_empty() %}<optgroup label="{{ t.get("filing-people") }}">{% for person in people %}<option value="subject:{{ person }}">{{ person }}</option>{% endfor %}</optgroup>{% endif %}
         <option value="local">{{ t.get("filing-local") }}</option>
       </select></label>
       <label hidden>{{ t.get("filing-used") }}<input class="call-local" maxlength="256"></label>
@@ -47,6 +50,12 @@
         <option value="two">{{ t.get("call-two") }}</option>
         <option value="three">{{ t.get("call-three") }}</option>
       </select></label>
+      <label>{{ t.get("call-translation") }}<select class="call-language">
+        <option value="">{{ t.get("filing-default") }}</option>
+        <option value="none">{{ t.get("call-language-leave-out") }}</option>
+        <option value="typed">{{ t.get("call-language-type") }}</option>
+      </select></label>
+      <label hidden>{{ t.get("call-language-text") }}<input class="call-language-text" maxlength="4"></label>
     </details>
     <label class="call-choice" hidden>{{ t.get("call-choose") }}<select></select></label>
     <button type="button" data-grid="generate" aria-keyshortcuts="Alt+G">{{ t.get("call-generate") }} (Alt+G)</button>
@@ -63,6 +72,7 @@
       data-instance="{{ t.get("shelf-instance") }}"
       data-count="{{ t.get("shelf-count") }}">
       <output aria-live="polite"></output>
+      <fieldset class="call-alternatives" hidden><legend></legend></fieldset>
       <div class="call-place" aria-live="polite" hidden><p></p><ol></ol><p class="call-place-note"></p></div>
       <button type="button" data-grid="apply-number">{{ t.get("call-apply") }}</button>
       <button type="button" data-grid="cancel-number">{{ t.get("call-cancel") }}</button>
@@ -71,7 +81,7 @@
   {% endif %}
   <p class="grid-alert" role="alert" hidden></p>
   <p class="grid-cell-reason" id="grid-cell-reason" aria-live="polite" hidden></p>
-  {% if can_label %}<p class="grid-label-batch" hidden><a href="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-new-items") }}</a></p>{% endif %}
+  {% if can_label %}<p class="grid-label-batch" hidden><a href="/equipe/etiquetas/impressao" data-labels="/equipe/etiquetas/impressao">{{ t.get("label-print-new-items") }}</a> <a href="/equipe/etiquetas/lotes/adicionar" data-labels="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-new-items") }}</a></p>{% endif %}
   {% if can_delete %}<div class="grid-delete" role="alertdialog" data-not-saved="{{ t.get("items-delete-not-saved") }}" data-pending="{{ t.get("items-delete-pending") }}" hidden>
     <span>{{ t.get("items-delete-question") }} <strong class="grid-delete-label"></strong></span>
     <span class="form-hint">{{ t.get("items-delete-hint") }}</span>
@@ -93,6 +103,6 @@
   </table>
   </div>
   <template class="grid-columns">{% for column in columns %}<i data-col="{{ column.name }}"{% if let Some(list) = column.list %} data-list="{{ list }}"{% endif %}{% if column.inherited %} data-inherited{% endif %}></i>{% endfor %}</template>
-  {% for list in lists %}<datalist id="grid-list-{{ list.name }}">{% for option in list.options %}<option value="{{ option.name }}" data-code="{{ option.key }}"{% if let Some(branch) = option.branch %} data-branch="{{ branch }}"{% endif %}></option>{% endfor %}</datalist>{% endfor %}
+  {% for list in lists %}<datalist id="grid-list-{{ list.name }}">{% for option in list.options %}<option value="{{ option.name }}" data-code="{{ option.key }}"{% if let Some(branch) = option.branch %} data-branch="{{ branch }}"{% endif %}{% if option.first %} data-first{% endif %}></option>{% endfor %}</datalist>{% endfor %}
   <p class="form-hint grid-keys">{{ t.get("items-keys-hint") }}</p>
 </elz-item-grid>

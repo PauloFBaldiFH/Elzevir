@@ -3,14 +3,19 @@
 //! facts of one preview for a person to check, never stored and never a new rule.
 
 use elzevir_domain::initial_articles::{RULED, articles, split};
+use elzevir_domain::lc_cutter::LcSource;
 
 /// Where the entry comes from.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EntrySource {
     /// The contribution recorded as the Work's main entry.
     Main,
+    /// The person a biography or a book of criticism is about.
+    Subject,
     /// The title, because the Work has no main entry.
     NoMain,
+    /// The title, because the main entry only organized the collection.
+    Compiled,
     /// The title, because the profile always enters by title.
     ProfileTitle,
     /// The title, chosen for this preview.
@@ -68,6 +73,18 @@ pub struct Reasons {
     pub article: Option<Article>,
     /// The title used, when it took part and is not the Instance's.
     pub title: Option<TitleUsed>,
+    /// The language letters of a translation, when there is something to say about them.
+    pub language: Option<super::LanguageUsed>,
+    /// The translator's letters, when there is something to say about them.
+    pub translator: Option<super::TranslatorUsed>,
+    /// How a biography was filed, when there is something to say about it.
+    pub biography: Option<super::BiographyUsed>,
+    /// How criticism was filed, when there is something to say about it.
+    pub criticism: Option<super::CriticismUsed>,
+    /// What the rule of events did, when the entry is an event.
+    pub event: Option<super::EventUsed>,
+    /// How sure the table of the Library of Congress is, when it gave the Cutter.
+    pub cutter: Option<LcSource>,
 }
 
 /// Why a heading or title gives no safe entry. Each one needs a person's decision, so a

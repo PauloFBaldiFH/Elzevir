@@ -236,6 +236,7 @@ fn checkout(
             confirmed: confirm,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at,
         }),
     )?;
@@ -277,6 +278,7 @@ fn checkin(
             desk,
             at,
             returned: None,
+            at_desk: false,
         }),
     )?;
     let answer = match done {
@@ -481,6 +483,7 @@ fn pay(
             lines: Vec::new(),
             desk: branch,
             at,
+            send: None,
         }),
     )?;
     let answer = match done {
