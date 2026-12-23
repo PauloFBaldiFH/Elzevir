@@ -228,6 +228,7 @@ impl<'a> Words<'a> {
             What::Batch { number, undone, .. } => (
                 said(&[("batch", &number.to_string())]),
                 self.of_batch(number, undone).into_iter().collect(),
+            ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }
