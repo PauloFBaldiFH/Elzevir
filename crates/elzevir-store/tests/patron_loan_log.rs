@@ -226,6 +226,7 @@ impl Library {
             desk: None,
             at: day(on),
             by_patron,
+            as_shown: None,
         }));
     }
 

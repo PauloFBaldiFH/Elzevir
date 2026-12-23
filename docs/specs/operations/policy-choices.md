@@ -372,6 +372,13 @@
     leaves the notes already written to the staff. Its migration adds its
     column.
 
+26b. **A second choice in the group "Loans and due dates"** (item `W2-26`):
+    `circulation.loans.loan_count_fields` (Koha: `StatisticsFields`), the
+    fields that split the loan counts of the patron record
+    ([loan counts](../circulation/loan-counts.md), items 5 and 6). Koha joins
+    the names by bars, and an empty preference is its default. It has no
+    impact preview: it changes how a page counts.
+
 27. **The group "Enrolment"** (evolution roadmap item `W2-24`, PR 1;
     [the notice that an enrolment is about to end](../circulation/expiry-notices.md),
     items 1 and 8). Its choice, `membership_expiry_days_notice`, comes from
@@ -540,7 +547,7 @@
     (`ReasonRequired`), since the file gives none. A group with nothing to
     bring answers 422 and says so.
 31. **The group "Holds"** (evolution roadmap item `W2-28`, second group).
-    Migration 288 adds three columns, empty at first:
+    Migration 290 adds three columns, empty at first:
     - `circulation.holds.patrons_suspend_holds` (Koha: `SuspendHoldsOpac`,
       yes): whether patrons suspend and resume their own holds in the OPAC
       and the API ([patron account](../opac/patron-account.md), item 25a).
@@ -566,7 +573,7 @@
     with 0 to 3 holds; the domain test replays each line through
     `CirculationPolicy::resolve` with the value the switch saves.
 32. **The checkout rows of the group "Desk blocks"** (evolution roadmap item
-    `W2-28`, third group). Migration 289 adds three columns, empty at first:
+    `W2-28`, third group). Migration 291 adds three columns, empty at first:
     `circulation.desk_blocks.allow_too_many_override` (Koha:
     `AllowTooManyOverride`, yes),
     `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
@@ -577,7 +584,7 @@
     effect and their proof against the oracle are in
     [desk exceptions](../circulation/desk-exceptions.md), items 21 to 24.
 33. **The check-in rows of the group "Desk blocks"** (evolution roadmap item
-    `W2-28`, fourth group). Migration 289 adds two columns, empty at first:
+    `W2-28`, fourth group). Migration 291 adds two columns, empty at first:
     `circulation.desk_blocks.block_withdrawn_returns` (Koha:
     `BlockReturnOfWithdrawnItems`, yes) and
     `circulation.desk_blocks.block_lost_returns` (Koha:
@@ -586,7 +593,7 @@
     the desk and over SIP2 and their proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 25 to 27.
 34. **The patron rows of the group "Desk blocks"** (evolution roadmap item
-    `W2-28`, fifth group). Migration 289 adds two columns, empty at first:
+    `W2-28`, fifth group). Migration 291 adds two columns, empty at first:
     `circulation.desk_blocks.overdues_block_checkout` (Koha:
     `OverduesBlockCirc`, `noblock`, `confirmation` or `block`; `noblock`) and
     `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
@@ -595,7 +602,7 @@
     their proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 28 to 30.
 35. **The row of an Item on loan to another patron** (evolution roadmap item
-    `W2-28`, sixth group). Migration 289 adds one column, empty at first:
+    `W2-28`, sixth group). Migration 291 adds one column, empty at first:
     `circulation.desk_blocks.auto_return_checked_out` (Koha:
     `AutoReturnCheckedOutItems`, no). It has no key in the file, a change
     needs its reason, and the switch from Koha saves it. Its effect and its
@@ -603,7 +610,7 @@
     31 and 32.
 36. **The patron's account in the OPAC, a second row** (evolution roadmap
     item `W2-28`, seventh group). The domain `opac` has its own row,
-    `opac_account_settings` (migration 290), with one column per choice, empty at
+    `opac_account_settings` (migration 292), with one column per choice, empty at
     first:
     - `opac.account.patron_details` (Koha: `OPACPatronDetails`, yes):
       whether patrons ask to change their details;
@@ -629,7 +636,7 @@
       list sharing) stay in the file: each needs an address, a mail server or
       names of registries that the server checks when it starts.
 37. **The money of a lost Item, in the group "Debt and fines"** (evolution
-    roadmap item `W2-28`, eighth group). Migration 291 adds four columns,
+    roadmap item `W2-28`, eighth group). Migration 293 adds four columns,
     empty at first: `circulation.debt.charge_lost_items` (Koha:
     `WhenLostChargeReplacementFee`, yes),
     `circulation.debt.forgive_lost_item_fine` (Koha: `WhenLostForgiveFine`,
@@ -641,7 +648,7 @@
     effect and their proof are in
     [lost Items](../circulation/lost-items.md), items 4, 12, 16 and 20.
 38. **Credits that pay by themselves** (evolution roadmap item `W2-28`,
-    ninth group). Migration 291 adds one column, empty at first:
+    ninth group). Migration 293 adds one column, empty at first:
     `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`, no),
     in the group "Debt and fines". It has no key in the file, a change needs
     its reason, and the switch from Koha saves it. Its effect is in

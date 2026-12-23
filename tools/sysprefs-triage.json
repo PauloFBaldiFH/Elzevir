@@ -279,9 +279,8 @@
       "nota": "The loans come with the page of the patron, drawn by the server, so there is no table to load later and nothing to delay (patrons.md, item 19)."
     },
     "AlwaysShowHoldingsTableFilters": {
-      "destino": "planejada",
-      "item": "W3-17",
-      "nota": "The grid of items has no filter or sorting of its own yet (items.md). It comes with the items as a list."
+      "destino": "interface",
+      "nota": "The list of items always shows its filters and orders by its headings, so there is nothing to turn on (items-as-a-list.md, items 5 and 7)."
     },
     "AmazonAssocTag": {
       "destino": "fixo",
@@ -2074,9 +2073,9 @@
       "nota": "The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came."
     },
     "NoticeBcc": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "No hidden copy of the notices goes to the library: the queue keeps each one with its text and result (notices.md). An outside copy sends personal data to one more mailbox, so it is decided with the notice center."
+      "destino": "config",
+      "campo": "[notices] notice_copy_to",
+      "nota": "See docs/specs/circulation/notices.md, items 18d and 18e."
     },
     "NoticesLog": {
       "destino": "fixo",
@@ -3118,7 +3117,7 @@
     "RedirectGuaranteeEmail": {
       "destino": "planejada",
       "item": "W2-25",
-      "nota": "Notices go only to the patron. A copy to the guarantor comes with the missing notices, and for minors with card `X-02`."
+      "nota": "Notices go only to the patron. A copy to the guarantor waits for the legal review of card `X-02`, because it is about minors (Paulo, 2026-12-22)."
     },
     "RedirectToSoleResult": {
       "destino": "interface",
@@ -3597,9 +3596,8 @@
       "nota": "It says which branch sends the item that meets a hold. The list of holds to pull shows the hold to every branch that has a copy; the network item gives it to one, by an order the network registers."
     },
     "StatisticsFields": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The patron record has no tab of counts. The card brings the full account of the patron, and the counts by policy, location and collection depend on the reading history they agreed to keep."
+      "destino": "escolha",
+      "nota": "`circulation.loans.loan_count_fields` of data/elzevir/policy-choices.json, in the group \"Loans and due dates\" (docs/specs/circulation/loan-counts.md), set under Administration > Policy choices. The switch saves the fields Koha had when they are among the five that group Items; one that names another column of the Item stays in the report."
     },
     "StockRotation": {
       "destino": "fora-v1",
