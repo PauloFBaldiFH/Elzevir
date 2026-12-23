@@ -30,6 +30,7 @@ use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
 use crate::quality_rules::{QualityRulesCommand, QualityRulesRefusal};
+use crate::record_defaults::{RecordDefaultsCommand, RecordDefaultsRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::source_servers::ServerCommand;
@@ -157,6 +158,9 @@ pub enum WriteCommand {
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
+    /// Changes the values a new record starts with (docs/specs/catalog/record-creation.md,
+    /// items 38 to 45).
+    RecordDefaults(RecordDefaultsCommand),
     /// Internal version selection. Serialize only metadata and fingerprints for audit.
     #[serde(skip_deserializing)]
     AuthorTable(Box<crate::call_number::versions::Command>),
@@ -474,6 +478,8 @@ pub enum WriteOutput {
     OpacRules,
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
+    /// The default values of a content type were kept or removed.
+    RecordDefaults,
     /// New section revision, including rollbacks.
     AuthorTable(i64),
     /// A circulation choices command succeeded.
@@ -620,6 +626,9 @@ pub enum WriteRefusal {
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
+    /// A change to the default values of a new record was refused.
+    #[error(transparent)]
+    RecordDefaults(#[from] RecordDefaultsRefusal),
     /// A section change failed validation or lost a race.
     #[error(transparent)]
     AuthorTable(#[from] crate::call_number::versions::Refusal),
@@ -1082,6 +1091,7 @@ impl WriteCommand {
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
+            Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
             Self::CirculationSettings(command) => command.kind(),
             Self::Cover(command) => command.kind(),
@@ -1198,7 +1208,8 @@ impl WriteCommand {
             Self::AuthorTable(_)
             | Self::CatalogSettings(_)
             | Self::OpacRules(_)
-            | Self::QualityRules(_) => Permission::CatalogPolicy,
+            | Self::QualityRules(_)
+            | Self::RecordDefaults(_) => Permission::CatalogPolicy,
             // Koha: `manage_sysprefs` for how the portal looks.
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
