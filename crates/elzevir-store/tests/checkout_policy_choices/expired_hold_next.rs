@@ -193,7 +193,7 @@ fn a_hold_that_took_an_item_waits_for_the_staff_to_see_it() {
             [elzevir_app::holds::PassedOn {
                 hold: HoldId(hold),
                 patron,
-                item: elzevir_domain::catalog::ItemId(item),
+                item: ItemId(item),
             }]
         );
         let shown = |branch| library.store.passed_on_holds(branch).unwrap();

@@ -69,6 +69,8 @@ INSERT INTO suggestions (id, title, instance_id, status, suggested_on)
 
 INSERT INTO sublocations (id, branch_id, name)
     SELECT 3, home_branch, 'Estante fictícia' FROM items WHERE id = {item};
+INSERT INTO sublocations (id, branch_id, name)
+    SELECT 5, home_branch, 'Lugar próprio fictício' FROM items WHERE id = {item};
 INSERT INTO collections (id, branch_id, name)
     SELECT 4, home_branch, 'Coleção fictícia' FROM items WHERE id = {item};
 UPDATE items SET inventory_number = 'T-77', call_number = '869.3 F443r', copy_number = '2',
@@ -77,6 +79,7 @@ UPDATE items SET inventory_number = 'T-77', call_number = '869.3 F443r', copy_nu
                  last_seen = '2026-06-03', lost_on = '2026-07-04', damaged_on = '2026-07-05',
                  withdrawn_on = '2026-07-06', sublocation_id = 3, collection_id = 4
     WHERE id = {item};
+INSERT INTO items_in_passing (item_id, at_sublocation, own_sublocation) VALUES ({item}, 3, 5);
 INSERT OR REPLACE INTO item_issues (item_id, enumeration, chronology, statement)
     VALUES ({item}, 'v. 1', 'jan. 2026', 'v. 1 (jan. 2026)');
 INSERT INTO item_origins (origin, system, external_id, item_id)
