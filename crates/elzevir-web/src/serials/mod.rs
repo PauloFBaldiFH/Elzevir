@@ -16,6 +16,7 @@ mod pattern_parts;
 pub(crate) mod patterns;
 pub(crate) mod receive;
 mod receive_items;
+mod relations;
 pub(crate) mod renewal;
 pub(crate) mod routing;
 pub(crate) mod routing_patron;
@@ -37,14 +38,30 @@ use elzevir_app::serials::{
     SerialSettingsError, SerialUses,
 };
 use elzevir_app::staff::Permission;
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::serial::RowState;
-use elzevir_web_templates::{SerialListKeys, SerialRowLine, StaffSerialRows};
+use elzevir_web_templates::{
+    PatronAlertRow, PatronRoutingRow, SerialListKeys, SerialRowLine, StaffSerialRows,
+};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
+
+/// What the patron's record shows of the serials: the requests for notice of new issues and
+/// the routing lists the patron is on.
+pub(crate) async fn patron_rows(
+    state: &AppState,
+    session: &ActiveSession,
+    patron: PatronId,
+) -> (Vec<PatronAlertRow>, Vec<PatronRoutingRow>) {
+    (
+        staff_alerts::patron_rows(state, session, patron).await,
+        routing_patron::patron_rows(state, session, patron).await,
+    )
+}
 
 /// One of the two lists.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

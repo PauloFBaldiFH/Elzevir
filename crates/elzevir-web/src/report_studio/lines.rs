@@ -68,6 +68,11 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
     }
 }
 
+/// Yes and no with the numbers that stand for them.
+pub(super) fn yes_or_no(t: &I18n) -> Vec<(i64, String)> {
+    vec![(1, t.get("choice-yes")), (0, t.get("choice-no"))]
+}
+
 /// The name of a field, after the relation that leads to it: an Item has two branches. Of a
 /// day, what is read of it follows.
 pub(super) fn heading(
@@ -139,16 +144,19 @@ pub(super) struct View {
 
 impl View {
     /// As the form sends it. A value it does not offer stands for the one it starts with.
-    pub(super) fn read(page: Option<&str>, size: Option<&str>, sort: Option<&str>) -> Self {
-        let number = |text: Option<&str>| text.and_then(|text| text.parse::<u64>().ok());
-        let sort = sort.and_then(|sort| {
+    /// The heading pressed is `sort`, and the order the lines had, which every button sends,
+    /// is `sorted`: a browser sends both, so one name for the two would lose the first.
+    pub(super) fn read<'a>(field: impl Fn(&'static str) -> Option<&'a str>) -> Self {
+        let number = |name| field(name).and_then(|text| text.parse::<u64>().ok());
+        let pressed = field("sort").filter(|sort| !sort.is_empty());
+        let sort = pressed.or_else(|| field("sorted")).and_then(|sort| {
             let column = sort.strip_prefix('-');
             let place: usize = column.unwrap_or(sort).parse().ok()?;
             Some((place.checked_sub(1)?, column.is_some()))
         });
         Self {
-            page: number(page).unwrap_or(1).max(1),
-            size: number(size)
+            page: number("page").unwrap_or(1).max(1),
+            size: number("size")
                 .filter(|size| SIZES.contains(size))
                 .unwrap_or(SIZE),
             sort,

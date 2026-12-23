@@ -13,7 +13,9 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::{Enrolment, PatronId};
-use elzevir_web_templates::{DuplicateRow, DuplicatesView, FirstCategoryView, I18n};
+use elzevir_web_templates::{
+    CategoryMoveView, DuplicateRow, DuplicatesView, FirstCategoryView, I18n,
+};
 
 use crate::AppState;
 use crate::patrons::{failed, full_name, shown};
@@ -28,6 +30,10 @@ pub(crate) struct DeskExtras {
     pub(crate) first_category: FirstCategoryView,
     /// The possible duplicates (item 18c).
     pub(crate) duplicates: Option<DuplicatesView>,
+    /// The guarantor the new patron comes with (guarantors.md, item 16).
+    pub(crate) dependent: Option<crate::dependents::Link>,
+    /// What a change of category asks (patrons.md, item 59).
+    pub(crate) category_move: Option<CategoryMoveView>,
 }
 
 /// What the form's buttons ask (items 18b and 18c).

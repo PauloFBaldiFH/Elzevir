@@ -165,6 +165,7 @@ impl TrailReader for ElzevirStore {
             AuditEntity::Agent => "SELECT heading FROM agents WHERE id = ?1",
             AuditEntity::Subject => "SELECT heading FROM subjects WHERE id = ?1",
             AuditEntity::Vendor => "SELECT name FROM vendors WHERE id = ?1",
+            AuditEntity::SourceServer => "SELECT name FROM source_servers WHERE id = ?1",
             AuditEntity::Subscription => {
                 "SELECT n.title FROM subscriptions s JOIN instances n ON n.id = s.instance_id
                  WHERE s.id = ?1"
