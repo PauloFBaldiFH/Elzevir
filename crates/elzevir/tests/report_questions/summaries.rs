@@ -63,7 +63,7 @@ fn percentages_add_up_and_the_total_is_of_the_whole_report() {
             "totals": true
         }}
     });
-    assert_status(&import(addr, &sender, "By branch", &by_branch), 303);
+    assert_status(&keep(addr, &sender, "By branch", &by_branch), 303);
     let path = format!("{STUDIO}/1/rodar");
     let page = run(addr, &sender, &path, "");
     for part in [
@@ -93,7 +93,7 @@ fn percentages_add_up_and_the_total_is_of_the_whole_report() {
             "columns": [{"field": "price"}, {"field": "barcode"}], "totals": [1]
         }}
     });
-    assert_status(&import(addr, &sender, "Prices", &prices), 303);
+    assert_status(&keep(addr, &sender, "Prices", &prices), 303);
     let page = run(addr, &sender, &format!("{STUDIO}/2/rodar"), "sort=-2");
     assert_eq!(page.matches("<td>10.50</td>").count(), 50);
     assert!(
