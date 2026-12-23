@@ -506,3 +506,76 @@ async fn without_the_desk_the_refusal_says_what_is_missing() {
     holds(&page, &["may operate the circulation desk"]);
     assert!(library.consultations().is_empty());
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_item_on_loan_is_told_without_who_has_it() {
+    let library = Site::new(false);
+    let site = &library.site;
+    let desk = site.sign_in(DESK).await;
+    let item = |barcode: &str| Reply::Calls("item_situation", json!({ "barcode": barcode }));
+    site.provider
+        .will([item("FIC01"), Reply::Says("It is on loan [r1].")]);
+    let page = site.talk(&desk, "where is FIC01").await;
+    holds(&page, &["<p>It is on loan.</p>"]);
+    let given: Value = serde_json::from_str(&site.provider.given()).unwrap();
+    assert_eq!(given["can_be_lent"], false);
+    assert_eq!(given["statuses"], json!(["on_loan"]));
+    assert!(given["due"].is_string(), "{given}");
+    // The queue only to whoever may open it, and only how many.
+    assert!(given["holds_in_queue"]["not_shown"].is_string(), "{given}");
+    site.grant(DESK, Permission::Holds);
+    let desk = site.sign_in(DESK).await;
+    site.provider
+        .will([item("FIC10"), Reply::Says("One hold waits [r1].")]);
+    let held = site.talk(&desk, "is FIC10 waited for").await;
+    let given: Value = serde_json::from_str(&site.provider.given()).unwrap();
+    assert_eq!(given["holds_in_queue"], json!({ "of_the_title": 1 }));
+
+    // `FIC` is what the person typed; nothing of the patron is anywhere.
+    for value in &library.personal() {
+        for sent in site.provider.requests().iter().chain([&page, &held]) {
+            assert!(!sent.contains(value.as_str()), "{value} in {sent}");
+        }
+    }
+    assert!(library.consultations().is_empty(), "no patron was read");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_counters_of_the_desk_follow_the_permission_of_each_list() {
+    let library = Site::new(false);
+    let site = &library.site;
+    let count = || Reply::Calls("desk_counts", json!({}));
+    let texts = |given: &Value| -> Vec<String> {
+        let counters = given["counters"].as_array().unwrap();
+        let text = |one: &Value| one["text"].as_str().unwrap().to_owned();
+        counters.iter().map(text).collect()
+    };
+    let desk = site.sign_in(DESK).await;
+    site.provider
+        .will([count(), Reply::Says("One loan is overdue [s1].")]);
+    let page = site.talk(&desk, "what is there to do").await;
+    holds(&page, &["href=\"/equipe/circulacao/atrasados"]);
+    let given: Value = serde_json::from_str(&site.provider.given()).unwrap();
+    let told = texts(&given);
+    assert!(told.contains(&"1 loan overdue".to_owned()), "{given}");
+    assert!(!told.iter().any(|text| text.contains("pull")), "{given}");
+    assert_eq!(given["incomplete"], false, "{given}");
+    assert!(!given.to_string().contains("/equipe"), "{given}");
+
+    site.grant(DESK, Permission::CirculationBackOffice);
+    let desk = site.sign_in(DESK).await;
+    site.provider.will([count(), Reply::Says("Nothing else.")]);
+    site.talk(&desk, "and to pull").await;
+    let given: Value = serde_json::from_str(&site.provider.given()).unwrap();
+    assert!(texts(&given).len() > told.len(), "{given}");
+
+    // Without any list of the desk, the answer is which permission opens one.
+    site.grant("fictional-shelver", Permission::Assistant);
+    let shelver = site.sign_in("fictional-shelver").await;
+    site.provider
+        .will([count(), Reply::Says("You need a permission.")]);
+    site.talk(&shelver, "what is there to do").await;
+    let given: Value = serde_json::from_str(&site.provider.given()).unwrap();
+    assert_eq!(given["counters"], json!([]));
+    assert!(!given["needs_permission"].as_array().unwrap().is_empty());
+}

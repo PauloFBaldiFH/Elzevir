@@ -66,6 +66,8 @@ pub struct ServerRow {
     pub country: String,
     /// Its time limit, in words.
     pub timeout: String,
+    /// The words of its **Test** button with its name; `None` when there is no test.
+    pub test: Option<String>,
     /// The version a change of state starts from.
     pub row_version: i64,
     /// The changes of state it can go through.
@@ -167,6 +169,8 @@ pub struct ServerForm {
     pub timeout: String,
     /// The country.
     pub country: String,
+    /// The word a test looks for; empty for the usual one.
+    pub word: String,
     /// Whether a new server is asked from the start.
     pub in_use: bool,
     /// The field a refusal is about, by its name in the form.
@@ -191,6 +195,28 @@ pub struct ServerConflict {
     pub theirs: String,
 }
 
+/// One step of a test.
+pub struct ServerTestStep {
+    /// Its name.
+    pub name: String,
+    /// How long it took.
+    pub time: String,
+    /// Whether the test stopped at it.
+    pub failed: bool,
+}
+
+/// What a test of the server found (item 5b).
+pub struct ServerTestResult {
+    /// Whether a step failed.
+    pub failed: bool,
+    /// What happened, and what to do.
+    pub text: String,
+    /// Whether what was tested is not what the list keeps.
+    pub unsaved: bool,
+    /// The steps that ran.
+    pub steps: Vec<ServerTestStep>,
+}
+
 /// `GET /equipe/admin/servidores/novo` and `GET /equipe/admin/servidores/{id}`.
 #[derive(Template)]
 #[template(path = "staff_source_server.html")]
@@ -211,6 +237,10 @@ pub struct SourceServerPage<'a> {
     pub refused: Option<String>,
     /// What somebody else saved meanwhile.
     pub conflict: Option<ServerConflict>,
+    /// What the test found.
+    pub tested: Option<ServerTestResult>,
+    /// Whether the server can be tested.
+    pub can_test: bool,
     /// The fields.
     pub form: ServerForm,
     /// Whether the form holds what was not saved.
