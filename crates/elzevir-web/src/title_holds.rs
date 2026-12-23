@@ -19,9 +19,8 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
-use elzevir_i18n::I18n;
 use elzevir_web_templates::{
-    HoldItemChoice, HoldTitle, Notice, PatronPick, StaffTitleHolds, TitleHolding,
+    HoldItemChoice, HoldTitle, I18n, Notice, PatronPick, StaffTitleHolds, TitleHolding,
 };
 use jiff::civil::Date;
 
