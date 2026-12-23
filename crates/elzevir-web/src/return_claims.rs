@@ -41,6 +41,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
     axum::Router::new()
         .route("/equipe/leitores/{id}/alegacoes", get(claims).post(make))
         .route("/equipe/leitores/{id}/alegacoes/{claim}", post(settle))
+        .route(
+            crate::claims_to_look_for::PATH,
+            get(crate::claims_to_look_for::list),
+        )
 }
 
 /// Whether the operator reads and settles claims: at the desk, with the reads connected.

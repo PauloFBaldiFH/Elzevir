@@ -4388,6 +4388,10 @@ loan-notes-marked = { $count ->
 }
 loan-notes-error-none = Escolha pelo menos uma nota.
 loan-notes-error-too-many = Escolha no máximo 100 notas de uma vez.
+hub-pending-claimed-items = { $count ->
+    [one] 1 livro a procurar que um leitor diz ter devolvido
+   *[other] { $count } livros a procurar que leitores dizem ter devolvido
+}
 hub-pending-loan-notes = { $count ->
     [one] 1 nota de leitor num empréstimo ainda não vista
    *[other] { $count } notas de leitores nos empréstimos ainda não vistas
@@ -4852,6 +4856,17 @@ return-claims-opened = Alegação registrada. Procure o livro na estante.
 return-claims-given-up = O livro foi dado por perdido.
 return-claims-withdrawn = Alegação retirada. O empréstimo segue como antes.
 return-claims-brought = Ficou registrado que o leitor trouxe o livro.
+claims-list-title = Livros a procurar que leitores dizem ter devolvido
+claims-list-intro = Livros emprestados que um leitor diz já ter devolvido. Estão na ordem das estantes, e nenhum leitor é nomeado.
+claims-list-intro-branch = Livros emprestados que um leitor diz já ter devolvido e que deveriam estar em { $branch }. Estão na ordem das estantes, e nenhum leitor é nomeado. Para ver outra unidade, troque-a no cabeçalho.
+claims-list-next = Ao encontrar um deles, faça a devolução: isso resolve a alegação e o tira da lista. O que for visto em um inventário também sai dela.
+claims-list-empty = Nenhum livro a procurar.
+claims-list-range = Livros { $first } a { $last } de { $total }.
+claims-list-location = Localização
+claims-list-call-number = Número de chamada
+claims-list-made = Alegado em
+claims-list-no-location = Sem localização
+claims-list-no-call-number = Sem número de chamada
 return-claim-error-loan = Este leitor não tem mais este empréstimo. Abra o cadastro de novo para ver como está agora.
 return-claim-error-claimed = Este empréstimo já tem uma alegação de devolução.
 return-claim-error-note = Uma nota tem no máximo 1.000 caracteres.

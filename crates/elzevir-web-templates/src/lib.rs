@@ -100,6 +100,7 @@ mod staff_account;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
+mod staff_claims_to_look_for;
 mod staff_expiry_worklist;
 mod staff_hold_queue;
 mod staff_hold_slip;
@@ -276,6 +277,7 @@ pub use staff_catalog::{
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
+pub use staff_claims_to_look_for::{ClaimLookedFor, StaffClaimsToLookFor};
 pub use staff_cords::{
     CordLineView, CordListView, CordNotice, CordRoleForm, CordTarget, StaffCords, StaffCordsDialog,
 };

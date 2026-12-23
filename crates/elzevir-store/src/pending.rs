@@ -254,6 +254,7 @@ impl CirculationPending for ElzevirStore {
                          WHERE n.status = 'pending' AND n.transport = 'print'",
                     )?,
                     loan_notes: crate::loan_notes::unseen(c, branch)?,
+                    claimed_items: crate::return_claims::looked_for_count(c, branch)?,
                 })
             })
             .map_err(|error: rusqlite::Error| PendingError(error.to_string()))

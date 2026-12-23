@@ -74,6 +74,44 @@ fn lent(data: &Path) -> (i64, i64) {
     (ana, item)
 }
 
+/// The list of the books to look for.
+const LOOKED_FOR: &str = "/equipe/circulacao/alegacoes";
+
+/// The hub and the list have the one book looked for, at its branch, and never say whose it is.
+fn looked_for(desk: &Desk) {
+    // The session starts at the first branch by name, where nothing is looked for.
+    contains(&desk.get(LOOKED_FOR), &["No book to look for."]);
+    assert_status(&desk.post("/equipe/unidade", "unidade=1"), 303);
+    // The hub counts the book to look for, and the list says where, and never whose it is.
+    let entry = "1 book to look for that a patron says was returned";
+    contains(
+        &desk.get("/equipe/modulo/circulacao"),
+        &[&format!("href=\"{LOOKED_FOR}\">{entry}</a>")],
+    );
+    let looked = desk.get(LOOKED_FOR);
+    assert_status(&looked, 200);
+    contains(
+        &looked,
+        &[
+            "Books 1 to 1 of 1.",
+            "that should be at Biblioteca Central",
+            "<td>Dom Casmurro</td>",
+            "0001",
+            "No location",
+        ],
+    );
+    let main = looked.split_once("<main").unwrap().1;
+    for private in ["Silva", "/equipe/leitores/", "segunda"] {
+        assert!(!main.contains(private), "{private}: {main}");
+    }
+    let past = desk.get(&format!("{LOOKED_FOR}?pagina=9"));
+    assert_status(&past, 303);
+    assert!(
+        past.contains(&format!("location: {LOOKED_FOR}\r")),
+        "{past}"
+    );
+}
+
 #[test]
 fn a_claim_is_recorded_withdrawn_and_settled_when_the_book_turns_up() {
     let data = tempfile::tempdir().unwrap();
@@ -140,6 +178,8 @@ fn a_claim_is_recorded_withdrawn_and_settled_when_the_book_turns_up() {
     assert_status(&twice, 422);
     contains(&twice, &["This loan already has a claim"]);
 
+    looked_for(&desk);
+
     // The record says so, on the loan and beside the data.
     contains(
         &desk.get(&record),
@@ -176,6 +216,7 @@ fn a_claim_is_recorded_withdrawn_and_settled_when_the_book_turns_up() {
         &found,
         &["Found on ", "1 claim, 0 open", "The patron brought it"],
     );
+    contains(&desk.get(LOOKED_FOR), &["No book to look for."]);
     let brought = desk.done(&settle, &format!("item={item}&how=brought"));
     contains(
         &brought,
@@ -254,4 +295,5 @@ fn a_book_given_up_ends_the_loan_and_charges_and_odd_requests_do_nothing() {
     // Who edits patrons without working at the desk does not get in.
     let lei = sign_in(address, "lei");
     assert_status(&request(address, "GET", &page, &lei, ""), 403);
+    assert_status(&request(address, "GET", LOOKED_FOR, &lei, ""), 403);
 }

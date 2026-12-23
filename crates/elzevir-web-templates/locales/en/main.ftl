@@ -5732,6 +5732,10 @@ loan-notes-marked = { $count ->
 }
 loan-notes-error-none = Choose at least one note.
 loan-notes-error-too-many = Choose at most 100 notes at once.
+hub-pending-claimed-items = { $count ->
+    [one] 1 book to look for that a patron says was returned
+   *[other] { $count } books to look for that patrons say were returned
+}
 hub-pending-loan-notes = { $count ->
     [one] 1 patron’s note on a loan not seen
    *[other] { $count } patrons’ notes on loans not seen
@@ -6154,6 +6158,17 @@ return-claims-opened = Claim recorded. Look for the book on the shelf.
 return-claims-given-up = The book was given up as lost.
 return-claims-withdrawn = Claim withdrawn. The loan goes on as before.
 return-claims-brought = Recorded that the patron brought the book.
+claims-list-title = Books to look for that patrons say they returned
+claims-list-intro = Books on loan that a patron says are already back. They are in the order of the shelves, and no patron is named.
+claims-list-intro-branch = Books on loan that a patron says are already back, and that should be at { $branch }. They are in the order of the shelves, and no patron is named. To see another branch, change it in the header.
+claims-list-next = When you find one, check it in: that settles the claim and leaves the list. One seen in an inventory leaves it too.
+claims-list-empty = No book to look for.
+claims-list-range = Books { $first } to { $last } of { $total }.
+claims-list-location = Location
+claims-list-call-number = Call number
+claims-list-made = Claimed on
+claims-list-no-location = No location
+claims-list-no-call-number = No call number
 return-claim-error-loan = This patron no longer has this loan. Open the record again to see it as it is now.
 return-claim-error-claimed = This loan already has a claim that the item was returned.
 return-claim-error-note = A note has at most 1,000 characters.
