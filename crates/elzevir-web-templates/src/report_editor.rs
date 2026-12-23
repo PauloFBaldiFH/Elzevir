@@ -29,4 +29,6 @@ pub struct ReportEditor<'a> {
     pub saved: Option<String>,
     /// Why it was not saved.
     pub refusal: Option<&'a str>,
+    /// The revision that was saved in between, to look at or to save over.
+    pub newer: Option<i64>,
 }
