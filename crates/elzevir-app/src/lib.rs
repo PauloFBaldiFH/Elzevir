@@ -216,6 +216,7 @@ pub mod trail;
 pub mod transfers;
 pub mod typed_names;
 pub mod undo;
+pub mod undo_checkout;
 pub mod unimarc;
 pub mod vendors;
 pub mod waiting_holds;

@@ -21,7 +21,7 @@ pub use compiled::CompiledRule;
 pub use criticism::{CriticismRule, CriticismUsed};
 pub use event::{EventRule, EventUsed};
 pub use filing::{Adjustment, Corporate, Personal, TitleRule};
-pub use lc::{ClassEntry, LcOrder};
+pub use lc::{ClassEntry, LcOrder, Recorded};
 mod profile;
 mod reason;
 mod scope;
