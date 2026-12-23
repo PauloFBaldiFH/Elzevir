@@ -40,8 +40,8 @@ use elzevir_domain::catalog::{AgentKind, InstanceId};
 use elzevir_domain::serial::cover_code::{CoverCode, Issn};
 use elzevir_web_templates::{
     AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, FacetStrip, FamilyLine,
-    HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PillLine, ScanLine, SignalCountLine,
-    SourceSlot, StaffCatalog, WorkLine, url_encode,
+    HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PhotoSubjects, PillLine, ScanLine,
+    SignalCountLine, SourceSlot, StaffCatalog, WorkLine, url_encode,
 };
 use serde::Deserialize;
 
@@ -640,6 +640,11 @@ pub(crate) async fn catalog(
             ListAdding::Offered
         } else {
             ListAdding::Hidden
+        },
+        photo_subjects: if crate::capture_station::suggests_subjects(&state, &session) {
+            PhotoSubjects::Offered
+        } else {
+            PhotoSubjects::Hidden
         },
         query: shown.query,
         total: shown.total,

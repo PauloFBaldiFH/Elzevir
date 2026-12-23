@@ -19,6 +19,12 @@ pub(super) fn branches(db: &Connection, operator: StaffId) -> Result<Vec<(Branch
     if !super::permitted(db, operator, &projection)? {
         return Ok(Vec::new());
     }
+    assigned_to(db, operator)
+}
+
+/// The branches assigned to `operator`, whatever they may read of them: each entity of the
+/// report engine asks for its own permission.
+pub(super) fn assigned_to(db: &Connection, operator: StaffId) -> Result<Vec<(BranchId, String)>> {
     let mut query = db.prepare_cached(
         "SELECT b.id,b.name FROM report_branch_grants g
          JOIN branches b ON b.id=g.branch_id WHERE g.staff_id=?1
