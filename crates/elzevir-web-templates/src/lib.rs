@@ -359,7 +359,15 @@ pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CategoryMoveView,
     ChosenDueField, CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption,
     DuplicateRow, DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule,
-    FirstCategoryView, GuarantorRow, HoldExceptionForm, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
+    FirstCategoryView, GuarantorRow, HoldExceptionForm, HoldHistoryRow, HoldRow,
+    HoldSuspensionAction, LentNowRow, ListedCode, LoanLine, Notice, PasswordSection,
+    PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, ReductionTyped,
+    RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult,
+    SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin,
+    StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry, StaffPatron, StaffPatronCategories,
+    StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods,
+    StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
+    StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
