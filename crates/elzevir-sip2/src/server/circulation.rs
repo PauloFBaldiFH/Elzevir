@@ -283,6 +283,12 @@ fn lend(
     let mut done = ask(false)?;
     if let Err(CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(confirms))) = &done {
         match confirmation_refusal(confirms, answer) {
+            // A renewal that could not be made is said before what waits for an answer, as
+            // Koha says what is impossible before what needs a confirmation.
+            Err(message) if borrower.is_some() => {
+                let refused = renew_as_checkout(session, (item, true), title, message, now)?;
+                return Ok((refused, fee));
+            }
             Err(message) => return Ok((Err(not_accepted(true, title, message)), fee)),
             Ok(message) => {
                 screen_message = message;
