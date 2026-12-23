@@ -123,7 +123,7 @@ impl Draw<'_> {
     }
 
     fn rows(&mut self, entity: EntityId) -> Value {
-        let columns = self.columns(entity, 1);
+        let mut columns = self.columns(entity, 1);
         let mut order: Vec<_> = self.fields(entity, 0);
         if self.below(2) == 1
             && let Some(column) = columns[0]["field"].as_str()
@@ -131,10 +131,19 @@ impl Draw<'_> {
         {
             order.push(column.to_owned());
         }
-        let order: Vec<_> = order
+        let mut order: Vec<_> = order
             .into_iter()
             .map(|by| json!({"by": by, "descending": self.below(2) == 1}))
             .collect();
+        if self.below(3) == 1
+            && let Some(column) = self.list(entity)
+        {
+            columns.push(column);
+            if self.below(2) == 1 {
+                let by = json!({"column": columns.len()});
+                order.insert(0, json!({"by": by, "descending": self.below(2) == 1}));
+            }
+        }
         json!({"rows": {"columns": columns, "order": order}})
     }
 
@@ -143,14 +152,7 @@ impl Draw<'_> {
         let mut measures = Vec::<Value>::new();
         for _ in 0..=self.below(4) {
             let (path, field, _) = self.field(entity);
-            let of: &[&str] = match field.kind {
-                Kind::Number | Kind::Money => {
-                    &["count", "distinct", "sum", "average", "least", "greatest"]
-                }
-                Kind::Date | Kind::Moment => &["count", "distinct", "least", "greatest"],
-                _ => &["count", "distinct"],
-            };
-            let measure = json!({"of": {self.one_of(of): path}, "title": self.heading()});
+            let measure = json!({"of": self.measure(&path, field), "title": self.heading()});
             if !measures.contains(&measure) {
                 measures.push(measure);
             }
@@ -164,6 +166,41 @@ impl Draw<'_> {
             }
         }
         json!({"summary": {"groups": groups, "measures": measures, "order": order}})
+    }
+
+    fn measure(&mut self, path: &str, field: &Field) -> Value {
+        let of: &[&str] = match field.kind {
+            Kind::Number | Kind::Money => {
+                &["count", "distinct", "sum", "average", "least", "greatest"]
+            }
+            Kind::Date | Kind::Moment => &["count", "distinct", "least", "greatest"],
+            _ => &["count", "distinct"],
+        };
+        json!({self.one_of(of): path})
+    }
+
+    /// A column over a list of the entity, when it has one.
+    fn list(&mut self, entity: EntityId) -> Option<Value> {
+        let many = entity.entity().many;
+        if many.is_empty() {
+            return None;
+        }
+        let many = &many[self.below(many.len())];
+        let (path, field, _) = self.field(many.target);
+        let joined = matches!(
+            field.kind,
+            Kind::Text | Kind::CallNumber | Kind::Coded(_) | Kind::Number | Kind::Identifier
+        );
+        let read = if joined && self.below(2) == 1 {
+            json!({ "joined": path })
+        } else {
+            json!({"measure": self.measure(&path, field)})
+        };
+        let mut list = json!({"of": many.name});
+        if self.below(2) == 1 {
+            list["where"] = self.filter(many.target, 3);
+        }
+        Some(json!({"list": list, "read": read, "title": self.heading()}))
     }
 
     fn filter(&mut self, entity: EntityId, depth: usize) -> Value {

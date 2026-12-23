@@ -3,7 +3,7 @@
 <p role="status" tabindex="-1" autofocus>{{ result.count }}</p>
 {% if let Some(branches) = result.branches %}<p>{{ branches }}</p>{% endif %}
 {% if !result.lines.is_empty() %}<form method="post" id="report-lines-form" action="{{ action }}">
-<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="sort" value="{{ result.sort }}">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="sorted" value="{{ result.sort }}">
 {% for (name, value) in result.answers %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
 <div class="studio-bar">
 <label>{{ t.get("studio-lines-per-page") }} <select name="size">{% for (size, chosen) in result.sizes %}<option{% if *chosen %} selected{% endif %}>{{ size }}</option>{% endfor %}</select></label>

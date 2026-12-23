@@ -3,9 +3,11 @@
 
 use super::field::FieldSql;
 use super::joins::{Builder, From};
+use super::text::TextOrder;
 use super::{Bound, CompileError, Statement};
 use crate::reports::definition::{
-    Definition, Measurement, Rank, Ranked, Reach, ReachMany, Rows, Show, Summary,
+    By, Definition, ListColumn, Measurement, Rank, Ranked, Reach, ReachMany, Read, Rows, Show,
+    Shown, Summary,
 };
 
 type Report = Definition<Reach, ReachMany>;
@@ -57,16 +59,40 @@ impl Builder<'_> {
         self.finish(sql)
     }
 
-    fn of_rows(&mut self, from: &mut From, rows: &Rows<Reach>, report: &Report) -> String {
+    fn of_rows(
+        &mut self,
+        from: &mut From,
+        rows: &Rows<Reach, ReachMany>,
+        report: &Report,
+    ) -> String {
         let columns: Vec<_> = rows
             .columns
             .iter()
-            .map(|column| self.field(from, &column.field).shown())
+            .map(|column| match column {
+                Shown::Field(column) => self.field(from, &column.field).shown(),
+                Shown::List(column) => self.of_list(from, column),
+            })
             .collect();
         let mut order = Vec::new();
         for by in &rows.order {
-            let place = rows.columns.iter().position(|column| column.field == by.by);
-            let what = in_order(&self.field(from, &by.by), place);
+            let what = match &by.by {
+                By::Field(reach) => {
+                    let place = (rows.columns.iter()).position(
+                        |column| matches!(column, Shown::Field(column) if column.field == *reach),
+                    );
+                    in_order(&self.field(from, reach), place)
+                }
+                // The check found a list there.
+                By::Column { column } => match rows.columns.get(column.wrapping_sub(1)) {
+                    Some(Shown::List(ListColumn {
+                        read: Read::Joined(_),
+                        ..
+                    })) => columns
+                        .get(column.wrapping_sub(1))
+                        .map_or_else(|| column.to_string(), |text| TextOrder::Filed.of(text)),
+                    _ => column.to_string(),
+                },
+            };
             order.push(if by.descending { what + " DESC" } else { what });
         }
         order.extend(from.key());
@@ -133,6 +159,35 @@ impl Builder<'_> {
             shown.join(", "),
             grouped(&keys)
         )
+    }
+
+    /// What a list of the row comes to. The rows of the list are read apart, so they multiply
+    /// nothing.
+    fn of_list(&mut self, from: &mut From, column: &ListColumn<Reach, ReachMany>) -> String {
+        let ListColumn { list, read, .. } = column;
+        let row = self.follow(from, &list.of.steps);
+        let mut rows = self.list(list.of.many, &row);
+        let value = match read {
+            Read::Measure(measure) => {
+                let measure = self.measured(&mut rows, measure);
+                format!("(SELECT {measure} {})", self.belonging(&mut rows, list))
+            }
+            Read::Joined(field) => {
+                let text = self.field(&mut rows, field).shown();
+                let place = rows.key().last().unwrap_or_default();
+                let values = format!(
+                    "SELECT {text} AS value, min({place}) AS place {} GROUP BY 1",
+                    self.belonging(&mut rows, list)
+                );
+                format!("(SELECT group_concat(value, '; ' ORDER BY place) FROM ({values}))")
+            }
+        };
+        // Counting for a row that is not there would answer zero.
+        if row.optional {
+            format!("CASE WHEN {} IS NOT NULL THEN {value} END", row.key())
+        } else {
+            value
+        }
     }
 
     fn measured(&mut self, from: &mut From, of: &Measurement<Reach>) -> String {

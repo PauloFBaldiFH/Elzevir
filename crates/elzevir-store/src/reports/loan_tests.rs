@@ -276,6 +276,28 @@ fn without_the_desk_there_are_items_and_no_loans() {
     assert_eq!(barcodes(since("2024-03-01")), ["A1"]);
 }
 
+/// A column over the loans of each Item, which the database reads by Item in each table.
+fn lent(of: &Value) -> Value {
+    json!({"version": 2, "entity": "item", "show": {"rows": {"columns": [
+        {"field": "barcode"},
+        {"list": {"of": "loans"}, "read": {"measure": {"count": "id"}}},
+        {"list": {"of": "loans"}, "read": of}
+    ]}}})
+}
+
+#[test]
+fn a_column_over_the_loans_of_an_item_reads_those_of_the_branches() {
+    let desk = desk();
+    let last = lent(&json!({"measure": {"greatest": "issued_on"}}));
+    let shown = ["A1 2 2024-03-10", "A2 1 2024-02-01", "A3 0 -", "A4 0 -"];
+    assert_eq!(desk.lines(BOTH, &last), shown);
+    let refused = desk.page(CATALOGER, &last).unwrap_err();
+    assert!(
+        matches!(refused, RunError::Refused(CompileError::Closed { .. })),
+        "{refused:?}"
+    );
+}
+
 /// The steps of a report over the loans, as the database plans them.
 fn plan(desk: &Desk, body: &Value) -> Vec<String> {
     use elzevir_app::reports::compiler::{Access, Bound, compile};
@@ -345,6 +367,8 @@ fn each_table_of_loans_is_read_once_and_from_its_index() {
     let at = is("issued_at", json!({"at_least": {"day": "2024-03-01"}}));
     assert_eq!(reads(&rows("loan", &columns, at.clone())), of_day);
     assert_eq!(reads(&how_many(at)), of_day);
-    let lent = json!({"some": {"of": "loans", "where": since}});
-    assert_eq!(reads(&rows("item", &["id"], lent)), of_item);
+    let some = json!({"some": {"of": "loans", "where": since}});
+    assert_eq!(reads(&rows("item", &["id"], some)), of_item);
+    let joined = lent(&json!({"joined": "branch.name"}));
+    assert_eq!(reads(&joined), [of_item, of_item].concat());
 }
