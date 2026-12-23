@@ -3,7 +3,9 @@
 //! (docs/specs/catalog/record-merge.md; ADR 0026, decisions 7 to 12): the union of what the
 //! two say, what the person decides, and what is kept to undo it.
 
-use elzevir_domain::catalog::{BatchId, InstanceId, ItemId, WorkId};
+mod titles;
+
+use elzevir_domain::catalog::{BatchId, HubId, InstanceId, WorkId};
 use elzevir_domain::statement::{
     Description, EntityKind, EntityRef, Statement, Value, check_description,
 };
@@ -12,7 +14,12 @@ use serde::{Deserialize, Serialize};
 use crate::block_deletion::{EmptiedAbove, Neighbor};
 use crate::entity_image::{ExternalIdentity, InstanceImage, MatchKeyImage};
 use crate::record_bin::Unfit;
-use crate::undo::InstancePart;
+use crate::undo::{InstancePart, WorkPart};
+
+pub use titles::{
+    HubManifest, HubMerge, LeftPlace, ListPlaces, RelatedBy, WorkConflict, WorkManifest, WorkMerge,
+    hub_union, relations_renamed, work_conflicts, work_union,
+};
 
 /// `catalog.merge_instances`: the absorbed Instance goes into the kept one (item 1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -30,28 +37,44 @@ pub struct InstanceMerge {
     pub emptied: Option<EmptiedAbove>,
 }
 
-/// An Instance and the version the person read.
+/// A block and the version the person read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ReadInstance {
-    /// The Instance.
-    pub id: InstanceId,
+pub struct Read<Id> {
+    /// The block.
+    pub id: Id,
     /// Its `row_version`.
     pub version: i64,
 }
 
-impl ReadInstance {
+/// An Instance and the version the person read.
+pub type ReadInstance = Read<InstanceId>;
+
+impl Read<InstanceId> {
     /// The Instance, among the entities.
     #[must_use]
     pub const fn entity(&self) -> EntityRef {
-        instance(self.id)
+        entity(EntityKind::Instance, self.id.0)
     }
 }
 
-const fn instance(id: InstanceId) -> EntityRef {
-    EntityRef {
-        entity: EntityKind::Instance,
-        id: id.0,
+impl Read<WorkId> {
+    /// The Work, among the entities.
+    #[must_use]
+    pub const fn entity(&self) -> EntityRef {
+        entity(EntityKind::Work, self.id.0)
     }
+}
+
+impl Read<HubId> {
+    /// The Hub, among the entities.
+    #[must_use]
+    pub const fn entity(&self) -> EntityRef {
+        entity(EntityKind::Hub, self.id.0)
+    }
+}
+
+const fn entity(entity: EntityKind, id: i64) -> EntityRef {
+    EntityRef { entity, id }
 }
 
 /// Which of the two has the value that stays.
@@ -66,9 +89,9 @@ pub enum Side {
 
 /// The answer for one part in conflict.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Decision {
+pub struct Decision<Part = InstancePart> {
     /// The part.
-    pub part: InstancePart,
+    pub part: Part,
     /// Whose value stays.
     pub side: Side,
 }
@@ -178,8 +201,8 @@ pub fn union(
     // What it said of itself it says of the one that stays.
     let of_itself = renamed(
         &absorbed.description,
-        instance(absorbed.id),
-        instance(kept.id),
+        entity(EntityKind::Instance, absorbed.id.0),
+        entity(EntityKind::Instance, kept.id.0),
     );
     merged.description = described(
         &kept.description,
@@ -332,18 +355,18 @@ pub struct Merged {
     /// The batch, by which it is undone.
     pub batch: BatchId,
     /// The record that stayed.
-    pub kept: InstanceId,
+    pub kept: EntityRef,
     /// The record that went.
-    pub absorbed: InstanceId,
-    /// The Work of the record that went.
-    pub work: WorkId,
-    /// The Items that moved.
-    pub items: Vec<ItemId>,
+    pub absorbed: EntityRef,
+    /// The block the record that went was in: the Work of an Instance, the Hub of a Work.
+    pub above: Option<EntityRef>,
+    /// What was in it and moved: Items, Instances or Works.
+    pub moved: Vec<EntityRef>,
     /// How many holds moved.
     pub holds: usize,
-    /// The Work and the Hub that went, left empty.
+    /// The blocks above that went, left empty.
     pub emptied: Vec<EntityRef>,
-    /// The other entities whose statements name the kept record now.
+    /// The other entities whose statements or relations name the kept record now.
     pub named: Vec<EntityRef>,
 }
 
@@ -351,32 +374,29 @@ impl Merged {
     /// The entities whose History has the merge, but the Items (item 19).
     #[must_use]
     pub fn entities(&self) -> Vec<EntityRef> {
-        in_history(
-            self.kept,
-            self.absorbed,
-            self.work,
-            &self.emptied,
-            &self.named,
-        )
+        let blocks = [self.kept, self.absorbed].into_iter().chain(self.above);
+        in_history(blocks, [&self.moved, &self.emptied, &self.named])
     }
 }
 
-/// Both records, the Work of the absorbed one, what went or came back above it, and the
-/// entities that name one of the two, each once.
+/// The Items among what moved.
+#[must_use]
+pub fn items(moved: &[EntityRef]) -> Vec<i64> {
+    moved
+        .iter()
+        .filter(|entity| entity.entity == EntityKind::Item)
+        .map(|entity| entity.id)
+        .collect()
+}
+
+/// `blocks` and `others`, each once, but the Items.
 fn in_history(
-    kept: InstanceId,
-    absorbed: InstanceId,
-    work: WorkId,
-    above: &[EntityRef],
-    named: &[EntityRef],
+    blocks: impl Iterator<Item = EntityRef>,
+    others: [&Vec<EntityRef>; 3],
 ) -> Vec<EntityRef> {
-    let work = EntityRef {
-        entity: EntityKind::Work,
-        id: work.0,
-    };
-    let mut entities = vec![instance(kept), instance(absorbed), work];
-    for &entity in above.iter().chain(named) {
-        if !entities.contains(&entity) {
+    let mut entities = Vec::new();
+    for entity in blocks.chain(others.into_iter().flatten().copied()) {
+        if entity.entity != EntityKind::Item && !entities.contains(&entity) {
             entities.push(entity);
         }
     }
@@ -389,15 +409,15 @@ pub struct Unmerged {
     /// The batch.
     pub batch: BatchId,
     /// The record that had stayed.
-    pub kept: InstanceId,
+    pub kept: EntityRef,
     /// The record that is back.
-    pub absorbed: InstanceId,
-    /// Its Work.
-    pub work: WorkId,
-    /// The Items that went back to it.
-    pub items: Vec<ItemId>,
-    /// The Work and the Hub that are back with it.
-    pub above: Vec<EntityRef>,
+    pub absorbed: EntityRef,
+    /// The block it is in.
+    pub above: Option<EntityRef>,
+    /// What is in it: Items, Instances or Works.
+    pub moved: Vec<EntityRef>,
+    /// The blocks above that are back.
+    pub restored: Vec<EntityRef>,
     /// The other entities that name it again.
     pub named: Vec<EntityRef>,
     /// What the two said of something that is not in the catalog any more.
@@ -408,13 +428,8 @@ impl Unmerged {
     /// The entities whose History has the undoing, but the Items (item 19).
     #[must_use]
     pub fn entities(&self) -> Vec<EntityRef> {
-        in_history(
-            self.kept,
-            self.absorbed,
-            self.work,
-            &self.above,
-            &self.named,
-        )
+        let blocks = [self.kept, self.absorbed].into_iter().chain(self.above);
+        in_history(blocks, [&self.moved, &self.restored, &self.named])
     }
 }
 
@@ -427,6 +442,12 @@ pub enum MergeRefusal {
     /// These parts have two values and no answer.
     #[error("{} parts in conflict have no answer", .0.len())]
     Undecided(Vec<InstancePart>),
+    /// These parts of two Works have two values and no answer.
+    #[error("{} parts in conflict have no answer", .0.len())]
+    UndecidedWork(Vec<WorkConflict>),
+    /// The titles of two Hubs differ and nobody said which stays.
+    #[error("the title in conflict has no answer")]
+    UndecidedHub,
     /// The union has more classes or statements than one record holds.
     #[error("the two records have too many statements for one")]
     TooMuch,
@@ -466,14 +487,20 @@ pub enum UnmergeRefusal {
 pub enum Standing {
     /// A part the merge changed has changed since.
     Changed(Vec<InstancePart>),
+    /// A part of the kept Work the merge changed has changed since.
+    WorkChanged(Vec<WorkPart>),
+    /// The kept Work is in another Hub now.
+    HubChanged,
+    /// The title or the statements of the kept Hub have changed since.
+    HubEdited,
     /// The kept record is not in the catalog.
-    KeptGone(InstanceId),
+    KeptGone(EntityRef),
     /// The kept record was absorbed by another, in this batch.
     KeptAbsorbed(BatchId),
-    /// This Item is with a third record.
-    ItemElsewhere(i64),
-    /// This Item is in the bin.
-    ItemDeleted(i64),
+    /// This Item, Instance or Work is in a third block.
+    Elsewhere(EntityRef),
+    /// This Item, Instance or Work is in the bin.
+    InBin(EntityRef),
     /// This subscription is with a third record.
     Subscription(i64),
     /// This order line is with a third record.
@@ -484,7 +511,7 @@ pub enum Standing {
     Deposit,
     /// This hold waits for pickup, or is in transit, with an Item of the other record.
     Hold(i64),
-    /// The statements of this entity have changed since.
+    /// The statements or relations of this entity have changed since.
     Named(EntityRef),
 }
 

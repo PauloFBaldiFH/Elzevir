@@ -176,7 +176,7 @@ fn surrounded() -> Library {
 }
 
 /// The rows of every table that names either record.
-fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
+pub(crate) fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
     let full = library.full;
     let own = snapshot(library);
     library.full = Full {
@@ -197,6 +197,8 @@ fn both(library: &mut Library) -> [BTreeMap<&'static str, Rows>; 3] {
         "suggestions",
         "repo_deposits",
         "record_list_entries",
+        "saved_list_families",
+        "work_relations",
         "control_numbers",
         "instance_hosts",
         "instance_parts",

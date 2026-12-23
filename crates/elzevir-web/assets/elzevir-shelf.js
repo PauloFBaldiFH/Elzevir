@@ -38,6 +38,38 @@ function write(readings) {
   unsaved = readings;
 }
 
+const sound = box?.querySelector(".shelf-sound");
+const SOUND_KEY = "elzevir.shelf.sound";
+
+/** Whether the person asked for the sound on this device (item 31). */
+function soundKept() {
+  try {
+    return localStorage.getItem(SOUND_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+let audio = null;
+
+/** A low tone of a fifth of a second. */
+function warn() {
+  if (!sound?.querySelector("input").checked) return;
+  try {
+    audio ??= new AudioContext();
+    audio.resume();
+    const tone = audio.createOscillator();
+    const volume = audio.createGain();
+    tone.frequency.value = 220;
+    volume.gain.value = 0.2;
+    tone.connect(volume).connect(audio.destination);
+    tone.start();
+    tone.stop(audio.currentTime + 0.2);
+  } catch {
+    // No sound on this device: the line says it too.
+  }
+}
+
 const field = () => form.elements.namedItem("barcode");
 const lines = () => box.querySelector(".shelf-lines");
 
@@ -72,7 +104,9 @@ function answered(key, html, refusal) {
   if (!line) return;
   if (refusal === undefined) {
     // Rendered by the server with Askama, which escapes every value.
+    const at = [...lines().children].indexOf(line);
     line.outerHTML = html;
+    if (lines().children[at]?.matches(".strip-refused")) warn();
     return;
   }
   delete line.dataset.key;
@@ -80,6 +114,7 @@ function answered(key, html, refusal) {
   line.classList.add("strip-refused");
   line.querySelector(".shelf-mark").textContent = "!";
   line.querySelector(".strip-notices").textContent = refusal;
+  warn();
 }
 
 function count(response) {
@@ -131,6 +166,20 @@ async function send() {
 }
 
 if (form) {
+  if (sound) {
+    sound.hidden = false;
+    const mark = sound.querySelector("input");
+    mark.checked = soundKept();
+    mark.addEventListener("change", () => {
+      try {
+        localStorage.setItem(SOUND_KEY, mark.checked ? "1" : "0");
+      } catch {
+        // Kept while the page is open.
+      }
+      warn();
+      field().focus();
+    });
+  }
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const barcode = field().value.trim();

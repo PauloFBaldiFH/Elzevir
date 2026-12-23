@@ -1123,7 +1123,7 @@ koha-left-group-additional-fields-do = Nem os campos nem os valores vêm: consul
 koha-left-group-attachments = Arquivos guardados dentro do banco do Koha
 koha-left-group-attachments-do = Nenhum vem: salve os de que a biblioteca precisa.
 koha-left-group-cataloguing = Planilhas de catalogação e regras sobre campos MARC
-koha-left-group-cataloguing-do = Nada a fazer: o Elzevir tem um só formulário, com todos os campos.
+koha-left-group-cataloguing-do = Nada a fazer: o Elzevir tem um só formulário, com todos os campos. O que as planilhas exigiam aparece como sugestão na Administração, em “O que a biblioteca espera de um registro”.
 koha-left-group-plugins = Plugins
 koha-left-group-plugins-do = Plugins do Koha não funcionam no Elzevir: procure a mesma função antes da troca.
 koha-left-group-other-tables = Tabelas que o Koha 26.05 não cria
@@ -4908,6 +4908,31 @@ shelf-offline = Sem conexão. Continue lendo: elas são enviadas sozinhas quando
 shelf-sign-in = Sua entrada expirou. Carregue esta página de novo e entre: elas são enviadas então.
 shelf-ended-waiting = A sessão foi encerrada antes de elas chegarem. Elas continuam neste aparelho.
 shelf-unsaved = Este navegador não guarda dados, então não feche esta página antes do envio.
+shelf-missing = Faltantes
+shelf-missing-hint = Livros que esta sessão espera nas suas estantes e ninguém leu nela, na ordem da estante.
+shelf-missing-total = { $count ->
+    [0] Não falta nada.
+    [one] Falta um livro
+   *[other] Faltam { $count } livros
+}
+shelf-attention = Pedem atenção
+shelf-attention-hint = Leituras desta sessão com algo a resolver, na ordem em que foram feitas. A linha continua depois que o caso é resolvido.
+shelf-attention-total = { $count ->
+    [0] Nenhuma leitura pede atenção.
+    [one] Uma leitura
+   *[other] { $count } leituras
+}
+shelf-page = página { $page } de { $pages }
+shelf-csv = Baixar tudo em CSV
+shelf-check-in = Devolver no balcão
+shelf-is-on-loan = emprestado
+shelf-last-seen = Visto pela última vez
+shelf-when-read = Lido
+shelf-read-at = { $when }, { $who }
+shelf-read-at-unknown = { $when }
+shelf-sound = Som quando um livro pede atenção
+inventory-only-with = Só algumas políticas ou situações
+inventory-only-with-hint = Sem marcas, todo livro é esperado. Com marcas, o livro precisa ter uma das marcas de cada grupo.
 shelf-end = Encerrar a sessão
 shelf-end-hint = Nenhum livro mais pode ser lido nela. O que foi marcado como visto continua marcado.
 shelf-end-confirm = Encerrar agora
@@ -5683,6 +5708,28 @@ studio-field-role-term = Papel como escrito
 studio-field-language-code = Código do idioma
 studio-field-bibframe-property = Propriedade BIBFRAME
 studio-field-bibframe-class = Classe BIBFRAME
+studio-entity-loan = Empréstimo
+studio-many-loans = Empréstimos
+studio-field-on-loan = Emprestado
+studio-field-loan-count = Vezes emprestado
+studio-field-loan-id = Número do empréstimo
+studio-field-loan-open = Ainda emprestado
+studio-field-issued-on = Emprestado em
+studio-field-issued-at = Emprestado em, com a hora
+studio-field-issued-hour = Hora do empréstimo
+studio-field-due-on = Devolver até
+studio-field-due-at = Devolver até, com a hora
+studio-field-returned-on = Devolvido em
+studio-field-returned-at = Devolvido em, com a hora
+studio-field-returned-hour = Hora da devolução
+studio-field-renewals = Renovações
+studio-field-renewed-on = Última renovação em
+studio-field-renewed-at = Última renovação em, com a hora
+studio-field-auto-renew = Renovação automática
+studio-field-on-site = Para uso local
+studio-field-loan-category = Categoria do leitor
+studio-relation-loan-branch = Unidade do empréstimo
+studio-relation-return-branch = Unidade da devolução
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
 studio-sampled = Linhas da fonte na amostra
@@ -5754,6 +5801,9 @@ studio-run-busy = Já há dois relatórios em execução. Espere um deles termin
 studio-run-too-long = As respostas são longas demais para enviar de uma vez. Encurte a lista colada ou execute o relatório para uma parte dela por vez.
 studio-run-not-allowed = Sua conta não pode mais abrir o estúdio de relatórios, por isso o relatório não foi executado. Fale com quem cuida das contas da equipe.
 studio-run-forbidden = Este relatório lê o campo { $field }, que exige a permissão “{ $permission }”. Peça a permissão a quem cuida das contas da equipe ou retire o campo do relatório.
+studio-run-closed = Este relatório lê “{ $entity }”, o que exige a permissão “{ $permission }”. Peça a permissão a quem cuida das contas da equipe.
+studio-run-branches = Os empréstimos contados aqui são os que saíram ou voltaram em: { $branches }. Estas são as suas unidades de relatório; quem gerencia contas da equipe as concede.
+studio-run-no-branches = Esta conta não tem unidades de relatório, por isso nenhum empréstimo é contado aqui. Quem gerencia contas da equipe as concede na página da conta, em Perfis da equipe.
 studio-run-changed = Este relatório mudou depois que a página foi aberta. Abra de novo para ver o que ele pergunta agora.
 studio-run-slow = O relatório foi interrompido porque passou de { $seconds } segundos. Peça menos linhas, como um período menor ou uma só unidade.
 studio-run-slow-no-filter = O relatório foi interrompido porque passou de { $seconds } segundos. Ele não tem filtro e por isso lê todas as linhas que existem. Acrescente um filtro.
@@ -8889,19 +8939,53 @@ sources-index-subject = Assunto
 sources-remove = Apagar este servidor
 sources-remove-warning = O endereço e as configurações dele deixam de existir. Os registros já copiados dele mantêm a origem. Para parar de usar e guardar as configurações, oculte o servidor na lista.
 sources-remove-confirm = Apagar o servidor
-sources-error-name = Não foi salvo: o nome precisa ter de 1 a { $limit } caracteres. Escreva o nome da biblioteca ou do catálogo.
-sources-error-taken = Não foi salvo: a lista já tem um servidor { $protocol } chamado “{ $name }”, e o nome diz a origem do registro. Escolha outro nome, como o da biblioteca com a cidade.
-sources-error-timeout = Não foi salvo: o tempo limite “{ $value }” não é um número inteiro de 1 a { $limit }. Escreva quantos segundos o servidor tem para responder.
-sources-error-country = Não foi salvo: “{ $value }” não é um país em duas letras. Escreva as duas letras, como BR, ou deixe em branco.
-sources-error-url = Não foi salvo: “{ $value }” não é um endereço SRU. Ele começa com http:// ou https:// e vai sem a parte depois do ponto de interrogação.
-sources-error-schema = Não foi salvo: o esquema do registro precisa ter de 1 a { $limit } caracteres. Escreva o que o servidor oferece, como marcxml.
-sources-error-index = Não foi salvo: este índice de busca não serve para o servidor ou passa de { $limit } caracteres. Confira com a biblioteca que mantém o servidor.
-sources-error-host = Não foi salvo: “{ $value }” não é o endereço de um servidor Z39.50. Escreva só o nome, como z3950.example.org; a porta tem o campo dela.
-sources-error-port = Não foi salvo: a porta “{ $value }” não é um número de 1 a 65535. A maioria dos servidores Z39.50 usa a 210.
-sources-error-databases = Não foi salvo: cada base de dados precisa de um nome de 1 a { $limit } caracteres. A biblioteca que mantém o servidor informa qual é.
-sources-error-authority-syntax = Não foi salvo: o Elzevir lê registros de autoridade só em MARC 21. Escolha MARC 21 como formato.
-sources-error-charset = Não foi salvo: o conjunto de caracteres { $charset } não combina com { $format }. Escolha “O que o registro disser” ou UTF-8.
-sources-error-choice = Não foi salvo: uma das escolhas não está entre as oferecidas. Escolha de novo e salve.
+sources-error-name = o nome precisa ter de 1 a { $limit } caracteres. Escreva o nome da biblioteca ou do catálogo.
+sources-error-taken = a lista já tem um servidor { $protocol } chamado “{ $name }”, e o nome diz a origem do registro. Escolha outro nome, como o da biblioteca com a cidade.
+sources-error-timeout = o tempo limite “{ $value }” não é um número inteiro de 1 a { $limit }. Escreva quantos segundos o servidor tem para responder.
+sources-error-country = “{ $value }” não é um país em duas letras. Escreva as duas letras, como BR, ou deixe em branco.
+sources-error-url = “{ $value }” não é um endereço SRU. Ele começa com http:// ou https:// e vai sem a parte depois do ponto de interrogação.
+sources-error-schema = o esquema do registro precisa ter de 1 a { $limit } caracteres. Escreva o que o servidor oferece, como marcxml.
+sources-error-index = este índice de busca não serve para o servidor ou passa de { $limit } caracteres. Confira com a biblioteca que mantém o servidor.
+sources-error-host = “{ $value }” não é o endereço de um servidor Z39.50. Escreva só o nome, como z3950.example.org; a porta tem o campo dela.
+sources-error-port = a porta “{ $value }” não é um número de 1 a 65535. A maioria dos servidores Z39.50 usa a 210.
+sources-error-databases = cada base de dados precisa de um nome de 1 a { $limit } caracteres. A biblioteca que mantém o servidor informa qual é.
+sources-error-authority-syntax = o Elzevir lê registros de autoridade só em MARC 21. Escolha MARC 21 como formato.
+sources-error-charset = o conjunto de caracteres { $charset } não combina com { $format }. Escolha “O que o registro disser” ou UTF-8.
+sources-error-choice = uma das escolhas não está entre as oferecidas. Escolha de novo.
+sources-test = Testar este servidor
+sources-test-do = Testar
+sources-test-do-named = Testar: { $name }
+sources-test-word = Palavra procurada
+sources-test-hint = O teste faz uma busca e lê um registro, com os campos como estão nesta página, e não salva nada. Com a palavra em branco, procura por “{ sources-test-word-title }” nos títulos, ou por “{ sources-test-word-person }” nos nomes de pessoas.
+sources-test-word-title = vida
+sources-test-word-person = Silva
+sources-test-read = Funciona. A busca por “{ $word }” encontrou { $count } { $count ->
+    [one] registro
+   *[other] registros
+}, e o primeiro foi lido: “{ $record }”.
+sources-test-nothing = O servidor respondeu, e a busca por “{ $word }” não encontrou nada, então nenhum registro foi lido. Próximo passo: teste com uma palavra que com certeza está no catálogo dele.
+sources-test-failed = O teste parou em “{ $step }”.
+sources-test-stopped = parou aqui
+sources-test-unsaved = O teste usou o que está digitado abaixo, que ainda não foi salvo.
+sources-test-millis = { $count } ms
+sources-test-step-name = Achar o endereço
+sources-test-step-connection = Conectar
+sources-test-step-security = Conferir o certificado
+sources-test-step-greeting = Começar a conversa
+sources-test-step-search = Buscar
+sources-test-step-record = Ler um registro
+sources-test-no-address = Nenhum computador da rede atende pelo nome “{ $address }”. Próximo passo: confira o endereço com o que a outra biblioteca publica.
+sources-test-timed-out = O servidor não respondeu dentro do tempo limite dele, de { $limit } s. Próximo passo: tente de novo mais tarde ou aumente o tempo limite.
+sources-test-timed-out-connection = O servidor não respondeu dentro do tempo limite dele, de { $limit } s. Próximo passo: confira o endereço e a porta. Se estiverem certos, pergunte a quem cuida da rede da sua biblioteca se ela bloqueia esta porta.
+sources-test-not-listening = O computador de “{ $address }” existe, e nada responde nesta porta. Próximo passo: confira a porta com o que a outra biblioteca publica.
+sources-test-broken = O servidor fechou a conexão sem responder. Próximo passo: confira se o protocolo e a porta são os que a outra biblioteca publica e tente de novo mais tarde.
+sources-test-insecure = O certificado de “{ $address }” não é válido, por isso a conexão não foi usada. Próximo passo: avise a biblioteca que mantém o servidor.
+sources-test-refused = O servidor recusou e disse: “{ $said }”. Próximo passo: confira as bases de dados, o formato e os índices de busca com a biblioteca que o mantém.
+sources-test-not-sent = A busca encontrou registros, e o servidor não enviou nenhum. Próximo passo: escolha outro formato ou outro esquema do registro.
+sources-test-unreadable = Um registro veio, e não é um que o Elzevir consiga usar. Próximo passo: confira se o servidor responde com registros bibliográficos ou de autoridade, depois o formato e o conjunto de caracteres dele.
+sources-not-saved = Não foi salvo: { $why }
+sources-not-tested = Não foi testado: { $why }
+sources-error-word = a palavra procurada passa de { $limit } caracteres. Escreva uma palavra só.
 trail-source-server-about = Servidor { $name }
 trail-source-server-gone = Servidor número { $number }, apagado
 trail-source-server-back = Voltar ao servidor
@@ -9147,7 +9231,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar e as fichas do acervo encontradas para a pergunta. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas do acervo encontradas para a pergunta e, quando ela pergunta isso, quantas tarefas esperam no balcão. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens das páginas que o catalogador escolher.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
@@ -9423,6 +9507,11 @@ quality-rules-missing = { $count ->
        *[other] falta em { $count } registros
     }
 quality-rules-saved = Regras salvas. Já estão valendo.
+quality-suggested-title = Do seu Koha
+quality-suggested-koha = As planilhas de catalogação do seu Koha exigiam estas propriedades, e aqui nada as pede ainda. Nenhuma passa a contar antes de você salvar.
+quality-suggested-group = { $entity }: { $names }
+quality-suggested-mark = Marcar todas abaixo e ver a prévia
+quality-suggested-without = Nenhuma regra daqui pede o mesmo que estes campos, que lá também eram exigidos: { $fields }.
 quality-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
 quality-mark = { $count ->
         [one] falta { $count }
@@ -11302,6 +11391,35 @@ order-line-remove = Retirar esta linha
 order-line-saved = A linha foi salva.
 order-line-read-only = Só quem gerencia a cesta muda as linhas dela, e só enquanto a cesta está aberta.
 order-line-status = Situação
+order-line-relations = A que este pedido está ligado
+relation-column-origin = De onde vem
+relation-column-result = O que resultou
+relation-kind-suggestion = Sugestão
+relation-line-number = Linha { $number }
+relation-line-copies = { $received } de { $quantity } recebidos
+relation-order-of = pedido de
+relation-ordered-as = pedida em
+relation-in-basket = na cesta
+relation-has-line = tem a linha
+relation-paid-by = paga por
+relation-pays-for = paga
+relation-part-of = parte de
+relation-received-in-part = recebida em parte
+relation-received-on = recebida em
+relation-received = trouxe
+relation-buys = compra
+relation-bought-by = comprada por
+relation-from-line = veio de
+relation-broken-cancelled = cancelada
+relation-part-copies = { $count ->
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+relation-part-invoice = na nota fiscal { $number }
+relation-more-parts = { $count ->
+    [one] { $count } outra parte recebida
+   *[other] { $count } outras partes recebidas
+}
 order-line-status-new = nova
 order-line-status-ordered = encomendada
 order-line-status-partial = recebida em parte
