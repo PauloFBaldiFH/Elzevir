@@ -16,6 +16,7 @@ use elzevir_app::circulation_settings::{
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_details::DetailsCommand;
+use elzevir_app::patron_enrolment::EnrolmentCommand;
 use elzevir_app::patron_sheet::{
     ExpiryUpdate, LineOutcome, LineRefusal, Matchpoint, SheetImport, SheetOptions, read,
 };
@@ -29,7 +30,7 @@ use elzevir_domain::mobile_number::NumberDefaults;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
-use jiff::{Timestamp, Zoned};
+use jiff::{Timestamp, ToSpan as _, Zoned};
 
 struct Library {
     dir: tempfile::TempDir,
@@ -96,6 +97,19 @@ impl Library {
         submit(&self.store, WriteCommand::CirculationSettings(command)).unwrap();
     }
 
+    /// The length of the card numbers, as the two choices.
+    fn card_length(&self, shortest: u32, longest: u32) {
+        let command = CirculationSettingsCommand::MigrateKoha {
+            values: [
+                (ChoiceKey::CardnumberShortest, shortest),
+                (ChoiceKey::CardnumberLongest, longest),
+            ]
+            .map(|(key, length)| (Choice(key), ChoiceValue::WholeNumber(length)))
+            .to_vec(),
+        };
+        submit(&self.store, WriteCommand::CirculationSettings(command)).unwrap();
+    }
+
     fn patron(&self, command: PatronCommand) -> Result<PatronOutput, PatronRefusal> {
         match submit(&self.store, WriteCommand::Patrons(command)) {
             Ok(WriteOutput::Patrons(output)) => Ok(output),
@@ -109,6 +123,8 @@ impl Library {
             cardnumber: cardnumber.to_owned(),
             surname: "Souza".to_owned(),
             first_name: Some("Bia".to_owned()),
+            preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,
@@ -137,6 +153,7 @@ impl Library {
         SelfRegistration {
             surname: "Lima".to_owned(),
             first_name: "Ana".to_owned(),
+            preferred_name: None,
             date_of_birth: None,
             email: None,
             phone: None,
@@ -145,6 +162,7 @@ impl Library {
             category: self.category,
             enrolled: date(2026, 12, 21),
             password_hash: "$argon2id$synthetic".to_owned(),
+            accepted_policy: None,
         }
     }
 
@@ -225,6 +243,7 @@ fn a_required_field_is_refused_when_empty() {
     let edit = PatronUpdate {
         patron: before,
         row_version,
+        category_notices: false,
         fields: bare("1"),
     };
     assert_eq!(
@@ -326,6 +345,176 @@ fn a_line_without_a_required_field_is_refused() {
     assert_eq!(why.key(), ("missing_criticals", "email"));
 }
 
+/// patrons.md, items 54 to 56: a card number of another length is refused where it is
+/// typed, a patron on file keeps theirs, and the numbers the system gives are filled.
+#[test]
+fn a_card_number_has_the_length_of_the_library() {
+    let library = library();
+    let old = library.add(library.fields("12")).unwrap();
+    library.card_length(8, 10);
+    let refused = Err(PatronRefusal::CardnumberLength);
+    for typed in ["1234567", "12345678901", "  1234567  "] {
+        assert_eq!(library.add(library.fields(typed)), refused, "{typed}");
+    }
+    library.add(library.fields("12345678")).unwrap();
+
+    let edit = |cardnumber: &str, surname: &str| {
+        let row_version = library.store.patron(old).unwrap().unwrap().row_version;
+        let fields = PatronFields {
+            surname: surname.to_owned(),
+            ..library.fields(cardnumber)
+        };
+        library.patron(PatronCommand::Update(Box::new(PatronUpdate {
+            patron: old,
+            row_version,
+            category_notices: false,
+            fields,
+        })))
+    };
+    assert!(edit("12", "Souza Lima").is_ok());
+    assert_eq!(
+        edit("123", "Souza").map(|_| ()),
+        Err(PatronRefusal::CardnumberLength)
+    );
+
+    let replace = |cardnumber: Option<&str>| {
+        library.patron(PatronCommand::Enrolment(EnrolmentCommand::ReplaceCard {
+            patron: old,
+            cardnumber: cardnumber.map(str::to_owned),
+            today: date(2026, 12, 21),
+        }))
+    };
+    assert_eq!(
+        replace(Some("123")).map(|_| ()),
+        Err(PatronRefusal::CardnumberLength)
+    );
+    // The next number after 12345678, then one that needs the zeros.
+    library.card_length(10, 0);
+    assert!(replace(None).is_ok());
+    let card = |patron| {
+        let patron = library.store.patron(patron).unwrap().unwrap();
+        patron.fields.cardnumber
+    };
+    assert_eq!(card(old), "0012345679");
+    let registered = library.patron(PatronCommand::SelfRegister(Box::new(library.person())));
+    let Ok(PatronOutput::SelfRegistered(registered)) = registered else {
+        panic!("not registered: {registered:?}");
+    };
+    assert_eq!(registered.cardnumber, "0012345680");
+
+    // The spreadsheet: a new patron with a short number, and one on file with theirs.
+    let lines = library.import(
+        "cardnumber,surname,branchcode,categorycode\n\
+         77,Melo,Central,Adulto\n\
+         12345678,Reis,Central,Adulto\n",
+        true,
+    );
+    assert_eq!(
+        lines,
+        [
+            (2, LineOutcome::Refused(LineRefusal::Cardnumber)),
+            (3, LineOutcome::Overwritten)
+        ]
+    );
+}
+
+/// patrons.md, items 64 to 66: who is past the age limit on the day of the enrolment is
+/// refused at the desk and on the portal, each with its limit, and a patron on file is
+/// checked again only when the date of birth changes.
+#[test]
+fn an_age_limit_refuses_a_registration() {
+    let library = library();
+    let limits = |desk: u32, portal: u32| {
+        let values = [
+            (ChoiceKey::PatronAgeRestriction, desk),
+            (ChoiceKey::PatronSelfRegistrationAgeRestriction, portal),
+        ]
+        .map(|(key, years)| (Choice(key), ChoiceValue::WholeNumber(years)))
+        .to_vec();
+        let command = CirculationSettingsCommand::MigrateKoha { values };
+        submit(&library.store, WriteCommand::CirculationSettings(command)).unwrap();
+    };
+    let day = library.fields("1").enrolled;
+    let years_ago = |years: i32| day.checked_sub(years.years()).unwrap();
+    let born = |cardnumber: &str, born| PatronFields {
+        date_of_birth: born,
+        ..library.fields(cardnumber)
+    };
+    let grown = library.add(born("1", Some(years_ago(40)))).unwrap();
+
+    limits(17, 0);
+    let refused = Err(PatronRefusal::AboveAgeLimit);
+    assert_eq!(library.add(born("2", Some(years_ago(18)))), refused);
+    let tomorrow = years_ago(18).tomorrow().unwrap();
+    library.add(born("2", Some(tomorrow))).unwrap();
+    library.add(born("3", None)).unwrap();
+
+    // On file: another field is saved, another date of birth is checked.
+    let edit = |surname: &str, date_of_birth| {
+        let row_version = library.store.patron(grown).unwrap().unwrap().row_version;
+        library.patron(PatronCommand::Update(Box::new(PatronUpdate {
+            patron: grown,
+            row_version,
+            category_notices: false,
+            fields: PatronFields {
+                surname: surname.to_owned(),
+                ..born("1", date_of_birth)
+            },
+        })))
+    };
+    assert!(edit("Souza Lima", Some(years_ago(40))).is_ok());
+    assert_eq!(
+        edit("Souza", Some(years_ago(39))).map(|_| ()),
+        Err(PatronRefusal::AboveAgeLimit)
+    );
+    assert!(edit("Souza", Some(years_ago(10))).is_ok());
+
+    // The portal follows the desk's limit until it has one of its own.
+    let register = |years: i32| {
+        let person = SelfRegistration {
+            surname: format!("Lima {years}"),
+            date_of_birth: Some(
+                library
+                    .person()
+                    .enrolled
+                    .checked_sub(years.years())
+                    .unwrap(),
+            ),
+            ..library.person()
+        };
+        library
+            .patron(PatronCommand::SelfRegister(Box::new(person)))
+            .map(|_| ())
+    };
+    assert_eq!(register(18), Err(PatronRefusal::AbovePortalAgeLimit));
+    assert_eq!(register(17), Ok(()));
+    limits(17, 12);
+    assert_eq!(register(13), Err(PatronRefusal::AbovePortalAgeLimit));
+    limits(12, 70);
+    assert_eq!(register(69), Ok(()));
+    // Zero in both: no limit.
+    limits(0, 0);
+    assert_eq!(register(90), Ok(()));
+
+    // The patron's own request to change the date.
+    limits(17, 0);
+    let ask = |born: &str, approve: bool| {
+        let changes = BTreeMap::from([("date_of_birth".to_owned(), Some(born.to_owned()))]);
+        library
+            .patron(PatronCommand::Details(DetailsCommand::Ask {
+                patron: grown,
+                changes,
+                at: Timestamp::UNIX_EPOCH,
+                approve,
+            }))
+            .map(|_| ())
+    };
+    let old = years_ago(30).to_string();
+    assert_eq!(ask(&old, false), Err(PatronRefusal::AbovePortalAgeLimit));
+    assert_eq!(ask(&old, true), Err(PatronRefusal::AbovePortalAgeLimit));
+    assert_eq!(ask(&years_ago(11).to_string(), true), Ok(()));
+}
+
 /// The migration that adds the choices to a library that already has its row keeps the row.
 #[test]
 fn the_migration_adds_the_choices_to_the_row() {
@@ -339,20 +528,35 @@ fn the_migration_adds_the_choices_to_the_row() {
             "UPDATE circulation_settings SET membership_expiry_days_notice = 30;
              ALTER TABLE circulation_settings DROP COLUMN patron_required_fields;
              ALTER TABLE circulation_settings DROP COLUMN patron_hidden_fields;
+             ALTER TABLE circulation_settings DROP COLUMN notify_borrower_departure;
+             ALTER TABLE circulation_settings DROP COLUMN cardnumber_shortest;
+             ALTER TABLE circulation_settings DROP COLUMN cardnumber_longest;
+             ALTER TABLE circulation_settings DROP COLUMN dependent_prefill_fields;
+             ALTER TABLE circulation_settings DROP COLUMN update_expiry_date_on_category_change;
+             ALTER TABLE circulation_settings
+                 DROP COLUMN update_messaging_prefs_on_category_change;
+             ALTER TABLE circulation_settings DROP COLUMN patron_age_restriction;
+             ALTER TABLE circulation_settings
+                 DROP COLUMN patron_self_registration_age_restriction;
              PRAGMA user_version = 251;",
         )
         .unwrap();
     drop(connection);
     drop(open(&dir));
-    let row: (i64, Option<String>, Option<String>) =
+    // The later choices of the group come back too, empty: Koha's defaults.
+    let row: (i64, Option<String>, Option<String>, Option<i64>) =
         rusqlite::Connection::open(dir.path().join("elzevir.db"))
             .unwrap()
             .query_row(
                 "SELECT membership_expiry_days_notice, patron_required_fields,
-                        patron_hidden_fields FROM circulation_settings",
+                        coalesce(patron_hidden_fields, dependent_prefill_fields),
+                        coalesce(notify_borrower_departure, cardnumber_shortest,
+                                 cardnumber_longest, patron_age_restriction,
+                                 patron_self_registration_age_restriction)
+                   FROM circulation_settings",
                 [],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .unwrap();
-    assert_eq!(row, (30, None, None));
+    assert_eq!(row, (30, None, None, None));
 }

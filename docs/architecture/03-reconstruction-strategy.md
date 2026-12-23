@@ -1272,7 +1272,7 @@ Groups: **R1** the core, **R2** grouping and measures, **R3** the block editor, 
 | `RS1-05` | 1 | S | A report without questions is unaffected |
 | `RS1-06` | 2: the result page; the streamed export | S | Until `RS1-08` the sampled path still answers |
 | `RS1-07` | 1 | S | Each behavior is one function of the compiler |
-| `RS1-08` | 2: the switch with the population tests; the removal of the sampled path for blocks | S | Reverting the second pull request restores the sampled path |
+| `RS1-08` | 3: the fields and proofs of the acceptance reports; the switch of the editor; the removal of the sampled path for blocks | S | Reverting the second pull request restores the sampled path |
 | `RS2-01` to `RS2-05` | 1 each | S | Each adds blocks to the format; a definition that does not use them is unaffected |
 | `RS2-06` | 1 | S | The fixed reports stay until their rebuilt versions match |
 | `RS3-01` | 1 | E | The asset is loaded by no page until `RS3-02` |
@@ -1304,7 +1304,7 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 |---|---|---|---|---|
 | `CC1-01`, merged | The Z39.50 and SRU clients bring the whole page, read indefinite lengths, and keep the name lookup inside the deadline | — | — | N2 |
 | `CC1-02`, merged | UNIMARC records from Z39.50 and SRU | `CC1-01` | — | N2 |
-| `CC2-01` | The list of servers in the database, with its commands and the entry of `elzevir.toml` | — | `ADR 0032` | N2 |
+| `CC2-01`, merged | The list of servers in the database, with its commands and the entry of `elzevir.toml` | — | `ADR 0032` | N2 |
 | `CC2-02` | The screen of servers: create, edit, test, hide, filter, and mark | `CC2-01` | — | N2, awaiting N4 |
 | `CC2-03` | Import and export of lists, and Koha's `z3950servers` in the switch | `CC2-01` | — | N3 for the migration; N2 for the rest |
 | `CC2-04` | Passwords and settings per server | `CC2-02` | — | N3 for the query; N2 for the rest |

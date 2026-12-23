@@ -22,7 +22,7 @@ See the [call number roadmap](../../architecture/call-number-roadmap.md) for pro
 ### Author notation
 
 4. Follow the explanation in the PHA table, the same rule as the Koha Nexus Cutter Calculator: use the entry **immediately preceding** the name alphabetically (a name before all entries for its letter takes the first), the capitalized surname initial, the number, and the title initial.
-5. Compare names in lowercase, without accents, using only letters, digits, and single spaces. Read `M'` and `Mc` as `Mac`. Join prefixes `van der`, `van den`, `van de`, `de la`, `de las`, `de los`, `von der`, `von`, and `la`, `le`, `les`, `du`, `des`, `van`, `ten`, `ter`, `del`, `della`, `delle`, `di`, `da`, `de`, `dos`, `das`, `do`, `lo`, `el`, `al` to the next word (`La Fontaine` → `lafontaine`). Remove the apostrophe (`O'Donnel` → `odonnel`).
+5. Compare names in lowercase, without accents, using only letters, digits, and single spaces. Read `M'` and `Mc` as `Mac`. Join prefixes `van der`, `van den`, `van de`, `de la`, `de las`, `de los`, `von der`, `von`, and `la`, `le`, `les`, `du`, `des`, `van`, `ten`, `ter`, `del`, `della`, `delle`, `di`, `da`, `de`, `dos`, `das`, `do`, `lo`, `el`, `al` to the next word (`La Fontaine` → `lafontaine`). Remove the apostrophe (`O'Donnel` → `odonnel`). Any accent goes, and a Latin letter that is not an accented one files as `ø` → `o`, `ł` → `l`, `æ` → `ae`, `ß` → `ss`. A name that starts in another alphabet has no entry, even when letters from A to Z come after: Elzevir never takes a later letter for the initial.
 6. The main entry determines the lookup: person or family (`Sobrenome, Prenome`) by name, organization, event, or jurisdiction by the first word. Without a main entry, use the first word of the title after the article and omit the title initial.
 7. Derive the title initial from the Instance's title proper (before ` : ` and ` / `) after removing the initial article (`o`, `a`, `os`, `as`, `um`, `uma`, `uns`, `umas`, `the`, `an`, `el`, `la`, `los`, `las`, `lo`, `le`, `les`, `un`, `une`, `il`, `gli`, `der`, `die`, `das`, `ein`, `eine`, and `l'`). A title initial `l` becomes uppercase `L` to distinguish it from digit 1.
 
@@ -65,8 +65,8 @@ A selected profile disables automatic inheritance of entire call numbers.
 No preview writes data. Only explicit application may replace the selected
 value. Saving uses the existing atomic Item command, search and export paths.
 No change to the classification, historical Items, or Koha mapping.
-This slice does not allocate shelf positions, read PDF tables, implement LC
-shelflisting, or renumber existing collections.
+This slice does not allocate shelf positions, read PDF tables, or renumber existing
+collections. The Cutters of the Library of Congress are in section 33.
 
 ### Setting up a library
 
@@ -74,8 +74,9 @@ Under Catalog settings, open Call number profiles. Give each profile a distinct
 name (up to 64 characters, 32 profiles per institution). The scheme is `primary`,
 `ddc`, `udc`, `lcc`, or a local source code as recorded on the Work. Classification
 selection never assigns a subject or derives a missing class. Using `lcc` selects
-that classification only, without generating an LC Cutter or appending an imported
-item portion. Check the result before accepting it.
+that classification only: the Cutter depends on the notation chosen (section 33), and an
+imported item portion counts only with that notation (section 35). Check the result
+before accepting it.
 
 The two table modes select a section of the file in section 1. For a table-free installation
 use the first three letters or no notation. A title entry omits its work mark.
@@ -88,12 +89,13 @@ the first word. Check language and heading order in the catalog before generatin
 | `{class};{notation};{edition}. ed.;v. {volume};ex. {copy}` | A classification and book number with optional edition, volume and copy |
 | `REF {class};{notation};{year}` | A reference collection with publication year |
 | `F {notation};{copy}` | Fiction arranged by entry |
+| `{class};{notation};{year}` | A Library of Congress call number, with its own Cutter and no title mark (section 33) |
 | `R {inventory}` | Local accession sequence, including leading zeroes |
 
 Each token can occur once. Use a space, a slash with spaces or another separator
 (up to eight characters). Edition takes a leading positive number of up to three
-digits. Year requires four decimal digits. The volume input applies to the
-preview, never to the bibliographic description. Copy and inventory come from
+digits. Year requires four decimal digits. The volume comes from each
+Item or is typed for the preview (section 31), and never changes the bibliographic description. Copy and inventory come from
 each draft row. A layout is limited to 256 characters and its result to 255.
 The administrator can test the layout against two fictional examples without
 saving. These demonstrate the layout only, not a particular table.
@@ -901,3 +903,175 @@ Parity: `livre`. Evidence (N2): the year, names without one, the layouts and the
 `call_number::event`, and the ways out in `call_number::alternatives` (`elzevir-app`); both
 languages in `elzevir-web`; two branches with opposite rules on the running server in
 `crates/elzevir/tests/catalog_settings_page/biography.rs`.
+
+## 31. The volume of each Item (CN-10 part 2)
+
+Every volume of a set has the same class and author portion, so the volume is what tells
+the Items apart. Before this rule the typed volume went to every row of a batch, and a set
+had to be numbered one row at a time.
+
+1. **Where it comes from.** With nothing typed under "Volume", each row takes the volume
+   saved with its Item: the enumeration, or else the designation as written (Koha
+   `952$h`), as imported or received with a serial issue. A new row, or an Item without
+   either, has none, and the part leaves no prefix behind. The preview says when the volume
+   is the saved one.
+2. **Typed.** A typed volume takes the place of the saved ones in every row of the preview.
+   It is not saved anywhere but in the call number.
+3. **One volume per row.** With this option the typed volume is the first and the next rows
+   count from it, in the order of the grid: `1`, `2`, `3`, or `I`, `II`, `III`. A number
+   keeps its leading zeroes. `C`, `D`, `L` and `M` alone are taken for lettered parts and
+   not for Roman numerals.
+4. A range (`1-3`), a letter or a text is not counted: nothing is generated, and the message
+   says what to type. Without the option they are used as they are, as for two volumes bound
+   together.
+5. **No doubled word.** A volume that already says what it numbers, such as `v. 2`,
+   `vol 2` or `n. 5 (jan. 2020)`, goes in as written, without the text the layout has around
+   `{volume}`. `2`, `1-3`, `II` and `A` take that text.
+6. A typed volume in a profile whose layout has no `{volume}` is left out, and the preview
+   says so.
+
+The grid does not edit the saved volume yet. No saved call number changes.
+
+Parity: `livre`. Evidence (N2): the numbers and the texts in `call_number::volume`
+(`elzevir-app`); saved, typed and counted volumes on the running server in
+`crates/elzevir/tests/catalog_settings_page/volumes.rs`; a set numbered and applied in
+`e2e/call-number-apply.mjs`, Chromium and Firefox.
+
+## 32. The date of an issue (CN-10 part 3)
+
+A bound volume of a serial is often marked with its volume and its year: `v. 12 1998`. The
+year of publication of the record is the year the serial began, so it does not serve.
+
+1. The layout has a part for it, `{chronology}`, as in
+   `{class};{notation};v. {volume};{chronology}`. No starting layout has it, and no saved
+   profile changes.
+2. The date comes only from the Item: the chronology saved with it, as recorded (`1998`,
+   `jan. 2020`, `1998-2000`). It is never made from the year of the record. An Item without
+   one leaves nothing behind.
+3. When the designation used as the volume already has the same date, as `n. 5 (jan. 2020)`,
+   the date is not repeated.
+4. A typed volume does not replace the date.
+5. A supplement or an index has its own word in the volume, as `Suplemento 1`, and goes in
+   as written (section 31, item 5).
+
+**What each part of a layout means, and where it comes from:**
+
+| Part | From | Saved |
+| --- | --- | --- |
+| `{class}`, `{notation}` | The Work and the profile | In the record |
+| `{edition}` | The first number of the edition statement, up to three digits | In the record |
+| `{year}` | The year of publication, or of the event (section 30) | In the record |
+| `{volume}` | The Item, or typed for the preview (section 31) | With the Item; a typed one only in the call number |
+| `{chronology}` | The Item | With the Item |
+| `{copy}`, `{inventory}` | The row of the grid | With the Item |
+
+Parity: `livre`. Evidence (N2): the date and the designation in `call_number::volume`
+(`elzevir-app`); an Item with a date, without one and with a typed volume on the running
+server in `crates/elzevir/tests/catalog_settings_page/volumes.rs`.
+
+## 33. The Cutter of the Library of Congress (CN-07 part 1)
+
+A library that uses the Library of Congress classification forms the book number by the
+table of the *Classification and Shelflisting Manual*, sheet
+[G 63](https://www.loc.gov/aba/publications/FreeCSM/G063.pdf) (July 2013), not by
+Cutter-Sanborn or PHA. The table has a few lines and is a work of the United States
+government, so it comes with Elzevir and needs no file of the library.
+
+1. **A notation of its own in the profile**, "Library of Congress Cutter". It uses the entry
+   the other rules of the profile choose. No saved profile changes. It serves any
+   classification, but only `lcc` takes the point of item 4.
+2. **The figures.** The second letter gives the first figure and the next letter the second
+   one: `Campbell`, `C36`. `Sch` and `Qu` count as one. Two figures at most, as in the
+   examples of the manual. Words run on, accents and signs do not count, and `Mc` stays as
+   written: `O'Brien` is `O27`. No Cutter ends in 0 or 1.
+3. **What the table does not settle, the preview says.**
+   - A letter the table leaves out, as the `l` of `Clark`, goes near the end of the span of
+     the letter before it: `C58`. The figure 8 is our choice. The manual gives `C58` and
+     `C48` for `Clark` and `Chertok`, and `S29` where this rule gives `S28`.
+   - A text that starts with a numeral takes `A15`, the middle of the span `A12` to `A19`.
+   - A text in another alphabet is refused, with the reason (section 8).
+4. **The point.** Only the first Cutter has one: `QA76.73 .C66`. A class that ends in a
+   Cutter keeps it as part of the class, and the book number follows without a point:
+   `TX749.5.B43 C66`.
+5. **What was recorded is respected.** A classification with two Cutters is a whole call
+   number: nothing is generated after it, and the message says what to do. A book number
+   imported apart from the class (`050 $b`) is section 35.
+6. **Every Cutter is a starting point.** The Library of Congress adjusts it to the books
+   already on the shelf. The preview says so and shows the books on each side (section 22).
+   When another author has the same Cutter, the ways out of sections 23 and 24 add one
+   figure or keep the author's own. The order of the authors is section 34.
+
+Out of this part: the translation numbers of G 150, and the schedules that have a table of their own, whose Cutters are typed by hand.
+
+Parity: `livre`. Evidence (N2): the examples of the manual and the order of the letters in
+`lc_cutter` (`elzevir-domain`); the point, a whole call number, the first word and the ways
+out in `call_number::lc` (`elzevir-app`); both languages in `elzevir-web`; imported records
+without an author table on the running server in
+`crates/elzevir/tests/catalog_settings_page/lc.rs`.
+
+## 34. A Cutter that fits on the shelf (CN-07 part 2)
+
+The books of a class of the Library of Congress stand in the alphabetical order of their
+entries, and G 63 asks for a Cutter that keeps it. The table alone does not: `Cobb` and
+`Cobblestone` both get `C63`.
+
+1. The preview of **one** call number with this notation reads the Items of the comparison
+   area (section 22) that have the same class and the same initial, of other Works, not
+   withdrawn. A class that goes on, `QA76.76` or `QA76.73.J38` for `QA76.73`, is another
+   class.
+2. Each one files by its main entry, or by its title without the initial article when it
+   has none, word by word, as written. The nearest name before the book and the nearest one
+   after give the span. The same name is left out: section 24 takes care of an author who
+   already has a number.
+3. When the Cutter of the table is inside the span, nothing is said. When it is not, the
+   preview offers the shortest Cutter inside it, the one nearest the middle, so that there
+   is room on both sides: between `C63` and `C66`, `C64`. It never ends in 0 or 1.
+4. The generated number stays chosen until the person picks the other one. This Cutter takes
+   the place of "one more digit" in the ways out of section 23, and is not offered when the
+   book shares the number with another of the same author, nor when the author already has a
+   number.
+5. **When it is not clear, a person decides.** If the two nearest names are out of order
+   themselves, nothing is suggested, and the preview says so and what to do.
+
+A profile that files an organization by its first word compares that word with the whole
+names of the others. An imported or typed Cutter that follows another table counts as it is.
+Nothing is renumbered.
+
+Parity: `livre`. Evidence (N2): what is read from a call number and the span in `lc_cutter`
+(`elzevir-domain`); the names, the order and what gives way in `call_number::lc`
+(`elzevir-app`); the area, the entry and the language in `shelf` (`elzevir-store`); a shelf
+in order and out of order on the running server in
+`crates/elzevir/tests/catalog_settings_page/lc.rs`.
+
+## 35. The book number that came with the record (CN-07 part 3)
+
+An imported record often brings the book number another library gave: `.C66 1998` in
+[`050 $b`](https://www.loc.gov/marc/bibliographic/bd050.html), which the core keeps as
+`bf:itemPortion`. The usual practice in copy cataloging is to accept it, unless the shelf of
+the library says otherwise: another book has the number, the author would be out of
+alphabetical order, or the Work already has another Cutter there
+([Tulane](https://www2.tulane.edu/~techserv/shelflist.html),
+[Yale](https://web.library.yale.edu/cataloging/local-modification-lc-call-numbers)).
+
+1. With the notation of section 33 and a class of the Library of Congress, the Cutter
+   recorded with that class takes the place of the one of the table. The preview says so.
+2. Only the Cutter is used. Its date belongs to the edition of the other library, so the
+   layout decides the date. A small letter after the figures stays (`.C66x`), and then the
+   marks of the profile are left out.
+3. **Its letter must be the initial of the entry.** A number with another letter was made
+   from something else, so the table's Cutter stays and the recorded one is offered, for a
+   person to choose. When the entry is in another alphabet, the table has nothing to give and
+   the recorded number is used.
+4. A text that is not one Cutter, with or without a date, is not used, and the preview shows
+   it: `1998`, or `.B43 C66`, where only a person can tell which Cutter is the book's.
+5. An entry chosen for the preview (section 8) asks for the Cutter of that entry, so the
+   recorded one does not count.
+6. The recorded Cutter is compared with the shelf as any other one: sections 22 to 24 and
+   34 apply. With this notation, any Cutter the author already has in the class counts as
+   the author's number, because the Library of Congress adjusts Cutters to the shelf.
+7. The record is not changed, and nothing is renumbered.
+
+Parity: `livre`. Evidence (N2): what is read from a book number in `lc_cutter`
+(`elzevir-domain`); the letter, the marks, the chosen entry, another classification and the
+ways out in `call_number::lc` (`elzevir-app`); both languages in `elzevir-web`; imported
+records on the running server in `crates/elzevir/tests/catalog_settings_page/lc.rs`.

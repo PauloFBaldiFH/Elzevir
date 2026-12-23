@@ -13,6 +13,8 @@ fn fields() -> PatronFields {
         cardnumber: "000123".to_owned(),
         surname: "Silva".to_owned(),
         first_name: Some("Ana".to_owned()),
+        preferred_name: None,
+        second_email: None,
         external_id: None,
         cpf: None,
         date_of_birth: None,
@@ -44,6 +46,7 @@ fn update(fields: PatronFields) -> WriteCommand {
     WriteCommand::Patrons(PatronCommand::Update(Box::new(PatronUpdate {
         patron: PatronId(5),
         row_version: 1,
+        category_notices: false,
         fields,
     })))
 }

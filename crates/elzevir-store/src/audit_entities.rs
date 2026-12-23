@@ -198,6 +198,16 @@ const PAST: &[(&str, E, Found)] = &[
         Id("$.Circulation.SuspendHold.hold"),
     ),
     (
+        "circ.change_hold_pickup",
+        E::Patron,
+        Id("$.Circulation.ChangeHoldPickup.patron"),
+    ),
+    (
+        "circ.change_hold_pickup",
+        E::Hold,
+        Id("$.Circulation.ChangeHoldPickup.hold"),
+    ),
+    (
         "circ.lift_restriction",
         E::Patron,
         Id("$.Circulation.LiftRestriction.patron"),
@@ -287,6 +297,7 @@ const PAST: &[(&str, E, Found)] = &[
     ("patrons.write_message", E::Patron, Id("$.patron")),
     ("patrons.close_message", E::Patron, Id("$.patron")),
     ("patrons.read_message", E::Patron, Id("$.patron")),
+    ("patrons.answer_policy", E::Patron, Id("$.patron")),
     ("patrons.ask_erasure", E::Patron, Id("$.patron")),
     ("patrons.withdraw_erasure", E::Patron, Id("$.patron")),
     ("patrons.approve_erasure", E::Patron, Id("$.patron")),

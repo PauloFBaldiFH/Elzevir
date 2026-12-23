@@ -79,6 +79,8 @@ impl Library {
             cardnumber: cardnumber.to_owned(),
             surname: surname.to_owned(),
             first_name: None,
+            preferred_name: None,
+            second_email: None,
             external_id: external_id.map(str::to_owned),
             cpf: None,
             date_of_birth: None,
@@ -111,6 +113,7 @@ impl Library {
             WriteCommand::Patrons(PatronCommand::Update(Box::new(PatronUpdate {
                 patron,
                 row_version,
+                category_notices: false,
                 fields,
             }))),
         )
