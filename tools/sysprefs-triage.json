@@ -1158,19 +1158,16 @@
       "nota": "A new suggestion shows in the staff worklist and sends no e-mail to the library (suggestions.md). Whether to send one, and to which address, becomes a choice of the group \"Acquisitions and suggestions\"."
     },
     "EmailFieldPrecedence": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 76): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number."
     },
     "EmailFieldPrimary": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 76): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number."
     },
     "EmailFieldSelection": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "A patron has one e-mail address (patrons.md, item 4), so there is nothing to choose between. A second address, such as the one from work or of the family, comes with the fields of the library's form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.notice_email` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 76): one choice in place of Koha's three preferences on the address of the notices. The switch reads the three together and saves the answer, less the alternate contact's address and the card number."
     },
     "emailLibrarianWhenHoldIsPlaced": {
       "destino": "escolha",
@@ -2881,9 +2878,8 @@
       "nota": "It tunes Zebra, Elasticsearch or Koha's page templates. Elzevir has its own search engine inside the program (search.md), where words, codes and quoted text are told apart without settings."
     },
     "PatronAgeRestriction": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Self-registration has no age limit. It is often a rule of the institution for minors, so it comes with the library's own form."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_age_restriction` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 63), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PatronAnonymizeDelay": {
       "destino": "config",
@@ -2932,9 +2928,8 @@
       "nota": "Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35."
     },
     "PatronSelfRegistrationAgeRestriction": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "The date of birth is asked and does not limit who registers. The age accepted comes with the registration form of the library."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.patron_self_registration_age_restriction` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 63), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PatronSelfRegistrationAlert": {
       "destino": "planejada",
@@ -3502,9 +3497,8 @@
       "nota": "There is no list of the last patrons opened. Going back to where the work was comes with the navigation that follows it, and shows only what the account may read."
     },
     "ShowPatronFirstnameIfDifferentThanPreferredname": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "There is one given name and no preferred name yet. The preferred name, which includes the social name used in Brazil, comes with the fields of the library's form, and with it which name each screen shows."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.show_patron_first_name` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/patrons.md, item 71), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ShowPatronImageInWebBasedSelfCheck": {
       "destino": "fora-v1",

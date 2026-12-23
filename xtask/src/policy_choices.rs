@@ -254,7 +254,9 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
         ));
     }
     let same = |found: &str| found == default || (found.is_empty() && empty == Some(default));
-    if let Some(other) = koha_defaults.iter().find(|found| !same(found)) {
+    if let Some(each) = value.get("koha_defaults") {
+        each_default(value, each, at, koha_defaults)?;
+    } else if let Some(other) = koha_defaults.iter().find(|found| !same(found)) {
         return Err(format!(
             "{JSON}: {at}: `koha_default` is {default:?}, but Koha installs {other:?}"
         ));
@@ -262,6 +264,35 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
     Ok(format!(
         "ChoiceType::Options {{ values: &{values:?}, koha_default: {default:?} }}"
     ))
+}
+
+/// `koha_defaults`, for a choice that answers with a name of its own what Koha asks in more
+/// than one preference: the text Koha installs in each of them, checked against Koha. The
+/// reader of the switch proves that together they give the `koha_default`.
+fn each_default(
+    value: &Value,
+    each: &Value,
+    at: &str,
+    koha_defaults: &[&str],
+) -> Result<(), String> {
+    let origin = strings(value, "koha_origin", at)?;
+    let named = each.as_object().ok_or_else(|| {
+        format!("{JSON}: {at}: `koha_defaults` gives the default of each `koha_origin`")
+    })?;
+    if origin.len() < 2 || named.len() != origin.len() {
+        return Err(format!(
+            "{JSON}: {at}: `koha_defaults` gives the default of each `koha_origin`, of which there are several"
+        ));
+    }
+    for (name, koha) in origin.iter().zip(koha_defaults) {
+        let written = named.get(*name).and_then(Value::as_str);
+        if written != Some(*koha) {
+            return Err(format!(
+                "{JSON}: {at}: `koha_defaults` has {written:?} for {name}, but Koha installs {koha:?}"
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Koha's text of a default, checked against every Koha origin.
@@ -752,6 +783,26 @@ mod tests {
         assert!(refusal(|v| v["consumers"] = json!([])).contains("once"));
         assert!(refusal(|v| v["permission"] = json!("system")).contains("expected one of"));
         assert!(refusal(|v| v["moment"] = json!("now")).contains("expected one of"));
+    }
+
+    #[test]
+    fn one_choice_for_two_preferences_gives_the_default_of_each() {
+        let with = |defaults: Value| {
+            let mut value = entry();
+            value["type"] = json!("options");
+            value["options"] = json!(["neither", "either"]);
+            value["koha_default"] = json!("neither");
+            value["koha_origin"] = json!(["ReturnBeforeExpiry", "AllowFineOverride"]);
+            value["koha_defaults"] = defaults;
+            read(&json!({ "choices": [value] }), &inventory())
+                .err()
+                .unwrap_or_default()
+        };
+        let both = json!({ "ReturnBeforeExpiry": "0", "AllowFineOverride": "0" });
+        assert_eq!(with(both), "");
+        let wrong = json!({ "ReturnBeforeExpiry": "0", "AllowFineOverride": "1" });
+        assert!(with(wrong).contains("Koha installs"));
+        assert!(with(json!({ "ReturnBeforeExpiry": "0" })).contains("of each"));
     }
 
     #[test]

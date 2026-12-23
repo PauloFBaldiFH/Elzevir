@@ -538,7 +538,7 @@ fn the_migration_asks_nobody_and_closes_no_account() {
         .unwrap();
     // The first migration that has to run again; the later ones run twice without harm.
     connection
-        .pragma_update(None, "user_version", version.min(274))
+        .pragma_update(None, "user_version", version.min(278))
         .unwrap();
     drop(connection);
     let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();

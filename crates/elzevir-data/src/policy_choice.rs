@@ -321,9 +321,12 @@ mod tests {
                         values,
                         koha_default,
                     } => {
-                        // Koha may install an empty value that the registry names, which
+                        // One choice for several preferences has names of its own: `xtask` checks
+                        // Koha's text of each, and the switch's reader that they give this.
+                        // Koha may also install an empty value that the registry names, which
                         // the code generator checks (`koha_empty`).
-                        if !preference.default.is_empty() || values.contains(&"") {
+                        let one = choice.info().koha_origin.len() == 1;
+                        if one && (!preference.default.is_empty() || values.contains(&"")) {
                             assert_eq!(preference.default, koha_default, "{}", choice.key());
                         }
                         assert!(values.contains(&koha_default), "{}", choice.key());
