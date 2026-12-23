@@ -8,6 +8,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod batches;
 mod block;
 mod deletion;
 mod described;

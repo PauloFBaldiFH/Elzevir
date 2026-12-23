@@ -807,6 +807,7 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::MergeWorks(_) => "catalog.merge_works",
         CatalogCommand::MergeHubs(_) => "catalog.merge_hubs",
         CatalogCommand::UndoMerge(_) => "catalog.undo_merge",
+        CatalogCommand::Batch(command) => command.kind(),
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
         CatalogCommand::NameCodes(_) => "catalog.name_codes",

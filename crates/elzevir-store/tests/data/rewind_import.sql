@@ -1,3 +1,6 @@
+-- Undo migration 291 (the batches of records).
+DROP TABLE record_batch_rows;
+DROP TABLE record_batches;
 -- Undo migration 290 (the loan, enrolment and hold choices that elzevir.toml could already set).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;

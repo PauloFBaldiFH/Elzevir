@@ -194,6 +194,7 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
             ],
         ),
         Change::MergeUndone => t.get("history-merge-undone"),
+        Change::InBatch(batch) => t.get_with("history-in-batch", "batch", &batch.0.to_string()),
         Change::ItemMoved => t.get("history-item-moved"),
         Change::InstanceMoved => t.get("history-instance-moved"),
         Change::CatalogingFinished => t.get("history-cataloging-finished"),

@@ -1247,6 +1247,8 @@ const MIGRATIONS: &[&str] = &[
     // (policy-choices.md, items 29 and 31), columns added by
     // `circulation_settings::add_loan_columns`, `circulation_settings::add_hold_columns`.
     "",
+    // 291: the batches that change one property in many records (record-batches.md).
+    include_str!("record_batches.sql"),
 ];
 
 /// The migration that creates `match_keys`.

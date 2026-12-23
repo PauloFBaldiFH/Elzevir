@@ -317,6 +317,12 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("which record went into which, by number (record-merge.md, item 13)"),
     ),
     (
+        "record_batch_rows",
+        Elsewhere(
+            "what a batch did to the record, by the number of the batch (record-batches.md, item 22)",
+        ),
+    ),
+    (
         "last_saves",
         Elsewhere("the last save, which a deleted block no longer has (undo.md, item 4)"),
     ),

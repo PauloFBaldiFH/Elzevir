@@ -495,6 +495,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::EditStatements(_)
         | CatalogCommand::MergeWorks(_)
         | CatalogCommand::MergeHubs(_)
+        | CatalogCommand::Batch(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
         CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),

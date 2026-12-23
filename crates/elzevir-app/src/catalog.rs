@@ -134,6 +134,9 @@ pub enum CatalogCommand {
     MergeHubs(crate::record_merge::HubMerge),
     /// Undoes a merge, whole (docs/specs/catalog/record-merge.md, item 15).
     UndoMerge(crate::record_merge::UndoMerge),
+    /// Opens a batch that changes one property in many records, or runs a slice of it
+    /// (docs/specs/catalog/record-batches.md, item 3).
+    Batch(Box<crate::record_batches::RecordBatchCommand>),
     /// Creates, fills, empties or deletes a saved list of families
     /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
@@ -1295,6 +1298,9 @@ pub enum CatalogOutput {
     Merged(crate::record_merge::Merged),
     /// A merged record is two again (docs/specs/catalog/record-merge.md, item 15).
     Unmerged(crate::record_merge::Unmerged),
+    /// A batch of records was opened, or a slice of it ran
+    /// (docs/specs/catalog/record-batches.md).
+    Batch(crate::record_batches::RecordSlice),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1429,6 +1435,10 @@ pub enum CatalogRefusal {
     /// The merge was not undone (docs/specs/catalog/record-merge.md, item 17).
     #[error("undoing the merge refused: {0}")]
     Unmerge(crate::record_merge::UnmergeRefusal),
+    /// The batch of records was not opened, or a slice of it did not run
+    /// (docs/specs/catalog/record-batches.md, items 4 and 17).
+    #[error("batch refused: {0}")]
+    Batch(crate::record_batches::RecordBatchRefusal),
     /// The block was not deleted (docs/specs/catalog/record-bin.md, items 24 to 28).
     #[error("deletion refused: {0}")]
     Deletion(crate::block_deletion::DeletionRefusal),
