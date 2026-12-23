@@ -12,7 +12,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::patrons::{Patron, PatronCommand, PatronDeskError};
 use elzevir_app::trail::{
-    PATRON_RECORD_KINDS, TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, describe,
+    PATRON_RECORD_KINDS, PartChange, TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, describe,
 };
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{I18n, StaffPatronTrail, StaffRefusal};
@@ -43,6 +43,7 @@ struct Read {
     patron: Patron,
     page: TrailPage,
     earlier: Vec<Option<TrailEntry>>,
+    batches: BTreeMap<i64, PartChange>,
     /// The branches where the operations were made.
     desks: BTreeMap<i64, String>,
 }
@@ -62,6 +63,7 @@ pub(crate) async fn history(
     let Some(trail) = state.trail.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
+    let batches = state.patron_batches.clone();
     let actor = session.identity.id;
     let id = PatronId(id);
     let page = query.page();
@@ -81,6 +83,10 @@ pub(crate) async fn history(
             desks: desks(trail.as_ref(), &read.entries).map_err(unavailable)?,
             page: read,
             earlier,
+            batches: batches.map_or_else(
+                || Ok(BTreeMap::new()),
+                |batches| crate::patron_batches::history_changes(batches.as_ref(), id),
+            )?,
         }))
     })
     .await;
@@ -150,11 +156,12 @@ fn page_of(t: &I18n, id: PatronId, page: usize, read: Read) -> Response {
         patron,
         page: trail,
         earlier,
+        batches,
         desks,
     } = read;
     let pages = trail.total.div_ceil(TRAIL_PAGE_SIZE).max(1);
     // The patron's own History: lines need not name them.
-    let words = Words::plain(t).naming_branches(desks);
+    let words = Words::plain(t).naming_branches(desks).with_batches(batches);
     let lines = trail
         .entries
         .iter()
