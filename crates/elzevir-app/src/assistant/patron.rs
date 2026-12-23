@@ -149,19 +149,24 @@ impl Numbers {
     }
 }
 
-fn unavailable<E>(_: E) -> Stopped {
+pub(super) fn unavailable<E>(_: E) -> Stopped {
     Stopped::Unavailable
+}
+
+/// The patron of `reference`, whom only the person can have chosen.
+pub(super) fn chosen(references: &References, reference: &str) -> Result<PatronId, Refused> {
+    references.patron(reference).ok_or_else(|| {
+        Refused::because(
+            "no patron of this conversation has this reference: the person chooses one with \"Choose a patron\"",
+        )
+    })
 }
 
 pub(super) fn run(tools: &Toolbox<'_>, references: &References, asked: &Asked) -> Outcome {
     // A tool the model was not offered is refused before it comes here.
     let side = tools.patrons.ok_or(Stopped::Unavailable)?;
     let reference = asked.patron.trim();
-    let id = references.patron(reference).ok_or_else(|| {
-        Refused::because(
-            "no patron of this conversation has this reference: the person chooses one with \"Choose a patron\"",
-        )
-    })?;
+    let id = chosen(references, reference)?;
     let gone = || Stopped::from(Refused::because("this patron is no longer registered"));
     // The consultation is on record before anything is read.
     match side.patrons.apply(side.actor, PatronCommand::Consult(id)) {

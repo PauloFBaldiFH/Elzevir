@@ -23,11 +23,11 @@ What was checked on 2026-12-21, on `main` at `f8241036`. "Default" is what happe
 | Cover lookups by the server: `openlibrary.org`, `covers.openlibrary.org`, `archive.org`, `books.google.com`, `images-na.ssl-images-amazon.com` | `crates/elzevir/src/cover_run.rs`, `cover_finder.rs` ([covers](../catalog/covers.md), items 18 to 34) | on, hourly | `[covers] sources` |
 | Cover pictures by the reader's browser: `books.google.com`, `images-na.ssl-images-amazon.com` | page policy in `crates/elzevir-web/src/security.rs` (covers, items 12 and 27) | on | `[covers] sources` |
 | Candidate covers by the staff member's browser | `crates/elzevir-web/src/cover_choices.rs` (covers, item 33) | asked for | `[covers] sources` |
-| Mail server | `crates/elzevir/src/notice_mail.rs` | off | `[notices.email]` |
+| Mail server | `crates/elzevir/src/notice_mail.rs` | off | `[notices.email]`; a copy for the library with `[notices] notice_copy_to` |
 | WhatsApp and SMS gateways, Telegram | `notice_phone.rs`, `notice_telegram.rs` | off | `[notices.whatsapp]`, `[notices.sms]`, `[notices.telegram]` |
 | Draft and authority sources (SRU, Z39.50) | `draft_search.rs`, `crates/elzevir-sources` | none listed | the library's list of servers, first filled from `[[draft_sources]]` |
 | AI provider | `crates/elzevir-ai`, `capture_provider`, `assistant_host` | off | the AI Center (`/equipe/admin/ia`), or `[ai]`, `[[ai_profiles]]` |
-| Numbers and dates of a patron, to the AI provider | `crates/elzevir-app/src/assistant/patron.rs` ([assistant](../interface/assistant.md#212-questions-about-a-patron), items 2.12 and 5.6) | off | "Questions about patrons" in the AI Center |
+| Numbers and dates of a patron, to the AI provider | `crates/elzevir-app/src/assistant/patron.rs` and `renewal.rs` ([assistant](../interface/assistant.md#212-questions-about-a-patron), items 2.12, 5.6 and 5.9) | off | "Questions about patrons" in the AI Center |
 | Backups to WebDAV, S3 and rclone destinations | `object_storage`, `cloud` | off | the operations panel |
 | Google (`accounts.google.com` in the person's browser; `oauth2.googleapis.com` and `www.googleapis.com` from the server) | `object_storage/google.rs` ([cloud](cloud.md#google-drive)) | off | the panel's Backup section, `elzevir storage google` |
 | Certificate authority, `acme-v02.api.letsencrypt.org` or the one chosen | `crates/elzevir/src/publishing/` ([publishing](publishing.md)) | off | the panel's Access section, `elzevir publish` |

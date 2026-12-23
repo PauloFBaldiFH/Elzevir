@@ -65,7 +65,7 @@ pub(super) fn cents(amount: &str) -> i64 {
 
 impl Library {
     /// The overdue fines of the patron as the recorder writes them.
-    fn fines(&self, patron: PatronId) -> String {
+    pub(super) fn fines(&self, patron: PatronId) -> String {
         self.read::<String>(&format!(
             "SELECT coalesce(group_concat(printf('%d.%02d/%d.%02d/%s', amount / 100, amount % 100,
                                                  outstanding / 100, outstanding % 100, status), ';'),
@@ -76,7 +76,7 @@ impl Library {
         ))
     }
 
-    fn renew_at(&self, barcode: &str, at: Zoned) -> Renewed {
+    pub(super) fn renew_at(&self, barcode: &str, at: Zoned) -> Renewed {
         let command = WriteCommand::Circulation(CirculationCommand::Renew(RenewRequest {
             barcode: barcode.to_owned(),
             override_limit: true,
@@ -84,6 +84,7 @@ impl Library {
             desk: None,
             at,
             by_patron: None,
+            as_shown: None,
         }));
         match submit(&self.store, command) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => done,

@@ -57,6 +57,7 @@ impl Library {
             desk,
             at: at(DAY),
             by_patron,
+            as_shown: None,
         }))
         .is_ok()
     }
