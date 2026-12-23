@@ -12,7 +12,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 use crate::patrons::refused;
 use crate::{CommandFailed, StoreError};
 
-/// Migration 301: the ages of each category; each column is added when it is missing, so
+/// Migration 302: the ages of each category; each column is added when it is missing, so
 /// the migration may run twice. A category deleted takes no other's next one with it: it
 /// cannot be deleted while another names it (item 2).
 const COLUMNS: [(&str, &str); 3] = [

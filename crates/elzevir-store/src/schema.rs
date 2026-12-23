@@ -1277,7 +1277,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("source_server_logins.sql"),
     // 300: what undoes a merge of authorities (authority-merge.md, item 56).
     include_str!("authority_merge_undo.sql"),
-    // 301: the ages of the patron categories (category-ages.md, item 1), columns and index
+    // 301: the donors (gifts.md, items 1 to 14).
+    include_str!("donors.sql"),
+    // 302: the ages of the patron categories (category-ages.md, item 1), columns and index
     // added by `category_ages::add_columns` when missing.
     "SELECT 1;",
 ];
@@ -1462,7 +1464,7 @@ const SELF_RENEWAL_VERSION: i64 = 295;
 /// The migration of the claims of returned Items and of their choices (W3-19).
 const RETURN_CLAIMS_VERSION: i64 = 298;
 /// The version that adds the ages of the patron categories.
-const CATEGORY_AGES_VERSION: i64 = 301;
+const CATEGORY_AGES_VERSION: i64 = 302;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
