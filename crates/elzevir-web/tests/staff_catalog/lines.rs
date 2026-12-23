@@ -142,7 +142,7 @@ async fn only_the_instance_of_a_record_goes_into_the_stored_work() {
 
     let uri = format!("/equipe/acervo/obra/{work}/instancias");
     let token = page_token(&app, &ana).await;
-    let sent = format!(r#"{{"instance": [{{"Title": "Dom Casmurro"}}], "draft": "{draft}"}}"#);
+    let sent = format!(r#"{{"changes": [{{"Title": "Dom Casmurro"}}], "draft": "{draft}"}}"#);
     let created = send(&app, post_json(&uri, Some(&ana), Some(&token), &sent)).await;
     assert_eq!(created.status(), StatusCode::CREATED);
     {

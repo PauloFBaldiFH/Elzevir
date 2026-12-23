@@ -226,11 +226,22 @@ async function bring(page, base, isbn, key, items) {
   return { library: library.join(" "), note };
 }
 
+// The search index follows the catalog a moment later.
+async function indexed(page, base, word, selector) {
+  for (let turn = 0; turn < 40; turn += 1) {
+    await page.goto(`${base}/equipe/acervo?q=${word}`);
+    if (await page.locator(selector).count()) return;
+    await page.waitForTimeout(250);
+  }
+  assert.fail(`the search does not find ${word}`);
+}
+
 // 1 brings the whole record; once the catalog has the Work, 2 brings only the Instance of
 // another edition into it (items 26a to 27c; roadmap card CC4-02).
 async function intoTheCatalog(page, base) {
   const first = await bring(page, base, "9780000000019", "1");
   assert.equal(first.library, "", "the catalog has nothing of it");
+  await indexed(page, base, "ponte", ".card-instance");
   const second = await bring(page, base, "9780000000026", "2", true);
   assert.match(second.library, /Same title, author and language:\s*A ponte de pedra/);
   assert.match(second.note, /New Instance of the Work “A ponte de pedra”, which does not change\./);
@@ -248,12 +259,7 @@ async function onlyTheWork(page, base) {
   assert.match(work.note, /Only the Work is created\./);
   await page.waitForURL(/at=w\d+/);
   const lone = page.locator(".lone-works");
-  // The search index follows the catalog a moment later.
-  for (let turn = 0; turn < 40; turn += 1) {
-    await page.goto(`${base}/equipe/acervo?q=torre`);
-    if (await lone.count()) break;
-    await page.waitForTimeout(250);
-  }
+  await indexed(page, base, "torre", ".lone-works");
   assert.match(await lone.textContent(), /One Work with no Instance yet[\s\S]*A torre de vidro/);
   const book = await bring(page, base, "9780000000040", "2");
   assert.match(book.library, /Same title, author and language:\s*A torre de vidro/);

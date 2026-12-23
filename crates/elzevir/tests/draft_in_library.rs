@@ -391,7 +391,7 @@ fn completing_a_work_adds_what_is_marked_and_respects_its_version() {
         .collect();
     assert_eq!(subjects, ["Adultério", "Ciúme"]);
     assert_eq!(after.languages, ["por"]);
-    assert_eq!(after.summary.as_deref(), Some("Bentinho recorda Capitu."));
+    assert_eq!(after.summary.as_deref(), Some("Bentinho recorda Capitu"));
     let left = compare(Block::Work, &after, &other);
     assert!(left.iter().all(|part| part.adds.is_empty()), "{left:?}");
 
