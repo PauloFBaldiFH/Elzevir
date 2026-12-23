@@ -92,7 +92,7 @@ fn a_hold_in_the_queue_ends_by_itself() {
     };
     place("000201", None).unwrap();
     choose(&library, ChoiceKey::DefaultEnd, ChoiceValue::Boolean(true));
-    // Zero is no time at all (DEV-0021).
+    // Zero is no time at all (DEV-0025).
     place("000202", None).unwrap();
     choose(
         &library,
