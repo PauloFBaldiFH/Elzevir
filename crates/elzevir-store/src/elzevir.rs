@@ -221,6 +221,7 @@ fn dispatch(
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
         WriteCommand::Vendors(command) => crate::vendors::apply(tx, command),
         WriteCommand::SourceServers(command) => crate::source_servers::apply(tx, command),
+        WriteCommand::Donors(command) => crate::donors::apply(tx, command),
         WriteCommand::Baskets(command) => crate::baskets::apply(tx, command),
         WriteCommand::BasketGroups(command) => crate::basket_groups::apply(tx, command),
         WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),
