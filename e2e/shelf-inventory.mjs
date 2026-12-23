@@ -187,6 +187,8 @@ async function twoPeople(name, browser, base) {
   ]);
   for (const one of [ana, rui]) await until(one.page, async () => (await one.page.locator(".shelf-line-waiting").count()) === 0, "every answer");
   await rui.scan(barcode(4));
+  // The counts were these before this reading, so they do not say that it was answered.
+  await until(rui.page, async () => (await rui.page.locator(".shelf-line-waiting").count()) === 0, "the answer to a book already read");
   await rui.counts("Books read: 7 · Need attention: 0");
   const again = await rui.line(barcode(4)).first().textContent();
   assert.ok(/Already read on .* by ana/.test(again), `${name}: ${again}`);
