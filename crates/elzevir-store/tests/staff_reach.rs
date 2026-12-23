@@ -10,13 +10,16 @@
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::loans::CheckinRequest;
+use elzevir_app::desk_exceptions::DeskException;
+use elzevir_app::loans::{CheckinRequest, LoanId};
 use elzevir_app::staff::{ActiveBranchChanged, Permission, StaffId};
 use elzevir_app::staff_profiles::{
     ProfileCommand, ProfileError, ProfileRefusal, Reach, StaffProfiles,
 };
 use elzevir_app::transfers::TransferRequest;
+use elzevir_app::undo_checkout::{BeforeCheckout, UndoCheckout};
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::PatronId;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
 struct Library {
@@ -130,6 +133,28 @@ fn checkin(desk: BranchId) -> WriteCommand {
     }))
 }
 
+fn undo(desk: BranchId) -> WriteCommand {
+    WriteCommand::Circulation(CirculationCommand::UndoCheckout(Box::new(UndoCheckout {
+        patron: PatronId(1),
+        desk,
+        barcode: "0001".to_owned(),
+        loan: LoanId(1),
+        before: BeforeCheckout {
+            holding_branch: desk,
+            lost: 0,
+            lost_on: None,
+            settled: false,
+            last_issued_on: None,
+            hold: None,
+        },
+        reason: DeskException {
+            reason: None,
+            note: "Wrong book".to_owned(),
+        },
+        at: "2026-12-21T10:00:00-03:00[America/Bahia]".parse().unwrap(),
+    })))
+}
+
 fn transfer(from: BranchId, to: BranchId) -> WriteCommand {
     WriteCommand::Circulation(CirculationCommand::Transfer(TransferRequest {
         barcode: "0001".to_owned(),
@@ -161,6 +186,11 @@ fn a_limited_account_works_only_at_its_branches() {
         library.beyond(checkin(annex)),
         Some((Permission::OperateDesk, annex))
     );
+    assert_eq!(
+        library.beyond(undo(annex)),
+        Some((Permission::OperateDesk, annex))
+    );
+    assert_eq!(library.beyond(undo(central)), None);
     assert_eq!(
         library.beyond(transfer(annex, central)),
         Some((Permission::CirculationBackOffice, annex))

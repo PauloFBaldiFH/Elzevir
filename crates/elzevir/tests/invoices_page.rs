@@ -28,6 +28,8 @@ use elzevir_domain::acquisitions::totals::PriceRounding;
 use elzevir_domain::acquisitions::vendor::Vendor;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
+mod receive_by_book;
+
 struct Server(Child);
 
 impl Drop for Server {
@@ -1186,7 +1188,7 @@ fn the_receipt_form_receives_the_copies_left() {
     assert_status(&done, 303);
     assert_eq!(location(&done), format!("{LIST}/1/receber?recebida=1"));
     let page = get(address, &receiver, &location(&done));
-    assert!(body(&page).contains("Copies received."));
+    assert!(body(&page).contains("“Romance fictício”: "));
     assert!(body(&page).contains("No line of this vendor waits to be received."));
     assert!(body(&page).contains(">50.00<"), "{}", body(&page));
     assert_status(&get(address, &receiver, &form_path), 404);
@@ -1534,7 +1536,8 @@ fn a_receipt_form_sent_twice_says_it_was_already_recorded() {
     };
     let first = posted(fields("1"));
     assert_status(&first, 303);
-    assert_eq!(location(&first), format!("{LIST}/1/receber?recebida=1"));
+    // Line 2 took the 2 copies received first; this copy is on line 3.
+    assert_eq!(location(&first), format!("{LIST}/1/receber?recebida=3"));
 
     let again = posted(fields("1"));
     assert_status(&again, 303);

@@ -50,6 +50,7 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::EnrolmentEnding(_)
         | NoticeAbout::HoldCancelled(_)
         | NoticeAbout::HoldPlaced(_)
+        | NoticeAbout::LoanNote(_)
         | NoticeAbout::Welcome(_)
         | NoticeAbout::PasswordChange
         | NoticeAbout::Payment(_) => "notice-overdue-item",
@@ -125,6 +126,7 @@ pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
         NoticeAbout::HoldCancelled(_) => NoticeTextKind::HoldCancelled,
         NoticeAbout::HoldReminder(_) => NoticeTextKind::HoldReminder,
         NoticeAbout::Renewed => NoticeTextKind::Renewed,
+        NoticeAbout::LoanNote(_) => NoticeTextKind::LoanNote,
         NoticeAbout::HoldPlaced(about) => {
             if about.to_library {
                 NoticeTextKind::HoldPlacedToLibrary
@@ -196,6 +198,11 @@ pub(crate) fn values_of(
             values.push(("title", about.title.clone()));
             values.push(("pickup", about.pickup.clone()));
             values.push(("card", about.card.clone()));
+        }
+        NoticeAbout::LoanNote(about) => {
+            values.push(("title", about.title.clone()));
+            values.push(("barcode", about.barcode.clone()));
+            values.push(("note", about.note.clone()));
         }
         NoticeAbout::Welcome(card) => values.push(("card", card.clone())),
         NoticeAbout::Payment(about) => {
@@ -273,6 +280,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
             "notice-hold-to-library-subject",
             "notice-hold-to-library-body",
         ),
+        NoticeTextKind::LoanNote => ("notice-loan-note-subject", "notice-loan-note-body"),
         NoticeTextKind::Welcome => ("notice-welcome-subject", "notice-welcome-body"),
         NoticeTextKind::PasswordChange => ("notice-password-subject", "notice-password-body"),
         NoticeTextKind::Payment => ("notice-payment-subject", "notice-payment-body"),
@@ -293,6 +301,7 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
     };
     let placeholders = [
         "name", "library", "items", "date", "card", "amount", "lines", "title", "pickup",
+        "barcode", "note",
     ]
     .map(|name| (name, format!("{{{name}}}")));
     let values: Vec<(&str, &str)> = placeholders

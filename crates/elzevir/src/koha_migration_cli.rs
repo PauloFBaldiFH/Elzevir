@@ -294,6 +294,10 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaMigrated) -> String {
         done.restriction_types, plan.cut_comments
     ));
     lines.push(format!(
+        "answers to the privacy policy: {} migrated",
+        done.policy_answers
+    ));
+    lines.push(format!(
         "payment methods: {} added to the register",
         done.payment_methods
     ));

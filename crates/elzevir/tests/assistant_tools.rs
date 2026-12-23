@@ -109,6 +109,7 @@ impl Library {
             catalog: &self.store,
             listing: &self.store,
             guide: &Registries,
+            patrons: None,
         };
         let call = Call {
             id: "call-1".to_owned(),

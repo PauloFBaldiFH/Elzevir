@@ -1,0 +1,8 @@
+<p><a href="{{ href }}"><bdi>{{ name }}</bdi></a> <small>{{ t.get("patron-cardnumber") }} {{ cardnumber }} · {{ category }}</small></p>
+<ul class="assistant-holdings">{% for line in &numbers %}
+  <li>{{ line }}</li>{% endfor %}
+</ul>
+{% if situation.is_empty() %}<p>{{ t.get("assistant-patron-clear") }}</p>{% else %}<ul class="assistant-reasons">{% for row in &situation %}
+  <li data-tone="{{ row.tone }}"><strong>{{ row.operation }}</strong> {{ row.fact }} <small>{{ row.source }} {{ row.next }}</small></li>{% endfor %}
+</ul>{% endif %}
+<small>{{ t.get_with("assistant-patron-read-at", "time", read_at.as_str()) }}</small>
