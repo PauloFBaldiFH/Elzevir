@@ -201,6 +201,7 @@ pub(crate) async fn undo(
     if asks_why {
         barcode.clone_into(&mut outcome.barcode);
         outcome.exception_op = "undo";
+        outcome.exception_focus = true;
         outcome.exception = match offered_reasons(&state).await {
             Ok(reasons) => Some(why.why(reasons)),
             Err(response) => return response,
