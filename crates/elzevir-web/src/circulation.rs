@@ -1091,7 +1091,7 @@ impl CirculationForm {
     pub(crate) fn lending(
         barcode: String,
         desk: BranchId,
-        on_site: bool,
+        (on_site, automatic_renewal): (bool, bool),
         codes: String,
         (due, keep_due): (String, Option<String>),
     ) -> Self {
@@ -1102,6 +1102,7 @@ impl CirculationForm {
             desk: desk.0,
             codes,
             on_site: on_site.then(|| "1".to_owned()),
+            automatic_renewal: automatic_renewal.then(|| "1".to_owned()),
             exception_reason: String::new(),
             exception_note: String::new(),
             keep_loan_period: None,
