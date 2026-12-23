@@ -159,7 +159,7 @@ async fn open(
         .map(|(_, asked)| match asked.choice? {
             Choice::Named(_) => lists.next(),
             Choice::Fixed(list) => Some(lines::fixed(t, list)),
-            Choice::YesNo => Some(vec![(1, t.get("choice-yes")), (0, t.get("choice-no"))]),
+            Choice::YesNo => Some(lines::yes_or_no(t)),
         })
         .collect();
     Ok(Opened {
@@ -229,7 +229,7 @@ async fn answer(
         }
     };
     let field = |name| values(&typed, name).next();
-    let view = View::read(field("page"), field("size"), field("sort"));
+    let view = View::read(field);
     let refuse = |(status, why)| opened.page(&state, status, &typed, Outcome::Refused(why));
     if let Some(format) = field("format") {
         let Some(format) = files::Format::named(format, &files::csv_options(t, &typed)) else {
@@ -428,7 +428,13 @@ fn label(t: &I18n, asked: Asked) -> String {
         (Some(Choice::Named(_)), Some(relation)) if asked.field.name == "id" => {
             t.get(relation.label)
         }
-        (_, through) => lines::heading(t, through, asked.field),
+        (_, through) => {
+            let name = lines::heading(t, through, asked.field);
+            match asked.measure {
+                Some(of) => lines::measuring(t, &of, &name),
+                None => name,
+            }
+        }
     }
 }
 
@@ -511,6 +517,14 @@ fn refusal(t: &I18n, error: &RunError) -> (StatusCode, String) {
             (
                 StatusCode::FORBIDDEN,
                 t.get_texts("studio-run-forbidden", &texts),
+            )
+        }
+        RunError::Refused(CompileError::Closed { entity, permission }) => {
+            let permission = t.get(&format!("staff-permission-{}", permission.as_str()));
+            let texts = [("entity", &*t.get(entity)), ("permission", &permission)];
+            (
+                StatusCode::FORBIDDEN,
+                t.get_texts("studio-run-closed", &texts),
             )
         }
         // The answers were read against the same questions a moment ago.

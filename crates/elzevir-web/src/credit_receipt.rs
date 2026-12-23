@@ -23,7 +23,7 @@ use crate::patrons::{failed, shown};
 fn receipt(t: &I18n, patron: &Patron, read: &CreditReceipt) -> Receipt {
     let credit = &read.credit;
     let what = t.get(&label_key(credit.kind));
-    let name = match &patron.fields.first_name {
+    let name = match patron.fields.called() {
         Some(first) => format!("{first} {}", patron.fields.surname),
         None => patron.fields.surname.clone(),
     };

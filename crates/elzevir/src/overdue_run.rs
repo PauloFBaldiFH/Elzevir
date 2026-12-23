@@ -116,6 +116,37 @@ async fn retain(
     }
 }
 
+/// Closes the accounts of the patrons whose days to change their mind are over, one command
+/// each so that every patron's History tells it
+/// (docs/specs/opac/privacy-policy-consent.md, items 14 to 18).
+async fn close_accounts(
+    store: &Arc<ElzevirStore>,
+    at: &jiff::Zoned,
+    policy_published: bool,
+    instance: &str,
+) {
+    let (store, at) = (Arc::clone(store), at.clone());
+    let done = tokio::task::spawn_blocking(move || {
+        let mut closed = 0_u64;
+        for close in store.accounts_to_close(&at, policy_published).ok()? {
+            let command = WriteCommand::Patrons(PatronCommand::CloseAccount(close));
+            match store.submit(command).ok()?.wait() {
+                Ok(_) => closed += 1,
+                // The patron changed their mind in the meantime (edge case 5).
+                Err(elzevir_store::CommandFailed::Rejected(_)) => {}
+                Err(_) => return None,
+            }
+        }
+        Some(closed)
+    })
+    .await;
+    let closed = done.ok().flatten();
+    // A run that closes nothing is the usual case and stays out of the log.
+    if closed != Some(0) {
+        logging::emit(instance, Event::AccountsClosed(closed));
+    }
+}
+
 fn count(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
 }
@@ -183,12 +214,14 @@ async fn queue_notices(store: &Arc<ElzevirStore>, at: &jiff::Zoned, phone: bool,
 }
 
 /// Runs the overdue fines, resumes the suspended holds whose day came and queues the overdue
-/// notices, applies the retention periods, and then the expired holds and the long overdue
+/// notices, closes the accounts whose days to change one's mind are over, applies the
+/// retention periods, and then the expired holds and the long overdue
 /// Items when they are configured, now and then every hour, until `shutdown` turns true.
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
     (time_zone, phone): (TimeZone, bool),
     (long_overdue, expire_holds, retention): (Option<LongOverdueSettings>, bool, Retention),
+    policy_published: bool,
     instance: String,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
@@ -235,6 +268,7 @@ pub(crate) async fn run(
         auto_renew(&store, &at, &instance).await;
         queue_notices(&store, &at, phone, &instance).await;
         forget_images(&store, &instance).await;
+        close_accounts(&store, &at, policy_published, &instance).await;
         retain(&store, at.date(), retention, &instance).await;
         if let Some(settings) = long_overdue {
             let event = match submit(&store, CirculationCommand::MarkLongOverdue { at, settings })

@@ -18,7 +18,7 @@ pub(crate) fn hold_slip(
 ) -> rusqlite::Result<Option<HoldSlip>> {
     let slip = connection
         .query_row(
-            "SELECT h.patron_id, p.surname, p.first_name, p.cardnumber, h.found, b.name, n.title,
+            "SELECT h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), p.cardnumber, h.found, b.name, n.title,
                     (SELECT a.heading FROM contributions c JOIN agents a ON a.id = c.agent_id
                      WHERE c.work_id = n.work_id ORDER BY c.is_primary DESC, c.position LIMIT 1),
                     i.barcode, i.call_number, h.waiting_since, h.expires_on

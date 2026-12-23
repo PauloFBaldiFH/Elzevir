@@ -259,10 +259,17 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
             );
         }
         Impact::PatronsWithoutAddress { patrons } => {
-            return t.get_numbers(
-                "choice-preview-patrons-without-address",
-                &[("patrons", patrons)],
-            );
+            let key = "choice-preview-patrons-without-address";
+            return t.get_numbers(key, &[("patrons", patrons)]);
+        }
+        Impact::PatronsToAccept { patrons } => {
+            return t.get_numbers("choice-preview-patrons-to-accept", &[("patrons", patrons)]);
+        }
+        Impact::StaffPasswords { patrons } => {
+            return t.get_numbers("choice-preview-staff-passwords", &[("patrons", patrons)]);
+        }
+        Impact::AccountsToClose { accounts: n } => {
+            return t.get_numbers("choice-preview-accounts-to-close", &[("accounts", n)]);
         }
         Impact::PatronsOverLimit { now, after } => {
             return counts(t, "choice-preview-debt-limit", now, after, &shown_value);
@@ -435,6 +442,12 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::NotifyBorrowerDeparture => row.notify_borrower_departure.is_some(),
         ChoiceKey::CardnumberShortest => row.cardnumber_shortest.is_some(),
         ChoiceKey::CardnumberLongest => row.cardnumber_longest.is_some(),
+        ChoiceKey::PatronAgeRestriction => row.patron_age_restriction.is_some(),
+        ChoiceKey::PatronSelfRegistrationAgeRestriction => {
+            row.patron_self_registration_age_restriction.is_some()
+        }
+        ChoiceKey::ShowPatronFirstName => row.show_patron_first_name.is_some(),
+        ChoiceKey::NoticeEmail => row.notice_email.is_some(),
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::ServiceIdle => row.service_idle.is_some(),
@@ -453,6 +466,9 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::RestrictFailedNotices => row.restrict_failed_notices.is_some(),
         ChoiceKey::PatronChangesPickup => row.patron_changes_pickup.is_some(),
         ChoiceKey::PatronLoanNotes => row.patron_loan_notes.is_some(),
+        ChoiceKey::PolicyConsent => row.policy_consent.is_some(),
+        ChoiceKey::UnsubscribeReflectionDays => row.unsubscribe_reflection_days.is_some(),
+        ChoiceKey::ChangeStaffPassword => row.change_staff_password.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             row.decrease_loan_high_holds_ignore_statuses.is_some()
         }

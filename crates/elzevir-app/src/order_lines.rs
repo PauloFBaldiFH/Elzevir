@@ -654,6 +654,18 @@ pub trait OrderLines: Send + Sync {
     /// [`LinesError::Unavailable`] when storage fails.
     fn transfers(&self, id: LineId) -> Result<crate::order_transfers::LineTransfers, LinesError>;
 
+    /// What line `id` is related to, with at most `shown` of its parts and of its Items
+    /// (docs/specs/interface/relation-map.md, items 15 to 19); `None` when there is no
+    /// such line.
+    ///
+    /// # Errors
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn relations(
+        &self,
+        id: LineId,
+        shown: u32,
+    ) -> Result<Option<crate::order_relations::LineRelations>, LinesError>;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors

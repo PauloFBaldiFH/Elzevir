@@ -2,6 +2,7 @@
 //! The inventory screen: a reading of the shelf and its report, on the page or as CSV
 //! (docs/specs/catalog/inventory.md, items 10 to 13).
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axum::Form;
@@ -14,9 +15,11 @@ use elzevir_app::inventory::{
     BarcodesRead, BranchSide, InventoryArea, InventoryFilters, InventoryReport, InventoryScan,
     read_barcodes,
 };
+use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::staff::Permission;
-use elzevir_domain::catalog::{BranchId, CollectionId, SublocationId};
+use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
 use elzevir_domain::inventory::InventoryProblem;
+use elzevir_domain::shelf_order::ShelfScheme;
 use elzevir_web_templates::{
     I18n, InventoryChoice, InventoryForm, InventoryRow, InventoryView, StaffInventory,
 };
@@ -36,9 +39,9 @@ const MAX_TEXT: usize = 20_000 * 65;
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct InventoryFields {
     #[serde(default)]
-    csrf: String,
+    pub(crate) csrf: String,
     #[serde(default)]
-    branch: String,
+    pub(crate) branch: String,
     holding: Option<String>,
     #[serde(default)]
     sublocation: String,
@@ -58,12 +61,85 @@ pub(crate) struct InventoryFields {
     out_of_order: Option<String>,
     #[serde(default)]
     barcodes: String,
+    /// The order of the shelves, for a live inventory.
+    #[serde(default)]
+    pub(crate) ordem: String,
     /// `csv` for the report as a file.
     #[serde(rename = "as")]
     format: Option<String>,
+    /// The boxes of the policies and situations marked, by name: a form posts each box as a
+    /// field of its own, as Koha's does.
+    #[serde(flatten)]
+    marks: BTreeMap<String, String>,
 }
 
-fn session_of(state: &AppState, headers: &HeaderMap) -> Result<ActiveSession, Box<Response>> {
+/// The orders a shelf may have, the ones of the shelf order contract (item 9).
+const SCHEMES: [ShelfScheme; 4] = [
+    ShelfScheme::Dewey,
+    ShelfScheme::Udc,
+    ShelfScheme::LibraryOfCongress,
+    ShelfScheme::Other,
+];
+
+/// The message key of an order.
+pub(crate) const fn scheme_key(scheme: ShelfScheme) -> &'static str {
+    match scheme {
+        ShelfScheme::Dewey => "shelf-order-ddc",
+        ShelfScheme::Udc => "shelf-order-udc",
+        ShelfScheme::LibraryOfCongress => "shelf-order-lcc",
+        ShelfScheme::Other => "shelf-order-other",
+    }
+}
+
+fn policy_box(policy: PolicyId) -> String {
+    format!("politica-{}", policy.0)
+}
+
+fn status_box(kind: StatusKind, number: i64) -> String {
+    format!("situacao-{}-{number}", kind.code())
+}
+
+impl InventoryFields {
+    /// The order chosen; Dewey, the first one offered, when the form names none.
+    pub(crate) fn scheme(&self) -> ShelfScheme {
+        match self.ordem.trim() {
+            "" => ShelfScheme::Dewey,
+            code => ShelfScheme::from_code(code),
+        }
+    }
+
+    fn policies(&self) -> Vec<PolicyId> {
+        let ids = self.marks.keys().filter_map(|name| {
+            let id = name.strip_prefix("politica-")?.parse().ok()?;
+            Some(PolicyId(id))
+        });
+        ids.collect()
+    }
+
+    fn statuses(&self) -> Vec<(StatusKind, i64)> {
+        let marks = self.marks.keys().filter_map(|name| {
+            let (kind, number) = name.strip_prefix("situacao-")?.rsplit_once('-')?;
+            Some((StatusKind::from_code(kind)?, number.parse().ok()?))
+        });
+        marks.collect()
+    }
+
+    /// The blank form of a live inventory in the branch `here` (item 30).
+    pub(crate) fn at_the_shelf(here: Option<BranchId>) -> Self {
+        let marked = || Some("1".to_owned());
+        Self {
+            branch: here.map(|branch| branch.0.to_string()).unwrap_or_default(),
+            skip_on_loan: marked(),
+            skip_waiting_holds: marked(),
+            ..Self::default()
+        }
+    }
+}
+
+pub(crate) fn session_of(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<ActiveSession, Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
@@ -111,14 +187,12 @@ fn text(value: &str) -> Option<String> {
     (!value.is_empty()).then(|| value.chars().take(64).collect())
 }
 
-/// The scan the form asks for, or the message key of why not.
-fn scan_of(
+/// The part of the collection the form names and which of its Items it expects, or the
+/// message key of why not.
+pub(crate) fn counted(
     fields: &InventoryFields,
-    at: jiff::Zoned,
-) -> Result<(InventoryScan, BarcodesRead), &'static str> {
-    let bad = "inventory-error-date";
-    let seen_on = day(&fields.seen_on).map_err(|()| bad)?.ok_or(bad)?;
-    let not_seen_since = day(&fields.not_seen_since).map_err(|()| bad)?;
+) -> Result<(InventoryArea, InventoryFilters), &'static str> {
+    let not_seen_since = day(&fields.not_seen_since).map_err(|()| "inventory-error-date")?;
     let ids = (
         chosen(&fields.branch),
         chosen(&fields.sublocation),
@@ -127,29 +201,46 @@ fn scan_of(
     let (Ok(branch), Ok(sublocation), Ok(collection)) = ids else {
         return Err("inventory-error-no-barcodes");
     };
+    Ok((
+        InventoryArea {
+            branch: branch.map(BranchId),
+            side: if fields.holding.is_some() {
+                BranchSide::Holding
+            } else {
+                BranchSide::Home
+            },
+            sublocation: sublocation.map(SublocationId),
+            collection: collection.map(CollectionId),
+            call_number_from: text(&fields.call_number_from),
+            call_number_to: text(&fields.call_number_to),
+        },
+        InventoryFilters {
+            not_seen_since,
+            skip_on_loan: fields.skip_on_loan.is_some(),
+            skip_waiting_holds: fields.skip_waiting_holds.is_some(),
+            policies: fields.policies(),
+            statuses: fields.statuses(),
+        },
+    ))
+}
+
+/// The scan the form asks for, or the message key of why not.
+fn scan_of(
+    fields: &InventoryFields,
+    at: jiff::Zoned,
+) -> Result<(InventoryScan, BarcodesRead), &'static str> {
+    let bad = "inventory-error-date";
+    let seen_on = day(&fields.seen_on).map_err(|()| bad)?.ok_or(bad)?;
+    let (area, filters) = counted(fields)?;
     let (barcodes, read) = read_barcodes(&fields.barcodes);
     Ok((
         InventoryScan {
             barcodes,
             seen_on,
             at,
-            area: InventoryArea {
-                branch: branch.map(BranchId),
-                side: if fields.holding.is_some() {
-                    BranchSide::Holding
-                } else {
-                    BranchSide::Home
-                },
-                sublocation: sublocation.map(SublocationId),
-                collection: collection.map(CollectionId),
-                call_number_from: text(&fields.call_number_from),
-                call_number_to: text(&fields.call_number_to),
-            },
-            filters: InventoryFilters {
-                not_seen_since,
-                skip_on_loan: fields.skip_on_loan.is_some(),
-                skip_waiting_holds: fields.skip_waiting_holds.is_some(),
-            },
+            area,
+            filters,
+            scheme: fields.scheme(),
             compare: fields.compare.is_some(),
             out_of_order: fields.out_of_order.is_some(),
         },
@@ -237,7 +328,7 @@ pub(crate) async fn read(
     .await
 }
 
-fn problems(t: &I18n, problems: &[InventoryProblem]) -> String {
+pub(crate) fn problems(t: &I18n, problems: &[InventoryProblem]) -> String {
     problems
         .iter()
         .map(|problem| {
@@ -246,6 +337,7 @@ fn problems(t: &I18n, problems: &[InventoryProblem]) -> String {
                 InventoryProblem::Withdrawn => "inventory-problem-withdrawn",
                 InventoryProblem::CheckedOut => "inventory-problem-checked-out",
                 InventoryProblem::WrongPlace => "inventory-problem-wrong-place",
+                InventoryProblem::SetAside => "inventory-problem-set-aside",
                 InventoryProblem::WasLost => "inventory-problem-was-lost",
                 InventoryProblem::OutOfOrder => "inventory-problem-out-of-order",
                 InventoryProblem::NotScanned => "inventory-problem-not-scanned",
@@ -315,34 +407,43 @@ pub(crate) fn cell(value: &str) -> String {
     }
 }
 
+/// The columns every list of the inventory has.
+pub(crate) const LIST_COLUMNS: [&str; 4] = [
+    "inventory-barcode",
+    "inventory-item-title",
+    "inventory-call-number",
+    "inventory-problems",
+];
+
 /// Item 12: the report as CSV, with the header in the page's language.
 fn csv(t: &I18n, report: &InventoryReport) -> Response {
-    let header_row = [
-        "inventory-barcode",
-        "inventory-item-title",
-        "inventory-call-number",
-        "inventory-problems",
-    ]
-    .map(|key| cell(&t.get(key)))
-    .join(",");
-    let mut body = format!("{header_row}\r\n");
-    for row in rows(t, report) {
-        let line = [row.barcode, row.title, row.call_number, row.problems]
-            .iter()
-            .map(|value| cell(value))
-            .collect::<Vec<_>>()
-            .join(",");
-        body.push_str(&line);
+    let lines: Vec<Vec<String>> = rows(t, report)
+        .into_iter()
+        .map(|row| vec![row.barcode, row.title, row.call_number, row.problems])
+        .collect();
+    csv_file(
+        "inventario.csv",
+        &LIST_COLUMNS.map(|key| t.get(key)),
+        &lines,
+    )
+}
+
+/// A file with `header_row` and `rows`, every cell safe for a spreadsheet (item 12).
+pub(crate) fn csv_file(name: &str, header_row: &[String], rows: &[Vec<String>]) -> Response {
+    let mut body = String::new();
+    for row in std::iter::once(header_row).chain(rows.iter().map(Vec::as_slice)) {
+        let line: Vec<String> = row.iter().map(|value| cell(value)).collect();
+        body.push_str(&line.join(","));
         body.push_str("\r\n");
     }
     (
         [
-            (header::CONTENT_TYPE, "text/csv; charset=utf-8"),
+            (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
             (
                 header::CONTENT_DISPOSITION,
-                "attachment; filename=\"inventario.csv\"",
+                format!("attachment; filename=\"{name}\""),
             ),
-            (header::CACHE_CONTROL, "no-store"),
+            (header::CACHE_CONTROL, "no-store".to_owned()),
         ],
         body,
     )
@@ -368,8 +469,64 @@ fn choices<Id: Copy>(
         .collect()
 }
 
-fn form_of(fields: &InventoryFields, codes: &CodeLists) -> InventoryForm {
+/// A box of the form, with whether it is marked.
+fn mark(fields: &InventoryFields, value: String, name: String) -> InventoryChoice {
+    InventoryChoice {
+        selected: fields.marks.contains_key(&value),
+        value,
+        name,
+    }
+}
+
+/// A box for each number of `kind`: without it, the ones the library named, and the
+/// generic first one.
+fn status_marks(
+    t: &I18n,
+    fields: &InventoryFields,
+    names: &[StatusName],
+    kind: StatusKind,
+) -> Vec<InventoryChoice> {
+    let own = names
+        .iter()
+        .filter(|name| name.kind == kind)
+        .map(|name| name.number);
+    let numbers: BTreeSet<i64> = [0, 1].into_iter().chain(own).collect();
+    numbers
+        .into_iter()
+        .map(|number| {
+            let name = crate::item_status::label(t, names, kind, number);
+            mark(fields, status_box(kind, number), name)
+        })
+        .collect()
+}
+
+pub(crate) fn form_of(
+    t: &I18n,
+    fields: &InventoryFields,
+    codes: &CodeLists,
+    names: &[StatusName],
+) -> InventoryForm {
     InventoryForm {
+        schemes: SCHEMES
+            .into_iter()
+            .map(|scheme| InventoryChoice {
+                value: scheme.code().to_owned(),
+                name: t.get(scheme_key(scheme)),
+                selected: scheme == fields.scheme(),
+            })
+            .collect(),
+        policies: codes
+            .policies
+            .iter()
+            .map(|policy| mark(fields, policy_box(policy.id), policy.name.clone()))
+            .collect(),
+        statuses: StatusKind::ALL
+            .into_iter()
+            .map(|kind| {
+                let title = t.get(crate::item_status::generic_key(kind));
+                (title, status_marks(t, fields, names, kind))
+            })
+            .collect(),
         branches: codes
             .branches
             .iter()
@@ -405,10 +562,17 @@ async fn page(
     status: StatusCode,
 ) -> Response {
     let catalog = Arc::clone(&state.inner.opac.catalog);
-    let Ok(Ok(codes)) = tokio::task::spawn_blocking(move || catalog.codes()).await else {
+    let statuses = state.item_statuses.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let names = statuses.and_then(|desk| desk.status_names().ok());
+        catalog
+            .codes()
+            .map(|codes| (codes, names.unwrap_or_default()))
+    });
+    let Ok(Ok((codes, names))) = read.await else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
-    let mut form = form_of(fields, &codes);
+    let mut form = form_of(&state.inner.i18n, fields, &codes, &names);
     // After a reading, the box is ready for the next shelf.
     if report.is_some() {
         form.barcodes = String::new();
@@ -419,6 +583,7 @@ async fn page(
         form,
         refused,
         report,
+        live: state.shelf_inventories.is_some(),
     });
     *response.status_mut() = status;
     response

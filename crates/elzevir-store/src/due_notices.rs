@@ -234,14 +234,16 @@ fn loans_and_patrons(
     at: &Zoned,
 ) -> rusqlite::Result<(Vec<DueLoan>, Writing)> {
     let mut patrons = HashMap::new();
+    let choice = crate::notice_destinations::notice_email(connection)?;
     let mut statement = connection.prepare(
-        "SELECT DISTINCT p.id, p.branch_id, p.email FROM patrons p
+        "SELECT DISTINCT p.id, p.branch_id, p.email, p.second_email FROM patrons p
          JOIN due_notice_preferences d ON d.patron_id = p.id AND d.kind IN ('ADVANCE', 'DUE')",
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
         let patron = PatronId(row.get(0)?);
-        let email: Option<String> = row.get(2)?;
+        let (first, second): (Option<String>, Option<String>) = (row.get(2)?, row.get(3)?);
+        let email = choice.pick(first.as_deref(), second.as_deref());
         let wanted = DuePatron {
             home: BranchId(row.get(1)?),
             notices: read(connection, DueNoticeOwner::Patron(patron))?,

@@ -6,6 +6,8 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::catalog::ItemId;
+use crate::shelf_order::ShelfScheme;
+use crate::shelf_reading::out_of_order;
 
 /// What the inventory found wrong with an Item, in the order a report lists them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -18,6 +20,8 @@ pub enum InventoryProblem {
     CheckedOut,
     /// Read, but outside the part of the collection being counted.
     WrongPlace,
+    /// Read on a shelf, but set aside for a hold, so it belongs on the hold shelf.
+    SetAside,
     /// Read, and it was lost: it is lost no more.
     WasLost,
     /// Read between two Items whose call numbers it does not sort between.
@@ -38,8 +42,8 @@ pub enum InventoryProblem {
 pub struct ReadItem {
     /// The Item.
     pub item: ItemId,
-    /// Its call number's [`shelf_key`].
-    pub sort_key: String,
+    /// Its call number.
+    pub call_number: String,
     /// Whether it belongs to the part of the collection being counted.
     pub in_place: bool,
     /// Whether it is on loan.
@@ -54,10 +58,10 @@ pub struct ReadItem {
 ///
 /// Koha: `tools/inventory.pl` (the loop over `@scanned_items`): a withdrawn Item is only
 /// reported; one on loan is reported as such and nothing else; a lost one is found. With
-/// `out_of_order`, an Item whose sort key is below the one read before it, or above the
-/// one read after it, is out of order; withdrawn Items do not count as neighbours.
+/// `order`, an Item that should stand before the one read before it, or after the one read
+/// after it, is out of order; withdrawn Items do not count as neighbours.
 #[must_use]
-pub fn read_problems(items: &[ReadItem], out_of_order: bool) -> Vec<Vec<InventoryProblem>> {
+pub fn read_problems(items: &[ReadItem], order: Option<ShelfScheme>) -> Vec<Vec<InventoryProblem>> {
     let shelved: Vec<usize> = (0..items.len())
         .filter(|&index| items.get(index).is_some_and(|item| !item.withdrawn))
         .collect();
@@ -66,12 +70,15 @@ pub fn read_problems(items: &[ReadItem], out_of_order: bool) -> Vec<Vec<Inventor
         let (Some(item), Some(found)) = (items.get(index), problems.get_mut(index)) else {
             continue;
         };
-        if out_of_order {
-            let key = |at: Option<&usize>| at.and_then(|&i| items.get(i)).map(|i| &i.sort_key);
-            let before = position.checked_sub(1).and_then(|p| key(shelved.get(p)));
-            let after = key(shelved.get(position + 1));
-            if before.is_some_and(|key| item.sort_key < *key)
-                || after.is_some_and(|key| item.sort_key > *key)
+        if let Some(scheme) = order {
+            let number = |at: Option<&usize>| {
+                at.and_then(|&i| items.get(i))
+                    .map(|i| i.call_number.as_str())
+            };
+            let before = position.checked_sub(1).and_then(|p| number(shelved.get(p)));
+            let after = number(shelved.get(position + 1));
+            if before.is_some_and(|before| out_of_order(before, &item.call_number, scheme))
+                || after.is_some_and(|after| out_of_order(&item.call_number, after, scheme))
             {
                 found.push(InventoryProblem::OutOfOrder);
             }
@@ -202,22 +209,6 @@ pub fn shelf_key(call_number: &str) -> String {
     dewey_sort_key(call_number).replace('_', " ")
 }
 
-/// Whether the shelf key `key` lies in the range from `from` to `to`, both call numbers and
-/// both included; with only `from`, up to `from` followed by `Z`, which takes in every call
-/// number that starts like it.
-///
-/// Koha: `tools/inventory.pl` (`maxlocation`) and `C4::Items::GetItemsForInventory`.
-#[must_use]
-pub fn in_call_number_range(key: &str, from: Option<&str>, to: Option<&str>) -> bool {
-    let upper = match (from, to) {
-        (_, Some(to)) => Some(shelf_key(to)),
-        (Some(from), None) => Some(shelf_key(&format!("{from}Z"))),
-        (None, None) => None,
-    };
-    from.is_none_or(|from| key >= shelf_key(from).as_str())
-        && upper.is_none_or(|upper| key <= upper.as_str())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -249,16 +240,6 @@ mod tests {
     }
 
     #[test]
-    fn a_range_takes_in_what_starts_like_its_first_call_number() {
-        let key = shelf_key("869.1 A474d");
-        assert!(in_call_number_range(&key, Some("869"), None));
-        assert!(in_call_number_range(&key, Some("800"), Some("899")));
-        assert!(!in_call_number_range(&key, Some("870"), None));
-        assert!(!in_call_number_range(&key, None, Some("860")));
-        assert!(in_call_number_range(&key, None, None));
-    }
-
-    #[test]
     fn shelf_order_follows_the_dewey_number() {
         let keys: Vec<String> = ["869.3 A474d", "869.1 B123", "82-31 C"]
             .iter()
@@ -271,7 +252,7 @@ mod tests {
     fn read(item: i64, key: &str) -> ReadItem {
         ReadItem {
             item: ItemId(item),
-            sort_key: shelf_key(key),
+            call_number: key.to_owned(),
             in_place: true,
             on_loan: false,
             was_lost: false,
@@ -298,7 +279,7 @@ mod tests {
         items[4].was_lost = true;
         // Withdrawn: reported, and not a neighbour for the order.
         items[5].withdrawn = true;
-        let problems = read_problems(&items, true);
+        let problems = read_problems(&items, Some(ShelfScheme::Dewey));
         assert_eq!(
             problems,
             vec![
@@ -311,7 +292,7 @@ mod tests {
                 vec![],
             ]
         );
-        assert_eq!(read_problems(&items, false)[1], vec![]);
+        assert_eq!(read_problems(&items, None)[1], vec![]);
     }
 
     #[test]
