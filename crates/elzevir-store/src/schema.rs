@@ -1231,8 +1231,9 @@ const MIGRATIONS: &[&str] = &[
     // 285: the choice to require a payment method (account.md, item 54), a column added by
     // `circulation_settings::add_payment_method_column`.
     "",
-    // 286: why a rule restricted a patron (suspension.md, items 25 to 27).
-    include_str!("restriction_origins.sql"),
+    // 286: why a rule restricted a patron (suspension.md, items 25 to 27), a column added by
+    // `restrictions::add_origin` when missing.
+    "",
     // 287: the loans by the day they were made, for reports of a period (reports.md, "Loans in
     // a report", item 7).
     "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
@@ -1405,6 +1406,8 @@ const FOLDED_VERSION: i64 = 283;
 const PAYMENT_METHOD_VERSION: i64 = 284;
 /// The migration that adds the choice to require it (W2-13).
 const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
+/// The migration that adds why a rule restricted a patron (W2-32).
+const RESTRICTION_ORIGIN_VERSION: i64 = 286;
 /// The migration of the loan counts of the patron record (W2-26).
 const LOAN_COUNTS_VERSION: i64 = 288;
 /// Migration that drops `extra`.
@@ -1682,6 +1685,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         REQUIRE_PAYMENT_METHOD_VERSION => {
             crate::circulation_settings::add_payment_method_column(connection)?;
         }
+        RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
         LOAN_COUNTS_VERSION => crate::circulation_settings::add_loan_counts_column(connection)?,
         _ => {}
     }

@@ -495,7 +495,7 @@ fn emitted_file(store: &ElzevirStore, items: i64) {
     });
     let elapsed = start.elapsed();
     match read {
-        Ok(()) => assert_eq!(lines, items),
+        Ok(_) => assert_eq!(lines, items),
         Err(refused) => println!("R1\tfile\titems={items}\trefused: {refused:?}"),
     }
     let lines = usize::try_from(lines).unwrap();
