@@ -82,6 +82,9 @@ pub enum Edit {
     MergeWorks(crate::record_merge::WorkMerge),
     /// Merges a Hub into another (docs/specs/catalog/record-merge.md, item 23).
     MergeHubs(crate::record_merge::HubMerge),
+    /// A batch that changes one property in many records
+    /// (docs/specs/catalog/record-batches.md).
+    Batch(Box<crate::record_batches::RecordBatchCommand>),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).
@@ -152,6 +155,7 @@ impl From<Edit> for CatalogCommand {
             Edit::MergeInstances(merge) => Self::MergeInstances(merge),
             Edit::MergeWorks(merge) => Self::MergeWorks(merge),
             Edit::MergeHubs(merge) => Self::MergeHubs(merge),
+            Edit::Batch(command) => Self::Batch(command),
             Edit::SavedList(change) => Self::ChangeSavedList(change),
             Edit::SavedSearch(change) => Self::ChangeSavedSearch(change),
             Edit::Registry(change) => Self::ChangeRegistry(change),
