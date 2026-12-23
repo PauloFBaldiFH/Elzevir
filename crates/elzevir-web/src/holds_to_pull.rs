@@ -7,9 +7,13 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::holds_to_pull::{PullFilter, PullListItem, PullListRow};
+use elzevir_app::holds_to_pull::{
+    PullFilter, PullListItem, PullListRow, PullOrder, PullPage, PullPart, ROWS_PER_PAGE,
+};
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{DeskOption, I18n, PullItemView, PullRowView, StaffHoldsToPull};
+use elzevir_web_templates::{
+    DeskOption, I18n, OverdueSort, PullItemView, PullRowView, StaffHoldsToPull,
+};
 use jiff::civil::Date;
 use serde::Deserialize;
 
@@ -17,12 +21,49 @@ use crate::circulation::back_office;
 use crate::patrons::{full_name, shown, today};
 use crate::{AppState, render};
 
-/// Query string of the page: the first and last days and the branch.
+/// `ordem` of the list by title; any other value is the default, the order of the shelves.
+const BY_TITLE: &str = "titulo";
+
+/// `pagina` of the whole list on one page, for the paper.
+const WHOLE: &str = "todas";
+
+/// Query string of the page: the first and last days, the branch, the order and the page.
 #[derive(Deserialize)]
 pub(crate) struct PullParams {
     de: Option<String>,
     ate: Option<String>,
     biblioteca: Option<String>,
+    #[serde(default)]
+    ordem: String,
+    #[serde(default)]
+    pagina: String,
+}
+
+/// The part of the list a `pagina` asks for; anything that is no page is the first.
+fn part(text: &str) -> PullPart {
+    match text.trim() {
+        WHOLE => PullPart::Whole,
+        page => PullPart::Page(page.parse().unwrap_or(1)),
+    }
+}
+
+/// The address of `part` of the list of `filter` in `order`.
+fn address(filter: PullFilter, order: PullOrder, part: PullPart) -> String {
+    let mut address = format!(
+        "/equipe/circulacao/separar?de={}&ate={}",
+        filter.first, filter.last
+    );
+    if let Some(branch) = filter.branch {
+        address = format!("{address}&biblioteca={}", branch.0);
+    }
+    if order == PullOrder::Title {
+        address = format!("{address}&ordem={BY_TITLE}");
+    }
+    match part {
+        PullPart::Whole => format!("{address}&pagina={WHOLE}"),
+        PullPart::Page(page) if page > 1 => format!("{address}&pagina={page}"),
+        PullPart::Page(_) => address,
+    }
 }
 
 /// A day from the query string; an empty field takes the default.
@@ -108,6 +149,53 @@ fn row_view(t: &I18n, row: PullListRow) -> PullRowView {
     }
 }
 
+/// The days and the branch of the list in one sentence.
+fn summary(t: &I18n, filter: PullFilter, branch: Option<&str>) -> String {
+    let (first, last) = (shown(t, filter.first), shown(t, filter.last));
+    match branch {
+        Some(name) => t.get_texts(
+            "pull-summary-branch",
+            &[("first", &first), ("last", &last), ("branch", name)],
+        ),
+        None => t.get_texts("pull-summary-every", &[("first", &first), ("last", &last)]),
+    }
+}
+
+/// The orders of the list; choosing one goes to its first page, or keeps the whole list.
+fn orders(t: &I18n, filter: PullFilter, order: PullOrder, part: PullPart) -> Vec<OverdueSort> {
+    let part = match part {
+        PullPart::Whole => PullPart::Whole,
+        PullPart::Page(_) => PullPart::Page(1),
+    };
+    [
+        (PullOrder::Shelf, "pull-by-shelf"),
+        (PullOrder::Title, "overdue-by-title"),
+    ]
+    .into_iter()
+    .map(|(one, key)| OverdueSort {
+        text: t.get(key),
+        href: address(filter, one, part),
+        current: one == order,
+    })
+    .collect()
+}
+
+/// "Titles 51 to 100 of 120"; `None` when the page has every title.
+fn range(t: &I18n, list: &PullPage) -> Option<String> {
+    let number = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
+    let before = (list.page - 1).saturating_mul(ROWS_PER_PAGE);
+    (list.rows.len() < list.titles).then(|| {
+        t.get_numbers(
+            "pull-range",
+            &[
+                ("first", number(before + 1)),
+                ("last", number(before + list.rows.len())),
+                ("total", number(list.titles)),
+            ],
+        )
+    })
+}
+
 /// `GET /equipe/circulacao/separar`: the list, every branch unless one is chosen.
 pub(crate) async fn holds_to_pull(
     State(state): State<AppState>,
@@ -136,13 +224,19 @@ pub(crate) async fn holds_to_pull(
         last,
         branch: chosen,
     };
+    let order = if params.ordem == BY_TITLE {
+        PullOrder::Title
+    } else {
+        PullOrder::Shelf
+    };
+    let part = part(&params.pagina);
     let read = tokio::task::spawn_blocking(move || {
         let codes = catalog.codes().map_err(|_| ())?;
-        let rows = loans.holds_to_pull(filter).map_err(|_| ())?;
-        Ok::<_, ()>((codes, rows))
+        let found = loans.holds_to_pull(filter, order, part).map_err(|_| ())?;
+        Ok::<_, ()>((codes, found))
     })
     .await;
-    let Ok(Ok((codes, rows))) = read else {
+    let Ok(Ok((codes, found))) = read else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
@@ -154,28 +248,22 @@ pub(crate) async fn holds_to_pull(
     if chosen.is_some() && branch_name.is_none() {
         return (StatusCode::NOT_FOUND, "no such branch").into_response();
     }
-    let (first_text, last_text) = (shown(t, first), shown(t, last));
-    let summary = match &branch_name {
-        Some(name) => t.get_texts(
-            "pull-summary-branch",
-            &[
-                ("first", &first_text),
-                ("last", &last_text),
-                ("branch", name),
-            ],
-        ),
-        None => t.get_texts(
-            "pull-summary-every",
-            &[("first", &first_text), ("last", &last_text)],
-        ),
-    };
-    let items: u64 = rows.iter().map(|row| u64::from(row.to_pull)).sum();
-    let titles = u64::try_from(rows.len()).unwrap_or(u64::MAX);
+    let titles = u64::try_from(found.titles).unwrap_or(u64::MAX);
+    let last_page = found.titles.div_ceil(ROWS_PER_PAGE).max(1);
+    let paged = part != PullPart::Whole;
+    let to = |part| address(filter, order, part);
     render(&StaffHoldsToPull {
         t,
         first: first.to_string(),
         last: last.to_string(),
-        summary,
+        summary: summary(t, filter, branch_name.as_deref()),
+        order: (order == PullOrder::Title).then_some(BY_TITLE),
+        orders: orders(t, filter, order, part),
+        range: range(t, &found),
+        previous_url: (paged && found.page > 1).then(|| to(PullPart::Page(found.page - 1))),
+        next_url: (paged && found.page < last_page).then(|| to(PullPart::Page(found.page + 1))),
+        whole_url: (paged && last_page > 1).then(|| to(PullPart::Whole)),
+        pages_url: (!paged && last_page > 1).then(|| to(PullPart::Page(1))),
         branches: codes
             .branches
             .into_iter()
@@ -186,8 +274,11 @@ pub(crate) async fn holds_to_pull(
             })
             .collect(),
         swapped: first > last,
-        totals: t.get_numbers("pull-totals", &[("titles", titles), ("items", items)]),
-        rows: rows.into_iter().map(|row| row_view(t, row)).collect(),
+        totals: t.get_numbers(
+            "pull-totals",
+            &[("titles", titles), ("items", found.to_pull)],
+        ),
+        rows: found.rows.into_iter().map(|row| row_view(t, row)).collect(),
     })
 }
 
@@ -208,6 +299,35 @@ mod tests {
         assert_eq!(branch(Some("")), Ok(None));
         assert_eq!(branch(Some("3")), Ok(Some(BranchId(3))));
         assert!(branch(Some("x")).is_err());
+    }
+
+    #[test]
+    fn an_address_keeps_the_filter_the_order_and_the_part() {
+        let filter = PullFilter {
+            first: "2026-12-01".parse().unwrap(),
+            last: "2026-12-03".parse().unwrap(),
+            branch: None,
+        };
+        let opening = "/equipe/circulacao/separar?de=2026-12-01&ate=2026-12-03";
+        assert_eq!(
+            address(filter, PullOrder::Shelf, PullPart::Page(1)),
+            opening
+        );
+        let branch = PullFilter {
+            branch: Some(BranchId(2)),
+            ..filter
+        };
+        assert_eq!(
+            address(branch, PullOrder::Title, PullPart::Page(3)),
+            format!("{opening}&biblioteca=2&ordem=titulo&pagina=3")
+        );
+        assert_eq!(
+            address(filter, PullOrder::Shelf, PullPart::Whole),
+            format!("{opening}&pagina=todas")
+        );
+        assert_eq!(part("todas"), PullPart::Whole);
+        assert_eq!(part(" 4 "), PullPart::Page(4));
+        assert_eq!([part(""), part("-1")], [PullPart::Page(1); 2]);
     }
 
     #[test]

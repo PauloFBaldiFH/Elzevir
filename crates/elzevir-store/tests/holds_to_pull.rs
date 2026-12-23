@@ -17,7 +17,7 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldAside, HoldId, HoldLevel, HoldRequest};
-use elzevir_app::holds_to_pull::{PullFilter, PullListRow};
+use elzevir_app::holds_to_pull::{PullFilter, PullListRow, PullOrder, PullPart};
 use elzevir_app::loans::{CheckoutRequest, LoanDesk};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
@@ -237,12 +237,17 @@ impl Library {
 
     fn list(&self, first: (i16, i8, i8), branch: Option<BranchId>) -> Vec<PullListRow> {
         self.store
-            .holds_to_pull(PullFilter {
-                first: date(first.0, first.1, first.2),
-                last: date(2026, 11, 20),
-                branch,
-            })
+            .holds_to_pull(
+                PullFilter {
+                    first: date(first.0, first.1, first.2),
+                    last: date(2026, 11, 20),
+                    branch,
+                },
+                PullOrder::Shelf,
+                PullPart::Whole,
+            )
             .unwrap()
+            .rows
     }
 }
 
