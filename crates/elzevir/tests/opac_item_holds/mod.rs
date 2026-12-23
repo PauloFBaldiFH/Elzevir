@@ -146,7 +146,7 @@ fn a_copy_a_rule_hides_is_neither_offered_nor_taken() {
     let form = request(address, "GET", "/conta/reservar/1", &patron, "");
     let items = chosen_items(&form);
     drop(server);
-    let rule = |hide_emptied_records| {
+    let rule = |hide_emptied_records, exempt_categories| {
         let store = open(data.path());
         let policy = store.codes().unwrap().policies.first().unwrap().id;
         let row_version = store.opac_rules().unwrap().row_version;
@@ -155,13 +155,14 @@ fn a_copy_a_rule_hides_is_neither_offered_nor_taken() {
             WriteCommand::OpacRules(OpacRulesCommand::Save {
                 rules: vec![ItemRule::Policy(policy)],
                 hide_emptied_records,
+                exempt_categories,
                 row_version,
             }),
         );
         store.shutdown().unwrap();
     };
     // The record stays in the OPAC without its copy: there is nothing to hold.
-    rule(Some(false));
+    rule(Some(false), Vec::new());
     let (server, address) = start(data.path());
     let patron = patron_sign_in(address);
     assert_status(&request(address, "GET", "/record/1", "", ""), 200);
@@ -176,9 +177,30 @@ fn a_copy_a_rule_hides_is_neither_offered_nor_taken() {
     }
     drop(server);
     // The record leaves with its copy: so does the form.
-    rule(None);
-    let (_server, address) = start(data.path());
+    rule(None, Vec::new());
+    let (server, address) = start(data.path());
     let patron = patron_sign_in(address);
     let form = request(address, "GET", "/conta/reservar/1", &patron, "");
     assert_status(&form, 404);
+    drop(server);
+    // The library lets her category see what the rules hide: she chooses the copy and
+    // holds it (item 26).
+    let store = open(data.path());
+    let hers = store.categories().unwrap();
+    store.shutdown().unwrap();
+    rule(None, hers.iter().map(|category| category.id).collect());
+    let (_server, address) = start(data.path());
+    let patron = patron_sign_in(address);
+    assert_status(&request(address, "GET", "/record/1", "", ""), 404);
+    let form = request(address, "GET", "/conta/reservar/1", &patron, "");
+    assert_eq!(chosen_items(&form), items, "{form}");
+    let headers = format!("{patron}Content-Type: application/x-www-form-urlencoded\r\n");
+    let asked = format!(
+        "csrf={}&pickup={}&item={}",
+        csrf(&form),
+        selected_option(&form),
+        items[0]
+    );
+    let placed = request(address, "POST", "/conta/reservar/1", &headers, &asked);
+    assert_status(&placed, 303);
 }

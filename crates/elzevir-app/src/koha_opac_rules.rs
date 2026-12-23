@@ -3,8 +3,8 @@
 //! (docs/specs/catalog/opac-visibility.md, items 22 to 25). Pure.
 //!
 //! Koha: `OpacHiddenItems` as `C4::Context::yaml_preference` reads it and
-//! `Koha::Item::hidden_in_opac` applies it, `hidelostitems` and
-//! `OpacHiddenItemsHidesRecord`.
+//! `Koha::Item::hidden_in_opac` applies it, `hidelostitems`,
+//! `OpacHiddenItemsHidesRecord` and `OpacHiddenItemsExceptions`.
 
 use std::collections::BTreeSet;
 
@@ -24,6 +24,8 @@ pub struct KohaHiding {
     /// `OpacHiddenItems`: each column of `items` with the values that hide, in the order
     /// written; `None` when the text is not columns with lists of values.
     pub columns: Option<Vec<(String, Vec<String>)>>,
+    /// `OpacHiddenItemsExceptions`: the codes of the patron categories that saw them.
+    pub exempt: Vec<String>,
 }
 
 /// The rules Koha's preferences become in this library.
@@ -114,13 +116,26 @@ fn status_number(value: &str) -> Option<i64> {
 }
 
 impl KohaHiding {
-    /// Reads the three preferences; `hides_record` is `None` when the dump lacks it.
+    /// Reads the four preferences; `hides_record` is `None` when the dump lacks it.
+    ///
+    /// Koha: `Koha::Patron::Category::override_hidden_items` compares a category's code
+    /// with the text between two commas, spaces included.
     #[must_use]
-    pub fn read(hidden_items: &str, hide_lost: bool, hides_record: Option<bool>) -> Self {
+    pub fn read(
+        hidden_items: &str,
+        hide_lost: bool,
+        hides_record: Option<bool>,
+        exceptions: &str,
+    ) -> Self {
         Self {
             lost: hide_lost,
             keeps_emptied_records: hides_record == Some(false),
             columns: lists(hidden_items),
+            exempt: exceptions
+                .split(',')
+                .filter(|code| !code.is_empty())
+                .map(str::to_owned)
+                .collect(),
         }
     }
 
@@ -129,6 +144,7 @@ impl KohaHiding {
     pub fn is_empty(&self) -> bool {
         !self.lost
             && !self.keeps_emptied_records
+            && self.exempt.is_empty()
             && self
                 .columns
                 .as_ref()
@@ -333,7 +349,7 @@ mod tests {
     use super::*;
 
     fn columns(text: &str) -> Option<Vec<(String, Vec<String>)>> {
-        KohaHiding::read(text, false, None).columns
+        KohaHiding::read(text, false, None, "").columns
     }
 
     fn column(name: &str, values: &[&str]) -> (String, Vec<String>) {
@@ -384,7 +400,7 @@ mod tests {
             "itype: [\"A\\n\"]",
         ] {
             assert_eq!(columns(text), None, "{text}");
-            let read = KohaHiding::read(text, false, None);
+            let read = KohaHiding::read(text, false, None, "");
             assert_eq!(read.fate(), PreferenceFate::Unreadable, "{text}");
             assert!(read.is_empty(), "{text}");
         }
@@ -405,7 +421,7 @@ mod tests {
         let text = "itemlost: [2]\ndamaged: [1]\nwithdrawn: [1]\nnotforloan: [-1]\nrestricted: [1]\n\
                     homebranch: [CTR]\nholdingbranch: [CTR]\nlocation: [STAFF, GONE]\n\
                     ccode: [REF]\nitype: [DVD, ZZZ, ZZY]";
-        let read = KohaHiding::read(text, true, Some(true));
+        let read = KohaHiding::read(text, true, Some(true), "");
         assert_eq!(
             read.fate(),
             PreferenceFate::Step(SwitchStep::PublicVisibility)
@@ -439,7 +455,7 @@ mod tests {
     fn what_no_rule_says_is_named_and_the_rest_comes() {
         let text =
             "barcode: [B1]\nnotforloan: [0, 1]\nitype: [DVD, '']\nuri: []\nwithdrawn: [01, 1]";
-        let read = KohaHiding::read(text, false, Some(false));
+        let read = KohaHiding::read(text, false, Some(false), "");
         assert_eq!(
             read.fate(),
             PreferenceFate::ColumnsLeft(
@@ -458,7 +474,7 @@ mod tests {
         places
             .collections
             .insert("BIG".to_owned(), (10..10 + 600).collect());
-        let read = KohaHiding::read("ccode: [BIG]", true, None).rules(&places);
+        let read = KohaHiding::read("ccode: [BIG]", true, None, "").rules(&places);
         assert_eq!((read.rules.len(), read.over), (MAX_RULES, 101));
     }
 }

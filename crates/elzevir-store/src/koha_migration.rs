@@ -3,6 +3,8 @@
 //! (docs/specs/migration/koha-patrons.md). Koha's codes go only to the edge tables
 //! `koha_codes` (branches) and `koha_keys` (categories, patrons).
 
+use std::collections::BTreeMap;
+
 use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{KohaBatch, KohaBranch, KohaCategory, KohaMigrated, KohaPatron};
@@ -301,6 +303,21 @@ impl crate::ElzevirStore {
                 )
             })
             .map_err(StoreError::from)
+    }
+
+    /// Each patron category of Koha the switch brought, by its code.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot be read.
+    pub fn koha_patron_categories(&self) -> Result<BTreeMap<String, PatronCategoryId>, StoreError> {
+        Ok(self.readers().read(|c| {
+            c.prepare("SELECT koha_key, local_id FROM koha_keys WHERE kind = ?1")?
+                .query_map([Keyed::Category as i64], |row| {
+                    Ok((row.get(0)?, PatronCategoryId(row.get(1)?)))
+                })?
+                .collect::<Result<_, rusqlite::Error>>()
+        })?)
     }
 
     /// The Instances whose statements hold an address of Koha's `opac-retrieve-file.pl`,
