@@ -262,6 +262,7 @@ impl Library {
                     .parse()
                     .unwrap(),
                 by_patron: None,
+                as_shown: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(_))) => Ok(()),

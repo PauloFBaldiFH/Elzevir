@@ -1431,6 +1431,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::Checkout(_)
         | CirculationCommand::Checkin(_)
         | CirculationCommand::Renew(_)
+        | CirculationCommand::RehearseRenewals(_)
         | CirculationCommand::MarkNotice { .. }
         | CirculationCommand::ResendNotice { .. } => Permission::OperateDesk,
         // Koha: `circulate_remaining_permissions` too; the back office of item 41.

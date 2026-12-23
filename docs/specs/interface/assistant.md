@@ -778,7 +778,7 @@ confirm. The privacy class is patron.
    - A proposal is valid for 10 minutes and belongs to the conversation of
      the session, in memory like the conversation itself, so another
      person, another session or a server that started again has none to
-     confirm. No table keeps it: the command compares the state inside the
+     confirm. No table keeps it: each command compares the state inside the
      writer's transaction and refuses what is no longer as shown, so no
      proposal can run twice even if the answer to the first is lost.
    - The card has its own route, as the patron card (item 5.6), because it

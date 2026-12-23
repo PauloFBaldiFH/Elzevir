@@ -103,6 +103,7 @@ fn renew_each(
             desk,
             at: at.clone(),
             by_patron: None,
+            as_shown: None,
         });
         match loans.circulate(actor, command) {
             Ok(CirculationOutput::Renewed(renewed)) => {

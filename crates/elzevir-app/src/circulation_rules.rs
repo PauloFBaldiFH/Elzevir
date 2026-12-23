@@ -56,6 +56,9 @@ pub enum CirculationCommand {
     Checkin(CheckinRequest),
     /// Renews a loan (docs/specs/circulation/renewal.md).
     Renew(RenewRequest),
+    /// Says what the renewal of a patron's loans would give, and renews none
+    /// (docs/specs/circulation/renewal.md, item 23).
+    RehearseRenewals(crate::renewal_rehearsal::RenewalRehearsal),
     /// Pays or writes off what a patron owes (docs/specs/circulation/account.md).
     Pay(PaymentRequest),
     /// Voids a credit (docs/specs/circulation/account.md, items 28 to 33).
@@ -257,6 +260,7 @@ impl CirculationCommand {
             Self::Checkout(request) => Some(request.desk),
             Self::Checkin(request) => Some(request.desk),
             Self::Renew(request) => request.desk,
+            Self::RehearseRenewals(asked) => asked.desk,
             Self::Pay(request) => Some(request.desk),
             Self::VoidCredit(request) => Some(request.desk),
             Self::SetHoldAside(aside) => Some(aside.desk),
@@ -286,6 +290,7 @@ impl CirculationCommand {
             Self::Checkout(_) => "circ.checkout",
             Self::Checkin(_) => "circ.checkin",
             Self::Renew(_) => "circ.renew",
+            Self::RehearseRenewals(_) => "circ.rehearse_renewals",
             Self::Pay(_) => "circ.pay",
             Self::VoidCredit(_) => "circ.void",
             Self::SetItemStatus(_) => "circ.set_item_status",
@@ -456,6 +461,8 @@ pub enum CirculationOutput {
     CheckedIn(CheckedIn),
     /// A loan was renewed.
     Renewed(Renewed),
+    /// What the renewal of each loan would give; none was renewed.
+    RenewalsRehearsed(Vec<crate::renewal_rehearsal::RehearsedRenewal>),
     /// A payment or write-off was made.
     Paid(Paid),
     /// A credit was voided.
@@ -659,6 +666,9 @@ pub enum CirculationRefusal {
     /// A renewal was refused.
     #[error(transparent)]
     Renew(#[from] RenewRefusal),
+    /// A rehearsal of renewals was refused.
+    #[error(transparent)]
+    Rehearsal(#[from] crate::renewal_rehearsal::RehearsalRefusal),
     /// A payment or write-off was refused.
     #[error(transparent)]
     Pay(#[from] PayRefusal),
@@ -729,6 +739,7 @@ impl CirculationRefusal {
             Self::Checkout(refusal) => refusal.message_key(),
             Self::Checkin(refusal) => refusal.message_key(),
             Self::Renew(refusal) => refusal.message_key(),
+            Self::Rehearsal(refusal) => refusal.message_key(),
             Self::Pay(refusal) => refusal.message_key(),
             Self::Void(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
