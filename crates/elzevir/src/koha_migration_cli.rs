@@ -298,6 +298,10 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaMigrated) -> String {
         done.policy_answers
     ));
     lines.push(format!(
+        "payment methods: {} added to the register",
+        done.payment_methods
+    ));
+    lines.push(format!(
         "OPAC passwords: {} migrated, {} in a format older than bcrypt left out",
         done.passwords, plan.old_passwords
     ));

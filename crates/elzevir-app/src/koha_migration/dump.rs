@@ -78,6 +78,7 @@ const ACCOUNT_LINES: &[&str] = &[
     "credit_type_code",
     "debit_type_code",
     "status",
+    "payment_type",
     "amountoutstanding",
     "timestamp",
     "branchcode",
