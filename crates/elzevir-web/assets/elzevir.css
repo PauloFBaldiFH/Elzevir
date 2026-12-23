@@ -3566,6 +3566,7 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .server-form:has([name="protocolo"][value="sru"]:checked) .of-z3950,
 .server-form:has([name="tipo"][value="bibliographic"]:checked) .for-authority,
 .server-form:has([name="tipo"][value="authority"]:checked) .for-bibliographic { display: none; }
+.server-tested ol { margin: 8px 0; padding-left: 1.4em; font-variant-numeric: tabular-nums; }
 .servers-conflict table { margin: 8px 0; border-collapse: collapse; }
 .servers-conflict th, .servers-conflict td { padding: 4px 12px 4px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .vendor-contracts .vendors-head h2 { margin: 0; }
