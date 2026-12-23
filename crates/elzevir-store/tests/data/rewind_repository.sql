@@ -1,6 +1,16 @@
--- Undo migration 283 (its columns go with `circulation_settings` below).
--- Undo migration 282 (the claims; its choices go with `circulation_settings` below).
+-- Undo migration 288 (its columns go with `circulation_settings` below).
+-- Undo migration 287 (the claims; its choices go with `circulation_settings` below).
 DROP TABLE return_claims;
+-- Undo migration 286 (why a rule restricted a patron).
+ALTER TABLE patron_restrictions DROP COLUMN origin;
+-- Undo migration 285 (the choice to require a payment method).
+ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
+-- Undo migration 284 (the methods payments are received in).
+DROP TABLE IF EXISTS patron_payment_methods;
+ALTER TABLE account_lines DROP COLUMN payment_method;
+-- Undo migration 283 (its column goes with `circulation_settings` below).
+-- Undo migration 282 (its other column goes with `circulation_settings` below).
+ALTER TABLE patrons DROP COLUMN password_set_by_staff;
 -- Undo migration 281 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');

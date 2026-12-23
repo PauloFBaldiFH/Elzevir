@@ -29,8 +29,8 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, CodeList, DeskOption, I18n, Notice, PatronSection, ReadingLine, ReturnWhen,
-    StaffCheckin, StaffPatron,
+    AsideForm, CodeList, DeskOption, I18n, MessagesPanel, Notice, NoticeRow, PatronAlertRow,
+    PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen, StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -324,6 +324,10 @@ fn account_routes() -> axum::Router<AppState> {
             "/equipe/leitores/{id}/conta/{line}/reembolso",
             get(crate::charge_reduction::refund_form).post(crate::charge_reduction::refund),
         )
+        .route(
+            "/equipe/circulacao/formas-de-pagamento",
+            get(crate::patron_payment_methods::methods).post(crate::patron_payment_methods::change),
+        )
 }
 
 /// The enrolment of a patron, from their record.
@@ -602,6 +606,8 @@ type RecordRead = (
         Vec<elzevir_app::accounts::AccountLine>,
         Vec<elzevir_app::holds::PatronHold>,
         Vec<elzevir_app::hold_reasons::CancellationReason>,
+        // The payment methods, by id and name.
+        Vec<(i64, String)>,
     ),
 );
 
@@ -626,6 +632,16 @@ fn read_record(
     let suspended = loans.restrictions(id, day).map_err(unavailable)?;
     let owed = loans.owed(id).map_err(unavailable)?;
     let account = loans.account(id).map_err(unavailable)?;
+    // Offered beside the amount, so only while something is owed.
+    let methods = if owed.0 > 0 {
+        let methods = loans.payment_methods().map_err(unavailable)?;
+        methods
+            .into_iter()
+            .map(|one| (one.id.0, one.name))
+            .collect()
+    } else {
+        Vec::new()
+    };
     let holds = loans.holds(id).map_err(unavailable)?;
     let reasons = if holds.is_empty() {
         Vec::new()
@@ -651,7 +667,7 @@ fn read_record(
         patron,
         (current, held),
         (suspended, situation, dues),
-        (owed, account, holds, reasons),
+        (owed, account, holds, reasons, methods),
     )))
 }
 
@@ -762,14 +778,17 @@ pub(crate) async fn answer(
     page(state, session, headers, ports, id, outcome).await
 }
 
-/// What the record shows beside the operations: the loans as lines, what the patron says they
-/// already returned, and what was sent to them or waits to be.
+/// What the record shows beside the operations: the branches the desk may stand at, the
+/// messages of the patron, the loans as lines, what the patron says they already returned, and
+/// what was sent to them or waits to be.
 struct Beside {
+    desks: Vec<DeskOption>,
+    messages: Option<MessagesPanel>,
     loans: Vec<elzevir_web_templates::LoanLine>,
     claims: elzevir_web_templates::PatronClaims,
-    sent_notices: Vec<elzevir_web_templates::NoticeRow>,
-    serial_alerts: Vec<elzevir_web_templates::PatronAlertRow>,
-    routing_lists: Vec<elzevir_web_templates::PatronRoutingRow>,
+    sent_notices: Vec<NoticeRow>,
+    serial_alerts: Vec<PatronAlertRow>,
+    routing_lists: Vec<PatronRoutingRow>,
 }
 
 impl Beside {
@@ -784,18 +803,25 @@ impl Beside {
 async fn beside(
     state: &AppState,
     session: &ActiveSession,
-    id: PatronId,
+    (at, patron): (Option<BranchId>, &elzevir_app::patrons::Patron),
     loans: Vec<elzevir_web_templates::LoanLine>,
-) -> Beside {
+    messages: crate::patron_messages::Shown,
+) -> Result<Beside, Response> {
+    let id = patron.id;
+    // The patron's own branch stands in only without branches to read.
+    let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
+    let messages = crate::patron_messages::panel(state, patron, messages).await?;
     let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
     let (loans, claims) = crate::return_claims::on_record(state, id, loans).await;
-    Beside {
+    Ok(Beside {
+        desks,
+        messages,
         loans,
         claims,
         sent_notices: crate::notice_center::patron_rows(state, id).await,
         serial_alerts,
         routing_lists,
-    }
+    })
 }
 
 pub(crate) async fn page(
@@ -815,25 +841,23 @@ pub(crate) async fn page(
         let when = (day, at, &instant);
         read_record((&*patrons, &*loans), who, when, awaiting.as_deref())
     });
-    let (patron, (current, held), (suspended, situation, dues), (owed, account, holds, reasons)) =
-        match opened(read.await) {
-            Ok(read) => read,
-            Err(response) => return *response,
-        };
+    let (
+        patron,
+        (current, held),
+        (suspended, situation, dues),
+        (owed, account, holds, reasons, methods),
+    ) = match opened(read.await) {
+        Ok(read) => read,
+        Err(response) => return *response,
+    };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
-    // The patron's own branch stands in only without branches to read.
-    let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
-        Ok(desks) => desks,
-        Err(response) => return response,
-    };
-    let messages = match crate::patron_messages::panel(state, &patron, outcome.messages).await {
-        Ok(messages) => messages,
-        Err(response) => return response,
-    };
     let t = &state.inner.i18n;
     let lines = loan_lines(t, &current, &moment, (outcome.lent.as_deref(), &held));
-    let beside = beside(state, session, id, lines).await;
+    let beside = match beside(state, session, (at, &patron), lines, outcome.messages).await {
+        Ok(beside) => beside,
+        Err(response) => return response,
+    };
     let Ok(send) = crate::security::random_token() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
@@ -863,14 +887,14 @@ pub(crate) async fn page(
         situation,
         ending: crate::patron_situation::enrolment_ending(state, session, &patron, day).await,
         card_length: crate::patron_form_rules::card_length(state).await,
-        messages,
+        messages: beside.messages,
         sections,
         section,
         keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
         loans: beside.loans,
         claims: beside.claims,
-        desks,
+        desks: beside.desks,
         due_preview,
         due_awaiting,
         chosen_due: crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due)),
@@ -894,6 +918,7 @@ pub(crate) async fn page(
         may_charge: session.identity.can(Permission::ManualCharges),
         account: account_rows(t, &account),
         ready: crate::patron_holds::ready_lines(t, &holds, day),
+        payment_methods: methods,
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,

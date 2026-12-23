@@ -200,7 +200,10 @@ fn make(
 }
 
 /// When the loan was claimed, if it was and the claim was not a mistake (item 1).
-fn claim_of_loan(connection: &Connection, loan: LoanId) -> rusqlite::Result<Option<Zoned>> {
+pub(crate) fn claim_of_loan(
+    connection: &Connection,
+    loan: LoanId,
+) -> rusqlite::Result<Option<Zoned>> {
     connection
         .query_row(
             "SELECT made_at FROM return_claims

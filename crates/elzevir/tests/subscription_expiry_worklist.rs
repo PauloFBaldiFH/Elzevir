@@ -547,3 +547,37 @@ fn the_staff_home_counts_subscriptions_ending_soon_or_past() {
     // The header's renewal scope has "to renew" in its hint (interface §22 item 15).
     assert!(!home.contains("to renew</a>"), "{home}");
 }
+
+#[test]
+fn a_subscription_page_warns_when_the_home_counts_it() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "consulta");
+    let home = listed(address, &session, "/equipe", "1 subscription to renew");
+    let counted = home
+        .split("<a class=\"pending-chip\" href=\"/equipe/periodicos/vencimentos?")
+        .nth(1)
+        .and_then(|rest| rest.split('"').next())
+        .unwrap()
+        .replace("&#38;", "&");
+    let worklist = get(address, &session, &format!("{WORKLIST}?{counted}"));
+    for (id, title) in [
+        (1, "Revista Futura"),
+        (2, "Boletim Antigo"),
+        (3, "Gazeta Perene"),
+        (4, "Anuário Encerrado"),
+    ] {
+        let page = get(
+            address,
+            &session,
+            &format!("/equipe/periodicos/assinaturas/{id}"),
+        );
+        assert_status(&page, 200);
+        let warned = page.contains("This subscription has expired")
+            || page.contains("This subscription is about to expire");
+        assert_eq!(warned, worklist.contains(title), "{title}: {page}");
+        assert_eq!(warned, id == 2, "{title}");
+        assert_eq!(page.contains(" days ago."), id == 2, "{title}: {page}");
+    }
+}

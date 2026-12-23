@@ -66,6 +66,8 @@ pub struct ServerRow {
     pub country: String,
     /// Its time limit, in words.
     pub timeout: String,
+    /// The words of its **Test** button with its name; `None` when there is no test.
+    pub test: Option<String>,
     /// The version a change of state starts from.
     pub row_version: i64,
     /// The changes of state it can go through.
@@ -167,6 +169,8 @@ pub struct ServerForm {
     pub timeout: String,
     /// The country.
     pub country: String,
+    /// The word a test looks for; empty for the usual one.
+    pub word: String,
     /// Whether a new server is asked from the start.
     pub in_use: bool,
     /// The field a refusal is about, by its name in the form.
@@ -191,6 +195,28 @@ pub struct ServerConflict {
     pub theirs: String,
 }
 
+/// One step of a test.
+pub struct ServerTestStep {
+    /// Its name.
+    pub name: String,
+    /// How long it took.
+    pub time: String,
+    /// Whether the test stopped at it.
+    pub failed: bool,
+}
+
+/// What a test of the server found (item 5b).
+pub struct ServerTestResult {
+    /// Whether a step failed.
+    pub failed: bool,
+    /// What happened, and what to do.
+    pub text: String,
+    /// Whether what was tested is not what the list keeps.
+    pub unsaved: bool,
+    /// The steps that ran.
+    pub steps: Vec<ServerTestStep>,
+}
+
 /// `GET /equipe/admin/servidores/novo` and `GET /equipe/admin/servidores/{id}`.
 #[derive(Template)]
 #[template(path = "staff_source_server.html")]
@@ -211,10 +237,75 @@ pub struct SourceServerPage<'a> {
     pub refused: Option<String>,
     /// What somebody else saved meanwhile.
     pub conflict: Option<ServerConflict>,
+    /// What the test found.
+    pub tested: Option<ServerTestResult>,
+    /// Whether the server can be tested.
+    pub can_test: bool,
     /// The fields.
     pub form: ServerForm,
     /// Whether the form holds what was not saved.
     pub unsaved: bool,
     /// Where the removal is sent, when it is on the list.
     pub remove: Option<String>,
+}
+
+/// The place of one server's answer in a search.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceSlot {
+    /// Its place among the servers this operator's search asks, from 0.
+    pub place: usize,
+    /// Which server of the list it is, or empty without a list.
+    pub server: String,
+    /// The server's name.
+    pub name: String,
+}
+
+/// One box of the choice.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChosenServer {
+    /// Which server.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether this operator's search asks it.
+    pub asked: bool,
+    /// Whether it is past the most servers a search asks.
+    pub left_out: bool,
+}
+
+/// Which servers this operator's search asks
+/// (docs/specs/catalog/copy-cataloging.md, items 4c to 4f).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceChoice {
+    /// The kind of records, by its stored name.
+    pub records: &'static str,
+    /// How many are asked, of how many.
+    pub summary: String,
+    /// The servers that can be chosen, in the library's order.
+    pub servers: Vec<ChosenServer>,
+    /// Whether the choice is not the library's.
+    pub differs: bool,
+    /// Whether no server is asked.
+    pub none: bool,
+    /// What the last change could not do.
+    pub said: Option<String>,
+}
+
+/// The servers a search asks, and the choice of them when the library keeps a list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StationSources {
+    /// The servers asked, in order.
+    pub slots: Vec<SourceSlot>,
+    /// The choice.
+    pub choice: Option<SourceChoice>,
+}
+
+/// `POST /equipe/acervo/servidores-da-busca`.
+#[derive(Template)]
+#[template(path = "staff_source_choice_answer.html")]
+pub struct SourceChoiceAnswer<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What is kept now.
+    pub sources: StationSources,
 }

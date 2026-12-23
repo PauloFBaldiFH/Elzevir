@@ -16,7 +16,7 @@ pub mod run;
 pub mod spreadsheet;
 pub mod studio;
 
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, Money};
 use jiff::civil::{Date, DateTime};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
@@ -58,6 +58,30 @@ impl Period {
             && self.from <= self.to
             && self.to <= self.from.saturating_add(365.days())
     }
+}
+
+/// How the money of a line of the report of payments came or went (item 9b).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MoneyLine {
+    /// Payments received in the method of this name.
+    Received(String),
+    /// Payments whose method was not stated.
+    NotStated,
+    /// Refunds handed to the patron.
+    HandedBack,
+}
+
+/// The payments of one branch in one method, or what it handed back.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaymentsLine {
+    /// The branch's name; none for an entry without one.
+    pub branch: Option<String>,
+    /// Which money.
+    pub what: MoneyLine,
+    /// How many entries.
+    pub entries: u64,
+    /// How much, always positive.
+    pub amount: Money,
 }
 
 /// Event counts at one branch, optionally broken down by category.
@@ -231,7 +255,8 @@ pub trait ReportReader: Send + Sync {
     ) -> Result<run::ReportPage, run::RunError>;
 
     /// Every line of a block report in its order, as this operator may read it now, each given
-    /// to `visit` until it breaks. All are of one instant, and none is kept.
+    /// to `visit` until it breaks. All are of one instant, and none is kept. It returns their
+    /// totals, when the report has them and nothing broke.
     ///
     /// # Errors
     /// On a refusal, a read over [`run::EXPORT_DEADLINE`], or a storage failure.
@@ -240,7 +265,7 @@ pub trait ReportReader: Send + Sync {
         operator: crate::staff::StaffId,
         filled: compiler::Filled<'_>,
         visit: &mut dyn FnMut(Vec<Option<studio::Cell>>) -> std::ops::ControlFlow<()>,
-    ) -> Result<(), run::RunError>;
+    ) -> Result<Option<run::Totals>, run::RunError>;
 
     /// What each of these lists of the library offers, by name
     /// (docs/specs/operations/reports.md, "Report questions", item 2).
@@ -491,6 +516,14 @@ pub trait ReportReader: Send + Sync {
     ///
     /// When storage fails.
     fn circulation(&self, period: Period) -> Result<Vec<CirculationLine>, ReportError>;
+
+    /// The money received and handed back in `period`, by branch and method, in name order
+    /// (item 9b).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn payments(&self, period: Period) -> Result<Vec<PaymentsLine>, ReportError>;
 
     /// The Items of the collection, by main class and content, classes in order.
     ///

@@ -104,9 +104,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::FinishCataloging(instance) => {
             crate::titles_to_catalog::finish(tx, *instance)?
         }
+        CatalogCommand::AddDeskRecord(record) => crate::desk_records::add(tx, record)?,
+        CatalogCommand::ReviewDeskRecord(review) => crate::desk_records::review(tx, *review)?,
         CatalogCommand::PurgeDeletion(purge) => crate::record_bin::purge_deletion(tx, *purge)?,
         CatalogCommand::UndoSave(undo) => crate::record_bin::undo_save(tx, *undo)?,
         CatalogCommand::MergeInstances(merge) => crate::record_merge::merge_instances(tx, merge)?,
+        CatalogCommand::MergeWorks(merge) => crate::record_merge::merge_works(tx, merge)?,
+        CatalogCommand::MergeHubs(merge) => crate::record_merge::merge_hubs(tx, merge)?,
         CatalogCommand::UndoMerge(undo) => crate::record_merge::undo_merge(tx, *undo)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
@@ -280,7 +284,7 @@ fn add_instance_of_work(
 /// `catalog.add_record`, and `catalog.add_part` with the host entries of the new
 /// Instance written after it in the same transaction (docs/specs/catalog/parts-and-host.md,
 /// item 23): a refused row leaves no record behind.
-fn added(
+pub(crate) fn added(
     tx: &WriteTx<'_>,
     record: &NewRecord,
     hosts: &[elzevir_app::host_editing::HostChoice],
@@ -1632,6 +1636,16 @@ impl CatalogReader for ElzevirStore {
     ) -> Result<Option<elzevir_app::block_deletion::DeletionPreview>, CatalogReadError> {
         self.readers()
             .read(|c| crate::block_deletion::preview(c, block))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn merge_preview(
+        &self,
+        kept: EntityRef,
+        absorbed: EntityRef,
+    ) -> Result<Option<elzevir_app::record_merge::MergePreview>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::record_merge::preview(c, kept, absorbed))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

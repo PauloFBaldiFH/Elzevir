@@ -143,6 +143,8 @@ pub struct CirculationRow {
     pub hold_debt_limit: Option<MoneyLimit>,
     /// `circulation.debt.overdue_fine_cap` (Koha: `MaxFine`).
     pub overdue_fine_cap: Option<MoneyLimit>,
+    /// `circulation.debt.require_payment_method` (Koha: `RequirePaymentType`).
+    pub require_payment_method: Option<bool>,
     /// `circulation.desk_blocks.allow_fine_override` (Koha: `AllowFineOverride`).
     pub allow_fine_override: Option<bool>,
     /// `circulation.desk_blocks.all_fines_need_override` (Koha: `AllFinesNeedOverride`).
@@ -219,6 +221,9 @@ pub struct CirculationRow {
     /// `circulation.desk_search.item_barcode_fallback_search` (Koha:
     /// `itemBarcodeFallbackSearch`).
     pub item_barcode_fallback_search: Option<bool>,
+    /// `circulation.enrolment.patron_folded_fields` (Koha: `CollapseFieldsPatronAddForm` and
+    /// `PatronQuickAddFields`).
+    pub patron_folded_fields: Option<FormFields>,
     /// `circulation.enrolment.dependent_prefill_fields` (Koha: `PrefillGuaranteeField`).
     pub dependent_prefill_fields: Option<SharedFields>,
     /// `circulation.enrolment.update_expiry_date_on_category_change` (Koha:
@@ -250,6 +255,9 @@ pub struct CirculationRow {
     /// `circulation.privacy.unsubscribe_reflection_days` (Koha:
     /// `UnsubscribeReflectionDelay`).
     pub unsubscribe_reflection_days: Option<u32>,
+    /// `circulation.enrolment.change_staff_password` (Koha:
+    /// `ForcePasswordResetWhenSetByStaff`).
+    pub change_staff_password: Option<bool>,
     /// `circulation.return_claims.claim_returned_charge_fee` (Koha:
     /// `ClaimReturnedChargeFee`).
     pub claim_returned_charge_fee: Option<ClaimCharge>,
@@ -276,6 +284,7 @@ impl CirculationRow {
         renewal_debt_limit: None,
         hold_debt_limit: None,
         overdue_fine_cap: None,
+        require_payment_method: None,
         allow_fine_override: None,
         all_fines_need_override: None,
         overdues_block_renewing: None,
@@ -307,6 +316,7 @@ impl CirculationRow {
         print_notices_max_lines: None,
         email_overdues_no_email: None,
         item_barcode_fallback_search: None,
+        patron_folded_fields: None,
         dependent_prefill_fields: None,
         update_expiry_date_on_category_change: None,
         update_messaging_prefs_on_category_change: None,
@@ -319,6 +329,7 @@ impl CirculationRow {
         notice_email: None,
         policy_consent: None,
         unsubscribe_reflection_days: None,
+        change_staff_password: None,
         claim_returned_charge_fee: None,
         claim_returned_lost_value: None,
         claim_returned_term_days: None,
@@ -386,6 +397,7 @@ pub struct CirculationPolicy {
     renewal_debt_limit: Resolved<MoneyLimit>,
     hold_debt_limit: Resolved<MoneyLimit>,
     overdue_fine_cap: Resolved<MoneyLimit>,
+    require_payment_method: Resolved<bool>,
     allow_fine_override: Resolved<bool>,
     all_fines_need_override: Resolved<bool>,
     overdues_block_renewing: Resolved<OverduesBlockRenewing>,
@@ -409,6 +421,7 @@ pub struct CirculationPolicy {
     print_notices_max_lines: Resolved<u32>,
     email_overdues_no_email: Resolved<bool>,
     item_barcode_fallback_search: Resolved<bool>,
+    patron_folded_fields: Resolved<FormFields>,
     dependent_prefill_fields: Resolved<SharedFields>,
     update_expiry_date_on_category_change: Resolved<OnCategoryChange>,
     update_messaging_prefs_on_category_change: Resolved<OnCategoryChange>,
@@ -421,6 +434,7 @@ pub struct CirculationPolicy {
     notice_email: Resolved<NoticeEmail>,
     policy_consent: Resolved<PolicyConsent>,
     unsubscribe_reflection_days: Resolved<u32>,
+    change_staff_password: Resolved<bool>,
     return_claims: ReturnClaimChoices,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
@@ -771,6 +785,10 @@ impl CirculationPolicy {
                 row.saved(row.overdue_fine_cap),
                 koha_money(ChoiceKey::OverdueFineCap),
             ),
+            require_payment_method: saved_or_koha(
+                row.saved(row.require_payment_method),
+                koha_boolean(ChoiceKey::RequirePaymentMethod),
+            ),
             allow_fine_override: saved_or_koha(
                 row.saved(row.allow_fine_override),
                 koha_boolean(ChoiceKey::AllowFineOverride),
@@ -850,6 +868,10 @@ impl CirculationPolicy {
                 row.saved(row.item_barcode_fallback_search),
                 koha_boolean(ChoiceKey::ItemBarcodeFallbackSearch),
             ),
+            patron_folded_fields: saved_or_koha(
+                row.saved(row.patron_folded_fields),
+                FormFields::NONE,
+            ),
             dependent_prefill_fields: saved_or_koha(
                 row.saved(row.dependent_prefill_fields),
                 SharedFields::KOHA_DEFAULT,
@@ -875,6 +897,10 @@ impl CirculationPolicy {
             unsubscribe_reflection_days: saved_or_koha(
                 row.saved(row.unsubscribe_reflection_days),
                 koha_whole_number(ChoiceKey::UnsubscribeReflectionDays),
+            ),
+            change_staff_password: saved_or_koha(
+                row.saved(row.change_staff_password),
+                koha_boolean(ChoiceKey::ChangeStaffPassword),
             ),
             patron_changes_pickup: saved_or_koha(
                 row.saved(row.patron_changes_pickup),
@@ -1064,6 +1090,13 @@ impl CirculationPolicy {
         self.high_holds.ignored
     }
 
+    /// Whether a payment states the method it was received in (Koha: `RequirePaymentType`,
+    /// off).
+    #[must_use]
+    pub const fn require_payment_method(&self) -> Resolved<bool> {
+        self.require_payment_method
+    }
+
     /// How many days before an enrolment ends its notice goes; zero for no notice (Koha:
     /// `MembershipExpiryDaysNotice`, empty, read as 0).
     #[must_use]
@@ -1141,6 +1174,13 @@ impl CirculationPolicy {
         self.patron_hidden_fields
     }
 
+    /// The patron fields the desk form keeps folded (Koha: `CollapseFieldsPatronAddForm` and
+    /// `PatronQuickAddFields`).
+    #[must_use]
+    pub const fn patron_folded_fields(&self) -> Resolved<FormFields> {
+        self.patron_folded_fields
+    }
+
     /// The guarantor's fields copied into a dependent's form (Koha:
     /// `PrefillGuaranteeField`).
     #[must_use]
@@ -1214,12 +1254,13 @@ impl CirculationPolicy {
         }
     }
 
-    /// The patron form both choices make.
+    /// The patron form its three choices make.
     #[must_use]
     pub const fn patron_form(&self) -> PatronForm {
         PatronForm {
             required: self.patron_required_fields.value,
             hidden: self.patron_hidden_fields.value,
+            folded: self.patron_folded_fields.value,
         }
     }
 
@@ -1306,6 +1347,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn unsubscribe_reflection_days(&self) -> Resolved<u32> {
         self.unsubscribe_reflection_days
+    }
+
+    /// Whether a patron whose password the staff set has to choose another one before using
+    /// their account (Koha: `ForcePasswordResetWhenSetByStaff`, off).
+    #[must_use]
+    pub const fn change_staff_password(&self) -> Resolved<bool> {
+        self.change_staff_password
     }
 
     /// Whether a claim that an Item was returned charges the patron for its loss (Koha:
