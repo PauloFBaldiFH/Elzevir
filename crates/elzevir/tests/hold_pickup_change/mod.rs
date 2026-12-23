@@ -51,6 +51,9 @@ fn held(data: &Path, statuses: &str, waits: bool) -> (Server, SocketAddr, i64) {
             pickup: central,
             at: jiff::Zoned::now(),
             by_patron: false,
+            from: None,
+            until: None,
+            note: None,
         })),
     ) else {
         panic!("no hold");
