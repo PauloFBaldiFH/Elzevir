@@ -426,6 +426,34 @@ fn domain_refused(refusal: DomainRefusal) -> CommandFailed<WriteRefusal> {
     })
 }
 
+/// The Item is at the desk's branch and, when it was lost, `found` there, with what finding
+/// it does to the account.
+fn received(
+    connection: &Connection,
+    rules: &[CirculationRule],
+    (item, found): (i64, bool),
+    request: &CheckinRequest,
+    circulation: &CirculationPolicy,
+) -> rusqlite::Result<LostFound> {
+    let lost_on = crate::lost_found::lost_on(connection, item, &request.at)?;
+    connection.execute(
+        "UPDATE items SET holding_branch = ?2, lost = CASE WHEN ?3 THEN 0 ELSE lost END,
+                          lost_on = CASE WHEN ?3 THEN NULL ELSE lost_on END,
+                          row_version = row_version + 1
+         WHERE id = ?1",
+        params![item, request.desk.0, found],
+    )?;
+    if !found {
+        return Ok(LostFound::default());
+    }
+    let place = FoundAt {
+        desk: Some(request.desk),
+        checkin: true,
+        lost_on,
+    };
+    crate::lost_found::found(connection, rules, item, place, (&request.at, circulation))
+}
+
 /// Applies `circ.checkin` inside the writer's transaction.
 ///
 /// Koha: `C4::Circulation::AddReturn`.
@@ -496,19 +524,8 @@ pub(crate) fn checkin_with(
         }
     }
     let found = done.lost == LostOutcome::Found;
-    let lost_on = crate::lost_found::lost_on(connection, item.id, &request.at).map_err(storage)?;
-    bring_to(connection, item.id, request.desk, found).map_err(storage)?;
-    let lost_found = if found {
-        let place = FoundAt {
-            desk: Some(request.desk),
-            checkin: true,
-            lost_on,
-        };
-        let moment = (&request.at, circulation);
-        crate::lost_found::found(connection, &rules, item.id, place, moment).map_err(storage)?
-    } else {
-        LostFound::default()
-    };
+    let lost_found =
+        received(connection, &rules, (item.id, found), request, circulation).map_err(storage)?;
     record_transfer(connection, done.destination, transfer, item.id, request).map_err(storage)?;
     let not_on_loan = done.loan == LoanOutcome::NotOnLoan;
     let repeats = if not_on_loan {
@@ -569,22 +586,6 @@ fn pass_the_desk(
     let place = crate::shelf_rules::pass(connection, DeskMoment::CheckIn, item)?;
     let status = crate::desk_statuses::pass(connection, DeskMoment::CheckIn, item)?;
     Ok((place, status))
-}
-
-/// The Item is now at the desk's branch and, when it was `found`, lost no more.
-fn bring_to(
-    connection: &Connection,
-    item: i64,
-    desk: BranchId,
-    found: bool,
-) -> rusqlite::Result<usize> {
-    connection.execute(
-        "UPDATE items SET holding_branch = ?2, lost = CASE WHEN ?3 THEN 0 ELSE lost END,
-                          lost_on = CASE WHEN ?3 THEN NULL ELSE lost_on END,
-                          row_version = row_version + 1
-         WHERE id = ?1",
-        params![item, desk.0, found],
-    )
 }
 
 /// Sets the Item aside for the hold it answers, when the desk asks and the library chose so;

@@ -1850,15 +1850,10 @@ fn api_token(address: SocketAddr) -> String {
     body.get("token").unwrap().as_str().unwrap().to_owned()
 }
 
-#[test]
-fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
-    let data = tempfile::tempdir().unwrap();
-    let ana = library(data.path());
-    stock(data.path());
-    late_return(data.path(), ana);
-    let store = open(data.path());
+/// Every loan may be renewed once, for seven days.
+fn allow_one_renewal(store: &elzevir_store::ElzevirStore) {
     submit(
-        &store,
+        store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
             scope: RuleScopeKey::default(),
             values: vec![
@@ -1867,6 +1862,16 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
             ],
         })),
     );
+}
+
+#[test]
+fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    late_return(data.path(), ana);
+    let store = open(data.path());
+    allow_one_renewal(&store);
     // Lent now, as the server reads the real clock: the loan is not overdue.
     submit(
         &store,

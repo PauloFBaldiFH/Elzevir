@@ -1193,6 +1193,7 @@ const fn table(domain: ChoiceDomain) -> &'static str {
 }
 
 /// The column that holds the choice in its domain's row.
+#[expect(clippy::too_many_lines, reason = "one match arm per choice")]
 const fn column(choice: ChoiceKey) -> &'static str {
     match choice {
         ChoiceKey::ReturnBeforeExpiry => "return_before_expiry",

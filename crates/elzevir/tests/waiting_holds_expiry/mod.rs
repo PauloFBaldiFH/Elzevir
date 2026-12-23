@@ -119,11 +119,11 @@ fn the_item_of_an_expired_hold_passes_to_the_next_one() {
     let staff = sign_in(address, "res");
     let page = request(address, "GET", "/equipe/circulacao/aguardando", &staff, "");
     assert_status(&page, 200);
-    let (_, part) = page.split_once("Passed to the next hold (1)").unwrap();
-    let (part, _) = part.split_once("</section>").unwrap();
-    assert!(part.contains("<td>0001</td>"), "{part}");
-    assert!(part.contains("Keep it on the hold shelf with a new slip."));
-    assert!(part.contains(&format!("/equipe/leitores/{next}?secao=reservas")));
+    let (_, section) = page.split_once("Passed to the next hold (1)").unwrap();
+    let (section, _) = section.split_once("</section>").unwrap();
+    assert!(section.contains("<td>0001</td>"), "{section}");
+    assert!(section.contains("Keep it on the hold shelf with a new slip."));
+    assert!(section.contains(&format!("/equipe/leitores/{next}?secao=reservas")));
     let history = format!("/equipe/leitores/{next}/reservas/{hold}/historico");
     let page = request(address, "GET", &history, &staff, "");
     assert_status(&page, 200);
