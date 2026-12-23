@@ -533,11 +533,11 @@ mod tests {
             standard_identifier: "11",
         })
         .unwrap();
-        let order: String = whole
-            .fields()
-            .map(|(_, value)| format!("{value} "))
-            .collect();
-        assert_eq!(order, "4 10 9 1 2 8 6 5 11 7 3 ");
+        let order: Vec<_> = whole.fields().map(|(_, value)| value).collect();
+        assert_eq!(
+            order,
+            ["4", "10", "9", "1", "2", "8", "6", "5", "11", "7", "3"]
+        );
         assert_eq!(
             DraftQuery::new(&TypedQuery {
                 isbn: " ",
