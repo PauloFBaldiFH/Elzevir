@@ -169,7 +169,7 @@ const DESK_SEARCH_COLUMNS: [(&str, &str); 1] = [(
          CHECK (item_barcode_fallback_search IN (0, 1))",
 )];
 
-/// The group "Returns the patron claims" (migration 287; return-claims.md): whether a claim
+/// The group "Returns the patron claims" (migration 291; return-claims.md): whether a claim
 /// charges the patron, and the lost status of the Item; empty means Koha's value.
 const RETURN_CLAIM_COLUMNS: [(&str, &str); 2] = [
     (
@@ -184,13 +184,13 @@ const RETURN_CLAIM_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 287: adds the columns of the group "Returns the patron claims" that the row
+/// Migration 291: adds the columns of the group "Returns the patron claims" that the row
 /// lacks.
 pub(crate) fn add_return_claim_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RETURN_CLAIM_COLUMNS)
 }
 
-/// The rest of the group (migration 288; return-claims.md, items 12, 15 and 16): the term of
+/// The rest of the group (migration 292; return-claims.md, items 12, 15 and 16): the term of
 /// an open claim, the number that warns, and how long a settled one is kept.
 const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     (
@@ -210,7 +210,7 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// What the list of holds to pull does with an Item not found (migration 290;
+/// What the list of holds to pull does with an Item not found (migration 294;
 /// holds-to-pull.md, item 10).
 const PULL_LOSS_COLUMNS: [(&str, &str); 2] = [
     (
@@ -226,12 +226,12 @@ const PULL_LOSS_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 290: adds the columns of an Item not found that the row lacks.
+/// Migration 294: adds the columns of an Item not found that the row lacks.
 pub(crate) fn add_pull_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PULL_LOSS_COLUMNS)
 }
 
-/// The lost status an Item gets when its loss is settled (migration 289; lost-items.md, item
+/// The lost status an Item gets when its loss is settled (migration 293; lost-items.md, item
 /// 20).
 const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
     (
@@ -246,12 +246,12 @@ const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 289: adds the columns of the status of a settled loss that the row lacks.
+/// Migration 293: adds the columns of the status of a settled loss that the row lacks.
 pub(crate) fn add_settled_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SETTLED_LOSS_COLUMNS)
 }
 
-/// Migration 288: adds the columns of the term, the warning and the keeping of claims that
+/// Migration 292: adds the columns of the term, the warning and the keeping of claims that
 /// the row lacks.
 pub(crate) fn add_return_claim_days_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RETURN_CLAIM_DAYS_COLUMNS)
@@ -583,6 +583,19 @@ pub(crate) fn add_staff_password_column(connection: &Connection) -> rusqlite::Re
     )
 }
 
+/// Adds the fields that split the loan counts (loan-counts.md, item 5), Koha's names joined
+/// by commas, when the row lacks them (schema.rs, `LOAN_COUNTS_VERSION`).
+pub(crate) fn add_loan_counts_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "loan_count_fields",
+            "ALTER TABLE circulation_settings ADD COLUMN loan_count_fields TEXT
+             CHECK (length(loan_count_fields) <= 64)",
+        )],
+    )
+}
+
 /// Whether a payment states its method (migration 285; account.md, item 54); empty means
 /// Koha's default, no.
 const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
@@ -594,6 +607,77 @@ const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
 /// Migration 285: adds the column of the choice to require a payment method.
 pub(crate) fn add_payment_method_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PAYMENT_METHOD_COLUMN)
+}
+
+/// The choices that `elzevir.toml` could already set of the groups "Loans and due dates" and
+/// "Enrolment" (migration 290; policy-choices.md, item 29), one column each: Koha's name of
+/// the value, or yes and no; empty means the file or Koha's default still gives the value.
+const LOAN_COLUMNS: [(&str, &str); 7] = [
+    (
+        "renewal_base",
+        "ALTER TABLE circulation_settings ADD COLUMN renewal_base TEXT
+             CHECK (renewal_base IN ('date_due', 'now'))",
+    ),
+    (
+        "automatic_renewal_base",
+        "ALTER TABLE circulation_settings ADD COLUMN automatic_renewal_base TEXT
+             CHECK (automatic_renewal_base IN ('date_due', 'now'))",
+    ),
+    (
+        "automatic_renewal_notices",
+        "ALTER TABLE circulation_settings ADD COLUMN automatic_renewal_notices TEXT
+             CHECK (automatic_renewal_notices IN ('preferences', 'never'))",
+    ),
+    (
+        "patrons_control_automatic_renewal",
+        "ALTER TABLE circulation_settings ADD COLUMN patrons_control_automatic_renewal INTEGER
+             CHECK (patrons_control_automatic_renewal IN (0, 1))",
+    ),
+    (
+        "on_site_checkouts",
+        "ALTER TABLE circulation_settings ADD COLUMN on_site_checkouts INTEGER
+             CHECK (on_site_checkouts IN (0, 1))",
+    ),
+    (
+        "record_local_use",
+        "ALTER TABLE circulation_settings ADD COLUMN record_local_use INTEGER
+             CHECK (record_local_use IN (0, 1))",
+    ),
+    (
+        "enrolment_renewal_base",
+        "ALTER TABLE circulation_settings ADD COLUMN enrolment_renewal_base TEXT
+             CHECK (enrolment_renewal_base IN ('now', 'dateexpiry', 'combination'))",
+    ),
+];
+
+/// Migration 290: adds each column of the choices the file could already set.
+pub(crate) fn add_loan_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LOAN_COLUMNS)
+}
+
+/// The group "Holds" (migration 290; policy-choices.md, item 31), one column each: yes and
+/// no, and a whole number; empty means the file or Koha's default still gives the value.
+const HOLD_COLUMNS: [(&str, &str); 3] = [
+    (
+        "patrons_suspend_holds",
+        "ALTER TABLE circulation_settings ADD COLUMN patrons_suspend_holds INTEGER
+             CHECK (patrons_suspend_holds IN (0, 1))",
+    ),
+    (
+        "expire_waiting_holds",
+        "ALTER TABLE circulation_settings ADD COLUMN expire_waiting_holds INTEGER
+             CHECK (expire_waiting_holds IN (0, 1))",
+    ),
+    (
+        "total_holds_limit",
+        "ALTER TABLE circulation_settings ADD COLUMN total_holds_limit INTEGER
+             CHECK (total_holds_limit BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 290: adds each column of the group "Holds".
+pub(crate) fn add_hold_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_COLUMNS)
 }
 
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
@@ -707,6 +791,17 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
+        ChoiceKey::LoanCountFields => "loan_count_fields",
+        ChoiceKey::RenewalBase => "renewal_base",
+        ChoiceKey::AutomaticRenewalBase => "automatic_renewal_base",
+        ChoiceKey::AutomaticRenewalNotices => "automatic_renewal_notices",
+        ChoiceKey::PatronsControlAutomaticRenewal => "patrons_control_automatic_renewal",
+        ChoiceKey::OnSiteCheckouts => "on_site_checkouts",
+        ChoiceKey::RecordLocalUse => "record_local_use",
+        ChoiceKey::EnrolmentRenewalBase => "enrolment_renewal_base",
+        ChoiceKey::PatronsSuspendHolds => "patrons_suspend_holds",
+        ChoiceKey::ExpireWaitingHolds => "expire_waiting_holds",
+        ChoiceKey::TotalHoldsLimit => "total_holds_limit",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -760,6 +855,19 @@ pub(crate) fn apply(
         CirculationSettingsCommand::MigrateKoha { values } => {
             for (choice, value) in values {
                 write(connection, *choice, Some(*value), None)?;
+            }
+        }
+        CirculationSettingsCommand::TakeFile {
+            values,
+            row_version,
+        } => {
+            // Each write raises the version, so only the first one compares it: all of
+            // them are in the command's transaction.
+            for (index, (choice, value)) in values.iter().enumerate() {
+                let version = (index == 0).then_some(*row_version);
+                if !write(connection, *choice, Some(*value), version)? {
+                    return Err(refused(CirculationSettingsRefusal::Stale));
+                }
             }
         }
         CirculationSettingsCommand::ExceptionReason(change) => {
@@ -984,6 +1092,10 @@ impl CirculationSettingsStore for ElzevirStore {
         self.readers()
             .read(|connection| crate::policy::circulation_policy(connection, &self.circulation))
             .map_err(|e| unavailable(&e))
+    }
+
+    fn file_policy(&self) -> CirculationPolicy {
+        CirculationPolicy::resolve(&self.circulation, &CirculationRow::EMPTY)
     }
 
     fn impact(

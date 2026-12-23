@@ -37,9 +37,36 @@
 {% include "author_table_inspection.html" %}
 {% include "author_table_preview.html" %}
 <datalist id="call-schemes"><option value="primary"></option><option value="ddc"></option><option value="udc"></option><option value="lcc"></option></datalist>
+{# The parts of a layout as rows (docs/specs/catalog/call-number.md, section 36). elzevir-staff.js puts one copy in each
+   profile and keeps the written layout, the only value sent. #}
+<template id="call-builder">
+<fieldset class="call-builder call-wide" data-refused="{{ t.get("call-builder-text") }}">
+<legend>{{ t.get("call-builder") }}</legend>
+<p class="form-hint">{{ t.get("call-builder-hint") }}</p>
+<p class="codes-alert codes-refused" role="alert" hidden>{{ t.get("call-builder-unread") }}</p>
+<ol>
+{% for (part, label) in [("class", "call-part-class"), ("notation", "call-part-notation"), ("edition", "call-part-edition"), ("year", "call-part-year"), ("volume", "call-part-volume"), ("chronology", "call-part-chronology"), ("copy", "call-part-copy"), ("inventory", "call-part-inventory")] %}{% let name = t.get(label) %}
+<li data-part="{{ part }}">
+<label class="call-part-use"><input type="checkbox"> {{ name }}</label>
+<label>{{ t.get("call-part-before") }}<input class="call-part-before" maxlength="64" spellcheck="false" aria-label="{{ t.get_with("call-part-before-row", "part", name) }}"></label>
+<label>{{ t.get("call-part-after") }}<input class="call-part-after" maxlength="64" spellcheck="false" aria-label="{{ t.get_with("call-part-after-row", "part", name) }}"></label>
+<span class="call-part-moves"><button type="button" data-move="up" aria-label="{{ t.get_with("call-part-up", "part", name) }}">↑</button>
+<button type="button" data-move="down" aria-label="{{ t.get_with("call-part-down", "part", name) }}">↓</button></span>
+</li>
+{% endfor %}
+</ol>
+</fieldset>
+</template>
 {% for profile in profiles %}
-<details{% if profile.name.is_empty() && profiles.len() == 1 %} open{% endif %}>
+<details{% if profile.name.is_empty() %} id="call-new"{% if profiles.len() == 1 || self.started() %} open{% endif %}{% endif %}>
 <summary>{% if profile.name.is_empty() %}{{ t.get("call-profile-new") }}{% else %}{{ profile.name }}{% endif %}</summary>
+{% if profile.name.is_empty() %}<nav class="call-starters" aria-labelledby="call-starters-title">
+<h3 id="call-starters-title">{{ t.get("call-starters") }}</h3>
+<p class="form-hint">{{ t.get("call-starters-hint") }}</p>
+<ul>{% for starter in starters %}
+<li><a href="/equipe/admin/catalogo?modelo={{ starter.code }}#call-new"{% if starter.selected %} aria-current="true"{% endif %}>{{ starter.label }}</a> <code>{{ starter.example }}</code></li>{% endfor %}
+</ul>
+</nav>{% endif %}
 <form method="post" action="/equipe/admin/catalogo/chamada" class="call-profile">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="row_version" value="{{ row_version }}">
@@ -141,7 +168,7 @@
 <option value="never"{% if profile.copy == "never" %} selected{% endif %}>{{ t.get("call-never") }}</option>
 </select></label>
 <label>{{ t.get("call-separator") }}<input name="separator" maxlength="8" value="{{ profile.separator }}"></label>
-<label class="call-wide">{{ t.get("call-layout") }}<input name="layout" required maxlength="256" spellcheck="false" value="{{ profile.layout }}"></label>
+<label class="call-wide call-layout">{{ t.get("call-layout") }}<input name="layout" required maxlength="256" spellcheck="false" value="{{ profile.layout }}"></label>
 <p class="form-hint call-wide">{{ t.get("call-layout-hint") }}
 <code>&#123;class&#125; &#123;notation&#125; &#123;edition&#125; &#123;year&#125; &#123;volume&#125; &#123;chronology&#125; &#123;copy&#125; &#123;inventory&#125;</code></p>
 <div class="form-actions call-wide">

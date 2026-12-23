@@ -26,8 +26,13 @@ use crate::staff::{SESSION_COOKIE, cookie, current_session};
 use crate::{AppState, own_key, render};
 
 mod answering;
+mod deposit;
+mod edit;
 mod guide;
+mod name;
 mod patron;
+mod proposal;
+mod renewal;
 mod station;
 mod talk;
 
@@ -56,6 +61,14 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/ia/assistente/nova", post(start_again))
         .route("/equipe/ia/assistente/leitores", post(patron::search))
         .route("/equipe/ia/assistente/leitor/{n}", get(patron::card))
+        .route(
+            "/equipe/ia/assistente/proposta/{n}",
+            get(proposal::card).post(proposal::confirm),
+        )
+        .route(
+            "/equipe/ia/assistente/proposta/{n}/descartar",
+            post(proposal::discard),
+        )
         .route("/equipe/ia/assistente/parar", post(stop))
         .layer(middleware::map_response(async |mut response: Response| {
             let never = HeaderValue::from_static("no-store");

@@ -1234,16 +1234,29 @@ const MIGRATIONS: &[&str] = &[
     // 286: why a rule restricted a patron (suspension.md, items 25 to 27), a column added by
     // `restrictions::add_origin` when missing.
     "",
-    // 287: what patrons say they already returned (return-claims.md), and its two choices,
+    // 287: the loans by the day they were made, for reports of a period (reports.md, "Loans in
+    // a report", item 7).
+    "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
+     CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
+    // 288: what each batch changed in the patrons (patron-batches.md).
+    include_str!("patron_batches.sql"),
+    // 289: the fields that split the loan counts of the patron record (loan-counts.md, item
+    // 5), the column `circulation_settings::add_loan_counts_column` adds when missing.
+    "",
+    // 290: the loan, enrolment and hold choices that `elzevir.toml` could already set
+    // (policy-choices.md, items 29 and 31), columns added by
+    // `circulation_settings::add_loan_columns`, `circulation_settings::add_hold_columns`.
+    "",
+    // 291: what patrons say they already returned (return-claims.md), and its two choices,
     // columns added by `circulation_settings::add_return_claim_columns` when missing.
     include_str!("return_claims.sql"),
-    // 288: the term, the warning and the keeping of claims (return-claims.md), columns added
+    // 292: the term, the warning and the keeping of claims (return-claims.md), columns added
     // by `circulation_settings::add_return_claim_days_columns` when missing.
     "SELECT 1;",
-    // 289: the lost status of an Item whose loss is paid or written off (lost-items.md),
+    // 293: the lost status of an Item whose loss is paid or written off (lost-items.md),
     // columns added by `circulation_settings::add_settled_loss_columns` when missing.
     "SELECT 1;",
-    // 290: an Item not found when its hold is pulled (holds-to-pull.md), columns added by
+    // 294: an Item not found when its hold is pulled (holds-to-pull.md), columns added by
     // `circulation_settings::add_pull_loss_columns` when missing.
     "SELECT 1;",
 ];
@@ -1413,14 +1426,18 @@ const PAYMENT_METHOD_VERSION: i64 = 284;
 const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
 /// The migration that adds why a rule restricted a patron (W2-32).
 const RESTRICTION_ORIGIN_VERSION: i64 = 286;
+/// The migration of the loan counts of the patron record (W2-26).
+const LOAN_COUNTS_VERSION: i64 = 289;
+/// The migration that adds the loan, enrolment and hold choices that `elzevir.toml` could already set.
+const LIBRARY_CHOICES_VERSION: i64 = 290;
 /// The migration of the claims of returned Items and of their choices (W3-19).
-const RETURN_CLAIMS_VERSION: i64 = 287;
+const RETURN_CLAIMS_VERSION: i64 = 291;
 /// The migration of the term, the warning and the keeping of those claims (W3-19).
-const RETURN_CLAIM_DAYS_VERSION: i64 = 288;
+const RETURN_CLAIM_DAYS_VERSION: i64 = 292;
 /// The migration of the lost status of a loss paid or written off (W3-19).
-const SETTLED_LOSS_VERSION: i64 = 289;
+const SETTLED_LOSS_VERSION: i64 = 293;
 /// The migration of an Item not found when its hold is pulled (W3-19).
-const PULL_LOSS_VERSION: i64 = 290;
+const PULL_LOSS_VERSION: i64 = 294;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1709,6 +1726,11 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_payment_method_column(connection)?;
         }
         RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
+        LOAN_COUNTS_VERSION => crate::circulation_settings::add_loan_counts_column(connection)?,
+        LIBRARY_CHOICES_VERSION => {
+            crate::circulation_settings::add_loan_columns(connection)?;
+            crate::circulation_settings::add_hold_columns(connection)?;
+        }
         _ => {}
     }
     Ok(())

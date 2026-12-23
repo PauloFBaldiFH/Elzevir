@@ -100,6 +100,7 @@ pub(crate) fn merge_works(tx: &WriteTx<'_>, merge: &WorkMerge) -> Checked<Catalo
     keep_manifest(connection, batch, &manifest)?;
     let related = manifest.related.iter().map(|by| work(by.work));
     Ok(CatalogOutput::Merged(Merged {
+        entry: tx.audit_seq(),
         batch,
         kept: work(kept),
         absorbed: work(absorbed),
@@ -288,6 +289,7 @@ pub(crate) fn merge_hubs(tx: &WriteTx<'_>, merge: &HubMerge) -> Checked<CatalogO
     };
     keep_manifest(connection, batch, &manifest)?;
     Ok(CatalogOutput::Merged(Merged {
+        entry: tx.audit_seq(),
         batch,
         kept: hub(kept),
         absorbed: hub(absorbed),

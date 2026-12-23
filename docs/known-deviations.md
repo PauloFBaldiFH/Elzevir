@@ -9,6 +9,7 @@ The rule is exact parity by default. A differential scenario may diverge from th
 Each deviation is a `## DEV-NNNN: título` section with **one** `deviation` block of simple keys, followed by the reason in prose:
 
 ````text
+
 ## DEV-0001: Vencimento não cai em feriado cadastrado depois do empréstimo
 
 ```deviation

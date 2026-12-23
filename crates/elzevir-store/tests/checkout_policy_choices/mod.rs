@@ -22,9 +22,12 @@ mod debt_limits;
 mod desk_blocks;
 mod due_preview;
 mod exception_reasons;
+mod file_values;
 mod high_holds;
+mod holds;
 mod overdue_renewals;
 mod renewal_fines;
+mod renewal_rehearsal;
 mod situation;
 mod undo;
 
