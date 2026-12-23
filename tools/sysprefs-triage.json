@@ -206,9 +206,8 @@
       "nota": "A patron may take two copies of the same title today, as in Koha by default. Limiting it to one, common where textbooks are few, becomes a choice of the group \"Loan and due date\"."
     },
     "AllowNotForLoanOverride": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Blocked today, as in Koha by default (checkout.md, item 8). It becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_not_for_loan_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 22), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AllowPatronToControlAutorenewal": {
       "destino": "escolha",
@@ -261,9 +260,8 @@
       "nota": "Staff with the patrons permission may always set it, at the request of the patron or the family (guarantors.md, item 13). Nothing shows to the guarantor until someone turns it on, and each change is logged."
     },
     "AllowTooManyOverride": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Going over the loan limit asks to confirm, as in Koha by default (checkout.md, item 8). The hard limit that schools ask for becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_too_many_override` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "alphabet": {
       "destino": "interface",
@@ -512,9 +510,8 @@
       "nota": "A hold suspended until a day returns to the queue on that day (holds.md, item 19). Off, in Koha, it would stay suspended after the day the patron chose, with nobody told."
     },
     "AutoReturnCheckedOutItems": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Today an item on loan to someone else is refused until it is checked in (checkout.md, item 15). Ending the other loan in the same step becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.auto_return_checked_out` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 31), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "AutoSelfCheckAllowed": {
       "destino": "fora-v1",
@@ -590,14 +587,12 @@
       "nota": "An expired enrollment does not stop a renewal or a hold in the OPAC, as in Koha by default (patron-account.md). It becomes a choice of the group \"Patron blocks\"."
     },
     "BlockReturnOfLostItems": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Accepted today, as in Koha by default (lost-items.md, item 9). It decides whether the desk or someone else handles the refund, so it becomes a row of the block matrix (decision F-01)."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.block_lost_returns` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 26), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "BlockReturnOfWithdrawnItems": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Refused today, as in Koha by default. Refusing leaves the loan open on the patron, with the fine running, for something the library did to the item, so it becomes a row of the block matrix (decision F-01)."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.block_withdrawn_returns` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 25), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "BorrowerMandatoryField": {
       "destino": "escolha",
@@ -1755,9 +1750,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "IssueLostItem": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Lending a lost item warns, as in Koha by default (checkout.md, item 8). Asking to confirm, or saying nothing, becomes a row of the block matrix (decision F-01)."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.lost_item_checkout` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 23), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "IssuingInProcess": {
       "destino": "planejada",
@@ -2211,9 +2205,8 @@
       "nota": "A blocked patron cannot use a book on site through the desk (checkout.md, item 21). Reading in the library is often allowed to a patron who may not take books home, so it becomes a choice."
     },
     "OPACAcquisitionDetails": {
-      "destino": "planejada",
-      "item": "W3-24",
-      "nota": "The public does not see that a copy is on order. The card tells who asked for a title where its purchase is, and the same reading serves the page of the record."
+      "destino": "escolha",
+      "nota": "`catalog.portal.opac_on_order` of data/elzevir/policy-choices.json (docs/specs/acquisitions/orders.md, item 24a), set under Administration > What the public does not see; the switch saves the value Koha had."
     },
     "OpacAdditionalStylesheet": {
       "destino": "interface",
@@ -2854,9 +2847,8 @@
       "nota": "The notice speaks for the branch of the checkout (notices.md, item 6), as in Koha by default. Speaking for the branch of the item or of the patron comes with the voice of each branch."
     },
     "OverduesBlockCirc": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An overdue loan does not stop a checkout, as in Koha by default. The three answers (block, confirm, allow) become a choice of the group \"Patron blocks\"."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.overdues_block_checkout` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 28), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OverduesBlockRenewing": {
       "destino": "escolha",
@@ -2975,9 +2967,8 @@
       "nota": "Voice calls need a service under contract. Notices reach the phone as SMS, WhatsApp or Telegram (message-preferences.md)."
     },
     "PlaceHoldsOnOrdersFromSuggestions": {
-      "destino": "planejada",
-      "item": "W3-24",
-      "nota": "Ordering from a suggestion places no hold for the patron who suggested it (orders.md, section 5). The card closes the loop with that patron."
+      "destino": "escolha",
+      "nota": "`circulation.holds.hold_for_suggester` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/acquisitions/suggestions.md, item 24a), set under Administration > Policy choices; the switch saves the value Koha had. The hold follows the hold rules, on ordering or on the receipt."
     },
     "PrefillGuaranteeField": {
       "destino": "escolha",
@@ -3266,9 +3257,8 @@
       "nota": "Every page the library writes is public or for staff (news-and-pages.md). A page only for who signed in or is in the building, such as passwords of databases, becomes a choice of the group of the OPAC."
     },
     "RestrictionBlockRenewing": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A suspended patron still renews at the desk, as in Koha by default (suspension.md, section 5). It becomes a choice of the group \"Patron blocks\"."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.restriction_blocks_renewing` of data/elzevir/policy-choices.json, a row of the block matrix (docs/specs/circulation/desk-exceptions.md, item 29), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RestrictPatronsWithFailedNotices": {
       "destino": "escolha",

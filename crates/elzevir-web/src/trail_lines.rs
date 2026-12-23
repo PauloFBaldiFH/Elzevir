@@ -54,7 +54,7 @@ pub(crate) struct Words<'a> {
     /// The hold whose History this is, if it is one's.
     hold: Option<i64>,
     /// What each batch changed in the patron of the page, by its number.
-    batches: BTreeMap<i64, PartChange>,
+    batches: BTreeMap<i64, Vec<PartChange>>,
 }
 
 /// A line about what the library chose for its catalog; empty for any other line.
@@ -93,7 +93,7 @@ impl<'a> Words<'a> {
     }
 
     /// The same words, with what each batch changed in the patron.
-    pub(crate) fn with_batches(self, batches: BTreeMap<i64, PartChange>) -> Self {
+    pub(crate) fn with_batches(self, batches: BTreeMap<i64, Vec<PartChange>>) -> Self {
         Self { batches, ..self }
     }
 
@@ -227,7 +227,7 @@ impl<'a> Words<'a> {
             | What::RecordDefaults { .. }) => (catalog_choice(t, &what), Vec::new()),
             What::Batch { number, undone, .. } => (
                 said(&[("batch", &number.to_string())]),
-                self.of_batch(number, undone).into_iter().collect(),
+                self.of_batch(number, undone),
             ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
@@ -246,6 +246,11 @@ impl<'a> Words<'a> {
                 said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),
             ),
+            What::OpenedPatrons {
+                report,
+                fields,
+                file,
+            } => (opened_patrons(t, report, &fields, file), Vec::new()),
             What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
     }
@@ -267,12 +272,20 @@ impl<'a> Words<'a> {
     }
 
     /// What a batch changed in the patron; its undoing goes the other way.
-    fn of_batch(&self, number: i64, undone: bool) -> Option<TrailChange> {
-        let mut done = self.batches.get(&number)?.clone();
-        if undone {
-            done.values = done.values.map(|(before, after)| (after, before));
-        }
-        Some(change(self.t, &done))
+    fn of_batch(&self, number: i64, undone: bool) -> Vec<TrailChange> {
+        let said = |done: &PartChange| {
+            let mut done = done.clone();
+            if undone {
+                done.values = done.values.map(|(before, after)| (after, before));
+            }
+            change(self.t, &done)
+        };
+        let parts = self.batches.get(&number).into_iter().flatten();
+        // The notices a batch copied from the category: undoing gives back the patron's own.
+        parts
+            .filter(|done| !undone || done.part != Part::Patron(PatronPart::CategoryNotices))
+            .map(said)
+            .collect()
     }
 
     /// A branch by its name, or by its number once it is gone.
@@ -336,6 +349,30 @@ impl<'a> Words<'a> {
             _ => String::new(),
         }
     }
+}
+
+/// A report opened with personal data of patrons, by the labels of the fields.
+fn opened_patrons(t: &I18n, report: Option<i64>, fields: &[String], file: bool) -> String {
+    let patron = elzevir_app::reports::model::EntityId::Patron.entity();
+    let fields: Vec<_> = (fields.iter())
+        .map(|name| match patron.field(name) {
+            Some(field) => t.get(field.label),
+            // A field of an older version.
+            None => name.clone(),
+        })
+        .collect();
+    let report = report.map_or_else(
+        || t.get("trail-reports-run-received"),
+        |number| t.get_with("trail-reports-run-own", "number", &number.to_string()),
+    );
+    t.get_texts(
+        if file {
+            "trail-reports-run-patrons-file"
+        } else {
+            "trail-reports-run-patrons"
+        },
+        &[("report", &report), ("fields", &fields.join(", "))],
+    )
 }
 
 pub(crate) fn change(t: &I18n, change: &PartChange) -> TrailChange {

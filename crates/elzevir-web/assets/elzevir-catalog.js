@@ -401,15 +401,16 @@ async function openItemAt(pill) {
   return true;
 }
 
-// M (interface §7.1): the keyboard way to what dragging does. On an authority it chooses
-// the one to merge into; on an Instance, the Work it moves to; on an Item, the Instance.
-// The arrows go through the blocks that may receive it, Enter or M opens the decision, and
-// Esc leaves the mode with nothing changed.
+// M (interface §7.1): the keyboard way to what dragging does. The arrows go through the
+// blocks that may receive this one, a line says what each choice does, Enter or M opens the
+// decision, and Esc leaves the mode with nothing changed.
 let choosing = null;
 
-function keysStatus(text) {
+function keysStatus(text, floating = false) {
   const status = document.getElementById("catalog-keys-status");
   if (!status) return;
+  // While a block is dragged the line floats: in its place it would push the cards down.
+  status.classList.toggle("floating", floating);
   status.textContent = text ?? "";
   status.hidden = !text;
 }
@@ -419,35 +420,65 @@ function authorityChoice(card) {
   return found ? { kind: found[1], choice: `bf:${found[1] === "autoridade" ? "Agent" : "Subject"}/${found[2]}` } : null;
 }
 
-function startChoosing(block) {
-  const status = document.getElementById("catalog-keys-status");
-  let targets = [];
-  let open = null;
-  let text = status?.dataset.move;
-  if (block.dataset.level === "auth") {
+const BESIDE = {
+  hub: { cards: ".card-hub", prefix: "bf:Hub/" },
+  work: { cards: ".card-work", prefix: "bf:Work/" },
+  instance: { cards: ".card-instance", prefix: "bf:Instance/" },
+};
+
+// Where a block may go, in the order the arrows offer it: into another block of its level,
+// which merges the two (record-merge.md, item 33), or under another parent, which moves it.
+// Each way has its cards, the lines that say which it is, for the arrows and for a drop, and
+// the decision it opens.
+function waysOf(block) {
+  const says = document.getElementById("catalog-keys-status")?.dataset ?? {};
+  const level = block.dataset.level;
+  const ways = [];
+  const way = (cards, says, drops, open) => ways.push({ cards: cards.filter((card) => card !== block && reachable(card)), says, drops, open });
+  if (level === "auth") {
     const own = authorityChoice(block);
     const endpoint = block.querySelector('[data-action="merge-authority"]')?.dataset.merge;
-    if (!own || !endpoint) return false;
-    targets = [...document.querySelectorAll('.card[data-level="auth"]')].filter((card) => card !== block && authorityChoice(card)?.kind === own.kind);
-    open = (card) => openMove(endpoint, authorityChoice(card).choice);
-    text = status?.dataset.merge;
-  } else if (block.dataset.level === "instance" && block.querySelector(':scope > .card-top[draggable="true"]')) {
-    targets = [...document.querySelectorAll(".card-work")].filter((card) => !tokens(block).includes(card.dataset.node));
-    open = (card) => openMove(instanceMover(block.dataset.node.slice(1)), `bf:Work/${card.dataset.node.slice(1)}`);
-  } else if (block.dataset.level === "items" && block.draggable) {
-    targets = [...document.querySelectorAll(".card-instance")].filter((card) => card.dataset.node !== block.dataset.parent);
-    open = (card) => openMove(itemMover(block.dataset.item), `bf:Instance/${card.dataset.node.slice(1)}`);
-  } else return false;
-  targets = targets.filter(reachable);
+    const same = (card) => authorityChoice(card)?.kind === own.kind;
+    if (own && endpoint) way([...document.querySelectorAll('.card[data-level="auth"]')].filter(same), says.merge, says.dropMerge, (card) => openMove(endpoint, authorityChoice(card).choice));
+    return ways;
+  }
+  const beside = BESIDE[level];
+  const endpoint = recordMerger(block);
+  if (beside && endpoint) {
+    const others = [...document.querySelectorAll(beside.cards)].filter((card) => card.dataset.node !== block.dataset.node);
+    way(others, says.mergeRecord, says.dropMerge, (card) => openMove(endpoint, beside.prefix + card.dataset.node.slice(1)));
+  }
+  const parent = level === "instance" ? BESIDE.work : level === "items" ? BESIDE.instance : null;
+  if (parent && block.querySelector('[data-action="move-instance"], [data-action="move-item"]')) {
+    const mover = level === "instance" ? instanceMover(block.dataset.node.slice(1)) : itemMover(block.dataset.item);
+    const others = [...document.querySelectorAll(parent.cards)].filter((card) => !tokens(block).includes(card.dataset.node));
+    way(others, says.move, says.dropMove, (card) => openMove(mover, parent.prefix + card.dataset.node.slice(1)));
+  }
+  return ways;
+}
+
+// Where "Merge…" of a Hub, a Work or an Instance goes; none for who may not merge.
+const recordMerger = (block) => block.querySelector('[data-action="merge-record"]')?.dataset.merge;
+
+function showReceivers(cards) {
+  document.querySelector(".catalog")?.classList.add("moving-item");
+  for (const card of cards) card.classList.add("drop-ready");
+}
+
+function startChoosing(block) {
+  const ways = waysOf(block);
+  if (ways.length === 0) return false;
+  const targets = ways.flatMap(({ cards, says, open }) => cards.map((card) => ({ card, says, open })));
   if (targets.length === 0) {
-    keysStatus(status?.dataset.none);
+    // With no other block on screen, the merge dialog looks for one (record-merge.md, item 33).
+    const endpoint = recordMerger(block);
+    if (endpoint) openMove(endpoint);
+    else keysStatus(document.getElementById("catalog-keys-status")?.dataset.none);
     return true;
   }
-  choosing = { source: block, targets, open, at: 0 };
+  choosing = { source: block, targets, at: 0 };
   block.classList.add("choosing-source");
-  document.querySelector(".catalog")?.classList.add("moving-item");
-  for (const card of targets) card.classList.add("drop-ready");
-  keysStatus(text);
+  showReceivers(targets.map(({ card }) => card));
   pointChoice(0);
   return true;
 }
@@ -455,9 +486,10 @@ function startChoosing(block) {
 function pointChoice(at) {
   if (!choosing) return;
   choosing.at = (at + choosing.targets.length) % choosing.targets.length;
-  for (const card of choosing.targets) card.classList.remove("drop-over");
-  const card = choosing.targets[choosing.at];
+  for (const { card } of choosing.targets) card.classList.remove("drop-over");
+  const { card, says } = choosing.targets[choosing.at];
   card.classList.add("drop-over");
+  keysStatus(says);
   card.focus();
 }
 
@@ -466,7 +498,7 @@ function stopChoosing(refocus) {
   const { source } = choosing;
   source.classList.remove("choosing-source");
   document.querySelector(".catalog")?.classList.remove("moving-item");
-  for (const card of choosing.targets) card.classList.remove("drop-ready", "drop-over");
+  for (const { card } of choosing.targets) card.classList.remove("drop-ready", "drop-over");
   choosing = null;
   keysStatus(null);
   if (refocus) source.focus();
@@ -478,9 +510,9 @@ function chooseKey(event) {
   if (event.key === "Escape") {
     stopChoosing(true);
   } else if (event.key === "Enter" || event.key.toLowerCase() === "m") {
-    const { open, targets, at } = choosing;
+    const { open, card } = choosing.targets[choosing.at];
     stopChoosing(false);
-    open(targets[at]);
+    open(card);
   } else if (event.key === "ArrowDown" || event.key === "ArrowRight") {
     pointChoice(choosing.at + 1);
   } else if (event.key === "ArrowUp" || event.key === "ArrowLeft") {
@@ -4408,6 +4440,7 @@ async function showDeletion(request, failed) {
     return;
   }
   dialog.innerHTML = await response.text();
+  offerUndo(response);
   // The families that are gone leave the selection (record-bin.md, item 34).
   for (const head of JSON.parse(dialog.querySelector("[data-gone]")?.dataset.gone ?? "[]")) selected.delete(head);
   saveSelection();
@@ -4419,7 +4452,7 @@ async function showDeletion(request, failed) {
   if (merging) mergeReady(merging);
 }
 
-const catalogToken = () => document.querySelector(".catalog")?.dataset.csrf ?? "";
+const catalogToken = () => document.querySelector(".catalog, .record-duplicates")?.dataset.csrf ?? "";
 
 const postDeletion = (address, body) =>
   fetch(address, {
@@ -4500,7 +4533,8 @@ document.addEventListener("click", (event) => {
   if (open) {
     event.preventDefault();
     event.stopPropagation();
-    openMove(open.dataset.merge);
+    // The list of possible duplicates opens it with the one that stays chosen.
+    openMove(open.dataset.merge, open.dataset.choose);
     return;
   }
   const all = target?.closest(".merge-all-kept");
@@ -4576,58 +4610,60 @@ document.addEventListener("keydown", (event) => {
   openMove(form.dataset.endpoint, input.value);
 });
 
-// An Item pill drops on an Instance block (items 10), an Instance block, by its top bar,
-// on a Work block (item 23).
+// An Item pill drops on an Instance block (moving.md, item 10); a Hub, a Work or an
+// Instance, by its top bar, on another of its level, which merges the two (record-merge.md,
+// item 34); an Instance also on a Work block (moving.md, item 23). A drop only opens the
+// decision, and a line says which one while the block is over a card.
 let dragged = null;
 
 function dropTarget(event) {
-  const card = event.target instanceof Element && dragged ? event.target.closest(dragged.targets) : null;
-  if (!card || card.dataset.node === dragged.parent) return null;
-  return card;
+  const card = event.target instanceof Element && dragged ? event.target.closest(".card") : null;
+  const way = card && dragged.find(({ cards }) => cards.includes(card));
+  return way ? { card, way } : null;
 }
 
 document.addEventListener("dragstart", (event) => {
   const element = event.target instanceof Element ? event.target : null;
-  const pill = element?.closest('li.item-pill[draggable="true"]');
-  const top = pill ? null : element?.closest('.card-instance > .card-top[draggable="true"]');
-  if (pill) dragged = { mover: itemMover(pill.dataset.item), parent: pill.dataset.parent, targets: ".card-instance", prefix: "bf:Instance/" };
-  else if (top) {
-    const card = top.closest(".card-instance");
-    dragged = { mover: instanceMover(card.dataset.node.slice(1)), parent: card.dataset.parent, targets: ".card-work", prefix: "bf:Work/" };
-  } else return;
+  if (!element?.matches('li.item-pill[draggable="true"], .card > .card-top[draggable="true"]')) return;
+  const block = blockOf(element);
+  if (!block) return;
+  dragged = waysOf(block);
   event.dataTransfer.effectAllowed = "move";
-  event.dataTransfer.setData("text/plain", dragged.mover);
-  document.querySelector(".catalog")?.classList.add("moving-item");
-  for (const card of document.querySelectorAll(dragged.targets)) {
-    if (card.dataset.node !== dragged.parent) card.classList.add("drop-ready");
-  }
+  event.dataTransfer.setData("text/plain", block.dataset.block ?? "");
+  showReceivers(dragged.flatMap(({ cards }) => cards));
 });
 
 document.addEventListener("dragend", () => {
+  if (!dragged) return;
   dragged = null;
+  keysStatus(null);
   document.querySelector(".catalog")?.classList.remove("moving-item");
   for (const card of document.querySelectorAll(".drop-ready, .drop-over")) card.classList.remove("drop-ready", "drop-over");
 });
 
 document.addEventListener("dragover", (event) => {
-  const card = dropTarget(event);
-  if (!card) return;
+  const target = dropTarget(event);
+  if (!target) return;
   event.preventDefault();
   event.dataTransfer.dropEffect = "move";
-  for (const other of document.querySelectorAll(".drop-over")) if (other !== card) other.classList.remove("drop-over");
-  card.classList.add("drop-over");
+  if (target.card.classList.contains("drop-over")) return;
+  for (const other of document.querySelectorAll(".drop-over")) other.classList.remove("drop-over");
+  target.card.classList.add("drop-over");
+  keysStatus(target.way.drops, true);
 });
 
 document.addEventListener("dragleave", (event) => {
   const card = event.target instanceof Element ? event.target.closest(".drop-over") : null;
-  if (card && !card.contains(event.relatedTarget)) card.classList.remove("drop-over");
+  if (!card || card.contains(event.relatedTarget)) return;
+  card.classList.remove("drop-over");
+  if (dragged) keysStatus(null);
 });
 
 document.addEventListener("drop", (event) => {
-  const card = dropTarget(event);
-  if (!card) return;
+  const target = dropTarget(event);
+  if (!target) return;
   event.preventDefault();
-  openMove(dragged.mover, `${dragged.prefix}${card.dataset.node.slice(1)}`);
+  target.way.open(target.card);
 });
 
 // A line's name that is an IRI shows the link that opens it (editing.md, item 57).

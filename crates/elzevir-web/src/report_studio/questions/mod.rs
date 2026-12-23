@@ -235,17 +235,18 @@ async fn answer(
         let Some(format) = files::Format::named(format, &files::csv_options(t, &typed)) else {
             return StatusCode::BAD_REQUEST.into_response();
         };
-        let file = match opened.running.download(&state, answers, view, format).await {
+        let noted = Some(format.noted);
+        let (file, personal) = match opened.running.download(&state, answers, view, format).await {
             Ok(file) => file,
             Err(refused) => return refuse(refused),
         };
-        if !opened.record(Operation::Full, Some(format.noted)).await {
+        if !opened.record(Operation::Full, noted, &personal).await {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
         return file;
     }
     match opened.running.run(&state, answers, view).await {
-        Ok(_) if !opened.record(Operation::Browse, None).await => {
+        Ok((_, page)) if !opened.record(Operation::Browse, None, &page.personal).await => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
         Ok((view, page)) => opened.page(&state, StatusCode::OK, &typed, Outcome::Ran(view, page)),
@@ -290,8 +291,14 @@ impl Opened {
         }
     }
 
-    /// Notes that the report ran, without its answers. Its lines leave only once it is noted.
-    async fn record(&self, operation: Operation, download: Option<Download>) -> bool {
+    /// Notes that the report ran, with the personal fields it read and without its answers. Its
+    /// lines leave only once it is noted.
+    async fn record(
+        &self,
+        operation: Operation,
+        download: Option<Download>,
+        personal: &[&'static str],
+    ) -> bool {
         let reader = Arc::clone(&self.running.reader);
         let operator = self.running.operator;
         let run = Run {
@@ -305,6 +312,7 @@ impl Opened {
                 }),
                 Saved::Received(..) => None,
             },
+            patron_fields: personal.iter().map(|&name| name.to_owned()).collect(),
         };
         let recorded: Result<Result<(), PreviewError>, _> =
             tokio::task::spawn_blocking(move || reader.record_run(operator, run)).await;
@@ -513,7 +521,7 @@ fn refusal(t: &I18n, error: &RunError) -> (StatusCode, String) {
         RunError::NotAllowed => (StatusCode::FORBIDDEN, t.get("studio-run-not-allowed")),
         RunError::Refused(CompileError::Forbidden { field, permission }) => {
             let permission = t.get(&format!("staff-permission-{}", permission.as_str()));
-            let texts = [("field", *field), ("permission", &permission)];
+            let texts = [("field", &*t.get(field)), ("permission", &permission)];
             (
                 StatusCode::FORBIDDEN,
                 t.get_texts("studio-run-forbidden", &texts),
@@ -541,6 +549,13 @@ fn refusal(t: &I18n, error: &RunError) -> (StatusCode, String) {
                 t.get_numbers(key, &[("seconds", limit.as_secs())]),
             )
         }
+        RunError::TooWide { most } => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            t.get_numbers(
+                "studio-run-too-wide",
+                &[("most", u64::try_from(*most).unwrap_or(u64::MAX))],
+            ),
+        ),
         RunError::Unavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, t.get("studio-run-failed")),
     }
 }

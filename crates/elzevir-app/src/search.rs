@@ -1556,6 +1556,8 @@ mod tests {
                 chain_titles: Vec::new(),
                 series: None,
                 series_titles: Vec::new(),
+                edition: None,
+                extent: None,
                 place: None,
                 typed_notes: Vec::new(),
                 publisher: None,
@@ -1584,6 +1586,10 @@ mod tests {
 
         fn withdrawn(&self, _: InstanceId) -> Result<bool, CatalogReadError> {
             Ok(false)
+        }
+
+        fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError> {
+            Ok(id)
         }
 
         fn items(&self, _: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {

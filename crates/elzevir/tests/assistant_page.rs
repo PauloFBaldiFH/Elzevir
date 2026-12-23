@@ -9,6 +9,7 @@
 )]
 
 mod assistant_edits;
+mod assistant_names_and_files;
 mod assistant_site;
 mod fictional_catalog;
 mod simulated_provider;

@@ -58,8 +58,15 @@
 </fieldset>
 </template>
 {% for profile in profiles %}
-<details{% if profile.name.is_empty() && profiles.len() == 1 %} open{% endif %}>
+<details{% if profile.name.is_empty() %} id="call-new"{% if profiles.len() == 1 || self.started() %} open{% endif %}{% endif %}>
 <summary>{% if profile.name.is_empty() %}{{ t.get("call-profile-new") }}{% else %}{{ profile.name }}{% endif %}</summary>
+{% if profile.name.is_empty() %}<nav class="call-starters" aria-labelledby="call-starters-title">
+<h3 id="call-starters-title">{{ t.get("call-starters") }}</h3>
+<p class="form-hint">{{ t.get("call-starters-hint") }}</p>
+<ul>{% for starter in starters %}
+<li><a href="/equipe/admin/catalogo?modelo={{ starter.code }}#call-new"{% if starter.selected %} aria-current="true"{% endif %}>{{ starter.label }}</a> <code>{{ starter.example }}</code></li>{% endfor %}
+</ul>
+</nav>{% endif %}
 <form method="post" action="/equipe/admin/catalogo/chamada" class="call-profile">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="row_version" value="{{ row_version }}">
@@ -171,6 +178,13 @@
 <button type="submit" name="action" value="remove" formnovalidate>{{ t.get("call-remove-confirm") }}</button></details>{% endif %}
 </div>
 <output class="call-wide" aria-live="polite"></output>
+<fieldset class="call-wide call-trial" data-error="{{ t.get("edit-failed") }}" hidden>
+<legend>{{ t.get("call-trial") }}</legend>
+<p class="form-hint">{{ t.get("call-trial-hint") }}</p>
+<div class="call-trial-field"><label>{{ t.get("call-trial-barcode") }}<input name="trial" maxlength="256" autocomplete="off" spellcheck="false"></label>
+<button type="button">{{ t.get("call-trial-see") }}</button></div>
+<output aria-live="polite"></output>
+</fieldset>
 </form>
 </details>
 {% endfor %}
