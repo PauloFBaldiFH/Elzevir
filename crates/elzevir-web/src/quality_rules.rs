@@ -9,6 +9,7 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::koha_left_behind::RequiredFields;
 use elzevir_app::quality_rules::{
     QualityRules, QualityRulesError, QualityRulesRefusal, QualityRulesStore,
 };
@@ -16,7 +17,9 @@ use elzevir_app::staff::Permission;
 use elzevir_data::bibframe;
 use elzevir_domain::quality::QualityRule;
 use elzevir_domain::statement::EntityKind;
-use elzevir_web_templates::{I18n, QualityEntity, QualityGroup, QualityOption, QualityRulesPage};
+use elzevir_web_templates::{
+    I18n, QualityEntity, QualityGroup, QualityOption, QualityRulesPage, QualitySuggestion,
+};
 use serde::Deserialize;
 
 use crate::form_sections::expected_sections;
@@ -137,6 +140,53 @@ fn entities(
         .collect()
 }
 
+/// What the Koha the library came from required of a record, as rules (item 30): read from
+/// the latest report before the switch.
+async fn koha_required(state: &AppState) -> RequiredFields {
+    let Some(previews) = state.switch_previews.clone() else {
+        return RequiredFields::default();
+    };
+    match tokio::task::spawn_blocking(move || previews.latest_switch_preview()).await {
+        Ok(Ok(Some(recorded))) => recorded.preview.left_behind.required_fields(),
+        // A suggestion is no part of the rules: without its report the page works the same.
+        _ => RequiredFields::default(),
+    }
+}
+
+/// The suggestion, while some of it is not in force (item 31).
+fn suggestion(
+    t: &I18n,
+    required: &RequiredFields,
+    in_force: &BTreeSet<QualityRule>,
+    marked: &BTreeSet<QualityRule>,
+) -> Option<QualitySuggestion> {
+    let pending: Vec<_> = required.rules.difference(in_force).collect();
+    if pending.is_empty() {
+        return None;
+    }
+    let of_entity = |(entity, _, heading): &(EntityKind, &str, &str)| {
+        let rules = pending.iter().filter(|rule| rule.entity() == *entity);
+        let names: Vec<_> = rules.map(|rule| label(t, rule)).collect();
+        let heading = t.get(heading);
+        (!names.is_empty()).then(|| {
+            t.get_texts(
+                "quality-suggested-group",
+                &[("entity", &heading), ("names", &names.join(", "))],
+            )
+        })
+    };
+    let without: Vec<_> = required.without_rule.iter().map(String::as_str).collect();
+    Some(QualitySuggestion {
+        groups: ENTITIES.iter().filter_map(of_entity).collect(),
+        mark_url: pending
+            .iter()
+            .any(|rule| !marked.contains(*rule))
+            .then(|| format!("{PAGE}?sugestao=koha")),
+        without_rule: (!without.is_empty())
+            .then(|| t.get_with("quality-suggested-without", "fields", &without.join(", "))),
+    })
+}
+
 /// A save, as a line of the History (item 15).
 pub(crate) fn said(t: &I18n, rules: usize) -> String {
     count_text(
@@ -161,6 +211,7 @@ fn page(
     state: &AppState,
     session: &ActiveSession,
     rules: &QualityRules,
+    required: &RequiredFields,
     answer: Answer,
 ) -> Response {
     let t = &state.inner.i18n;
@@ -186,6 +237,7 @@ fn page(
         },
         measuring: rules.rules.iter().any(|kept| !kept.measured),
         entities: entities(t, &marked, &saved, &missing),
+        suggestion: suggestion(t, required, &saved, &marked),
         preview: answer.preview,
         unsaved: marked != saved,
         notice: answer.notice,
@@ -203,14 +255,18 @@ async fn blocking<T: Send + 'static>(
         .unwrap_or_else(|error| Err(QualityRulesError::Unavailable(error.to_string())))
 }
 
-/// Query string of the page: what the last change did.
+/// Query string of the page: what the last change did, and whether to mark what Koha
+/// required.
 #[derive(Default, Deserialize)]
 pub(crate) struct PageParams {
     #[serde(default)]
     feito: Option<String>,
+    #[serde(default)]
+    sugestao: Option<String>,
 }
 
-/// `GET /equipe/admin/qualidade` (item 12).
+/// `GET /equipe/admin/qualidade` (item 12). With `?sugestao=koha` the form comes with what
+/// Koha required marked over the rules in force, and its preview; nothing is saved.
 pub(crate) async fn form(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -220,15 +276,27 @@ pub(crate) async fn form(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Ok(rules) = blocking(move || store.quality_rules()).await else {
+    let reader = Arc::clone(&store);
+    let Ok(rules) = blocking(move || reader.quality_rules()).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let answer = Answer {
-        notice: (params.feito.as_deref() == Some("salvo"))
-            .then(|| state.inner.i18n.get("quality-rules-saved")),
-        ..Answer::default()
+    let required = koha_required(&state).await;
+    let marks_koha = params.sugestao.as_deref() == Some("koha") && !required.rules.is_empty();
+    let answer = if marks_koha {
+        let in_force = rules.rules.iter().map(|kept| kept.rule.clone());
+        let marked = in_force.chain(required.rules.iter().cloned()).collect();
+        match preview(&state, store, marked).await {
+            Ok(answer) => answer,
+            Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        }
+    } else {
+        Answer {
+            notice: (params.feito.as_deref() == Some("salvo"))
+                .then(|| state.inner.i18n.get("quality-rules-saved")),
+            ..Answer::default()
+        }
     };
-    page(&state, &session, &rules, answer)
+    page(&state, &session, &rules, &required, answer)
 }
 
 /// The fields of a posted form.
@@ -277,7 +345,8 @@ pub(crate) async fn change(
     let answer = if fields.saves {
         save(&state, &session, Arc::clone(&store), fields).await
     } else {
-        preview(&state, Arc::clone(&store), fields.marked).await
+        let read = preview(&state, Arc::clone(&store), fields.marked).await;
+        read.map(Some)
     };
     let answer = match answer {
         Ok(Some(answer)) => answer,
@@ -285,7 +354,10 @@ pub(crate) async fn change(
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     match blocking(move || store.quality_rules()).await {
-        Ok(rules) => page(&state, &session, &rules, answer),
+        Ok(rules) => {
+            let required = koha_required(&state).await;
+            page(&state, &session, &rules, &required, answer)
+        }
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
@@ -295,19 +367,19 @@ async fn preview(
     state: &AppState,
     store: Arc<dyn QualityRulesStore>,
     marked: BTreeSet<QualityRule>,
-) -> Result<Option<Answer>, QualityRulesError> {
+) -> Result<Answer, QualityRulesError> {
     let rules: Vec<_> = marked.iter().cloned().collect();
     let read = blocking(move || store.quality_preview(&rules)).await?;
     let text = state.inner.i18n.get_numbers(
         "quality-rules-preview",
         &[("count", read.incomplete), ("total", read.records)],
     );
-    Ok(Some(Answer {
+    Ok(Answer {
         counted: Some(marked.iter().cloned().zip(read.missing).collect()),
         marked: Some(marked),
         preview: Some(text),
         ..Answer::default()
-    }))
+    })
 }
 
 /// Saves the marks: nothing to say when they are in force, or the refusal, over which the

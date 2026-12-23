@@ -138,9 +138,11 @@ fn a_required_policy_closes_the_account_until_accepted() {
     let token = api_token(address);
     let me = Some(token.as_str());
     let ana = patron_sign_in(address);
-    for closed in [ACCOUNT, "/conta/listas", "/conta/senha/trocar"] {
+    for closed in [ACCOUNT, "/conta/listas"] {
         assert!(leads_to(&get(address, &ana, closed), PAGE), "{closed}");
     }
+    // Whoever has to choose another password does it before answering.
+    assert_status(&get(address, &ana, "/conta/senha/trocar"), 200);
     let page = get(address, &ana, PAGE);
     assert!(page.contains("you are signed out"), "{page}");
     assert_status(&get(address, &ana, "/conta/privacidade"), 200);
