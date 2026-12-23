@@ -1062,22 +1062,7 @@ impl WriteCommand {
                 report_id: *report_id,
                 result: result.0,
             },
-            // Never the hash of a key.
-            Self::ChangeReportAddress(_, change) => match change {
-                AddressChange::Mark {
-                    report_id,
-                    validity,
-                } => AuditPayload::ReportAddress {
-                    report_id: *report_id,
-                    minutes: validity.map(Validity::minutes),
-                },
-                AddressChange::Publish { report_id, .. } => AuditPayload::ReportAddress {
-                    report_id: *report_id,
-                    minutes: None,
-                },
-                AddressChange::NewKey(key) => AuditPayload::ReportKey { name: &key.name },
-                AddressChange::DeleteKey { name, .. } => AuditPayload::ReportKey { name },
-            },
+            Self::ChangeReportAddress(_, change) => address_audit(change),
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
                 previous_revision: draft.revision,
@@ -1630,6 +1615,26 @@ fn patron_audit(command: &PatronCommand) -> Option<AuditPayload<'_>> {
         },
         _ => return None,
     })
+}
+
+/// Payload of what is done to the address of a report and to the keys that open it; never the
+/// hash of a key.
+fn address_audit(change: &AddressChange) -> AuditPayload<'_> {
+    match change {
+        AddressChange::Mark {
+            report_id,
+            validity,
+        } => AuditPayload::ReportAddress {
+            report_id: *report_id,
+            minutes: validity.map(Validity::minutes),
+        },
+        AddressChange::Publish { report_id, .. } => AuditPayload::ReportAddress {
+            report_id: *report_id,
+            minutes: None,
+        },
+        AddressChange::NewKey(key) => AuditPayload::ReportKey { name: &key.name },
+        AddressChange::DeleteKey { name, .. } => AuditPayload::ReportKey { name },
+    }
 }
 
 /// The audit payload of the serial issue commands that carry language packs: the late
