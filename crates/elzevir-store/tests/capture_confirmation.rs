@@ -649,12 +649,20 @@ fn unrelated_evidence_cannot_be_attributed_to_the_operator_or_the_wrong_capabili
         suggested(),
     );
     assert!(prepare(ticket(&store), &changed).is_err());
-    let wrong = proposal(&store, Operation::SuggestGaps, review.photograph.clone());
-    let invalid = prepare(ticket(&store), &wrong).unwrap();
-    assert!(matches!(
-        store.confirm_capture(ACTOR, invalid),
-        Err(CommandFailed::Rejected(WriteRefusal::CaptureConflict))
-    ));
+    // Only the reading of a title page answers for one, not the subjects of a photograph.
+    let subjects = Operation::Subjects {
+        images: 1,
+        bytes: 400,
+    };
+    let others = [Operation::SuggestGaps, subjects]
+        .map(|operation| proposal(&store, operation, review.photograph.clone()));
+    for wrong in &others {
+        let invalid = prepare(ticket(&store), wrong).unwrap();
+        assert!(matches!(
+            store.confirm_capture(ACTOR, invalid),
+            Err(CommandFailed::Rejected(WriteRefusal::CaptureConflict))
+        ));
+    }
     let valid = prepare(ticket(&store), &photo).unwrap();
     db.execute(
         "UPDATE audit_log SET command=json_set(command,'$.outcome','rejected') WHERE seq=4",
