@@ -1,0 +1,6 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/auto_return.pl
+# value	on loan to another	impossible	confirm	alerts	lent	other still has it	other returned
+0	0	none	none	none	1	0	0
+0	1	none	ISSUED_TO_ANOTHER	none	1	0	1
+1	0	none	none	none	1	0	0
+1	1	none	none	RETURNED_FROM_ANOTHER	1	0	1

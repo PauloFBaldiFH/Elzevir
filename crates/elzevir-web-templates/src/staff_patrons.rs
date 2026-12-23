@@ -220,6 +220,9 @@ pub struct StaffPatron<'a> {
     pub exception_op: &'static str,
     /// The note already typed in that form, when it comes back for its reason.
     pub exception_note: String,
+    /// Whether the focus goes to the exception's reason; the barcode field keeps it when
+    /// the refusal stops one reading of a sequence.
+    pub exception_focus: bool,
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
