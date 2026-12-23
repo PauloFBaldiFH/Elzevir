@@ -39,6 +39,8 @@
 /equipe/admin/servidores: catalog_servers
 /equipe/admin/servidores/novo: catalog_servers
 /equipe/admin/troca-koha: system
+/equipe/admin/valores-padrao: catalog_policy
+/equipe/admin/valores-padrao/historico: catalog_policy
 /equipe/admin/visibilidade: catalog_policy
 /equipe/admin/visibilidade/historico: catalog_policy
 /equipe/aquisicao/cestas: orders all_orders

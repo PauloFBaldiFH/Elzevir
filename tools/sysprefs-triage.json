@@ -323,7 +323,7 @@
     },
     "ApplyFrameworkDefaults": {
       "destino": "plataforma",
-      "nota": "It is about default values of MARC frameworks. The form takes the values of the previous record, marked as inherited (record-creation.md, item 17)."
+      "nota": "It says when the default values of a MARC framework apply. The library keeps its own default values, one set for each content type, and they fill new records only, marked until confirmed (record-creation.md, items 37 to 46)."
     },
     "ArticleRequests": {
       "destino": "fora-v1",
