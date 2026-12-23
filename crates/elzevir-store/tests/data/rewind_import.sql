@@ -1,3 +1,4 @@
+-- Undo migration 273 (questions about patrons; its column goes with `ai_center` below).
 -- Undo migration 272. The kind of a failed notice in `patron_restrictions` rebuilds the table:
 -- run again, it gives the same one. Its columns go with `circulation_settings` below.
 DROP TABLE notice_loan_notes;

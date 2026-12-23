@@ -538,7 +538,7 @@ fn ai_line(entry: &TrailEntry) -> Option<What> {
             .get("provider")?
             .as_str()?
             .to_owned(),
-        "own_keys" => {
+        "own_keys" | "patrons" => {
             return Some(What::Turned {
                 kind: entry.kind.clone(),
                 on: change.as_bool()?,
