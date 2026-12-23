@@ -82,6 +82,7 @@ impl From<&ServerEntry> for DraftServer {
                 databases: z3950.databases,
                 syntax: z3950.syntax,
                 charset: z3950.charset,
+                query: z3950.query,
                 timeout,
             }),
         }

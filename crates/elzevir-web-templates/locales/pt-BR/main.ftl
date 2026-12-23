@@ -9215,6 +9215,10 @@ sources-version = Versão do SRU
 sources-schema = Esquema do registro
 sources-indexes = Índices de busca
 sources-indexes-hint = Como este servidor chama cada campo da busca, por exemplo “bath.isbn”. Um campo em branco é procurado no índice de qualquer campo.
+sources-attributes = Atributos de busca
+sources-attributes-hint = Só para um servidor cuja biblioteca peça. São pares de números da lista Bib-1, separados por espaço, por exemplo “1=4 5=100”. Um campo em branco usa os pares mostrados nele.
+sources-attributes-every = Em toda busca
+sources-attributes-every-hint = Os pares de “Em toda busca” se somam aos de cada campo. Quando os dois têm um par com o mesmo primeiro número, vale o do campo.
 sources-index-any = Qualquer campo
 sources-index-isbn = ISBN
 sources-index-issn = ISSN
@@ -9235,6 +9239,8 @@ sources-error-timeout = o tempo limite “{ $value }” não é um número intei
 sources-error-country = “{ $value }” não é um país em duas letras. Escreva as duas letras, como BR, ou deixe em branco.
 sources-error-url = “{ $value }” não é um endereço SRU. Ele começa com http:// ou https:// e vai sem a parte depois do ponto de interrogação.
 sources-error-schema = o esquema do registro precisa ter de 1 a { $limit } caracteres. Escreva o que o servidor oferece, como marcxml.
+sources-error-attributes = “{ $value }” não é uma lista de atributos. Escreva até { $limit } pares de números separados por espaço, por exemplo “1=4 5=100”, ou deixe em branco para usar os de costume.
+sources-error-attributes-use = os atributos de um campo precisam de um par que comece com 1, que diz onde procurar, por exemplo “1=4” para título. Acrescente esse par, ou deixe o campo em branco para usar os de costume.
 sources-error-index = este índice de busca não serve para o servidor ou passa de { $limit } caracteres. Confira com a biblioteca que mantém o servidor.
 sources-error-host = “{ $value }” não é o endereço de um servidor Z39.50. Escreva só o nome, como z3950.example.org; a porta tem o campo dela.
 sources-error-port = a porta “{ $value }” não é um número de 1 a 65535. A maioria dos servidores Z39.50 usa a 210.
@@ -9329,7 +9335,7 @@ sources-import-broken = Nada foi lido: a linha { $line } do arquivo está incomp
 sources-import-no-servers = Nada foi lido: o arquivo não tem uma lista de servidores. Próximo passo: exporte uma lista e use o arquivo como modelo. Em CSV, a primeira linha traz os nomes das colunas.
 sources-koha-password = No Koha ele tinha um login ou uma senha, que não foram guardados. Sem isso, o servidor pode recusar a busca.
 sources-koha-transformation = No Koha os registros dele passavam por uma transformação (XSLT), que não vem.
-sources-koha-attributes = No Koha as buscas dele tinham atributos próprios, que não vêm.
+sources-koha-attributes = No Koha as buscas dele tinham atributos que o Elzevir não lê. Teste com um título que você conhece.
 sources-koha-libraries = No Koha só algumas bibliotecas o usavam. Aqui ele vale para todas.
 sources-koha-options = No Koha ele tinha uma opção de SRU que o Elzevir não tem.
 sources-koha-fields = No Koha ele tinha um índice de busca que o Elzevir não usa.

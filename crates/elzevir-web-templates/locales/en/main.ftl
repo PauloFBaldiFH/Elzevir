@@ -9221,6 +9221,10 @@ sources-version = SRU version
 sources-schema = Record schema
 sources-indexes = Search indexes
 sources-indexes-hint = How this server names each field of a search, such as “bath.isbn”. A field left blank is searched in the index of any field.
+sources-attributes = Search attributes
+sources-attributes-hint = Only for a server whose library asks for it. They are pairs of numbers of the Bib-1 list, separated by spaces, such as “1=4 5=100”. A field left blank uses the pairs shown in it.
+sources-attributes-every = In every search
+sources-attributes-every-hint = The pairs of “In every search” join those of each field. When both have a pair with the same first number, the one of the field counts.
 sources-index-any = Any field
 sources-index-isbn = ISBN
 sources-index-issn = ISSN
@@ -9241,6 +9245,8 @@ sources-error-timeout = the time limit “{ $value }” is not a whole number fr
 sources-error-country = “{ $value }” is not a country of two letters. Write the two letters, such as BR, or leave it blank.
 sources-error-url = “{ $value }” is not an SRU address. It starts with http:// or https:// and goes without the part after the question mark.
 sources-error-schema = the record schema needs 1 to { $limit } characters. Write the one the server offers, such as marcxml.
+sources-error-attributes = “{ $value }” is not a list of attributes. Write up to { $limit } pairs of numbers separated by spaces, such as “1=4 5=100”, or leave it blank for the usual ones.
+sources-error-attributes-use = the attributes of a field need a pair that starts with 1, which says where to search, such as “1=4” for title. Add it, or leave the field blank for the usual ones.
 sources-error-index = this search index does not fit the server or is longer than { $limit } characters. Check it with the library that runs the server.
 sources-error-host = “{ $value }” is not the address of a Z39.50 server. Write only the name, such as z3950.example.org; the port has its own field.
 sources-error-port = the port “{ $value }” is not a number from 1 to 65535. Most Z39.50 servers use 210.
@@ -9329,7 +9335,7 @@ sources-import-broken = Nothing was read: line { $line } of the file is incomple
 sources-import-no-servers = Nothing was read: the file has no list of servers. Next step: export a list and use that file as a model. In CSV, the first line has the names of the columns.
 sources-koha-password = In Koha it had a login or a password, which were not kept. Without them the server may refuse the search.
 sources-koha-transformation = In Koha its records went through a transformation (XSLT), which does not come.
-sources-koha-attributes = In Koha its searches had attributes of their own, which do not come.
+sources-koha-attributes = In Koha its searches had attributes that Elzevir does not read. Test it with a title you know.
 sources-koha-libraries = In Koha only some libraries used it. Here it is for all of them.
 sources-koha-options = In Koha it had an SRU option Elzevir does not have.
 sources-koha-fields = In Koha it had a search index Elzevir does not use.

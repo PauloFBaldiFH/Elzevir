@@ -4,7 +4,9 @@
 
 use super::{Part, PartChange, TrailEntry, What};
 use crate::commands::WriteCommand;
-use crate::source_servers::{ServerAccess, ServerCommand, ServerEntry, ServerState, Step};
+use crate::source_servers::{
+    QuerySettings, ServerAccess, ServerCommand, ServerEntry, ServerState, Step,
+};
 
 /// The kinds of command that hold everything written about one server.
 pub const SERVER_RECORD_KINDS: [&str; 2] = ["sources.add_server", "sources.edit_server"];
@@ -29,6 +31,8 @@ pub enum ServerPart {
     Charset,
     /// The search indexes, named without values: a list is not one value.
     Indexes,
+    /// The attributes of a Z39.50 search, without values for the same reason.
+    Attributes,
     /// The time limit, in seconds.
     TimeLimit,
     /// The country.
@@ -90,6 +94,16 @@ pub fn server_changes(before: &ServerEntry, after: &ServerEntry) -> Vec<PartChan
     if indexes(before) != indexes(after) {
         changes.push(PartChange {
             part: Part::Server(ServerPart::Indexes),
+            values: None,
+        });
+    }
+    let query = |entry: &ServerEntry| match &entry.access {
+        ServerAccess::Sru(_) => QuerySettings::default(),
+        ServerAccess::Z3950(z3950) => z3950.query.clone(),
+    };
+    if query(before) != query(after) {
+        changes.push(PartChange {
+            part: Part::Server(ServerPart::Attributes),
             values: None,
         });
     }
