@@ -3707,6 +3707,7 @@ trail-catalog-back = Voltar ao acervo
 trail-catalog-unlink-authority = Desvinculada de registros
 trail-catalog-name-in-work = Nome corrigido só em uma obra
 trail-catalog-merge-authorities = Fundida com outra autoridade
+trail-catalog-undo-authority-merge = Desfez uma fusão de autoridades
 trail-catalog-mark-distinct-authorities = Marcada como não duplicada
 trail-catalog-delete-authorities = Apagada
 trail-catalog-link-to-authority-records = Ligada a registros de autoridade

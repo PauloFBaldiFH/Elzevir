@@ -331,6 +331,10 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("what was told of its number, which waits for it (record-merge.md, item 48)"),
     ),
     (
+        "authority_merge_works",
+        Elsewhere("what a merge of authorities changed in it (authority-merge.md, item 58)"),
+    ),
+    (
         "last_saves",
         Elsewhere("the last save, which a deleted block no longer has (undo.md, item 4)"),
     ),
