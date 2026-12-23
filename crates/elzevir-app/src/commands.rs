@@ -798,6 +798,8 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::Restore(_) => "catalog.restore",
         CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
         CatalogCommand::FinishCataloging(_) => "catalog.finish_cataloging",
+        CatalogCommand::AddDeskRecord(_) => "catalog.add_desk_record",
+        CatalogCommand::ReviewDeskRecord(_) => "catalog.review_desk_record",
         CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
         CatalogCommand::UndoSave(_) => "catalog.undo_save",
         CatalogCommand::MergeInstances(_) => "catalog.merge_instances",
@@ -1247,6 +1249,7 @@ impl WriteCommand {
     pub const fn branch(&self) -> Option<BranchId> {
         match self {
             Self::Circulation(command) => command.desk(),
+            Self::Catalog(CatalogCommand::AddDeskRecord(record)) => Some(record.branch),
             Self::Staff(StaffCommand::ActiveBranch(change)) => Some(BranchId(change.to)),
             _ => None,
         }
@@ -1361,6 +1364,11 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::DeleteItems(deletion)) if deletion.delete_empty => {
                 granted.contains(&Permission::DeleteItems)
                     && granted.contains(&Permission::DeleteRecords)
+            }
+            // Koha: `addbiblio.pl` asks `fast_cataloging` or `edit_catalogue`
+            // (desk-record.md, item 11).
+            Self::Catalog(CatalogCommand::AddDeskRecord(_)) => {
+                crate::staff::creates_desk_records(granted)
             }
             // The Items under a block go with it (record-bin.md, item 29).
             Self::Catalog(CatalogCommand::DeleteBlock(deletion)) if deletion.with_items => {
@@ -1601,6 +1609,8 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::Restore(restore) => restore.permission(),
         CatalogCommand::RestoreDeletion(restore) => restore.permission(),
         CatalogCommand::PurgeDeletion(_) => Permission::PurgeBin,
+        // Koha: `editcatalogue.fast_cataloging` (desk-record.md, item 11).
+        CatalogCommand::AddDeskRecord(_) => Permission::FastCataloging,
         // Koha: `editcatalogue.edit_catalogue` (record-merge.md, item 18).
         CatalogCommand::MergeInstances(_)
         | CatalogCommand::MergeWorks(_)

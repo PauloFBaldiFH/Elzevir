@@ -19,6 +19,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::circulates,
     },
     Screen {
+        route: "/equipe/circulacao/registro-minimo",
+        name_key: "desk-record-heading",
+        hub: "circulation",
+        kind: "operation",
+        from: None,
+        words: &["fast", "cataloging", "uncataloged", "rápida", "catalogar"],
+        allowed: crate::desk_records::creates,
+    },
+    Screen {
         route: "/equipe/circulacao/renovacao",
         name_key: "renewal-desk-title",
         hub: "circulation",
@@ -771,6 +780,17 @@ pub(crate) static SCREENS: &[Screen] = &[
         from: None,
         words: &[],
         allowed: crate::staff_bar::imports,
+    },
+    Screen {
+        route: "/equipe/acervo/registros-minimos",
+        name_key: "desk-records-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "fast", "review", "queue", "desk", "balcão", "fila", "revisar",
+        ],
+        allowed: crate::desk_records::reviews,
     },
     Screen {
         route: "/equipe/acervo/a-catalogar",
@@ -3040,6 +3060,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         hub: "catalog",
         count: Count::TitlesToCatalog,
         allowed: crate::titles_to_catalog::catalogs_titles,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/registros-minimos",
+        text_key: "hub-pending-desk-records",
+        hub: "catalog",
+        count: Count::DeskRecords,
+        allowed: crate::desk_records::reviews,
     },
     PendingEntry {
         route: "/equipe/acervo/importar/todos",
