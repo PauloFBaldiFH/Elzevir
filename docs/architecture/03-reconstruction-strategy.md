@@ -1040,7 +1040,7 @@ What a network needs beyond what the pilot uses (E6). Its first part, the active
 | `R-04` | Holds and transit in a network: designation, shipment, and receipt | `R-03`, `W2-22` | `T-ADR-06` | N2 (the hold queue is a parity area: existing scenarios keep passing; designation is a deviation recorded in the ADR) |
 | `R-05` | The voice of each branch, coordination, and the network collection | `R-02`, `R-04` | — | N2, awaiting N4 |
 
-**Opening (2026-12-23).** The four cards were completed at the level of the earlier waves and rechecked against `main` at `6897cb3`. The document they needed is [ADR 0033](../adr/0033-which-branch-pulls-a-hold.md) (`T-ADR-06`), which takes effect with the approval of this section. The opening was made **before the exit reports of waves 1 to 3 and the sessions with people** (`T-N4-1` to `T-N4-3`), which Paulo paused because nobody is available to take part: the cards are rechecked when those exist, and what changes goes to Paulo. No card starts before he approves this section.
+**Opening (2026-12-23).** The four cards were completed at the level of the earlier waves and rechecked against `main` at `6897cb3`. The document they needed is [ADR 0033](../adr/0033-which-branch-pulls-a-hold.md) (`T-ADR-06`), accepted by Paulo on 2026-12-23. The opening was made **before the exit reports of waves 1 to 3 and the sessions with people** (`T-N4-1` to `T-N4-3`), which Paulo paused because nobody is available to take part: the cards are rechecked when those exist, and what changes goes to Paulo. **Paulo approved this section on 2026-12-23.**
 
 Done when, card by card (the acceptance proof):
 
@@ -1101,7 +1101,7 @@ What management, the public and whoever looks after the system see. Groups: **4.
 | `W4-19` | 4.6 | Segment profiles, applicable at any time | `W4-18` | — | N2 |
 | `W4-20` | 4.6 | Suggestions while typing, in the top bar | `W2-01`, `W1-7` | `T-MED-04` | N2 |
 
-**Opening of the wave (2026-12-23).** The cards were completed at the level of the earlier waves (the seven rules, Koha migration, interaction questions, pull request slices, hot files, reversal and lane) and rechecked against `main` at `6897cb3`. The document they needed is [ADR 0034](../adr/0034-holding-any-edition-of-a-work.md) (`T-ADR-07`), which takes effect with the approval of this section. The opening was made **before the exit reports of waves 1 to 3 and the sessions with people** (`T-N4-1` to `T-N4-3`), which Paulo paused because nobody is available to take part: the cards are rechecked when those exist, and what changes goes to Paulo. No card starts before he approves this section.
+**Opening of the wave (2026-12-23).** The cards were completed at the level of the earlier waves (the seven rules, Koha migration, interaction questions, pull request slices, hot files, reversal and lane) and rechecked against `main` at `6897cb3`. The document they needed is [ADR 0034](../adr/0034-holding-any-edition-of-a-work.md) (`T-ADR-07`), accepted by Paulo on 2026-12-23. The opening was made **before the exit reports of waves 1 to 3 and the sessions with people** (`T-N4-1` to `T-N4-3`), which Paulo paused because nobody is available to take part: the cards are rechecked when those exist, and what changes goes to Paulo. **Paulo approved this section on 2026-12-23.**
 
 **The reports have no second path.** `W4-01` to `W4-04` are delivered by the [Report Studio cards](#report-studio-phases-r5-to-r8-adr-0027) and are not detailed again. One thing is left to `W4-01` here: the number of holds for each Item from which a queue is long (Koha: `HoldRatioDefault`), as a choice of the library, which no Report Studio card names.
 
@@ -1175,7 +1175,7 @@ Reversal: each card reverts by reverting its pull requests, and a migration by i
 - **The server panel, backups and cloud** are on `main` and stay operational only. `W4-05` to `W4-07` read the same sources and show them to staff with no access to the server.
 - **Outside services** (the institution's proxy, a link resolver, search engines) use the library's own account and address, and everything works without them.
 
-**What waits.** These may start once this section is approved, because what they depend on is on `main`: `W4-05` to `W4-10`, `W4-13`, `W4-17`, and `W4-20` after its measure. These wait: `W4-11` for `W4-09`; `W4-12` for `W4-08`; `W4-14`, whose dependency `W3-22` is on `main`, for wave 3 lane S to finish `W3-24` and `W3-23` in the same files; `W4-15` for `W3-21`, `W3-24` and `W4-01`; `W4-16` for `W2-33`; `W4-18` for `W2-28`; `W4-19` for `W4-18`.
+**What waits.** These may start, because what they depend on is on `main`: `W4-05` to `W4-10`, `W4-13`, `W4-17`, and `W4-20` after its measure. These wait: `W4-11` for `W4-09`; `W4-12` for `W4-08`; `W4-14`, whose dependency `W3-22` is on `main`, for wave 3 lane S to finish `W3-24` and `W3-23` in the same files; `W4-15` for `W3-21`, `W3-24` and `W4-01`; `W4-16` for `W2-33`; `W4-18` for `W2-28`; `W4-19` for `W4-18`.
 
 **What the recheck changed.** No card lost its purpose and no dependency changed.
 
@@ -1214,7 +1214,7 @@ Discharge was reopened by Paulo (E9) in two kinds, "on the date" and "closing" (
 | `W6-02` | Offline circulation by file | `W2-14`, `W2-16`, `W1-8c` | `T-ADR-12`, `T-DOC-12` | N2 |
 | `W6-03` | Interlibrary loan | `W2-12`, `W3-16` | `T-ADR-10`, `T-DOC-12` | N2 |
 
-**Opening of `Q-01` (2026-12-23).** The card was completed and rechecked against `main` at `6897cb3`. It may run beside any wave and does not wait for one to close. The wave 6 cards are not detailed here. `Q-01` does not start before Paulo approves this section.
+**Opening of `Q-01` (2026-12-23).** The card was completed and rechecked against `main` at `6897cb3`. It may run beside any wave and does not wait for one to close. The wave 6 cards are not detailed here. **Paulo approved this section on 2026-12-23.**
 
 | | `Q-01` |
 |---|---|
@@ -1225,7 +1225,7 @@ Discharge was reopened by Paulo (E9) in two kinds, "on the date" and "closing" (
 | Lane | Q. Hot files: `manual_restrictions.rs`, the patron record, the OPAC account, the receipt engine, `schema.rs` (one migration). Not while another lane has the patron record open |
 | Reversal | The rewind removes the statements; restrictions and ended enrolments stay as they are |
 
-It may start once this section is approved: `W2-03`, `W2-11` and `W2-23` are on `main`.
+It may start: `W2-03`, `W2-11` and `W2-23` are on `main`.
 
 #### Conditional and horizon items
 
