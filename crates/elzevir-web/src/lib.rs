@@ -66,6 +66,7 @@ mod card_summary;
 mod carousel_settings;
 mod catalog;
 mod catalog_settings;
+mod category_ages;
 mod category_move;
 mod charge_reduction;
 mod checkin_line;
@@ -412,13 +413,6 @@ pub struct WebConfig {
     /// (docs/specs/acquisitions/orders.md, item 15; Koha: `MarcFieldsToOrder`,
     /// `MarcItemFieldsToOrder`).
     pub marc_order: elzevir_app::order_file::MarcOrderMapping,
-    /// Whether patrons ask to change their details on the OPAC, and whether those apply
-    /// without the staff (docs/specs/opac/patron-account.md, items 47 and 50; Koha:
-    /// `OPACPatronDetails`, `AutoApprovePatronProfileSettings`); `None` when off.
-    pub patron_details: Option<bool>,
-    /// Whether signed-in patrons change their own password (docs/specs/opac/
-    /// patron-account.md, item 59; Koha: `OpacPasswordChange`, on by default).
-    pub password_change: bool,
     /// The OPAC's public address invitation links point to, when patrons share their lists
     /// by link (docs/specs/opac/lists.md, item 21; Koha: `OpacAllowSharingPrivateLists`);
     /// `None` when off.
@@ -467,8 +461,6 @@ impl Default for WebConfig {
             receipt_item_statuses:
                 elzevir_domain::acquisitions::receipt::ReceiptItemStatuses::default(),
             marc_order: elzevir_app::order_file::MarcOrderMapping::default(),
-            patron_details: None,
-            password_change: true,
             list_sharing: None,
             cataloguer: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
@@ -1993,6 +1985,7 @@ fn patron_routes() -> Router<AppState> {
         )
         .merge(patron_details::staff_routes())
         .merge(self_renewal::routes())
+        .merge(category_ages::routes())
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),

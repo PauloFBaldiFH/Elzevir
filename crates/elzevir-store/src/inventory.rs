@@ -172,6 +172,7 @@ fn mark(
     day: Date,
     found_at: (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<()> {
+    let lost_on = crate::lost_found::lost_on(connection, item.0, found_at.0)?;
     connection.execute(
         "UPDATE items SET last_seen = ?2, lost = 0, lost_on = NULL,
                 row_version = row_version + CASE WHEN lost <> 0 THEN 1 ELSE 0 END
@@ -179,7 +180,7 @@ fn mark(
         params![item.0, day.to_string()],
     )?;
     if lost {
-        let place = crate::lost_found::FoundAt::ELSEWHERE;
+        let place = crate::lost_found::FoundAt::elsewhere(lost_on);
         crate::lost_found::found_by_rules(connection, item.0, place, found_at)?;
     }
     Ok(())
