@@ -131,7 +131,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patrons_control_automatic_renewal, on_site_checkouts, record_local_use,
                     enrolment_renewal_base, patrons_suspend_holds, expire_waiting_holds,
                     total_holds_limit, claim_returned_charge_fee, claim_returned_lost_value,
-                    claim_returned_term_days, claim_returned_warning_threshold, clean_up_return_claims_days
+                    claim_returned_term_days, claim_returned_warning_threshold,
+                    clean_up_return_claims_days
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
