@@ -54,6 +54,7 @@ pub mod repeated_reading;
 pub mod serial;
 pub mod service_idle;
 pub mod shelf_order;
+pub mod shelf_reading;
 pub mod situation;
 pub mod starting_rules;
 pub mod statement;

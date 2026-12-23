@@ -332,11 +332,11 @@ fn the_migration_adds_the_columns() {
              SELECT id AS patron_id, surname AS name, '' AS fields FROM patrons;
          ALTER TABLE patrons DROP COLUMN preferred_name;
          ALTER TABLE circulation_settings DROP COLUMN show_patron_first_name;
-         PRAGMA user_version = 275;",
+         PRAGMA user_version = 276;",
     )
     .unwrap();
     drop(open(&dir));
-    back("PRAGMA user_version = 275;").unwrap();
+    back("PRAGMA user_version = 276;").unwrap();
     let library = Library {
         store: open(&dir),
         dir,
@@ -357,7 +357,7 @@ fn the_migration_adds_the_columns() {
         category,
     } = library;
     drop(store);
-    back("PRAGMA user_version = 275;").unwrap();
+    back("PRAGMA user_version = 276;").unwrap();
     let library = Library {
         store: open(&dir),
         dir,

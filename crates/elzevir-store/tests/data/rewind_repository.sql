@@ -1,12 +1,15 @@
--- Undo migration 277 (its choice goes with `circulation_settings` below).
+-- Undo migration 278 (its choice goes with `circulation_settings` below).
 ALTER TABLE patrons DROP COLUMN second_email;
--- Undo migration 276 (its choice goes with `circulation_settings` below).
+-- Undo migration 277 (its choice goes with `circulation_settings` below).
 DROP TRIGGER patron_names_changed;
 DROP VIEW patron_name_words;
 -- The other triggers name the view, and SQLite reads them when a column goes.
 CREATE VIEW patron_name_words AS SELECT id AS patron_id, surname AS name, '' AS fields FROM patrons;
 ALTER TABLE patrons DROP COLUMN preferred_name;
--- Undo migration 275 (its columns go with `circulation_settings` below).
+-- Undo migration 276 (its columns go with `circulation_settings` below).
+-- Undo migration 275 (the inventory sessions at the shelf).
+DROP TABLE inventory_readings;
+DROP TABLE inventory_sessions;
 -- Undo migration 274 (what the library expects of a record).
 DROP TABLE IF EXISTS record_defaults;
 DROP TABLE IF EXISTS instances_to_catalog;

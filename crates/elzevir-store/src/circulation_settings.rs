@@ -415,7 +415,7 @@ const AGE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 275: adds each column of the age limits that the row lacks.
+/// Migration 276: adds each column of the age limits that the row lacks.
 pub(crate) fn add_age_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AGE_COLUMNS)
 }
@@ -428,7 +428,7 @@ const FIRST_NAME_COLUMN: [(&str, &str); 1] = [(
          CHECK (show_patron_first_name IN (0, 1))",
 )];
 
-/// Migration 276: adds that column when the row lacks it.
+/// Migration 277: adds that column when the row lacks it.
 pub(crate) fn add_first_name_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &FIRST_NAME_COLUMN)
 }
@@ -442,7 +442,7 @@ const NOTICE_EMAIL_COLUMN: [(&str, &str); 1] = [(
                 ('first_then_second', 'second_then_first', 'first', 'second', 'both'))",
 )];
 
-/// Migration 277: adds that column when the row lacks it.
+/// Migration 278: adds that column when the row lacks it.
 pub(crate) fn add_notice_email_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &NOTICE_EMAIL_COLUMN)
 }
