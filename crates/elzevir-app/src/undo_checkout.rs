@@ -63,6 +63,18 @@ pub struct FilledHold {
     pub suspended: bool,
     /// Until when it was suspended, as stored.
     pub suspended_until: Option<String>,
+    /// The day it starts on, when it is for a later day, as stored.
+    #[serde(default)]
+    pub starts_on: Option<String>,
+    /// The last day the patron wants it, as stored.
+    #[serde(default)]
+    pub wanted_until: Option<String>,
+    /// The note on it.
+    #[serde(default)]
+    pub note: Option<String>,
+    /// The day the run gave it the Item of an expired hold, as stored.
+    #[serde(default)]
+    pub passed_on: Option<String>,
 }
 
 /// A request to undo a checkout, from the desk only (item 38).
