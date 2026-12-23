@@ -582,6 +582,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         ),
         PatronCommand::Update(update) => patron(update.patron.0),
         PatronCommand::View(id)
+        | PatronCommand::Consult(id)
         | PatronCommand::EndService(id)
         | PatronCommand::RevealCpf(id)
         | PatronCommand::Anonymize(id)
