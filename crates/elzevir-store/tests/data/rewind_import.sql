@@ -1,3 +1,6 @@
+-- Undo migration 303 (the permission of the tasks).
+DELETE FROM staff_permissions WHERE permission = 'tasks';
+DELETE FROM staff_profile_permissions WHERE permission = 'tasks';
 -- Undo migration 302 (the history of the server's tasks).
 DROP TABLE task_runs;
 -- Undo migration 301 (the donors and the permission `gifts`).

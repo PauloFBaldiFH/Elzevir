@@ -38,6 +38,7 @@ use elzevir_app::serial_issues::IssueCommand;
 use elzevir_app::source_servers::{ServerCommand, ServerId};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
+use elzevir_app::tasks::{Task, TaskCommand};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
 use elzevir_app::transfers::TransferId;
 use elzevir_app::vendors::{ContractId, VendorCommand, VendorId};
@@ -317,6 +318,11 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         }),
         Permission::CatalogServers => servers_command(),
         Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
+        Permission::Tasks => WriteCommand::Tasks(TaskCommand::Ask {
+            task: Task::Fines,
+            day: at.date(),
+            at: at.timestamp(),
+        }),
         Permission::CirculationPolicy => rules(&["issuelength"]),
         Permission::MoneyPolicy => rules(&["fine"]),
         Permission::PrivacyPolicy => privacy_choice(),
@@ -641,6 +647,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::StaffInterface,
         Permission::Assistant,
         Permission::System,
+        Permission::Tasks,
         Permission::CirculationPolicy,
         Permission::MoneyPolicy,
         Permission::PrivacyPolicy,

@@ -1281,6 +1281,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("donors.sql"),
     // 302: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
     include_str!("task_runs.sql"),
+    // 303: the permission of the tasks (tasks.md, item 20), to who has the installation's.
+    include_str!("task_permission.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The history of the tasks the server runs by itself, on SQLite
-//! (docs/specs/operations/tasks.md, items 5 to 13).
+//! (docs/specs/operations/tasks.md, items 5 to 16).
 
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::tasks::{
-    Cadence, KEPT_DAYS, Task, TaskCommand, TaskEnd, TaskOutput, TaskRefusal, TaskRunId,
+    Cadence, KEPT_DAYS, RUNS_PER_PAGE, RunsAsk, RunsPage, Task, TaskCommand, TaskEnd, TaskHistory,
+    TaskOutcome, TaskOutput, TaskPast, TaskReadError, TaskRefusal, TaskRun, TaskRunId,
 };
 use jiff::civil::Date;
 use jiff::{Timestamp, ToSpan as _};
-use rusqlite::{Connection, OptionalExtension as _, params};
+use rusqlite::{Connection, OptionalExtension as _, Row, params};
 
-use crate::{CommandFailed, StoreError, WriteTx};
+use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
 
@@ -22,7 +23,7 @@ fn refused(refusal: TaskRefusal) -> Failed {
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &TaskCommand) -> Result<WriteOutput, Failed> {
     let connection = tx.connection();
     let output = match command {
-        TaskCommand::Begin { task, day, at } => {
+        TaskCommand::Begin { task, day, at } | TaskCommand::Ask { task, day, at } => {
             if task.cadence() == Cadence::Daily
                 && done_on(connection, *task, *day).map_err(StoreError::from)?
             {
@@ -141,4 +142,101 @@ pub(crate) fn last_day(connection: &Connection, task: Task) -> rusqlite::Result<
         .optional()?;
     let day = |text: Option<String>| text.and_then(|text| text.parse::<Date>().ok());
     Ok(day(claimed).or_else(|| day(done)))
+}
+
+/// The columns of a run and where they come from, for [`run`].
+const RUN: &str = "r.day, r.started_at, r.ended_at, r.outcome, r.handled, r.left_out, s.login
+     FROM task_runs r LEFT JOIN staff_accounts s ON s.id = r.staff_id";
+
+/// A run read with [`RUN`].
+fn run(row: &Row<'_>) -> rusqlite::Result<TaskRun> {
+    let started: Timestamp = parsed(row, 1)?;
+    let ended: Option<Timestamp> = row
+        .get::<_, Option<String>>(2)?
+        .map(|_| parsed(row, 2))
+        .transpose()?;
+    let outcome = row
+        .get::<_, Option<String>>(3)?
+        .and_then(|name| TaskOutcome::from_name(&name));
+    let count = |index| {
+        row.get::<_, i64>(index)
+            .map(|value| u64::try_from(value).unwrap_or(0))
+    };
+    Ok(TaskRun {
+        day: parsed(row, 0)?,
+        started,
+        ended: ended.zip(outcome),
+        handled: count(4)?,
+        left_out: count(5)?,
+        asked_by: row.get(6)?,
+    })
+}
+
+/// The text of a column, parsed.
+fn parsed<T>(row: &Row<'_>, index: usize) -> rusqlite::Result<T>
+where
+    T: std::str::FromStr,
+    T::Err: std::error::Error + Send + Sync + 'static,
+{
+    row.get::<_, String>(index)?.parse().map_err(|error| {
+        rusqlite::Error::FromSqlConversionFailure(index, rusqlite::types::Type::Text, Box::new(error))
+    })
+}
+
+impl TaskHistory for ElzevirStore {
+    fn past(&self, task: Task) -> Result<TaskPast, TaskReadError> {
+        self.readers()
+            .read(|c| {
+                let last = c
+                    .prepare_cached(&format!(
+                        "SELECT {RUN} WHERE r.task = ?1 ORDER BY r.id DESC LIMIT 1"
+                    ))?
+                    .query_row([task.as_str()], run)
+                    .optional()?;
+                Ok(TaskPast {
+                    last,
+                    last_done: last_day(c, task)?,
+                })
+            })
+            .map_err(|error: rusqlite::Error| TaskReadError(error.to_string()))
+    }
+
+    fn runs(&self, ask: &RunsAsk) -> Result<RunsPage, TaskReadError> {
+        const EVENTFUL: &str = "(?2 = 0 OR handled > 0 OR left_out > 0
+             OR outcome IN ('failed', 'interrupted'))";
+        let count = |value: i64| usize::try_from(value).unwrap_or(0);
+        let offset = ask.page.saturating_sub(1).saturating_mul(RUNS_PER_PAGE);
+        self.readers()
+            .read(|c| {
+                let (kept, total) = c
+                    .prepare_cached(&format!(
+                        "SELECT count(*), count(*) FILTER (WHERE {EVENTFUL})
+                         FROM task_runs WHERE task = ?1"
+                    ))?
+                    .query_row(params![ask.task.as_str(), ask.eventful], |row| {
+                        Ok((row.get(0)?, row.get(1)?))
+                    })?;
+                let runs = c
+                    .prepare_cached(&format!(
+                        "SELECT {RUN} WHERE r.task = ?1 AND {EVENTFUL}
+                         ORDER BY r.id DESC LIMIT ?3 OFFSET ?4"
+                    ))?
+                    .query_map(
+                        params![
+                            ask.task.as_str(),
+                            ask.eventful,
+                            i64::try_from(RUNS_PER_PAGE).unwrap_or(i64::MAX),
+                            i64::try_from(offset).unwrap_or(i64::MAX)
+                        ],
+                        run,
+                    )?
+                    .collect::<rusqlite::Result<_>>()?;
+                Ok(RunsPage {
+                    runs,
+                    total: count(total),
+                    kept: count(kept),
+                })
+            })
+            .map_err(|error: rusqlite::Error| TaskReadError(error.to_string()))
+    }
 }
