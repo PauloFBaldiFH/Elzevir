@@ -61,6 +61,10 @@ function library() {
   profile.layout = "{class};{notation}";
   profile.scheme = "ddc";
   db.prepare("INSERT INTO call_number_profiles (name, profile, row_version) VALUES ('Shelf', ?, 1)").run(JSON.stringify(profile));
+  // A set of volumes: one for each row.
+  profile.shelf = "off";
+  profile.layout = "{class};v. {volume}";
+  db.prepare("INSERT INTO call_number_profiles (name, profile, row_version) VALUES ('Set', ?, 1)").run(JSON.stringify(profile));
   for (const [title, number] of [["Synthetic shelf before", "100 AAA"], ["Synthetic shelf after", "900 ZZZ"]]) {
     db.prepare("INSERT INTO items (instance_id, home_branch, holding_branch, policy_id, call_number) SELECT id, 1, 1, 1, ? FROM instances WHERE title = ?").run(number, title);
   }
@@ -299,6 +303,31 @@ async function run(name, browser, base, dir) {
   await focusCall(page);
   await (await generate(page)).click();
   await until(page, async () => (await callNumber(page, 0)) === "S200", `${name}: the fresh preview applied`);
+
+  // The rows of a set take one volume each, counted from the first; a range is refused.
+  // The grid's own blank row at the end is not one of them.
+  const rows = page.locator("elz-item-grid tbody tr");
+  const before = await rows.count();
+  await page.locator(".grid-add-count").fill("2");
+  await page.locator('button[data-grid="add"]').click();
+  await until(page, async () => (await rows.count()) === before + 2, `${name}: the rows of the set`);
+  await page.evaluate(() => {
+    const grid = document.querySelector("elz-item-grid");
+    const call = grid.columns.findIndex((column) => column.name === "call_number");
+    for (const row of [...grid.querySelector("tbody").rows].slice(1)) grid.setValue(grid.cells(row)[call], "");
+  });
+  await tools.locator(".call-profile-name").selectOption("Set");
+  await tools.locator(".call-volume-each").check();
+  await tools.locator(".call-volume").fill("1-3");
+  await tools.locator('button[data-grid="generate-empty"]').click();
+  await until(page, async () => /type the first one as a number/.test(await alert.textContent()), `${name}: the refused range`);
+  await tools.locator(".call-volume").fill("I");
+  await tools.locator('button[data-grid="generate-empty"]').click();
+  await until(page, () => apply.isVisible(), `${name}: the volumes of the set`);
+  await apply.click();
+  await until(page, async () => (await callNumber(page, before + 1)) === "500 v. II", `${name}: the volumes applied`);
+  assert.equal(await callNumber(page, before), "500 v. I", `${name}: the first volume`);
+  assert.equal(await callNumber(page, 0), "S200", `${name}: a row with a number keeps it`);
   await context.close();
 }
 

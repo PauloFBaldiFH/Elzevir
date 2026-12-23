@@ -110,7 +110,8 @@ fn finish(
     };
     let changed = connection
         .execute(
-            "UPDATE patrons SET password_hash = ?1 WHERE id = ?2 AND anonymized_at IS NULL",
+            "UPDATE patrons SET password_hash = ?1, password_set_by_staff = 0
+              WHERE id = ?2 AND anonymized_at IS NULL",
             params![password_hash, patron],
         )
         .map_err(StoreError::from)?;
@@ -129,13 +130,19 @@ fn moment(seconds: i64) -> rusqlite::Result<Timestamp> {
 
 impl PasswordRecoveries for ElzevirStore {
     fn targets(&self, key: &RecoveryKey) -> Result<Vec<RecoveryTarget>, PatronAccountError> {
-        const BY_CARD: &str = "SELECT p.id, p.cardnumber, p.email, r.asked_at FROM patrons p
+        // Neither follows the choice of the notices' address (patrons.md, item 79).
+        const BY_CARD: &str = "SELECT p.id, p.cardnumber,
+                    coalesce(nullif(trim(p.email), ''), p.second_email), r.asked_at
+             FROM patrons p
              LEFT JOIN patron_password_recovery r ON r.patron_id = p.id
              WHERE p.cardnumber = ?1 AND p.anonymized_at IS NULL ORDER BY p.id LIMIT 3";
         // Koha compares the address without case (`opac-password-recovery.pl`).
-        const BY_EMAIL: &str = "SELECT p.id, p.cardnumber, p.email, r.asked_at FROM patrons p
+        const BY_EMAIL: &str = "SELECT p.id, p.cardnumber,
+                    iif(lower(trim(p.email)) = ?1, p.email, p.second_email), r.asked_at
+             FROM patrons p
              LEFT JOIN patron_password_recovery r ON r.patron_id = p.id
-             WHERE lower(trim(p.email)) = ?1 AND p.anonymized_at IS NULL ORDER BY p.id LIMIT 3";
+             WHERE (lower(trim(p.email)) = ?1 OR lower(trim(p.second_email)) = ?1)
+               AND p.anonymized_at IS NULL ORDER BY p.id LIMIT 3";
         let (query, text) = match key {
             RecoveryKey::Card(card) => (BY_CARD, card),
             RecoveryKey::Email(email) => (BY_EMAIL, email),
@@ -199,8 +206,11 @@ impl OwnPasswords for ElzevirStore {
     fn own_password(&self, id: PatronId) -> Result<Option<OwnPassword>, PatronAccountError> {
         self.readers()
             .read(|c| {
+                let asks = crate::policy::circulation_policy(c, &self.circulation)?
+                    .change_staff_password()
+                    .value;
                 c.query_row(
-                    "SELECT cardnumber, cpf, password_hash FROM patrons
+                    "SELECT cardnumber, cpf, password_hash, password_set_by_staff FROM patrons
                      WHERE id = ?1 AND anonymized_at IS NULL",
                     params![id.0],
                     |row| {
@@ -209,6 +219,7 @@ impl OwnPasswords for ElzevirStore {
                             cardnumber: row.get(0)?,
                             cpf: cpf.as_deref().and_then(|digits| Cpf::parse(digits).ok()),
                             password_hash: row.get(2)?,
+                            must_change: asks && row.get(3)?,
                         })
                     },
                 )

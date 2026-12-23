@@ -28,6 +28,7 @@ function cordClass(parent, missing) {
     if (missing) return "cord-path dashed missing";
     return parent.dataset.block?.startsWith("assunto-") ? "cord-path dashed dotted" : "cord-path dashed";
   }
+  if (missing) return "cord-path missing";
   if (parent.classList.contains("card-hub") || parent.classList.contains("card-work")) {
     return "cord-path primary";
   }

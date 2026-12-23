@@ -132,6 +132,12 @@ jobs:
       - name: Check that serial issues are received by their covers in Chromium and Firefox
         working-directory: e2e
         run: npm run receive-by-cover -- ../target/debug/elzevir chromium firefox
+      - name: Check that a book is ordered from a source and received by its code in Chromium and Firefox
+        working-directory: e2e
+        run: npm run receive-by-book -- ../target/debug/elzevir chromium firefox
+      - name: Check that a subscription's relation map is drawn, listed and walked by keyboard in Chromium and Firefox
+        working-directory: e2e
+        run: npm run relation-map -- ../target/debug/elzevir chromium firefox
       - name: Check that the catalog's blocks are walked by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run catalog-block-keys -- ../target/debug/elzevir chromium firefox
@@ -156,6 +162,9 @@ jobs:
       - name: Check that a pile of books is processed by barcode reader and keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run pile-cataloging -- ../target/debug/elzevir chromium firefox
+      - name: Check that a shelf is read with the barcode reader alone and loses nothing without the network in Chromium and Firefox
+        working-directory: e2e
+        run: npm run shelf-inventory -- ../target/debug/elzevir chromium firefox
       - name: Check that a call number preview applies only while its table and profile are current in Chromium and Firefox
         working-directory: e2e
         run: npm run call-number-apply -- ../target/debug/elzevir chromium firefox
@@ -165,6 +174,9 @@ jobs:
       - name: Check that the block editor of reports works under the staff security policy in Chromium and Firefox
         working-directory: e2e
         run: npm run report-blocks -- ../target/debug/elzevir chromium firefox
+      - name: Check that every kind of report opens as blocks and reads back the same in Chromium and Firefox
+        working-directory: e2e
+        run: npm run report-editor -- ../target/debug/elzevir chromium firefox
       - name: Check that the staff entries lead somewhere in Chromium and Firefox
         working-directory: e2e
         run: npm run staff-entries -- ../target/debug/elzevir chromium firefox
@@ -189,9 +201,12 @@ jobs:
       - name: Check the preview of a notice's text in Chromium and Firefox
         working-directory: e2e
         run: npm run notice-preview -- ../target/debug/elzevir chromium firefox
-      - name: Check the page of what the public does not see in Chromium and Firefox
+      - name: Check the pages of rules the library marks in Chromium and Firefox
         working-directory: e2e
         run: npm run opac-rules -- ../target/debug/elzevir chromium firefox
+      - name: Check that the mark of an incomplete record leads to the field to fill in Chromium and Firefox
+        working-directory: e2e
+        run: npm run quality-marks -- ../target/debug/elzevir chromium firefox
       - name: Check that AI goes on and off from the AI Center, with the key on no page, in Chromium and Firefox
         working-directory: e2e
         run: npm run ai-center -- ../target/debug/elzevir chromium firefox

@@ -108,7 +108,7 @@ type ExportRow = (
 pub(crate) fn export(connection: &Connection, patron: PatronId) -> rusqlite::Result<Value> {
     let mut statement = connection.prepare_cached(
         "SELECT l.id, l.name, l.sort, l.created_at, l.changed_at, l.sharees_change,
-                l.patron_id = ?1, o.first_name, s.accepted_at
+                l.patron_id = ?1, coalesce(o.preferred_name, o.first_name), s.accepted_at
          FROM record_lists l JOIN patrons o ON o.id = l.patron_id
          LEFT JOIN record_list_sharees s ON s.list_id = l.id AND s.patron_id = ?1
          WHERE l.patron_id = ?1 OR s.patron_id = ?1
@@ -162,7 +162,7 @@ const ENTRIES: &str = "SELECT e.instance_id AS instance, n.title, e.added_at
      FROM record_list_entries e JOIN instances n ON n.id = e.instance_id
      WHERE e.list_id = ?1 ORDER BY e.id";
 
-const SHAREES: &str = "SELECT p.first_name AS name, s.accepted_at
+const SHAREES: &str = "SELECT coalesce(p.preferred_name, p.first_name) AS name, s.accepted_at
      FROM record_list_sharees s JOIN patrons p ON p.id = s.patron_id
      WHERE s.list_id = ?1 ORDER BY s.accepted_at, s.patron_id";
 

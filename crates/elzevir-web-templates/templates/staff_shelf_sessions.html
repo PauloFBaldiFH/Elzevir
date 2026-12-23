@@ -1,0 +1,31 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("shelf-title") }}{% endblock %}
+{% block content %}
+<div class="inventory shelf-sessions">
+<h1>{{ t.get("shelf-title") }}</h1>
+<p class="form-hint">{{ t.get("shelf-intro") }} <a href="/equipe/acervo/inventario">{{ t.get("shelf-by-list") }}</a></p>
+{% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
+{% for (title, rows) in self.sections() %}{% if !rows.is_empty() %}
+<section aria-label="{{ t.get(title) }}">
+  <h2>{{ t.get(title) }}</h2>
+  <ul class="shelf-list">
+  {% for row in rows %}<li><a href="{{ row.url }}">{{ row.title }}</a> <span>{{ row.plan }}</span> <span class="muted">{{ row.stamp }}</span> <span class="muted">{{ row.counts }}</span></li>
+  {% endfor %}</ul>
+</section>
+{% endif %}{% endfor %}
+<section aria-labelledby="shelf-new-title">
+<h2 id="shelf-new-title">{{ t.get("shelf-new") }}</h2>
+<form method="post" action="/equipe/acervo/inventario/estante" class="inventory-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% include "inventory_area.html" %}
+  <fieldset>
+    <legend>{{ t.get("shelf-order") }}</legend>
+    <label>{{ t.get("shelf-order-by") }}
+      <select name="ordem">{% for choice in schemes %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}</select></label>
+    <p class="form-hint">{{ t.get("shelf-order-hint") }}</p>
+  </fieldset>
+  <button type="submit">{{ t.get("shelf-start") }}</button>
+</form>
+</section>
+</div>
+{% endblock %}

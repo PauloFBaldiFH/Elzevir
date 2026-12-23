@@ -500,6 +500,17 @@ fn above(connection: &Connection, block: EntityRef) -> Result<Vec<EntityRef>, St
     }
 }
 
+/// The blocks above that the absence of `block` leaves empty, whatever is under it.
+pub(crate) fn emptied_by(
+    connection: &Connection,
+    block: EntityRef,
+) -> Result<Vec<Emptied>, StoreError> {
+    match contents(connection, block)? {
+        Some(contents) => emptied(connection, &contents, &above(connection, block)?),
+        None => Ok(Vec::new()),
+    }
+}
+
 /// The blocks above that the deletion leaves empty, from the nearest: the Work, then its Hub
 /// when that Work can go and is the Hub's last (item 26).
 fn emptied(

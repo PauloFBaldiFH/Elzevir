@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Receiving serial issues by their covers: one field, one reading after another
-//! (docs/specs/serials/receiving.md, items 35 to 42).
+//! (docs/specs/serials/receiving.md, items 35 to 44).
 
 use std::sync::Arc;
 
@@ -15,16 +15,16 @@ use elzevir_app::serial_items::MadeItems;
 use elzevir_app::staff::Permission;
 use elzevir_app::subscription_search::SubscriptionQuery;
 use elzevir_app::subscriptions::SubscriptionId;
-use elzevir_domain::serial::cover_code::{CoverCode, Issn};
-use elzevir_domain::serial::receiving::IssueState;
+use elzevir_domain::serial::cover_code::{AddOn, CoverCode, Issn};
+use elzevir_domain::serial::receiving::{IssueState, Missing};
 use elzevir_web_templates::{
-    CoverAnswer, CoverChoice, CoverLine, CoverOption, CoverOutcome, StaffCoverReceiving,
+    CoverAnswer, CoverChoice, CoverLine, CoverOption, CoverOther, CoverOutcome, StaffCoverReceiving,
 };
 use serde::Deserialize;
 
 use super::issues::{issue_number, state_class, state_label};
 use super::patterns::today;
-use super::receive::{NotReceived, as_first_shown, receive_url, reread};
+use super::receive::{FormChange, NotReceived, as_first_shown, receive_url, reread};
 use super::subscription_page::{Read, read};
 use super::subscriptions::{LIST, open, ports};
 use crate::patrons::shown;
@@ -59,6 +59,19 @@ impl Title {
 
     fn issue(&self, id: IssueId) -> Option<&Issue> {
         self.issues.iter().find(|issue| issue.id == id)
+    }
+
+    /// The subscription as the cover is compared with it (item 36).
+    fn compared(&self) -> TitleSubscription<'_> {
+        let subscription = &self.found.line.subscription;
+        TitleSubscription {
+            id: self.id,
+            branch: subscription.draft.branch,
+            closed: subscription.closed,
+            pattern: self.found.pattern.as_ref().map(|pattern| &pattern.pattern),
+            frequency: self.found.frequency.as_ref().map(|found| found.rule),
+            issues: &self.issues,
+        }
     }
 
     /// A line about this subscription.
@@ -120,19 +133,62 @@ pub(crate) struct Posted {
     capa: String,
     /// The chosen issue: subscription, issue and the version the person saw.
     escolha: String,
+    /// The number of the supplement, when that is what was chosen.
+    suplemento: String,
 }
 
-/// The chosen issue in `text`.
-fn chosen(text: &str) -> Option<(Offer, i64)> {
-    let mut parts = text.split('.').map(|part| part.parse::<i64>().ok());
-    let (subscription, issue, version) = (parts.next()??, parts.next()??, parts.next()??);
-    parts.next().is_none().then_some((
-        Offer {
+/// What a person answers about the cover.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Chosen {
+    /// It is for this issue, seen in this version.
+    Issue(Offer, i64),
+    /// This expected issue did not come, so the cover is for the one after it (item 43).
+    Absent(Offer, i64),
+    /// It is a supplement or special issue of this subscription (item 44).
+    Supplement(SubscriptionId),
+}
+
+/// What the value of an issue that did not come ends with.
+const ABSENT: &str = ".faltou";
+/// What the value of a supplement ends with.
+const SUPPLEMENT: &str = ".suplemento";
+
+impl Chosen {
+    /// The choice in `text`, as [`Self::value`] writes it.
+    fn read(text: &str) -> Option<Self> {
+        if let Some(subscription) = text.strip_suffix(SUPPLEMENT) {
+            return subscription
+                .parse()
+                .ok()
+                .map(|id| Self::Supplement(SubscriptionId(id)));
+        }
+        let (text, absent) = text
+            .strip_suffix(ABSENT)
+            .map_or((text, false), |text| (text, true));
+        let mut parts = text.split('.').map(|part| part.parse::<i64>().ok());
+        let (subscription, issue, version) = (parts.next()??, parts.next()??, parts.next()??);
+        let offer = Offer {
             subscription: SubscriptionId(subscription),
             issue: IssueId(issue),
-        },
-        version,
-    ))
+        };
+        parts.next().is_none().then_some(if absent {
+            Self::Absent(offer, version)
+        } else {
+            Self::Issue(offer, version)
+        })
+    }
+
+    /// What the form sends for the choice.
+    fn value(self) -> String {
+        let issue = |offer: Offer, version: i64, end: &str| {
+            format!("{}.{}.{version}{end}", offer.subscription.0, offer.issue.0)
+        };
+        match self {
+            Self::Issue(offer, version) => issue(offer, version, ""),
+            Self::Absent(offer, version) => issue(offer, version, ABSENT),
+            Self::Supplement(id) => format!("{}{SUPPLEMENT}", id.0),
+        }
+    }
 }
 
 /// `POST /equipe/periodicos/receber`: reads a cover, or answers the choice of the one
@@ -149,7 +205,11 @@ pub(crate) async fn receive(
     if !tokens_match(&session.csrf, &posted.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let code = posted.codigo.trim();
+    let mut code = posted.codigo.trim();
+    // A cover read while the supplement's number has the focus is a reading all the same.
+    if code.is_empty() && CoverCode::read(posted.suplemento.trim()).is_some() {
+        code = posted.suplemento.trim();
+    }
     // A reading never confirms the choice left open by the one before (item 38).
     let answer = if code.is_empty() {
         choose(&state, &session, &posted).await
@@ -231,23 +291,12 @@ async fn read_code(
         return Ok(refused(t.get("cover-not-a-code")));
     };
     let titles = titles(state, &cover.issn).await?;
-    let subscriptions: Vec<TitleSubscription<'_>> = titles
-        .iter()
-        .map(|title| {
-            let subscription = &title.found.line.subscription;
-            TitleSubscription {
-                id: title.id,
-                branch: subscription.draft.branch,
-                closed: subscription.closed,
-                pattern: title.found.pattern.as_ref().map(|pattern| &pattern.pattern),
-                frequency: title.found.frequency.as_ref().map(|found| found.rule),
-                issues: &title.issues,
-            }
-        })
-        .collect();
+    let subscriptions: Vec<TitleSubscription<'_>> = titles.iter().map(Title::compared).collect();
     let branch = active_branch::active(state, session).await;
     let reading = read_cover(cover.add_on, branch, today(state), &subscriptions);
     let of = |id: SubscriptionId| titles.iter().find(|title| title.id == id).ok_or(());
+    // The cover of a supplement often has the code of an issue that is here already.
+    let only_supplement = || choice(state, code, &titles, &[], None, false);
     Ok(match reading {
         CoverReading::NoSubscription => {
             let issn = cover.issn.to_string();
@@ -274,9 +323,15 @@ async fn read_code(
             let title = of(id)?;
             let mut line = title.line(code, CoverOutcome::Refused, t.get("cover-nothing-expected"));
             line.links.push(title.form_link(state, None));
-            CoverAnswer::line(line)
+            CoverAnswer {
+                line: Some(line),
+                choice: Some(only_supplement()),
+            }
         }
-        CoverReading::Already(offer) => already(state, code, of(offer.subscription)?, offer.issue)?,
+        CoverReading::Already(offer) => CoverAnswer {
+            choice: Some(only_supplement()),
+            ..already(state, code, of(offer.subscription)?, offer.issue)?
+        },
         CoverReading::Receive(offer) => {
             arrived(state, session, code, of(offer.subscription)?, offer.issue).await?
         }
@@ -310,29 +365,50 @@ fn choice(
     add_on: bool,
 ) -> CoverChoice {
     let t = &state.inner.i18n;
+    let found = |offer: &Offer| {
+        let title = titles.iter().find(|title| title.id == offer.subscription)?;
+        Some((title, title.issue(offer.issue)?))
+    };
+    let branch = |title: &Title| {
+        let branch = title.found.line.subscription.draft.branch;
+        title.found.codes.branch(branch).to_owned()
+    };
     let options = offers
         .iter()
         .enumerate()
         .filter_map(|(place, offer)| {
-            let title = titles.iter().find(|title| title.id == offer.subscription)?;
-            let issue = title.issue(offer.issue)?;
+            let (title, issue) = found(offer)?;
             let day = issue.published.or(issue.planned);
             Some(CoverOption {
-                value: format!(
-                    "{}.{}.{}",
-                    offer.subscription.0, offer.issue.0, issue.row_version
-                ),
+                value: Chosen::Issue(*offer, issue.row_version).value(),
                 number: title.number(state, issue),
                 day: day.map_or_else(|| t.get("subscriptions-no-date"), |day| shown(t, day)),
                 state: state_label(t, issue.state),
                 state_class: state_class(issue.state),
-                branch: title
-                    .found
-                    .codes
-                    .branch(title.found.line.subscription.draft.branch)
-                    .to_owned(),
+                branch: branch(title),
                 chosen: likely == Some(place),
             })
+        })
+        .collect();
+    // Only the expected issue has another after it, made when it leaves that state.
+    let absent = offers
+        .iter()
+        .filter_map(|offer| {
+            let (title, issue) = found(offer)?;
+            (issue.state == IssueState::Expected).then(|| CoverOther {
+                value: Chosen::Absent(*offer, issue.row_version).value(),
+                text: t.get_with("cover-absent", "number", &title.number(state, issue)),
+                branch: branch(title),
+            })
+        })
+        .collect();
+    let supplements = titles
+        .iter()
+        .filter(|title| !title.found.line.subscription.closed)
+        .map(|title| CoverOther {
+            value: Chosen::Supplement(title.id).value(),
+            text: t.get("cover-supplement"),
+            branch: branch(title),
         })
         .collect();
     CoverChoice {
@@ -343,6 +419,8 @@ fn choice(
             .unwrap_or_default(),
         unmatched: add_on && likely.is_none(),
         options,
+        absent,
+        supplements,
     }
 }
 
@@ -361,22 +439,38 @@ fn already(state: &AppState, code: &str, title: &Title, issue: IssueId) -> Resul
     Ok(CoverAnswer::line(line))
 }
 
-/// Receives the chosen issue (item 38).
+/// Receives the chosen issue, or the one after the issue that did not come (items 38 and
+/// 43).
 async fn choose(
     state: &AppState,
     session: &ActiveSession,
     posted: &Posted,
 ) -> Result<CoverAnswer, ()> {
     // Nothing read and nothing chosen: the page as it opens.
-    let Some((offer, version)) = chosen(&posted.escolha) else {
+    let Some(chosen) = Chosen::read(&posted.escolha) else {
         return Ok(CoverAnswer::default());
     };
+
     let t = &state.inner.i18n;
     let code = posted.capa.trim();
     let changed = || {
         let line = CoverLine::of(code, CoverOutcome::Refused, t.get("cover-changed"));
         Ok(CoverAnswer::line(line))
     };
+    let (offer, version) = match chosen {
+        Chosen::Supplement(id) => {
+            return supplement(state, session, code, id, posted.suplemento.trim()).await;
+        }
+        Chosen::Issue(offer, version) | Chosen::Absent(offer, version) => (offer, version),
+    };
+    if !posted.suplemento.trim().is_empty() {
+        let text = t.get("cover-supplement-not-chosen");
+        return Ok(CoverAnswer::line(CoverLine::of(
+            code,
+            CoverOutcome::Refused,
+            text,
+        )));
+    }
     let Some(title) = title(state, offer.subscription).await? else {
         return changed();
     };
@@ -389,7 +483,158 @@ async fn choose(
     if issue.row_version != version {
         return changed();
     }
+    if matches!(chosen, Chosen::Absent(..)) {
+        if issue.state != IssueState::Expected {
+            return changed();
+        }
+        return after_absent(state, session, code, title, offer.issue).await;
+    }
     arrived(state, session, code, &title, issue.id).await
+}
+
+/// Adds the supplement `number` of subscription `id`, which the subscription did not expect,
+/// as the receiving form's line for it does (items 12 and 44).
+async fn supplement(
+    state: &AppState,
+    session: &ActiveSession,
+    code: &str,
+    id: SubscriptionId,
+    number: &str,
+) -> Result<CoverAnswer, ()> {
+    let t = &state.inner.i18n;
+    let Some(title) = title(state, id).await? else {
+        let text = t.get("cover-changed");
+        return Ok(CoverAnswer::line(CoverLine::of(
+            code,
+            CoverOutcome::Refused,
+            text,
+        )));
+    };
+    if number.is_empty() {
+        let text = t.get("cover-supplement-unnamed");
+        return Ok(CoverAnswer::line(title.line(
+            code,
+            CoverOutcome::Refused,
+            text,
+        )));
+    }
+    let added = FormChange::Added(number);
+    let items = match change(state, session, code, &title, added, number).await? {
+        Ok((_, items)) => items,
+        Err(line) => return Ok(CoverAnswer::line(line)),
+    };
+    let text = t.get_with("cover-received", "number", number);
+    let mut line = title.line(code, CoverOutcome::Received, text);
+    items_made(state, &title, &items, &mut line);
+    line.links
+        .extend(super::routing::kept_list(state, session, id).await);
+    Ok(CoverAnswer::line(line))
+}
+
+/// Marks the expected issue `absent` as never received and receives the issue that is
+/// expected after it, unless the cover's add-on says that it is not that one either (item
+/// 43).
+async fn after_absent(
+    state: &AppState,
+    session: &ActiveSession,
+    code: &str,
+    title: Title,
+    absent: IssueId,
+) -> Result<CoverAnswer, ()> {
+    let t = &state.inner.i18n;
+    let issue = title.issue(absent).ok_or(())?;
+    let never = IssueState::Missing(Missing::NeverReceived);
+    let number = title.number(state, issue);
+    let never = FormChange::Listed(issue, never);
+    let next = match change(state, session, code, &title, never, &number).await? {
+        Ok((next, _)) => next,
+        Err(line) => return Ok(CoverAnswer::line(line)),
+    };
+    let marked = t.get_with("cover-absent-marked", "number", &number);
+    let title = self::title(state, title.id).await?.ok_or(())?;
+    let Some(next) = next.and_then(|next| title.issue(next)) else {
+        let mut line = title.line(code, CoverOutcome::Refused, t.get("cover-nothing-expected"));
+        line.details.push(marked);
+        line.links.push(title.form_link(state, None));
+        return Ok(CoverAnswer::line(line));
+    };
+    let add_on = CoverCode::read(code).and_then(|cover| cover.add_on);
+    let mut answer = if is_for(state, add_on, &title, next) {
+        arrived(state, session, code, &title, next.id).await?
+    } else {
+        let offers = [Offer {
+            subscription: title.id,
+            issue: next.id,
+        }];
+        let mut line = title.line(code, CoverOutcome::Asking, t.get("cover-choose-first"));
+        line.links.push(title.form_link(state, None));
+        CoverAnswer {
+            line: Some(line),
+            choice: Some(choice(
+                state,
+                code,
+                std::slice::from_ref(&title),
+                &offers,
+                None,
+                add_on.is_some(),
+            )),
+        }
+    };
+    if let Some(line) = answer.line.as_mut() {
+        line.details.insert(0, marked);
+    }
+    Ok(answer)
+}
+
+/// Whether a cover with `add_on` is for `issue` alone: its add-on names it or may name it,
+/// or there is none to say otherwise.
+fn is_for(state: &AppState, add_on: Option<AddOn>, title: &Title, issue: &Issue) -> bool {
+    let subscription = TitleSubscription {
+        issues: std::slice::from_ref(issue),
+        ..title.compared()
+    };
+    matches!(
+        read_cover(add_on, None, today(state), &[subscription]),
+        CoverReading::Receive(_)
+            | CoverReading::Choose {
+                likely: Some(_),
+                ..
+            }
+    )
+}
+
+/// Makes `asked` on the issue `number` as the subscription's receiving form does; the line
+/// of a refusal when the form would refuse it (items 39 and 40).
+async fn change(
+    state: &AppState,
+    session: &ActiveSession,
+    code: &str,
+    title: &Title,
+    asked: FormChange<'_>,
+    number: &str,
+) -> Result<Result<(Option<IssueId>, MadeItems), CoverLine>, ()> {
+    let auto_barcode = crate::catalog_settings::auto_barcode(state)
+        .await
+        .map_err(drop)?;
+    let subscription = (title.id, &title.found, title.issues.as_slice());
+    match as_first_shown(state, session, subscription, asked, auto_barcode).await {
+        Ok(changed) => Ok(Ok(changed)),
+        Err(NotReceived::Failed) => Err(()),
+        Err(NotReceived::Refused(reasons)) => {
+            let text = state
+                .inner
+                .i18n
+                .get_with("cover-not-received", "number", number);
+            let listed = match asked {
+                FormChange::Listed(issue, _) => Some(issue.id),
+                FormChange::Added(_) => None,
+            };
+            let mut line = title.line(code, CoverOutcome::Refused, text);
+            line.details = reasons;
+            line.links.push(title.form_link(state, listed));
+            Ok(Err(line))
+        }
+    }
 }
 
 /// Receives `issue` and says what came of it (items 40 and 41).
@@ -403,30 +648,11 @@ async fn arrived(
     let t = &state.inner.i18n;
     let issue = title.issue(issue).ok_or(())?;
     let number = title.number(state, issue);
-    let auto_barcode = crate::catalog_settings::auto_barcode(state)
-        .await
-        .map_err(drop)?;
-    let received = as_first_shown(
-        state,
-        session,
-        (title.id, &title.found, &title.issues),
-        issue,
-        auto_barcode,
-    )
-    .await;
-    let (next, items) = match received {
-        Ok(received) => received,
-        Err(NotReceived::Failed) => return Err(()),
-        Err(NotReceived::Refused(reasons)) => {
-            let mut line = title.line(
-                code,
-                CoverOutcome::Refused,
-                t.get_with("cover-not-received", "number", &number),
-            );
-            line.details = reasons;
-            line.links.push(title.form_link(state, Some(issue.id)));
-            return Ok(CoverAnswer::line(line));
-        }
+    let asked = FormChange::Listed(issue, IssueState::Arrived);
+    let changed = change(state, session, code, title, asked, &number).await?;
+    let (next, items) = match changed {
+        Ok(changed) => changed,
+        Err(line) => return Ok(CoverAnswer::line(line)),
     };
     let mut line = title.line(
         code,
@@ -496,19 +722,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_choice_names_a_subscription_an_issue_and_its_version() {
-        assert_eq!(
-            chosen("7.12.3"),
-            Some((
-                Offer {
-                    subscription: SubscriptionId(7),
-                    issue: IssueId(12),
-                },
-                3
-            ))
-        );
-        for wrong in ["", "7", "7.12", "7.12.x", "7.12.3.4"] {
-            assert_eq!(chosen(wrong), None, "{wrong}");
+    fn a_choice_reads_back_what_the_form_sends() {
+        let offer = Offer {
+            subscription: SubscriptionId(7),
+            issue: IssueId(12),
+        };
+        for chosen in [
+            Chosen::Issue(offer, 3),
+            Chosen::Absent(offer, 3),
+            Chosen::Supplement(SubscriptionId(7)),
+        ] {
+            assert_eq!(Chosen::read(&chosen.value()), Some(chosen));
+        }
+        for wrong in [
+            "",
+            "7",
+            "7.12",
+            "7.12.x",
+            "7.12.3.4",
+            "7.12.faltou",
+            "7.12.suplemento",
+        ] {
+            assert_eq!(Chosen::read(wrong), None, "{wrong}");
         }
     }
 }

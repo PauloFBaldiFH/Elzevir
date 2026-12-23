@@ -4,10 +4,18 @@
 mod circulation;
 #[cfg(test)]
 mod compiler_tests;
+#[cfg(test)]
+mod corpus;
+#[cfg(test)]
+mod corpus_tests;
+#[cfg(test)]
+mod described_tests;
 mod fund_orders;
 pub(crate) mod library;
 #[cfg(test)]
 mod model_tests;
+#[cfg(test)]
+mod population_compiled_tests;
 #[cfg(test)]
 mod population_tests;
 #[cfg(test)]
@@ -26,7 +34,6 @@ use elzevir_app::reports::catalog::{
 };
 use elzevir_app::reports::projections::Projection;
 use elzevir_app::reports::run::{Asked, DEADLINE, EXPORT_DEADLINE, ReportPage, RunError};
-use elzevir_app::reports::studio::PageCursor;
 use elzevir_app::reports::studio::{
     Definition, Draft, History, Library, Preview, PreviewError, RecentRun, Run,
 };
@@ -544,42 +551,11 @@ impl ReportReader for ElzevirStore {
         }
     }
 
-    fn inventory_page(
-        &self,
-        definition: Definition,
-        value: i64,
-        after: Option<PageCursor>,
-    ) -> Result<(Preview, Option<PageCursor>), PreviewError> {
-        let sql = definition.sql().ok_or(PreviewError::Refused)?;
-        let plan = studio::query_plan(&sql).ok_or(PreviewError::Refused)?;
-        if after.is_some_and(|c| c.position.is_some() != (plan.source.row_key().len() == 2)) {
-            return Err(PreviewError::Refused);
-        }
-        let items = self
-            .readers()
-            .read(|db| plan.sample(db, after, value))
-            .map_err(|_| PreviewError::Unavailable)?;
-        studio::matched_page(items, definition, value)
-    }
-
-    fn visit_inventory_snapshot(
-        &self,
-        definition: &Definition,
-        value: i64,
-        visit: &mut dyn FnMut(&Preview, bool) -> Result<(), PreviewError>,
-    ) -> Result<(), PreviewError> {
-        let mut reader = self
-            .readers()
-            .export_reader()
-            .map_err(|_| PreviewError::Unavailable)?;
-        studio::visit_snapshot(&mut reader, definition, value, visit)
-    }
-
     fn inventory_preview(&self, sql: &str, value: i64) -> Result<Preview, PreviewError> {
         let plan = studio::query_plan(sql).ok_or(PreviewError::Refused)?;
         let sample = self
             .readers()
-            .read(|db| plan.sample(db, None, value))
+            .read(|db| plan.sample(db, value))
             .map_err(|_| PreviewError::Unavailable)?;
         studio::run_sample(sample, sql, value, &plan).map_err(|_| PreviewError::Refused)
     }
@@ -771,7 +747,7 @@ mod studio_tests {
             INSERT INTO works VALUES (1,NULL),(2,0),(3,7);",
         )
         .unwrap();
-        let sample = studio::sample_after(&db, InventorySource::Works, None).unwrap();
+        let sample = studio::sample(&db, InventorySource::Works).unwrap();
         for (condition, expected) in [
             ("hub_id IS NULL", vec![1]),
             ("hub_id IS NOT NULL", vec![2, 3]),
@@ -807,10 +783,8 @@ mod studio_tests {
                 .map(|id| vec![Some(Cell::Integer(id))])
                 .collect();
             assert_eq!(studio::preview(&sample, &sql, 1).unwrap().rows, rows);
-            assert_eq!(
-                studio::block_page(&sample, restored, 1).unwrap().0.rows,
-                rows
-            );
+            let again = restored.sql().unwrap();
+            assert_eq!(studio::preview(&sample, &again, 1).unwrap().rows, rows);
         }
     }
 
@@ -864,7 +838,6 @@ mod studio_tests {
             for sql in [query, &generated] {
                 assert_eq!(studio::preview(&sample, sql, value).unwrap().rows, expected, "{sql}");
             }
-            assert!(studio::block_page(&sample, restored, value).is_err());
         }
     }
 
@@ -900,7 +873,7 @@ mod studio_tests {
             INSERT INTO instances VALUES (10,5), (20,5), (30,6);
             INSERT INTO items VALUES (1,10,1,1,0), (2,10,1,2,0), (3,20,2,2,1);").unwrap();
         let source = InventorySource::Bibliographic;
-        let rows = studio::sample_after(&db, source, None).unwrap();
+        let rows = studio::sample(&db, source).unwrap();
         let counts = "SELECT count(*), count(DISTINCT instance_id), count(DISTINCT work_id), count(hub_id) FROM inventory_v2";
         let reference = db.query_row("SELECT (SELECT count(*) FROM items),
             (SELECT count(*) FROM instances WHERE id IN (SELECT instance_id FROM items)),
@@ -936,13 +909,12 @@ mod studio_tests {
                 let result = studio::preview(&rows, &query, value).unwrap();
                 assert_eq!(result.rows, [expected.map(cell).to_vec()]);
             }
-            assert!(studio::block_page(&rows, restored, value).is_err());
         }
         let sql = "SELECT item_id,instance_id,work_id,hub_id FROM inventory_v2 WHERE work_id=:value ORDER BY item_id";
         let blocks = Definition::try_from_sql(sql).unwrap();
         assert_eq!(blocks.version, 2);
         for value in [5, 6] {
-            let page = studio::block_page(&rows, blocks.clone(), value).unwrap().0;
+            let page = studio::preview(&rows, &blocks.sql().unwrap(), value).unwrap();
             let expected = if value == 5 {
                 vec![
                     vec![cell(1), cell(10), cell(5), None],
@@ -955,28 +927,10 @@ mod studio_tests {
             assert_eq!(page.rows, expected);
             assert_eq!(studio::preview(&rows, sql, value).unwrap().rows, expected);
         }
-        db.execute("INSERT INTO items VALUES (4,30,1,1,0)", [])
-            .unwrap();
-        let later = studio::sample_after(
-            &db,
-            source,
-            Some(PageCursor {
-                id: 3,
-                position: None,
-            }),
-        )
-        .unwrap();
         let filter = Definition::try_from_sql(
             "SELECT work_id FROM inventory_v2 WHERE hub_id=:value ORDER BY item_id",
         )
         .unwrap();
-        assert_eq!(
-            studio::block_page(&later, filter.clone(), 40)
-                .unwrap()
-                .0
-                .rows,
-            [vec![cell(6)]]
-        );
         assert!(
             Definition {
                 version: 1,
@@ -1006,7 +960,7 @@ mod studio_tests {
             let sql =
                 format!("SELECT {field} FROM inventory_v1 WHERE {field} = :value ORDER BY item_id");
             let definition = Definition::try_from_sql(&sql).unwrap();
-            let result = studio::block_page(&sample, definition, value).unwrap().0;
+            let result = studio::preview(&sample, &definition.sql().unwrap(), value).unwrap();
             assert_eq!(result.columns, [field]);
             assert_eq!(result.rows, [vec![Some(Cell::Integer(value))]]);
             let aggregate =
@@ -1029,7 +983,7 @@ mod studio_tests {
             CREATE TABLE private_notes(note);",
             )
             .unwrap();
-        let sample = studio::sample_after(&source, InventorySource::Inventory, None).unwrap();
+        let sample = studio::sample(&source, InventorySource::Inventory).unwrap();
         let result = studio::preview(&sample, "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id", 0).unwrap();
         assert_eq!(
             result.rows,
@@ -1077,7 +1031,7 @@ mod studio_tests {
             "CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
              INSERT INTO items VALUES (1,30,4,7,0),(2,30,4,4,1),(3,32,7,4,0),(4,33,7,7,8);"
         ).unwrap();
-        let sample = studio::sample_after(&source, InventorySource::Inventory, None).unwrap();
+        let sample = studio::sample(&source, InventorySource::Inventory).unwrap();
         for (filter, branch, expected) in [
             ("withdrawn = 0 AND home_branch_id = :value", 4, vec![1]),
             ("withdrawn = 0 AND home_branch_id = :value", 7, vec![3]),
@@ -1093,19 +1047,14 @@ mod studio_tests {
             let sql = format!("SELECT item_id FROM inventory_v1 WHERE {filter} ORDER BY item_id");
             let blocks = Definition::try_from_sql(&sql).unwrap();
             let saved = serde_json::to_string(&blocks).unwrap();
-            let reopened = serde_json::from_str(&saved).unwrap();
+            let reopened: Definition = serde_json::from_str(&saved).unwrap();
             let rows: Vec<_> = expected
                 .into_iter()
                 .map(|id| vec![Some(Cell::Integer(id))])
                 .collect();
             assert_eq!(studio::preview(&sample, &sql, branch).unwrap().rows, rows);
-            assert_eq!(
-                studio::block_page(&sample, reopened, branch)
-                    .unwrap()
-                    .0
-                    .rows,
-                rows
-            );
+            let again = reopened.sql().unwrap();
+            assert_eq!(studio::preview(&sample, &again, branch).unwrap().rows, rows);
         }
         let sql = "SELECT COUNT(DISTINCT instance_id) FROM inventory_v1 WHERE withdrawn = 1 AND home_branch_id = :value";
         let compiled = Definition::try_from_sql(sql).unwrap().sql().unwrap();
@@ -1141,7 +1090,9 @@ mod studio_tests {
                 .map(|id| vec![Some(Cell::Integer(id))])
                 .collect();
             assert_eq!(
-                studio::block_page(&sample, blocks, 2).unwrap().0.rows,
+                studio::preview(&sample, &blocks.sql().unwrap(), 2)
+                    .unwrap()
+                    .rows,
                 expected,
                 "{op}"
             );

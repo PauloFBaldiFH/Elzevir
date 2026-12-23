@@ -141,7 +141,7 @@ pub(crate) fn record(
     let cost = crate::suggestion_costs::read(connection, id)?;
     connection
         .query_row(
-            "SELECT p.id, p.surname, p.first_name, p.cardnumber, created.login,
+            "SELECT p.id, p.surname, coalesce(p.preferred_name, p.first_name), p.cardnumber, created.login,
                     s.managed_on, managed.login, s.accepted_on, accepted.login,
                     s.rejected_on, rejected.login, s.changed_on, changed.login,
                     s.manager_id, s.staff_note

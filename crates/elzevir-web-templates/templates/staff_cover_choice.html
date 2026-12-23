@@ -1,4 +1,4 @@
-{# The choice of the issue a cover is for (docs/specs/serials/receiving.md, item 38); `choice` is it. #}
+{# The choice of the issue a cover is for (docs/specs/serials/receiving.md, items 38, 43 and 44); `choice` is it. #}
 <fieldset class="cover-choice" id="cover-choice">
   <legend>{{ t.get_with("cover-choice-title", "title", choice.title) }}</legend>
   <input type="hidden" name="capa" value="{{ choice.code }}">
@@ -9,4 +9,16 @@
     <span class="contents-status issue-state {{ option.state_class }}">{{ option.state }}</span>
     <span class="muted">{{ option.branch }}</span>
   </label>{% endfor %}
+  {% for option in choice.absent %}<label class="cover-option">
+    <input type="radio" name="escolha" value="{{ option.value }}">
+    <span>{{ option.text }}</span>
+    <span class="muted">{{ option.branch }}</span>
+  </label>{% endfor %}
+  {% for option in choice.supplements %}<label class="cover-option">
+    <input type="radio" name="escolha" value="{{ option.value }}" data-supplement>
+    <span>{{ option.text }}</span>
+    <span class="muted">{{ option.branch }}</span>
+  </label>{% endfor %}
+  <label class="cover-supplement" for="cover-supplement">{{ t.get("cover-supplement-number") }}
+    <input type="text" id="cover-supplement" name="suplemento" maxlength="255" autocomplete="off" aria-keyshortcuts="F7"></label>
 </fieldset>
