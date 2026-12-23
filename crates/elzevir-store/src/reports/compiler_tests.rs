@@ -1187,7 +1187,8 @@ fn a_weekday_is_that_of_the_library_across_a_change_of_its_clock() {
     // on Sunday, 1 November. Each scan is a moment in the library's time zone, whose day is
     // what an inventory writes.
     let (_dir, db) = catalog();
-    db.execute("DELETE FROM items", ()).unwrap();
+    db.execute_batch("DELETE FROM loans; DELETE FROM returned_loans; DELETE FROM items;")
+        .unwrap();
     let zone = jiff::tz::TimeZone::get("America/New_York").unwrap();
     let moments = [
         // 23:30 of Saturday, at five hours from UTC.
