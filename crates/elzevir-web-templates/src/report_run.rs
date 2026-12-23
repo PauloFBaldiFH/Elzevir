@@ -78,7 +78,8 @@ pub struct ReportRunLines {
     pub totals: Vec<String>,
     /// The fields of the answers it ran with, to ask for another page of the same.
     pub answers: Vec<(String, String)>,
-    /// How it is sorted, as the form sends it. Empty for the order of the author.
+    /// How it is sorted, as the form sends it when no heading is pressed. Empty for the
+    /// order of the author.
     pub sort: String,
     /// The page shown, from 1.
     pub page: u64,

@@ -5,7 +5,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
 use super::guide::SystemGuide;
-use super::{Call, Output, Ran, References, Shown, ToolsFailure, guide, record, search};
+use super::{Call, Output, Ran, References, Shown, ToolsFailure, guide, patron, record, search};
 use crate::catalog::CatalogReader;
 use crate::listing::CatalogListing;
 use crate::search::SearchIndex;
@@ -23,6 +23,8 @@ pub enum Tool {
     FindScreen,
     /// Explains choices, terms and procedures.
     Explain,
+    /// Says how a patron chosen by the person stands, in numbers and dates.
+    PatronSituation,
 }
 
 /// What of a tool's outcome may return to the model (section 6 of the specification).
@@ -32,6 +34,8 @@ pub enum Privacy {
     Bibliographic,
     /// Screens, choices and their values, terms, procedures.
     System,
+    /// Anything of a person: only an opaque reference, numbers and dates.
+    Patron,
 }
 
 /// How a tool is offered to the model.
@@ -46,12 +50,21 @@ pub struct ToolOffer {
 
 impl Tool {
     /// Every tool.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::SearchCatalog,
         Self::ReadRecord,
         Self::FindScreen,
         Self::Explain,
+        Self::PatronSituation,
     ];
+
+    /// The tools of a conversation, with the ones about patrons only when the library
+    /// accepts such questions (item 2.12).
+    pub fn offered(patrons: bool) -> impl Iterator<Item = Self> {
+        Self::ALL
+            .into_iter()
+            .filter(move |tool| patrons || tool.privacy() != Privacy::Patron)
+    }
 
     /// The name the model uses.
     #[must_use]
@@ -61,6 +74,7 @@ impl Tool {
             Self::ReadRecord => "read_record",
             Self::FindScreen => "find_screen",
             Self::Explain => "explain",
+            Self::PatronSituation => "patron_situation",
         }
     }
 
@@ -73,6 +87,8 @@ impl Tool {
             Self::SearchCatalog | Self::ReadRecord | Self::FindScreen | Self::Explain => {
                 Permission::StaffInterface
             }
+            // As the patron's record.
+            Self::PatronSituation => Permission::OperateDesk,
         }
     }
 
@@ -82,6 +98,7 @@ impl Tool {
         match self {
             Self::SearchCatalog | Self::ReadRecord => Privacy::Bibliographic,
             Self::FindScreen | Self::Explain => Privacy::System,
+            Self::PatronSituation => Privacy::Patron,
         }
     }
 
@@ -93,6 +110,7 @@ impl Tool {
             Self::ReadRecord => (record::DESCRIPTION, record::schema()),
             Self::FindScreen => (guide::FIND_SCREEN, guide::find_schema()),
             Self::Explain => (guide::EXPLAIN, guide::explain_schema()),
+            Self::PatronSituation => (patron::DESCRIPTION, patron::schema()),
         };
         ToolOffer {
             name: self.name(),
@@ -135,6 +153,8 @@ pub struct Toolbox<'a> {
     pub listing: &'a dyn CatalogListing,
     /// What the system knows of itself, for the operator who asks.
     pub guide: &'a dyn SystemGuide,
+    /// The patrons, while the library accepts questions about them.
+    pub patrons: Option<patron::PatronSide<'a>>,
 }
 
 impl Toolbox<'_> {
@@ -173,6 +193,9 @@ impl Toolbox<'_> {
             }
             Tool::Explain => {
                 decoded(arguments).and_then(|asked| guide::explain(self, references, &asked))
+            }
+            Tool::PatronSituation => {
+                decoded(arguments).and_then(|asked| patron::run(self, references, &asked))
             }
         };
         let (content, refused, shown) = match outcome {

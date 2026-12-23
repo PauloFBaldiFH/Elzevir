@@ -10,6 +10,24 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffId};
 use rusqlite::{Connection, Row, named_params, types::Type};
 
+/// Adds one choice of the library to the row, turned off, when the row lacks it. So a step
+/// run again on a schema that already has it changes nothing. `choice` is a name of this
+/// crate, never something typed.
+pub(crate) fn add_choice(connection: &Connection, choice: &'static str) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('ai_center') WHERE name = ?1)",
+        [choice],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(&format!(
+        "ALTER TABLE ai_center ADD COLUMN {choice} INTEGER NOT NULL DEFAULT 0
+             CHECK ({choice} IN (0, 1))"
+    ))
+}
+
 pub(crate) fn apply(
     tx: &WriteTx<'_>,
     command: &AiCenterCommand,
@@ -61,6 +79,7 @@ fn settings(row: &Row<'_>) -> Result<AiSettings, rusqlite::Error> {
             operator: row.get("operator_limit")?,
         },
         own_keys: row.get("own_keys")?,
+        patrons: row.get("patrons")?,
     })
 }
 
@@ -87,7 +106,7 @@ pub(crate) fn write(db: &Connection, s: &AiSettings) -> Result<(), StoreError> {
              photos_on = :photos_on,
              suggestions_model = :suggestions_model, suggestions_on = :suggestions_on,
              institution_limit = :institution_limit, operator_limit = :operator_limit,
-             own_keys = :own_keys
+             own_keys = :own_keys, patrons = :patrons
          WHERE id = 1",
     )?
     .execute(named_params! {
@@ -108,6 +127,7 @@ pub(crate) fn write(db: &Connection, s: &AiSettings) -> Result<(), StoreError> {
         ":institution_limit": s.limits.institution,
         ":operator_limit": s.limits.operator,
         ":own_keys": s.own_keys,
+        ":patrons": s.patrons,
     })?;
     Ok(())
 }

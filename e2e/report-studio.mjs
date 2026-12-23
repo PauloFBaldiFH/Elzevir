@@ -741,6 +741,20 @@ try {
       const word = [ "No", "Yes" ];
       assert.deepEqual(await page.locator("#report-lines tbody tr").first().locator("td").allTextContents(),
         detail.rows[50].map((value,i) => value === null ? "" : i === columns.length - 1 ? word[value] : String(value)));
+      // A heading sorts the whole report, turns it when pressed again, and stays with the next page.
+      const heading = page.locator("#report-lines thead button").first();
+      const firsts = () => page.locator("#report-lines tbody tr td:first-child").evaluateAll(cells =>
+        cells.map(cell => Number(cell.textContent)));
+      const press = button => Promise.all([page.waitForEvent("load"), button.press("Enter")]);
+      const every = detail.rows.map(row => row[0]).sort((a,b) => a - b);
+      for (const [way, ids] of [["ascending", every], ["descending", every.toReversed()]]) {
+        await press(heading);
+        assert.equal(await page.locator("#report-lines thead th").first().getAttribute("aria-sort"), way);
+        assert.deepEqual(await firsts(), ids.slice(0,50));
+      }
+      await press(next);
+      assert.equal(await page.locator('#report-lines [aria-sort="descending"]').count(), 1);
+      assert.deepEqual(await firsts(), every.toReversed().slice(50,100));
     }
     await newReport.click();
     await templates.click();

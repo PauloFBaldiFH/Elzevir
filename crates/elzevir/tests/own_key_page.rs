@@ -324,3 +324,18 @@ async fn the_library_stops_these_keys_and_its_limits_do_not_count_them() {
     tokio::task::block_in_place(|| site.center.apply()).unwrap();
     assert_eq!(site.key_files(), 0);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_key_of_ones_own_follows_the_choice_about_patrons() {
+    let site = site();
+    site.grant("fictional-desk", Permission::OperateDesk);
+    site.change(AiChange::OwnKeys(true));
+    let desk = site.sign_in("fictional-desk").await;
+    site.register(&desk, KEY, "mine/talker").await;
+    for accepts in [false, true, false] {
+        site.change(AiChange::Patrons(accepts));
+        let panel = site.get(&desk, PANEL).await.body;
+        holds(&panel, &["data-key=\"own\""]);
+        assert_eq!(panel.contains("Choose a patron"), accepts, "{panel}");
+    }
+}

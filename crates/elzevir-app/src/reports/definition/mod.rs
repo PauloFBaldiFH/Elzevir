@@ -7,6 +7,7 @@
 //! compiler takes nothing else, so a name the author typed cannot reach a statement.
 
 mod check;
+mod offers;
 #[cfg(test)]
 mod tests;
 mod version_1;

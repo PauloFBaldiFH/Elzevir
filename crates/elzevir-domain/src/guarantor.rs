@@ -70,6 +70,79 @@ pub struct GuarantorView {
     pub fines: bool,
 }
 
+/// A field a dependent's form may copy from the guarantor's record
+/// (docs/specs/circulation/guarantors.md, item 17).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SharedField {
+    /// Surname.
+    Surname,
+    /// E-mail address.
+    Email,
+    /// Phone number.
+    Phone,
+    /// Postal address.
+    Address,
+}
+
+impl SharedField {
+    /// Every field, in the order of the form.
+    pub const ALL: [Self; 4] = [Self::Surname, Self::Email, Self::Phone, Self::Address];
+
+    /// The field's name in the choice registry and in the institution row.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Surname => "surname",
+            Self::Email => "email",
+            Self::Phone => "phone",
+            Self::Address => "address",
+        }
+    }
+
+    const fn bit(self) -> u8 {
+        match self {
+            Self::Surname => 1,
+            Self::Email => 2,
+            Self::Phone => 4,
+            Self::Address => 8,
+        }
+    }
+}
+
+/// The fields copied into a dependent's form: a set, so that the policy stays `Copy`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SharedFields(u8);
+
+impl SharedFields {
+    /// What a new Koha copies: the e-mail, the phone and the address (`PrefillGuaranteeField`).
+    pub const KOHA_DEFAULT: Self =
+        Self(SharedField::Email.bit() | SharedField::Phone.bit() | SharedField::Address.bit());
+
+    /// Whether `field` is copied.
+    #[must_use]
+    pub const fn contains(self, field: SharedField) -> bool {
+        self.0 & field.bit() != 0
+    }
+
+    /// The fields copied, in the order of the form.
+    pub fn iter(self) -> impl Iterator<Item = SharedField> {
+        SharedField::ALL
+            .into_iter()
+            .filter(move |field| self.contains(*field))
+    }
+
+    /// The set of the names joined by commas, as the institution row keeps them; a name
+    /// that is no field is left out.
+    #[must_use]
+    pub fn from_names(names: &str) -> Self {
+        let bits = names
+            .split(',')
+            .filter_map(|name| SharedField::ALL.into_iter().find(|f| f.name() == name))
+            .fold(0, |bits, field| bits | field.bit());
+        Self(bits)
+    }
+}
+
 /// Who answers for a patron.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Guarantor {
@@ -244,6 +317,25 @@ pub fn read_relationships(text: &str) -> Result<Vec<String>, GuarantorRefusal> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_copied_fields_keep_their_order_and_drop_unknown_names() {
+        let named = |names: &str| {
+            SharedFields::from_names(names)
+                .iter()
+                .map(SharedField::name)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            named("address,surname,city,surname"),
+            ["surname", "address"]
+        );
+        assert_eq!(named(""), [""; 0]);
+        assert_eq!(
+            SharedFields::from_names("email,phone,address"),
+            SharedFields::KOHA_DEFAULT
+        );
+    }
 
     const ME: PatronId = PatronId(1);
 
