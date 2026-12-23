@@ -83,6 +83,7 @@ fn command(
                 title: Choice::Replace(title.into()),
                 contributions: Choice::Omit,
                 isbns: Choice::Edition,
+                ..FieldChoices::default()
             },
             None,
             store,
@@ -200,6 +201,7 @@ fn reopened_writer_replays_receipt_and_rechecks_the_local_source_after_isbn_omis
                 title: Choice::Edition,
                 contributions: Choice::Omit,
                 isbns: Choice::Replace(vec!["9780131103627".into()]),
+                ..FieldChoices::default()
             },
             None,
             &store,
@@ -213,6 +215,7 @@ fn reopened_writer_replays_receipt_and_rechecks_the_local_source_after_isbn_omis
                 title: Choice::Edition,
                 contributions: Choice::Omit,
                 isbns: Choice::Omit,
+                ..FieldChoices::default()
             },
             None,
             &store,
@@ -488,6 +491,7 @@ fn mixed() -> FieldChoices {
         title: Choice::Photograph,
         contributions: Choice::Suggestion,
         isbns: Choice::Edition,
+        ..FieldChoices::default()
     }
 }
 
@@ -560,6 +564,7 @@ fn unselected_proposals_do_not_change_legacy_receipts_or_operator_attribution() 
         title: Choice::Replace("unselected source title".into()),
         contributions: Choice::Omit,
         isbns: Choice::Edition,
+        ..FieldChoices::default()
     };
     let selection = review.match_selection(manual(), None, &store).unwrap();
     let audited = review
@@ -928,4 +933,104 @@ fn the_use_of_a_period_is_told_by_person_and_function() {
     db.execute("UPDATE audit_log SET at='2000-01-01T00:00:00Z'", [])
         .unwrap();
     assert!(told().is_empty());
+}
+
+/// The texts and the languages of a title page, chosen from the photograph.
+fn stated_page(publisher: &str) -> CaptureReview {
+    use elzevir_domain::capture::StatedText;
+
+    let mut review = review();
+    review.photograph.stated = [
+        (StatedText::Edition, "3ª edição"),
+        (StatedText::Place, "Olinda"),
+        (StatedText::Publisher, publisher),
+        (StatedText::Date, "2008"),
+        (StatedText::Extent, "256 p."),
+        (StatedText::Series, "Coleção Azul ; 4"),
+    ]
+    .map(|(text, value)| (text, value.to_owned()))
+    .into();
+    review.photograph.languages = vec!["por".into(), "spa".into()];
+    review
+}
+
+fn from_the_page(store: &ElzevirStore, publisher: &str) -> Confirmation {
+    use elzevir_domain::capture::StatedText;
+
+    let choices = FieldChoices {
+        title: Choice::Photograph,
+        contributions: Choice::Omit,
+        isbns: Choice::Photograph,
+        stated: StatedText::ALL
+            .map(|text| (text, Choice::Photograph))
+            .into(),
+        languages: Choice::Photograph,
+    };
+    stated_page(publisher)
+        .match_selection(choices, None, store)
+        .unwrap()
+        .confirm(ticket(store), false)
+        .unwrap()
+}
+
+#[test]
+fn a_title_page_becomes_a_record_that_marc_carries_and_the_next_review_reads() {
+    use elzevir_app::capture_lookup::lookup_photograph;
+    use elzevir_app::capture_review::FieldStatus;
+    use elzevir_app::export::{RecordFormat, export_record};
+    use elzevir_app::marc_mapping::marc_to_bibframe;
+    use elzevir_marc::{Limits, Record, RecordRef};
+
+    let (_dir, store, db) = institution();
+    let other = from_the_page(&store, "Editora Mangue");
+    let created = store
+        .confirm_capture(ACTOR, from_the_page(&store, "Editora Buriti"))
+        .unwrap();
+    // The same confirmation with another publisher is not a retry of it.
+    assert!(store.confirm_capture(ACTOR, other).is_err());
+    let raw: String = db
+        .query_row(
+            "SELECT command FROM audit_log WHERE kind='catalog.confirm_capture'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let audit: serde_json::Value = serde_json::from_str(&raw).unwrap();
+    assert_eq!(audit["publisher"], "Photograph");
+    assert_eq!(audit["languages"], "Photograph");
+    assert!(!raw.contains("Buriti"));
+
+    let page = stated_page("Editora Buriti").photograph;
+    let marc = export_record(
+        &store,
+        created.instance,
+        RecordFormat::Marc21,
+        &Limits::default(),
+    )
+    .unwrap()
+    .unwrap();
+    let record = Record::from_ref(&RecordRef::parse(&marc, &Limits::default()).unwrap());
+    let back = marc_to_bibframe(&record, None).unwrap();
+    let instance = &back.instance;
+    let texts = [
+        &instance.edition,
+        &instance.place,
+        &instance.publisher,
+        &instance.date,
+        &instance.extent,
+        &instance.series,
+    ]
+    .map(|text| text.clone().unwrap());
+    assert_eq!(
+        texts.to_vec(),
+        page.stated.values().cloned().collect::<Vec<_>>()
+    );
+    assert_eq!(back.languages, page.languages);
+
+    let again = lookup_photograph(page, 0, &store, None)
+        .unwrap()
+        .review_local(created.instance, &store)
+        .unwrap();
+    assert!(again.stated.values().all(|one| *one == FieldStatus::Agrees));
+    assert_eq!(again.languages, FieldStatus::Agrees);
 }

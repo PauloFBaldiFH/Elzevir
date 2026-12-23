@@ -10,6 +10,7 @@ use elzevir_app::catalog_settings::{CatalogChoice, CatalogChoiceKey, CatalogSett
 use elzevir_app::circulation_settings::choice_permission;
 use elzevir_app::staff::Permission;
 use elzevir_data::policy_choice::{ChoiceInfo, ChoiceKey, ChoiceType};
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::policy::CirculationPolicy;
 
 use crate::generated::staff_screens::{HUBS, SCREEN_KEYS};
@@ -110,6 +111,7 @@ impl Guide<'_> {
             CatalogChoiceKey::BinAutoPurge => {
                 &["bin-auto-purge-option-no", "bin-auto-purge-option-yes"]
             }
+            CatalogChoiceKey::OpacOnOrder => &["opac-on-order-no", "opac-on-order-yes"],
         };
         for line in said {
             text.push('\n');
@@ -119,7 +121,11 @@ impl Guide<'_> {
             Opening::Open(Place {
                 name: t.get(info.question),
                 area: t.get(info.group),
-                href: bin_period::PAGE.to_owned(),
+                href: match key {
+                    CatalogChoiceKey::BinDays | CatalogChoiceKey::BinAutoPurge => bin_period::PAGE,
+                    CatalogChoiceKey::OpacOnOrder => crate::opac_rules::PAGE,
+                }
+                .to_owned(),
             })
         } else {
             let needed = (!self.session.identity.can(Permission::CatalogPolicy))
@@ -132,6 +138,7 @@ impl Guide<'_> {
                 CatalogChoiceKey::BinAutoPurge => {
                     CatalogChoice::BinAutoPurge(settings.bin_auto_purge)
                 }
+                CatalogChoiceKey::OpacOnOrder => CatalogChoice::OpacOnOrder(settings.opac_on_order),
             };
             bin_period::value_text(t, choice)
         });
@@ -176,6 +183,14 @@ impl Guide<'_> {
 }
 
 impl SystemGuide for Guide<'_> {
+    fn deposit(&self, instance: InstanceId) -> Place {
+        Place {
+            name: self.text("desk-title"),
+            area: self.area("repository"),
+            href: crate::repository_staff::deposit_page(instance),
+        }
+    }
+
     fn screens(&self) -> Vec<ScreenEntry> {
         system_map::listed()
             .map(|screen| self.screen(screen))
