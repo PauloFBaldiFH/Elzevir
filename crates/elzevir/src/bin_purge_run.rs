@@ -38,21 +38,32 @@ enum Tried {
     Failed,
 }
 
-/// Up to when the bin is purged `now`: `Some(None)` when the library did not ask for it or
-/// changed the choice less than a day ago, `None` when the choice could not be read.
-fn until(store: &ElzevirStore, now: Timestamp) -> Option<Option<Date>> {
-    let settings = store.catalog_settings().ok()?;
-    let changes = store.choice_changes().ok()?;
-    Some(due(&settings, &changes, now))
+/// What the library asked of the purge.
+#[derive(Debug, PartialEq, Eq)]
+enum Asked {
+    /// Not to run, or it changed the choice less than a day ago.
+    No,
+    /// To purge what went to the bin up to this day.
+    Until(Date),
+    /// The choice could not be read.
+    Unread,
+}
+
+/// What the library asks of the purge `now`.
+fn asked(store: &ElzevirStore, now: Timestamp) -> Asked {
+    let (Ok(settings), Ok(changes)) = (store.catalog_settings(), store.choice_changes()) else {
+        return Asked::Unread;
+    };
+    due(&settings, &changes, now).map_or(Asked::No, Asked::Until)
 }
 
 /// Purges what is past the period `now`, when the library asked for it, until `stop` says
 /// the server is closing.
 fn purge(store: &ElzevirStore, now: Timestamp, stop: impl Fn() -> bool) -> Tried {
-    let until = match until(store, now) {
-        Some(Some(until)) => until,
-        Some(None) => return Tried::NotDue,
-        None => return Tried::Failed,
+    let until = match asked(store, now) {
+        Asked::Until(until) => until,
+        Asked::No => return Tried::NotDue,
+        Asked::Unread => return Tried::Failed,
     };
     let Ok(deletions) = store.past_deletions(until) else {
         return Tried::Failed;
@@ -126,10 +137,10 @@ pub(crate) async fn run(
         let at = Timestamp::now().to_zoned(time_zone.clone());
         let now = at.timestamp();
         let reader = Arc::clone(&store);
-        let asked = tokio::task::spawn_blocking(move || until(&reader, now)).await;
+        let asks = tokio::task::spawn_blocking(move || asked(&reader, now)).await;
         // A bin the library did not ask to purge is off, not late. A choice that could not
         // be read goes on, so that the history has the failure.
-        if matches!(asked, Ok(Some(None))) {
+        if matches!(asks, Ok(Asked::No)) {
             continue;
         }
         let purged = purge_day(&store, now, shutdown.clone(), &instance);

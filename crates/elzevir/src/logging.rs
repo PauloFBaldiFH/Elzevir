@@ -88,10 +88,7 @@ pub(crate) enum Event {
     /// The late run of serial issues (docs/specs/serials/late-issues.md, item 7).
     LateIssues(LateEvent),
     /// Images of news and pages no text mentions, removed by the hourly run.
-    ImagesForgotten {
-        removed: u64,
-    },
-    ImagesForgetFailed,
+    ImagesForgotten(Option<u64>),
     /// The daily removal of staged import batches past their retention: batches removed,
     /// source sets being read and removals that failed, or `None` when it could not run
     /// (docs/specs/catalog/import-recipe.md, Keeping preserved cells and lineage, point 10).
@@ -455,8 +452,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
         }
         Event::LateIssues(late) => late_issues(instance, late),
-        Event::ImagesForgotten { removed } => images_forgotten(instance, Some(removed)),
-        Event::ImagesForgetFailed => images_forgotten(instance, None),
+        Event::ImagesForgotten(removed) => images_forgotten(instance, removed),
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
         Event::BinPurged(counts) => bin_purged(instance, counts),
         Event::AccountsClosed(closed) => accounts_closed(instance, closed),

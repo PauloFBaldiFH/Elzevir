@@ -66,23 +66,15 @@ async fn forget_images(store: &Arc<ElzevirStore>, instance: &str) -> TaskEnd {
             .map(elzevir_store::Pending::wait)
     })
     .await;
-    match done {
-        Ok(Ok(Ok(WriteOutput::Content(ContentOutput::Forgotten(removed))))) => {
-            // A run that removes nothing is the usual case and stays out of the log.
-            if removed > 0 {
-                logging::emit(
-                    instance,
-                    Event::ImagesForgotten {
-                        removed: count(removed),
-                    },
-                );
-            }
-            TaskEnd::done(count(removed))
+    if let Ok(Ok(Ok(WriteOutput::Content(ContentOutput::Forgotten(removed))))) = done {
+        // A run that removes nothing is the usual case and stays out of the log.
+        if removed > 0 {
+            logging::emit(instance, Event::ImagesForgotten(Some(count(removed))));
         }
-        _ => {
-            logging::emit(instance, Event::ImagesForgetFailed);
-            TaskEnd::FAILED
-        }
+        TaskEnd::done(count(removed))
+    } else {
+        logging::emit(instance, Event::ImagesForgotten(None));
+        TaskEnd::FAILED
     }
 }
 
@@ -105,31 +97,28 @@ async fn retain(
             .map(elzevir_store::Pending::wait)
     })
     .await;
-    match done {
-        Ok(Ok(Ok(WriteOutput::Patrons(PatronOutput::RetentionApplied(applied))))) => {
-            if applied.ran {
-                logging::emit(
-                    instance,
-                    Event::RetentionApplied {
-                        history: count(applied.history),
-                        log_lines: count(applied.log_lines),
-                        anonymized: count(applied.anonymized + applied.waiting),
-                        kept: count(applied.kept),
-                        suggestions: count(applied.suggestions),
-                    },
-                );
-            }
-            let handled = applied.history
-                + applied.log_lines
-                + applied.anonymized
-                + applied.waiting
-                + applied.suggestions;
-            TaskEnd::done(count(handled)).leaving(count(applied.kept))
+    if let Ok(Ok(Ok(WriteOutput::Patrons(PatronOutput::RetentionApplied(applied))))) = done {
+        if applied.ran {
+            logging::emit(
+                instance,
+                Event::RetentionApplied {
+                    history: count(applied.history),
+                    log_lines: count(applied.log_lines),
+                    anonymized: count(applied.anonymized + applied.waiting),
+                    kept: count(applied.kept),
+                    suggestions: count(applied.suggestions),
+                },
+            );
         }
-        _ => {
-            logging::emit(instance, Event::RetentionFailed);
-            TaskEnd::FAILED
-        }
+        let handled = applied.history
+            + applied.log_lines
+            + applied.anonymized
+            + applied.waiting
+            + applied.suggestions;
+        TaskEnd::done(count(handled)).leaving(count(applied.kept))
+    } else {
+        logging::emit(instance, Event::RetentionFailed);
+        TaskEnd::FAILED
     }
 }
 

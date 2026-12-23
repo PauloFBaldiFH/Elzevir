@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The history of the server's tasks over the real store (docs/specs/operations/tasks.md).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration helpers fail the test on error"
+)]
 
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
