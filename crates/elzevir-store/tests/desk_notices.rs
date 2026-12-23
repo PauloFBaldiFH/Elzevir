@@ -26,6 +26,8 @@ use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
 use jiff::civil::date;
 
+mod event_notices;
+
 fn submit(
     store: &ElzevirStore,
     command: WriteCommand,
@@ -50,6 +52,7 @@ const BOTH: DueNotices = DueNotices {
     suggestion: None,
     serial: None,
     expiry: None,
+    hold_reminder: None,
 };
 
 struct Library {
@@ -171,6 +174,7 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: email.map(str::to_owned),
@@ -257,6 +261,7 @@ impl Library {
                 desk,
                 at: at(day),
                 returned: None,
+                at_desk: false,
             })),
         );
         assert!(
@@ -328,7 +333,7 @@ fn a_visit_gives_one_notice_of_each_kind_until_the_sender_runs() {
     // with the new due date.
     library.take_back("0001", library.annex, "2026-12-02");
     library.lend("0001", ana, "2026-12-02");
-    // A renewal at the desk sends nothing (item 12).
+    // A renewal sends nothing until the library turns its notice on (item 12).
     let renewed = submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::Renew(RenewRequest {

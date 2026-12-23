@@ -7,6 +7,8 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod after_post;
+
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
@@ -21,7 +23,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+    CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::catalog::BranchId;
@@ -45,6 +47,7 @@ mod overdue_list;
 mod part_history;
 mod patron_deletion;
 mod patron_history;
+mod payment_sent_again;
 mod refusal_pages;
 mod report_favorites;
 mod report_questions;
@@ -88,7 +91,19 @@ fn start(data: &Path) -> (Server, SocketAddr) {
     }
 }
 
+/// Sends the request and reads the answer, going on to the page of an operation done.
 fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let response = send(address, method, path, headers, body);
+    if method != "POST" {
+        return response;
+    }
+    after_post::shown(path, response, |page| {
+        send(address, "GET", page, headers, "")
+    })
+}
+
+/// Sends one request and reads its answer.
+fn send(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
     let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(10)))
@@ -145,6 +160,7 @@ fn library(data: &Path) -> i64 {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            external_id: None,
             cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
             date_of_birth: None,
             email: Some("ana@example.org".to_owned()),
@@ -154,7 +170,8 @@ fn library(data: &Path) -> i64 {
             branch,
             category,
             enrolled: date(2026, 1, 31),
-            expires: None,
+            // Never past, whatever the day the test runs on.
+            expires: Some(date(2099, 12, 31)),
             staff_note: None,
             reading_history: ReadingHistory::NotKept,
             extra: Vec::new(),
@@ -745,7 +762,8 @@ fn an_item_is_lent_renewed_and_returned_from_the_patrons_side_of_the_wall() {
     assert_status(&renewed, 422);
     assert!(renewed.contains("renewed 0 times; the rule allows 0. Source: no circulation rule"));
     let again = post("lend", "0001");
-    assert_status(&again, 422);
+    assert_status(&again, 200);
+    assert!(again.contains("had already been lent to this patron at "));
     // The Item belongs at the annex, so the desk sends it there.
     let back = post("return%3A0001", "");
     assert_status(&back, 200);
@@ -897,6 +915,7 @@ fn late_return(data: &Path, ana: i64) {
             desk: BranchId(1),
             at: at("2026-11-19T10:00:00-03:00"),
             returned: None,
+            at_desk: false,
         })),
     );
     store.shutdown().unwrap();
@@ -922,13 +941,9 @@ fn the_account_shows_the_fine_and_takes_payments_write_offs_and_settlements() {
     let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
     let action = format!("{record}/conta");
     let post = |body: &str| {
-        request(
-            address,
-            "POST",
-            &action,
-            &form,
-            &format!("csrf={token}&desk={desk}&{body}"),
-        )
+        let send = value_of(&request(address, "GET", &record, &cir, ""), "send");
+        let body = format!("csrf={token}&desk={desk}&send={send}&{body}");
+        request(address, "POST", &action, &form, &body)
     };
     assert_status(&post("op=pay&amount=abc"), 422);
     let over = post(&format!("op=pay&amount=6&line={line}"));
@@ -1946,7 +1961,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
     assert!(head.contains("cache-control: no-store"));
     assert_eq!(
         (&body["name"], &body["card"], &body["expires"]),
-        (&"Ana Silva".into(), &"000123".into(), &"2027-01-31".into())
+        (&"Ana Silva".into(), &"000123".into(), &"2099-12-31".into())
     );
     assert!(!body.to_string().contains("529"), "no CPF: {body}");
     let debts = "/api/v1/patron/debts";
@@ -2424,11 +2439,13 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     assert_status(&count, 200);
     assert!(count.contains("Matching items: <strong>1</strong>"));
     assert_status(&post("format=count&definition=%7B%7D"), 422);
-    let full = post("mode=blocks&format=browse");
+    let full = post("mode=blocks&format=html");
     assert_status(&full, 200);
-    assert!(full.contains("End of inventory.") && full.contains("<td>1</td>"));
-    assert_status(&post("mode=sql&format=browse"), 403);
-    assert_status(&post("format=browse&definition=%7B%7D"), 422);
+    assert!(full.contains("1 line in the whole report.") && full.contains("<td>1</td>"));
+    assert!(
+        !full.contains("value=\"xlsx\""),
+        "no files without the permission"
+    );
     assert_status(&post("mode=blocks&definition=%7B%7D"), 422);
     assert_status(&request(addr, "POST", path, &form, "csrf=x"), 403);
     let saved = post("format=save&name=Current");
@@ -2783,24 +2800,22 @@ fn check_portable_reports(
 }
 
 fn check_preview_csv_options(addr: SocketAddr, path: &str, form: &str, token: &str) {
-    for (options, header) in [
-        ("", "item_id,instance_id,home_branch_id"),
-        ("&csv_semicolon=true", "item_id;instance_id;home_branch_id"),
-        (
-            "&csv_bom=true",
-            "\u{feff}item_id,instance_id,home_branch_id",
-        ),
+    let names = [
+        "Item ID",
+        "Instance · Instance ID",
+        "Home branch · Branch ID",
+    ];
+    for (options, mark, separator) in [
+        ("", "", ","),
+        ("&csv_semicolon=true", "", ";"),
+        ("&csv_bom=true", "\u{feff}", ","),
     ] {
-        let response = request(
-            addr,
-            "POST",
-            path,
-            form,
-            &format!("csrf={token}&format=csv{options}"),
-        );
+        let sent = format!("csrf={token}&format=csv&size=50{options}");
+        let response = request(addr, "POST", path, form, &sent);
         assert_status(&response, 200);
         let (_, body) = response.split_once("\r\n\r\n").unwrap();
-        assert_eq!(body.lines().next(), Some(header));
+        let header = format!("{mark}{}", names.join(separator));
+        assert_eq!(body.lines().next(), Some(header.as_str()));
     }
 }
 
@@ -2820,19 +2835,11 @@ fn check_full_inventory_exports(
         let body = format!("csrf={token}&format={format}&{extras}");
         request(addr, "POST", path, form, &body)
     };
-    let count = |extras: &str| post("count", extras);
     let all = r#"definition={"version":1,"columns":["instance_id"],"filter":null}"#;
-    let browse = post("browse", all);
-    assert_status(&browse, 200);
-    let (_, next) = browse.split_once(r#"name="after" value="100""#).unwrap();
-    assert!(next.contains(r#"name="id" value="0""#));
-    for (extras, retained, withdrawn) in [
-        ("after=1200", 250, 0),
-        ("value=1", 0, 1000),
-        ("value=42", 0, 0),
-        (all, 250, 1000),
-    ] {
-        let response = count(extras);
+    for (extras, retained, withdrawn) in
+        [("value=1", 0, 1000), ("value=42", 0, 0), (all, 250, 1000)]
+    {
+        let response = post("count", extras);
         assert_status(&response, 200);
         let total = retained + withdrawn;
         assert!(response.contains(&format!("Matching items: <strong>{total}</strong>")));
@@ -2843,70 +2850,22 @@ fn check_full_inventory_exports(
             )));
         }
     }
-    assert_status(&count(r#"definition={"version":1,"columns":[]}"#), 422);
-    assert_status(&count("mode=sql"), 400);
-    let run = |format: &str, extras: &str| post(&format!("full_{format}"), extras);
-    for (format, separator, options, prefix) in [
-        ("csv", ',', "", ""),
-        ("csv", ';', "&csv_semicolon=true&csv_bom=true", "\u{feff}"),
-        ("tsv", '\t', "&csv_semicolon=true&csv_bom=true", ""),
-    ] {
-        let response = run(format, &format!("after=1200{options}"));
+    assert_status(
+        &post("count", r#"definition={"version":1,"columns":[]}"#),
+        422,
+    );
+    assert_status(&post("count", "mode=sql"), 400);
+    // Every line leaves in the file, past the 1,000 the old engine read.
+    for (format, lines) in [("csv", 1251), ("tsv", 1251)] {
+        let response = post(format, all);
         assert_status(&response, 200);
-        let (headers, body) = response.split_once("\r\n\r\n").unwrap();
-        assert!(headers.contains(&format!("inventory-full.{format}")));
-        let mut lines = body.split_terminator("\r\n");
-        let headings = ["item_id", "instance_id", "home_branch_id"].join(&separator.to_string());
-        assert_eq!(lines.next().unwrap(), format!("{prefix}{headings}"));
-        for id in 1001..=1250 {
-            assert_eq!(
-                lines.next().unwrap(),
-                format!("{id}{separator}1{separator}2")
-            );
-        }
-        assert_eq!(lines.next(), None);
-        let empty = run(format, &format!("value=42{options}"));
-        assert_status(&empty, 200);
-        assert!(empty.ends_with(&format!("\r\n\r\n{prefix}{headings}\r\n")));
+        let (_, body) = response.split_once("\r\n\r\n").unwrap();
+        assert_eq!(body.split_terminator("\r\n").count(), lines);
     }
-    for (params, expected) in [
-        (
-            "after=1200",
-            (1001..=1250).map(|id| [id, 1, 2]).collect::<Vec<_>>(),
-        ),
-        ("value=42", vec![]),
-    ] {
-        let response = run("json", params);
-        assert_status(&response, 200);
-        let (headers, body) = response.split_once("\r\n\r\n").unwrap();
-        assert!(headers.contains("inventory-full.json") && headers.contains("application/json"));
-        assert_eq!(
-            serde_json::from_str::<serde_json::Value>(body).unwrap(),
-            serde_json::json!({
-                "version":1,"scope":"full_inventory","columns":["item_id","instance_id","home_branch_id"],"rows":expected
-            })
-        );
-    }
-    for format in ["csv", "tsv", "json"] {
-        assert_status(&run(format, "mode=sql"), 400);
-    }
-    let reports = [
-        (9, "subject_id", "full_subjects"),
-        (10, "language_code", "full_work_languages"),
-        (11, "relation_property", "full_work_relations"),
-    ]
-    .map(|(version, field, scope)| {
-        let definition = format!(r#"definition={{"version":{version},"columns":["{field}"]}}"#);
-        let response = run("json", &definition);
-        assert_status(&response, 200);
-        assert!(response.contains(&format!(r#""scope":"{scope}""#)));
-        definition
-    });
     db.execute("DELETE FROM staff_permissions WHERE permission='report_export' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
     for format in ["csv", "tsv", "json"] {
-        assert_status(&run(format, ""), 403);
-        for definition in &reports {
-            assert_status(&run(format, definition), 403);
+        for definition in ["", all] {
+            assert_status(&post(format, definition), 403);
         }
     }
 }

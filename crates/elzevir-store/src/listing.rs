@@ -15,6 +15,7 @@ use elzevir_app::listing::{
 };
 use elzevir_app::material::Material;
 use elzevir_app::material::material_of;
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_domain::catalog::{
     AgentId, AgentKind, BranchId, CollectionId, HubId, IdentifierKind, InstanceId, ItemId,
     MatchRule, PolicyId, SubjectId, SubjectKind, SublocationId, WorkId,
@@ -43,12 +44,13 @@ impl CatalogListing for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
-    fn public_members(
+    fn members_seen(
         &self,
         hub: HubId,
+        sight: OpacSight,
     ) -> Result<Vec<(WorkId, Vec<InstanceId>)>, CatalogReadError> {
         self.readers()
-            .read(|c| public_members(c, hub))
+            .read(|c| members_seen(c, hub, sight))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
@@ -157,16 +159,25 @@ fn cursors_of(c: &Connection, heads: &[FamilyHead]) -> Result<Vec<FamilyCursor>,
         .collect())
 }
 
-/// The Works of `hub` in listing order, each with its Instances not hidden from the OPAC.
-fn public_members(
+/// The Works of `hub` in listing order, each with the Instances `sight` sees.
+fn members_seen(
     c: &Connection,
     hub: HubId,
+    sight: OpacSight,
 ) -> Result<Vec<(WorkId, Vec<InstanceId>)>, ReadFailure> {
-    let mut statement = c.prepare_cached(
-        "SELECT works.id, instances.id FROM works
-         LEFT JOIN instances ON instances.work_id = works.id AND instances.opac_hidden = 0
-         WHERE works.hub_id = ?1 ORDER BY works.id, instances.id",
-    )?;
+    let mut statement = c.prepare_cached(match sight {
+        OpacSight::Public => {
+            "SELECT works.id, instances.id FROM works
+             LEFT JOIN instances ON instances.work_id = works.id
+                 AND NOT EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
+             WHERE works.hub_id = ?1 ORDER BY works.id, instances.id"
+        }
+        OpacSight::Exempt => {
+            "SELECT works.id, instances.id FROM works
+             LEFT JOIN instances ON instances.work_id = works.id AND instances.opac_hidden = 0
+             WHERE works.hub_id = ?1 ORDER BY works.id, instances.id"
+        }
+    })?;
     let mut rows = statement.query(params![hub.0])?;
     let mut members: Vec<(WorkId, Vec<InstanceId>)> = Vec::new();
     while let Some(row) = rows.next()? {
@@ -523,7 +534,9 @@ fn instances_of(
                 (SELECT value FROM instance_identifiers
                  WHERE instance_id = instances.id AND kind = ?
                  ORDER BY position LIMIT 1),
-                place, extent, series, opac_hidden
+                place, extent, series,
+                EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id),
+                opac_hidden
          FROM instances WHERE work_id IN ({}) ORDER BY id",
         placeholders(works.len())
     );
@@ -533,6 +546,7 @@ fn instances_of(
     let mut rows = statement.query(params_from_iter(parameters))?;
     let mut found = Vec::new();
     while let Some(row) = rows.next()? {
+        let flagged: bool = row.get(12)?;
         found.push((
             row.get::<_, i64>(0)?,
             FamilyInstance {
@@ -549,7 +563,8 @@ fn instances_of(
                 material: Material::default(),
                 isbn: row.get(7)?,
                 items: Vec::new(),
-                opac_hidden: row.get(11)?,
+                opac_hidden: flagged,
+                hidden_by_rule: row.get::<_, bool>(11)? && !flagged,
             },
         ));
     }
@@ -616,7 +631,8 @@ fn items_by(
         "SELECT items.instance_id, items.id, barcode, inventory_number, items.home_branch,
                 items.policy_id, call_number, items.sublocation_id, not_for_loan, damaged,
                 lost, withdrawn, restricted, loans.due, {}, items.collection_id,
-                items.acquired_on
+                items.acquired_on,
+                EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
          FROM items LEFT JOIN loans ON loans.item_id = items.id
          WHERE items.{column} IN ({}) ORDER BY items.id",
         crate::catalog::MOVEMENT,
@@ -638,6 +654,7 @@ fn items_by(
             due: crate::catalog::due_day(row, 13)?,
             movement: crate::catalog::movement_at(row, 14)?,
             acquired_on: row.get(16)?,
+            opac_hidden: row.get(17)?,
         });
     }
     Ok(grouped)

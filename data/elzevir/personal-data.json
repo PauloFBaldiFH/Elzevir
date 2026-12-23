@@ -4,7 +4,7 @@
     {
       "table": "patrons",
       "links": ["id"],
-      "personal": ["cardnumber", "surname", "first_name", "cpf", "date_of_birth", "email", "phone", "mobile_number", "address", "staff_note", "password_hash"],
+      "personal": ["cardnumber", "surname", "first_name", "cpf", "external_id", "date_of_birth", "email", "phone", "mobile_number", "address", "staff_note", "password_hash"],
       "other": ["branch_id", "category_id", "enrolled", "expires", "reading_history", "row_version", "anonymized_at", "last_issued_on", "auto_renew", "guarantor_sees_checkouts", "guarantor_sees_fines"],
       "export": ["patron"],
       "movement": {},
@@ -62,7 +62,7 @@
       "table": "account_lines",
       "links": ["patron_id"],
       "personal": [],
-      "other": ["id", "debit_type", "credit_type", "status", "amount", "outstanding", "item_id", "loan_id", "branch_id", "staff_id", "created_at", "updated_at", "note"],
+      "other": ["id", "debit_type", "credit_type", "status", "amount", "outstanding", "item_id", "loan_id", "branch_id", "staff_id", "created_at", "updated_at", "note", "send_id"],
       "export": ["account_lines"],
       "movement": {"patron_id": "account"},
       "anonymize": "kept",
@@ -133,6 +133,33 @@
       "why": "The title and the reason of a hold the library cancelled, only until the notice goes; anonymizing deletes the rows (holds.md, item 24)."
     },
     {
+      "table": "notice_placed_holds",
+      "through": "notices",
+      "personal": [],
+      "other": ["notice_id", "title", "pickup"],
+      "export": ["notice_placed_holds"],
+      "anonymize": "custom",
+      "why": "The title of a hold just placed, only until its message goes; anonymizing deletes the rows (renewal-and-hold-placed-notices.md, item 6)."
+    },
+    {
+      "table": "notice_payments",
+      "through": "notices",
+      "personal": [],
+      "other": ["notice_id", "amount"],
+      "export": ["notice_payments"],
+      "anonymize": "kept",
+      "why": "What a kept receipt said of a payment (item 4)."
+    },
+    {
+      "table": "notice_payment_lines",
+      "through": "notices",
+      "personal": [],
+      "other": ["notice_id", "position", "debit", "title", "paid", "remaining"],
+      "export": ["notice_payment_lines"],
+      "anonymize": "kept",
+      "why": "What a kept receipt said of the debits paid (item 4)."
+    },
+    {
       "table": "due_notice_preferences",
       "links": ["patron_id"],
       "personal": [],
@@ -193,6 +220,15 @@
       "other": ["id", "audience", "branch_id", "author_id", "author_name", "written_at", "ended_at", "ended_by", "read"],
       "export": ["messages"],
       "movement": {"patron_id": "messages"},
+      "anonymize": "delete"
+    },
+    {
+      "table": "patron_erasure_requests",
+      "links": ["patron_id"],
+      "personal": ["answer"],
+      "other": ["asked_at", "answered_at"],
+      "export": ["erasure_request"],
+      "movement": {"patron_id": "requests"},
       "anonymize": "delete"
     },
     {

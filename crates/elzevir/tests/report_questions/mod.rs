@@ -2,6 +2,7 @@
 //! A saved report that asks something runs from a plain form
 //! (docs/specs/operations/reports.md, "Report questions").
 
+mod blocks;
 mod files;
 
 use std::fmt::Write as _;

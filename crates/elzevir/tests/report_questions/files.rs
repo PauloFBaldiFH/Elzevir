@@ -201,12 +201,13 @@ fn a_file_of_300_000_lines_has_them_all_and_takes_no_more_memory() {
     let page = run(addr, &sender, &path, every);
     assert!(page.contains("300000 lines in the whole report."), "{page}");
 
-    // A quarter of the lines first: whatever a file takes, four times as many take no more.
+    // A quarter of the lines first: whatever a file takes, four times as many take no more,
+    // also sorted by a title, which no index gives.
     let mut peaks = Vec::new();
     for (answers, lines) in [("q.branch=72", LINES / 4), (every, LINES)] {
         for format in ["csv", "tsv", "json", "ods", "xlsx"] {
             let began = std::time::Instant::now();
-            let form = format!("{answers}&format={format}");
+            let form = format!("{answers}&sort=2&format={format}");
             let (headers, body) = download(addr, &sender, &path, &form);
             assert!(headers.starts_with("HTTP/1.0 200"), "{format}: {headers}");
             let (bytes, took) = (body.len(), began.elapsed());

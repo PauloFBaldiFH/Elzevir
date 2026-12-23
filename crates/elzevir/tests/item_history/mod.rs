@@ -19,7 +19,12 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 
 use super::{assert_status, library, open, request, sign_in, start, stock, submit};
 
+mod bin_described;
 mod bin_pages;
+mod bin_past;
+mod bin_period;
+mod undo_pages;
+mod withdrawn;
 
 fn at(time: &str) -> jiff::Zoned {
     format!("{time}[America/Sao_Paulo]").parse().unwrap()
@@ -59,6 +64,7 @@ fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
             desk: BranchId(1),
             at: at("2026-03-05T10:00:00"),
             returned: None,
+            at_desk: false,
         })),
     );
     submit(

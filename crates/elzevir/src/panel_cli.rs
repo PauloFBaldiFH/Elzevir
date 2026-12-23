@@ -7,6 +7,10 @@ use elzevir_panel::{
 };
 use std::{
     path::{Path, PathBuf},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Instant,
 };
 
@@ -65,7 +69,26 @@ pub(crate) fn open_backup(args: OpenArgs, no_self_update: bool) -> Result<(), St
     crate::panel_startup::open(&input, false, false, no_self_update, Some(file))
 }
 
+/// What to say of a choice the server has already kept. No job follows it.
+fn saved(operation: &elzevir_panel::Operation) -> Option<&'static str> {
+    use elzevir_panel::Operation;
+    match operation {
+        Operation::Policy { time, .. } if time.is_empty() => Some("schedule-off"),
+        Operation::Policy { .. } => Some("schedule-saved"),
+        Operation::RemoveExpiredCopies => Some("previous-removed"),
+        Operation::Cloud(elzevir_panel::CloudOperation::DailyWebdav { enabled, .. }) => {
+            Some(if *enabled {
+                "folder-auto-started"
+            } else {
+                "folder-auto-stopped"
+            })
+        }
+        _ => None,
+    }
+}
+
 fn institution(settings: &crate::server_config::Settings, config: Option<&Path>) -> Institution {
+    let library = crate::config::load(&settings.data_dir).ok();
     Institution {
         name: settings.institution_name.clone(),
         configured_listen: config.map(|_| settings.listen),
@@ -73,10 +96,8 @@ fn institution(settings: &crate::server_config::Settings, config: Option<&Path>)
         language: Some(settings.lang.clone()),
         // A configuration that cannot be read is reported elsewhere; the clock of this
         // computer still shows times the operator recognizes.
-        time_zone: Some(
-            crate::config::load(&settings.data_dir)
-                .map_or_else(|_| jiff::tz::TimeZone::system(), |loaded| loaded.time_zone),
-        ),
+        zone_chosen: library.as_ref().is_some_and(|loaded| loaded.zone_chosen),
+        time_zone: Some(library.map_or_else(jiff::tz::TimeZone::system, |loaded| loaded.time_zone)),
         managed: managed(),
     }
 }
@@ -90,6 +111,8 @@ pub(crate) fn connected(
 ) -> Result<(), String> {
     let institution = institution(settings, config.as_deref());
     let mut collector = Collector::new(settings.data_dir.clone());
+    let reopen = Arc::clone(&collector.reopen);
+    let next = program::Next::new(settings, config.as_deref(), ascii);
     collector.config = config;
     collector.no_self_update = no_self_update;
     // Without a thread the panel shows no release news; the panel itself still works.
@@ -103,22 +126,28 @@ pub(crate) fn connected(
         institution,
         backup,
         move |request| collector.collect(&request),
-        || false,
+        || reopen.load(Ordering::Relaxed),
     )
-    .map_err(|error| error.to_string())
+    .map_err(|error| error.to_string())?;
+    if reopen.load(Ordering::Relaxed) {
+        next.open()
+    } else {
+        Ok(())
+    }
 }
 
 /// Whether this program belongs to an installation run by the system's
 /// service manager (`install.sh`/`install.ps1` with service options).
 pub(crate) fn managed() -> bool {
-    std::env::current_exe()
-        .ok()
-        .and_then(|executable| crate::installation::record_path(&executable).ok())
-        .is_some_and(|record| std::fs::symlink_metadata(record).is_ok())
+    crate::installation::program().is_ok_and(|program| crate::installation::managed(&program))
 }
 
 #[path = "panel_publication.rs"]
 mod publication;
+pub(crate) use publication::update_connector;
+
+#[path = "panel_program.rs"]
+mod program;
 
 struct PreparedRestore {
     review: elzevir_panel::RestoreReview,
@@ -162,14 +191,24 @@ struct Collector {
     process_sample: Option<(sysinfo::Pid, u64, Instant)>,
     diagnostics: crate::diagnostics::Context,
     recovery_job: Option<(String, elzevir_panel::CloudOperation)>,
-    webdav_setup: Option<String>,
+    /// The job that prepares a remote folder and what the panel says when it ends well.
+    webdav_setup: Option<(String, &'static str)>,
+    /// What became of the last answer to a Google link: the link and the panel's words for it.
+    google_answer: Option<(String, &'static str)>,
+    /// The link that authorizes, which also ends the wait of the one that comes after it.
+    google_link: Option<String>,
     manual_job: Option<String>,
     manual_export_refused: bool,
     operation_result: Option<&'static str>,
+    /// The library as it stands after a setting saved here.
+    library: Option<Institution>,
     config: Option<PathBuf>,
     latest: Option<crate::release::Latest>,
     release_check: Option<std::thread::JoinHandle<Result<crate::release::Latest, String>>>,
     no_self_update: bool,
+    program: program::Program,
+    /// Asks the panel to close and give its place to the installed version.
+    reopen: Arc<AtomicBool>,
 }
 
 impl Collector {
@@ -184,14 +223,19 @@ impl Collector {
             process_sample: None,
             diagnostics: crate::diagnostics::Context::default(),
             operation_result: None,
+            library: None,
             recovery_job: None,
             webdav_setup: None,
+            google_answer: None,
+            google_link: None,
             manual_job: None,
             manual_export_refused: false,
             config: None,
             latest: None,
             release_check: None,
             no_self_update: false,
+            program: program::Program::observe(),
+            reopen: Arc::default(),
         }
     }
 
@@ -207,6 +251,7 @@ impl Collector {
         }
         let mut operations = self.operations(request);
         self.previous_copies(&mut operations);
+        operations.reread_institution.clone_from(&self.library);
         if let Some(id) = &self.personal_restore_job
             && let Some(job) = operations
                 .jobs
@@ -215,8 +260,8 @@ impl Collector {
         {
             operations.result = Some(job.state);
             if job.state == "op-completed" {
-                operations.restored_institution = self.config.as_deref().and_then(|config| {
-                    let executable = std::env::current_exe().ok()?;
+                operations.reread_institution = self.config.as_deref().and_then(|config| {
+                    let executable = crate::installation::program().ok()?;
                     let settings = crate::personal_update::require_personal(
                         &executable,
                         &self.directory,
@@ -226,7 +271,7 @@ impl Collector {
                     Some(institution(&settings, Some(config)))
                 });
                 if observed.state == "stopped" {
-                    operations.result = Some(if operations.restored_institution.is_some() {
+                    operations.result = Some(if operations.reread_institution.is_some() {
                         "restore-offline-done"
                     } else {
                         "restore-stale"
@@ -348,6 +393,35 @@ fn component(check: crate::health::Check) -> Component {
 }
 
 impl Collector {
+    /// How the remote folder being prepared goes, or what its link waits for.
+    fn folder_setup(&self, view: &crate::operations::View) -> Option<&'static str> {
+        use crate::operations::{State, StorageFailure};
+        let link = view
+            .authorization_uri
+            .as_deref()
+            .filter(|link| crate::object_storage::is_link(link));
+        if let Some(link) = link {
+            return Some(match &self.google_answer {
+                Some((answered, state)) if answered == link => state,
+                _ if crate::object_storage::is_activation(link) => "google-enable",
+                _ => "google-waiting",
+            });
+        }
+        let (id, ready) = self.webdav_setup.as_ref()?;
+        let job = view.jobs.iter().find(|job| &job.id == id)?;
+        Some(match (job.state, job.storage_failure) {
+            (State::Queued | State::Running, _) => "dav-checking",
+            (State::Completed, _) => ready,
+            (_, Some(StorageFailure::RemoteDenied)) => "dav-denied",
+            (_, Some(StorageFailure::RemoteMissing)) => "dav-missing",
+            (_, Some(StorageFailure::AuthorizationRefused)) => "google-refused",
+            (_, Some(StorageFailure::AuthorizationExpired)) => "google-expired",
+            (_, Some(StorageFailure::AuthorizationKey)) => "google-key-wrong",
+            (_, Some(StorageFailure::NoCopies)) => "storage-found-none",
+            _ => "dav-failed",
+        })
+    }
+
     fn operations(&mut self, request: &ObservationRequest) -> elzevir_panel::Operations {
         self.observe_request(request);
         let destination = crate::object_storage::descriptor(&self.directory);
@@ -385,26 +459,24 @@ impl Collector {
         result.cloud = crate::cloud::view(&self.directory).ok();
         // Client-side jobs are separate from the daemon that they may need to stop.
         self.host_history(&mut result);
+        result.program = self.program.state(&result.jobs, self.no_self_update);
         // Observation failure is represented as missing policy/history, never fake success.
         let Ok(info) = crate::runtime_info::read(&self.directory.join(crate::runtime_info::NAME))
         else {
             return result;
         };
-        result.publication = publication::observe(&info);
+        result.publication = publication::observe(&info, &self.directory);
         let Ok(view) = crate::admin::operations(&info) else {
             return result;
         };
-        if let Some(id) = &self.webdav_setup
-            && let Some(job) = view.jobs.iter().find(|job| &job.id == id)
+        if let Some(link) = view.authorization_uri.as_deref()
+            && crate::object_storage::is_link(link)
+            && !crate::object_storage::is_activation(link)
         {
-            use crate::operations::{State, StorageFailure};
-            result.result = Some(match (job.state, job.storage_failure) {
-                (State::Queued | State::Running, _) => "dav-checking",
-                (State::Completed, _) => "dav-ready",
-                (_, Some(StorageFailure::RemoteDenied)) => "dav-denied",
-                (_, Some(StorageFailure::RemoteMissing)) => "dav-missing",
-                _ => "dav-failed",
-            });
+            self.google_link = Some(link.to_owned());
+        }
+        if let Some(state) = self.folder_setup(&view) {
+            result.result = Some(state);
         }
         observe_recovery(
             &self.directory,
@@ -414,6 +486,10 @@ impl Collector {
         );
         result.webdav_attempts = webdav_attempts(&view.jobs, &result);
         observe_schedule(&self.directory, &view, &mut result);
+        if result.result == Some("google-ready") && result.keep.is_some() && result.daily.is_none()
+        {
+            result.result = Some("google-ready-unscheduled");
+        }
         result.cloud_authorization_uri = view.authorization_uri;
         // Unreadable sessions leave the list empty; the rest of the panel stays usable.
         result.sessions = crate::admin::sessions(&info).ok();
@@ -521,6 +597,10 @@ impl Collector {
                             crate::managed_restore::BEFORE => "restore-before",
                             crate::managed_restore::RECOVERED => "restore-recovered",
                             crate::managed_restore::PENDING => "restore-pending",
+                            "undone" => "op-undone",
+                            "unfinished" => "op-unfinished",
+                            "unreachable" => "op-unreachable",
+                            "denied" => "op-denied",
                             "unsupported" => "broker-unsupported",
                             _ => "op-failed",
                         },
@@ -549,6 +629,12 @@ impl Collector {
         });
         operations.expired_previous_copies =
             copies.iter().filter(|copy| copy.expired(now, days)).count();
+    }
+
+    /// What `elzevir backup remove-previous-copy --expired` does, once the operator confirms.
+    fn remove_expired_copies(&self, now: jiff::Timestamp) -> Result<(), String> {
+        crate::restore_access::keeper_of_earlier(&self.directory, None)?;
+        crate::backup_cli::remove_previous(&self.directory, None, true, true, now).map(drop)
     }
 
     fn export_backup(&self, id: &str, output: &str) -> Result<(), String> {
@@ -611,7 +697,15 @@ impl Collector {
             });
         }
         if let ObservationRequest::Operate(operation) = request {
-            self.webdav_setup = None;
+            if !matches!(
+                operation,
+                elzevir_panel::Operation::Cloud(
+                    elzevir_panel::CloudOperation::AnswerGoogle { .. }
+                        | elzevir_panel::CloudOperation::LeaveGoogle { .. }
+                )
+            ) {
+                self.webdav_setup = None;
+            }
             if let elzevir_panel::Operation::Restore { input, key } = operation {
                 self.operation_result = Some(match self.validate_restore(input, key) {
                     Ok(()) => "restore-ready",
@@ -628,23 +722,67 @@ impl Collector {
                 Ok(()) if matches!(operation, elzevir_panel::Operation::Server(_)) => {
                     "op-server-done"
                 }
-                Ok(()) if matches!(operation, elzevir_panel::Operation::Settings { .. }) => {
-                    "settings-saved"
-                }
                 Err(_) if matches!(operation, elzevir_panel::Operation::Settings { .. }) => {
                     "settings-invalid"
+                }
+                Err(_) if matches!(operation, elzevir_panel::Operation::TimeZone { .. }) => {
+                    "zone-not-saved"
+                }
+                Err(error) if matches!(operation, elzevir_panel::Operation::Network { .. }) => {
+                    crate::library_network::refusal(&error)
                 }
                 Err(error) if matches!(operation, elzevir_panel::Operation::ApplyRestore(_)) => {
                     restore_refusal(&error)
                 }
+                Err(error)
+                    if matches!(operation, elzevir_panel::Operation::RemoveExpiredCopies) =>
+                {
+                    if error == crate::restore_access::NEEDS_ADMINISTRATOR {
+                        "previous-administrator"
+                    } else {
+                        "previous-not-removed"
+                    }
+                }
                 Err(error) if matches!(operation, elzevir_panel::Operation::Publication(_)) => {
                     publication::refusal(&error)
                 }
-                Ok(()) => publication::accepted(operation).unwrap_or("op-submitted"),
+                Ok(()) => publication::accepted(operation)
+                    .or_else(|| self.library_saved(operation))
+                    .or_else(|| saved(operation))
+                    .unwrap_or("op-submitted"),
                 Err(error) if error.starts_with("B1:") => "broker-unsupported",
                 Err(_) => "op-refused",
             });
         }
+    }
+
+    /// After a change in the library's own data: what to say, with the data read again so that
+    /// the panel shows it at once.
+    fn library_saved(&mut self, operation: &elzevir_panel::Operation) -> Option<&'static str> {
+        let said = match operation {
+            elzevir_panel::Operation::Settings { .. } => "settings-saved",
+            elzevir_panel::Operation::Network { reach } if reach == "here" => "network-closed",
+            elzevir_panel::Operation::Network { .. } => "network-saved",
+            elzevir_panel::Operation::TimeZone { name } => {
+                // The backup schedule keeps the zone it was given.
+                let other = crate::operations_config::load(&self.directory)
+                    .ok()
+                    .and_then(|policy| policy.daily)
+                    .is_some_and(|daily| daily.time_zone != *name);
+                if other {
+                    "zone-saved-schedule"
+                } else {
+                    "zone-saved"
+                }
+            }
+            _ => return None,
+        };
+        let directory = Some(self.directory.clone());
+        self.library = crate::server_config::ServeArgs::for_status(self.config.clone(), directory)
+            .resolve()
+            .ok()
+            .map(|settings| institution(&settings, self.config.as_deref()));
+        Some(said)
     }
 
     fn validate_restore(
@@ -691,6 +829,7 @@ impl Collector {
         {
             return Err("downloaded archive identity differs from the selected object".into());
         }
+        let (library, cloud) = (extracted.library(), extracted.cloud());
         crate::backup_cli::prepare(extracted, &self.directory, true)?;
         let task = if managed() {
             Some(crate::host_jobs::Task::Restore {
@@ -736,7 +875,8 @@ impl Collector {
                 id: m.id,
                 created: m.created_at,
                 scope: m.scope,
-                schema: m.database_schema,
+                library,
+                cloud,
                 managed,
                 file: input
                     .file_name()
@@ -748,17 +888,51 @@ impl Collector {
         });
         Ok(())
     }
+    /// Hands the answer to a Google link straight to the job that waits for it on this
+    /// computer. The worker is busy with that job, so a new one would never start.
+    fn answer_google(&mut self, action: &elzevir_panel::CloudOperation) -> bool {
+        use elzevir_panel::CloudOperation;
+        let (link, answer) = match action {
+            CloudOperation::AnswerGoogle { link, address } => {
+                (link, crate::object_storage::deliver(link, address))
+            }
+            CloudOperation::LeaveGoogle { link } => {
+                let waiting = self.google_link.as_ref().unwrap_or(link);
+                (link, crate::object_storage::give_up(waiting))
+            }
+            _ => return false,
+        };
+        let state = match answer {
+            Err(error) if error != crate::object_storage::EXPIRED => "google-address-wrong",
+            // An expired link disappears by itself: the job says how it ended.
+            Ok(()) | Err(_) => "google-continuing",
+        };
+        self.google_answer = Some((link.clone(), state));
+        true
+    }
+
     fn operate(&mut self, operation: &elzevir_panel::Operation) -> Result<(), String> {
         use elzevir_panel::Operation;
         if let Operation::Cloud(action) = operation {
+            if self.answer_google(action) {
+                return Ok(());
+            }
             let info = crate::runtime_info::read(&self.directory.join(crate::runtime_info::NAME))?;
             let job = crate::admin::cloud(&info, crate::cloud::intention(action)?)?;
-            if matches!(
-                action,
+            let ready = match action {
                 elzevir_panel::CloudOperation::ConfigureWebdav { .. }
-                    | elzevir_panel::CloudOperation::ConfigureS3 { .. }
-            ) {
-                self.webdav_setup = Some(job.id);
+                | elzevir_panel::CloudOperation::ConfigureS3 { .. } => Some("dav-ready"),
+                elzevir_panel::CloudOperation::AuthorizeGoogle { daily: true, .. } => {
+                    Some("google-ready")
+                }
+                elzevir_panel::CloudOperation::AuthorizeGoogle { daily: false, .. } => {
+                    Some("google-ready-manual")
+                }
+                elzevir_panel::CloudOperation::FindCopies { .. } => Some("storage-found"),
+                _ => None,
+            };
+            if let Some(ready) = ready {
+                self.webdav_setup = Some((job.id, ready));
             } else if matches!(action, elzevir_panel::CloudOperation::RecoverObject { .. }) {
                 self.recovery_job = Some((job.id, action.clone()));
             }
@@ -766,6 +940,10 @@ impl Collector {
         }
         if let Operation::Publication(action) = operation {
             return publication::request(&self.directory, action);
+        }
+        if matches!(operation, Operation::Reopen) {
+            self.reopen.store(true, Ordering::Relaxed);
+            return Ok(());
         }
         if let Operation::Server(action) = operation {
             return self.server(*action);
@@ -777,6 +955,16 @@ impl Collector {
         } = operation
         {
             return self.settings(name, listen, language);
+        }
+        if let Operation::Network { reach } = operation {
+            return crate::library_network::save(self.config.as_deref(), &self.directory, reach)
+                .map_err(str::to_owned);
+        }
+        if let Operation::TimeZone { name } = operation {
+            return crate::library_zone::save(&self.directory, name);
+        }
+        if matches!(operation, Operation::RemoveExpiredCopies) {
+            return self.remove_expired_copies(jiff::Timestamp::now());
         }
         if matches!(operation, Operation::CheckUpdates) {
             self.latest = Some(crate::release::latest(&crate::release::Metadata)?);
@@ -878,12 +1066,16 @@ impl Collector {
             | Operation::Publication(_)
             | Operation::Server(_)
             | Operation::Settings { .. }
+            | Operation::TimeZone { .. }
+            | Operation::Network { .. }
             | Operation::ApplyRestore(_)
             | Operation::Restore { .. }
             | Operation::Restart { .. }
             | Operation::Reboot
+            | Operation::RemoveExpiredCopies
             | Operation::Update { .. }
-            | Operation::RecoverUpdate { .. }
+            | Operation::RecoverUpdate
+            | Operation::Reopen
             | Operation::CheckUpdates
             | Operation::InstallRclone => {
                 return Err("invalid host operation dispatch".to_owned());
@@ -908,8 +1100,8 @@ impl Collector {
             crate::background::stop(&self.directory)?;
         }
         if matches!(action, ServerAction::Start | ServerAction::Restart) {
-            let executable =
-                std::env::current_exe().map_err(|_| "cannot locate the elzevir executable")?;
+            let executable = crate::installation::program()
+                .map_err(|_| "cannot locate the elzevir executable")?;
             let config = self
                 .config
                 .clone()
@@ -984,51 +1176,16 @@ impl Collector {
             Operation::InstallRclone => Some(crate::host_jobs::Task::InstallTool {
                 tool: crate::managed_tools::Tool::Rclone,
             }),
-            Operation::Update { version, name } => {
-                let executable =
-                    std::env::current_exe().map_err(|_| "update executable unavailable")?;
-                crate::personal_update::allowed(&executable, self.no_self_update)?;
-                Some(crate::host_jobs::Task::Update {
-                    config: self
-                        .config
-                        .as_ref()
-                        .ok_or("update requires a configuration file")?
-                        .canonicalize()
-                        .map_err(|_| "configuration unavailable")?,
-                    name: name.clone(),
-                    version: version.clone(),
-                    package: None,
-                    checksums: None,
-                    executable,
-                })
-            }
-            Operation::RecoverUpdate { executable } => {
-                let executable = if executable.trim().is_empty() {
-                    std::env::current_exe().map_err(|_| "recovery executable unavailable")?
-                } else {
-                    executable.into()
-                };
-                let journal = crate::update_journal::Journal::load(&executable)?;
-                let selected = self
-                    .directory
-                    .canonicalize()
-                    .map_err(|_| "selected institution unavailable")?;
-                let config = self
-                    .config
-                    .as_ref()
-                    .ok_or("update recovery requires a configuration file")?;
-                if journal.directory != selected
-                    || crate::installation::absolute(config)? != journal.config
-                {
-                    return Err(
-                        "update recovery belongs to another selected institution".to_owned()
-                    );
-                }
-                Some(crate::host_jobs::Task::RecoverUpdate {
-                    executable: journal.executable,
-                    config: journal.config,
-                })
-            }
+            Operation::Update { version } => Some(self.program.update(
+                &self.directory,
+                self.config.as_deref(),
+                version,
+                self.no_self_update,
+            )?),
+            Operation::RecoverUpdate => Some(
+                self.program
+                    .recover(&self.directory, self.config.as_deref())?,
+            ),
             Operation::Restart { name } => {
                 Some(crate::host_jobs::Task::Restart { name: name.clone() })
             }
@@ -1145,6 +1302,7 @@ fn webdav_attempts(
                 (State::Failed, Some(StorageFailure::Integrity)) => "dav-corrupt",
                 (State::Failed, Some(StorageFailure::RemoteDenied)) => "dav-denied-upload",
                 (State::Failed, Some(StorageFailure::UploadLimit)) => "dav-limit",
+                (State::Failed, Some(StorageFailure::RemoteFull)) => "dav-full",
                 _ => "dav-unconfirmed",
             };
             Some(elzevir_panel::WebdavAttempt {
@@ -1660,6 +1818,39 @@ mod tests {
         assert!(collector.recovery_job.is_none());
         assert!(!dir.path().join("host-jobs").exists());
         data.store.shutdown().unwrap();
+    }
+
+    #[test]
+    fn the_panel_deletes_only_the_copies_whose_time_has_passed() {
+        let root = tempfile::tempdir().unwrap();
+        let directory = root.path().join("library");
+        std::fs::create_dir(&directory).unwrap();
+        crate::open_store(&directory)
+            .unwrap()
+            .store
+            .shutdown()
+            .unwrap();
+        let image = root.path().join("one.elzevir.zst");
+        crate::backup_cli::snapshot_zst(&directory, Some(image.clone()), false, None).unwrap();
+        crate::backup_cli::restore(&image, Path::new(""), &directory, None).unwrap();
+        let mut collector = Collector::new(directory.clone());
+        let kept = || {
+            crate::previous_copies::list(&directory, false)
+                .unwrap()
+                .len()
+        };
+        // The copy of today stays, whatever the operator confirmed.
+        collector.observe_request(&ObservationRequest::Operate(
+            elzevir_panel::Operation::RemoveExpiredCopies,
+        ));
+        assert_eq!(collector.operation_result, Some("previous-removed"));
+        assert_eq!(kept(), 1);
+        let later = jiff::Timestamp::now()
+            .checked_add(jiff::SignedDuration::from_hours(31 * 24))
+            .unwrap();
+        collector.remove_expired_copies(later).unwrap();
+        assert_eq!(kept(), 0);
+        assert!(directory.join("elzevir.db").is_file() && image.is_file());
     }
 
     #[test]

@@ -2,16 +2,20 @@
 //! Overdue notice rules, the queue of notices and what the sender reads from it
 //! (docs/specs/circulation/notices.md).
 
+use elzevir_domain::account::PaymentKind;
 use elzevir_domain::policy::CirculationPolicy;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};
 
+use elzevir_app::account_messages::PaymentAbout;
 use elzevir_app::circulation_rules::{CirculationOutput, NoticeRules, OverdueNoticeRule};
+use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
     CancelledHoldAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue,
-    NoticeQueueError, PendingNotice, SerialIssueAbout, SuggestionAbout,
+    NoticeQueueError, OverdueReport, PendingNotice, PlacedHoldAbout, SerialIssueAbout,
+    SuggestionAbout,
 };
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
@@ -30,8 +34,10 @@ use jiff::tz::TimeZone;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::account_messages::payment;
 use crate::calendar::read_calendar;
 use crate::circulation_rules::scope_exists;
+use crate::hold_reminders::STILL_WAITS;
 use crate::notice_destinations::destinations;
 use crate::restrictions::restrict_for_overdues;
 use crate::{CommandFailed, ElzevirStore, StoreError};
@@ -267,7 +273,7 @@ pub(crate) fn set_short_text(
 ///
 /// Koha: `overdue_notices.pl` falls back on the default rules only when the branch has no
 /// rule at all.
-fn levels_for(rules: &Rules, branch: i64, category: i64) -> Option<&Vec<OverdueLevel>> {
+pub(crate) fn levels_for(rules: &Rules, branch: i64, category: i64) -> Option<&Vec<OverdueLevel>> {
     let branch_has_rules = rules.keys().any(|(id, _)| *id == Some(branch));
     let scope = if branch_has_rules { Some(branch) } else { None };
     rules.get(&(scope, category))
@@ -475,11 +481,18 @@ pub(crate) fn mark(
     outcome: NoticeOutcome,
     at: &Zoned,
 ) -> Applied {
-    let marked: Option<i64> = connection
+    // The message to the library tells nothing about the patron's own address.
+    let marked: Option<Option<i64>> = connection
         .query_row(
             "UPDATE notices SET status = ?2, sent_at = ?3
-             WHERE id = ?1 AND status = 'pending' RETURNING patron_id",
-            params![notice.0, outcome.as_str(), at.to_string()],
+             WHERE id = ?1 AND status = 'pending'
+             RETURNING CASE WHEN kind <> ?4 THEN patron_id END",
+            params![
+                notice.0,
+                outcome.as_str(),
+                at.to_string(),
+                NoticeTextKind::HoldPlacedToLibrary.as_str()
+            ],
             |row| row.get(0),
         )
         .optional()
@@ -488,6 +501,7 @@ pub(crate) fn mark(
         crate::hold_cancellation_notice::forget_sent(connection, notice).map_err(storage)?;
     }
     let undelivered = marked
+        .flatten()
         .filter(|_| outcome != NoticeOutcome::Sent)
         .map(PatronId);
     Ok(WriteOutput::Circulation(CirculationOutput::NoticeMarked {
@@ -496,24 +510,27 @@ pub(crate) fn mark(
 }
 
 /// The oldest notices still pending by `transport`, at most `limit`, with their Items; an
-/// e-mail notice only with its address.
+/// e-mail notice only with its address, and a hold reminder only while a hold of it still
+/// waits as it tells (docs/specs/circulation/hold-reminder.md, item 8).
 fn pending(
     connection: &Connection,
     transport: Transport,
     limit: usize,
 ) -> rusqlite::Result<Vec<PendingNotice>> {
-    let mut statement = connection.prepare_cached(
+    // Only the constant goes into the text; every value is bound.
+    let mut statement = connection.prepare_cached(&format!(
         "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
                 n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
                 n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
                 g.reason, a.title, a.issue, a.published, a.branch, n.expires,
-                c.title, c.reason
+                c.title, c.reason, p.cardnumber, q.title, q.pickup
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
          LEFT JOIN notice_suggestions g ON g.notice_id = n.id
          LEFT JOIN notice_serial_issues a ON a.notice_id = n.id
          LEFT JOIN notice_cancelled_holds c ON c.notice_id = n.id
+         LEFT JOIN notice_placed_holds q ON q.notice_id = n.id
          LEFT JOIN notice_texts t
              ON n.transport <> 'mobile'
             AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
@@ -524,8 +541,11 @@ fn pending(
             AND s.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
          WHERE n.status = 'pending' AND n.transport = ?2
            AND (n.transport = 'print' OR n.to_address IS NOT NULL)
-         ORDER BY n.id LIMIT ?1",
-    )?;
+           AND (n.kind <> 'HOLD_REMINDER' OR EXISTS (
+                SELECT 1 FROM notice_items x JOIN holds h ON {STILL_WAITS}
+                 WHERE x.notice_id = n.id))
+         ORDER BY n.id LIMIT ?1"
+    ))?;
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
     let notices = statement
         .query_map(params![limit, transport.as_str()], |row| {
@@ -537,6 +557,17 @@ fn pending(
                 serial: serial_issue(row.get(17)?, row.get(18)?, row.get(19)?, row.get(20)?),
                 expires: row.get(21)?,
                 cancelled: (row.get(22)?, row.get(23)?),
+                card: row.get(24)?,
+                placed: (row.get(25)?, row.get(26)?),
+                payment: match NoticeTextKind::from_name(&kind) {
+                    Some(NoticeTextKind::Payment) => {
+                        payment(connection, row.get(0)?, PaymentKind::Payment)?
+                    }
+                    Some(NoticeTextKind::Writeoff) => {
+                        payment(connection, row.get(0)?, PaymentKind::Writeoff)?
+                    }
+                    _ => None,
+                },
             };
             let about = about(&kind, row.get(6)?, row.get(7)?, kept).ok_or_else(|| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Integer, "no such notice".into())
@@ -554,6 +585,7 @@ fn pending(
                     .filter(|email| !email.trim().is_empty()),
                 about,
                 items: Vec::new(),
+                left_out: 0,
                 chat: row.get(13)?,
                 // A notice to the phone carries the library's short text in the body.
                 text: if row.get(12)? {
@@ -578,13 +610,17 @@ fn pending(
 
 /// What a notice keeps of what it is about, as it was when queued: a decision notice its
 /// suggestion's title, author and reason, an alert its serial issue, the notice of an
-/// enrolment that ends its last day, and that of a cancelled hold its title and reason;
-/// `None` for other notices.
+/// enrolment that ends its last day, that of a cancelled hold its title and reason, that
+/// of a hold placed its title and pickup branch, and a receipt its payment; `None` for other
+/// notices. The card number is the patron's of now.
 struct Kept {
     suggestion: (Option<String>, Option<String>, Option<String>),
     serial: Option<SerialIssueAbout>,
     expires: Option<String>,
     cancelled: (Option<String>, Option<String>),
+    placed: (Option<String>, Option<String>),
+    card: String,
+    payment: Option<PaymentAbout>,
 }
 
 /// The serial issue an alert keeps, when the notice has one.
@@ -633,11 +669,27 @@ fn about(
                 reason: reason?,
             }));
         }
+        Some(kind @ (NoticeTextKind::HoldPlaced | NoticeTextKind::HoldPlacedToLibrary)) => {
+            let (title, pickup) = kept.placed;
+            return Some(NoticeAbout::HoldPlaced(PlacedHoldAbout {
+                to_library: kind == NoticeTextKind::HoldPlacedToLibrary,
+                title: title?,
+                pickup: pickup?,
+                card: kept.card,
+            }));
+        }
+        Some(NoticeTextKind::Renewed) => return Some(NoticeAbout::Renewed),
+        Some(NoticeTextKind::Welcome) => return Some(NoticeAbout::Welcome(kept.card)),
+        Some(NoticeTextKind::PasswordChange) => return Some(NoticeAbout::PasswordChange),
+        Some(NoticeTextKind::Payment | NoticeTextKind::Writeoff) => {
+            return kept.payment.map(NoticeAbout::Payment);
+        }
         _ => {}
     }
     match (kind, level, hold_until) {
         ("OVERDUE", Some(level), None) => NoticeLevel::from_number(level).map(NoticeAbout::Overdue),
         ("HOLD", None, Some(until)) => until.parse().ok().map(NoticeAbout::HoldWaiting),
+        ("HOLD_REMINDER", None, Some(until)) => until.parse().ok().map(NoticeAbout::HoldReminder),
         ("ADVANCE", None, None) => Some(NoticeAbout::Advance),
         ("DUE", None, None) => Some(NoticeAbout::Due),
         ("RENEWAL", None, None) => Some(NoticeAbout::AutoRenewal),
@@ -647,15 +699,50 @@ fn about(
     }
 }
 
+/// Cuts a printed overdue notice to `most` Items, the longest overdue staying, and says how
+/// many were left out; zero keeps them all, and other notices are not cut
+/// (docs/specs/circulation/notices.md, items 33a and 33b).
+///
+/// Koha: `misc/cronjobs/overdue_notices.pl`, `PrintNoticesMaxLines`.
+fn shorten(notice: &mut PendingNotice, most: u32) {
+    let most = usize::try_from(most).unwrap_or(usize::MAX);
+    if most == 0 || !matches!(notice.about, NoticeAbout::Overdue(_)) {
+        return;
+    }
+    let left_out = notice.items.len().saturating_sub(most);
+    notice.items.truncate(most);
+    notice.left_out = u64::try_from(left_out).unwrap_or(u64::MAX);
+}
+
+/// The printed overdue notices still pending, and how many list more than `most` Items.
+pub(crate) fn prints_shortened(connection: &Connection, most: u32) -> rusqlite::Result<Impact> {
+    connection.query_row(
+        "SELECT count(*), count(*) FILTER (WHERE ?1 > 0 AND items > ?1)
+           FROM (SELECT (SELECT count(*) FROM notice_items x WHERE x.notice_id = n.id) AS items
+                   FROM notices n
+                  WHERE n.status = 'pending' AND n.transport = 'print' AND n.kind = 'OVERDUE')",
+        [most],
+        |row| {
+            Ok(Impact::PrintsShortened {
+                waiting: row.get::<_, u32>(0)?.into(),
+                shortened: row.get::<_, u32>(1)?.into(),
+            })
+        },
+    )
+}
+
+/// The Items of a notice; of a hold reminder, those whose hold still waits as it tells.
 fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<Vec<NoticeItem>> {
-    let mut statement = connection.prepare_cached(
-        "SELECT coalesce(i.barcode, ''), n.title, x.due, x.renewal
+    let mut statement = connection.prepare_cached(&format!(
+        "SELECT coalesce(i.barcode, ''), t.title, x.due, x.renewal
          FROM notice_items x
+         JOIN notices n ON n.id = x.notice_id
          JOIN items i ON i.id = x.item_id
-         JOIN instances n ON n.id = i.instance_id
+         JOIN instances t ON t.id = i.instance_id
          WHERE x.notice_id = ?1
-         ORDER BY x.due, i.barcode",
-    )?;
+           AND (n.kind <> 'HOLD_REMINDER' OR EXISTS (SELECT 1 FROM holds h WHERE {STILL_WAITS}))
+         ORDER BY x.due, i.barcode"
+    ))?;
     statement
         .query_map([notice.0], |row| {
             let due: Option<String> = row.get(2)?;
@@ -696,8 +783,26 @@ impl NoticeQueue for ElzevirStore {
 
     fn pending_prints(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError> {
         self.readers()
-            .read(|c| pending(c, Transport::Print, limit))
+            .read(|c| {
+                let most = crate::policy::circulation_policy(c, &self.circulation)?
+                    .print_notices_max_lines()
+                    .value;
+                let mut notices = pending(c, Transport::Print, limit)?;
+                for notice in &mut notices {
+                    shorten(notice, most);
+                }
+                Ok::<_, rusqlite::Error>(notices)
+            })
             .map_err(|error| NoticeQueueError(error.to_string()))
+    }
+
+    fn overdue_reports(&self, today: Date) -> Result<Vec<OverdueReport>, NoticeQueueError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::overdue_reports::waiting(c, &policy, today)
+            })
+            .map_err(|error: rusqlite::Error| NoticeQueueError(error.to_string()))
     }
 
     fn pending_mobiles(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError> {

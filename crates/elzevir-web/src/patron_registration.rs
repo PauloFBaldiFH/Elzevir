@@ -8,19 +8,24 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::account_messages::AccountMessage;
 use elzevir_app::notices::MailNow;
 use elzevir_app::password_recovery::{MAX_KEY_TEXT, key_hash};
-use elzevir_app::patrons::{PatronField, PatronRefusal, check_password_of, checked_patron};
+use elzevir_app::patrons::{
+    PORTAL_FIELDS, PatronField, PatronRefusal, check_form, check_password_of, checked_patron,
+};
 use elzevir_app::self_registration::{
     Registered, RegistrationOffer, SelfRegistration, SelfRegistrations,
 };
 use elzevir_app::staff::hash_password;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron_form::{FormField, PatronForm};
 use elzevir_web_templates::{OpacRegistration, RegistrationStep, RegistrationValues};
 use jiff::Timestamp;
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use crate::account_messages::tell;
 use crate::patron_login::{form_token, form_token_matches, with_panel_cookie};
 use crate::patron_password::refusal_key;
 use crate::security::random_token;
@@ -58,14 +63,16 @@ fn page(state: &AppState, step: RegistrationStep, status: StatusCode) -> Respons
 }
 
 /// The form, with what was typed and the reason it was refused, if any.
-fn form_page(
+async fn form_page(
     state: &AppState,
     registration: &Registration,
     values: RegistrationValues,
     refusal: Option<(&'static str, StatusCode)>,
 ) -> Response {
     let csrf = form_token();
+    let form = crate::patron_form_rules::in_force(state).await;
     let step = RegistrationStep::Form {
+        rules: crate::patron_form_rules::registration(form, registration.verify.is_some()),
         csrf: csrf.clone().unwrap_or_default(),
         values,
         branches: registration
@@ -94,7 +101,7 @@ pub(crate) async fn form(State(state): State<AppState>) -> Response {
             .map_or(0, |(id, _)| id.0),
         ..RegistrationValues::default()
     };
-    form_page(&state, &registration, values, None)
+    form_page(&state, &registration, values, None).await
 }
 
 /// Fields of the form; `site` is the one people leave empty (item 36).
@@ -148,6 +155,7 @@ fn typed(
     fields: &RegistrationFields,
     offer: &RegistrationOffer,
     today: Date,
+    form: PatronForm,
 ) -> Result<SelfRegistration, &'static str> {
     let bad = |field| PatronRefusal::BadField(field).message_key();
     let branch = fields
@@ -165,7 +173,12 @@ fn typed(
                 .map_err(|_| bad(PatronField::DateOfBirth))?,
         ),
     };
-    let first_name = optional(&fields.first_name).ok_or(bad(PatronField::FirstName))?;
+    let required = |field| PatronRefusal::RequiredField(field).message_key();
+    let first_name = match optional(&fields.first_name) {
+        Some(name) => name,
+        None if form.shows(FormField::FirstName) => return Err(required(PatronField::FirstName)),
+        None => String::new(),
+    };
     let registration = SelfRegistration {
         surname: fields.surname.trim().to_owned(),
         first_name,
@@ -179,7 +192,9 @@ fn typed(
         password_hash: String::new(),
     };
     // The same rules as the staff form; the writer checks them again.
-    checked_patron(registration.fields("1".to_owned())).map_err(PatronRefusal::message_key)?;
+    let person = checked_patron(registration.fields("1".to_owned()));
+    let person = person.map_err(PatronRefusal::message_key)?;
+    check_form(&person, form, &PORTAL_FIELDS).map_err(PatronRefusal::message_key)?;
     if fields.senha != fields.repetir {
         return Err("opac-password-mismatch");
     }
@@ -213,11 +228,12 @@ pub(crate) async fn register(
     let today = Timestamp::now()
         .to_zoned(state.inner.config.time_zone.clone())
         .date();
-    let mut person = match typed(&fields, &registration.offer, today) {
+    let form = crate::patron_form_rules::in_force(&state).await;
+    let mut person = match typed(&fields, &registration.offer, today, form) {
         Ok(person) => person,
         Err(key) => {
             let refusal = Some((key, StatusCode::UNPROCESSABLE_ENTITY));
-            return form_page(&state, &registration, fields.values(), refusal);
+            return form_page(&state, &registration, fields.values(), refusal).await;
         }
     };
     if registration.verify.is_some() && person.email.is_none() {
@@ -225,7 +241,7 @@ pub(crate) async fn register(
             PatronRefusal::BadField(PatronField::Email).message_key(),
             StatusCode::UNPROCESSABLE_ENTITY,
         ));
-        return form_page(&state, &registration, fields.values(), refusal);
+        return form_page(&state, &registration, fields.values(), refusal).await;
     }
     let mail = match registration
         .verify
@@ -253,18 +269,18 @@ pub(crate) async fn register(
     .unwrap_or(Outcome::Failed);
     let email = fields.email.trim().to_owned();
     match done {
-        Outcome::Registered(registered) => done_page(&state, registered),
+        Outcome::Registered(registered) => done_page(&state, registered).await,
         Outcome::Sent => page(&state, RegistrationStep::Sent { email }, StatusCode::OK),
         Outcome::Refused(refusal) => {
             let refused = Some((refusal.message_key(), status_of(refusal)));
-            form_page(&state, &registration, fields.values(), refused)
+            form_page(&state, &registration, fields.values(), refused).await
         }
         Outcome::MailFailed => {
             let refused = Some((
                 "opac-registration-mail-failed",
                 StatusCode::SERVICE_UNAVAILABLE,
             ));
-            form_page(&state, &registration, fields.values(), refused)
+            form_page(&state, &registration, fields.values(), refused).await
         }
         Outcome::Failed => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
@@ -292,7 +308,8 @@ fn outcome(
     }
 }
 
-fn done_page(state: &AppState, registered: Registered) -> Response {
+async fn done_page(state: &AppState, registered: Registered) -> Response {
+    tell(state, registered.patron, AccountMessage::Welcome).await;
     let step = RegistrationStep::Done {
         cardnumber: registered.cardnumber,
     };
@@ -422,7 +439,7 @@ pub(crate) async fn confirm(
         .await
         .unwrap_or(Outcome::Failed);
     match done {
-        Outcome::Registered(registered) => done_page(&state, registered),
+        Outcome::Registered(registered) => done_page(&state, registered).await,
         Outcome::Refused(PatronRefusal::RegistrationGone) => {
             gone(&state, "opac-registration-gone", StatusCode::GONE)
         }

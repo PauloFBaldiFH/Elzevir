@@ -2,6 +2,7 @@
 //! The queue of notices as the sender reads it (docs/specs/circulation/notices.md).
 
 use elzevir_domain::auto_renewal::AutoRenewal;
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::NoticeText;
 use elzevir_domain::suggestion::SuggestionDecision;
@@ -10,6 +11,7 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
+use crate::account_messages::PaymentAbout;
 use crate::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 
 /// `notices.id`.
@@ -108,6 +110,20 @@ pub struct CancelledHoldAbout {
     pub reason: String,
 }
 
+/// The hold a message that it was placed is about, as it was then
+/// (docs/specs/circulation/renewal-and-hold-placed-notices.md, items 4 to 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlacedHoldAbout {
+    /// Whether the message goes to the patron's branch, and not to the patron.
+    pub to_library: bool,
+    /// The title the hold is for.
+    pub title: String,
+    /// The name of the pickup branch.
+    pub pickup: String,
+    /// The patron's card number, as it is now.
+    pub card: String,
+}
+
 /// What a notice is about.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeAbout {
@@ -115,6 +131,8 @@ pub enum NoticeAbout {
     Overdue(NoticeLevel),
     /// A hold waiting to be picked up until this day.
     HoldWaiting(Date),
+    /// Holds still waiting, until this day (docs/specs/circulation/hold-reminder.md).
+    HoldReminder(Date),
     /// Loans due soon.
     Advance,
     /// Loans due today.
@@ -136,6 +154,18 @@ pub enum NoticeAbout {
     EnrolmentEnding(Date),
     /// The library cancelled the patron's hold (docs/specs/circulation/holds.md, item 24).
     HoldCancelled(CancelledHoldAbout),
+    /// The patron has a new account, with this card number
+    /// (docs/specs/circulation/account-messages.md, item 3).
+    Welcome(String),
+    /// The password of the patron's account changed (account-messages.md, item 4).
+    PasswordChange,
+    /// A payment or a write-off was recorded (account-messages.md, item 5).
+    Payment(PaymentAbout),
+    /// Items renewed, with their new due dates
+    /// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 2).
+    Renewed,
+    /// A hold was placed (renewal-and-hold-placed-notices.md, items 4 and 5).
+    HoldPlaced(PlacedHoldAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.
@@ -157,12 +187,29 @@ pub struct PendingNotice {
     pub about: NoticeAbout,
     /// The Items, the first due first.
     pub items: Vec<NoticeItem>,
+    /// How many Items the library's limit of printed lines left out of `items`
+    /// (docs/specs/circulation/notices.md, item 33a).
+    pub left_out: u64,
     /// The patron's Telegram chat for a notice to the phone, linked for its number
     /// (message-preferences.md, item 25).
     pub chat: Option<i64>,
     /// The library's text for this notice; `None` is the built-in one. A notice to the
     /// phone has its short text in `body` and an empty `subject`.
     pub text: Option<NoticeText>,
+}
+
+/// The overdue notices of a day that wait on paper at a branch because their patrons have no
+/// e-mail address, to be told to the library (docs/specs/circulation/notices.md, item 33d).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OverdueReport {
+    /// The branch.
+    pub branch: BranchId,
+    /// Its name.
+    pub library: String,
+    /// Its e-mail address.
+    pub email: Option<String>,
+    /// How many notices.
+    pub notices: u64,
 }
 
 /// Reading the queue failed.
@@ -185,6 +232,15 @@ pub trait NoticeQueue: Send + Sync {
     ///
     /// When storage fails.
     fn pending_prints(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
+
+    /// The overdue notices of `today` still to be printed for want of an e-mail address, by
+    /// branch, for the branches not told yet; none when the library chose not to be told
+    /// (docs/specs/circulation/notices.md, items 33d and 33e).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn overdue_reports(&self, today: Date) -> Result<Vec<OverdueReport>, NoticeQueueError>;
 
     /// The oldest notices to a mobile number still pending, at most `limit`, each with the
     /// number in `to`, its Telegram chat, and the library's short text

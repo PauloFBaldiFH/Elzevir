@@ -8,7 +8,7 @@ use crate::screens::{
 };
 
 /// Every declared staff screen, in registry order.
-pub(crate) static SCREENS: [Screen; 200] = [
+pub(crate) static SCREENS: &[Screen] = &[
     Screen {
         route: "/equipe/circulacao/devolucao",
         name_key: "bar-scope-checkin",
@@ -50,6 +50,33 @@ pub(crate) static SCREENS: [Screen; 200] = [
             "prateleira",
             "reservas",
         ],
+        allowed: crate::staff_bar::waits_holds,
+    },
+    Screen {
+        route: "/equipe/circulacao/filas",
+        name_key: "tool-hold-queues",
+        hub: "circulation",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "queue",
+            "holds",
+            "position",
+            "priority",
+            "fila",
+            "reservas",
+            "posição",
+            "prioridade",
+        ],
+        allowed: crate::staff_bar::waits_holds,
+    },
+    Screen {
+        route: "/equipe/circulacao/filas/{instance}",
+        name_key: "queue-line",
+        hub: "circulation",
+        kind: "record",
+        from: Some("/equipe/circulacao/filas"),
+        words: &[],
         allowed: crate::staff_bar::waits_holds,
     },
     Screen {
@@ -267,6 +294,24 @@ pub(crate) static SCREENS: [Screen; 200] = [
         from: None,
         words: &[],
         allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/visibilidade/historico",
+        name_key: "history-heading",
+        hub: "administration",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::opac_rules::offered,
+    },
+    Screen {
+        route: "/equipe/admin/ia/historico",
+        name_key: "history-heading",
+        hub: "administration",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::ai_settings::offered,
     },
     Screen {
         route: "/equipe/admin/escolhas/historico",
@@ -656,6 +701,15 @@ pub(crate) static SCREENS: [Screen; 200] = [
         allowed: crate::staff_bar::imports,
     },
     Screen {
+        route: "/equipe/acervo/desfazer/{save}",
+        name_key: "undo-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
         route: "/equipe/acervo/lixeira",
         name_key: "bin-title",
         hub: "catalog",
@@ -671,6 +725,24 @@ pub(crate) static SCREENS: [Screen; 200] = [
             "restaurar",
         ],
         allowed: crate::bin_pages::opens_bin,
+    },
+    Screen {
+        route: "/equipe/acervo/lixeira/descricao/{block}",
+        name_key: "bin-described-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::opens_bin,
+    },
+    Screen {
+        route: "/equipe/acervo/lixeira/fora-do-prazo",
+        name_key: "bin-past-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &[],
+        allowed: crate::bin_pages::purges,
     },
     Screen {
         route: "/equipe/acervo/lixeira/{deletion}",
@@ -702,6 +774,15 @@ pub(crate) static SCREENS: [Screen; 200] = [
     Screen {
         route: "/equipe/acervo/autoridades/duplicadas",
         name_key: "tool-authority-duplicates",
+        hub: "authorities",
+        kind: "worklist",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
+        route: "/equipe/acervo/autoridades/sem-registro",
+        name_key: "tool-authority-unrecorded",
         hub: "authorities",
         kind: "worklist",
         from: None,
@@ -743,6 +824,15 @@ pub(crate) static SCREENS: [Screen; 200] = [
         from: None,
         words: &[],
         allowed: crate::serials::subscriptions::sees_subscriptions,
+    },
+    Screen {
+        route: "/equipe/periodicos/receber",
+        name_key: "cover-receive-title",
+        hub: "serials",
+        kind: "operation",
+        from: None,
+        words: &["issn", "cover", "arrived", "capa", "chegou", "revista"],
+        allowed: crate::serials::receive::receives_issues,
     },
     Screen {
         route: "/equipe/periodicos/assinaturas/nova",
@@ -1031,6 +1121,39 @@ pub(crate) static SCREENS: [Screen; 200] = [
         from: None,
         words: &["note", "board", "recado", "mural"],
         allowed: crate::board::keeps_notes,
+    },
+    Screen {
+        route: "/equipe/navegacao",
+        name_key: "nav-title",
+        hub: "home",
+        kind: "operation",
+        from: None,
+        words: &[
+            "customize",
+            "pin",
+            "shortcut",
+            "personalizar",
+            "fixar",
+            "atalho",
+            "favoritos",
+        ],
+        allowed: crate::personal_nav::offered,
+    },
+    Screen {
+        route: "/equipe/ia/minha-chave",
+        name_key: "own-key-title",
+        hub: "home",
+        kind: "operation",
+        from: None,
+        words: &[
+            "intelligence",
+            "provider",
+            "personal",
+            "inteligência",
+            "provedor",
+            "pessoal",
+        ],
+        allowed: crate::own_key::offered,
     },
     Screen {
         route: "/equipe/mapa",
@@ -1720,12 +1843,38 @@ pub(crate) static SCREENS: [Screen; 200] = [
         allowed: crate::staff_bar::sets_calendar,
     },
     Screen {
-        route: "/equipe/admin/ia",
-        name_key: "ai-settings-title",
+        route: "/equipe/admin/ia/uso",
+        name_key: "ai-use-title",
         hub: "administration",
         kind: "policy",
         from: None,
-        words: &[],
+        words: &[
+            "intelligence",
+            "tokens",
+            "limit",
+            "spending",
+            "inteligência",
+            "limite",
+            "gasto",
+        ],
+        allowed: crate::ai_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/ia",
+        name_key: "ai-center-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "intelligence",
+            "provider",
+            "key",
+            "model",
+            "inteligência",
+            "provedor",
+            "chave",
+            "modelo",
+        ],
         allowed: crate::ai_settings::offered,
     },
     Screen {
@@ -1736,6 +1885,27 @@ pub(crate) static SCREENS: [Screen; 200] = [
         from: None,
         words: &[],
         allowed: crate::catalog_settings::offered,
+    },
+    Screen {
+        route: "/equipe/admin/visibilidade",
+        name_key: "opac-rules-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "hide",
+            "hidden",
+            "opac",
+            "visibility",
+            "lost",
+            "ocultar",
+            "oculto",
+            "esconder",
+            "visibilidade",
+            "portal",
+            "perdido",
+        ],
+        allowed: crate::opac_rules::offered,
     },
     Screen {
         route: "/equipe/admin/escolhas",
@@ -1749,13 +1919,36 @@ pub(crate) static SCREENS: [Screen; 200] = [
             "preference",
             "fine",
             "debt",
+            "privacy",
             "escolha",
             "configuração",
             "preferência",
             "multa",
             "dívida",
+            "privacidade",
         ],
         allowed: crate::circulation_choices::offered,
+    },
+    Screen {
+        route: "/equipe/admin/lixeira",
+        name_key: "bin-period-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "bin",
+            "trash",
+            "deleted",
+            "retention",
+            "days",
+            "period",
+            "lixeira",
+            "apagados",
+            "prazo",
+            "dias",
+            "guarda",
+        ],
+        allowed: crate::catalog_settings::offered,
     },
     Screen {
         route: "/equipe/admin/escolhas/matriz",
@@ -1915,7 +2108,7 @@ pub(crate) static SCREENS: [Screen; 200] = [
 ];
 
 /// The search scopes, in the order of the home-v11 draft.
-pub(crate) const SCOPES: [ScopeEntry; 10] = [
+pub(crate) const SCOPES: &[ScopeEntry] = &[
     ScopeEntry {
         key: "assinaturas",
         label_key: "bar-scope-subscriptions",
@@ -2039,7 +2232,7 @@ pub(crate) const SCOPES: [ScopeEntry; 10] = [
 ];
 
 /// The "New" menu, in the draft's order.
-pub(crate) const NEW_ENTRIES: [LinkEntry; 9] = [
+pub(crate) const NEW_ENTRIES: &[LinkEntry] = &[
     LinkEntry {
         label_key: "bar-new-record",
         icon: "bar-catalog",
@@ -2115,7 +2308,7 @@ pub(crate) const NEW_ENTRIES: [LinkEntry; 9] = [
 ];
 
 /// The ten hubs of the home and the menu, in the order of §22 item 18.
-pub(crate) const MODULES: [LinkEntry; 10] = [
+pub(crate) const MODULES: &[LinkEntry] = &[
     LinkEntry {
         label_key: "hub-circulation",
         icon: "bar-circulation",
@@ -2199,7 +2392,7 @@ pub(crate) const MODULES: [LinkEntry; 10] = [
 ];
 
 /// The header's own keys, for the keyboard help (§22 item 6).
-pub(crate) const KEYS: [KeyEntry; 7] = [
+pub(crate) const KEYS: &[KeyEntry] = &[
     KeyEntry {
         keys: "/",
         label_key: "keys-focus-bar",
@@ -2238,7 +2431,7 @@ pub(crate) const KEYS: [KeyEntry; 7] = [
 ];
 
 /// The hubs and their pages, in the order of §22 item 18.
-pub(crate) const HUBS: [HubEntry; 10] = [
+pub(crate) const HUBS: &[HubEntry] = &[
     HubEntry {
         key: "circulation",
         route: "/equipe/modulo/circulacao",
@@ -2312,7 +2505,13 @@ pub(crate) const HUBS: [HubEntry; 10] = [
 ];
 
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
-pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 24] = [
+pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
+    ScreenKeyEntry {
+        screen: "/equipe/periodicos/receber",
+        keys: "F7",
+        label_key: "cover-supplement-key",
+        allowed: crate::serials::receive::receives_issues,
+    },
     ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
@@ -2369,8 +2568,20 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 24] = [
     },
     ScreenKeyEntry {
         screen: "/equipe/acervo",
+        keys: "P",
+        label_key: "pile",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
         keys: "Ctrl+Enter",
         label_key: "keys-block-save",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "Ctrl+Z",
+        label_key: "keys-block-undo",
         allowed: crate::staff_bar::catalogues,
     },
     ScreenKeyEntry {
@@ -2408,6 +2619,12 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 24] = [
         keys: "Esc",
         label_key: "keys-block-escape",
         allowed: crate::staff_bar::any_staff,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/circulacao/filas/{instance}",
+        keys: "Alt+↑ Alt+↓",
+        label_key: "keys-queue-move",
+        allowed: crate::staff_bar::reorders_holds,
     },
     ScreenKeyEntry {
         screen: "/equipe/leitores/{id}",
@@ -2457,10 +2674,16 @@ pub(crate) const SCREEN_KEYS: [ScreenKeyEntry; 24] = [
         label_key: "keys-zoom",
         allowed: crate::staff_bar::circulates,
     },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "Esc Esc",
+        label_key: "service-end",
+        allowed: crate::staff_bar::circulates,
+    },
 ];
 
 /// The lines of the hub pages' "Pending" sections (§22 item 19).
-pub(crate) const PENDING: [PendingEntry; 13] = [
+pub(crate) const PENDING: &[PendingEntry] = &[
     PendingEntry {
         route: "/equipe/circulacao/separar",
         text_key: "hub-pending-holds-to-pull",
@@ -2504,6 +2727,13 @@ pub(crate) const PENDING: [PendingEntry; 13] = [
         allowed: crate::patron_details::reviews_requests,
     },
     PendingEntry {
+        route: "/equipe/leitores/alteracoes",
+        text_key: "hub-pending-erasure-requests",
+        hub: "patrons",
+        count: Count::ErasureRequests,
+        allowed: crate::patron_details::reviews_requests,
+    },
+    PendingEntry {
         route: "/equipe/importar/leitores",
         text_key: "hub-pending-patron-imports",
         hub: "patrons",
@@ -2518,11 +2748,32 @@ pub(crate) const PENDING: [PendingEntry; 13] = [
         allowed: crate::importing::inventories_imports,
     },
     PendingEntry {
+        route: "/equipe/acervo/lixeira",
+        text_key: "hub-pending-past-bin",
+        hub: "catalog",
+        count: Count::PastBin,
+        allowed: crate::bin_pages::opens_bin,
+    },
+    PendingEntry {
         route: "/equipe/importar/autoridades",
         text_key: "hub-pending-authority-imports",
         hub: "authorities",
         count: Count::AuthorityImports,
         allowed: crate::staff_bar::imports,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/autoridades/duplicadas",
+        text_key: "hub-pending-shared-identifiers",
+        hub: "authorities",
+        count: Count::SharedIdentifiers,
+        allowed: crate::staff_bar::catalogues,
+    },
+    PendingEntry {
+        route: "/equipe/acervo/autoridades/sem-registro",
+        text_key: "hub-pending-unrecorded-headings",
+        hub: "authorities",
+        count: Count::UnrecordedHeadings,
+        allowed: crate::staff_bar::catalogues,
     },
     PendingEntry {
         route: "/equipe/acervo/autoridades/sem-uso",
@@ -2556,10 +2807,11 @@ pub(crate) const PENDING: [PendingEntry; 13] = [
 
 /// The staff routes whose answers may show a patron's name, card number or ID
 /// number (lgpd.md, item 28): screens, then support routes.
-pub(crate) const PATRON_DATA_ROUTES: [&str; 23] = [
+pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/circulacao/devolucao",
     "/equipe/circulacao/separar",
     "/equipe/circulacao/aguardando",
+    "/equipe/circulacao/filas/{instance}",
     "/equipe/circulacao/avisos",
     "/equipe/circulacao/central-de-avisos",
     "/equipe/leitores",
@@ -2577,7 +2829,12 @@ pub(crate) const PATRON_DATA_ROUTES: [&str; 23] = [
     "/equipe/periodicos/assinaturas/{id}/circulacao",
     "/equipe/importar/leitores/{id}",
     "/equipe/periodicos/assinaturas/{id}/circulacao/guia",
+    "/equipe/atendimento/emprestar",
     "/equipe/circulacao/reservas/{hold}/papeleta",
     "/equipe/leitores/{id}/recibo",
     "/equipe/leitores/{id}/conta/{line}/recibo",
 ];
+
+/// The letters an account may give to a screen it pins
+/// (docs/specs/interface/personal-navigation.md, item 3).
+pub(crate) const PERSONAL_SHORTCUTS: [char; 7] = ['g', 'j', 'o', 'q', 'w', 'x', 'y'];

@@ -150,6 +150,7 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: email.map(str::to_owned),
@@ -421,6 +422,7 @@ fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
             desk: library.central,
             at: at("2026-12-06"),
             returned: None,
+            at_desk: false,
         })),
     );
     assert!(
@@ -489,6 +491,7 @@ fn a_notice_per_loan_for_a_renewal_or_a_changed_refusal_the_cron_names() {
             desk: library.central,
             at: at("2026-12-06"),
             returned: None,
+            at_desk: false,
         })),
     )
     .unwrap();

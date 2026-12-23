@@ -85,6 +85,23 @@ impl Actions {
         });
     }
 
+    /// Opens or copies the link of the authorization on the screen.
+    pub(crate) fn link(&mut self, panel: &mut Panel, open: bool) {
+        let Some(link): Option<String> = crate::google_view::link(panel).map(str::to_owned) else {
+            return;
+        };
+        let notice = if open {
+            self.open(Some(std::ffi::OsStr::new(&link)))
+        } else if self.copy(&link) {
+            "address-copy-requested"
+        } else {
+            "address-select-url"
+        };
+        if let Some(form) = &mut panel.form {
+            form.notice = Some(notice);
+        }
+    }
+
     pub(crate) fn desktop(&self) -> bool {
         self.opener.is_some()
     }

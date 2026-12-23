@@ -10,21 +10,24 @@ mod addresses;
 mod backup_center;
 mod backup_options;
 mod explorer;
+mod google_view;
 mod schedule_view;
 mod webdav_view;
 pub use backup_center::{BackupCenter, BackupPage};
 mod cloud;
+mod cloud_folder;
 mod cloud_view;
 mod dashboard;
 pub use backup_options::{BackupOptions, BackupProfile, BackupScope};
 pub use cloud::{
     CloudConnection, CloudOperation, CloudPlan, CloudQuestion, CloudTarget, CloudView,
-    RemoteCommand, RemotePage,
+    GOOGLE_KEY_PAGE, RemoteCommand, RemotePage,
 };
 mod diagnostic_view;
 mod diagnostics;
 mod live;
 mod messages;
+mod network_view;
 mod operation_view;
 mod operations;
 mod overview;
@@ -34,6 +37,7 @@ mod publication;
 pub use port::{MIN_PORT, PortForm, PortStep, Refusal, choose_port};
 pub use publication::{
     Publication, PublicationAction, PublicationDraft, PublicationPhase, PublicationProblem,
+    PublicationRoute, TunnelCode,
 };
 mod entry_labels;
 mod inspection;
@@ -55,6 +59,7 @@ mod update_view;
 mod view;
 mod weekdays;
 mod worker;
+mod zone_view;
 
 pub use addresses::{AddressBook, StaffAccess};
 pub use diagnostics::{
@@ -65,9 +70,11 @@ pub use live::{
     Component, Details, Host, Institution, LiveState, Mode, ServerStatus, Snapshot, Storage,
 };
 pub use messages::Messages;
+pub use network_view::reach as network_reach;
 pub use operations::{
     BackupArtifact, BackupFormat, DailyRun, FailedBackup, Form, Job, LocalBackup, Operation,
-    Operations, PlanAttempt, RestoreReview, ServerAction, WebdavAttempt, WebdavRecovery,
+    Operations, PlanAttempt, ProgramState, RestoreReview, ServerAction, UpdateStep, WebdavAttempt,
+    WebdavRecovery,
 };
 pub use runtime::{RestoreSource, inspect_installation, run, run_live, run_live_until};
 pub use view::draw;
@@ -375,6 +382,7 @@ impl Panel {
                 return;
             }
             BackupPage::PlanConnection | BackupPage::Providers => BackupPage::Connections,
+            BackupPage::Connections => BackupPage::Cloud,
             _ => BackupPage::Overview,
         };
         self.backups.offset = 0;
@@ -442,6 +450,11 @@ impl Panel {
     }
 
     fn service_unavailable(&self, operation: &Operation) -> bool {
+        // The update stops and starts the server by itself.
+        if operation.interrupts() && matches!(update_view::program(self), ProgramState::Updating(_))
+        {
+            return true;
+        }
         let applicable = match operation {
             Operation::Server(action) => {
                 !self.managed() && action.applies_to(backup_center::sample(self).map(|s| &s.status))
@@ -494,6 +507,21 @@ impl Panel {
                     ServerStatus::Running(_) | ServerStatus::Degraded(_)
                 )
             })
+    }
+
+    /// Asks for an operation that needs no confirmation.
+    fn request(&mut self, operation: Operation) {
+        self.diagnostics.requested = Some(ObservationRequest::Operate(operation));
+        self.diagnostics.pending = true;
+    }
+
+    /// The form of what the library says about itself: its data, its time zone or who opens it.
+    fn library_setting(&self, key: char) -> Option<Operation> {
+        match key {
+            'z' => zone_view::operation(self),
+            'r' => network_view::operation(self),
+            _ => self.settings(),
+        }
     }
 
     /// The settings form, filled with the values read when the panel opened;
@@ -756,7 +784,9 @@ impl Panel {
                 self.diagnostics.account_requested = true;
                 return true;
             }
-            (Section::Restart | Section::Settings, 'c') => match self.settings() {
+            (Section::Restart | Section::Settings, 'c')
+            | (Section::Settings, 'z')
+            | (Section::Addresses, 'r') => match self.library_setting(key) {
                 Some(operation) => operation,
                 None => return false,
             },
@@ -771,33 +801,34 @@ impl Panel {
                 Some(PublicationAction::Retry) => {
                     // Nothing becomes public by trying again, so there is nothing to confirm.
                     self.access_notice = None;
-                    self.diagnostics.requested = Some(ObservationRequest::Operate(
-                        Operation::Publication(PublicationAction::Retry),
-                    ));
-                    self.diagnostics.pending = true;
+                    self.request(Operation::Publication(PublicationAction::Retry));
                     return true;
                 }
                 Some(action) => Operation::Publication(action),
                 None => return false,
             },
             (Section::Updates, 'c') => Operation::CheckUpdates,
-            (Section::Updates, 'r') => Operation::RecoverUpdate {
-                executable: String::new(),
-            },
+            (Section::Updates, 'a') if update_view::program(self) == ProgramState::Replaced => {
+                // Nothing changes in the library, so there is nothing to confirm.
+                self.request(Operation::Reopen);
+                return true;
+            }
+            (Section::Updates, 'r') if update_view::program(self) == ProgramState::Unfinished => {
+                Operation::RecoverUpdate
+            }
             (Section::Updates, 'l') => Operation::InstallRclone,
-            (Section::Updates, 'i') => Operation::Update {
-                version: "latest".to_owned(),
-                name: "elzevir".to_owned(),
+            (Section::Updates, 't') if publication::uses_tunnel(self) => {
+                Operation::Publication(PublicationAction::UpdateConnector)
+            }
+            (Section::Updates, 'i') if update_view::can_install(self) => Operation::Update {
+                version: backup_center::sample(self)
+                    .and_then(|sample| sample.operations.latest.clone())
+                    .unwrap_or_else(|| "latest".to_owned()),
             },
             _ => return false,
         };
         if !self.service_unavailable(&operation) {
-            // A personal installation has no service whose name could matter.
-            let settled =
-                usize::from(!self.managed() && matches!(operation, Operation::Update { .. }));
-            let mut form = Form::new(operation);
-            form.settled = settled;
-            self.form = Some(form);
+            self.form = Some(Form::new(operation));
         }
         true
     }
@@ -826,7 +857,7 @@ impl Panel {
             self.scroll = 0;
             return;
         }
-        if self.review_publication() {
+        if self.review_publication() || google_view::review(self) || zone_view::review(self) {
             return;
         }
         if let Some(form) = &mut self.form {
@@ -864,7 +895,8 @@ impl Panel {
             .as_ref()
             .is_some_and(|f| self.restore_read_only(&f.operation))
         {
-            self.form = None;
+            self.form = restore_view::waits_for_stop(self)
+                .then(|| Form::new(Operation::Server(ServerAction::Stop)));
             return;
         }
         let operation = self.form.take().and_then(Form::finish);
@@ -872,6 +904,7 @@ impl Panel {
             // What the operator has just asked for is at the top of the section.
             self.scroll = 0;
         }
+        restore_view::follow_submission(self, operation.as_ref());
         if matches!(
             operation,
             Some(Operation::Restore { .. } | Operation::ApplyRestore(_))
@@ -894,6 +927,7 @@ impl Panel {
 
     /// Goes from the publication form to its review and back; nothing is sent by either step.
     fn review_publication(&mut self) -> bool {
+        let code_kept = publication::code_kept(self);
         let Some(form) = &mut self.form else {
             return false;
         };
@@ -901,14 +935,16 @@ impl Panel {
             return false;
         };
         let next = match action {
-            PublicationAction::Edit(draft) => match publication::review(draft, &form.values) {
-                Ok(draft) => PublicationAction::Publish(draft),
-                Err((field, notice)) => {
-                    form.field = field;
-                    form.notice = Some(notice);
-                    return true;
+            PublicationAction::Edit(draft) => {
+                match publication::review(draft, &form.values, code_kept) {
+                    Ok(draft) => PublicationAction::Publish(draft),
+                    Err((field, notice)) => {
+                        form.field = field;
+                        form.notice = Some(notice);
+                        return true;
+                    }
                 }
-            },
+            }
             PublicationAction::Publish(draft)
                 if form.values.first().is_none_or(|value| value != "publish") =>
             {
@@ -936,6 +972,7 @@ impl Panel {
         if key.code == KeyCode::Esc
             || (key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL))
         {
+            google_view::leave(self);
             self.form = None;
             return true;
         }
@@ -946,7 +983,7 @@ impl Panel {
                 .is_some_and(|f| self.restore_read_only(&f.operation))
         {
             if key.code == KeyCode::Enter {
-                self.form = None;
+                self.submit_form();
             }
             return true;
         }
@@ -954,6 +991,9 @@ impl Panel {
     }
 
     fn handle_form_key(&mut self, key: &ratatui::crossterm::event::KeyEvent) -> bool {
+        if zone_view::key(self, key) {
+            return true;
+        }
         let Some(form) = &mut self.form else {
             return false;
         };
@@ -965,13 +1005,7 @@ impl Panel {
             form.target_page = cycle(form.target_page, count, key.code == KeyCode::PageDown);
             return true;
         }
-        let last = form.field + 1 >= form.field_count();
-        if key.code == KeyCode::Enter
-            && (matches!(form.operation, Operation::ApplyRestore(_))
-                || matches!(&form.operation, Operation::Publication(action)
-                    if matches!(action, PublicationAction::Publish(_))
-                        || (last && matches!(action, PublicationAction::Edit(_)))))
-        {
+        if key.code == KeyCode::Enter && form.enter_submits() {
             self.submit_form();
             return true;
         }

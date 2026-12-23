@@ -21,7 +21,7 @@
 8. The Instance version is the version of the whole record. It increases when the Instance, its Work, or one of its Items changes (the OPAC cache uses the same version). Therefore, an Instance edit opened before any of those changes is rejected. The Work version only increases when the Work itself changes.
 9. An accepted edit increments the version of what was edited and returns the new version (`CatalogOutput::WorkUpdated` or `InstanceUpdated`), so the screen can continue editing without rereading.
 10. Editing the Work also increments the version of **all** its Instances and queues `catalog.reindex_instance` for each one, because their page and MARC show the Work. Editing an Instance does the same just for that Instance.
-11. Empty change list: accepted if the version matches, without writing anything or incrementing the version.
+11. Empty change list: accepted if the version matches, without writing anything or incrementing the version. An edit that did change something can be undone until the next one ([undo](undo.md)).
 12. Unknown Work or Instance: `UnknownWork` or `UnknownInstance`.
 
 ### Export and matching
@@ -64,7 +64,7 @@ Task 2.5 has three parts, each in its own PR:
 28. Lists (contributions, subjects, identifiers, notes, languages) are rows with "+" to add and "×" to remove. Autocomplete *chips* are part 2.5c.
 29. **Done** (button or `Ctrl+Enter`) sends only changed parts in one edit, with the version read when the form opened. With no changes, nothing is sent.
 30. A rejection appears beside the field (item 19) or at the top of the block ("Changed by someone else. Reload," item 20). The form stays open with the person's entries.
-31. An accepted edit returns the block to the saved values (reread from the server) and updates the card title.
+31. An accepted edit returns the block to the saved values (reread from the server) and updates the card title. The block says "Saved" until the next edit is sent.
 32. A pending edit is never discarded silently. Pressing `Esc`, clicking another block, or closing the family with unsubmitted changes shows "Discard changes?" in the block with **Discard** and **Keep editing**. Nothing disappears without that choice. A closed family keeps its unsubmitted changes: opening it again shows them, and when another row asks about them, the family that has them opens so that the question is seen.
 
 #### Lists with autocomplete (2.5c)

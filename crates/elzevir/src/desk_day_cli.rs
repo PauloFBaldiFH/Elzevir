@@ -277,6 +277,7 @@ fn checkin(
             desk,
             at,
             returned: None,
+            at_desk: false,
         }),
     )?;
     let answer = match done {
@@ -481,6 +482,7 @@ fn pay(
             lines: Vec::new(),
             desk: branch,
             at,
+            send: None,
         }),
     )?;
     let answer = match done {

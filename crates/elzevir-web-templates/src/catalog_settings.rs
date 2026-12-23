@@ -71,6 +71,20 @@ pub struct ProfileForm {
     pub corporate: &'static str,
     /// Which title files.
     pub title: &'static str,
+    /// Whether a translation gets the letters of its language.
+    pub translation: &'static str,
+    /// Who a biography stands under.
+    pub biography: &'static str,
+    /// Who criticism of an author's work stands under.
+    pub criticism: &'static str,
+    /// Where a collection stands when its main entry only organized it.
+    pub compiled: &'static str,
+    /// What tells apart the papers of the editions of one event.
+    pub event: &'static str,
+    /// Whether the translator's initial follows the language.
+    pub translator: &'static str,
+    /// The letters of each language.
+    pub language_letters: String,
     /// Automatic destination.
     pub scope: String,
     /// Empty selects the original table.

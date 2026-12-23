@@ -647,9 +647,15 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
         _ => None,
     };
     let new_family = matches!(&edit, Edit::NewRecord(_) | Edit::NewRelatedWork(_));
-    let outcome = tokio::task::spawn_blocking(move || editor.apply(actor, edit)).await;
+    let history = Arc::clone(&state.inner.staff_ports.history);
+    let outcome = tokio::task::spawn_blocking(move || {
+        let (outcome, save) =
+            crate::undoing::applied(editor.as_ref(), history.as_ref(), actor, edit);
+        outcome.map(|output| (output, save))
+    })
+    .await;
     match outcome {
-        Ok(Ok(output)) => accepted(output, new_family),
+        Ok(Ok((output, save))) => crate::undoing::offering(accepted(output, new_family), save),
         Ok(Err(EditFailed::Refused(CatalogRefusal::Stale { current, .. }))) => {
             (StatusCode::CONFLICT, Json(Conflict { current })).into_response()
         }
@@ -688,6 +694,12 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             refusal @ (CatalogRefusal::AgentHeadingTaken { .. }
             | CatalogRefusal::SubjectHeadingTaken { .. }),
         ))) => heading_taken(state, &refusal, renamed),
+        Ok(Err(EditFailed::Refused(CatalogRefusal::ReachChanged { read, current }))) => {
+            reach_changed(state, read, current)
+        }
+        Ok(Err(EditFailed::Refused(CatalogRefusal::SearchTermIsAName { term, name }))) => {
+            search_term_taken(state, &term, &name)
+        }
         Ok(Err(EditFailed::Refused(refusal))) => match field_refusal(&refusal) {
             Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
             None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),
@@ -737,6 +749,45 @@ fn heading_taken(
     (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
 }
 
+/// The authority names another number of Works than the form said: both numbers go beside
+/// the heading (docs/specs/catalog/authorities.md, item 47).
+fn reach_changed(state: &AppState, read: usize, current: usize) -> Response {
+    let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
+    let key = "authority-reach-changed";
+    let invalid = Invalid {
+        errors: vec![FieldMessage {
+            field: "heading",
+            key,
+            message: state
+                .inner
+                .i18n
+                .get_numbers(key, &[("read", count(read)), ("current", count(current))]),
+            row: None,
+        }],
+        merge: None,
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
+}
+
+/// A search-only term refused because the search already finds the authority by it
+/// (docs/specs/catalog/authorities.md, item 59): the message names both.
+fn search_term_taken(state: &AppState, term: &str, name: &str) -> Response {
+    let key = "edit-error-search-term-name";
+    let invalid = Invalid {
+        errors: vec![FieldMessage {
+            field: "search-terms",
+            key,
+            message: state
+                .inner
+                .i18n
+                .get_texts(key, &[("term", term), ("name", name)]),
+            row: None,
+        }],
+        merge: None,
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
+}
+
 /// The field a refusal belongs to and its message, for the refusals shown beside a field
 /// of the form or the dialog.
 const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'static str)> {
@@ -748,6 +799,8 @@ const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'stat
         CatalogRefusal::WorkStillRelated(_) => ("emptied", "move-work-related"),
         CatalogRefusal::NotLinked(_) => ("works", "unlink-error-not-linked"),
         CatalogRefusal::NothingToUnlink => ("works", "unlink-error-nothing"),
+        CatalogRefusal::SameName(_) => ("heading", "in-work-error-same"),
+        CatalogRefusal::SeveralNamed(_) => ("heading", "in-work-error-several"),
         CatalogRefusal::AlreadyLinked(_) => ("link", "link-error-already-linked"),
         CatalogRefusal::MergeIntoItself => ("para", "merge-error-itself"),
         CatalogRefusal::MergeKindDiffers => ("para", "merge-error-kind"),

@@ -27,7 +27,9 @@ use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::notice::NoticeSettings;
 use crate::patron::EnrolmentRenewalBase;
+use crate::patron_form::{FormFields, PatronForm};
 use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSettings};
+use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
 
 /// Who places a hold, which decides whether the patron's debt is looked at.
@@ -171,6 +173,39 @@ pub struct CirculationRow {
     /// `circulation.enrolment.membership_expiry_days_notice` (Koha:
     /// `MembershipExpiryDaysNotice`).
     pub membership_expiry_days_notice: Option<u32>,
+    /// `circulation.hold_notices.hold_reminder_days`, which Koha keeps in a crontab.
+    pub hold_reminder_days: Option<u32>,
+    /// `circulation.account_messages.welcome_email` (Koha: `AutoEmailNewUser`).
+    pub welcome_email: Option<bool>,
+    /// `circulation.account_messages.password_change_email` (Koha:
+    /// `NotifyPasswordChange`).
+    pub password_change_email: Option<bool>,
+    /// `circulation.account_messages.payment_receipt_email` (Koha:
+    /// `AutomaticEmailReceipts`).
+    pub payment_receipt_email: Option<bool>,
+    /// `circulation.enrolment.patron_required_fields` (Koha: `BorrowerMandatoryField`).
+    pub patron_required_fields: Option<FormFields>,
+    /// `circulation.enrolment.patron_hidden_fields` (Koha: `BorrowerUnwantedField`).
+    pub patron_hidden_fields: Option<FormFields>,
+    /// `circulation.service.service_idle`.
+    pub service_idle: Option<ServiceIdle>,
+    /// `circulation.renewal_notices.renewal_notice` (Koha: `RenewalSendNotice`).
+    pub renewal_notice: Option<bool>,
+    /// `circulation.hold_notices.hold_placed_patron_email` (Koha:
+    /// `EmailPatronWhenHoldIsPlaced`).
+    pub hold_placed_patron_email: Option<bool>,
+    /// `circulation.hold_notices.hold_placed_library_email` (Koha:
+    /// `emailLibrarianWhenHoldIsPlaced`).
+    pub hold_placed_library_email: Option<bool>,
+    /// `circulation.printed_notices.print_notices_max_lines` (Koha:
+    /// `PrintNoticesMaxLines`).
+    pub print_notices_max_lines: Option<u32>,
+    /// `circulation.printed_notices.email_overdues_no_email` (Koha:
+    /// `EmailOverduesNoEmail`).
+    pub email_overdues_no_email: Option<bool>,
+    /// `circulation.desk_search.item_barcode_fallback_search` (Koha:
+    /// `itemBarcodeFallbackSearch`).
+    pub item_barcode_fallback_search: Option<bool>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -198,6 +233,19 @@ impl CirculationRow {
         decrease_loan_high_holds_duration: None,
         decrease_loan_high_holds_ignore_statuses: None,
         membership_expiry_days_notice: None,
+        hold_reminder_days: None,
+        welcome_email: None,
+        password_change_email: None,
+        payment_receipt_email: None,
+        patron_required_fields: None,
+        patron_hidden_fields: None,
+        service_idle: None,
+        renewal_notice: None,
+        hold_placed_patron_email: None,
+        hold_placed_library_email: None,
+        print_notices_max_lines: None,
+        email_overdues_no_email: None,
+        item_barcode_fallback_search: None,
         row_version: 0,
     };
 
@@ -271,6 +319,15 @@ pub struct CirculationPolicy {
     overdue_notice_calendar: Resolved<bool>,
     high_holds: HighHoldsChoices,
     membership_expiry_days_notice: Resolved<u32>,
+    hold_reminder_days: Resolved<u32>,
+    account_messages: AccountMessageChoices,
+    patron_required_fields: Resolved<FormFields>,
+    patron_hidden_fields: Resolved<FormFields>,
+    service_idle: Resolved<ServiceIdle>,
+    event_notices: EventNoticeChoices,
+    print_notices_max_lines: Resolved<u32>,
+    email_overdues_no_email: Resolved<bool>,
+    item_barcode_fallback_search: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -310,6 +367,20 @@ const fn koha_overdues() -> OverduesBlockRenewing {
     }
 }
 
+/// The registry's own default for the time a service in progress lasts without activity.
+const fn default_service_idle() -> ServiceIdle {
+    match ChoiceKey::ServiceIdle.info().value {
+        ChoiceType::Options { koha_default, .. } => match ServiceIdle::from_name(koha_default) {
+            Some(value) => value,
+            None => ServiceIdle::Minutes15,
+        },
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => ServiceIdle::Minutes15,
+    }
+}
+
 /// The value a new Koha installation has for `finesCalendar`, from the registry.
 const fn koha_fines_calendar() -> FinesCalendar {
     match ChoiceKey::FinesCalendar.info().value {
@@ -337,6 +408,62 @@ const fn koha_suspensions_calendar() -> SuspensionsCalendar {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => SuspensionsCalendar::NoSuspensionsWhenClosed,
+    }
+}
+
+/// The group "Messages about the account", resolved: the institution row's values, else
+/// Koha's (docs/specs/circulation/account-messages.md, item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct AccountMessageChoices {
+    welcome: Resolved<bool>,
+    password_change: Resolved<bool>,
+    payment_receipt: Resolved<bool>,
+}
+
+impl AccountMessageChoices {
+    const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            welcome: saved_or_koha(
+                row.saved(row.welcome_email),
+                koha_boolean(ChoiceKey::WelcomeEmail),
+            ),
+            password_change: saved_or_koha(
+                row.saved(row.password_change_email),
+                koha_boolean(ChoiceKey::PasswordChangeEmail),
+            ),
+            payment_receipt: saved_or_koha(
+                row.saved(row.payment_receipt_email),
+                koha_boolean(ChoiceKey::PaymentReceiptEmail),
+            ),
+        }
+    }
+}
+
+/// The notices of a renewal and of a hold placed, resolved: the institution row's values,
+/// else Koha's (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct EventNoticeChoices {
+    renewal: Resolved<bool>,
+    hold_placed_patron: Resolved<bool>,
+    hold_placed_library: Resolved<bool>,
+}
+
+impl EventNoticeChoices {
+    const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            renewal: saved_or_koha(
+                row.saved(row.renewal_notice),
+                koha_boolean(ChoiceKey::RenewalNotice),
+            ),
+            hold_placed_patron: saved_or_koha(
+                row.saved(row.hold_placed_patron_email),
+                koha_boolean(ChoiceKey::HoldPlacedPatronEmail),
+            ),
+            hold_placed_library: saved_or_koha(
+                row.saved(row.hold_placed_library_email),
+                koha_boolean(ChoiceKey::HoldPlacedLibraryEmail),
+            ),
+        }
     }
 }
 
@@ -525,6 +652,34 @@ impl CirculationPolicy {
                 row.saved(row.membership_expiry_days_notice),
                 koha_whole_number(ChoiceKey::MembershipExpiryDaysNotice),
             ),
+            hold_reminder_days: saved_or_koha(
+                row.saved(row.hold_reminder_days),
+                koha_whole_number(ChoiceKey::HoldReminderDays),
+            ),
+            account_messages: AccountMessageChoices::resolve(row),
+            // Koha requires the card number and the surname, which every patron has.
+            patron_required_fields: saved_or_koha(
+                row.saved(row.patron_required_fields),
+                FormFields::NONE,
+            ),
+            patron_hidden_fields: saved_or_koha(
+                row.saved(row.patron_hidden_fields),
+                FormFields::NONE,
+            ),
+            service_idle: saved_or_koha(row.saved(row.service_idle), default_service_idle()),
+            event_notices: EventNoticeChoices::resolve(row),
+            print_notices_max_lines: saved_or_koha(
+                row.saved(row.print_notices_max_lines),
+                koha_whole_number(ChoiceKey::PrintNoticesMaxLines),
+            ),
+            email_overdues_no_email: saved_or_koha(
+                row.saved(row.email_overdues_no_email),
+                koha_boolean(ChoiceKey::EmailOverduesNoEmail),
+            ),
+            item_barcode_fallback_search: saved_or_koha(
+                row.saved(row.item_barcode_fallback_search),
+                koha_boolean(ChoiceKey::ItemBarcodeFallbackSearch),
+            ),
             renewal_base: resolve(
                 file.renewal_base,
                 "[circulation] renewal_base",
@@ -701,6 +856,104 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn membership_expiry_days_notice(&self) -> Resolved<u32> {
         self.membership_expiry_days_notice
+    }
+
+    /// How many days before the last day for pickup the reminder of a waiting hold goes;
+    /// zero, the default, for none (docs/specs/circulation/hold-reminder.md, item 1).
+    #[must_use]
+    pub const fn hold_reminder_days(&self) -> Resolved<u32> {
+        self.hold_reminder_days
+    }
+
+    /// Whether a new patron gets the welcome e-mail (Koha: `AutoEmailNewUser`, off).
+    #[must_use]
+    pub const fn welcome_email(&self) -> Resolved<bool> {
+        self.account_messages.welcome
+    }
+
+    /// Whether a patron whose password changed is told by e-mail (Koha:
+    /// `NotifyPasswordChange`, on).
+    #[must_use]
+    pub const fn password_change_email(&self) -> Resolved<bool> {
+        self.account_messages.password_change
+    }
+
+    /// Whether a payment or a write-off sends its receipt by e-mail (Koha:
+    /// `AutomaticEmailReceipts`, off).
+    #[must_use]
+    pub const fn payment_receipt_email(&self) -> Resolved<bool> {
+        self.account_messages.payment_receipt
+    }
+
+    /// The patron fields the library requires (Koha: `BorrowerMandatoryField`).
+    #[must_use]
+    pub const fn patron_required_fields(&self) -> Resolved<FormFields> {
+        self.patron_required_fields
+    }
+
+    /// The patron fields the library leaves out of the form (Koha:
+    /// `BorrowerUnwantedField`).
+    #[must_use]
+    pub const fn patron_hidden_fields(&self) -> Resolved<FormFields> {
+        self.patron_hidden_fields
+    }
+
+    /// The patron form both choices make.
+    #[must_use]
+    pub const fn patron_form(&self) -> PatronForm {
+        PatronForm {
+            required: self.patron_required_fields.value,
+            hidden: self.patron_hidden_fields.value,
+        }
+    }
+
+    /// How long a service in progress lasts without a request of its session: 15 minutes,
+    /// a default of Elzevir's own, since Koha keeps no service in progress.
+    #[must_use]
+    pub const fn service_idle(&self) -> Resolved<ServiceIdle> {
+        self.service_idle
+    }
+
+    /// Whether a renewal tells a patron who wants the checkout message (Koha:
+    /// `RenewalSendNotice`, off).
+    #[must_use]
+    pub const fn renewal_notice(&self) -> Resolved<bool> {
+        self.event_notices.renewal
+    }
+
+    /// Whether a hold placed is confirmed to its patron by e-mail (Koha:
+    /// `EmailPatronWhenHoldIsPlaced`, off).
+    #[must_use]
+    pub const fn hold_placed_patron_email(&self) -> Resolved<bool> {
+        self.event_notices.hold_placed_patron
+    }
+
+    /// Whether a hold placed is told by e-mail to its patron's branch (Koha:
+    /// `emailLibrarianWhenHoldIsPlaced`, off).
+    #[must_use]
+    pub const fn hold_placed_library_email(&self) -> Resolved<bool> {
+        self.event_notices.hold_placed_library
+    }
+
+    /// The most Items a printed overdue notice lists; zero lists them all (Koha:
+    /// `PrintNoticesMaxLines`, 0).
+    #[must_use]
+    pub const fn print_notices_max_lines(&self) -> Resolved<u32> {
+        self.print_notices_max_lines
+    }
+
+    /// Whether the library gets an e-mail about the overdue notices of the day that wait on
+    /// paper for want of an e-mail address (Koha: `EmailOverduesNoEmail`, on).
+    #[must_use]
+    pub const fn email_overdues_no_email(&self) -> Resolved<bool> {
+        self.email_overdues_no_email
+    }
+
+    /// Whether a code no Item has is looked for in the catalog at the checkout (Koha:
+    /// `itemBarcodeFallbackSearch`, no).
+    #[must_use]
+    pub const fn item_barcode_fallback_search(&self) -> Resolved<bool> {
+        self.item_barcode_fallback_search
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
@@ -889,8 +1142,9 @@ impl CirculationPolicy {
 
     /// What computing a due date reads besides the rule, the calendar and the patron.
     ///
-    /// Koha: `ConsiderLibraryHoursInCirculation` is not applied (Elzevir keeps no opening
-    /// hours yet), `ReturnBeforeExpiry` as resolved.
+    /// Koha: `ConsiderLibraryHoursInCirculation` is not applied yet (the calendar keeps the
+    /// opening hours, and roadmap item `U-03` brings the choice), `ReturnBeforeExpiry` as
+    /// resolved.
     #[must_use]
     pub const fn due_date<'a>(
         &self,
@@ -909,7 +1163,7 @@ impl CirculationPolicy {
     }
 }
 
-/// Opening hours are not kept yet, so no day has any.
+/// No hours: loans by the hour, which read the calendar's, come with item `U-03`.
 static NO_HOURS: LibraryHours = LibraryHours([None; 7]);
 
 #[cfg(test)]

@@ -135,15 +135,27 @@ pub(crate) async fn answer(
         }
     };
     let page = params.page.unwrap_or(1).clamp(1, MAX_DRAFT_PAGE);
-    let source = Arc::clone(&drafts.source);
-    match tokio::task::spawn_blocking(move || source.search_one(index, &query, page)).await {
-        Ok(Some(result)) => render(&DraftAnswer {
-            t,
-            outcome: shown(&drafts, t, result.outcome, page),
-        }),
+    match ask(&drafts, t, index, query, page).await {
+        Ok(Some(outcome)) => render(&DraftAnswer { t, outcome }),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
-        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        Err(()) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
+}
+
+/// What source `index` answers to `query`, its drafts kept for approval; `None` when there
+/// is no such source.
+pub(crate) async fn ask(
+    drafts: &Drafts,
+    t: &I18n,
+    index: usize,
+    query: DraftQuery,
+    page: u32,
+) -> Result<Option<DraftOutcome>, ()> {
+    let source = Arc::clone(&drafts.source);
+    let result = tokio::task::spawn_blocking(move || source.search_one(index, &query, page))
+        .await
+        .map_err(drop)?;
+    Ok(result.map(|result| shown(drafts, t, result.outcome, page)))
 }
 
 /// The station's view of an answer, keeping each draft for "Approve".
@@ -153,6 +165,7 @@ fn shown(drafts: &Drafts, t: &I18n, outcome: SourceOutcome, page: u32) -> DraftO
             total,
             drafts: found,
             skipped,
+            missing,
         } => {
             if total == 0 && found.is_empty() && skipped == 0 {
                 return DraftOutcome::Nothing;
@@ -181,6 +194,7 @@ fn shown(drafts: &Drafts, t: &I18n, outcome: SourceOutcome, page: u32) -> DraftO
                 total: t.get_numbers("draft-found", &[("total", total)]),
                 drafts: lines,
                 skipped,
+                missing,
                 next_page: (shown_so_far < total && page < MAX_DRAFT_PAGE).then_some(page + 1),
             }
         }

@@ -4,6 +4,10 @@
 // and names the author of three titles. A visitor searches the OPAC for the heading and for
 // each form: the three searches bring the same titles, and only the forms show the line,
 // whose link opens the heading's titles by keyboard. The same holds without scripts.
+// Then a cataloguer types a search-only term in the author's block, by keyboard: the term
+// brings the same titles and shows no line (docs/specs/catalog/authorities.md, items 56 to 64).
+// Last, from the list of headings without a record, the cataloguer merges two spellings of a
+// name by keyboard (docs/specs/catalog/authority-merge.md, item 52).
 //
 // Usage: node see-references.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -19,9 +23,12 @@ const [binary, ...names] = process.argv.slice(2);
 assert.ok(binary, "usage: node see-references.mjs <elzevir binary> [browser ...]");
 const browsers = names.length > 0 ? names : ["chromium", "firefox"];
 
+const password = "synthetic-admin-password";
 const HEADING = "Serrana, Alba";
 const FORMS = ["Montanhesa, Dalva", "Peixoto, Zulmira"];
 const TITLES = ["Cartas do rio", "Contos da serra", "Diario da lagoa"];
+/** Two spellings of one name, a pair for each browser: the first is merged into the second. */
+const spellings = (name) => [`Limeira, Theodoro ${name}`, `Limeira, Teodoro ${name}`];
 
 /** A MARC21 record from `[tag, data]` fields, data fields with indicators and subfields. */
 function marcRecord(fields) {
@@ -44,6 +51,7 @@ function library() {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-see-references-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
   const records = [...TITLES.map((title) => [title, HEADING]), ["Notas soltas", "Lima, Teodoro"]];
+  for (const name of browsers) records.push(...spellings(name).map((author, position) => [`Versos ${name} ${position}`, author]));
   writeFileSync(
     join(dir, "records.mrc"),
     Buffer.concat(
@@ -72,8 +80,8 @@ function library() {
   FORMS.forEach((heading, position) => form.run(node, position, heading));
   db.close();
   // A command of the server's own hands the changed authorities to the index.
-  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin"], {
-    env: { ...process.env, ELZEVIR_STAFF_PASSWORD: "synthetic-admin-password" },
+  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing"], {
+    env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
   });
   // The import built the catalog's index before the record existed: the server fills it again.
   rmSync(join(dir, "index"), { recursive: true });
@@ -139,6 +147,66 @@ async function check(browser, base, javaScriptEnabled) {
   await context.close();
 }
 
+/** A page of the staff area with the cataloguer signed in, in a context of its own. */
+async function cataloguer(browser, base) {
+  const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
+  const page = await context.newPage();
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", "admin");
+  await page.fill("#password", password);
+  await page.press("#password", "Enter");
+  await page.waitForURL((url) => !url.pathname.endsWith("/login"));
+  return page;
+}
+
+/** Merges one spelling into the other from the list of headings without a record. */
+async function mergeUnrecorded(browser, base, [removed, kept]) {
+  const page = await cataloguer(browser, base);
+  await page.goto(`${base}/equipe/acervo/autoridades/sem-registro`);
+  const row = (heading) => page.locator(".unused-authority").filter({ has: page.getByText(heading, { exact: true }) });
+  assert.equal(await row(kept).count(), 1);
+  await row(removed).locator('[data-action="merge-authority"]').press("Enter");
+  await page.locator("#move-query").fill(kept);
+  await page.locator("#move-query").press("Enter");
+  await page.locator(".move-choice").filter({ hasText: kept }).first().press("Enter");
+  const answer = page.waitForResponse((response) => response.request().method() === "POST" && response.url().endsWith("/fundir"));
+  await page.locator(".merge-form[data-to] .move-confirm").press("Enter");
+  assert.equal((await answer).status(), 200, "the merge is accepted from this page");
+  await row(removed).waitFor({ state: "detached" });
+  assert.equal(await row(kept).count(), 1);
+  await page.context().close();
+}
+
+/** A cataloguer adds `term` to the author's block, and a reader finds the titles by it. */
+async function searchOnlyTerm(browser, base, term) {
+  const page = await cataloguer(browser, base);
+  await page.goto(`${base}/equipe/acervo?q=${encodeURIComponent(TITLES[0])}`);
+  await page.locator(".family-row").first().focus();
+  await page.keyboard.press("ArrowRight");
+  const card = page.locator('.family-focus[open] [data-block^="autoridade-"]').first();
+  await card.waitFor();
+  await card.focus();
+  await page.keyboard.press("e");
+  const terms = card.locator('[data-change="SearchTerms"]');
+  await terms.locator('[data-action="add-row"]').press("Enter");
+  await terms.locator(".form-rows input").last().fill(term);
+  await page.keyboard.press("Control+Enter");
+  await card.locator(".form-saved").waitFor();
+  const deadline = Date.now() + 30000;
+  for (;;) {
+    await page.goto(`${base}/search?q=${encodeURIComponent(term)}`);
+    const titles = await found(page);
+    if (titles.length > 0) {
+      assert.deepEqual(titles, TITLES, term);
+      break;
+    }
+    assert.ok(Date.now() < deadline, `timed out waiting for the index to have ${term}`);
+    await page.waitForTimeout(250);
+  }
+  assert.equal(await page.locator(".see-reference").count(), 0, "a search-only term is no reference");
+  await page.context().close();
+}
+
 const dir = library();
 const { server, base } = await serve(dir);
 try {
@@ -146,8 +214,10 @@ try {
     const browser = await playwright[name].launch();
     await check(browser, base, true);
     await check(browser, base, false);
+    await searchOnlyTerm(browser, base, `alcunha${name}`);
+    await mergeUnrecorded(browser, base, spellings(name));
     await browser.close();
-    console.log(`${name}: the three forms bring the same titles, and the two variant forms name the heading`);
+    console.log(`${name}: the three forms bring the same titles, and the two variant forms name the heading; a term typed for the search finds them too; two spellings merge from the list of headings without a record`);
   }
 } finally {
   server.kill();

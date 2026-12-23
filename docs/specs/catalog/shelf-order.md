@@ -58,6 +58,11 @@ into typed components and says how each compares.
    `A848d`, `A8481d`, `A85`. Capitals and accents do not count.
    After a Dewey or UDC number, a hyphen or a slash before a letter only separates the
    book number, as in `869.3-A848d`: a profile may choose that separator.
+   Letters with a capital, right after a point or a colon that follows a book number, are
+   the language of a translation and belong to it: `S544s`, `S544s.E`, `S544s.P`, `S544t`.
+   With a number of their own (`A848d.V2`) they are a label, as in item 13.
+   A capital `Z` right after the digits marks criticism of the author, which comes after all
+   the author's books: `A481c`, `A481z`, `A481Z`, `A481Zs`, `A482`.
 10. **Volume, tome, part, issue, copy and edition** compare as whole numbers. The labels
     read are the usual Portuguese and English ones: `v.`, `vol.`, `t.`, `tomo`, `pt.`,
     `n.`, `fasc.`, `ex.`, `e.`, `c.`, `ed.`. A Roman numeral after a label counts up to 89. `C`, `D` and

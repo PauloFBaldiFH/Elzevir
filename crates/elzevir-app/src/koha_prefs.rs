@@ -260,6 +260,9 @@ pub struct PrefsReport {
     /// Every preference that differs from Koha's default, in one of the three lists, by
     /// name (items 10 to 12).
     pub lines: Vec<PreferenceLine>,
+    /// What Koha hid from the public, which `switch-from-koha` turns into rules
+    /// (docs/specs/catalog/opac-visibility.md, item 22).
+    pub hiding: crate::koha_opac_rules::KohaHiding,
     /// The policy choices of the registry whose Koha preference the dump has, with the
     /// value Koha applied, default included, for the switch to save
     /// (docs/specs/operations/policy-choices.md, item 22).
@@ -954,6 +957,40 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
     serials
 }
 
+/// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b), and the
+/// report of overdue notices on paper (item 33e). An
+/// address that does not read as one stays in `[koha_legacy]`.
+fn notices(values: &mut Values) -> Option<Section> {
+    let mut settings = Vec::new();
+    for (name, key) in [
+        ("ReplytoDefault", "email_reply_to"),
+        ("ReturnpathDefault", "email_return_path"),
+        ("AddressForFailedOverdueNotices", "overdue_report_to"),
+    ] {
+        let address = values.get(name).trim();
+        if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
+            values.place(name);
+            settings.push((key, Setting::Text(address.to_owned())));
+        }
+    }
+    (!settings.is_empty()).then(|| Section::new("notices", settings))
+}
+
+/// The holds' settings that differ from the Elzevir's defaults.
+fn holds(values: &mut Values<'_>) -> Vec<(&'static str, Setting)> {
+    let mut holds = Vec::new();
+    if is_on(values.get("ExpireReservesMaxPickUpDelay")) {
+        values.place("ExpireReservesMaxPickUpDelay");
+        holds.push(("expire_waiting", Setting::Boolean(true)));
+    }
+    // On is the Elzevir's default too; only Koha's 0 is written.
+    if values.get("SuspendHoldsOpac").trim() == "0" {
+        values.place("SuspendHoldsOpac");
+        holds.push(("patrons_suspend", Setting::Boolean(false)));
+    }
+    holds
+}
+
 /// The `elzevir.toml` for these preferences (items 4 to 8).
 #[must_use]
 pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
@@ -967,16 +1004,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if let Some(settings) = long_overdue(&mut values) {
         sections.push(Section::new("circulation.long_overdue", settings));
     }
-    let mut holds = Vec::new();
-    if is_on(values.get("ExpireReservesMaxPickUpDelay")) {
-        values.place("ExpireReservesMaxPickUpDelay");
-        holds.push(("expire_waiting", Setting::Boolean(true)));
-    }
-    // On is the Elzevir's default too; only Koha's 0 is written.
-    if values.get("SuspendHoldsOpac").trim() == "0" {
-        values.place("SuspendHoldsOpac");
-        holds.push(("patrons_suspend", Setting::Boolean(false)));
-    }
+    let holds = holds(&mut values);
     if !holds.is_empty() {
         sections.push(Section::new("circulation.holds", holds));
     }
@@ -997,6 +1025,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         sections.push(Section::new("serials", serials));
     }
     sections.extend(acquisition_sections(&mut values));
+    sections.extend(notices(&mut values));
     if let Ok(days) = values.get("PatronAnonymizeDelay").trim().parse::<u32>() {
         values.place("PatronAnonymizeDelay");
         let settings = vec![("anonymize_expired_days", Setting::Integer(i64::from(days)))];
@@ -1044,6 +1073,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         cover_sources,
         lists_review: lists_review(&values, opac.sharing),
         policy_choices: policy_choices(&values),
+        hiding: hiding(&values),
         ..PrefsReport::default()
     };
     let legacy = legacy(&values, &mut report);
@@ -1085,6 +1115,19 @@ fn appearance_review(values: &Values) -> Vec<&'static str> {
         .collect()
 }
 
+/// What Koha hid from the public (docs/specs/catalog/opac-visibility.md, item 22).
+fn hiding(values: &Values) -> crate::koha_opac_rules::KohaHiding {
+    let hides_record = "OpacHiddenItemsHidesRecord";
+    crate::koha_opac_rules::KohaHiding::read(
+        values.get("OpacHiddenItems"),
+        is_on(values.get("hidelostitems")),
+        values
+            .has(hides_record)
+            .then(|| is_on(values.get(hides_record))),
+        values.get("OpacHiddenItemsExceptions"),
+    )
+}
+
 /// The registry's choice whose Koha preference is `name`, if any.
 fn choice_of(name: &str) -> Option<elzevir_data::policy_choice::ChoiceKey> {
     elzevir_data::policy_choice::ChoiceKey::ALL
@@ -1123,6 +1166,36 @@ fn policy_choices(
         .collect()
 }
 
+/// Koha's columns, joined by bars, as fields of the patron form
+/// (docs/specs/circulation/patron-form.md, item 9). Each field comes from one or more
+/// columns, and `takes` says from which of them the preference names whether it is one: any
+/// for a required field, every one for a field left out, so a field the library still uses
+/// never disappears. A column with no field in Elzevir, such as `sex`, brings nothing, and
+/// the surname and the card number are always required.
+fn form_fields(
+    text: &str,
+    takes: impl Fn(&[(&str, bool)]) -> bool,
+) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    use elzevir_domain::patron_form::FormField;
+    let named: Vec<&str> = text.split('|').map(str::trim).collect();
+    let chosen = FormField::ALL.into_iter().filter(|field| {
+        let columns: &[&str] = match field {
+            FormField::FirstName => &["firstname"],
+            // Koha has no column for them: they are additional fields there.
+            FormField::Cpf | FormField::ExternalId => return false,
+            FormField::DateOfBirth => &["dateofbirth"],
+            FormField::Email => &["email", "emailpro"],
+            FormField::Phone => &["phone", "mobile", "phonepro"],
+            FormField::Address => crate::patron_sheet::ADDRESS,
+            FormField::StaffNote => &["borrowernotes"],
+        };
+        let fed: Vec<(&str, bool)> = columns.iter().map(|c| (*c, named.contains(c))).collect();
+        takes(&fed)
+    });
+    OptionSet::of(chosen.map(FormField::name)).map(ChoiceValue::OptionSet)
+}
+
 /// The value Koha applies for `choice` when its preference holds `text`, or `None` when
 /// the type cannot take it, such as a negative amount: the report then says it was not
 /// brought (policy-choices.md, items 22 and 23).
@@ -1134,7 +1207,12 @@ fn koha_choice_value(
     text: &str,
 ) -> Option<crate::circulation_settings::ChoiceValue> {
     use crate::circulation_settings::{ChoiceValue, MoneyLimit};
-    use elzevir_data::policy_choice::{ChoiceType, koha_amount};
+    use elzevir_data::policy_choice::{ChoiceKey, ChoiceType, koha_amount};
+    match choice {
+        ChoiceKey::PatronRequiredFields => return form_fields(text, |fed| fed.iter().any(|c| c.1)),
+        ChoiceKey::PatronHiddenFields => return form_fields(text, |fed| fed.iter().all(|c| c.1)),
+        _ => {}
+    }
     match choice.info().value {
         ChoiceType::Boolean { .. } => Some(ChoiceValue::Boolean(koha_yes(text))),
         ChoiceType::MoneyLimit { .. } => koha_amount(text)
@@ -1445,6 +1523,9 @@ mod tests {
             ("AcqCreateItem", "receiving"),
             ("AcquisitionsDefaultEmailAddress", " compras@example.org"),
             ("AcquisitionsDefaultReplyTo", "aquisicao@example.org"),
+            ("ReplytoDefault", " atendimento@example.org"),
+            ("ReturnpathDefault", "devolvidos@example.org"),
+            ("AddressForFailedOverdueNotices", "avisos@example.org"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1496,10 +1577,19 @@ mod tests {
             toml["serials"]["claims_reply_to"],
             "respostas@example.org".into()
         );
+        assert_eq!(
+            toml["notices"],
+            table(
+                "email_reply_to = \"atendimento@example.org\"\n\
+                 email_return_path = \"devolvidos@example.org\"\n\
+                 overdue_report_to = \"avisos@example.org\""
+            )
+            .into()
+        );
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 29);
+        assert_eq!(config.report.placed.len(), 32);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -1588,6 +1678,42 @@ mod tests {
         let default = prefs_config(&preferences(&[("maxoutstanding", "5")]));
         assert!(default.report.lines.is_empty());
         assert_eq!(default.report.at_default, 1);
+    }
+
+    /// patron-form.md, item 9: any column of a field makes it required; only every one of
+    /// them leaves it out; the rest has no field here.
+    #[test]
+    fn the_columns_of_the_patron_form_become_its_fields() {
+        use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};
+        let read = |name: &str, columns: &str| {
+            let config = prefs_config(&preferences(&[(name, columns)]));
+            match config.report.policy_choices.as_slice() {
+                [(Choice(choice), ChoiceValue::OptionSet(set))] => (*choice, set.names()),
+                other => panic!("not one set: {other:?}"),
+            }
+        };
+        let (required, hidden) = (
+            ChoiceKey::PatronRequiredFields,
+            ChoiceKey::PatronHiddenFields,
+        );
+        assert_eq!(
+            read(
+                "BorrowerMandatoryField",
+                "surname|cardnumber|sex|mobile|dateofbirth|city"
+            ),
+            (required, vec!["date_of_birth", "phone", "address"])
+        );
+        assert_eq!(
+            read("BorrowerMandatoryField", "surname|cardnumber"),
+            (required, vec![])
+        );
+        assert_eq!(
+            read(
+                "BorrowerUnwantedField",
+                "email|emailpro|phonepro|borrowernotes|altcontactphone"
+            ),
+            (hidden, vec!["email", "staff_note"])
+        );
     }
 
     /// high-holds.md, part b: a whole number reads empty as 0 and takes only digits; a set

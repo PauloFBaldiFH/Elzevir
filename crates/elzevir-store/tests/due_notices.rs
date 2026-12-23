@@ -153,6 +153,7 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: email.map(str::to_owned),
@@ -508,7 +509,7 @@ fn bad_days_and_unknown_owners_are_refused_and_a_category_in_use_stays() {
 /// their transports, a new patron's copy, and no digest for the checkout, the check-in,
 /// the suggestion, the serial issue or the enrolment that ends.
 #[test]
-fn the_nine_messages_keep_their_transports() {
+fn the_ten_messages_keep_their_transports() {
     let library = library();
     let sms = Transports {
         email: false,
@@ -549,6 +550,7 @@ fn the_nine_messages_keep_their_transports() {
             digest: false,
             by: sms,
         }),
+        hold_reminder: Some(DueNotice::email(false)),
     };
     library
         .set(DueNoticeOwner::Category(library.category), all)
@@ -586,6 +588,14 @@ fn the_nine_messages_keep_their_transports() {
     };
     assert_eq!(
         refusal(library.set(DueNoticeOwner::Patron(ana), expiry_digest)),
+        WriteRefusal::Patrons(PatronRefusal::DueNoticeDigest)
+    );
+    let reminder_digest = DueNotices {
+        hold_reminder: Some(DueNotice::email(true)),
+        ..DueNotices::default()
+    };
+    assert_eq!(
+        refusal(library.set(DueNoticeOwner::Patron(ana), reminder_digest)),
         WriteRefusal::Patrons(PatronRefusal::DueNoticeDigest)
     );
     assert_eq!(read(DueNoticeOwner::Patron(ana)), all);

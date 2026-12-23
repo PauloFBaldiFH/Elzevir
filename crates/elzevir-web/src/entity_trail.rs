@@ -5,6 +5,7 @@
 //! patron.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::{Path, Query, State};
@@ -12,12 +13,15 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::trail::{
     TRAIL_PAGE_SIZE, TrailEntry, TrailPage, TrailReader, What, describe, record_kinds,
 };
+use elzevir_app::undo::Saved;
 use elzevir_app::vendors::VendorId;
-use elzevir_web_templates::StaffEntityTrail;
+use elzevir_domain::catalog::{AgentId, SubjectId};
+use elzevir_web_templates::{StaffEntityTrail, TrailLine};
 
 use crate::patron_trail::TrailQuery;
 use crate::session::ActiveSession;
@@ -232,6 +236,19 @@ const CATALOG_SETTINGS: Kept = Kept {
     back: "trail-catalog-settings-back",
 };
 
+/// The rules of what the public does not see, one entity.
+const OPAC_RULES: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::opac_rules::offered,
+    scope: "",
+    page: |_| crate::opac_rules::PAGE.to_owned(),
+    address: |_| format!("{}/historico", crate::opac_rules::PAGE),
+    about: "trail-opac-rules-about",
+    gone: "trail-opac-rules-about",
+    list: crate::opac_rules::PAGE,
+    back: "trail-opac-rules-back",
+};
+
 /// The institution's policy choices, the row `circulation_settings`
 /// (docs/specs/operations/policy-choices.md, item 21).
 const CIRCULATION_CHOICES: Kept = Kept {
@@ -244,6 +261,19 @@ const CIRCULATION_CHOICES: Kept = Kept {
     gone: "trail-choices-about",
     list: "/equipe/admin/escolhas",
     back: "trail-choices-back",
+};
+
+/// The AI Center, one more row of settings (docs/specs/interface/assistant.md, item 2.9).
+const AI_CENTER: Kept = Kept {
+    entity: AuditEntity::Settings,
+    access: crate::ai_settings::offered,
+    scope: "",
+    page: |_| "/equipe/admin/ia".to_owned(),
+    address: |_| "/equipe/admin/ia/historico".to_owned(),
+    about: "trail-ai-about",
+    gone: "trail-ai-about",
+    list: "/equipe/admin/ia",
+    back: "trail-ai-back",
 };
 
 /// The portal's appearance, the other row of settings.
@@ -288,7 +318,7 @@ const POLICY: Kept = Kept {
 
 /// The records of the History pages of section 8 a hub page's "Recent" section lists
 /// (interface §22 item 19), with their hub and, for an entity there is one of, its id.
-const RECENT: [(&str, &Kept, Option<i64>); 17] = [
+const RECENT: &[(&str, &Kept, Option<i64>)] = &[
     ("authorities", &AGENT, None),
     ("authorities", &SUBJECT, None),
     ("serials", &SUBSCRIPTION, None),
@@ -315,8 +345,18 @@ const RECENT: [(&str, &Kept, Option<i64>); 17] = [
     ),
     (
         "administration",
+        &OPAC_RULES,
+        Some(elzevir_app::audit_entities::OPAC_SETTINGS),
+    ),
+    (
+        "administration",
         &APPEARANCE,
         Some(elzevir_app::audit_entities::APPEARANCE),
+    ),
+    (
+        "administration",
+        &AI_CENTER,
+        Some(elzevir_app::audit_entities::AI_CENTER),
     ),
 ];
 
@@ -389,8 +429,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route("/equipe/leitores/categorias/{id}/historico", get(category))
         .route("/equipe/admin/regras/historico", get(rules))
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
+        .route("/equipe/admin/visibilidade/historico", get(opac_rules))
         .route("/equipe/admin/aparencia/historico", get(appearance))
         .route("/equipe/admin/escolhas/historico", get(circulation_choices))
+        .route("/equipe/admin/ia/historico", get(ai_center))
 }
 
 /// A History page's handler: the path's id and the page asked for, read as `$kept` says.
@@ -511,10 +553,23 @@ one!(
     elzevir_app::audit_entities::CATALOG_SETTINGS
 );
 one!(
+    /// `GET /equipe/admin/visibilidade/historico`: the History of the rules of what the
+    /// public does not see.
+    opac_rules,
+    OPAC_RULES,
+    elzevir_app::audit_entities::OPAC_SETTINGS
+);
+one!(
     /// `GET /equipe/admin/escolhas/historico`: the policy choices' History.
     circulation_choices,
     CIRCULATION_CHOICES,
     elzevir_app::audit_entities::CIRCULATION_SETTINGS
+);
+one!(
+    /// `GET /equipe/admin/ia/historico`: the AI Center's History.
+    ai_center,
+    AI_CENTER,
+    elzevir_app::audit_entities::AI_CENTER
 );
 one!(
     /// `GET /equipe/admin/aparencia/historico`: the appearance's History.
@@ -531,6 +586,8 @@ struct Read {
     whats: Vec<What>,
     /// The names of the branches the lines name.
     branches: BTreeMap<i64, String>,
+    /// The last renaming of an authority, which can be undone.
+    undo: Option<i64>,
 }
 
 async fn history(
@@ -550,6 +607,7 @@ async fn history(
         return StatusCode::NOT_FOUND.into_response();
     };
     let entity = kept.entity;
+    let history = Arc::clone(&state.inner.staff_ports.history);
     let read = tokio::task::spawn_blocking(move || {
         let offset = (page - 1).saturating_mul(TRAIL_PAGE_SIZE);
         let read = trail.trail(entity, id, offset, TRAIL_PAGE_SIZE)?;
@@ -581,6 +639,8 @@ async fn history(
             name: trail.name(entity, id)?,
             whats,
             branches,
+            // Of these entities, only an authority's name goes back (undo.md, item 17).
+            undo: saved(entity, id).and_then(|saved| crate::undoing::last_of(&*history, saved)),
             page: read,
         })
     })
@@ -596,7 +656,10 @@ async fn history(
         .entries
         .iter()
         .zip(read.whats)
-        .map(|(entry, what)| words.line(entry, what))
+        .map(|(entry, what)| TrailLine {
+            undo: (Some(entry.seq) == read.undo).then(|| crate::undoing::address(entry.seq)),
+            ..words.line(entry, what)
+        })
         .collect();
     let (about, back) = match read.name {
         Some(name) => (
@@ -620,6 +683,15 @@ async fn history(
         pages: u64::try_from(pages).unwrap_or(u64::MAX),
         address: (kept.address)(id),
     })
+}
+
+/// What of `entity` a save can be undone in.
+const fn saved(entity: AuditEntity, id: i64) -> Option<Saved> {
+    match entity {
+        AuditEntity::Agent => Some(Saved::Authority(LinkedAuthority::Agent(AgentId(id)))),
+        AuditEntity::Subject => Some(Saved::Authority(LinkedAuthority::Subject(SubjectId(id)))),
+        _ => None,
+    }
 }
 
 /// For each change of a record on the page, the record before it: the next older one on

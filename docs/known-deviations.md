@@ -145,11 +145,11 @@ id: DEV-0009
 area: circulacao
 koha: C4::Circulation::AddReturn, circ/returns.pl
 scenarios: crates/elzevir-store/tests/backdated_returns.rs, crates/elzevir/tests/sip2_server.rs
-decided_by: Paulo; the part about a SIP2 terminal is proposed with roadmap item W2-14 and awaits his confirmation
+decided_by: Paulo
 date: 2026-12-21
 ```
 
-Koha takes any return date `AddReturn` is given. Its desk's date picker offers only past dates, but the server does not check: a date in the future charges the fine up to that date (17.00 for a return date 22 days late, recorded on the oracle), and a date before the checkout closes the loan before it began, with no fine. Elzevir refuses both, with nothing written: `ReturnedInFuture` with the date given and `ReturnedBeforeCheckout` with the day of the checkout. Every other recorded case gives Koha's fine, check-in date and suspension (`crates/elzevir-store/tests/data/koha-backdated-returns-oracle.tsv`; [check-in](specs/circulation/check-in.md), item 20). The return box is never refused for a loan newer than its date: Koha closes that loan before it began there too, and Elzevir ends it at the check-in and says so (item 23). A return date from a SIP2 terminal is not refused either, because nobody at a kiosk can correct it: one after the check-in or before the checkout counts as the time of the check-in, where Koha charges up to the future date (17.00 recorded) or closes the loan before it began. Koha's server fails on a return date that is no date, with the Item still on loan; Elzevir checks the Item in at the time of the check-in (`crates/elzevir/tests/data/koha-sip2-return-date-oracle.tsv`; [SIP2](specs/circulation/sip2.md), item 27).
+Koha takes any return date `AddReturn` is given. Its desk's date picker offers only past dates, but the server does not check: a date in the future charges the fine up to that date (17.00 for a return date 22 days late, recorded on the oracle), and a date before the checkout closes the loan before it began, with no fine. Elzevir refuses both, with nothing written: `ReturnedInFuture` with the date given and `ReturnedBeforeCheckout` with the day of the checkout. Every other recorded case gives Koha's fine, check-in date and suspension (`crates/elzevir-store/tests/data/koha-backdated-returns-oracle.tsv`; [check-in](specs/circulation/check-in.md), item 20). The return box is never refused for a loan newer than its date: Koha closes that loan before it began there too, and Elzevir ends it at the check-in and says so (item 23). A return date from a SIP2 terminal is not refused either (confirmed by Paulo on 2026-12-22), because nobody at a kiosk can correct it: one after the check-in or before the checkout counts as the time of the check-in, where Koha charges up to the future date (17.00 recorded) or closes the loan before it began. Koha's server fails on a return date that is no date, with the Item still on loan; Elzevir checks the Item in at the time of the check-in (`crates/elzevir/tests/data/koha-sip2-return-date-oracle.tsv`; [SIP2](specs/circulation/sip2.md), item 27).
 
 ## DEV-0010: One request to cancel a waiting hold, and no fixed reason from SIP2
 
@@ -201,4 +201,30 @@ decided_by: Paulo
 date: 2026-12-21
 ```
 
-When an authority is renamed, Koha corrects the bibliographic records linked to it and leaves the old heading in the `5XX` of other authorities, until someone edits each. In Elzevir the link names the authority and not its text, so the exported `5XX` has the heading in use ([exporting authorities](specs/catalog/authority-export.md), item 11). The renamed record itself goes out byte for byte as Koha's.
+When an authority is renamed, Koha corrects the bibliographic records linked to it and leaves the old heading in the `5XX` of other authorities, until someone edits each. In Elzevir the link names the authority and not its text, so the exported `5XX` has the heading in use ([exporting authorities](specs/catalog/authority-export.md), item 11). The renamed record itself goes out byte for byte as Koha's, but for the old form it keeps (DEV-0014).
+
+## DEV-0014: A corrected authority heading keeps its old form as a `4XX`
+
+```deviation
+id: DEV-0014
+area: marc
+koha: C4::AuthoritiesMarc::ModAuthority
+scenarios: crates/elzevir-store/tests/authority_export_koha/mod.rs
+decided_by: Paulo
+date: 2026-12-19
+```
+
+Koha replaces the heading and loses the old one, unless the cataloger types it as a `4XX`. In Elzevir the old form becomes a variant form unless "Forget the old form" is chosen (the design of `S-BLK-03`, approved with Pass 3 of the v7.5 audit; [authorities](specs/catalog/authorities.md), item 46), so a search for it still finds the records and the exported authority has one `4XX` more. With the old form dropped, the record goes out byte for byte as Koha's.
+
+## DEV-0015: The same Item read twice at the desk counts no in-house use
+
+```deviation
+id: DEV-0015
+area: circulacao
+koha: C4::Circulation::AddReturn
+scenarios: crates/elzevir-store/tests/in_library.rs
+decided_by: Paulo
+date: 2026-12-19
+```
+
+With `RecordLocalUseOnReturn` on, Koha counts an in-house use for every reading of an Item that is not on loan, so a book read twice by mistake after its return counts as used in the library. At the staff's desk Elzevir answers that the Item had already been returned and counts nothing when its last loan ended there in the last 5 minutes (item `W2-07` of the evolution roadmap, approved on that date: "a repeated checkout or check-in answers already done"; [operating by code](specs/catalog/barcode-scan.md), item 21). SIP2 terminals keep Koha's count.

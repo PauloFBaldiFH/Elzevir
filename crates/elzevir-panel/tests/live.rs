@@ -826,7 +826,8 @@ fn long_backup_names_keep_their_end_through_selection_and_review() {
         file,
         created: "2026-12-14".into(),
         scope: BackupScope::Full,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: false,
     };
     if let Mode::Live(state) = &mut panel.mode {
@@ -886,7 +887,8 @@ fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
         file: "biblioteca.age".into(),
         created: "2026-11-20T22:30:00Z".into(),
         scope: BackupScope::Database,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: false,
     };
     for format in [
@@ -932,8 +934,8 @@ fn assisted_restore_review_defaults_to_back_and_requires_a_choice() {
     }
     for height in [18, 24] {
         for (lang, impact, choice) in [
-            ("en", "Database only", "Back"),
-            ("pt-BR", "Somente banco", "Voltar"),
+            ("en", "Only the data comes back", "Back"),
+            ("pt-BR", "Só os dados voltam", "Voltar"),
         ] {
             let shown = sized_screen(&panel, lang, 80, height);
             for label in ["biblioteca.age", impact, choice] {
@@ -1228,7 +1230,7 @@ fn cloud_workspace_exposes_mouse_actions_in_a_compact_terminal() {
         "Consultar provedores",
         "Nova conexão",
         "Agendamentos",
-        "Voltar à central",
+        "Voltar à Nuvem",
     ] {
         assert!(compact.contains(label), "{compact}");
     }
@@ -1314,6 +1316,16 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
         key: String::new(),
     }));
     let view = sized_screen(&panel, "en", 80, 24);
+    assert!(view.contains("Browse archive"));
+    assert!(
+        !view.contains("Browse key"),
+        "a key is only for an old file: {view}"
+    );
+    panel.form = Some(Form::new(Operation::Restore {
+        input: "/copies/old.age".into(),
+        key: String::new(),
+    }));
+    let view = sized_screen(&panel, "en", 80, 24);
     assert!(view.contains("Browse archive") && view.contains("Browse key"));
     let review = RestoreReview {
         personal_offline: false,
@@ -1323,7 +1335,8 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
         file: "chosen.elzevir.zst".into(),
         created: "2026-01-01".into(),
         scope: BackupScope::Full,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: true,
     };
     panel.form = Some(Form::new(Operation::ApplyRestore(review)));
@@ -1336,14 +1349,8 @@ fn restore_source_offers_both_pickers_and_personal_review_cannot_launch_a_swap()
                     .get("restore-reauthorize-cloud")
             )
         );
-        assert!(view.contains("elzevir backup restore --help"));
-        assert!(
-            view.contains(
-                &Messages::new(language)
-                    .unwrap()
-                    .get("restore-personal-reopen")
-            )
-        );
+        assert!(view.contains(&Messages::new(language).unwrap().get("restore-personal")));
+        assert!(!view.contains("elzevir backup"), "{view}");
     }
     panel.form.as_mut().unwrap().values[0] = "apply".into();
     panel.submit_form();
@@ -1364,7 +1371,8 @@ fn stopped_personal_restore_requires_a_fresh_matching_review_and_explicit_choice
         file: "saved.elzevir.zst".into(),
         created: "2026-12-14".into(),
         scope: BackupScope::Full,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: false,
     };
     let form = || Form::new(Operation::ApplyRestore(review.clone()));
@@ -1435,16 +1443,33 @@ fn restore_page_says_where_the_previous_copy_is_and_how_many_are_past_retention(
         operations.previous_copy = Some((folder.into(), "2027-01-19".into()));
         operations.expired_previous_copies = 2;
     }
-    for (language, kept, past) in [
-        ("en", "Previous copy:", "Past retention: 2."),
-        ("pt-BR", "Cópia anterior:", "Fora do prazo: 2."),
+    for (language, kept, past, delete) in [
+        (
+            "en",
+            "Previous copy, kept until 2027-01-19: ",
+            "Copies kept beyond their time: 2.",
+            "Delete old copies",
+        ),
+        (
+            "pt-BR",
+            "Cópia anterior, guardada até 2027-01-19: ",
+            "Cópias guardadas além do prazo: 2.",
+            "Apagar cópias antigas",
+        ),
     ] {
         let view = sized_screen(&panel, language, 140, 30);
         assert!(view.contains(kept) && view.contains(folder), "{view}");
         assert!(view.contains("2027-01-19"), "{view}");
         assert!(view.contains(past), "{view}");
-        assert!(view.contains("remove-previous-copy --expired"), "{view}");
+        assert!(view.contains(delete), "{view}");
+        assert!(!view.contains("remove-previous-copy"), "{view}");
     }
+    // In a small window the folder is shortened and the day stays.
+    let small = sized_screen(&panel, "en", 80, 24);
+    assert!(
+        small.contains("kept until 2027-01-19: ") && small.contains("..."),
+        "{small}"
+    );
     // Without copies, neither line is drawn.
     if let Mode::Live(state) = &mut panel.mode {
         let operations = &mut state.snapshot.as_mut().unwrap().operations;
@@ -1452,7 +1477,7 @@ fn restore_page_says_where_the_previous_copy_is_and_how_many_are_past_retention(
         operations.expired_previous_copies = 0;
     }
     let view = sized_screen(&panel, "en", 140, 30);
-    assert!(!view.contains("Previous copy:") && !view.contains("Past retention"));
+    assert!(!view.contains("Previous copy") && !view.contains("beyond their time"));
 }
 
 #[test]
@@ -1501,12 +1526,12 @@ fn check_downloaded_restore(suffix: &str) {
     };
     key(&mut panel, ']');
     key(&mut panel, ']');
-    assert!(screen(&panel, "en").contains("Validate downloaded copy"));
+    assert!(screen(&panel, "en").contains("Check downloaded backup"));
     key(&mut panel, 'O');
     let form = sized_screen(&panel, "en", 80, 24);
     assert_eq!(form.contains("Browse key"), suffix == "age", "{form}");
     assert_eq!(
-        form.contains("without a key"),
+        form.contains("checks the file first"),
         suffix == "elzevir.zst",
         "{form}"
     );
@@ -1531,7 +1556,7 @@ fn check_downloaded_restore(suffix: &str) {
             .unwrap()
             .folder = "another".into();
     }
-    assert!(!screen(&panel, "en").contains("Validate downloaded copy"));
+    assert!(!screen(&panel, "en").contains("Check downloaded backup"));
     key(&mut panel, 'O');
     assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
 }
@@ -1889,10 +1914,13 @@ fn compact_restore_shows_the_full_receipt_id_and_time() {
     }
     for lang in ["pt-BR", "en"] {
         let rendered = sized_screen(&panel, lang, 80, 24);
+        // The same date and zone as the other times of the panel.
+        let at = Messages::new(lang).unwrap().time(at);
+        assert!(at.ends_with("03:45"), "{at}");
         assert!(
             rendered
                 .lines()
-                .any(|line| line.contains(at) && line.contains(id)),
+                .any(|line| line.contains(&at) && line.contains(id)),
             "{rendered}"
         );
     }
@@ -2255,7 +2283,8 @@ fn first_use_confirms_the_checked_backup_and_does_not_leave_while_it_restores() 
         id: "0190".into(),
         created: "2026-12-20T12:00:00Z".into(),
         scope,
-        schema: 1,
+        library: Some("Biblioteca Horizonte".into()),
+        cloud: true,
         managed: false,
         file: "library.elzevir.zst".into(),
     };
@@ -2345,5 +2374,28 @@ fn first_use_restore_is_unavailable_for_managed_running_or_incomplete_installati
         assert!(!sized_screen(&panel, "en", 80, 24).contains("1. Choose"));
         assert!(!panel.quit && panel.inspection_action.is_none());
         assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
+    }
+}
+
+#[test]
+fn a_library_without_a_copy_is_not_asked_to_select_one() {
+    use elzevir_panel::{LocalBackup, Section};
+    for (lang, empty, select) in [
+        ("en", "first backup will appear here", "Select a copy"),
+        (
+            "pt-BR",
+            "primeiro backup vai aparecer aqui",
+            "Selecione uma cópia",
+        ),
+    ] {
+        let mut panel = connected();
+        panel.section = Section::Backup;
+        if let Mode::Live(state) = &mut panel.mode {
+            let ops = &mut state.snapshot.as_mut().unwrap().operations;
+            ops.local_backup = LocalBackup::Empty;
+            ops.artifacts.clear();
+        }
+        let shown = sized_screen(&panel, lang, 120, 40);
+        assert!(shown.contains(empty) && !shown.contains(select), "{shown}");
     }
 }

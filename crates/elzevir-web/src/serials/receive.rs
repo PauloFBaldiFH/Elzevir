@@ -15,6 +15,7 @@ use elzevir_app::serial_issues::{
 use elzevir_app::serial_items::{IssueItems, ItemsFor, MadeItems, ReceivedItems};
 use elzevir_app::staff::Permission;
 use elzevir_app::subscriptions::SubscriptionId;
+use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::serial::receiving::{IssueEdit, IssueState, MAX_SKIPPED};
 use elzevir_web_templates::{ContentChoice, I18n, ReceiveBlock, StaffIssueReceiving};
 use jiff::civil::Date;
@@ -623,10 +624,50 @@ pub(crate) async fn save(
         Err(shown) => return refused(*shown, &issues),
     };
     let changed = command.changes.len();
-    let Some(port) = state.serial_issues.clone() else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let reread = Arc::clone(&port);
+    match send(&state, &session, id, command, auto_barcode).await {
+        Ok(IssueOutput::Changed { added, items, .. }) => {
+            let done = done_url(id, changed, added.is_some(), &items);
+            Redirect::to(&done).into_response()
+        }
+        Err(IssuesError::Refused(IssueRefusal::UnknownSubscription)) => {
+            StatusCode::NOT_FOUND.into_response()
+        }
+        Err(IssuesError::Refused(refusal)) => {
+            let fresh = matches!(refusal, IssueRefusal::Stale(_));
+            // After a change made meanwhile, the blocks take the stored versions.
+            let issues = if fresh {
+                match reread(&state, id).await {
+                    Ok(issues) => issues,
+                    Err(()) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+                }
+            } else {
+                issues
+            };
+            let mut shown = shown_typed(t, &form, &issues, &posted, fresh);
+            place_refusal(t, &mut shown, &refusal);
+            refused(shown, &issues)
+        }
+        Err(IssuesError::Busy) => (StatusCode::SERVICE_UNAVAILABLE, "busy").into_response(),
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// The issues of subscription `id` as they are now.
+pub(super) async fn reread(state: &AppState, id: SubscriptionId) -> Result<Vec<Issue>, ()> {
+    let port = state.serial_issues.clone().ok_or(())?;
+    read_issues(&port, id).await.map(|(issues, _)| issues)
+}
+
+/// Sends `command` for subscription `id` to the writer as the signed-in staff member.
+async fn send(
+    state: &AppState,
+    session: &ActiveSession,
+    id: SubscriptionId,
+    command: Command,
+    auto_barcode: AutoBarcode,
+) -> Result<IssueOutput, IssuesError> {
+    let unavailable = || IssuesError::Unavailable("the issues' port did not answer".to_owned());
+    let port = state.serial_issues.clone().ok_or_else(unavailable)?;
     let actor = session.identity.id;
     let change = IssueCommand::Change {
         subscription: id,
@@ -639,33 +680,115 @@ pub(crate) async fn save(
             auto_barcode,
             previous_loanable: state.inner.config.previous_issue_loanable,
         },
-        at: Some(crate::circulation::now(&state)),
+        at: Some(crate::circulation::now(state)),
     };
-    match tokio::task::spawn_blocking(move || port.change(actor, change)).await {
-        Ok(Ok(IssueOutput::Changed { added, items, .. })) => {
-            let done = done_url(id, changed, added.is_some(), &items);
-            Redirect::to(&done).into_response()
-        }
-        Ok(Err(IssuesError::Refused(IssueRefusal::UnknownSubscription))) => {
-            StatusCode::NOT_FOUND.into_response()
-        }
-        Ok(Err(IssuesError::Refused(refusal))) => {
-            let fresh = matches!(refusal, IssueRefusal::Stale(_));
-            // After a change made meanwhile, the blocks take the stored versions.
-            let issues = if fresh {
-                match read_issues(&reread, id).await {
-                    Ok((issues, _)) => issues,
-                    Err(()) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
-                }
+    tokio::task::spawn_blocking(move || port.change(actor, change))
+        .await
+        .map_err(|_| unavailable())?
+}
+
+/// Why receiving an issue by its cover did nothing.
+pub(super) enum NotReceived {
+    /// The form would refuse it, for these reasons.
+    Refused(Vec<String>),
+    /// The writer or the store did not answer.
+    Failed,
+}
+
+/// What receiving by the cover changes on the form.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum FormChange<'a> {
+    /// This listed issue takes this state.
+    Listed(&'a Issue, IssueState),
+    /// An issue with this number, which the subscription did not expect, arrived.
+    Added(&'a str),
+}
+
+impl FormChange<'_> {
+    /// The form as staff would send it: the change, and the rest as it is first shown,
+    /// with what its script fills, today as the planned date of what arrived and the
+    /// number as the Item's enumeration.
+    fn posted(self, t: &I18n, found: &Read, today: Date) -> Posted {
+        let draft = &found.line.subscription.draft;
+        let (key, order, block, state) = match self {
+            Self::Listed(issue, state) => {
+                let block = stored_block(t, found, issue);
+                (issue.id.0.to_string(), vec![issue.id], block, state)
+            }
+            Self::Added(number) => {
+                let block = ReceiveBlock {
+                    number: number.to_owned(),
+                    ..new_block(t, None, Some(today))
+                };
+                (NEW.to_owned(), Vec::new(), block, IssueState::Arrived)
+            }
+        };
+        let typed = Typed {
+            version: block.version,
+            items: ItemsTyped::of_subscription(draft, &block.number),
+            number: block.number,
+            planned: if state == IssueState::Arrived {
+                today.to_string()
             } else {
-                issues
-            };
-            let mut shown = shown_typed(t, &form, &issues, &posted, fresh);
-            place_refusal(t, &mut shown, &refusal);
-            refused(shown, &issues)
+                block.planned
+            },
+            published: block.published,
+            published_on: block.published_on,
+            note: block.note,
+            state: state.as_str().to_owned(),
+        };
+        Posted {
+            csrf: String::new(),
+            order,
+            typed: BTreeMap::from([(key, typed)]),
+            skipped: "0".to_owned(),
         }
-        Ok(Err(IssuesError::Busy)) => (StatusCode::SERVICE_UNAVAILABLE, "busy").into_response(),
-        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// Makes `change` as the form does when staff choose it and save the rest as it first
+/// shows it (items 29 and 40): the same fields, the same reading of them and the same
+/// command.
+pub(super) async fn as_first_shown(
+    state: &AppState,
+    session: &ActiveSession,
+    (id, found, issues): (SubscriptionId, &Read, &[Issue]),
+    change: FormChange<'_>,
+    auto_barcode: AutoBarcode,
+) -> Result<(Option<IssueId>, MadeItems), NotReceived> {
+    let t = &state.inner.i18n;
+    let today = today(state);
+    let form = ItemsForm::new(found, auto_barcode);
+    let posted = change.posted(t, found, today);
+    let command = command_of(t, &form, issues, &posted, today)
+        .map_err(|shown| NotReceived::Refused(reasons(*shown)))?;
+    match send(state, session, id, command, auto_barcode).await {
+        Ok(IssueOutput::Changed { next, items, .. }) => Ok((next, items)),
+        Err(IssuesError::Refused(refusal)) => {
+            let mut shown = shown_typed(t, &form, issues, &posted, false);
+            place_refusal(t, &mut shown, &refusal);
+            Err(NotReceived::Refused(reasons(shown)))
+        }
+        _ => Err(NotReceived::Failed),
+    }
+}
+
+/// The reasons a refused form shows at its issues, or the one above it when no issue has
+/// any.
+fn reasons(shown: Shown) -> Vec<String> {
+    let at_issues: Vec<String> = shown
+        .blocks
+        .into_iter()
+        .chain([shown.added])
+        .flat_map(|entry| {
+            let items = entry.items.map(|items| items.errors).unwrap_or_default();
+            entry.errors.into_iter().chain(items)
+        })
+        .collect();
+    if at_issues.is_empty() {
+        shown.refused
+    } else {
+        at_issues
     }
 }
 

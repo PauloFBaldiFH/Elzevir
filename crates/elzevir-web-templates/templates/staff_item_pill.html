@@ -7,5 +7,7 @@
 <label>{{ t.get("pill-cardnumber") }} <input type="text" name="cardnumber" maxlength="32" autocomplete="off" required{% if !pill.refused.is_empty() %} autofocus{% endif %}></label>
 {% for reason in pill.refused %}<p class="lend-refused" role="alert">{{ reason }}</p>{% endfor %}
 </form>
+{% if let Some(ask) = lend_served %}<button type="button" class="lend-served" hx-get="{{ ask }}?instance={{ instance.id }}&amp;item={{ pill.item }}" hx-target="next .lend-ask" hx-swap="innerHTML">{{ t.get("service-lend") }}</button>
+<div class="lend-ask"></div>{% endif %}
 </details>
 {%- endif %}

@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Composition of local shelf marks, separate from bibliographic classification.
 
+use super::biography::Life;
 use super::filing::{TitleRule, typed};
 use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
-use super::{Adjustment, AuthorTable, Corporate, MainEntry, NewRecord, Personal};
+use super::volume::{ItemParts, says_what_it_numbers};
+use super::{
+    Adjustment, AuthorTable, BiographyRule, CompiledRule, Corporate, CriticismRule, EventRule,
+    EventUsed, LanguageMark, MainEntry, NewRecord, Personal, TranslationIssue, TranslatorMark,
+};
 use elzevir_domain::call_number::{NotationError, name_key};
 use elzevir_domain::shelf_order::ShelfScheme;
 use serde::{Deserialize, Serialize};
@@ -89,6 +94,28 @@ pub struct Profile {
     /// Which title files.
     #[serde(default, skip_serializing_if = "TitleRule::is_default")]
     pub title: TitleRule,
+    /// Whether a translation gets the letters of its language.
+    #[serde(default, skip_serializing_if = "LanguageMark::is_default")]
+    pub translation: LanguageMark,
+    /// The letters of each language, such as `por P; eng I`. They follow the names of the
+    /// languages in the library's own language, so no list fits every library.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub language_letters: String,
+    /// Whether the translator's initial follows the language.
+    #[serde(default, skip_serializing_if = "TranslatorMark::is_default")]
+    pub translator: TranslatorMark,
+    /// Who a biography stands under.
+    #[serde(default, skip_serializing_if = "BiographyRule::is_default")]
+    pub biography: BiographyRule,
+    /// Who criticism of an author's work stands under.
+    #[serde(default, skip_serializing_if = "CriticismRule::is_default")]
+    pub criticism: CriticismRule,
+    /// Where a collection stands when its main entry only organized it.
+    #[serde(default, skip_serializing_if = "CompiledRule::is_default")]
+    pub compiled: CompiledRule,
+    /// What tells apart the papers of the editions of one event.
+    #[serde(default, skip_serializing_if = "EventRule::is_default")]
+    pub event: EventRule,
     /// Comparison area for the shelf warning.
     #[serde(default)]
     pub shelf: super::ShelfArea,
@@ -120,6 +147,13 @@ impl Default for Profile {
             personal: Personal::Recorded,
             corporate: Corporate::First,
             title: TitleRule::Instance,
+            translation: LanguageMark::None,
+            language_letters: String::new(),
+            translator: TranslatorMark::Never,
+            biography: BiographyRule::Writer,
+            criticism: CriticismRule::Critic,
+            compiled: CompiledRule::Organizer,
+            event: EventRule::Usual,
             shelf: super::ShelfArea::Branch,
             scope: String::new(),
             table_name: String::new(),
@@ -154,6 +188,12 @@ pub enum Issue {
     /// The heading or the title gives no safe entry.
     #[error("check the main entry: {0}")]
     Entry(#[from] EntryIssue),
+    /// The language letters of a translation need a decision.
+    #[error("check the language of the translation: {0}")]
+    Translation(#[from] TranslationIssue),
+    /// One volume for each row was asked for, and the first one is not a number.
+    #[error("the first volume is not a number to count from")]
+    Volume,
     /// No safe result.
     #[error("empty or invalid call number")]
     Value,
@@ -172,8 +212,12 @@ struct Part<'a> {
 pub struct Prepared<'a> {
     profile: &'a Profile,
     parts: Vec<Part<'a>>,
-    class: String,
-    notation: String,
+    pub(super) class: String,
+    pub(super) notation: String,
+    /// The number the notation shows, empty when no table supplied it.
+    pub(super) shown: String,
+    /// The number the table prints, which the profile may abbreviate.
+    pub(super) printed: String,
     /// The matched row, if a table supplied it.
     pub entry: String,
     /// Filing text used for this preview.
@@ -188,6 +232,8 @@ pub struct Prepared<'a> {
 #[derive(Default)]
 struct Filed {
     notation: String,
+    shown: String,
+    printed: String,
     entry: String,
     filing: String,
     reasons: Option<Reasons>,
@@ -224,7 +270,14 @@ impl Profile {
                 || !used.insert(key)
                 || !matches!(
                     key,
-                    "class" | "notation" | "edition" | "year" | "volume" | "copy" | "inventory"
+                    "class"
+                        | "notation"
+                        | "edition"
+                        | "year"
+                        | "volume"
+                        | "chronology"
+                        | "copy"
+                        | "inventory"
                 )
             {
                 return Err(Issue::Layout);
@@ -245,6 +298,7 @@ impl Profile {
     pub fn valid(&self) -> bool {
         self.parts().is_ok()
             && super::Scope::parse(&self.scope).is_some()
+            && self.valid_languages()
             && self.table_name.len() <= 48
             && self
                 .table_name
@@ -279,6 +333,8 @@ impl Profile {
             }
             .into(),
             notation,
+            shown: String::new(),
+            printed: String::new(),
             entry: String::new(),
             filing: String::new(),
             reasons: None,
@@ -294,7 +350,13 @@ impl Profile {
         } else {
             String::new()
         };
-        Ok([first, base.compose("2", "0002", "3")?])
+        let second = ItemParts {
+            copy: "2",
+            inventory: "0002",
+            volume: "3",
+            chronology: "2026",
+        };
+        Ok([first, base.compose_item(&second)?])
     }
 
     /// Resolve the bibliographic parts once, never changing the Work.
@@ -378,7 +440,16 @@ impl Profile {
             String::new()
         };
         let filed = if parts.iter().any(|p| p.key == "notation") && self.method != Method::None {
-            self.notation(record, section, adjustment)?
+            let mut filed = self.notation(record, section, adjustment)?;
+            let (letters, used) = self.language_mark(record, adjustment)?;
+            let (initial, by) = self.translator_mark(record, adjustment, used.as_ref());
+            filed.notation.push_str(&letters);
+            filed.notation.push_str(&initial);
+            if let Some(reasons) = &mut filed.reasons {
+                reasons.language = used;
+                reasons.translator = by;
+            }
+            filed
         } else {
             Filed::default()
         };
@@ -397,25 +468,67 @@ impl Profile {
         } else {
             String::new()
         };
-        let year = record
+        let event = filed.reasons.as_ref().and_then(|why| why.event.as_ref());
+        let event = event.and_then(|used| match used {
+            EventUsed::Year(year) => Some(year.clone()),
+            EventUsed::NoYear => None,
+        });
+        let published = record
             .instance
             .date
             .as_deref()
             .map(str::trim)
             .filter(|y| y.len() == 4 && y.bytes().all(|c| c.is_ascii_digit()))
-            .unwrap_or_default()
-            .to_owned();
-        Ok(Prepared {
+            .unwrap_or_default();
+        let dated = event.is_some();
+        let mut prepared = Prepared {
             profile: self,
             parts,
             class,
             notation: filed.notation,
+            shown: filed.shown,
+            printed: filed.printed,
             entry: filed.entry,
             filing: filed.filing,
             reasons: filed.reasons,
             edition,
-            year,
-        })
+            year: event.unwrap_or_else(|| published.to_owned()),
+        };
+        if dated {
+            prepared.show_year();
+        }
+        Ok(prepared)
+    }
+
+    /// The mark when nobody asks for another in the preview: none for an autobiography, nor
+    /// for an event its year tells apart.
+    pub(super) fn usual_mark(&self, life: &Life<'_>, event: Option<&EventUsed>) -> Mark {
+        if life.unmarked() || matches!(event, Some(EventUsed::Year(_))) {
+            Mark::None
+        } else {
+            self.mark
+        }
+    }
+
+    /// The first `count` letters of the title, or of a biography's writer.
+    fn mark_letters(&self, text: &str, count: usize) -> Result<String, EntryIssue> {
+        let key = name_key(text);
+        let mark: String = key
+            .chars()
+            .filter(char::is_ascii_alphabetic)
+            .take(count)
+            .map(|c| {
+                if c == 'l' && self.method == Method::Table {
+                    'L'
+                } else {
+                    c
+                }
+            })
+            .collect();
+        if count > 0 && (mark.is_empty() || key.starts_with(|c: char| c.is_ascii_digit())) {
+            return Err(EntryIssue::NoMark(text.to_owned()));
+        }
+        Ok(mark)
     }
 
     fn notation(
@@ -433,40 +546,43 @@ impl Profile {
             let (title, article) = filed_title(title, language);
             (title, article, used)
         };
-        let (entry, source, form) = self.filing(record, adjustment)?;
+        let life = self.life(record, adjustment);
+        let (entry, source, form) = self.filing(record, adjustment, &life)?;
         let name = match entry {
             MainEntry::Title => title,
             MainEntry::Person(n) | MainEntry::Corporate(n) | MainEntry::Filing(n) => n,
         };
-        let count = match (entry, adjustment.mark.unwrap_or(self.mark)) {
+        // The mark of a biography is its writer's, and the title's when nobody is.
+        let marked = life.marked();
+        let event = self.event_used(record, adjustment, source);
+        let usual = self.usual_mark(&life, event.as_ref());
+        let mark = adjustment.mark.unwrap_or(usual);
+        let count = match (entry, mark) {
             (MainEntry::Title, _) | (_, Mark::None) => 0,
             (_, Mark::One) => 1,
             (_, Mark::Two) => 2,
             (_, Mark::Three) => 3,
         };
-        let key = name_key(title);
-        let mark: String = key
-            .chars()
-            .filter(char::is_ascii_alphabetic)
-            .take(count)
-            .map(|c| {
-                if c == 'l' && self.method == Method::Table {
-                    'L'
-                } else {
-                    c
-                }
-            })
-            .collect();
-        if count > 0 && (mark.is_empty() || key.starts_with(|c: char| c.is_ascii_digit())) {
-            return Err(EntryIssue::NoMark(title.to_owned()).into());
-        }
+        let letters = self.mark_letters(marked.unwrap_or(title), count)?;
+        let mark = if matches!(life, Life::Critic(..)) {
+            format!("Z{letters}")
+        } else {
+            letters
+        };
         // The title's first word matters only when the title supplied a letter.
-        let titled = count > 0 || matches!(entry, MainEntry::Title);
+        let titled = (count > 0 && marked.is_none()) || matches!(entry, MainEntry::Title);
+        let writer = marked.filter(|_| count > 0).map(str::to_owned);
+        let (biography, criticism) = life.said(writer);
         let reasons = Some(Reasons {
             source,
             form,
             article: article.filter(|_| titled),
             title: used.filter(|_| titled),
+            language: None,
+            translator: None,
+            biography,
+            criticism,
+            event,
         });
         if self.method == Method::Letters {
             let letters: String = name_key(name)
@@ -479,9 +595,9 @@ impl Profile {
             }
             return Ok(Filed {
                 notation: format!("{}{mark}", letters.to_ascii_uppercase()),
-                entry: String::new(),
                 filing: name.to_owned(),
                 reasons,
+                ..Filed::default()
             });
         }
         let n = section
@@ -499,14 +615,16 @@ impl Profile {
                 .unwrap_or_default(),
             _ => name,
         };
-        let digits = self.digits.display(&n.number)?;
+        let digits = self.digits.display(&n.number)?.to_owned();
         let notation = if digits == n.number {
             n.notation
         } else {
-            n.notation.replacen(&n.number, digits, 1)
+            n.notation.replacen(&n.number, &digits, 1)
         };
         Ok(Filed {
             notation,
+            shown: digits,
+            printed: n.number,
             entry: n.entry,
             filing: filing.to_owned(),
             reasons,
@@ -523,11 +641,55 @@ fn display(rule: Frequency, value: &str) -> bool {
 }
 
 impl Prepared<'_> {
+    /// Whether the layout has a place for the chronology.
+    #[must_use]
+    pub fn shows_chronology(&self) -> bool {
+        self.parts.iter().any(|part| part.key == "chronology")
+    }
+
+    /// Whether the layout has a place for the volume.
+    #[must_use]
+    pub fn shows_volume(&self) -> bool {
+        self.parts.iter().any(|part| part.key == "volume")
+    }
+
+    /// Adds the year after what identifies the book, or `false` when there is no year to
+    /// add or the layout already shows it.
+    pub(super) fn show_year(&mut self) -> bool {
+        if self.year.is_empty() || self.parts.iter().any(|part| part.key == "year") {
+            return false;
+        }
+        let last = |keys: &[&str]| self.parts.iter().rposition(|part| keys.contains(&part.key));
+        let at = last(&["class", "notation", "edition"]).map_or(0, |at| at + 1);
+        self.parts.insert(
+            at,
+            Part {
+                before: "",
+                key: "year",
+                after: "",
+            },
+        );
+        true
+    }
+
+    /// [`Self::compose_item`] for an Item without a chronology.
+    ///
+    /// # Errors
+    /// As [`Self::compose_item`].
+    pub fn compose(&self, copy: &str, inventory: &str, volume: &str) -> Result<String, Issue> {
+        self.compose_item(&ItemParts {
+            copy,
+            inventory,
+            volume,
+            chronology: "",
+        })
+    }
+
     /// Render one draft row, preserving significant punctuation and zeroes.
     ///
     /// # Errors
     /// Refuses empty, oversized or multi-line results.
-    pub fn compose(&self, copy: &str, inventory: &str, volume: &str) -> Result<String, Issue> {
+    pub fn compose_item(&self, item: &ItemParts<'_>) -> Result<String, Issue> {
         let mut pieces = Vec::new();
         for p in &self.parts {
             let value = match p.key {
@@ -535,14 +697,20 @@ impl Prepared<'_> {
                 "notation" => &self.notation,
                 "year" => &self.year,
                 "edition" => &self.edition,
-                "inventory" => inventory,
-                "copy" if display(self.profile.copy, copy) => copy,
-                "volume" => volume,
+                "inventory" => item.inventory,
+                "copy" if display(self.profile.copy, item.copy) => item.copy,
+                "volume" => item.volume,
+                "chronology" => item.chronology,
                 _ => "",
             }
             .trim();
             if !value.is_empty() {
-                pieces.push(format!("{}{value}{}", p.before, p.after));
+                // `v. 2` typed or recorded whole does not become `v. v. 2`.
+                if p.key == "volume" && says_what_it_numbers(value) {
+                    pieces.push(value.to_owned());
+                } else {
+                    pieces.push(format!("{}{value}{}", p.before, p.after));
+                }
             }
         }
         let value = pieces.join(&self.profile.separator);

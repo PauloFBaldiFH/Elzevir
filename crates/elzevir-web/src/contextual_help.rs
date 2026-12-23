@@ -12,8 +12,38 @@ use axum::{
 };
 use elzevir_app::advanced_search::{Mode, Operator};
 use elzevir_app::contextual_help::{DepositStep, ReportStep, Topic};
+use elzevir_app::staff::StaffIdentity;
 use serde_json::{Value, json};
 use std::sync::Arc;
+
+/// Every topic, by the name the page asks for it with.
+const NAMED: [(&str, Topic); 13] = [
+    ("search", Topic::Search),
+    ("advanced", Topic::Advanced),
+    ("photos", Topic::Photos),
+    ("daily", Topic::Daily),
+    ("settings", Topic::Settings),
+    (
+        "report-request",
+        Topic::CirculationReport(ReportStep::Request),
+    ),
+    (
+        "report-editor",
+        Topic::CirculationReport(ReportStep::Editor),
+    ),
+    (
+        "report-preview",
+        Topic::CirculationReport(ReportStep::Preview),
+    ),
+    ("deposit", Topic::Deposit(DepositStep::Publication)),
+    ("deposit-file", Topic::Deposit(DepositStep::File)),
+    ("deposit-version", Topic::Deposit(DepositStep::Version)),
+    (
+        "deposit-collection",
+        Topic::Deposit(DepositStep::Collection),
+    ),
+    ("other", Topic::Other),
+];
 
 pub(crate) async fn help(
     State(state): State<AppState>,
@@ -35,22 +65,10 @@ async fn authorize(state: &AppState, headers: &HeaderMap, name: &str) -> Result<
     if !tokens_match(&session.csrf, token) {
         return Err(StatusCode::FORBIDDEN);
     }
-    let topic = match name {
-        "search" => Topic::Search,
-        "advanced" => Topic::Advanced,
-        "photos" => Topic::Photos,
-        "daily" => Topic::Daily,
-        "settings" => Topic::Settings,
-        "report-request" => Topic::CirculationReport(ReportStep::Request),
-        "report-editor" => Topic::CirculationReport(ReportStep::Editor),
-        "report-preview" => Topic::CirculationReport(ReportStep::Preview),
-        "deposit" => Topic::Deposit(DepositStep::Publication),
-        "deposit-file" => Topic::Deposit(DepositStep::File),
-        "deposit-version" => Topic::Deposit(DepositStep::Version),
-        "deposit-collection" => Topic::Deposit(DepositStep::Collection),
-        "other" => Topic::Other,
-        _ => return Err(StatusCode::NOT_FOUND),
-    };
+    let (_, topic) = *NAMED
+        .iter()
+        .find(|(known, _)| *known == name)
+        .ok_or(StatusCode::NOT_FOUND)?;
     let directory = Arc::clone(&state.inner.staff);
     let operator = session.identity.clone();
     let allowed = tokio::task::spawn_blocking(move || {
@@ -76,49 +94,92 @@ async fn authorize(state: &AppState, headers: &HeaderMap, name: &str) -> Result<
     Ok(topic)
 }
 
-async fn procedure(
-    state: &AppState,
-    headers: &HeaderMap,
-    name: &str,
-) -> Result<Json<Value>, StatusCode> {
-    let topic = authorize(state, headers, name).await?;
-    let advanced = "/equipe/acervo?advanced=1";
-    let guided = "/equipe/relatorios/estudio/assistente";
+/// A local procedure, by its Fluent keys.
+#[derive(Clone, Copy)]
+pub(crate) struct Procedure {
+    /// What to do.
+    pub(crate) text: &'static str,
+    /// The name of the place where it is done.
+    pub(crate) label: &'static str,
+    pub(crate) href: &'static str,
+}
+
+const fn written(topic: Topic) -> Procedure {
+    const ADVANCED: &str = "/equipe/acervo?advanced=1";
+    const GUIDED: &str = "/equipe/relatorios/estudio/assistente";
     let (text, label, href) = match topic {
-        Topic::Search => ("help-search", "bar-advanced", advanced),
-        Topic::Advanced => ("help-advanced", "bar-advanced", advanced),
-        Topic::Photos | Topic::Daily if state.photos.is_none() => {
-            return Err(StatusCode::NOT_FOUND);
-        }
+        Topic::Search => ("help-search", "bar-advanced", ADVANCED),
+        Topic::Advanced => ("help-advanced", "bar-advanced", ADVANCED),
         Topic::Photos => ("help-photos", "staff-home-catalog", "/equipe/acervo"),
         Topic::Daily => ("help-daily", "staff-home-catalog", "/equipe/acervo"),
-        Topic::Settings if state.capture_settings.is_none() => return Err(StatusCode::NOT_FOUND),
-        Topic::Settings => ("help-settings", "ai-settings-title", "/equipe/admin/ia"),
+        Topic::Settings => ("help-settings", "ai-center-title", "/equipe/admin/ia"),
         Topic::CirculationReport(ReportStep::Request) => (
             "help-report-request",
             "studio-circulation-editor",
             "/equipe/relatorios/estudio/modelo?template=circulation",
         ),
         Topic::CirculationReport(ReportStep::Editor) => {
-            ("help-report-editor", "studio-guided", guided)
+            ("help-report-editor", "studio-guided", GUIDED)
         }
         Topic::CirculationReport(ReportStep::Preview) => {
-            ("help-report-preview", "studio-guided", guided)
+            ("help-report-preview", "studio-guided", GUIDED)
         }
         Topic::Deposit(step) => {
-            if state.desk.is_none() {
-                return Err(StatusCode::NOT_FOUND);
-            }
-            let message = match step {
+            let text = match step {
                 DepositStep::Publication => "help-deposit",
                 DepositStep::File => "help-deposit-file",
                 DepositStep::Version => "help-deposit-version",
                 DepositStep::Collection => "help-deposit-collection",
             };
-            (message, "bar-scope-repositories", "/equipe/repositorio")
+            (text, "bar-scope-repositories", "/equipe/repositorio")
         }
         Topic::Other => ("help-other", "staff-home-title", "/equipe"),
     };
+    Procedure { text, label, href }
+}
+
+/// Whether what `topic` explains is in use on this server.
+fn in_use(state: &AppState, topic: Topic) -> bool {
+    match topic {
+        Topic::Photos | Topic::Daily => state.photos.is_open(),
+        Topic::Settings => state.capture_settings.is_some(),
+        Topic::Deposit(_) => state.desk.is_some(),
+        Topic::Search | Topic::Advanced | Topic::CirculationReport(_) | Topic::Other => true,
+    }
+}
+
+/// The procedures that `operator` may read now, from a blocking context. Whatever cannot be
+/// checked is left out.
+pub(crate) fn procedures(state: &AppState, operator: &StaffIdentity) -> Vec<Procedure> {
+    let Ok(Some(account)) = state.inner.staff.by_login(&operator.login) else {
+        return Vec::new();
+    };
+    let at_a_branch = || {
+        let branches = state
+            .reports
+            .as_ref()
+            .and_then(|reports| reports.circulation_branches(operator.id).ok());
+        branches.is_some_and(|branches| !branches.is_empty())
+    };
+    let topics = NAMED.iter().map(|(_, topic)| *topic);
+    topics
+        .filter(|topic| *topic != Topic::Other)
+        .filter(|topic| in_use(state, *topic) && topic.allowed(operator, &account))
+        .filter(|topic| !matches!(topic, Topic::CirculationReport(_)) || at_a_branch())
+        .map(written)
+        .collect()
+}
+
+async fn procedure(
+    state: &AppState,
+    headers: &HeaderMap,
+    name: &str,
+) -> Result<Json<Value>, StatusCode> {
+    let topic = authorize(state, headers, name).await?;
+    if !in_use(state, topic) {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let Procedure { text, label, href } = written(topic);
     let t = &state.inner.i18n;
     let mut reply = serde_json::Map::new();
     reply.insert("text".into(), json!(t.get(text)));
@@ -131,25 +192,6 @@ async fn procedure(
             "stop": t.get("guided-stop"),
             "stopped": t.get("guided-stopped"),
         });
-        reply.insert(
-            "chat".into(),
-            json!({
-                "open": t.get("guided-chat-open"),
-                "back": t.get("guided-chat-back"),
-                "hint": t.get("guided-chat-hint"),
-                "send": t.get("guided-chat-send"),
-                "clear": t.get("guided-chat-clear"),
-                "label": t.get("guided-chat-label"),
-                "you": t.get("guided-chat-you"),
-                "active": t.get("guided-chat-active"),
-                "narrow": t.get("guided-chat-narrow"),
-                "choose": t.get("guided-chat-choose"),
-                "add": t.get("guided-chat-add"),
-                "invalid": t.get("guided-chat-invalid"),
-                "changed": t.get("guided-chat-changed"),
-                "expired": t.get("guided-chat-expired"),
-            }),
-        );
         reply.insert("waiting".into(), waiting);
     }
     Ok(Json(Value::Object(reply)))
@@ -297,77 +339,4 @@ fn choices(
             })
         })
         .collect()
-}
-
-#[derive(serde::Deserialize)]
-#[serde(deny_unknown_fields)]
-struct ChatRequest {
-    message: String,
-    #[serde(default)]
-    context: String,
-    // Keep 64-bit IDs out of JavaScript numbers.
-    #[serde(default)]
-    previous: Vec<[String; 2]>,
-}
-
-pub(crate) async fn chat(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    body: axum::body::Bytes,
-) -> impl IntoResponse {
-    (
-        [(header::CACHE_CONTROL, "no-store")],
-        answer(&state, &headers, &body).await,
-    )
-}
-
-async fn answer(
-    state: &AppState,
-    headers: &HeaderMap,
-    body: &[u8],
-) -> Result<Json<Value>, StatusCode> {
-    use elzevir_app::discovery::clues::chat::{ChatError, reply};
-    use elzevir_domain::catalog::{InstanceId, WorkId};
-
-    authorize(state, headers, "search").await?;
-    let invalid = StatusCode::UNPROCESSABLE_ENTITY;
-    let input: ChatRequest = serde_json::from_slice(body).map_err(|_| invalid)?;
-    let previous = input
-        .previous
-        .iter()
-        .map(|[work, instance]| {
-            Some((
-                WorkId(work.parse().ok()?),
-                InstanceId(instance.parse().ok()?),
-            ))
-        })
-        .collect::<Option<Vec<_>>>()
-        .ok_or(invalid)?;
-    let ports = state.inner.opac.clone();
-    let result = tokio::task::spawn_blocking(move || {
-        reply(
-            &*ports.index,
-            &*ports.catalog,
-            &input.message,
-            &input.context,
-            &previous,
-        )
-    })
-    .await
-    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    authorize(state, headers, "search").await?;
-    let (context, found) = result.map_err(|error| match error {
-        ChatError::Invalid => invalid,
-        ChatError::Changed => StatusCode::CONFLICT,
-        ChatError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
-    })?;
-    let references: Vec<_> = found
-        .iter()
-        .map(|c| [c.work.0.to_string(), c.instance.0.to_string()])
-        .collect();
-    Ok(Json(json!({
-        "context": context,
-        "previous": references,
-        "candidates": choices(&state.inner.i18n, &found, &context),
-    })))
 }

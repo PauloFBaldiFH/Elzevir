@@ -15,7 +15,8 @@ The most frequent desk task is adding an item to a book the library already has.
    1. **An item barcode** (identical character for character): open that item's family and its Instance grid, with the cursor on the item's row.
    2. **Valid ISBN already registered**: open the Instance family and grid. An ISBN is valid when it contains only digits, hyphens, and `X` and the check digit matches (ISBN-10 or ISBN-13 with prefix 978 or 979). The comparison uses the matching key ([matching](record-matching.md)). ISBN-10 and ISBN-13 for the same book match with or without hyphens. If several Instances share an ISBN, use the oldest, as in matching.
    3. **Valid ISBN absent from the database**: run text search normally. For catalogers, open "+ New family" with the ISBN normalized to 13 digits in the identifiers field.
-   4. Any other code: use text search as before (accession number, call number, ISBN with an incorrect check digit).
+   4. **A serial's cover code** (the EAN-13 that starts with `977`, with or without its add-on; [receiving](../serials/receiving.md), items 31 and 32): the text search runs for its ISSN, as if the ISSN had been typed, so every record of the title is listed, and so are its later pages, filters and facets. The search box keeps the code that was read. An ISSN typed in the box is the text search it always was.
+   5. Any other code: use text search as before (accession number, call number, ISBN with an incorrect check digit).
 5. Barcode takes precedence because an item barcode can also be a valid ISBN. The item is the more specific result.
 
 ### Screen
@@ -44,17 +45,52 @@ These rules hold for the screens that take readings one after another: the patro
 19. **No shortcut is announced without effect.** A scope or tool that does not exist yet shows no shortcut in its tooltip (interface spec §22 item 6).
 20. **The header's result strip** (interface spec §22 item 2, item `W2-01`). With scripts, a reading in the Check-in or Renewal scope is sent as a part of a page (`HX-Request`) and does not leave the screen the operator is on: the server runs the operation and answers with one line, which goes on top of the strip under the header. The line gives the code and what the desk would have said (returned, sent to another branch, fine, hold found, renewed until a date, not on loan, refused with the rule's source), a check-in's with the Item's title and the next step ([check-in](../circulation/check-in.md), items 28 to 32), with the line's own action where there is one (set aside for the hold, look the Item up), reached with `Tab` or the pointer. The field is emptied as the reading leaves and keeps the focus; readings that come before the answer wait in order and go one at a time, so none is lost, joined or sent twice. Under the lines the strip counts the sequence ("2 done, 1 refused"). It is cleared when the operator picks another scope (by click or by `Alt`) or presses `Esc` with the field empty, and only then: a strip that emptied itself after a while could take away a refusal not yet read. **The strip never names the patron**, since the header is on every staff screen, the catalog's included: no name, card number or ID number goes into a line, and what needs the patron (a hold to hand over, a debt) is reached through the patron's record, as before. A scope the account may not use answers with a refused line that says the fact, the permission asked for, where the account's permissions come from and the next step (403). Without scripts, item 15 holds: the answer is the desk.
 
+### Several codes at once (item `W2-18`)
+
+A class, or a box of books read with a portable collector, arrives as a list of barcodes. The list is only a faster way to make the readings: each code is one operation of its own, with the same checks, the same refusal lines and its own History entry as if it had been read alone.
+
+21. **The list is one code per line.** Blank lines are ignored and the spaces around a code are cut. Nothing else separates codes: a space, a comma or a tab inside a line is part of the code.
+22. **A list has at most 100 codes.** A longer one is refused whole, before any operation, saying how many it has, the limit and what to do; its text stays where it was, so nothing has to be collected again. An empty list is refused too.
+23. **On the patron record**, "Lend a list" opens a field for the list, with its own button. A text of several lines pasted into the barcode field goes to that field, and the focus goes to its button: `Enter` lends the list, and a paste alone lends nothing. The list is lent at the desk branch and with the on-site box of the page.
+24. **One result line per code, in the order of the list**, after a line that counts how many were lent. A line gives the code, the title of an Item the patron now has, and what the desk says of that code read alone. A refusal does not stop the codes after it. A refusal that waits for the staff has its own button in the line, which lends that code alone (item 13), or opens its desk exception ([desk exceptions](../circulation/desk-exceptions.md), item 10) for an account that may open one. An Item on loan has no button, because no confirmation lends it ([checkout](../circulation/checkout.md), item 15).
+25. **What was not lent stays in the list**, and leaves it when it is lent later on the same record; the rest of the page's operations keep the list. A code the patron already has does not stay. Sending the same list again therefore lends nothing twice: an Item already with the patron answers that they have it, and is neither lent nor renewed.
+26. **If the database stops answering in the middle**, what was lent stays lent and the lines say so; the codes not read are named as such and stay in the list.
+27. **In the header**, a text of several lines pasted into the field in the Check-in or Renewal scope shows its codes separated by ` · `, and `Enter` sends them one at a time, as readings of item 20: one line of the strip each, here in the order of the list and above what came before. Item 22 holds. While codes of a list wait, the browser asks before leaving for another page. A renewal has no confirmation to stop at, so a renewal list sent twice renews twice, within the rule's limit.
+28. **Without scripts** the record's list works the same. The header takes one code at a time, because the browser joins the lines of a text pasted into it.
+29. Not covered: a file chosen from the disk (its text is pasted), and a list in the field of the check-in and renewal desks, which take one code at a time; the header takes a list for both.
+
+### Readings and pages sent again (item `W2-07`)
+
+30. **The same reading twice (`W2-07`).** A reader that beeps twice, a book read again from the pile, or a form sent again does nothing the second time and says so, in a neutral line with status 200, never as an error and with nothing to confirm.
+    - **Checkout.** The Item is on loan to the same patron and the loan was made in the last 5 minutes: "0001 had already been lent to this patron at 10:02, due 2026-12-20. Nothing was recorded again." A confirmation sent twice gets the same answer. An older loan asks to confirm, as before, and says how to renew it; renewing has a button of its own.
+    - **Check-in.** The Item is not on loan and its last loan ended at the same branch in the last 5 minutes: "0001 had already been returned at 10:02. Nothing was recorded again." It is not counted as an in-house use ([check-in](../circulation/check-in.md), item 10). When the readings carry a return date, the second repeats the first when both give the same moment. The rest of the line stays: the hold the Item answers with its button, the transfer, and the next step, so a desk that lost sight of the first answer gets it again.
+    - The command says that the reading was made at the staff's desk (`at_desk`). SIP2 terminals, the runs and the replay of a day of Koha do not, and keep Koha's answers.
+    - The five minutes are fixed (`elzevir_domain::repeated_reading`): they tell a repetition from another operation and are not a choice of the library.
+31. **Reloading never repeats an operation (`W2-07`).** An operation that was done, on the patron's record (checkout, a list of codes, renewal, check-in, payment, hold, message, restriction, enrolment, card, merge) or at the check-in and renewal desks, answers `303` to its own page. What it said waits in the staff session, on the server, for the next opening of that page, and shows once; the address says nothing of it. Reloading opens the page again, without the lines. The section of the record the operation belongs to is in the address, so a reload stays in it.
+    - A refusal, or a checkout that waits for a confirmation or an exception, did nothing: it answers at once, with status 422, and sending it again asks the same.
+    - A list of codes that lent something goes through the redirect with its lines and with what was not lent, still in the list. A reload lends nothing again and opens the record without them, so what is left of the list is sent, or copied, before reloading. A list that lent nothing did nothing, and answers at once.
+    - The return date mode of the check-in desk stays through the redirect and goes back to "Now" on a reload, as when the operator leaves the screen ([check-in](../circulation/check-in.md), item 26).
+    - One page keeps one answer, the last one, and a session keeps eight. A session that ended meanwhile gets the answer directly.
+    - The header's result strip is a part of a page and is not sent again by a reload (item 20).
+
 ## 2. Origin in Koha
 
 - Catalog search by barcode and ISBN: `catalogue/search.pl` (`bc` and `nb` indexes), which shows results. A single result opens the detail (`catalogue/detail.pl`).
 - ISBN normalization: `C4::Koha::NormalizeISBN` and `GetVariationsOfISBN`.
 - "Add item": `cataloguing/additem.pl?biblionumber=`.
+- List of codes: `circ/circulation.pl` with `batch` (`BatchCheckouts`, off by default). `BatchCheckoutsValidCategories` names the patron categories whose record shows that tab.
 
 ## 3. Parity
 
 `livre` (interface and search). Intentional difference: Koha opens the record detail. Elzevir opens the item grid directly, where the work happens.
 
+The list of codes is always available: it lends nothing that reading the codes one by one would not, so there is no preference to turn it on. `BatchCheckoutsValidCategories` is not kept for the same reason: in Koha it hides the tab, and each Item of any category can still be lent alone; what limits a category here is its loan rules, which every code of the list goes through.
+
 Items 12 to 19 have their proof in `e2e/operate-by-code.mjs`, with a simulated barcode reader, and in `crates/elzevir-web/tests/`.
+
+Items 21 to 28 have theirs in `crates/elzevir-app/src/code_list.rs`, `crates/elzevir/tests/loan_refusal_lines.rs` (`code_list`) and `e2e/operate-by-code.mjs`, with 30 codes.
+
+Items 30 and 31 have theirs in `crates/elzevir/tests/operate_by_code/repeated.rs` and `crates/elzevir-store/tests/in_library.rs`, and the reload in a browser in `e2e/operate-by-code.mjs`.
 
 Tests: `crates/elzevir-app/src/listing.rs` (decision rule, case by case), `crates/elzevir-store/tests/listing.rs` (barcode and ISBN-10/13 lookup on oracle records), and `crates/elzevir-web/tests/staff_catalog.rs` (page attributes and form with ISBN).
 
@@ -62,4 +98,4 @@ Tests: `crates/elzevir-app/src/listing.rs` (decision rule, case by case), `crate
 
 - External drafts (Z39.50, SRU, AI) for an ISBN absent from the local database: Phase 4, behind `DraftSource` (interaction spec §17).
 - Duplicate warning when entering an existing ISBN inside the new-family form (§6.3 item 5). Today a scan in search resolves it before the form opens.
-- Scanned ISSN (serials).
+- Opening the grid of a serial's record, or receiving an issue, from the search field: issues are received on the serials' own screen ([receiving](../serials/receiving.md), section 12).

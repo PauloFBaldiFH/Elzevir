@@ -140,6 +140,12 @@ pub struct CheckinRequest {
     /// `at`. Koha: the `$return_date` of `AddReturn`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub returned: Option<ReturnDate>,
+    /// The Item was read at the staff's desk, where the same Item may be read twice by
+    /// mistake: a reading that repeats a check-in made moments ago says so and is not
+    /// counted as a use in the library (docs/specs/catalog/barcode-scan.md, item 30). A
+    /// terminal and the runs do not ask, and keep Koha's answer.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub at_desk: bool,
 }
 
 /// A return date given with a check-in, and who gives it
@@ -196,6 +202,8 @@ pub struct CheckedIn {
     pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
     /// The check-in was recorded as an in-house use (Koha: `LocalUse`).
     pub local_use: bool,
+    /// When the Item had come back, when this reading only repeats that check-in.
+    pub repeats: Option<DateTime>,
 }
 
 /// Why a checkin did not happen.
@@ -348,11 +356,22 @@ pub struct PatronLoan {
     pub renewals: u32,
     /// How many more renewals the rules allow (Koha: `GetRenewCount`, `renewsleft`).
     pub renewals_left: u32,
+    /// The soonest it may be renewed, when a rule sets one (Koha: `GetSoonestRenewDate`).
+    pub renewable_from: Option<Zoned>,
     /// A loan to be used inside the library.
     pub on_site: bool,
     /// The automatic renewal, while the loan and its patron have it on
     /// (docs/specs/circulation/automatic-renewal.md, item 17).
     pub auto_renewal: Option<ScheduledRenewal>,
+}
+
+/// A loan made moments ago.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecentLoan {
+    /// When it was made.
+    pub issued: Zoned,
+    /// When it is due.
+    pub due: Zoned,
 }
 
 /// A loan the daily run renews automatically.
@@ -401,6 +420,24 @@ impl PatronLoan {
     pub fn urgency(&self, now: &Zoned) -> LoanUrgency {
         LoanUrgency::of(&self.due, now)
     }
+
+    /// From when it may be renewed, while a renewal is left and that moment is still ahead
+    /// (docs/specs/circulation/renewal.md, item 20). An on-site loan is never renewed.
+    #[must_use]
+    pub fn opens_for_renewal(&self, now: &Zoned) -> Option<&Zoned> {
+        self.renewable_from
+            .as_ref()
+            .filter(|from| !self.on_site && self.renewals_left > 0 && *from > now)
+    }
+}
+
+/// The due date a checkout would give.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DuePreview {
+    /// The name of the circulation policy it is for.
+    pub policy: String,
+    /// The due date.
+    pub due: Zoned,
 }
 
 /// The circulation desk: the patron's loans and suspension, and the circulation commands
@@ -413,6 +450,20 @@ pub trait LoanDesk: Send + Sync {
     ///
     /// Returns [`CirculationDeskError::Unavailable`] when the store cannot be read.
     fn loans_held_by_others(&self, patron: PatronId) -> Result<Vec<ItemId>, CirculationDeskError>;
+
+    /// The patron's loan of the Item with `barcode`, when it was made so shortly before
+    /// `now` that reading the Item again repeats that checkout
+    /// (docs/specs/catalog/barcode-scan.md, item 30).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn lent_moments_ago(
+        &self,
+        patron: PatronId,
+        barcode: &str,
+        now: &Zoned,
+    ) -> Result<Option<RecentLoan>, CirculationDeskError>;
 
     /// The patron's loans, the first due first.
     ///
@@ -463,6 +514,22 @@ pub trait LoanDesk: Send + Sync {
         branch: BranchId,
         now: &Zoned,
     ) -> Result<Option<Vec<elzevir_domain::situation::SituationLine>>, CirculationDeskError>;
+
+    /// The due date a checkout to `patron` at `now` would give, before it happens
+    /// (docs/specs/circulation/checkout.md, item 30): of the Item with `barcode`, or of the
+    /// policy lent most lately, at the desk's `branch`. `None` when there is nothing to say:
+    /// an unknown patron or barcode, no Item yet, or a period that gives no date.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn due_preview(
+        &self,
+        patron: PatronId,
+        branch: BranchId,
+        barcode: Option<&str>,
+        now: &Zoned,
+    ) -> Result<Option<DuePreview>, CirculationDeskError>;
 
     /// The return date a reading of the return box takes at `branch` at `now`: the last
     /// open day before today, as the branch's day count (`daysmode`) reads the calendar, at
@@ -559,6 +626,25 @@ pub trait LoanDesk: Send + Sync {
         &self,
         branch: Option<BranchId>,
     ) -> Result<Vec<crate::waiting_holds::WaitingHold>, CirculationDeskError>;
+
+    /// Every title with holds in its queue, in no particular order
+    /// (docs/specs/circulation/holds.md, item 52).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn queued_titles(&self) -> Result<Vec<crate::hold_queue::QueuedTitle>, CirculationDeskError>;
+
+    /// The holds of a title and its Items; `None` when there is no such Instance
+    /// (docs/specs/circulation/holds.md, items 53 and 54).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn title_queue(
+        &self,
+        instance: elzevir_domain::catalog::InstanceId,
+    ) -> Result<Option<crate::hold_queue::TitleQueue>, CirculationDeskError>;
 
     /// What the slip of a hold set aside says; `None` when the hold is not set aside
     /// (docs/specs/circulation/holds.md, items 47 to 49).
@@ -660,6 +746,7 @@ mod tests {
             renewed: None,
             renewals: 0,
             renewals_left: 0,
+            renewable_from: None,
             on_site: false,
             auto_renewal: None,
         }

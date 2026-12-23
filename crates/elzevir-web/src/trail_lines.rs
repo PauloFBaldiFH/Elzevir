@@ -11,6 +11,7 @@ use elzevir_app::item_status::StatusName;
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What};
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
 
 /// The names of the branches where the page's operations were made, by id. A branch that is
@@ -44,6 +45,8 @@ pub(crate) struct Words<'a> {
     statuses: Vec<StatusName>,
     /// The branches a line may name, by id; any other is named by its number.
     branches: BTreeMap<i64, String>,
+    /// The hold whose History this is, if it is one's.
+    hold: Option<i64>,
 }
 
 impl<'a> Words<'a> {
@@ -55,7 +58,13 @@ impl<'a> Words<'a> {
             patrons: BTreeMap::new(),
             statuses: Vec::new(),
             branches: BTreeMap::new(),
+            hold: None,
         }
+    }
+
+    /// The same words, in the History of `hold`, when the entity is one.
+    pub(crate) fn about_hold(self, hold: Option<i64>) -> Self {
+        Self { hold, ..self }
     }
 
     /// The same words, naming these branches.
@@ -76,6 +85,7 @@ impl<'a> Words<'a> {
             patrons,
             statuses,
             branches: BTreeMap::new(),
+            hold: None,
         }
     }
 
@@ -111,6 +121,7 @@ impl<'a> Words<'a> {
             desk: entry.desk().map(|desk| self.branch(desk.0)),
             what,
             changes,
+            undo: None,
         }
     }
 
@@ -161,18 +172,7 @@ impl<'a> Words<'a> {
                 said(&[("state", if on { "on" } else { "off" })]),
                 Vec::new(),
             ),
-            What::Paid { kind, amount } => {
-                let kind = match kind {
-                    PaymentKind::Payment => "trail-paid-payment",
-                    PaymentKind::Writeoff => "trail-paid-writeoff",
-                    PaymentKind::Replacement => "trail-paid-replacement",
-                    PaymentKind::Compensation => "trail-paid-compensation",
-                };
-                (
-                    t.get_with(kind, "amount", &crate::circulation::money(t, amount)),
-                    Vec::new(),
-                )
-            }
+            What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
             What::Status { status, from, to } => {
                 let label = |number| crate::item_status::label(t, &self.statuses, status, number);
                 (
@@ -198,10 +198,19 @@ impl<'a> Words<'a> {
                     None => (said(&[]), Vec::new()),
                 }
             }
+            What::HidFromPublic {
+                rules,
+                hides_emptied_records,
+                exempt_categories,
+            } => (
+                crate::opac_rules::said(t, rules, hides_emptied_records, exempt_categories),
+                Vec::new(),
+            ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
-            what @ (What::Reports { .. } | What::ActiveBranch { .. } | What::Reach { .. }) => {
-                (self.of_branch(&what), Vec::new())
-            }
+            what @ (What::Reports { .. }
+            | What::ActiveBranch { .. }
+            | What::Reach { .. }
+            | What::MovedInQueue { .. }) => (self.of_place(&what), Vec::new()),
             What::Chose {
                 choices, reason, ..
             } => {
@@ -215,20 +224,34 @@ impl<'a> Words<'a> {
                 }
                 (line, Vec::new())
             }
-            What::Renamed { was, became } => (
-                match was {
-                    Some(was) => t.get_texts(
-                        "trail-heading-changed",
-                        &[("was", &was), ("became", &became)],
-                    ),
-                    None => t.get_with("trail-heading-set", "became", &became),
-                },
+            What::ChoseForCatalog(choice) => (
+                said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),
             ),
+            What::Renamed { was, became, terms } => (
+                self.renamed(was.as_deref(), &became, terms.as_deref()),
+                Vec::new(),
+            ),
+            What::SearchTerms(terms) => (search_terms(t, &terms), Vec::new()),
         }
     }
 
-    /// An account given or denied a branch's circulation reports.
+    /// A heading and, when the trail knows it, the one it replaced; then the search-only
+    /// terms the same edit left.
+    fn renamed(&self, was: Option<&str>, became: &str, terms: Option<&[String]>) -> String {
+        let mut line = match was {
+            Some(was) => self
+                .t
+                .get_texts("trail-heading-changed", &[("was", was), ("became", became)]),
+            None => self.t.get_with("trail-heading-set", "became", became),
+        };
+        if let Some(terms) = terms {
+            line.push_str(". ");
+            line.push_str(&search_terms(self.t, terms));
+        }
+        line
+    }
+
     /// A branch by its name, or by its number once it is gone.
     fn branch(&self, branch: i64) -> String {
         self.branches.get(&branch).cloned().unwrap_or_else(|| {
@@ -237,9 +260,10 @@ impl<'a> Words<'a> {
         })
     }
 
-    /// A line about a staff account and branches: a report branch given or taken back, the
-    /// session's active branch changed, or the reach set; empty for any other line.
-    fn of_branch(&self, what: &What) -> String {
+    /// A line about a place: a report branch given to an account or taken back, the session's
+    /// active branch changed, the reach set, or a hold moved in its queue; empty for any
+    /// other line.
+    fn of_place(&self, what: &What) -> String {
         let t = self.t;
         match what {
             What::Reports {
@@ -257,6 +281,23 @@ impl<'a> Words<'a> {
             What::ActiveBranch { branch } => {
                 t.get_with("trail-staff-active-branch", "branch", &self.branch(*branch))
             }
+            What::MovedInQueue {
+                hold,
+                from,
+                to,
+                reason,
+            } => t.get_texts(
+                if self.hold.is_some_and(|shown| shown != *hold) {
+                    "trail-circ-move-hold-other"
+                } else {
+                    "trail-circ-move-hold"
+                },
+                &[
+                    ("from", &from.to_string()),
+                    ("to", &to.to_string()),
+                    ("reason", reason),
+                ],
+            ),
             What::Reach { branches: None } => t.get("trail-staff-set-reach-everywhere"),
             What::Reach {
                 branches: Some(branches),
@@ -313,6 +354,7 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::Surname => "patron-surname",
         PatronPart::FirstName => "patron-first-name",
         PatronPart::IdNumber => "patron-cpf",
+        PatronPart::ExternalId => "patron-external-id",
         PatronPart::DateOfBirth => "patron-date-of-birth",
         PatronPart::Email => "patron-email",
         PatronPart::Phone => "patron-phone",
@@ -326,6 +368,17 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::ReadingHistory => "patron-reading-history",
         PatronPart::AdditionalFields => "trail-additional-fields",
     }
+}
+
+/// What the patron's account received, with the amount.
+fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
+    let kind = match kind {
+        PaymentKind::Payment => "trail-paid-payment",
+        PaymentKind::Writeoff => "trail-paid-writeoff",
+        PaymentKind::Replacement => "trail-paid-replacement",
+        PaymentKind::Compensation => "trail-paid-compensation",
+    };
+    t.get_with(kind, "amount", &crate::circulation::money(t, amount))
 }
 
 /// The words a line that went through a desk exception ends with (desk-exceptions.md,
@@ -354,4 +407,13 @@ fn return_date_text(t: &I18n, date: &ReturnDate) -> String {
     };
     let at = date.moment().datetime();
     t.get_with(key, "date", &crate::return_when::moment(t, at))
+}
+
+/// What an edit of an authority says of its search-only terms (authorities.md, item 62).
+fn search_terms(t: &I18n, terms: &[String]) -> String {
+    if terms.is_empty() {
+        t.get("trail-search-terms-none")
+    } else {
+        t.get_with("trail-search-terms", "terms", &terms.join("; "))
+    }
 }

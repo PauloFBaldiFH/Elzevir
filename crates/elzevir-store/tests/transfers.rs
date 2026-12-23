@@ -174,6 +174,7 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: surname.to_owned(),
                 first_name: Some("Ana".to_owned()),
+                external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
@@ -261,6 +262,7 @@ impl Library {
                 desk,
                 at: AT.parse().unwrap(),
                 returned: None,
+                at_desk: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done.hold,
@@ -362,6 +364,7 @@ fn an_item_leaves_from_the_desk_replaces_an_open_transfer_and_can_be_cancelled()
             desk: north,
             at: AT.parse().unwrap(),
             returned: None,
+            at_desk: false,
         })),
     )
     .unwrap();
@@ -455,6 +458,7 @@ fn a_transfer_limit_refuses_the_transfer_and_the_return_from_that_branch() {
                 desk: north,
                 at: AT.parse().unwrap(),
                 returned: None,
+                at_desk: false,
             })),
         )
     };

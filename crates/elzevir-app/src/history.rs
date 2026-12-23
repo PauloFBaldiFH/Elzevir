@@ -16,6 +16,15 @@ use crate::commands::WriteCommand;
 /// Most entries a history shows; older ones are left out.
 pub const HISTORY_LIMIT: usize = 100;
 
+/// `blocks`, and the records of the Items among them.
+fn with_records(blocks: &[EntityRef], records: &[InstanceId]) -> Vec<EntityRef> {
+    let records = records.iter().map(|record| EntityRef {
+        entity: EntityKind::Instance,
+        id: record.0,
+    });
+    blocks.iter().copied().chain(records).collect()
+}
+
 /// The entities a catalog command touched, given what it returned: the ones whose
 /// history it belongs to.
 #[must_use]
@@ -86,12 +95,9 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             .collect(),
         // Everything that went for good, and the records its Items had (record-bin.md, item
         // 46).
-        CatalogOutput::Purged(purged) => purged
-            .blocks
-            .iter()
-            .copied()
-            .chain(purged.records.iter().map(|i| instance(i.0)))
-            .collect(),
+        CatalogOutput::Purged(purged) => with_records(&purged.blocks, &purged.records),
+        // Every block that went back, and the records of the Items (undo.md, item 23).
+        CatalogOutput::Undone(undone) => with_records(&undone.blocks, &undone.records),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -144,6 +150,8 @@ fn each_instance(instances: impl Iterator<Item = InstanceId>) -> Vec<EntityRef> 
 /// One entry of the `audit_log` that touched an entity, as the store reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoggedCommand {
+    /// Its place in the log.
+    pub seq: i64,
     /// When it was applied, `YYYY-MM-DDTHH:MM:SSZ` in UTC; `None` before the log kept it.
     pub at: Option<String>,
     /// The login of the staff account it came from; `None` for imports and the command
@@ -186,6 +194,22 @@ pub trait HistoryReader: Send + Sync {
         let _ = (instance, limit);
         Ok(Vec::new())
     }
+
+    /// The newest save that is still the last one of any of `saved`: the one to offer to
+    /// undo (docs/specs/catalog/undo.md, items 24 and 25).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn last_save(&self, saved: &[crate::undo::Saved]) -> Result<Option<i64>, CatalogReadError>;
+
+    /// The entry `seq` of the log, with what it changed that can go back; `None` when the
+    /// log has no such entry.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn save(&self, seq: i64) -> Result<Option<crate::undo::KeptSave>, CatalogReadError>;
 }
 
 /// Most source rows the "Import origin" panel shows for one Instance.
@@ -258,6 +282,8 @@ pub enum Change {
     /// These Items of it, by barcode, else accession number, else number, went for good from
     /// the bin (docs/specs/catalog/record-bin.md, item 46).
     ItemsPurged(Vec<String>),
+    /// The change another entry of the log made was undone (undo.md, item 23).
+    Undone,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
@@ -342,20 +368,9 @@ fn change_of(command: &WriteCommand) -> Change {
             }
             .to_owned(),
         )]),
-        CatalogCommand::UnlinkAuthority(unlink) => Change::Edited(vec![Part::Field(
-            match unlink.authority {
-                LinkedAuthority::Agent(_) => "Contributions",
-                LinkedAuthority::Subject(_) => "Subjects",
-            }
-            .to_owned(),
-        )]),
-        CatalogCommand::MergeAuthorities(merge) => Change::Edited(vec![Part::Field(
-            match merge.pair.from() {
-                LinkedAuthority::Agent(_) => "Contributions",
-                LinkedAuthority::Subject(_) => "Subjects",
-            }
-            .to_owned(),
-        )]),
+        CatalogCommand::UnlinkAuthority(unlink) => authority_edited(unlink.authority),
+        CatalogCommand::NameInWork(change) => authority_edited(change.authority),
+        CatalogCommand::MergeAuthorities(merge) => authority_edited(merge.pair.from()),
         CatalogCommand::LinkToRecords(linking) => Change::Edited(
             ["Contributions", "Subjects"]
                 .into_iter()
@@ -380,6 +395,7 @@ fn change_of(command: &WriteCommand) -> Change {
         },
         CatalogCommand::RestoreDeletion(_) => Change::DeletionRestored,
         CatalogCommand::PurgeDeletion(_) => Change::ItemsPurged(Vec::new()),
+        CatalogCommand::UndoSave(_) => Change::Undone,
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
@@ -389,6 +405,17 @@ fn change_of(command: &WriteCommand) -> Change {
 /// The part a Work or Instance change names: its variant, or its property for the
 /// statements of one property. Read from the change's own JSON, so a new variant needs
 /// no line here.
+/// The field of a Work where an authority of this kind stands.
+fn authority_edited(authority: LinkedAuthority) -> Change {
+    Change::Edited(vec![Part::Field(
+        match authority {
+            LinkedAuthority::Agent(_) => "Contributions",
+            LinkedAuthority::Subject(_) => "Subjects",
+        }
+        .to_owned(),
+    )])
+}
+
 fn part(change: &impl serde::Serialize) -> Part {
     match serde_json::to_value(change) {
         Ok(Json::String(name)) => Part::Field(name),
@@ -417,6 +444,7 @@ mod tests {
 
     fn logged(command: &WriteCommand) -> LoggedCommand {
         LoggedCommand {
+            seq: 1,
             at: Some("2026-11-16T15:00:00Z".to_owned()),
             actor: Some("ana".to_owned()),
             command: serde_json::to_string(command).unwrap(),

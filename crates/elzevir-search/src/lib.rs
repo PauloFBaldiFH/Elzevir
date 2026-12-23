@@ -20,6 +20,7 @@ mod pages;
 mod schema;
 mod spelling;
 mod subscriptions;
+mod visibility;
 
 pub use acquisitions::AcquisitionsIndex;
 pub use authorities::TantivyAuthorities;
@@ -47,7 +48,7 @@ use tantivy::collector::{Count, TopDocs};
 use tantivy::directory::MmapDirectory;
 use tantivy::query::{
     AllQuery, BooleanQuery, BoostQuery, Occur, Query, QueryParser, RangeQuery, RegexQuery,
-    TermQuery, TermSetQuery,
+    TermQuery,
 };
 use tantivy::schema::{IndexRecordOption, Schema, Value};
 use tantivy::{
@@ -62,6 +63,7 @@ use crate::schema::{
     ACQUIRED_FIRST, ACQUIRED_LAST, AUTHOR_SORT, Fields, HUB_FAMILY, SHELF_SORT, TITLE_SORT,
     YEAR_SORT,
 };
+use crate::visibility::audience;
 
 /// Index writer memory per indexing thread. Tantivy needs at least 15 MB per thread.
 const MEMORY_PER_THREAD: usize = 32 * 1024 * 1024;
@@ -82,10 +84,10 @@ pub struct TantivyIndex {
     writer: Mutex<IndexWriter>,
     reader: IndexReader,
     /// The facets of the whole catalog, every value of each, by searcher generation, for
-    /// the OPAC and for the staff: every browsing page shows them, a page with filters
+    /// each scope: every browsing page shows them, a page with filters
     /// counts each filtered facet as if its filters were not there, and they change only
     /// with a commit.
-    whole: Mutex<[Option<WholeCounts>; 2]>,
+    whole: Mutex<[Option<WholeCounts>; 3]>,
     /// The counts of the searches asked lately, other than the whole catalog's
     /// (docs/specs/catalog/facets.md, item 12a).
     counted: facet_cache::FacetCache,
@@ -102,27 +104,6 @@ pub struct TantivyIndex {
     /// The outbox cursor of the newest searcher: stored after each reload, so a searcher
     /// taken after reading it holds at least the changes up to it.
     searchable: AtomicI64,
-}
-
-/// What a scope leaves out, read before the searcher it applies to
-/// (docs/specs/catalog/opac-visibility.md, item 7).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Seen {
-    /// The staff see every document.
-    Everything,
-    /// The public: the documents the index marks hidden, and the Instances the database
-    /// hides whose change the index may not hold yet.
-    Public(Vec<u64>),
-}
-
-impl Seen {
-    /// Whether the index alone decides, so counts kept by searcher generation still hold.
-    fn index_decides(&self) -> bool {
-        match self {
-            Self::Everything => true,
-            Self::Public(pending) => pending.is_empty(),
-        }
-    }
 }
 
 impl TantivyIndex {
@@ -205,7 +186,7 @@ impl TantivyIndex {
             fields,
             writer: Mutex::new(writer),
             reader,
-            whole: Mutex::new([None, None]),
+            whole: Mutex::new([None, None, None]),
             counted: facet_cache::FacetCache::new(facet_cache::LIMIT),
             facet_terms: Arc::default(),
             shared: Mutex::new(None),
@@ -284,7 +265,7 @@ impl TantivyIndex {
                 .hub
                 .map_or(id(source.work.0), |hub| id(hub.0) | HUB_FAMILY),
         );
-        document.add_u64(f.opac_hidden, u64::from(source.opac_hidden));
+        document.add_u64(f.opac_hidden, audience(source.finders));
         for host in &source.host_records {
             document.add_u64(f.host, id(host.0));
         }
@@ -623,50 +604,6 @@ impl TantivyIndex {
         Ok(shared)
     }
 
-    /// The OPAC leaves out the Instances hidden from it; the staff sees them all.
-    /// What `scope` leaves out (docs/specs/catalog/opac-visibility.md, item 7). Read it
-    /// **before** the searcher it applies to: the searcher then holds at least the
-    /// changes up to the cursor the database was asked from.
-    ///
-    /// # Errors
-    ///
-    /// When the database cannot be read: the public sees nothing rather than a record the
-    /// staff hid.
-    pub(crate) fn seen(&self, scope: SearchScope) -> Result<Seen, SearchError> {
-        if scope == SearchScope::Staff {
-            return Ok(Seen::Everything);
-        }
-        let Some(database) = &self.visibility else {
-            return Ok(Seen::Public(Vec::new()));
-        };
-        let cursor = self.searchable.load(AtomicOrdering::Acquire);
-        let hidden = database.hidden_after(cursor)?;
-        Ok(Seen::Public(
-            hidden.into_iter().map(|instance| id(instance.0)).collect(),
-        ))
-    }
-
-    fn scoped(&self, query: Box<dyn Query>, seen: &Seen) -> Box<dyn Query> {
-        let Seen::Public(pending) = seen else {
-            return query;
-        };
-        let hidden = TermQuery::new(
-            Term::from_field_u64(self.fields.opac_hidden, 1),
-            IndexRecordOption::Basic,
-        );
-        let mut clauses: Vec<(Occur, Box<dyn Query>)> =
-            vec![(Occur::Must, query), (Occur::MustNot, Box::new(hidden))];
-        if !pending.is_empty() {
-            let pending = TermSetQuery::new(
-                pending
-                    .iter()
-                    .map(|&instance| Term::from_field_u64(self.fields.instance, instance)),
-            );
-            clauses.push((Occur::MustNot, Box::new(pending)));
-        }
-        Box::new(BooleanQuery::new(clauses))
-    }
-
     fn hit(&self, score: f32, document: &TantivyDocument) -> Option<SearchHit> {
         let number = |field| {
             document
@@ -922,7 +859,11 @@ impl SearchIndex for TantivyIndex {
                    only: Option<Facet>|
          -> Result<Arc<FacetCounts>, SearchError> {
             let whole = narrowed.is_plain() && !repository;
-            let slot = usize::from(scope == SearchScope::Staff);
+            let slot = match scope {
+                SearchScope::Public => 0,
+                SearchScope::Exempt => 1,
+                SearchScope::Staff => 2,
+            };
             if whole && cacheable {
                 // A poisoned cache only holds counts; they are recomputed below.
                 let cached = self.whole.lock().unwrap_or_else(PoisonError::into_inner);
@@ -1062,6 +1003,7 @@ fn unscored<K>(found: Vec<(K, DocAddress)>) -> Vec<(Score, DocAddress)> {
 #[cfg(test)]
 mod tests {
     use elzevir_app::advanced_search::Rows;
+    use elzevir_app::search::Finders;
     use elzevir_app::search::{DayRange, FACET_VALUES, YearRange};
 
     use super::*;
@@ -1127,7 +1069,7 @@ mod tests {
             collections: Vec::new(),
             available: false,
             year: Some("1998".to_owned()),
-            opac_hidden: false,
+            finders: Finders::Everyone,
             item_statuses: Vec::new(),
             acquired: Vec::new(),
             shelf_key: None,
@@ -1216,7 +1158,7 @@ mod tests {
                         4 => vec![],
                         _ => vec!["004.2 M57".into()],
                     },
-                    opac_hidden: id == 5,
+                    finders: Finders::of(id == 5),
                     contributors: vec!["Mira".into()],
                     ..document(id, id, None, &[], &[])
                 })
@@ -1254,7 +1196,7 @@ mod tests {
                         4 => None,
                         _ => Some("869.31".into()),
                     },
-                    opac_hidden: id == 5,
+                    finders: Finders::of(id == 5),
                     year: Some(if id == 6 { "1989" } else { "1990" }.into()),
                     contributors: vec![if id == 7 { "Vale" } else { "Mira" }.into()],
                     ..document(id, id, None, &[], &[])
@@ -1292,7 +1234,7 @@ mod tests {
                         3 => vec![],
                         _ => vec!["03785955".into()],
                     },
-                    opac_hidden: id == 4,
+                    finders: Finders::of(id == 4),
                     year: Some(if id == 5 { "1989" } else { "1990" }.into()),
                     ..document(id, id, None, &[], &[])
                 })
@@ -1329,7 +1271,7 @@ mod tests {
                         3 => vec![],
                         _ => vec!["9780804429573".into()],
                     },
-                    opac_hidden: id == 4,
+                    finders: Finders::of(id == 4),
                     year: Some(if id == 5 { "1989" } else { "1990" }.into()),
                     contributors: vec![if id == 6 { "Vale" } else { "Mira" }.into()],
                     ..document(id, id, None, &[], &[])
@@ -1372,7 +1314,7 @@ mod tests {
                     } else {
                         vec![]
                     },
-                    opac_hidden: id == 4,
+                    finders: Finders::of(id == 4),
                     year: Some(if id == 5 { "1991" } else { "1992" }.into()),
                     contributors: vec![if id == 6 { "Vale" } else { "Mira" }.into()],
                     ..document(id, id, None, &[], &[])
@@ -1398,7 +1340,7 @@ mod tests {
             subjects: vec![if id == 3 { "Lakes" } else { "Rivers" }.into()],
             contributors: vec![if id == 7 { "Mira" } else { "Vale" }.into()],
             year: year.map(str::to_owned),
-            opac_hidden: id == 6,
+            finders: Finders::of(id == 6),
             ..document(id, id, None, &[], &[])
         };
         let index = indexed(vec![
@@ -1447,7 +1389,7 @@ mod tests {
                 4 => Some("1999".to_owned()),
                 _ => Some("1998".to_owned()),
             },
-            opac_hidden: id == 5,
+            finders: Finders::of(id == 5),
             ..document(id, id, None, &[], &[])
         });
         let index = indexed(books.collect());
@@ -1501,7 +1443,7 @@ mod tests {
             place: Some(if id == 3 { "Lisboa" } else { "Porto" }.into()),
             series: vec![if id == 4 { "Sails" } else { "Tides" }.into()],
             year: Some(if id == 5 { "1999" } else { "2000" }.into()),
-            opac_hidden: id == 6,
+            finders: Finders::of(id == 6),
             ..document(id, if id == 3 { 2 } else { id }, None, &[], &[])
         });
         let index = indexed(books.collect());
@@ -1542,7 +1484,7 @@ mod tests {
             organizations: vec![if id == 3 { "Forum" } else { "North" }.into()],
             meetings: vec![if id == 4 { "Vale" } else { "Forum" }.into()],
             year: Some(if id == 5 { "1999" } else { "2000" }.into()),
-            opac_hidden: id == 6,
+            finders: Finders::of(id == 6),
             ..document(id, id, None, &[], &[])
         });
         let index = indexed(books.collect());
@@ -1589,7 +1531,7 @@ mod tests {
                 8 => Some("1999".into()),
                 _ => Some("2000".into()),
             },
-            opac_hidden: id == 9,
+            finders: Finders::of(id == 9),
             ..document(id, id, None, &[], &[])
         });
         let index = indexed(books.collect());
@@ -1645,7 +1587,7 @@ mod tests {
                 series: vec![heading(6)],
                 publisher: Some(heading(7)),
                 place: Some(heading(8)),
-                opac_hidden: id == 9,
+                finders: Finders::of(id == 9),
                 ..document(id, id, None, &[], &[])
             }
         });
@@ -1690,7 +1632,7 @@ mod tests {
             title_key: sort_key(title),
             contributors: vec![author.to_owned()],
             subjects: vec![subject.to_owned()],
-            opac_hidden: id == 2,
+            finders: Finders::of(id == 2),
             ..document(id, id, None, &[], &[])
         };
         let index = indexed(vec![
@@ -1742,7 +1684,7 @@ mod tests {
             title: title.to_owned(),
             work_title: title.to_owned(),
             title_key: sort_key(title),
-            opac_hidden: id == 5,
+            finders: Finders::of(id == 5),
             ..document(id, id, None, &[], &[])
         };
         let index = indexed(vec![
@@ -1787,7 +1729,7 @@ mod tests {
                     series: vec![if id == 4 { "Tides" } else { "Rain" }.into()],
                     place: Some(if id == 5 { "Lisboa" } else { "Porto" }.into()),
                     year: Some(if id == 6 { "1999" } else { "2001" }.into()),
-                    opac_hidden: id == 7,
+                    finders: Finders::of(id == 7),
                     ..document(id, if id == 2 { 1 } else { id }, None, &[], &[])
                 })
                 .collect(),
@@ -2854,7 +2796,7 @@ mod tests {
             .map(|(instance, state)| {
                 let mut document = document(instance, instance, None, &["por"], &[]);
                 document.deposit = state;
-                document.opac_hidden = instance == 5;
+                document.finders = Finders::of(instance == 5);
                 if instance == 1 {
                     document.repository = Some(PublishedDeposit {
                         id: DepositId(1),

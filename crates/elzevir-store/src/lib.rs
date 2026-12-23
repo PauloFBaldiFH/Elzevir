@@ -13,17 +13,22 @@
 //! - **Effects** that must happen after a commit (reindexing, notices) are written to
 //!   `effect_outbox` inside the same transaction as the change that causes them.
 
+mod account_messages;
 mod accounts;
 mod appearance;
 mod audit_entities;
 pub mod author_tables;
 mod authorities;
 mod authority_export;
+mod authority_impact;
 mod authority_import;
+mod authority_in_work;
 mod authority_index;
 mod authority_linking;
 mod authority_merge;
+mod authority_search_terms;
 mod authority_unlink;
+mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
 mod automatic_barcodes;
@@ -45,6 +50,7 @@ mod recipe_catalog;
 pub use recipe_catalog::review_recipe_page;
 mod recipe_patrons;
 pub use recipe_patrons::{recipe_patron_access, recipe_patron_cursor, review_recipe_patron_page};
+mod ai_center;
 mod ai_settings;
 mod authority_matching;
 mod authority_occurrences;
@@ -78,6 +84,7 @@ mod desk_day;
 mod desk_notices;
 mod digest;
 mod due_notices;
+mod due_preview;
 mod editing;
 mod editor;
 mod effects;
@@ -102,6 +109,7 @@ mod order_lines;
 mod order_receipt_undo;
 mod order_receipts;
 mod order_transfers;
+mod own_ai_key;
 pub use elzevir::{can_review_mixed_import, cli_mixed_import_access, cli_operator_standing};
 pub use staff_profiles::Standing;
 mod error;
@@ -111,7 +119,10 @@ mod history;
 mod hold_cancellation_notice;
 mod hold_cancellation_requests;
 mod hold_history;
+mod hold_placed_notices;
+mod hold_queue;
 mod hold_reasons;
+mod hold_reminders;
 mod hold_slip;
 mod hold_suspension;
 mod holds;
@@ -184,7 +195,9 @@ mod notice_center;
 mod notice_destinations;
 mod notices;
 mod oai;
+mod opac_rules;
 mod overdue_fines;
+mod overdue_reports;
 mod page_index;
 mod password_recovery;
 mod patron_deletion;
@@ -192,6 +205,7 @@ mod patron_desk;
 mod patron_details;
 mod patron_ended_holds;
 mod patron_enrolment;
+mod patron_erasure;
 mod patron_export;
 mod patron_fields;
 mod patron_import;
@@ -230,6 +244,7 @@ mod readers;
 mod receipts;
 mod record_bin;
 mod record_lists;
+mod record_use;
 mod registries;
 mod renewals;
 mod reports;
@@ -248,6 +263,7 @@ mod serial_alerts;
 mod shelf;
 mod situation;
 mod staff_accounts;
+mod staff_navigation;
 mod staff_profiles;
 mod starting_rules;
 mod statements;
@@ -291,6 +307,12 @@ pub struct Store<H: CommandHandler> {
     readers: ReadPool,
     /// The registries an Item refers to, kept until the database changes.
     code_lists: versioned::Versioned<elzevir_app::catalog::CodeLists>,
+    /// The authorities that carry one identifier, read once for each change outside the
+    /// circulation desk.
+    shared_identifiers: versioned::Versioned<elzevir_app::authority_duplicates::DuplicateInput>,
+    /// The groups of likely duplicates, computed once for each change outside the
+    /// circulation desk.
+    duplicate_groups: versioned::Versioned<Vec<elzevir_app::authority_duplicates::DuplicateGroup>>,
     /// The file's circulation values, which every read of the policy resolves with.
     circulation: elzevir_domain::policy::CirculationFile,
 }
@@ -305,6 +327,8 @@ impl<H: CommandHandler> Store<H> {
             mut writer,
             readers,
             code_lists: _,
+            shared_identifiers: _,
+            duplicate_groups: _,
             circulation: _,
         } = self;
         drop(readers);
@@ -325,6 +349,8 @@ impl<H: CommandHandler> Store<H> {
             writer,
             readers,
             code_lists: versioned::Versioned::default(),
+            shared_identifiers: versioned::Versioned::default(),
+            duplicate_groups: versioned::Versioned::default(),
             circulation: config.circulation,
         })
     }

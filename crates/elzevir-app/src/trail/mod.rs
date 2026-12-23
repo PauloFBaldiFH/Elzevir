@@ -190,6 +190,8 @@ pub enum PatronPart {
     FirstName,
     /// The ID number, never shown in a trail, as the record masks it.
     IdNumber,
+    /// The number another institution gave the person.
+    ExternalId,
     /// The date of birth.
     DateOfBirth,
     /// The e-mail.
@@ -274,6 +276,17 @@ pub enum What {
         /// The number it got.
         to: i64,
     },
+    /// A hold moved in the queue of its title (docs/specs/circulation/holds.md, item 58).
+    MovedInQueue {
+        /// Which hold: the History of a hold it passed shows the line too.
+        hold: i64,
+        /// The position it had.
+        from: u32,
+        /// The position it got.
+        to: u32,
+        /// Why.
+        reason: String,
+    },
     /// A choice turned on or off.
     Turned {
         /// The command kind.
@@ -326,6 +339,19 @@ pub enum What {
         /// The reason the change gave, if any (item 23).
         reason: Option<String>,
     },
+    /// The rules of what the public does not see were saved (docs/specs/catalog/
+    /// opac-visibility.md, item 21).
+    HidFromPublic {
+        /// How many rules were left.
+        rules: usize,
+        /// Whether a record left without copies leaves the OPAC.
+        hides_emptied_records: bool,
+        /// How many patron categories see what the rules hide.
+        exempt_categories: usize,
+    },
+    /// A policy choice of the catalog was saved, or emptied back to Koha's default
+    /// (policy-choices.md, item 30).
+    ChoseForCatalog(crate::catalog_settings::CatalogChoice),
     /// An authority's heading was set: to `became`, from `was` when an earlier edit in
     /// the trail set it.
     Renamed {
@@ -333,7 +359,11 @@ pub enum What {
         was: Option<String>,
         /// The heading it got.
         became: String,
+        /// The search-only terms the same edit left, when it changed them.
+        terms: Option<Vec<String>>,
     },
+    /// An authority's search-only terms were set: to these, none when it lost them all.
+    SearchTerms(Vec<String>),
 }
 
 /// The line of `entry`. `earlier` is the previous command of [`record_kinds`] in the same
@@ -349,6 +379,9 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         exception: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
+    if let Some(line) = ai_line(entry) {
+        return line;
+    }
     let Ok(command) = serde_json::from_str::<WriteCommand>(&entry.command) else {
         return without_patron(entry);
     };
@@ -423,9 +456,77 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Staff(crate::commands::StaffCommand::ActiveBranch(change)) => {
             What::ActiveBranch { branch: change.to }
         }
+        WriteCommand::OpacRules(crate::opac_rules::OpacRulesCommand::Save {
+            rules,
+            hide_emptied_records,
+            exempt_categories,
+            ..
+        }) => What::HidFromPublic {
+            rules: rules.len(),
+            hides_emptied_records: hide_emptied_records.unwrap_or(true),
+            exempt_categories: exempt_categories.len(),
+        },
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
+        WriteCommand::CatalogSettings(
+            crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
+        ) => What::ChoseForCatalog(*choice),
         _ => done(None),
     }
+}
+
+/// The line of a change of the AI Center, which names the provider, the models or the
+/// functions. These commands are written and never read back as commands.
+fn ai_line(entry: &TrailEntry) -> Option<What> {
+    let part = entry.kind.strip_prefix("ai.")?;
+    let command = serde_json::from_str::<Value>(&entry.command).ok()?;
+    let change = if let Some(own) = part.strip_prefix("own_").filter(|own| *own != "keys") {
+        command.get("OwnAi")?.get("change")?.get(own)?
+    } else {
+        command.get("AiCenter")?.get("change")?.get(part)?
+    };
+    let text = |field: &str| change.get(field).and_then(Value::as_str);
+    let on = |field: &str| change.get(field).and_then(Value::as_bool) == Some(true);
+    let name = match part {
+        "connect" => text("provider")?.to_owned(),
+        "tested" | "own_model" | "own_tested" => text("model")?.to_owned(),
+        "own_key_saved" => change
+            .get("connection")?
+            .get("provider")?
+            .as_str()?
+            .to_owned(),
+        "own_keys" => {
+            return Some(What::Turned {
+                kind: entry.kind.clone(),
+                on: change.as_bool()?,
+            });
+        }
+        "models" => ["conversation", "photos", "suggestions"]
+            .into_iter()
+            .filter_map(text)
+            .collect::<Vec<_>>()
+            .join(" · "),
+        "functions" => {
+            let which = match (on("conversation"), on("photos"), on("suggestions")) {
+                (false, false, _) => "none",
+                (false, true, false) => "photos",
+                (false, true, true) => "photos_suggestions",
+                (true, false, _) => "conversation",
+                (true, true, false) => "conversation_photos",
+                (true, true, true) => "conversation_photos_suggestions",
+            };
+            return Some(What::Done {
+                kind: format!("{}.{which}", entry.kind),
+                barcode: None,
+                patron: None,
+                exception: None,
+            });
+        }
+        _ => return None,
+    };
+    Some(What::Named {
+        kind: entry.kind.clone(),
+        name,
+    })
 }
 
 /// A moment to the minute, as a line shows it: a terminal sends its own clock's time with
@@ -490,6 +591,12 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
         CirculationCommand::Pay(payment) => What::Paid {
             kind: payment.kind,
             amount: payment.amount,
+        },
+        CirculationCommand::MoveHold(change) => What::MovedInQueue {
+            hold: change.hold.0,
+            from: change.from,
+            to: change.to,
+            reason: change.reason.trim().to_owned(),
         },
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
@@ -582,6 +689,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         after.first_name.shown(),
     );
     let id_number = (P::IdNumber, json(&before.cpf) != json(&after.cpf));
+    shown(
+        P::ExternalId,
+        before.external_id.shown(),
+        after.external_id.shown(),
+    );
     shown(
         P::DateOfBirth,
         before.date_of_birth.shown(),

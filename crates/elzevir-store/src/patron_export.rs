@@ -132,6 +132,27 @@ const LISTS: &[(&str, &str)] = &[
          WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
          ORDER BY notice_id",
     ),
+    // What a receipt by e-mail says of the payment (account-messages.md, item 5).
+    (
+        "notice_payments",
+        "SELECT * FROM notice_payments
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
+    (
+        "notice_payment_lines",
+        "SELECT * FROM notice_payment_lines
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id, position",
+    ),
+    // What a message that a hold was placed says until it goes
+    // (renewal-and-hold-placed-notices.md, item 6).
+    (
+        "notice_placed_holds",
+        "SELECT * FROM notice_placed_holds
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
+         ORDER BY notice_id",
+    ),
     // The patron's Telegram chats (message-preferences.md, item 27).
     (
         "telegram_links",
@@ -167,6 +188,11 @@ const LISTS: &[(&str, &str)] = &[
     (
         "detail_request",
         "SELECT changes, asked_at FROM patron_detail_requests WHERE patron_id = ?1",
+    ),
+    // A request to erase their data, with the library's answer (patron-account.md, item 83).
+    (
+        "erasure_request",
+        "SELECT asked_at, answered_at, answer FROM patron_erasure_requests WHERE patron_id = ?1",
     ),
     // A pending link to choose a password, without the key's hash (patron-account.md,
     // item 34).
