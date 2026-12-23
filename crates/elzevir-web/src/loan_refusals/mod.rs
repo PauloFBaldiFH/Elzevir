@@ -234,22 +234,22 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             limit_source(t, too_many, sources),
             next_for_rule(
                 t,
-                if sources.may_open_exception {
-                    "loan-next-open-exception-or-return"
-                } else {
-                    "loan-next-ask-exception-or-return"
-                },
+                by_exception(
+                    sources,
+                    "loan-next-open-exception-or-return",
+                    "loan-next-ask-exception-or-return",
+                ),
                 sources,
             ),
         ),
         Confirm::NotForLoan(_) => line(
             t.get("checkout-confirm-not-for-loan"),
             t.get("loan-source-item"),
-            t.get(if sources.may_open_exception {
-                "loan-next-open-exception-or-status"
-            } else {
-                "loan-next-ask-exception-or-status"
-            }),
+            t.get(by_exception(
+                sources,
+                "loan-next-open-exception-or-status",
+                "loan-next-ask-exception-or-status",
+            )),
         ),
         Confirm::Lost { origin, .. } => line(
             t.get("checkout-confirm-lost"),
@@ -284,11 +284,11 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
                 ],
             ),
             t.get("loan-source-loan-period"),
-            t.get(if sources.may_open_exception {
-                "loan-next-open-exception-or-sooner"
-            } else {
-                "loan-next-ask-exception-or-sooner"
-            }),
+            t.get(by_exception(
+                sources,
+                "loan-next-open-exception-or-sooner",
+                "loan-next-ask-exception-or-sooner",
+            )),
         ),
         Confirm::Held(held) => line(
             t.get(match held {
@@ -299,6 +299,20 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-source-hold"),
             t.get("loan-next-confirm-or-leave"),
         ),
+    }
+}
+
+/// The next step of what only a desk exception passes: `open` for who may open one, and
+/// `ask` for who has to ask.
+const fn by_exception(
+    sources: &Sources<'_>,
+    open: &'static str,
+    ask: &'static str,
+) -> &'static str {
+    if sources.may_open_exception {
+        open
+    } else {
+        ask
     }
 }
 
