@@ -275,6 +275,15 @@ fn hygiene_command(permission: Permission) -> WriteCommand {
     })
 }
 
+/// A new profile, named after the account that makes it.
+fn profile_command(author: StaffId) -> WriteCommand {
+    WriteCommand::Staff(StaffCommand::Profile(ProfileCommand::Save {
+        profile: None,
+        name: ProfileName::new(&format!("Perfil {}", author.0)).unwrap(),
+        permissions: BTreeSet::new(),
+    }))
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -299,13 +308,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
                 text: None,
             })
         }
-        Permission::StaffAccounts => {
-            WriteCommand::Staff(StaffCommand::Profile(ProfileCommand::Save {
-                profile: None,
-                name: ProfileName::new(&format!("Perfil {}", author.0)).unwrap(),
-                permissions: BTreeSet::new(),
-            }))
-        }
+        Permission::StaffAccounts => profile_command(author),
         Permission::Cataloguing => WriteCommand::Catalog(CatalogCommand::CreateBranch {
             name: format!("Unidade {}", author.0),
         }),

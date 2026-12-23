@@ -75,9 +75,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetItemStatus(change) => {
             item_status::set_status(connection, change, &policy)
         }
-        CirculationCommand::ChangeStatusName(change) => {
-            item_status::change_name(connection, change)
-        }
+        CirculationCommand::ChangeStatusName(name) => item_status::change_name(connection, name),
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
         CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),
         CirculationCommand::SetTransferLimits(change) => transfers::set_limits(connection, change),
