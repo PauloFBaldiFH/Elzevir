@@ -250,8 +250,15 @@ The study put four more questions to Paulo. He answered them on
    or template is added on the sampled engine. Who carries out each phase
    is arranged as the phases open.
 
-One smaller question is still open, in the corpus: whether OPAC sign-ins
-become a report source (entry C-15). It is asked when phase R4 is planned.
+One smaller question was left open, in the corpus: whether OPAC sign-ins
+become a report source (entry C-15). Paulo answered it on 2026-12-23, with
+the cards of phases R5 to R8: as a count only, never as a list of who
+signed in. The same approval set three more rules for personal data in
+those phases (a kept result, a result that leaves the system, and SQL
+mode), written in [doc 03](../architecture/03-reconstruction-strategy.md),
+"Report Studio: phases R5 to R8". The third changes what ADR 0009 copies
+to the isolated database, and gets its own ADR before the card that
+builds it.
 
 ## Reversal
 
