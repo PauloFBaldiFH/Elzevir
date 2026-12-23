@@ -1193,6 +1193,9 @@ const MIGRATIONS: &[&str] = &[
     ),
     // 273: questions about patrons to the assistant (assistant.md, item 2.12).
     include_str!("ai_patrons.sql"),
+    // 274: what the library expects of a record, and the records that miss it
+    // (docs/specs/catalog/quality-rules.md).
+    include_str!("quality_rules.sql"),
 ];
 
 /// The migration that creates `match_keys`.
