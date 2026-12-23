@@ -86,6 +86,7 @@ async fn read(
     let patron = patron.id;
     tokio::task::spawn_blocking(move || {
         let catalog = &*worker.inner.opac.catalog;
+        let sight = crate::opac_rules::sight_of(&worker, Some(patron));
         let mut titles = Vec::with_capacity(asked.len());
         let fees = match &worker.loans {
             Some(desk) => {
@@ -95,7 +96,7 @@ async fn read(
             None => vec![None; asked.len()],
         };
         for (instance, fee) in asked.into_iter().zip(fees) {
-            let page = opac::record(catalog, instance)
+            let page = opac::record(catalog, instance, sight)
                 .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
                 .ok_or(StatusCode::NOT_FOUND)?;
             titles.push(AskedTitle {

@@ -889,19 +889,7 @@ pub fn plan_with(
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
     uploads::read(&tables.rows, &mut plan);
-    serials::read(&tables.rows, &mut plan);
-    serials::subscriptions::read(&tables.rows, &mut plan);
-    serials::subscriptions::alerts::read(&tables.rows, &mut plan);
-    serials::subscriptions::routing::read(&tables.rows, &mut plan);
-    serials::issues::read(&tables.rows, &mut plan);
-    suggestions::read(&tables.rows, &mut plan);
-    currencies::read(&tables.rows, &mut plan);
-    budgets::read(&tables.rows, &mut plan);
-    vendors::read(&tables.rows, &mut plan);
-    invoices::read(&tables.rows, &mut plan);
-    baskets::read(&tables.rows, &mut plan);
-    order_lines::read(&tables.rows, &mut plan);
-    order_claims::read(&tables.rows, &mut plan);
+    serials_and_acquisitions(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
     print_settings::read(&tables.rows, &mut plan);
     label_layouts::read(&tables.rows, &mut plan);
@@ -922,6 +910,23 @@ pub fn plan_with(
     long_overdue::read(&tables.rows, &mut plan);
     shelf_pickup::read(&tables.rows, &mut plan);
     Ok(plan)
+}
+
+/// The serials, the suggestions and the acquisitions.
+fn serials_and_acquisitions(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    serials::read(rows, plan);
+    serials::subscriptions::read(rows, plan);
+    serials::subscriptions::alerts::read(rows, plan);
+    serials::subscriptions::routing::read(rows, plan);
+    serials::issues::read(rows, plan);
+    suggestions::read(rows, plan);
+    currencies::read(rows, plan);
+    budgets::read(rows, plan);
+    vendors::read(rows, plan);
+    invoices::read(rows, plan);
+    baskets::read(rows, plan);
+    order_lines::read(rows, plan);
+    order_claims::read(rows, plan);
 }
 
 /// The rules of circulation, and what stands beside them.

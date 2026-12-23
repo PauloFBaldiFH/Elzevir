@@ -682,19 +682,20 @@ fn enumeration(
     for choice in choices {
         writeln!(out, "Self::{},", choice.variant)?;
     }
-    out.push_str(
+    // Clippy counts the `match` and its closing brace besides one line for each choice.
+    let long = if choices.len() + 2 > 100 {
+        "#[expect(clippy::too_many_lines, reason = \"one line for each choice\")]\n"
+    } else {
+        ""
+    };
+    write!(
+        out,
         "];\n\n\
          /// What the registry declares about this choice.\n\
-         #[must_use]\n",
-    );
-    // Clippy's limit is 100 lines, and the match has two besides its arms.
-    if choices.len() > 98 {
-        out.push_str("#[expect(clippy::too_many_lines, reason = \"one match arm per choice\")]\n");
-    }
-    out.push_str(
-        "pub const fn info(self) -> &'static ChoiceInfo {\n\
-         match self {\n",
-    );
+         #[must_use]\n{long}\
+         pub const fn info(self) -> &'static ChoiceInfo {{\n\
+         match self {{\n",
+    )?;
     for choice in choices {
         writeln!(
             out,

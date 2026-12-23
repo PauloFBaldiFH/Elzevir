@@ -1424,9 +1424,7 @@ fn koha_choice_value(
         }
         // A list with an "off" that Koha leaves empty until someone chooses.
         ChoiceType::Options { koha_default, .. } if text.is_empty() && koha_default == "OFF" => {
-            Some(ChoiceValue::Option(
-                crate::circulation_settings::OptionName(koha_default),
-            ))
+            Some(ChoiceValue::Option(OptionName(koha_default)))
         }
         // Koha compares the text with each name (`eq`); a text that is none of them is
         // not brought, so the report shows it rather than guessing.
