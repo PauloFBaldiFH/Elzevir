@@ -15,6 +15,8 @@ use elzevir_domain::policy::Source;
 
 use super::*;
 
+mod auto_return;
+mod checkin_blocks;
 mod chosen_due;
 mod closed_days;
 mod debt;
@@ -26,6 +28,7 @@ mod file_values;
 mod high_holds;
 mod holds;
 mod overdue_renewals;
+mod patron_blocks;
 mod renewal_fines;
 mod renewal_rehearsal;
 mod situation;

@@ -9,6 +9,8 @@ use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::category_move::OnCategoryChange;
+use elzevir_domain::checkout::LostItemCheckout;
+use elzevir_domain::checkout::OverduesBlockCheckout;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
@@ -130,7 +132,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     automatic_renewal_base, automatic_renewal_notices,
                     patrons_control_automatic_renewal, on_site_checkouts, record_local_use,
                     enrolment_renewal_base, patrons_suspend_holds, expire_waiting_holds,
-                    total_holds_limit, kept_patron_reports, kept_reports
+                    total_holds_limit, allow_too_many_override, allow_not_for_loan_override,
+                    lost_item_checkout, block_withdrawn_returns, block_lost_returns,
+                    overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out,
+                    kept_patron_reports, kept_reports
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -206,8 +211,16 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patrons_suspend_holds: flag(row, 60)?,
                     expire_waiting_holds: flag(row, 61)?,
                     total_holds_limit: whole(row, 62)?,
-                    kept_patron_reports: text(row, 63)?.as_deref().and_then(KeptFor::from_name),
-                    kept_reports: text(row, 64)?.as_deref().and_then(KeptFor::from_name),
+                    allow_too_many_override: flag(row, 63)?,
+                    allow_not_for_loan_override: flag(row, 64)?,
+                    lost_item_checkout: named(row, 65, LostItemCheckout::from_koha)?,
+                    block_withdrawn_returns: flag(row, 66)?,
+                    block_lost_returns: flag(row, 67)?,
+                    overdues_block_checkout: named(row, 68, OverduesBlockCheckout::from_koha)?,
+                    restriction_blocks_renewing: flag(row, 69)?,
+                    auto_return_checked_out: flag(row, 70)?,
+                    kept_patron_reports: text(row, 71)?.as_deref().and_then(KeptFor::from_name),
+                    kept_reports: text(row, 72)?.as_deref().and_then(KeptFor::from_name),
                 })
             },
         )

@@ -1,25 +1,34 @@
--- Undo migration 297 (the reports that answer by address).
+-- Undo migration 298 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 296 (the results of reports that are kept).
+-- Undo migration 297 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 295 (the groups of the reports of the institution; its columns go with
+-- Undo migration 296 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 294 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 295 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 293 (each renewal of a loan).
+-- Undo migration 294 (each renewal of a loan).
 DROP TABLE loan_renewals;
--- Undo migration 292 (the channel of a hold).
+-- Undo migration 293 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
 ALTER TABLE holds DROP COLUMN channel;
+-- Undo migration 292 (the rows of the block matrix).
+ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
+ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
+ALTER TABLE circulation_settings DROP COLUMN overdues_block_checkout;
+ALTER TABLE circulation_settings DROP COLUMN block_lost_returns;
+ALTER TABLE circulation_settings DROP COLUMN block_withdrawn_returns;
+ALTER TABLE circulation_settings DROP COLUMN lost_item_checkout;
+ALTER TABLE circulation_settings DROP COLUMN allow_not_for_loan_override;
+ALTER TABLE circulation_settings DROP COLUMN allow_too_many_override;
 -- Undo migration 291 (its column goes with `catalog_settings` below).
 -- Undo migration 290 (the loan, enrolment and hold choices that elzevir.toml could already set).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;

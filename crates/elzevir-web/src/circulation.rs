@@ -73,6 +73,8 @@ pub(crate) struct Outcome {
     pub(crate) desk_record: Option<elzevir_web_templates::DeskRecordOffer>,
     /// The note typed in that form, which a missing reason does not lose.
     pub(crate) exception_note: String,
+    /// Whether the focus goes to the exception's reason instead of the barcode field.
+    pub(crate) exception_focus: bool,
     /// The on-site box stays ticked while a checkout waits for confirmation.
     pub(crate) on_site: bool,
     /// What the catalog has for a code no Item has (desk-search.md).
@@ -812,19 +814,27 @@ async fn told(
     (alerts, lists, notices)
 }
 
-/// The desks of the forms, the patron's messages and the library's choices, or the answer
+/// What the record needs besides the patron: the desks of the forms, the messages and the
+/// library's choices.
+type Around = (Vec<DeskOption>, Option<MessagesPanel>, CirculationPolicy);
+
+/// Reads it, with the name of the account form (account.md, item 37), or gives the answer
 /// that ends the request.
 async fn around(
     state: &AppState,
-    desk: Option<BranchId>,
+    at: Option<BranchId>,
     patron: &Patron,
     messages: crate::patron_messages::Shown,
-) -> Result<(Vec<DeskOption>, Option<MessagesPanel>, CirculationPolicy), Response> {
+) -> Result<(Around, String), Response> {
     let policy = crate::policy_in_force::read(state)
         .await
         .map_err(IntoResponse::into_response)?;
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
-    Ok((desks(state, desk).await?, messages, policy))
+    // The patron's own branch stands in only without branches to read.
+    let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
+    let send = crate::security::random_token()
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
+    Ok(((desks, messages, policy), send))
 }
 
 pub(crate) async fn page(
@@ -855,14 +865,10 @@ pub(crate) async fn page(
     };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
-    // The patron's own branch stands in only without branches to read.
-    let desk = at.or(Some(patron.fields.branch));
-    let (desks, messages, policy) = match around(state, desk, &patron, outcome.messages).await {
+    let around = around(state, at, &patron, outcome.messages).await;
+    let ((desks, messages, policy), send) = match around {
         Ok(read) => read,
         Err(response) => return response,
-    };
-    let Ok(send) = crate::security::random_token() else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let (serial_alerts, routing_lists, sent_notices) = told(state, session, id).await;
     let unsent = sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty();
@@ -914,6 +920,7 @@ pub(crate) async fn page(
         exception_note: outcome.exception_note,
         takes_words: crate::desk_search::chosen(state).await,
         found: outcome.found,
+        exception_focus: outcome.exception_focus,
         on_site: policy.on_site_checkouts().value.then_some(outcome.on_site),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
@@ -1365,6 +1372,21 @@ fn lends_once_confirmed(refusal: &CirculationRefusal) -> bool {
     }
 }
 
+/// Whether the desk goes on from this refusal in the exception's reason. The loan limit
+/// and an Item not for loan stop one reading in a sequence, so the barcode field keeps the
+/// focus and the next reading is not written into the reason (desk-exceptions.md, item 21).
+fn asks_for_the_reason(refusal: &CirculationRefusal) -> bool {
+    match refusal {
+        CirculationRefusal::Checkout(
+            CheckoutRefusal::NeedsConfirmation(reasons) | CheckoutRefusal::NeedsException(reasons),
+        ) => reasons.iter().any(|reason| {
+            reason.needs_exception()
+                && !matches!(reason, Confirm::TooMany(_) | Confirm::NotForLoan(_))
+        }),
+        _ => true,
+    }
+}
+
 /// A line about a loan the waiting holds shorten, or would have shortened.
 pub(crate) fn shortened_text(t: &I18n, key: &str, shortened: &HighHolds) -> String {
     t.get_numbers_and_texts(
@@ -1435,6 +1457,7 @@ async fn refused_checkout(
         Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
             outcome.exception_op = op;
             outcome.exception_note.clone_from(&form.exception_note);
+            outcome.exception_focus = asks_for_the_reason(refusal);
             outcome.exception = Some(offered_reasons(state).await?);
         }
         // The lines say who can open it; no button the server would refuse.

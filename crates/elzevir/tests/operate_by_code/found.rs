@@ -154,7 +154,9 @@ const CASES: [(&str, bool, &[&str], &str); 12] = [
     (
         "C16",
         false,
-        &["This item is withdrawn and cannot be returned."],
+        &[
+            "This item is withdrawn, and the library chose to refuse its return. Next: set it aside, or take the withdrawn status off the item.",
+        ],
         "Keep it at the desk; if it goes back to the collection, change its status first.",
     ),
     ("C17", true, &["C17 was not on loan."], SHELF),

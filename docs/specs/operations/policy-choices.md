@@ -578,6 +578,42 @@
     with `maxreserves` empty, `0`, `1`, `2` and `50` for a fictional patron
     with 0 to 3 holds; the domain test replays each line through
     `CirculationPolicy::resolve` with the value the switch saves.
+32. **The checkout rows of the group "Desk blocks"** (evolution roadmap item
+    `W2-28`, third group). Migration 292 adds three columns, empty at first:
+    `circulation.desk_blocks.allow_too_many_override` (Koha:
+    `AllowTooManyOverride`, yes),
+    `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
+    `AllowNotForLoanOverride`, no) and
+    `circulation.desk_blocks.lost_item_checkout` (Koha: `IssueLostItem`,
+    `confirm`, `alert` or `nothing`; `alert`). They have no key in the file,
+    a change needs its reason, and the switch from Koha saves them. Their
+    effect and their proof against the oracle are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 21 to 24.
+33. **The check-in rows of the group "Desk blocks"** (evolution roadmap item
+    `W2-28`, fourth group). Migration 292 adds two columns, empty at first:
+    `circulation.desk_blocks.block_withdrawn_returns` (Koha:
+    `BlockReturnOfWithdrawnItems`, yes) and
+    `circulation.desk_blocks.block_lost_returns` (Koha:
+    `BlockReturnOfLostItems`, no). They have no key in the file, a change
+    needs its reason, and the switch from Koha saves them. Their effect at
+    the desk and over SIP2 and their proof are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 25 to 27.
+34. **The patron rows of the group "Desk blocks"** (evolution roadmap item
+    `W2-28`, fifth group). Migration 292 adds two columns, empty at first:
+    `circulation.desk_blocks.overdues_block_checkout` (Koha:
+    `OverduesBlockCirc`, `noblock`, `confirmation` or `block`; `noblock`) and
+    `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
+    `RestrictionBlockRenewing`, no). They have no key in the file, a change
+    needs its reason, and the switch from Koha saves them. Their effect and
+    their proof are in
+    [desk exceptions](../circulation/desk-exceptions.md), items 28 to 30.
+35. **The row of an Item on loan to another patron** (evolution roadmap item
+    `W2-28`, sixth group). Migration 292 adds one column, empty at first:
+    `circulation.desk_blocks.auto_return_checked_out` (Koha:
+    `AutoReturnCheckedOutItems`, no). It has no key in the file, a change
+    needs its reason, and the switch from Koha saves it. Its effect and its
+    proof are in [desk exceptions](../circulation/desk-exceptions.md), items
+    31 and 32.
 
 36. **How long the results of reports are kept** (evolution roadmap item
     `RS6-03`; [report studio](reports.md#kept-results), item 5), two
