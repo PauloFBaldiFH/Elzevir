@@ -920,6 +920,7 @@ fn whatever_the_model_allows_runs() {
     };
     let mut with_lines = 0;
     let mut with_patrons = 0;
+    let mut crossed = 0;
     for _ in 0..1500 {
         let choices: Vec<_> = (0..80).map(|_| choice()).collect();
         for other in [false, true] {
@@ -930,10 +931,65 @@ fn whatever_the_model_allows_runs() {
             with_patrons += usize::from(says.load(Ordering::Relaxed));
             let lines = run(&db, &query);
             with_lines += usize::from(!lines.is_empty());
+            if let Some(wide) = wide(&db, &report, &drawn.answers) {
+                crossed += usize::from(cells_add_up(&report, &lines, &run(&db, &wide)));
+            }
         }
     }
     assert!(with_lines > 1000, "{with_lines}");
     assert!(with_patrons > 100, "{with_patrons}");
+    assert!(crossed > 50, "{crossed}");
+}
+
+/// The report with its values across, when it has a field there.
+fn wide(db: &Connection, report: &Checked, answers: &[Vec<Given>]) -> Option<Query> {
+    let query = compile(report, answers).unwrap();
+    let heads = super::run::heads(db, &query.across()?.heads).unwrap();
+    let heads: Vec<_> = heads.into_iter().map(|(value, _)| value).collect();
+    Some(wide_with(report, answers, &heads))
+}
+
+fn wide_with(report: &Checked, answers: &[Vec<Given>], heads: &[Option<Bound>]) -> Query {
+    let access = Access {
+        branches: &[BranchId(1)],
+        permissions: &BTreeSet::from(Permission::ALL),
+    };
+    let filled = Filled {
+        report,
+        answers,
+        today: jiff::civil::date(2026, 3, 15),
+    };
+    reports::compiler::compile_across(filled, access, heads).unwrap()
+}
+
+/// Checks that a line is the same with values across, and that the counts under them come to
+/// the count of the line. Says whether there was one to check.
+fn cells_add_up(report: &Checked, plain: &[Vec<Value>], wide: &[Vec<Value>]) -> bool {
+    let definition::Show::Summary(summary) = &report.definition().show else {
+        panic!("only a summary has values across");
+    };
+    assert_eq!(plain.len(), wide.len());
+    let (groups, measures) = (summary.groups.len(), summary.measures.len());
+    let mut checked = false;
+    for (plain, wide) in plain.iter().zip(wide) {
+        let (whole, across) = wide.split_at(plain.len());
+        assert_eq!(whole, plain);
+        for (at, measure) in summary.measures.iter().enumerate() {
+            if measure.share || !matches!(measure.of, definition::Measurement::Count(_)) {
+                continue;
+            }
+            let count = |value: &Value| match value {
+                Value::Integer(count) => *count,
+                other => panic!("{other:?} is no count"),
+            };
+            let parts = across.iter().skip(at).step_by(measures).map(count);
+            if !across.is_empty() {
+                assert_eq!(parts.sum::<i64>(), count(&whole[groups + at]));
+                checked = true;
+            }
+        }
+    }
+    checked
 }
 
 /// Works and Items as a library writes them.
@@ -1308,6 +1364,35 @@ fn each_text_rule_reads_its_own_table_once() {
         });
         // By the key of the table, so a page stops when it is full.
         assert_eq!(plan(&db, &body), ["SCAN t1"]);
+    }
+}
+
+#[test]
+fn values_across_read_the_rows_once_whatever_their_number() {
+    let (_dir, db) = catalog();
+    let body = serde_json::json!({
+        "version": 2, "entity": "item",
+        "show": {"summary": {
+            "groups": [{"field": "home_branch.id"}], "across": "main_class",
+            "measures": [{"of": {"count": "id"}, "share": true}]
+        }}
+    });
+    let report = definition::open(&body.to_string()).unwrap();
+    let plan = |classes: &[i64]| {
+        let heads: Vec<_> = classes
+            .iter()
+            .map(|class| Some(Bound::Integer(*class)))
+            .collect();
+        steps(&db, wide_with(&report, &[], &heads).lines(0, 20))
+    };
+    // Once for the rows and once for what a percentage is of.
+    for classes in [&[800][..], &[0, 100, 200, 300, 400, 500, 800]] {
+        let steps = plan(classes);
+        let scans = steps
+            .iter()
+            .filter(|step| step.starts_with("SCAN t"))
+            .count();
+        assert_eq!(scans, 2, "{steps:#?}");
     }
 }
 

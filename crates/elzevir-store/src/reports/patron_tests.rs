@@ -4,7 +4,8 @@
 
 use elzevir_app::reports::compiler::{CompileError, Filled};
 use elzevir_app::reports::definition::open;
-use elzevir_app::reports::run::{Asked, DEADLINE, ReportPage, RunError};
+use elzevir_app::reports::run::{Asked, DEADLINE, Piece, ReportPage, RunError};
+use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
 use jiff::civil::{Date, date};
 use rusqlite::Connection;
@@ -89,20 +90,22 @@ fn ask_on(
     };
     let read = page(&mut reader, StaffId(operator), asked, DEADLINE);
     // A file reads the same lines, and is refused for the same reason.
-    let mut lines = Vec::new();
+    let mut pieces = Vec::new();
     let file = visit(
         &mut reader,
         StaffId(operator),
         filled,
         DEADLINE,
-        &mut |line| {
-            lines.push(line);
+        &mut |piece| {
+            pieces.push(piece);
             std::ops::ControlFlow::Continue(())
         },
     );
     match (&read, file) {
         (Ok(page), Ok(whole)) => {
-            assert_eq!((&page.lines, &page.personal), (&lines, &whole.personal));
+            let mut same = vec![Piece::Heads(page.heads.clone())];
+            same.extend(page.lines.iter().cloned().map(Piece::Line));
+            assert_eq!((same, &page.personal), (pieces, &whole.personal));
         }
         (Err(read), Err(file)) => assert_eq!(*read, file),
         (read, file) => panic!("{read:?}, {file:?}"),
@@ -128,6 +131,29 @@ pub(super) fn rows(entity: &str, columns: &[&str]) -> Value {
         .map(|field| json!({ "field": field }))
         .collect();
     json!({"version": 2, "entity": entity, "show": {"rows": {"columns": columns}}})
+}
+
+#[test]
+fn the_name_of_a_patron_over_a_column_is_said_to_be_read_even_when_no_row_has_one() {
+    let (dir, _db) = library();
+    let of_item = |item: i64| {
+        json!({
+            "version": 2, "entity": "loan",
+            "show": {"summary": {"groups": [{"field": "open"}], "across": "patron.name",
+                                 "measures": [{"of": {"count": "id"}}]}},
+            "filter": {"where": {"field": "item.id", "is": {"one_of": [{"number": item}]}}}
+        })
+    };
+    let lent = ask(&dir, EAST, &of_item(1)).unwrap();
+    // The loan of the anonymized patron has a column of its own, with no name.
+    let name = Cell::Text("Fictional, Ada".to_owned());
+    assert_eq!(lent.heads, [None, Some(name)]);
+    assert_eq!(lent.personal, ["name"]);
+    let none = ask(&dir, EAST, &of_item(99)).unwrap();
+    assert_eq!((none.heads.len(), none.total), (0, 0));
+    assert_eq!(none.personal, ["name"]);
+    // Whoever may not see patrons gets no column either.
+    assert!(ask(&dir, DESK, &of_item(1)).is_err());
 }
 
 #[test]

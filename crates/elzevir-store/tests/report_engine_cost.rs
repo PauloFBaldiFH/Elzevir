@@ -23,7 +23,7 @@ use std::time::{Duration, Instant};
 use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::definition::open;
-use elzevir_app::reports::run::Asked;
+use elzevir_app::reports::run::{Asked, Piece};
 use elzevir_app::staff::StaffId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use rusqlite::types::Value;
@@ -497,8 +497,8 @@ fn emitted_file(store: &ElzevirStore, items: i64) {
     };
     let mut lines = 0;
     let start = Instant::now();
-    let read = store.visit_report(StaffId(7), filled, &mut |_| {
-        lines += 1;
+    let read = store.visit_report(StaffId(7), filled, &mut |piece| {
+        lines += i64::from(matches!(piece, Piece::Line(_)));
         ControlFlow::Continue(())
     });
     let elapsed = start.elapsed();

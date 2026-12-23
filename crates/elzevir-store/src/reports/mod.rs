@@ -11,6 +11,8 @@ mod corpus;
 #[cfg(test)]
 mod corpus_tests;
 #[cfg(test)]
+mod cross_tests;
+#[cfg(test)]
 mod described_tests;
 mod fund_orders;
 #[cfg(test)]
@@ -190,9 +192,7 @@ impl ReportReader for ElzevirStore {
         &self,
         operator: StaffId,
         filled: elzevir_app::reports::compiler::Filled<'_>,
-        visit: &mut dyn FnMut(
-            Vec<Option<elzevir_app::reports::studio::Cell>>,
-        ) -> std::ops::ControlFlow<()>,
+        visit: &mut dyn FnMut(elzevir_app::reports::run::Piece) -> std::ops::ControlFlow<()>,
     ) -> Result<elzevir_app::reports::run::Visited, RunError> {
         let mut reader = self
             .readers()
