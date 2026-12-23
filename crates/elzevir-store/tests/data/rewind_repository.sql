@@ -1,9 +1,12 @@
--- Undo migration 276 (the permissions to discount and to refund a charge).
+-- Undo migration 277 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
--- Undo migration 275 (the permission to post manual charges and credits).
+-- Undo migration 276 (the permission to post manual charges and credits).
 DELETE FROM staff_permissions WHERE permission = 'manual_charges';
 DELETE FROM staff_profile_permissions WHERE permission = 'manual_charges';
+-- Undo migration 275 (the inventory sessions at the shelf).
+DROP TABLE inventory_readings;
+DROP TABLE inventory_sessions;
 -- Undo migration 274 (what the library expects of a record).
 DROP TABLE IF EXISTS record_defaults;
 DROP TABLE IF EXISTS instances_to_catalog;
