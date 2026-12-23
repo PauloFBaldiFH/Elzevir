@@ -61,6 +61,7 @@ fn checkout(patron: PatronId, desk: BranchId, barcode: &str, at: Zoned) -> Write
         keep_loan_period: false,
         chosen_due: None,
         at,
+        automatic_renewal: false,
     }))
 }
 
@@ -135,6 +136,8 @@ fn enrol(site: &assistant_site::Site<Simulated>) -> PatronId {
         pickup: branch,
         at: now,
         by_patron: false,
+        from: None,
+        until: None,
     });
     sent(site, WriteCommand::Circulation(hold));
     db.execute(
