@@ -193,6 +193,7 @@ fn library(data: &Path) -> VendorId {
     let mut keeper = None;
     for (login, permissions) in [
         ("notas", vec![Permission::Invoices]),
+        ("pedidos", vec![Permission::Orders]),
         (
             "chefia",
             vec![
@@ -1736,4 +1737,50 @@ fn a_receipt_form_sent_twice_says_it_was_already_recorded() {
     let stale = posted(fields("2"));
     assert_status(&stale, 422);
     assert!(body(&stale).contains("Someone changed this line"));
+}
+
+#[test]
+fn the_home_of_who_ordered_tells_what_arrived_until_it_is_seen() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    // Line 2 arrived, and `pedidos` ordered it.
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "UPDATE order_lines SET creator_id =
+                 (SELECT id FROM staff_accounts WHERE login = 'pedidos') WHERE id = 2;
+             INSERT INTO order_arrivals SELECT creator_id, id FROM order_lines WHERE id = 2;",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let clerk = sign_in(address, "pedidos");
+    let home = get(address, &clerk, "/equipe");
+    let shown = body(&home);
+    for fact in [
+        "Your order arrived",
+        "<a href=\"/equipe/aquisicao/linhas/2\">Romance fictício</a>",
+        "2 copies, ",
+        "name=\"linhas\" value=\"2\"",
+    ] {
+        assert!(shown.contains(fact), "{fact}: {shown}");
+    }
+    let other = sign_in(address, "notas");
+    let others = get(address, &other, "/equipe");
+    assert!(!body(&others).contains("Your order arrived"));
+
+    let token = csrf(shown);
+    let path = "/equipe/mural/chegadas";
+    let forged = [("csrf", "x"), ("linhas", "2")];
+    assert_status(&post(address, &clerk, path, &forged), 403);
+    let wrong = [("csrf", token.as_str()), ("linhas", "two")];
+    assert_status(&post(address, &clerk, path, &wrong), 400);
+    let seen = [("csrf", token.as_str()), ("linhas", "2")];
+    let done = post(address, &clerk, path, &seen);
+    assert_status(&done, 303);
+    assert_eq!(location(&done), "/equipe");
+    let home = get(address, &clerk, "/equipe");
+    assert!(!body(&home).contains("Your order arrived"));
+    // Sent twice, it changes nothing.
+    assert_status(&post(address, &clerk, path, &seen), 303);
 }

@@ -1,3 +1,5 @@
+-- Undo migration 294 (what arrived of what a staff member ordered).
+DROP TABLE order_arrivals;
 -- Undo migration 293 (its columns go with `circulation_settings` and `notice_suggestions`
 -- below).
 -- Undo migration 292 (the rows of the block matrix).

@@ -1261,6 +1261,8 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_suggester_hold_column` and
     // `suggestion_decisions::add_hold_column`.
     "SELECT 1;",
+    // 294: what arrived of what a staff member ordered (noticeboard.md, item 10).
+    include_str!("order_arrivals.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1725,6 +1727,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_checkin_block_columns(connection)?;
             crate::circulation_settings::add_patron_block_columns(connection)?;
             crate::circulation_settings::add_auto_return_column(connection)?;
+        }
         SUGGESTER_HOLD_VERSION => {
             crate::circulation_settings::add_suggester_hold_column(connection)?;
             crate::suggestion_decisions::add_hold_column(connection)?;

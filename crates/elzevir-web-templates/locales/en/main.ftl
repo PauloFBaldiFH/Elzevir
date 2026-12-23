@@ -5669,6 +5669,16 @@ board-cancel = Cancel
 board-remove = Delete note
 board-edit = Edit
 board-opac-badge = OPAC
+board-arrivals = Your order arrived
+board-arrival = { $count ->
+    [one] 1 copy, { $day }
+   *[other] { $count } copies, { $day }
+}
+board-arrivals-more = { $count ->
+    [one] And 1 more.
+   *[other] And { $count } more.
+}
+board-arrivals-seen = Seen
 board-error-empty = The note cannot be empty.
 board-error-long = The note is longer than 1,400 characters.
 board-error-full = The board already keeps 50 notes. Delete an old one first.

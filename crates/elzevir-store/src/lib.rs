@@ -103,6 +103,7 @@ mod koha_serials;
 mod koha_serials_verify;
 mod koha_subscriptions;
 mod koha_suggestions;
+mod order_arrivals;
 mod order_cancellations;
 mod order_duplicates;
 mod order_line_funds;

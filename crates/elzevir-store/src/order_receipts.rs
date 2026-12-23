@@ -139,6 +139,7 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
             .map_err(items_refused)?;
     }
     receive_items(tx, receipt, &priced, received, &ticked)?;
+    crate::order_arrivals::tell(connection, received, tx.actor()).map_err(storage)?;
     let holds = match &receipt.suggestion {
         Some(received) => make_available(tx, receipt.line, line.instance, received)?,
         None => Vec::new(),

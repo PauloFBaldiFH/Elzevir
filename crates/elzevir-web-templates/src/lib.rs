@@ -164,7 +164,7 @@ pub use ai_settings::{
     CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings, StaffOwnKey,
 };
 pub use appearance::{CarouselGroup, StaffAppearance};
-pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
+pub use board::{ArrivalRow, ArrivalsCard, BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
     VersionRow,
@@ -1476,6 +1476,10 @@ pub struct StaffHome<'a> {
     pub customize: Option<&'static str>,
     /// The notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
+    /// What arrived of what this operator ordered, before everything else on the board.
+    pub arrivals: Option<ArrivalsCard>,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
     /// The published news on the board, before the notes.
     pub news: Vec<NewsCard>,
     /// The staff pages, under the board.
