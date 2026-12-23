@@ -46,7 +46,7 @@
 ### Command (`circ.checkout`)
 
 11. Requires circulation permission. Receives the patron, barcode, desk branch, whether the checkout is on-site, whether staff already confirmed, and time in the library time zone.
-12. Trim surrounding spaces from the barcode (Koha: `barcodedecode` without a filter). Unknown barcode, unknown patron, or unknown desk branch is rejected. A book of the library that is not in the collection gets a [minimal record](desk-record.md) first.
+12. Trim surrounding spaces from the barcode (Koha: `barcodedecode` without a filter). Unknown barcode, unknown patron, or unknown desk branch is rejected. A book of the library that is not in the collection gets a [minimal record](desk-record.md) first, without leaving the patron's record (its items 18 to 23).
 12a. **What is done to a scanned barcode (`W2-28`, twenty-first group).** `circulation.loans.barcode_filter` (Koha: `itemBarcodeInputFilter`, nothing) reads what a scanner or a person typed before the Item is looked for, always after the spaces around it are gone:
     - `whitespace` takes every space out, inside the barcode too;
     - `cuecat` decodes the third part of what a CueCat reader sends;

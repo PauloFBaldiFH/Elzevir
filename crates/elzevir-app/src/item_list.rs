@@ -163,7 +163,7 @@ pub fn selection_list<L: CatalogListing + ?Sized>(
 
 /// The box's text for `items`. A barcode that is empty or holds a space would not read
 /// back as itself (item 2), so then the whole list is of Item numbers.
-fn listed(items: &[&ItemView]) -> (ListKind, String) {
+pub(crate) fn listed(items: &[&ItemView]) -> (ListKind, String) {
     let barcodes: Option<Vec<&str>> = items
         .iter()
         .map(|item| {
