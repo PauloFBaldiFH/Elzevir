@@ -2,8 +2,8 @@
 //! The notice board on SQLite (docs/specs/interface/noticeboard.md).
 
 use elzevir_app::board::{
-    Audience, BoardCommand, BoardError, BoardNote, BoardNoteId, BoardOutput, BoardRefusal,
-    MAX_NOTES, NoteContent, NoteKind, NoticeBoard,
+    ARRIVALS_SHOWN, Arrivals, Audience, BoardCommand, BoardError, BoardNote, BoardNoteId,
+    BoardOutput, BoardRefusal, MAX_NOTES, NoteContent, NoteKind, NoticeBoard,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
@@ -59,6 +59,15 @@ pub(crate) fn apply(
             connection
                 .execute("DELETE FROM board_notes WHERE id = ?1", params![id.0])
                 .map_err(StoreError::from)?;
+            BoardOutput::Done
+        }
+        BoardCommand::ArrivalsSeen(lines) => {
+            // Only a staff member has a home; the system saw nothing.
+            if let Some(actor) = tx.actor() {
+                let shown = lines.get(..ARRIVALS_SHOWN).unwrap_or(lines);
+                crate::order_arrivals::seen(connection, StaffId(actor), shown)
+                    .map_err(StoreError::from)?;
+            }
             BoardOutput::Done
         }
     };
@@ -165,6 +174,12 @@ impl NoticeBoard for ElzevirStore {
                 )
                 .optional()
             })
+            .map_err(|error: rusqlite::Error| BoardError::Unavailable(error.to_string()))
+    }
+
+    fn arrivals(&self, staff: StaffId, limit: usize) -> Result<Arrivals, BoardError> {
+        self.readers()
+            .read(|c| crate::order_arrivals::told(c, staff, limit))
             .map_err(|error: rusqlite::Error| BoardError::Unavailable(error.to_string()))
     }
 

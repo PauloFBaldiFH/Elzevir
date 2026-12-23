@@ -424,6 +424,34 @@ fn a_deleted_instance_is_absent_until_it_is_restored() {
     assert_eq!(total(&client.search("biblios", 4, &title)), before);
 }
 
+/// Of two records merged, only the one that stayed is sent, also for what the other was
+/// found by (record-merge.md, item 43).
+#[test]
+fn of_two_records_merged_only_the_one_that_stayed_is_sent() {
+    let catalog = Catalog::new();
+    let (address, _) = catalog.listen(100);
+    let mut client = Client::new(address);
+    let absorbed = catalog.first("anuario estatistico");
+    let kept = catalog.first("9788560342013");
+    let title = catalog.store.instance(kept).unwrap().unwrap().title;
+    let titled = total(&client.search("biblios", 4, &title));
+    let other = total(&client.search("biblios", 4, "anuario estatistico"));
+    let batch = bin::merge(&catalog.store, absorbed, kept);
+    catalog.reindex();
+    // By the barcode of an Item that was the other's.
+    assert_eq!(total(&client.search("biblios", 1028, "1511")), 1);
+    let (_, bytes) = client.ask(&present_request(1, 1, &USMARC, "F"));
+    assert!(contains(&bytes, b"9788560342013"));
+    assert_eq!(total(&client.search("biblios", 4, &title)), titled);
+    let left = total(&client.search("biblios", 4, "anuario estatistico"));
+    assert_eq!(left, other - 1);
+
+    bin::unmerge(&catalog.store, batch);
+    catalog.reindex();
+    let back = total(&client.search("biblios", 4, "anuario estatistico"));
+    assert_eq!(back, other);
+}
+
 #[test]
 fn a_hidden_instance_is_never_sent() {
     let catalog = Catalog::new();

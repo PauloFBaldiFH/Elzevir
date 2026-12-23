@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::bin_pages::{shown, unfit_text, who};
 use crate::block_deletion::number_text;
-use crate::editing::authorize;
+use crate::editing::CSRF_HEADER;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -92,10 +92,15 @@ fn admitted(state: &AppState, headers: &HeaderMap) -> Result<ActiveSession, Box<
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
-    if session.identity.can(Permission::Cataloguing) {
-        Ok(session)
+    Ok(session)
+}
+
+/// What undoing `found` asks for: whoever may do a thing may undo it.
+const fn needed(found: &KeptSave) -> Permission {
+    if found.merge.is_some() {
+        Permission::MergeRecords
     } else {
-        Err(Box::new(crate::refusal::lacks(&[Permission::Cataloguing])))
+        Permission::Cataloguing
     }
 }
 
@@ -113,6 +118,9 @@ async fn confirm(
     let read = tokio::task::spawn_blocking(move || history.save(save)).await;
     let t = &state.inner.i18n;
     match read {
+        Ok(Ok(Some(found))) if !session.identity.can(needed(&found)) => {
+            crate::refusal::lacks(&[needed(&found)])
+        }
         Ok(Ok(Some(found))) => render(&page(t, &session, &found)),
         Ok(Ok(None)) => StatusCode::NOT_FOUND.into_response(),
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -120,14 +128,22 @@ async fn confirm(
 }
 
 fn page<'a>(t: &'a I18n, session: &'a ActiveSession, found: &KeptSave) -> UndoPage<'a> {
-    let kept: Vec<String> = found
-        .kept
-        .iter()
-        .take(NAMED)
-        .map(|(saved, name)| named(t, *saved, Some(name)))
-        .collect();
+    let kept: Vec<String> = match &found.merge {
+        Some(merge) => crate::record_unmerging::goes_back(t, merge),
+        None => found
+            .kept
+            .iter()
+            .take(NAMED)
+            .map(|(saved, name)| named(t, *saved, Some(name)))
+            .collect(),
+    };
     UndoPage {
         t,
+        hint: t.get(if found.merge.is_some() {
+            "undo-merge-hint"
+        } else {
+            "undo-hint"
+        }),
         csrf: &session.csrf,
         endpoint: address(found.save),
         about: t.get_texts(
@@ -183,24 +199,24 @@ struct UndoForm {
 }
 
 /// What came of undoing a change, in words.
-#[derive(Serialize)]
-struct Outcome {
+#[derive(Default, Serialize)]
+pub(crate) struct Outcome {
     /// Whether something went back.
-    done: bool,
+    pub(crate) done: bool,
     /// What did, or that nothing did.
-    said: String,
+    pub(crate) said: String,
     /// What stays as it is and what no longer fits.
-    lines: Vec<String>,
+    pub(crate) lines: Vec<String>,
     /// Where to undo the undoing.
     #[serde(skip_serializing_if = "Option::is_none")]
-    redo: Option<String>,
+    pub(crate) redo: Option<String>,
     /// What went back, with the name each has now, for a page that stays open.
-    shown: Vec<Shown>,
+    pub(crate) shown: Vec<Shown>,
 }
 
 /// A block of the canvas and its name.
 #[derive(Serialize)]
-struct Shown {
+pub(crate) struct Shown {
     /// Such as `obra-12`.
     block: String,
     name: String,
@@ -232,10 +248,17 @@ async fn undo(
         .and_then(|value| value.to_str().ok())
         .is_some_and(|value| value.contains("application/json"));
     let session = if scripted {
-        match authorize(&state, &headers) {
-            Ok(session) => session,
-            Err(status) => return status.into_response(),
+        let Some(session) = current_session(&state, &headers) else {
+            return StatusCode::UNAUTHORIZED.into_response();
+        };
+        let token = headers
+            .get(CSRF_HEADER)
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default();
+        if !tokens_match(&session.csrf, token) {
+            return StatusCode::FORBIDDEN.into_response();
         }
+        session
     } else {
         let session = match admitted(&state, &headers) {
             Ok(session) => session,
@@ -249,11 +272,10 @@ async fn undo(
     };
     let editor = Arc::clone(&state.inner.staff_ports.editor);
     let history = Arc::clone(&state.inner.staff_ports.history);
-    let actor = session.identity.id;
     let words = state.clone();
     let ran = tokio::task::spawn_blocking(move || {
         let t = &words.inner.i18n;
-        run(t, editor.as_ref(), history.as_ref(), actor, save)
+        run(t, editor.as_ref(), history.as_ref(), &session, save)
     })
     .await;
     let outcome = match ran {
@@ -284,13 +306,20 @@ fn run(
     t: &I18n,
     editor: &dyn CatalogEditor,
     history: &dyn HistoryReader,
-    actor: StaffId,
+    session: &ActiveSession,
     save: i64,
 ) -> Result<Outcome, StatusCode> {
+    let actor = session.identity.id;
     let unavailable = |_: CatalogReadError| StatusCode::SERVICE_UNAVAILABLE;
     let Some(found) = history.save(save).map_err(unavailable)? else {
         return Err(StatusCode::NOT_FOUND);
     };
+    if !session.identity.can(needed(&found)) {
+        return Err(StatusCode::FORBIDDEN);
+    }
+    if let Some(merge) = &found.merge {
+        return crate::record_unmerging::undo(t, editor, actor, merge);
+    }
     let words = Words {
         t,
         history,

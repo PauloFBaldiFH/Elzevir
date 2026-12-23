@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, InstanceChange, InstanceUpdate, WorkChange,
 };
+use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::creating::new_record;
 use elzevir_app::patrons::{
@@ -23,6 +24,7 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::staff::hash_password;
 use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::Enrolment;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -474,4 +476,79 @@ fn the_reader_turns_the_suggestion_message_off() {
     );
     assert_status(&again, 303);
     assert!(get(address, "/conta", &ana).contains("name=\"sugestao\" value=\"1\" checked"));
+}
+
+/// Ana's three suggestions that arrived: record 1, with an Item she may hold; record 2,
+/// without Items; and record 3, which the OPAC hides.
+fn arrived(data: &Path) {
+    let path = data.join("elzevir.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: [("reservesallowed", "5"), ("onshelfholds", "1")]
+                .map(|(rule, value)| (rule.to_owned(), Some(value.to_owned())))
+                .into(),
+        })),
+    );
+    store.shutdown().unwrap();
+    let connection = rusqlite::Connection::open(path).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO circulation_policies (id, name) SELECT 77, 'Livro'
+                 WHERE NOT EXISTS (SELECT 1 FROM circulation_policies);
+             INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id)
+                 SELECT 1, '000A', b.id, b.id, (SELECT min(id) FROM circulation_policies)
+                 FROM branches b;
+             INSERT INTO suggestions (patron_id, title, status, suggested_on, instance_id)
+                 SELECT p.id, i.title, 'available', '2026-12-01', i.id
+                 FROM patrons p, instances i WHERE p.cardnumber = '000123';",
+        )
+        .unwrap();
+}
+
+#[test]
+fn a_reader_holds_the_title_that_arrived_with_one_press() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), CONFIG);
+    arrived(data.path());
+    let (_server, address) = start(data.path());
+    let ana = reader(address, "000123");
+    let list = get(address, "/conta/sugestoes", &ana);
+    assert_status(&list, 200);
+    assert!(list.contains("<a href=\"/record/1\">A fictional novel</a>"));
+    assert!(list.contains("<a href=\"/record/2\">A fictional atlas</a>"));
+    assert!(!list.contains("/record/3"), "the OPAC hides it");
+    assert_eq!(list.matches("action=\"/conta/reservar/").count(), 1);
+    assert!(
+        list.contains("Place a hold, to pick up at \u{2068}Biblioteca Central\u{2069}")
+            || list.contains("Place a hold, to pick up at Biblioteca Central"),
+        "{list}"
+    );
+    let form = list
+        .split_once("action=\"/conta/reservar/1\"")
+        .unwrap()
+        .1
+        .split_once("</form>")
+        .unwrap()
+        .0;
+    let pickup = form
+        .split_once("name=\"pickup\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0;
+    let held = post(
+        address,
+        "/conta/reservar/1",
+        &ana,
+        &format!("csrf={}&pickup={pickup}", csrf(form)),
+    );
+    assert_status(&held, 303);
+    assert_eq!(location(&held), "/conta?aviso=reserva#holds-title");
+    let list = get(address, "/conta/sugestoes", &ana);
+    assert!(!list.contains("action=\"/conta/reservar/"), "{list}");
+    assert!(list.contains("You have a hold on it"), "{list}");
 }

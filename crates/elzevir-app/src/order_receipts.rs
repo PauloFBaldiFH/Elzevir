@@ -29,6 +29,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
+use crate::holds::HoldId;
 use crate::invoices::{InvoiceChangeRefusal, InvoiceId};
 use crate::order_line_items::OrderItems;
 use crate::order_lines::LineId;
@@ -192,13 +193,16 @@ pub fn ticked_items(
 }
 
 /// What a receipt did (item 12).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Received {
     /// The line received, at this version.
     pub line: (LineId, i64),
     /// The line split from it that holds the copies received, when the receipt split
     /// the line.
     pub split: Option<LineId>,
+    /// The holds placed for the readers who suggested the purchase, by the library's
+    /// choice (suggestions.md, item 24a).
+    pub holds: Vec<HoldId>,
 }
 
 /// Undoing the receipt of a received line (item 20; Koha: `CancelReceipt`).
