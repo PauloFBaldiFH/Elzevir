@@ -100,6 +100,7 @@ fn library(data: &Path, registrations: usize) -> Library {
                 .register(SelfRegistration {
                     surname: format!("Souza{number}"),
                     first_name: "Bia".to_owned(),
+                    preferred_name: None,
                     date_of_birth: None,
                     email: None,
                     phone: None,
@@ -108,6 +109,7 @@ fn library(data: &Path, registrations: usize) -> Library {
                     category: waiting,
                     enrolled: date(2026, 12, 5),
                     password_hash: "$argon2id$synthetic".to_owned(),
+                    accepted_policy: None,
                 })
                 .unwrap()
                 .unwrap()

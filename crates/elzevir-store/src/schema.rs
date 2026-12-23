@@ -1196,11 +1196,29 @@ const MIGRATIONS: &[&str] = &[
     // 274: what the library expects of a record, and the records that miss it
     // (docs/specs/catalog/quality-rules.md).
     include_str!("quality_rules.sql"),
-    // 275: the loans by the day they were made, for reports of a period (reports.md, "Loans in
+    // 275: the inventory sessions at the shelf (inventory.md, section 6).
+    include_str!("shelf_inventory.sql"),
+    // 276: the age limits of a registration (patrons.md, item 63), two columns added by
+    // `circulation_settings::add_age_columns` when missing.
+    "SELECT 1;",
+    // 277: the name a patron uses in place of the first name (patrons.md, item 68), a column
+    // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
+    // `circulation_settings::add_first_name_column`, each when missing.
+    "SELECT 1;",
+    // 278: a patron's second e-mail address (patrons.md, item 75), a column added by
+    // `patrons::add_second_email`, and which of the two the notices go to, one added by
+    // `circulation_settings::add_notice_email_column`, each when missing.
+    "SELECT 1;",
+    // 279: what patrons answered to the library's privacy policy, and closing the account of
+    // who refused it or asked to be erased and did not change their mind
+    // (privacy-policy-consent.md), with the columns `account_closing::add_columns` adds when
+    // missing.
+    include_str!("policy_answers.sql"),
+    // 280: the loans by the day they were made, for reports of a period (reports.md, "Loans in
     // a report", item 8).
     "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
      CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
-    // 276: the channel each hold was placed through (holds.md, item 7), two columns and an
+    // 281: the channel each hold was placed through (holds.md, item 7), two columns and an
     // index that `hold_channel::migrate` adds when missing.
     "SELECT 1;",
 ];
@@ -1327,7 +1345,7 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
-const HOLD_CHANNEL_VERSION: i64 = 276;
+const HOLD_CHANNEL_VERSION: i64 = 281;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1353,6 +1371,15 @@ const CATEGORY_MOVE_VERSION: i64 = 271;
 const PATRON_CHOICES_VERSION: i64 = 272;
 /// Migration that adds the choice of accepting questions about patrons.
 const AI_PATRONS_VERSION: i64 = 273;
+/// Migration that adds the age limits of a registration.
+const AGE_LIMIT_VERSION: i64 = 276;
+/// The migration that adds the preferred name of a patron.
+const PREFERRED_NAME_VERSION: i64 = 277;
+/// The migration that adds the second e-mail address of a patron.
+const SECOND_EMAIL_VERSION: i64 = 278;
+/// The migration of the patrons' answers to the privacy policy and of the accounts closed
+/// after a refusal (W2-26).
+const POLICY_ANSWERS_VERSION: i64 = 279;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1613,6 +1640,16 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_patron_choice_columns(connection)?;
         }
         AI_PATRONS_VERSION => crate::ai_center::add_choice(connection, "patrons")?,
+        AGE_LIMIT_VERSION => crate::circulation_settings::add_age_columns(connection)?,
+        PREFERRED_NAME_VERSION => {
+            crate::patrons::add_preferred_name(connection)?;
+            crate::circulation_settings::add_first_name_column(connection)?;
+        }
+        SECOND_EMAIL_VERSION => {
+            crate::patrons::add_second_email(connection)?;
+            crate::circulation_settings::add_notice_email_column(connection)?;
+        }
+        POLICY_ANSWERS_VERSION => crate::account_closing::add_columns(connection)?,
         _ => {}
     }
     Ok(())

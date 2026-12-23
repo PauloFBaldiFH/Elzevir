@@ -868,6 +868,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         reading_history_days: loaded.retention.reading_history_days,
         anonymize_expired_days: loaded.retention.anonymize_expired_days,
         suggestions_days: loaded.retention.suggestions_days,
+        policy_url: loaded.policy_url.clone(),
         notices_by_email: loaded.mail.is_some(),
         expires_waiting_holds: policy.expire_waiting_holds().value,
         patrons_control_auto_renewal: policy.patrons_control_automatic_renewal().value,
@@ -970,6 +971,7 @@ fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_patron_messages(Arc::clone(store) as _)
         .with_erasure_requests(Arc::clone(store) as _)
         .with_loan_notes(Arc::clone(store) as _)
+        .with_policy_answers(Arc::clone(store) as _)
         .with_own_passwords(Arc::clone(store) as _)
         .with_account_messages(Arc::clone(store) as _)
 }
@@ -1055,6 +1057,7 @@ fn web_app(
     .with_patron_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)
     .with_label_batches(Arc::clone(store) as _)
+    .with_shelf_inventories(Arc::clone(store) as _)
     .with_card_batches(Arc::clone(store) as _)
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
@@ -1165,6 +1168,8 @@ struct Background {
     long_overdue: Option<elzevir_domain::long_overdue::LongOverdueSettings>,
     expire_holds: bool,
     retention: elzevir_app::patrons::Retention,
+    /// Whether the installation has the address of the library's privacy policy.
+    policy_published: bool,
     mail: Option<notice_mail::MailSettings>,
     /// The channels to the phone; with none, the pending notices to the phone fail.
     phone: Vec<notice_phone::Channel>,
@@ -1186,6 +1191,7 @@ impl From<&config::Loaded> for Background {
             time_zone: loaded.time_zone.clone(),
             long_overdue: loaded.long_overdue,
             expire_holds: loaded.policy().expire_waiting_holds().value,
+            policy_published: loaded.policy_url.is_some(),
             retention: elzevir_app::patrons::Retention {
                 registration_requests: loaded
                     .self_registration
@@ -1232,6 +1238,7 @@ impl Background {
             Arc::clone(store),
             (self.time_zone.clone(), !self.phone.is_empty()),
             (self.long_overdue, self.expire_holds, retention),
+            self.policy_published,
             instance.to_owned(),
             control.receiver(),
         ))];

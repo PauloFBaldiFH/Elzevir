@@ -176,7 +176,13 @@ fn a_rule_says_how_many_records_miss_it_before_it_is_saved() {
     let page = desk.get(&format!("{PAGE}?feito=salvo"));
     assert!(page.contains("Rules saved. They are in force now."));
     assert!(page.contains("1 record is incomplete now."), "{page}");
-    assert!(mark(&page, DATE).contains("· 1 record lacks it<"));
+    // The count of a rule in force leads to its records.
+    let line = mark(&page, DATE);
+    assert!(
+        line.contains("incomplete=instancia%3AprovisionActivity.date"),
+        "{line}"
+    );
+    assert!(line.contains(">1 record lacks it</a>"), "{line}");
     assert!(!page.contains("still being read"));
 
     // Someone else saved meanwhile: nothing is written, and the marks stay.
@@ -266,4 +272,121 @@ fn the_server_reads_the_rest_of_a_large_catalog_by_itself() {
         assert!(Instant::now() < limit, "never read whole: {page}");
         std::thread::sleep(Duration::from_millis(200));
     }
+}
+
+/// The listing once it answers as `ready` asks: the index reads new records by itself.
+fn listing(desk: &Desk, query: &str, ready: impl Fn(&str) -> bool) -> String {
+    let limit = Instant::now() + Duration::from_mins(1);
+    loop {
+        let page = desk.get(&format!("/equipe/acervo?{query}"));
+        if ready(&page) {
+            return page;
+        }
+        assert!(Instant::now() < limit, "{query}: {page}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
+/// The marks of a page: the names each one says.
+fn marks(page: &str) -> Vec<&str> {
+    page.split("class=\"missing-mark\"")
+        .skip(1)
+        .filter_map(|rest| rest.split_once("title=\"")?.1.split('"').next())
+        .collect()
+}
+
+#[test]
+fn who_catalogs_sees_what_a_record_misses_and_finds_the_records() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let chief = Desk::new(address);
+    let (session, csrf) = sign_in(address, "catalogo", PASSWORD);
+    let desk = Desk {
+        address,
+        session,
+        csrf,
+    };
+    // Nothing expected: no menu, no mark, and the filter is no filter.
+    let page = listing(&desk, "q=&f=year%3A1998", |page| {
+        page.contains("O farol de vidro")
+    });
+    assert!(!page.contains("data-menu=\"incomplete\""));
+    let page = desk.get("/equipe/acervo?q=&incomplete=any");
+    assert!(page.contains("O farol de vidro") && page.contains("Cartas do cais"));
+
+    let rules = "regra=instancia%3AprovisionActivity.date&regra=obra%3Asubject\
+                 &regra=obra%3Alanguage&regra=instancia%3AhasItem";
+    let saved = chief.post(&format!("row_version=1&{rules}&acao=salvar"));
+    assert!(has_status(&saved, 303), "{saved}");
+
+    // The marks of each block, the copies' apart; who does not catalog sees none.
+    let page = desk.get("/equipe/acervo?q=&incomplete=instancia%3AprovisionActivity.date");
+    assert!(
+        page.contains("Cartas do cais") && !page.contains("O farol de vidro"),
+        "{page}"
+    );
+    assert_eq!(marks(&page).len(), 3, "{page}");
+    assert!(marks(&page)[0].contains("Subject") && marks(&page)[0].contains(", "));
+    assert_eq!(marks(&page)[1], "Date of publication");
+    assert!(
+        page.contains("2 missing") && page.contains("4 missing"),
+        "{page}"
+    );
+    assert!(
+        page.contains("To fill in: Instance: Date of publication"),
+        "{page}"
+    );
+    assert!(page.contains("data-menu=\"incomplete\""));
+    assert!(page.contains("name=\"incomplete\" value=\"instancia:provisionActivity.date\""));
+    let chiefs = chief.get("/equipe/acervo?q=&incomplete=any");
+    assert!(chiefs.contains("Cartas do cais") && marks(&chiefs).is_empty());
+
+    // It combines with the text and the filters, and a rule not in force narrows nothing.
+    let both = desk.get("/equipe/acervo?q=farol&incomplete=any");
+    assert!(both.contains("O farol de vidro") && !both.contains("Cartas do cais"));
+    let none = desk.get("/equipe/acervo?q=farol&incomplete=instancia%3AprovisionActivity.date");
+    assert!(!none.contains("data-head="), "{none}");
+    let all = desk.get("/equipe/acervo?q=&incomplete=instancia%3Aextent");
+    assert!(all.contains("O farol de vidro") && all.contains("Cartas do cais"));
+    let count = "/equipe/acervo/contagem?q=&incomplete=instancia%3AprovisionActivity.date";
+    assert!(desk.get(count).contains("\"families\":1"));
+
+    // The form names the field; filled and saved, the record is off the list at once.
+    let second = page.split("data-node=\"i").nth(1).unwrap();
+    let id = second.split('"').next().unwrap();
+    let fields = format!("/equipe/acervo/instancia/{id}/campos?level=instance");
+    let form = desk.get(&fields);
+    assert_eq!(form.matches("data-expected").count(), 1, "{form}");
+    assert!(form.contains("The library expects a value here"));
+    assert_eq!(marks(&form), ["Date of publication"]);
+    let version = form.split("data-version=\"").nth(1).unwrap();
+    let version = version.split('"').next().unwrap();
+    let headers = format!(
+        "{}Content-Type: application/json\r\nX-Elzevir-Csrf: {}\r\n",
+        desk.session, desk.csrf
+    );
+    let body = format!("{{\"version\":{version},\"changes\":[{{\"Date\":\"2001\"}}]}}");
+    let edited = request(
+        address,
+        "POST",
+        &format!("/equipe/acervo/instancia/{id}"),
+        &headers,
+        &body,
+    );
+    assert!(
+        has_status(&edited, 200) || has_status(&edited, 204),
+        "{edited}"
+    );
+    let page = desk.get("/equipe/acervo?q=&incomplete=instancia%3AprovisionActivity.date");
+    assert!(!page.contains("data-head="), "{page}");
+    let form = desk.get(&fields);
+    assert!(
+        !form.contains("data-expected") && marks(&form).is_empty(),
+        "{form}"
+    );
+
+    // The public search does not read the filter.
+    let public = "/search?q=&incomplete=any";
+    assert!(!desk.get(public).contains("incomplete=any"));
 }
