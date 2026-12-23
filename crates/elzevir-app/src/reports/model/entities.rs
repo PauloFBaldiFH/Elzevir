@@ -701,7 +701,6 @@ pub(super) static BRANCH: Entity = Entity {
 };
 
 /// Open loans are in one table and returned ones in another, so a loan is a row of either.
-/// The patron is not here yet (`RS4-02`).
 pub(super) static LOAN: Entity = Entity {
     name: "loan",
     label: "studio-entity-loan",
