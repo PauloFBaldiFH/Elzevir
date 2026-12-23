@@ -97,27 +97,36 @@ pub(super) fn warning(
     rule: Option<FrequencyRule>,
     issues: &[Issue],
 ) -> Option<ExpiryWarning> {
-    let expiry = expiry_of(subscription, rule?, issues)?;
-    let (dated, undated) = match expiry {
+    let expired = match expiry_of(subscription, rule?, issues)? {
         Expiry::Running => return None,
-        Expiry::AboutToExpire => (
-            "subscription-expiry-soon",
-            "subscription-expiry-soon-undated",
-        ),
-        Expiry::Expired => (
-            "subscription-expiry-expired",
-            "subscription-expiry-expired-undated",
-        ),
+        Expiry::AboutToExpire => false,
+        Expiry::Expired => true,
     };
-    let text = subscription.end_date.map_or_else(
-        || t.get(undated),
-        |end| t.get_with(dated, "date", &shown(t, end)),
-    );
     Some(ExpiryWarning {
-        text,
-        expired: expiry == Expiry::Expired,
+        text: warning_text(t, subscription.end_date, expired),
+        expired,
         renew_url: renew_link(session, subscription),
     })
+}
+
+/// The warning's words for a subscription that ends on `end` and is about to expire, or
+/// has when `expired` (item 17).
+pub(super) fn warning_text(t: &I18n, end: Option<Date>, expired: bool) -> String {
+    let (dated, undated) = if expired {
+        (
+            "subscription-expiry-expired",
+            "subscription-expiry-expired-undated",
+        )
+    } else {
+        (
+            "subscription-expiry-soon",
+            "subscription-expiry-soon-undated",
+        )
+    };
+    end.map_or_else(
+        || t.get(undated),
+        |end| t.get_with(dated, "date", &shown(t, end)),
+    )
 }
 
 /// The renewal form as posted.

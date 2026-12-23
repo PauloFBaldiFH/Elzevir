@@ -39,7 +39,7 @@ use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListRe
 use elzevir_domain::catalog::{AgentKind, InstanceId};
 use elzevir_domain::serial::cover_code::{CoverCode, Issn};
 use elzevir_web_templates::{
-    AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, FacetStrip, FamilyLine,
+    AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, FacetStrip, FamilyLine,
     HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PillLine, ScanLine, SignalCountLine,
     StaffCatalog, WorkLine, url_encode,
 };
@@ -246,6 +246,15 @@ impl Page {
             Self::List(page, _) => &page.rows,
             Self::Headings(..) => &[],
         }
+    }
+}
+
+/// Whether the blocks offer what `permission` allows.
+fn offer(session: &crate::session::ActiveSession, permission: Permission) -> BlockOffer {
+    if session.identity.can(permission) {
+        BlockOffer::Offered
+    } else {
+        BlockOffer::Hidden
     }
 }
 
@@ -605,6 +614,16 @@ pub(crate) async fn catalog(
         with_saved(strip, &page, &saved.lists, &codes, can_catalogue, rows_only);
     let csrf = (can_catalogue && !rows_only).then_some(session.csrf.as_str());
     saved_searches::with_searches(&mut strip, &saved.searches, &pairs, &params.listing(), csrf);
+    if let Some(strip) = &mut strip
+        && strip.families.is_some()
+        && crate::items_found::lists_items(&state, &session)
+    {
+        let items = facets::Asked {
+            path: facets::STAFF_ITEMS,
+            ..params.listing()
+        };
+        strip.items_url = Some(items.url());
+    }
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
     let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
     let title_holding = crate::title_holds::offered(&state, &session).await;
@@ -612,11 +631,8 @@ pub(crate) async fn catalog(
         t: &state.inner.i18n,
         csrf: &session.csrf,
         can_catalogue,
-        block_deleting: if session.identity.can(Permission::DeleteRecords) {
-            BlockDeleting::Offered
-        } else {
-            BlockDeleting::Hidden
-        },
+        block_deleting: offer(&session, Permission::DeleteRecords),
+        block_merging: offer(&session, Permission::MergeRecords),
         can_circulate,
         lend_served: crate::service::lend_served(&session).filter(|_| can_circulate),
         can_subscribe: state.subscriptions.is_some()
@@ -635,7 +651,7 @@ pub(crate) async fn catalog(
         strip,
         batch,
         zoom,
-        authority_sources: source_names(&state),
+        authority_sources: source_names(&state, session.identity.id),
         notice_key,
         headings: shown.headings,
         suggestion: suggestion
@@ -766,11 +782,11 @@ async fn read_with_covers(
 }
 
 /// The names of the authority sources a form row searches (editing.md, item 51).
-fn source_names(state: &AppState) -> Vec<String> {
+fn source_names(state: &AppState, staff: elzevir_app::staff::StaffId) -> Vec<String> {
     state
         .authority_sources
         .as_ref()
-        .map(|sources| sources.authority_sources())
+        .map(|sources| sources(staff).authority_sources())
         .unwrap_or_default()
 }
 

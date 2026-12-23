@@ -248,3 +248,64 @@ pub struct SourceServerPage<'a> {
     /// Where the removal is sent, when it is on the list.
     pub remove: Option<String>,
 }
+
+/// The place of one server's answer in a search.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceSlot {
+    /// Its place among the servers this operator's search asks, from 0.
+    pub place: usize,
+    /// Which server of the list it is, or empty without a list.
+    pub server: String,
+    /// The server's name.
+    pub name: String,
+}
+
+/// One box of the choice.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChosenServer {
+    /// Which server.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// Whether this operator's search asks it.
+    pub asked: bool,
+    /// Whether it is past the most servers a search asks.
+    pub left_out: bool,
+}
+
+/// Which servers this operator's search asks
+/// (docs/specs/catalog/copy-cataloging.md, items 4c to 4f).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceChoice {
+    /// The kind of records, by its stored name.
+    pub records: &'static str,
+    /// How many are asked, of how many.
+    pub summary: String,
+    /// The servers that can be chosen, in the library's order.
+    pub servers: Vec<ChosenServer>,
+    /// Whether the choice is not the library's.
+    pub differs: bool,
+    /// Whether no server is asked.
+    pub none: bool,
+    /// What the last change could not do.
+    pub said: Option<String>,
+}
+
+/// The servers a search asks, and the choice of them when the library keeps a list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StationSources {
+    /// The servers asked, in order.
+    pub slots: Vec<SourceSlot>,
+    /// The choice.
+    pub choice: Option<SourceChoice>,
+}
+
+/// `POST /equipe/acervo/servidores-da-busca`.
+#[derive(Template)]
+#[template(path = "staff_source_choice_answer.html")]
+pub struct SourceChoiceAnswer<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What is kept now.
+    pub sources: StationSources,
+}
