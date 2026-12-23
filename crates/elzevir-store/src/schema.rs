@@ -1164,6 +1164,33 @@ const MIGRATIONS: &[&str] = &[
     include_str!("branch_new_item_places.sql"),
     // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
     include_str!("choose_due_date.sql"),
+    // 265: the identifiers a library gives or takes from an authority (authorities.md,
+    // items 65 to 73).
+    include_str!("authority_own_identifiers.sql"),
+    // 266: restrictions placed by the staff (suspension.md, items 14 to 21).
+    include_str!("manual_restrictions.sql"),
+    // 267: the list of servers records are copied from (copy-cataloging.md, section 1).
+    include_str!("source_servers.sql"),
+    // 268: the register of batches and the merges of records (record-merge.md).
+    include_str!("record_merges.sql"),
+    // 269: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // and the length of the card numbers (patrons.md, item 53), three columns added by
+    // `circulation_settings::add_departure_columns` when missing.
+    "SELECT 1;",
+    // 270: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // one column added by `circulation_settings::add_dependent_column` when missing.
+    "SELECT 1;",
+    // 271: what a change of category gives the patron (patrons.md, item 58), two columns
+    // added by `circulation_settings::add_category_move_columns` when missing.
+    "SELECT 1;",
+    // 272: the restriction of a patron whose notice failed (notices.md, items 17a to 17e) and
+    // the notes patrons write about their loans (loan-notes.md), with the columns
+    // `circulation_settings::add_patron_choice_columns` adds when missing: theirs, and in which
+    // states a patron moves their hold to another pickup branch (patron-account.md, item 25b).
+    concat!(
+        include_str!("failed_notice_restrictions.sql"),
+        include_str!("loan_notes.sql")
+    ),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1300,8 +1327,20 @@ const EXTERNAL_ID_VERSION: i64 = 259;
 const EVENT_NOTICES_VERSION: i64 = 260;
 /// The migration that adds the column of the group "Search at the desk" (W2-10).
 const DESK_SEARCH_VERSION: i64 = 262;
+/// Migration that adds the days of the warning that an enrolment is about to end and the
+/// length of the card numbers.
+const DEPARTURE_VERSION: i64 = 269;
+/// Migration that adds the choice of the dependents' form.
+const DEPENDENT_VERSION: i64 = 270;
+/// Migration that adds the choices of a change of category.
+const CATEGORY_MOVE_VERSION: i64 = 271;
+/// The migration of the failed notices that restrict, of the patron's change of pickup branch
+/// and of the notes about loans (W2-25 and W2-26).
+const PATRON_CHOICES_VERSION: i64 = 272;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
+/// Migration that creates the register of batches and of merges.
+pub(crate) const MERGES_VERSION: i64 = 268;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
 const CLASSES_VERSION: i64 = 12;
 
@@ -1388,7 +1427,13 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 4] = [132, 177, ENROLMENT_NOTICE_VERSION, EVENT_NOTICES_VERSION];
+const NOTICE_REBUILDS: [i64; 5] = [
+    132,
+    177,
+    ENROLMENT_NOTICE_VERSION,
+    EVENT_NOTICES_VERSION,
+    PATRON_CHOICES_VERSION,
+];
 
 fn migrate_range(
     connection: &mut Connection,
@@ -1542,6 +1587,14 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_event_notice_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
+        DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
+        DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
+        CATEGORY_MOVE_VERSION => {
+            crate::circulation_settings::add_category_move_columns(connection)?;
+        }
+        PATRON_CHOICES_VERSION => {
+            crate::circulation_settings::add_patron_choice_columns(connection)?;
+        }
         _ => {}
     }
     Ok(())

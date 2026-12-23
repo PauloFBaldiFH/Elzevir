@@ -6,12 +6,19 @@ A cataloger with a book the library lacks finds it in another catalog, compares 
 
 ## 1. The list of servers (`CC2-01`, `CC2-02`)
 
-1. A server has a name, a protocol (Z39.50 or SRU), an address, what it holds (bibliographic or authority records), a record format, a character set, a time limit, a position, a country, and two marks: **in use** and **hidden**.
-2. The name is unique among servers of the same kind, because it is the origin written in the record (`z3950:<name>`, `sru:<name>`). Renaming a server does not rewrite the origins of records already brought.
-3. Servers of `elzevir.toml` enter the list once, with their position and state. After that the file's sections are ignored, and the start log says so.
-4. Creating, editing, hiding and removing need their own permission and show in the server's History. Marking which servers a search asks belongs to whoever catalogs and is kept per operator; the library's marks are the starting point.
+`CC2-01` brings the list, its commands and the entry of `elzevir.toml`. The screen, the test of a server, the ceiling of item 6 and the search that honours each operator's marks come with `CC2-02`.
+
+1. A server has a name, a protocol (Z39.50 or SRU) with its address, what it holds (bibliographic or authority records), a time limit, a position, a country, and one state: **in use** (asked by a search), **listed** (kept, not asked) or **hidden** (kept out of the everyday list). One state and not two marks, so a hidden server is never asked. A Z39.50 server also has its databases, a record format and a character set; an SRU server has its version, record schema and search indexes.
+2. The name is unique among servers of the same protocol, because it is the origin written in the record (`z3950:<name>`, `sru:<name>`). Renaming a server does not rewrite the origins of records already brought. The rules for each field are those of [draft sources](draft-sources.md), items 16 and 17, and the [Z39.50 client](z3950-client.md), item 16, wherever the server is written.
+3. Servers of `elzevir.toml` enter the list once, at the first start that finds any, after those already listed, in their order: `enabled = false` enters as listed. A server whose protocol and name are already listed is skipped. From then on the file's sections are ignored, also when the library removes every server, and each start says so. An invalid section still prevents startup, as in any part of the file.
+4. Creating, editing, changing the state, moving and removing need the permission `catalog_servers` ([staff profiles](../operations/staff-profiles.md), item 43h) and show in the server's History. The entry of the file shows there too, with no author. An edit made over an older version is refused with the current one. A move changes places with the nearest server shown with it: the same kind of records, and both hidden or neither.
+4a. Marking which servers a search asks belongs to whoever catalogs and is kept per operator; the library's list is the starting point, and taking the mark away returns to it. A mark is a preference of a person: it needs cataloguing, not `catalog_servers`, and is not in the server's History.
+4b. A change takes effect in the next search, without a restart. The number of a removed server is never given to another.
 5. **Test** runs one search and reads one record. It states the step that failed and how long each step took.
 6. The screen warns above 20 servers in use, because each one costs time and courtesy, and a search asks at most 20.
+6a. Until `CC3-01`, the page names the servers of one search by their position in the list. A search under way while somebody changes the list may therefore show the wrong name, or ask the wrong server, for the answers still to come; the origin written in a draft is always right, because it comes from the server that answered.
+
+Tests: `crates/elzevir-app/src/source_servers.rs` (rules of each field), `crates/elzevir-store/tests/source_servers.rs` (commands, refusals, permissions, History, the single entry of the file, the migration), `crates/elzevir/src/source_directory.rs` (a search asks the list as it is now) and `crates/elzevir/tests/draft_search.rs` (the command line asks the list).
 
 ## 2. Import, export, and Koha (`CC2-03`)
 

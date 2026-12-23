@@ -152,6 +152,111 @@ fn required(page: &str, name: &str) -> bool {
     field(page, name).unwrap().contains(" required")
 }
 
+/// patrons.md, items 58 to 61: saving another category asks what to take from it, saves
+/// nothing until answered, and follows the answer or what the library fixed.
+#[test]
+fn a_change_of_category_asks_what_to_take_from_the_new_one() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let database = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    // Fixed ends, so that no date here depends on the day the test runs.
+    database
+        .execute_batch(
+            "INSERT INTO patron_categories (name, enrolment_until) VALUES
+                 ('Estudante', '2031-06-30'), ('Docente', '2032-12-31');
+             INSERT INTO due_notice_preferences (category_id, kind, digest, email, sms)
+                 SELECT id, 'DUE', 0, 1, 0 FROM patron_categories WHERE name = 'Estudante';",
+        )
+        .unwrap();
+    let category = |name: &str| -> i64 {
+        database
+            .query_row(
+                "SELECT id FROM patron_categories WHERE name = ?1",
+                [name],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    let (students, teachers) = (category("Estudante"), category("Docente"));
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let edit = format!("/equipe/leitores/{}/editar", library.patron.0);
+    let stored = || -> (String, i64, i64) {
+        database
+            .query_row(
+                "SELECT expires, category_id,
+                        (SELECT count(*) FROM due_notice_preferences d
+                          WHERE d.patron_id = p.id AND d.kind = 'DUE')
+                   FROM patrons p WHERE id = ?1",
+                [library.patron.0],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap()
+    };
+    let save = |to: i64, expires: &str, answer: &str| {
+        let page = request(address, "GET", &edit, &staff, "");
+        let version = between(&page, "name=\"row_version\" value=\"", '"');
+        let body = format!(
+            "csrf={csrf}&row_version={version}&op=save&branch={}&category={to}\
+             &cardnumber=00012345&surname=Souza&first_name=Bia&expires={expires}{answer}",
+            library.branch
+        );
+        request(address, "POST", &edit, &format!("{staff}{FORM}"), &body)
+    };
+
+    // Koha's default asks both, with yes proposed; nothing is saved yet.
+    let asked = save(students, "2027-01-20", "");
+    assert!(asked.starts_with("HTTP/1.0 409 "), "{asked}");
+    let expiry = field(&asked, "take_expiry").unwrap();
+    assert!(expiry.contains(" checked") && expiry.contains(" autofocus"));
+    assert!(field(&asked, "take_notices").unwrap().contains(" checked"));
+    assert!(!field(&asked, "cardnumber").unwrap().contains(" autofocus"));
+    assert!(asked.contains("End the enrolment on 2031-06-30"), "{asked}");
+    assert_eq!(stored(), ("2027-01-20".to_owned(), library.category, 0));
+
+    // An answer about another category asks again.
+    let other = format!("&moved_to={students}&take_expiry=1&take_notices=1");
+    let again = save(teachers, "2027-01-20", &other);
+    assert!(again.starts_with("HTTP/1.0 409 "), "{again}");
+
+    // The boxes are followed: here the date and not the notices, then the notices alone.
+    let saved = save(
+        teachers,
+        "2027-01-20",
+        &format!("&moved_to={teachers}&take_expiry=1"),
+    );
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    assert_eq!(stored(), ("2032-12-31".to_owned(), teachers, 0));
+    // A date typed in the same form stays, with no question about it.
+    let asked = save(students, "2029-02-01", "");
+    assert_eq!(field(&asked, "take_expiry"), None);
+    let saved = save(
+        students,
+        "2029-02-01",
+        &format!("&moved_to={students}&take_notices=1"),
+    );
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    assert_eq!(stored(), ("2029-02-01".to_owned(), students, 1));
+    let history = format!("/equipe/leitores/{}/historico", library.patron.0);
+    let history = request(address, "GET", &history, &staff, "");
+    assert!(
+        history.contains("Notices, taken from the new category"),
+        "{history}"
+    );
+
+    // A library that never asks: yes for the date, no for the notices.
+    for (key, value) in [
+        ("update_expiry_date_on_category_change", "yes"),
+        ("update_messaging_prefs_on_category_change", "no"),
+    ] {
+        choose(address, (&staff, &csrf), key, &[value]);
+    }
+    let saved = save(teachers, "2029-02-01", "");
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    assert_eq!(stored(), ("2032-12-31".to_owned(), teachers, 1));
+    drop(server);
+}
+
 /// Items 1, 3 and 5: the desk form marks the fields the library requires and refuses an
 /// empty one with the reason, keeping what was typed; it leaves out the hidden ones, and
 /// saving it keeps what they hold.
@@ -219,6 +324,67 @@ fn the_desk_form_follows_the_library() {
     assert!(page.contains("value=\"3333-4444\""), "{page}");
     assert!(page.contains("Prefere contato por telefone"), "{page}");
     assert!(page.contains("value=\"bia@example.org\""), "{page}");
+    drop(server);
+}
+
+/// patrons.md, items 53 and 54: the forms say the length of the card numbers once the
+/// library chose one, and a scan cut short is refused with what was typed.
+#[test]
+fn the_forms_say_the_length_of_the_card_numbers() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let new = "/equipe/leitores/novo";
+    let record = format!("/equipe/leitores/{}", library.patron.0);
+    let page = |path: &str| request(address, "GET", path, &staff, "");
+    let choose = |key: &str, length: u32| {
+        let version = between(&page(CHOICES), "name=\"row_version\" value=\"", '"').to_owned();
+        let body = format!(
+            "csrf={csrf}&row_version={version}&action=save&value=number&amount={length}\
+             &choice=circulation.enrolment.{key}"
+        );
+        let saved = request(address, "POST", CHOICES, &format!("{staff}{FORM}"), &body);
+        assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    };
+    let said = |text: &str| {
+        for path in [new, &record] {
+            let page = page(path);
+            assert_eq!(
+                page.contains("The library&#39;s card numbers have")
+                    || page.contains("The library's card numbers have"),
+                !text.is_empty(),
+                "{path}: {page}"
+            );
+            assert!(page.contains(text), "{path}: {page}");
+        }
+    };
+    said("");
+    choose("cardnumber_shortest", 8);
+    said("at least 8 characters");
+    choose("cardnumber_longest", 10);
+    said("from 8 to 10 characters");
+    choose("cardnumber_shortest", 0);
+    said("at most 10 characters");
+    choose("cardnumber_shortest", 10);
+    said("have 10 characters");
+
+    let refused = request(
+        address,
+        "POST",
+        new,
+        &format!("{staff}{FORM}"),
+        &format!(
+            "csrf={csrf}&row_version=0&op=save&branch={}&category={}&cardnumber=2000&surname=Lima",
+            library.branch, library.category
+        ),
+    );
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(
+        refused.contains("Check that the scan is whole"),
+        "{refused}"
+    );
+    assert!(refused.contains("value=\"2000\""), "{refused}");
     drop(server);
 }
 

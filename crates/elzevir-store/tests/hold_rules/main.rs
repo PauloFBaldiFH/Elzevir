@@ -4,7 +4,8 @@
 //! whether the patron may or must choose the Item (docs/specs/circulation/holds.md, items
 //! 4.8, 4.9 and 6), and `waiting_hold_cancellation`, whether the patron may ask to cancel
 //! a waiting hold (items 41 to 46); and moving a hold in the queue of its title (items 52
-//! to 58).
+//! to 58); and the patron who moves their own hold to another pickup branch
+//! (docs/specs/opac/patron-account.md, item 25b).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -38,6 +39,7 @@ mod high_holds;
 mod move_hold;
 mod on_shelf;
 mod opac_item;
+mod pickup_change;
 
 const AT: &str = "2026-11-20T10:00:00-03:00[America/Sao_Paulo]";
 
