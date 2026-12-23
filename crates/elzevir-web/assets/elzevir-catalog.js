@@ -1757,7 +1757,7 @@ function toggleStation(form, open) {
 function walkDrafts(form, event) {
   const station = stationOf(form);
   // What is inside a closed list of sources is not a stop.
-  const stops = [...station.querySelectorAll('[data-action="draft-approve"], [data-action="draft-instance"], [data-action="draft-expression"], .draft-others summary, [data-action="draft-again"], [data-action="draft-more"]')]
+  const stops = [...station.querySelectorAll('[data-action="draft-approve"], [data-action="draft-instance"], [data-action="draft-expression"], [data-action="draft-compare"], .draft-others summary, [data-action="draft-again"], [data-action="draft-more"]')]
     .filter((stop) => stop.checkVisibility());
   const at = stops.indexOf(event.target);
   if (at < 0 && !(event.key === "ArrowDown" && event.target.closest(".draft-query input"))) return;
@@ -1819,6 +1819,8 @@ function joinLines(station, slot) {
     const held = old?.contains(document.activeElement);
     const open = old?.querySelector(".draft-others")?.open;
     if (open && line.querySelector(".draft-others")) line.querySelector(".draft-others").open = true;
+    const beside = old?.querySelector(".draft-comparison");
+    const inside = beside?.contains(document.activeElement) ? document.activeElement : null;
     if ("gone" in line.dataset) {
       old?.remove();
       if (held) focusDrafts(station);
@@ -1830,13 +1832,26 @@ function joinLines(station, slot) {
       const behind = same?.closest(".draft-others");
       if (behind) behind.open = true;
       (same ?? line.querySelector('[data-action="draft-approve"]')).focus();
+      keepComparison(line, beside, inside);
     } else {
       old?.remove();
       const next = [...list.children].find((other) => points(other) < points(line));
       list.insertBefore(line, next ?? null);
+      keepComparison(line, beside, null);
     }
   }
   joined.remove();
+}
+
+// An open comparison, with its marks and the focus in it, stays with the line that took the
+// place of its own.
+function keepComparison(line, beside, inside) {
+  if (!beside?.dataset.address) return;
+  const button = [...line.querySelectorAll('[data-action="draft-compare"]')].find((one) => beside.dataset.address.startsWith(one.dataset.comparison));
+  if (!button) return;
+  button.closest("li").append(beside);
+  button.setAttribute("aria-expanded", "true");
+  inside?.focus();
 }
 
 // The first draft that came, or the search itself.
