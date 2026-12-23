@@ -3297,6 +3297,7 @@ trail-patrons-add-dependent = Cadastrado com fiador
 trail-patrons-update = Cadastro alterado:
 trail-patrons-update-whole = Cadastro alterado (sem cadastro anterior no histórico para comparar)
 trail-patrons-view = Cadastro aberto
+trail-patrons-consult = Consultado pelo assistente de IA
 trail-patrons-end-service = Atendimento encerrado
 trail-patrons-view-notices = Visto na central de avisos
 trail-patrons-reveal-cpf = CPF mostrado
@@ -5041,7 +5042,8 @@ import-authority-pending-contributions = Contribuições desta origem ainda pend
 import-authority-pending-subjects = Assuntos desta origem ainda pendentes após a confirmação (obras já importadas)
 
 studio-title = Estúdio de relatórios
-studio-scope = Consulte as primeiras 1.000 linhas da fonte selecionada em ordem de chave em toda a instituição. A prévia exibe até 100 linhas. Contagens e filtros se aplicam à amostra.
+studio-scope = Cada execução lê o acervo inteiro da instituição e mostra o total.
+studio-scope-sql = Uma consulta em SQL lê só as primeiras 1.000 linhas da fonte, em ordem de chave, e mostra até 100 resultados.
 studio-all-methods = Todos os editores
 studio-method = Editor
 studio-blocks = Blocos
@@ -5049,7 +5051,7 @@ studio-sql = SQL analítico
 studio-value = Parâmetro inteiro (:value)
 studio-preview = Executar prévia
 studio-noscript = Ative o JavaScript para editar os blocos. O relatório inicial pode ser executado neste formulário.
-studio-output = Resultado da prévia
+studio-output = Resultado
 studio-output-rows = Linhas
 studio-output-present = Contar valores presentes
 studio-output-distinct = Contar valores distintos
@@ -5063,17 +5065,12 @@ studio-output-avg = Média
 studio-output-min = Mínimo
 studio-output-max = Máximo
 studio-measure-hint = Soma, média, mínimo e máximo mantêm apenas quantidades. Se nenhuma estiver selecionada, a primeira será usada. Desfazer restaura as colunas anteriores.
-studio-summary = Calcular no acervo completo
 studio-summary-title = Resumo do acervo completo
-studio-summary-matched = Linhas da fonte que atendem aos filtros
-studio-summary-refused = Nenhum resultado foi exibido. Confira os blocos e restrinja os filtros para respeitar os limites de 100 grupos, 100 mil valores distintos armazenados e um minuto.
-studio-summary-export = Exportar resumo do acervo completo
-studio-summary-export-hint = Cada download usa os filtros atuais. Alterações no acervo podem mudar os resultados.
 studio-output-by-column = Por coluna
 studio-measure = Medida
 studio-add-measure = Adicionar medida
-studio-output-hint = Escolha Por coluna para aplicar operações diferentes ao mesmo campo. Os cálculos ignoram NULL e incluem zero. Os arquivos da prévia usam a amostra.
-studio-count-scope = Escolha Calcular no acervo completo para incluir todas as linhas filtradas. Escolha Linhas para percorrer ou exportar registros individuais.
+studio-output-hint = Escolha Por coluna para aplicar operações diferentes ao mesmo campo. Os cálculos ignoram NULL e incluem zero.
+studio-count-scope = Escolha Linhas para contar as linhas do relatório. Um cálculo já considera o acervo inteiro.
 studio-find-column = Buscar coluna
 studio-column-hint = Busque por nome ou ID do campo. As colunas selecionadas continuam visíveis. Enter leva ao primeiro resultado disponível. Esc limpa a busca.
 studio-column-measures = Em “Por coluna”, a busca filtra apenas “Adicionar medida”.
@@ -5325,10 +5322,6 @@ studio-field-bibframe-property = Propriedade BIBFRAME
 studio-field-bibframe-class = Classe BIBFRAME
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
-studio-copy-sql = Copiar SQL
-studio-sql-copied = SQL copiado.
-studio-sql-selected = SQL selecionado. Use o comando Copiar do seu dispositivo.
-studio-generated = SQL gerado a partir destes blocos
 studio-sampled = Linhas da fonte na amostra
 studio-returned = Linhas de resultado exibidas
 studio-partial-source = A fonte contém outras linhas fora desta amostra.
@@ -5420,6 +5413,70 @@ studio-measure-mean = { $field }: média
 studio-measure-least = { $field }: menor
 studio-field-or = { $first } ou { $second }
 studio-measure-greatest = { $field }: maior
+studio-block-rows = Listar cada { $entity }
+studio-block-summary = Resumir por grupo cada { $entity }
+studio-block-ask = perguntando
+studio-block-columns = mostrando
+studio-block-order = em ordem de
+studio-block-where = somente onde
+studio-block-groups = uma linha para cada
+studio-block-measures = medindo
+studio-block-limit = só as primeiras linhas: { $limit }
+studio-block-column = { $field } com o título { $title }
+studio-block-sort = { $field } { $direction }
+studio-block-ascending = em ordem crescente
+studio-block-descending = em ordem decrescente
+studio-block-measure = { $measure }: { $field } com o título { $title }
+studio-block-measure-count = quantos
+studio-block-measure-distinct = quantos diferentes
+studio-block-measure-sum = soma
+studio-block-measure-average = média
+studio-block-measure-least = menor ou mais antigo
+studio-block-measure-greatest = maior ou mais recente
+studio-block-question = perguntar por { $title }
+studio-block-test-equal = é
+studio-block-test-not-equal = não é
+studio-block-test-less = é menor que
+studio-block-test-at-most = é no máximo
+studio-block-test-more = é maior que
+studio-block-test-at-least = é no mínimo
+studio-block-test-less-text = vem antes de
+studio-block-test-at-most-text = é ou vem antes de
+studio-block-test-more-text = vem depois de
+studio-block-test-at-least-text = é ou vem depois de
+studio-block-test-less-day = é antes de
+studio-block-test-at-most-day = é até
+studio-block-test-more-day = é depois de
+studio-block-test-at-least-day = é a partir de
+studio-block-test-starts-with = começa com
+studio-block-test-contains = contém
+studio-block-test-one-of = é um destes
+studio-block-test-one-of-answers = é uma das respostas a
+studio-block-test-missing = não tem valor
+studio-block-test-present = tem valor
+studio-block-test-yes = é sim
+studio-block-test-no = é não
+studio-block-entry = o valor { $value }
+studio-block-all = todas estas
+studio-block-any = qualquer uma destas
+studio-block-not = não é verdade que
+studio-block-some = tem pelo menos um registro em { $many } onde
+studio-block-or = ou, sem valor,
+studio-block-or-add = Sem valor, ler outro campo
+studio-block-or-remove = Ler um campo a menos
+studio-block-answer = a resposta a { $question }
+studio-block-today = hoje, { $count } dias { $direction }
+studio-block-month = primeiro dia do mês, { $count } meses { $direction }
+studio-block-year = primeiro dia do ano, { $count } anos { $direction }
+studio-block-earlier = antes
+studio-block-later = depois
+studio-block-choose = escolha…
+studio-block-search = Digite para encontrar
+studio-block-found = Opções: { $count }
+studio-block-part-report = Relatório
+studio-block-part-shown = O que mostra
+studio-block-part-conditions = Condições
+studio-block-part-values = Valores e perguntas
 studio-mine = Meus relatórios
 studio-save-refused = Não foi possível salvar. Confira o título, o SQL e os limites da definição. Se outra revisão foi salva, reabra o relatório antes de editar.
 studio-to-sql = Substituir rascunho SQL por estes blocos
@@ -5444,7 +5501,7 @@ studio-sort = Ordenar por
 studio-prev = Página anterior
 studio-page-size = Relatórios por página
 studio-outdated = Este resultado é de uma execução anterior. Execute o relatório novamente para aplicar as alterações.
-studio-restart = Para continuar daqui, restaure as opções anteriores. Para recomeçar com os novos filtros, escolha Percorrer acervo completo.
+studio-restart = As páginas, a ordem e os arquivos abaixo são do relatório como foi executado. Restaure as opções anteriores ou execute o relatório de novo.
 studio-next = Próxima página
 studio-matches = { $total ->
     [one] 1 relatório encontrado
@@ -5456,16 +5513,9 @@ studio-retained-items = Não baixados
 studio-withdrawn-items = Baixados
 studio-count = Contar todos os exemplares correspondentes
 studio-matching-items = Exemplares correspondentes:
-studio-count-refused = Não foi possível concluir a contagem. Verifique os blocos e tente novamente.
-studio-browse = Percorrer acervo completo
-studio-browse-hint = Cada página consulta até 1.000 linhas da fonte e exibe até 100 correspondências em ordem de chave. Continue mesmo se uma página não tiver correspondências. Alterações no acervo entre páginas podem afetar o resultado.
-studio-browse-end = Fim do acervo.
 studio-csv-options = Opções de CSV
 studio-csv-semicolon = Usar ponto e vírgula como separador
 studio-csv-bom = Incluir marca de ordem de bytes UTF-8 (BOM)
-studio-full-export = Baixar todas as correspondências
-studio-full-export-hint = Cada download lista as correspondências em ordem de chave e usa o estado do acervo no início da leitura. A preparação é limitada a 60 segundos e 32 MiB.
-studio-full-export-refused = A exportação excedeu seus limites ou a definição de blocos é inválida.
 studio-edit-revision = Editar a partir desta revisão
 studio-edit-source = Editando a partir da revisão
 studio-edit-append = Salve para adicionar uma nova revisão a este relatório.
@@ -6565,9 +6615,11 @@ shelf-count = Instâncias encontradas
 alternatives-heading = Outro livro já tem este número. Escolha outro ou mantenha este:
 alternatives-none = Outro livro já tem este número, e o Elzevir não achou outro para sugerir. Confira a edição, o ano e o volume, ou mantenha o número e edite na planilha.
 alternatives-author = Este autor já tem outro número nesta estante. Escolha esse número ou mantenha o gerado:
+alternatives-order = O número gerado deixaria este autor fora da ordem alfabética entre os livros desta classe. Escolha o que cabe ou mantenha o gerado:
 alternative-keep = Manter o número repetido
 alternative-keep-generated = Manter o número gerado
 alternative-established = O número que este autor já tem na estante
+alternative-ordered = Entre os autores que vêm antes e depois deste
 alternative-whole-number = O número inteiro da tabela de autor, que este perfil abrevia
 alternative-extra-digit = Mais um dígito no número do autor
 alternative-translator = A inicial do tradutor depois do idioma
@@ -6580,6 +6632,7 @@ neighbors-first = Nada antes: seria o primeiro
 neighbors-last = Nada depois: seria o último
 neighbors-unknown = O Elzevir não sabe dizer o lugar deste número: ele não segue a classificação, ou a classificação não tem uma ordem de estante conhecida. Confira na estante.
 neighbors-failed = Não foi possível ler a estante. Confira antes de salvar.
+neighbors-unclear = Os autores desta classe mais próximos deste não estão em ordem alfabética na estante, e por isso o Elzevir não sugere outro número. Confira a estante e digite o número que cabe.
 neighbors-unread = { $count ->
     [one] 1 exemplar salvo ficou fora desta comparação, porque o número de chamada dele não segue esta classificação.
    *[other] { $count } exemplares salvos ficaram fora desta comparação, porque o número de chamada deles não segue esta classificação.
@@ -6592,7 +6645,9 @@ call-method = Notação de autor
 call-table = Entrada principal · tabela instalada
 call-title = Entrada pelo título · tabela instalada
 call-letters = Três primeiras letras da entrada
+call-lc = Entrada principal · Cutter da Biblioteca do Congresso
 call-none = Nenhuma
+call-method-help = A tabela da Biblioteca do Congresso já vem no Elzevir e serve para a classificação dela, como em QA76.73 .C66 2020. Para esse formato, escolha nenhuma marca de título e use classe, notação e ano na composição.
 call-digits = Número da tabela de autor
 call-digits-original = Como está na tabela
 call-digits-three = PHA completa (até 3 algarismos)
@@ -6702,6 +6757,7 @@ call-volume = Volume
 call-volume-each = Um volume por linha, a partir deste
 call-volume-each-hint = Digite o primeiro volume, como 1 ou I, e as linhas seguintes recebem 2, 3 ou II, III.
 call-volume-count = Para dar a cada linha o seu volume, digite o primeiro como número, por exemplo 1 ou I. Para um intervalo ou outro texto, desmarque “Um volume por linha” ou gere uma linha de cada vez.
+call-lc-whole = A classificação do registro já tem dois números de Cutter, e por isso parece um número de chamada inteiro. Deixe no registro só o número da classe, ou use um perfil sem notação de autor.
 call-generate = Gerar para a linha ativa
 call-fill = Gerar para células vazias
 call-choose = Escolha uma classificação e gere novamente
@@ -6726,6 +6782,9 @@ call-why-criticism-several = O registro diz que o livro é crítica e tem mais d
 call-why-criticism-no-person = O registro diz que o livro é crítica, mas não tem uma pessoa como assunto, e por isso foi usada a entrada principal. Registre como assunto o autor estudado.
 call-why-event = É um evento, e por isso o ano { $year }, que está no nome dele, entra no lugar da marca do título.
 call-why-event-no-year = É um evento, mas o nome dele no registro não tem um só ano, e por isso nada foi acrescentado. Registre a data no nome do evento.
+call-why-lc = O número de Cutter vem da tabela da Biblioteca do Congresso. É um ponto de partida: compare com os livros de cada lado.
+call-why-lc-between = A tabela da Biblioteca do Congresso não traz uma das primeiras letras, e por isso o número ficou entre as mais próximas. Confira os livros de cada lado antes de usar.
+call-why-lc-numeral = Começa com um numeral, que fica antes da letra A. O número é o meio do intervalo .A12 a .A19. Confira os outros numerais desta classe antes de usar.
 call-why-volume = O volume é o que está gravado no exemplar. Digite outro em “Volume” para trocar nesta prévia.
 call-why-volume-left-out = O volume digitado ficou de fora, porque a composição deste perfil não tem lugar para ele.
 call-why-chronology = A data do fascículo é a que está gravada no exemplar.
@@ -8204,6 +8263,43 @@ assistant-you = Você perguntou
 assistant-ask = Pergunte sobre o acervo ou sobre o Elzevir
 assistant-send = Enviar
 assistant-privacy = O que você escreve, o nome da tela aberta e o que se acha no acervo e na ajuda vão para { $provider } ({ $model }). Não escreva nomes nem dados de leitores. A conversa não fica guardada.
+assistant-privacy-patrons = O que você escreve, o nome da tela aberta e o que se acha no acervo e na ajuda vão para { $provider } ({ $model }). Do leitor que você escolher, só vão números e datas. Não escreva nomes nem dados de leitores. A conversa não fica guardada.
+assistant-patron-choose = Escolher leitor
+assistant-patron-chosen = Leitor da pergunta:
+assistant-patron-search = Procurar um leitor
+assistant-patron-hint = Leia a carteirinha, ou digite o número dela, o CPF ou o nome. Esta busca fica na biblioteca.
+assistant-patron-find = Procurar
+assistant-patrons-none = Nenhum leitor encontrado.
+assistant-patrons-more = { $count ->
+    [one] Há mais 1. Digite mais do nome.
+   *[other] Há mais { $count }. Digite mais do nome.
+}
+assistant-about-patron = Sobre o leitor que você escolheu
+assistant-patron-loading = Abrindo a ficha do leitor…
+assistant-patron-gone = Esta ficha não está mais aqui. Pergunte de novo.
+assistant-lost-patrons = Não foi possível ler os leitores. Tente de novo daqui a pouco.
+assistant-patrons-off = A biblioteca não aceita perguntas sobre leitores no assistente. Quem cuida da Central de IA pode mudar isso.
+assistant-failed-patrons = O assistente só responde sobre leitores a quem pode operar o balcão de circulação. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-patron-loans = { $loans ->
+    [0] Nenhum empréstimo
+    [one] 1 empréstimo
+   *[other] { $loans } empréstimos
+}{ $overdue ->
+    [0] {""}
+   *[other] , { $overdue } em atraso
+}
+assistant-patron-next-due = Próxima devolução: { $date }
+assistant-patron-holds = { $holds ->
+    [one] 1 reserva
+   *[other] { $holds } reservas
+}{ $ready ->
+    [0] {""}
+    [one] , 1 pronta para retirar
+   *[other] , { $ready } prontas para retirar
+}
+assistant-patron-enrolment = Cadastro válido até { $date }
+assistant-patron-clear = Nada impede um empréstimo, uma renovação ou uma reserva.
+assistant-patron-read-at = Como estava às { $time }
 assistant-key-own = Quem responde aqui é a sua própria chave. Só você a usa, e o gasto vai para a sua conta.
 assistant-key-library = Quem responde aqui é a chave da biblioteca. O gasto vai para a conta da biblioteca.
 assistant-key-use-own = Usar uma chave só minha
@@ -8261,7 +8357,7 @@ assistant-limit-institution = A biblioteca chegou ao limite diário de pedidos �
 assistant-limit-operator = Você chegou ao seu limite diário de pedidos à IA ({ $limit }), definido para cada pessoa na Central de IA, em Administração. Você pode perguntar de novo depois da meia-noite. A pesquisa do acervo funciona como sempre.
 assistant-failed-ceiling = A resposta demorou demais e foi interrompida. Se algo foi achado, está abaixo. Tente uma pergunta mais simples.
 assistant-failed-permission = A sua conta não tem a permissão de usar o assistente. Quem cuida dos perfis da equipe pode dar essa permissão.
-assistant-failed-catalog = Não foi possível ler o acervo. Tente de novo daqui a pouco.
+assistant-failed-reading = Não foi possível ler os dados da biblioteca. Tente de novo daqui a pouco.
 assistant-failed-network = O provedor de IA não respondeu. Tente de novo em alguns minutos. A pesquisa do acervo funciona como sempre.
 assistant-failed-credit = A conta da biblioteca no provedor de IA está sem crédito ou chegou ao limite. Avise quem cuida da Central de IA.
 assistant-failed-settings = O provedor de IA recusou a chave ou o modelo da biblioteca. Avise quem cuida da Central de IA.
@@ -8345,6 +8441,12 @@ ai-center-own-count = { $count ->
 }
 ai-center-own-save = Salvar esta escolha
 ai-center-own-saved = Escolha salva. Já está em vigor.
+ai-center-patrons-heading = Perguntas sobre leitores
+ai-center-patrons-what = Quem opera o balcão pode escolher um leitor e perguntar, por exemplo, se há algo em atraso. Vem desligado.
+ai-center-patrons-offer = Aceitar perguntas sobre leitores
+ai-center-patrons-sends = Envia só números e datas: quantos empréstimos, atrasos, reservas e cobranças em aberto, e quantos motivos impedem um empréstimo. Vale para a chave da biblioteca e para as chaves de cada pessoa.
+ai-center-patrons-never = Nunca envia o nome, os documentos, o contato, os títulos, os valores nem os motivos. Isso o Elzevir mostra na tela, direto deste servidor. Cada pergunta sobre um leitor fica registrada no histórico dele.
+ai-center-patrons-save = Salvar esta escolha
 ai-center-no-functions = A IA da biblioteca está desligada, porque nenhuma função está ligada. As outras escolhas foram mantidas.
 ai-center-key-remove = Apagar a chave
 ai-center-key-remove-confirm = Apagar a chave do servidor e desligar a IA.
@@ -8362,7 +8464,7 @@ ai-center-functions-heading = 3. O que a IA faz
 ai-center-functions-later = Disponível depois de escolher um modelo.
 ai-center-functions-start = Salvar e ligar a IA
 ai-center-functions-save = Salvar funções
-ai-center-never-sent = O Elzevir nunca envia dados de leitores ao provedor.
+ai-center-never-sent = Nestas funções, o Elzevir não acrescenta nenhum dado de leitor ao que envia.
 ai-center-needs-model = Escolha um modelo no passo 2.
 ai-center-needs-test = O modelo precisa passar no teste de imagem do passo 2.
 ai-center-needs-tool-test = O modelo precisa pedir dados ao Elzevir no teste do passo 2.
@@ -8421,7 +8523,7 @@ ai-refused-need-photos = As sugestões de catalogação são pedidas durante a r
 ai-first-heading = Antes de começar
 ai-first-what = A IA responde a perguntas da equipe sobre o acervo, lê fotografias de um livro e sugere como preencher a ficha. Ela não altera nada: quem cataloga confere tudo antes de salvar.
 ai-first-sends = Para isso, as perguntas, as fichas encontradas, as páginas fotografadas, o ISBN e os nomes dos campos que faltam vão para uma empresa fora da biblioteca, pela internet.
-ai-first-never = Nenhum dado de leitor vai junto. A chave de acesso fica neste servidor.
+ai-first-never = Nenhum dado de leitor vai junto. Perguntas sobre leitores são uma escolha à parte, que vem desligada. A chave de acesso fica neste servidor.
 ai-first-cost = A empresa cobra pelo uso, na conta que você abre com ela. Aqui você pode definir um limite de pedidos por dia.
 ai-center-step-done = Feito
 ai-center-limits-hint = Para segurar o gasto, defina quantos pedidos por dia são permitidos:
@@ -8442,6 +8544,7 @@ ai-diagnosis-photos = Leitura de fotografias
 ai-diagnosis-suggestions = Sugestões de catalogação
 ai-diagnosis-limit = Limite diário da biblioteca
 ai-diagnosis-own-keys = Chaves de cada pessoa
+ai-diagnosis-patrons = Perguntas sobre leitores
 ai-diagnosis-limit-person = Limite diário de cada pessoa
 ai-diagnosis-listing = Última resposta à lista de modelos
 ai-use-title = Uso e limites da IA
@@ -8515,6 +8618,10 @@ trail-ai-functions-conversation-photos-suggestions = Funções ligadas: conversa
 trail-ai-own-keys = { $state ->
     [on] Chaves de cada pessoa aceitas
    *[off] Chaves de cada pessoa deixaram de ser aceitas
+}
+trail-ai-patrons = { $state ->
+    [on] Perguntas sobre leitores aceitas
+   *[off] Perguntas sobre leitores deixaram de ser aceitas
 }
 trail-ai-own-key-saved = Salvou uma chave própria: { $name }
 trail-ai-own-model = Escolheu o modelo da chave própria: { $name }
@@ -9107,6 +9214,37 @@ subscription-page-all-issues = { $count ->
     [one] Ver { $count } fascículo
    *[other] Ver todos os { $count } fascículos
 }
+subscription-page-relations = A que esta assinatura está ligada
+relation-map-list = Lista de relações
+relation-map-total = { $count ->
+    [one] { $count } relação
+   *[other] { $count } relações
+}
+relation-kind-subscription = Assinatura
+relation-kind-issue = Fascículo
+relation-column-issues = Fascículos
+relation-column-items = Exemplares
+relation-subscribes = assina
+relation-subscribed-by = assinada por
+relation-issue-of = fascículo de
+relation-issue = fascículo
+relation-became-item = virou exemplar
+relation-from-issue = veio do fascículo
+relation-broken-late = atrasado
+relation-broken-claimed = reclamado
+relation-broken-missing = não veio
+relation-broken-overdue = passou da data
+relation-more-issues = { $count ->
+    [one] { $count } outro fascículo
+   *[other] { $count } outros fascículos
+}
+relation-more-items = { $count ->
+    [one] e mais { $count } exemplar
+   *[other] e mais { $count } exemplares
+}
+keys-relation-move = Ir ao bloco ao lado, acima ou abaixo, no desenho das relações
+keys-relation-list = Ver as relações do bloco em lista e ir ao bloco da outra ponta
+keys-relation-back = Fechar a lista de relações e voltar ao bloco
 subscription-issues-title = Fascículos de { $title }
 subscription-issues-name = Fascículos da assinatura
 subscription-issues-back = Voltar à assinatura
@@ -10205,6 +10343,22 @@ receiving-title = Receber na nota fiscal
 receiving-invoice = A nota fiscal
 receiving-closed = Esta nota fiscal está fechada e não recebe mais nada.
 receiving-closed-link = Abrir a nota fiscal para reabri-la
+receiving-read = Código do livro
+receiving-read-hint = Leia o ISBN da contracapa, ou o código de barras de um exemplar já etiquetado. A linha que espera por ele abre com os exemplares preenchidos.
+receiving-read-find = Achar a linha
+receiving-read-answer = Para que serve o código
+receiving-read-several = { $count } linhas deste fornecedor esperam este livro. Escolha a que será recebida.
+receiving-read-not-a-book = “{ $code }” não é um ISBN nem o código de barras de um exemplar. Leia de novo o código da contracapa, ou procure a linha pelo título.
+receiving-read-not-awaited = Nenhuma linha deste fornecedor espera o livro { $code }.
+receiving-read-title-not-awaited = Nenhuma linha deste fornecedor espera “{ $title }” ({ $code }).
+receiving-read-here = Exemplares já recebidos nesta nota fiscal
+receiving-read-close = Fechar a cesta { $name }, que tem o livro e ainda está aberta
+receiving-read-order = Pedir na cesta { $name }
+receiving-read-new-basket = Pedir em uma cesta nova
+receiving-read-add-copies = Acrescentar exemplares no acervo, sem pedido
+receiving-read-catalog = Catalogar, sem pedido
+receiving-read-ways-hint = Uma linha é recebida depois que a cesta dela é fechada, menos em um pedido permanente. Depois, leia o livro de novo.
+receiving-labels = Pôr os exemplares desta nota fiscal em um lote de etiquetas
 receiving-awaiting = Linhas à espera de recebimento
 receiving-awaiting-none = Nenhuma linha deste fornecedor espera recebimento.
 receiving-filter-title = Título
@@ -10217,6 +10371,10 @@ receiving-copies-standing = Pedido permanente
 receiving-receive = Receber
 receiving-by-fund = Recebido por fundo
 receipt-saved = Exemplares recebidos.
+receipt-saved-title = “{ $title }”: { $copies ->
+    [1] 1 exemplar recebido.
+   *[other] { $copies } exemplares recebidos.
+}
 receipt-undone = Recebimento desfeito: os exemplares aguardam recebimento de novo.
 receipt-already-saved = Este recebimento já foi registrado. Nada foi recebido duas vezes.
 receipt-already-undone = Este recebimento já foi desfeito. Nada mais mudou.
@@ -10602,6 +10760,18 @@ order-line-subscription-on-order = Já encomendada
 order-line-subscription-other-vendor = Comprada de outro fornecedor
 order-line-from-subscription = Esta linha paga a assinatura { $number }. Ela parte da última linha recebida para a assinatura e não cria exemplares: os fascículos os criam quando chegam.
 order-line-subscription = Assinatura
+order-source-title = Fontes de outras bibliotecas
+order-source-intro = A descrição vem inteira da fonte, e o registro é criado junto com a linha. Nada é digitado duas vezes.
+order-source-search = Buscar em { $source }
+order-source-again = Buscar de novo
+order-source-use = Usar esta descrição
+order-source-from = Registro descrito por { $source }
+order-source-hint = O registro é criado junto com a linha, como a fonte o descreve. O catalogador revisa depois.
+order-source-suggestion = Buscar esta sugestão no catálogo e nas fontes
+order-line-held-items = Exemplares na biblioteca
+order-line-held-holds = Reservas à espera
+order-line-held-ordered = Exemplares já encomendados
+order-line-held-none = Nenhum
 order-record-not-found = Não está no catálogo?
 order-record-type = Digitar um registro novo
 order-record-heading = Nova linha com registro novo
@@ -10611,7 +10781,7 @@ order-record-full-form = Ou catalogue-o por completo numa nova aba e depois proc
 order-record-ean = EAN
 order-record-edition = Edição
 order-record-use = Usar este registro
-order-record-duplicates-hint = Use um dos registros listados ou crie o digitado mesmo assim.
+order-record-duplicates-hint = Use um dos registros listados ou crie o novo mesmo assim.
 order-record-error-long = Cada campo do registro aceita no máximo 255 caracteres.
 order-file-title = Linhas de um arquivo MARC
 order-file-link = Criar linhas de um arquivo MARC

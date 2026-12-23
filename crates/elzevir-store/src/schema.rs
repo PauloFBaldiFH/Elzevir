@@ -1191,7 +1191,9 @@ const MIGRATIONS: &[&str] = &[
         include_str!("failed_notice_restrictions.sql"),
         include_str!("loan_notes.sql")
     ),
-    // 273: why a rule restricted a patron (suspension.md, items 25 to 27).
+    // 273: questions about patrons to the assistant (assistant.md, item 2.12).
+    include_str!("ai_patrons.sql"),
+    // 274: why a rule restricted a patron (suspension.md, items 25 to 27).
     include_str!("restriction_origins.sql"),
 ];
 
@@ -1339,6 +1341,8 @@ const CATEGORY_MOVE_VERSION: i64 = 271;
 /// The migration of the failed notices that restrict, of the patron's change of pickup branch
 /// and of the notes about loans (W2-25 and W2-26).
 const PATRON_CHOICES_VERSION: i64 = 272;
+/// Migration that adds the choice of accepting questions about patrons.
+const AI_PATRONS_VERSION: i64 = 273;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1583,7 +1587,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
-        OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
+        OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
@@ -1597,6 +1601,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PATRON_CHOICES_VERSION => {
             crate::circulation_settings::add_patron_choice_columns(connection)?;
         }
+        AI_PATRONS_VERSION => crate::ai_center::add_choice(connection, "patrons")?,
         _ => {}
     }
     Ok(())

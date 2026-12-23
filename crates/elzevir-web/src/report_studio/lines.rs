@@ -10,7 +10,7 @@ use elzevir_app::reports::model::{Field, FixedList, Kind, Relation};
 use elzevir_app::reports::run::ReportPage;
 use elzevir_app::reports::studio::Cell;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
-use elzevir_web_templates::{I18n, ReportHeading, ReportRunLines};
+use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
 
 use crate::circulation::money;
 use crate::icons::{carrier_badge, content_badge};
@@ -57,6 +57,11 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
             t.get(carrier_badge(kind).label_key)
         }),
     }
+}
+
+/// Yes and no with the numbers that stand for them.
+pub(super) fn yes_or_no(t: &I18n) -> Vec<(i64, String)> {
+    vec![(1, t.get("choice-yes")), (0, t.get("choice-no"))]
 }
 
 /// The name of a field, after the relation that leads to it: an Item has two branches.
@@ -185,6 +190,7 @@ pub(super) fn shown(
     view: View,
     page: ReportPage,
     answers: Vec<(String, String)>,
+    file: Option<CsvOptions>,
 ) -> ReportRunLines {
     let headings = headings(t, report);
     let pages = page.total.div_ceil(view.size).max(1);
@@ -218,6 +224,7 @@ pub(super) fn shown(
         page: view.page,
         pages,
         sizes: SIZES.map(|size| (size, size == view.size)).to_vec(),
+        file,
     }
 }
 

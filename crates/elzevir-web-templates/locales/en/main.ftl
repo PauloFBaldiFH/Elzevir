@@ -1387,9 +1387,11 @@ shelf-count = Matching Instances
 alternatives-heading = Another book has this number. Choose another one, or keep it:
 alternatives-none = Another book has this number, and Elzevir found no other one to suggest. Check the edition, year and volume, or keep the number and edit it in the grid.
 alternatives-author = This author already has another number on this shelf. Choose it, or keep the generated one:
+alternatives-order = The generated number would leave this author out of alphabetical order among the books of this class. Choose the one that fits, or keep the generated one:
 alternative-keep = Keep the shared number
 alternative-keep-generated = Keep the generated number
 alternative-established = The number this author already has on the shelf
+alternative-ordered = Between the authors that come before and after this one
 alternative-whole-number = The whole number of the author table, which this profile shortens
 alternative-extra-digit = One more digit in the author number
 alternative-translator = The translator's initial after the language
@@ -1402,6 +1404,7 @@ neighbors-first = Nothing before: it would be the first one
 neighbors-last = Nothing after: it would be the last one
 neighbors-unknown = Elzevir cannot tell the place of this number: it does not follow the classification, or the classification has no known shelf order. Check the shelf.
 neighbors-failed = The shelf could not be read. Check it before saving.
+neighbors-unclear = The authors of this class nearest to this one are not in alphabetical order on the shelf, so Elzevir suggests no other number. Check the shelf and type the number that fits.
 neighbors-unread = { $count ->
     [one] 1 saved Item is not in this comparison, because its call number does not follow this classification.
    *[other] { $count } saved Items are not in this comparison, because their call numbers do not follow this classification.
@@ -1414,7 +1417,9 @@ call-method = Author notation
 call-table = Main entry · installed table
 call-title = Title entry · installed table
 call-letters = First three letters of the entry
+call-lc = Main entry · Library of Congress Cutter
 call-none = None
+call-method-help = The Library of Congress table comes with Elzevir and is meant for its classification, as in QA76.73 .C66 2020. For that form, choose no title mark and use class, notation and year as the layout.
 call-digits = Author table number
 call-digits-original = As printed in the table
 call-digits-three = Full PHA (up to 3 digits)
@@ -1524,6 +1529,7 @@ call-volume = Volume
 call-volume-each = One volume per row, counting from this one
 call-volume-each-hint = Type the first volume, such as 1 or I, and the next rows take 2, 3 or II, III.
 call-volume-count = To give each row its own volume, type the first one as a number, such as 1 or I. For a range or another text, clear “One volume per row” or generate one row at a time.
+call-lc-whole = The classification in the record already has two Cutters, so it looks like a whole call number. Leave only the class number in the record, or use a profile without author notation.
 call-generate = Generate for active row
 call-fill = Generate for empty cells
 call-choose = Choose a classification, then generate again
@@ -1548,6 +1554,9 @@ call-why-criticism-several = The record says the book is criticism and has more 
 call-why-criticism-no-person = The record says the book is criticism but has no person as subject, so the main entry was used. Record the author it studies as a subject.
 call-why-event = It is an event, so the year { $year } in its name takes the place of the title mark.
 call-why-event-no-year = It is an event, but its name in the record does not have one year, so nothing was added. Record the date in the name of the event.
+call-why-lc = The Cutter comes from the Library of Congress table. It is a starting point: compare it with the books on each side.
+call-why-lc-between = The Library of Congress table leaves out one of the first letters, so the Cutter was placed between the nearest ones. Check the books on each side before using it.
+call-why-lc-numeral = It starts with a numeral, which goes before the letter A. The Cutter is the middle of the span .A12 to .A19. Check the other numerals of this class before using it.
 call-why-volume = The volume is the one saved with the item. Under “Volume” you can type another for this preview.
 call-why-volume-left-out = The typed volume was left out, because the layout of this profile has no place for it.
 call-why-chronology = The date of the issue is the one saved with the item.
@@ -4629,6 +4638,7 @@ trail-patrons-add-dependent = Enrolled with a guarantor
 trail-patrons-update = Record changed:
 trail-patrons-update-whole = Record changed (no earlier record in the History to compare with)
 trail-patrons-view = Record opened
+trail-patrons-consult = Asked about through the AI assistant
 trail-patrons-end-service = Service ended
 trail-patrons-view-notices = Seen in the notice center
 trail-patrons-reveal-cpf = ID number shown
@@ -6328,7 +6338,8 @@ import-authority-pending-contributions = Pending contributions from this origin 
 import-authority-pending-subjects = Pending subjects from this origin after approval (previous works)
 
 studio-title = Report Studio
-studio-scope = Preview the first 1,000 rows of the selected source in source key order across this institution. Results show up to 100 rows. Counts and filters apply to this sample.
+studio-scope = Each run reads the whole collection of this institution and shows the total.
+studio-scope-sql = A query in SQL reads only the first 1,000 rows of its source, in key order, and shows up to 100 results.
 studio-all-methods = All editors
 studio-method = Editor
 studio-blocks = Blocks
@@ -6336,7 +6347,7 @@ studio-sql = Analytical SQL
 studio-value = Integer parameter (:value)
 studio-preview = Run preview
 studio-noscript = Enable JavaScript to edit the blocks. The initial report can be run with this form.
-studio-output = Preview output
+studio-output = Output
 studio-output-rows = Rows
 studio-output-present = Count non-NULL values
 studio-output-distinct = Count distinct values
@@ -6350,17 +6361,12 @@ studio-output-avg = Average
 studio-output-min = Minimum
 studio-output-max = Maximum
 studio-measure-hint = Sum, average, minimum and maximum keep only quantities. If none are selected, the first quantity is selected. Undo restores the previous columns.
-studio-summary = Calculate across the full collection
 studio-summary-title = Full collection summary
-studio-summary-matched = Matching source rows
-studio-summary-refused = No results returned. Check the summary blocks and narrow the filters to stay within 100 groups, 100,000 stored distinct values and one minute.
-studio-summary-export = Export full collection summary
-studio-summary-export-hint = Each download uses the current filters. Changes to the collection can change the results.
 studio-output-by-column = By column
 studio-measure = Measure
 studio-add-measure = Add measure
-studio-output-hint = Choose By column to apply different operations to the same field. Calculations skip NULL and include zero. Preview files cover the sample.
-studio-count-scope = Choose Calculate across the full collection for all matching rows. Choose Rows to browse or export individual records.
+studio-output-hint = Choose By column to apply different operations to the same field. Calculations skip NULL and include zero.
+studio-count-scope = Choose Rows to count the rows of the report. A calculation already covers the whole collection.
 studio-find-column = Find a column
 studio-column-hint = Search by label or field ID. Selected columns stay visible. Enter focuses the first available match. Escape clears the search.
 studio-column-measures = In “By column”, search filters only “Add measure”.
@@ -6612,10 +6618,6 @@ studio-field-bibframe-property = BIBFRAME property
 studio-field-bibframe-class = BIBFRAME class
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
-studio-copy-sql = Copy SQL
-studio-sql-copied = SQL copied.
-studio-sql-selected = SQL selected. Use your device’s Copy command.
-studio-generated = SQL generated from these blocks
 studio-sampled = Source rows in sample
 studio-returned = Result rows shown
 studio-partial-source = The source contains additional rows outside this sample.
@@ -6707,6 +6709,70 @@ studio-measure-mean = { $field }: mean
 studio-measure-least = { $field }: least
 studio-field-or = { $first }, or { $second }
 studio-measure-greatest = { $field }: greatest
+studio-block-rows = List each { $entity }
+studio-block-summary = Summarize by group each { $entity }
+studio-block-ask = asking
+studio-block-columns = showing
+studio-block-order = sorted by
+studio-block-where = only where
+studio-block-groups = one line for each
+studio-block-measures = measuring
+studio-block-limit = first lines only: { $limit }
+studio-block-column = { $field } headed { $title }
+studio-block-sort = { $field } { $direction }
+studio-block-ascending = in ascending order
+studio-block-descending = in descending order
+studio-block-measure = { $measure }: { $field } headed { $title }
+studio-block-measure-count = how many
+studio-block-measure-distinct = how many different
+studio-block-measure-sum = sum
+studio-block-measure-average = mean
+studio-block-measure-least = least or earliest
+studio-block-measure-greatest = greatest or latest
+studio-block-question = ask for { $title }
+studio-block-test-equal = is
+studio-block-test-not-equal = is not
+studio-block-test-less = is less than
+studio-block-test-at-most = is at most
+studio-block-test-more = is more than
+studio-block-test-at-least = is at least
+studio-block-test-less-text = comes before
+studio-block-test-at-most-text = is or comes before
+studio-block-test-more-text = comes after
+studio-block-test-at-least-text = is or comes after
+studio-block-test-less-day = is before
+studio-block-test-at-most-day = is on or before
+studio-block-test-more-day = is after
+studio-block-test-at-least-day = is on or after
+studio-block-test-starts-with = starts with
+studio-block-test-contains = contains
+studio-block-test-one-of = is one of
+studio-block-test-one-of-answers = is one of the answers to
+studio-block-test-missing = has no value
+studio-block-test-present = has a value
+studio-block-test-yes = is yes
+studio-block-test-no = is no
+studio-block-entry = the value { $value }
+studio-block-all = all of these
+studio-block-any = any of these
+studio-block-not = not true that
+studio-block-some = has at least one of { $many } where
+studio-block-or = or, with no value,
+studio-block-or-add = With no value, read another field
+studio-block-or-remove = Read one field less
+studio-block-answer = the answer to { $question }
+studio-block-today = today, { $count } days { $direction }
+studio-block-month = first day of the month, { $count } months { $direction }
+studio-block-year = first day of the year, { $count } years { $direction }
+studio-block-earlier = before
+studio-block-later = after
+studio-block-choose = choose…
+studio-block-search = Type to find
+studio-block-found = Choices: { $count }
+studio-block-part-report = Report
+studio-block-part-shown = What it shows
+studio-block-part-conditions = Conditions
+studio-block-part-values = Values and questions
 studio-mine = My reports
 studio-save-refused = Save refused. Check the title, SQL or definition limits. If another revision was saved, reopen it before editing.
 studio-to-sql = Replace SQL draft with these blocks
@@ -6731,7 +6797,7 @@ studio-sort = Sort by
 studio-prev = Previous page
 studio-page-size = Reports per page
 studio-outdated = This output is from a previous run. Run the report again to apply your changes.
-studio-restart = To continue from here, restore the original settings. To start over with the new filters, choose Browse full inventory.
+studio-restart = The pages, the order, and the files below belong to the report as it ran. Restore the original settings, or run the report again.
 studio-next = Next page
 studio-matches = { $total ->
     [one] 1 report found
@@ -6743,16 +6809,9 @@ studio-retained-items = Not withdrawn
 studio-withdrawn-items = Withdrawn
 studio-count = Count all matching items
 studio-matching-items = Matching items:
-studio-count-refused = Could not complete the count. Check the blocks and try again.
-studio-browse = Browse full inventory
-studio-browse-hint = Each live page checks up to 1,000 source rows and shows up to 100 matches in source key order. Continue even if a page has no matches. Inventory changes between pages may affect results.
-studio-browse-end = End of inventory.
 studio-csv-options = CSV options
 studio-csv-semicolon = Use a semicolon separator
 studio-csv-bom = Include a UTF-8 byte order mark (BOM)
-studio-full-export = Download all matches
-studio-full-export-hint = Each download shows matching rows in source key order. It reflects the inventory at the start of the read. File preparation is limited to 60 seconds and 32 MiB.
-studio-full-export-refused = The export could not complete within its limits or the block definition is invalid.
 studio-edit-revision = Edit from this revision
 studio-edit-source = Editing from revision
 studio-edit-append = Save to add a new revision to this report.
@@ -8210,6 +8269,42 @@ assistant-you = You asked
 assistant-ask = Ask about the catalog or about Elzevir
 assistant-send = Send
 assistant-privacy = What you write, the name of the open screen and what is found in the catalog and in the help go to { $provider } ({ $model }). Do not write names or data of patrons. The conversation is not saved.
+assistant-privacy-patrons = What you write, the name of the open screen and what is found in the catalog and in the help go to { $provider } ({ $model }). Of the patron you choose, only numbers and dates go. Do not write names or data of patrons. The conversation is not saved.
+assistant-patron-choose = Choose a patron
+assistant-patron-chosen = Patron of the question:
+assistant-patron-search = Search for a patron
+assistant-patron-hint = Read the card, or type the card number, the ID number or the name. This search stays in the library.
+assistant-patron-find = Search
+assistant-patrons-none = No patron found.
+assistant-patrons-more = { $count ->
+    [one] There is 1 more. Type more of the name.
+   *[other] There are { $count } more. Type more of the name.
+}
+assistant-about-patron = About the patron you chose
+assistant-patron-loading = Opening the patron's card…
+assistant-patron-gone = This card is no longer here. Ask again.
+assistant-lost-patrons = The patrons could not be read. Try again in a moment.
+assistant-patrons-off = The library does not accept questions about patrons to the assistant. Whoever looks after the AI Center can change that.
+assistant-failed-patrons = The assistant answers about patrons only to people whose account may operate the circulation desk. Whoever manages the staff profiles can give this permission.
+assistant-patron-loans = { $loans ->
+    [0] No loans
+    [one] 1 loan
+   *[other] { $loans } loans
+}{ $overdue ->
+    [0] {""}
+   *[other] , { $overdue } overdue
+}
+assistant-patron-next-due = Next due date: { $date }
+assistant-patron-holds = { $holds ->
+    [one] 1 hold
+   *[other] { $holds } holds
+}{ $ready ->
+    [0] {""}
+   *[other] , { $ready } ready for pickup
+}
+assistant-patron-enrolment = Enrolment valid until { $date }
+assistant-patron-clear = Nothing stops a checkout, a renewal or a hold.
+assistant-patron-read-at = As it was at { $time }
 assistant-key-own = Your own key answers here. Only you use it, and the use goes to your account.
 assistant-key-library = The library's key answers here. The use goes to the library's account.
 assistant-key-use-own = Use a key of my own
@@ -8267,7 +8362,7 @@ assistant-limit-institution = The library reached its daily limit of AI requests
 assistant-limit-operator = You reached your daily limit of AI requests ({ $limit }), set for each person in the AI Center under Administration. You can ask again after midnight. The catalog search works as always.
 assistant-failed-ceiling = The answer took too long and was interrupted. If something was found, it is below. Try a simpler question.
 assistant-failed-permission = Your account does not have the permission to use the assistant. Whoever manages the staff profiles can give it.
-assistant-failed-catalog = The catalog could not be read. Try again in a moment.
+assistant-failed-reading = The data of the library could not be read. Try again in a moment.
 assistant-failed-network = The AI provider did not answer. Try again in a few minutes. The catalog search works as always.
 assistant-failed-credit = The library's account with the AI provider has no credit or reached its limit. Tell whoever looks after the AI Center.
 assistant-failed-settings = The AI provider refused the library's key or model. Tell whoever looks after the AI Center.
@@ -8351,6 +8446,12 @@ ai-center-own-count = { $count ->
 }
 ai-center-own-save = Save this choice
 ai-center-own-saved = Choice saved. It is already in force.
+ai-center-patrons-heading = Questions about patrons
+ai-center-patrons-what = Whoever operates the desk may choose a patron and ask, for example, whether there is anything overdue. It comes turned off.
+ai-center-patrons-offer = Accept questions about patrons
+ai-center-patrons-sends = Sends only numbers and dates: how many loans, overdue loans, holds and unpaid charges, and how many reasons stop a checkout. It holds for the library's key and for the keys of each person.
+ai-center-patrons-never = Never sends the name, documents, contact, titles, amounts or reasons. Elzevir shows those on the screen, straight from this server. Each question about a patron is recorded in the patron's history.
+ai-center-patrons-save = Save this choice
 ai-center-no-functions = The library's AI is off, because no function is on. The other choices are kept.
 ai-center-key-remove = Delete the key
 ai-center-key-remove-confirm = Delete the key from the server and turn AI off.
@@ -8368,7 +8469,7 @@ ai-center-functions-heading = 3. What AI does
 ai-center-functions-later = Available after a model is chosen.
 ai-center-functions-start = Save and turn AI on
 ai-center-functions-save = Save functions
-ai-center-never-sent = Elzevir never sends patron data to the provider.
+ai-center-never-sent = In these functions, Elzevir adds no patron data to what it sends.
 ai-center-needs-model = Choose a model in step 2.
 ai-center-needs-test = The model needs to pass the image test in step 2.
 ai-center-needs-tool-test = The model needs to ask Elzevir for data in the test of step 2.
@@ -8427,7 +8528,7 @@ ai-refused-need-photos = Cataloging suggestions are asked for while reviewing a 
 ai-first-heading = Before you start
 ai-first-what = AI answers staff questions about the catalog, reads photographs of a book and suggests how to fill in its record. It does not change anything: whoever catalogs checks everything before saving.
 ai-first-sends = To do that, the questions, the records found, the pages photographed, the ISBN and the names of the missing fields go to a company outside the library, over the internet.
-ai-first-never = No patron data goes with them. The access key stays on this server.
+ai-first-never = No patron data goes with them. Questions about patrons are a separate choice, which comes turned off. The access key stays on this server.
 ai-first-cost = The company charges for the use, in the account that you open there. Here you can set a daily limit of requests.
 ai-center-step-done = Done
 ai-center-limits-hint = To hold back the spending, set how many requests a day are allowed:
@@ -8448,6 +8549,7 @@ ai-diagnosis-photos = Reading photographs
 ai-diagnosis-suggestions = Cataloging suggestions
 ai-diagnosis-limit = Daily limit of the library
 ai-diagnosis-own-keys = Keys of each person
+ai-diagnosis-patrons = Questions about patrons
 ai-diagnosis-limit-person = Daily limit of each person
 ai-diagnosis-listing = Last answer to the list of models
 ai-use-title = AI use and limits
@@ -8521,6 +8623,10 @@ trail-ai-functions-conversation-photos-suggestions = Functions on: conversation,
 trail-ai-own-keys = { $state ->
     [on] Keys of each person accepted
    *[off] Keys of each person no longer accepted
+}
+trail-ai-patrons = { $state ->
+    [on] Questions about patrons accepted
+   *[off] Questions about patrons no longer accepted
 }
 trail-ai-own-key-saved = Saved a key of their own: { $name }
 trail-ai-own-model = Chose the model of their own key: { $name }
@@ -9113,6 +9219,37 @@ subscription-page-all-issues = { $count ->
     [one] See the { $count } issue
    *[other] See all { $count } issues
 }
+subscription-page-relations = What this subscription is related to
+relation-map-list = List of relationships
+relation-map-total = { $count ->
+    [one] { $count } relationship
+   *[other] { $count } relationships
+}
+relation-kind-subscription = Subscription
+relation-kind-issue = Issue
+relation-column-issues = Issues
+relation-column-items = Items
+relation-subscribes = subscribes to
+relation-subscribed-by = subscribed to by
+relation-issue-of = issue of
+relation-issue = issue
+relation-became-item = became the item
+relation-from-issue = made from the issue
+relation-broken-late = late
+relation-broken-claimed = claimed
+relation-broken-missing = did not come
+relation-broken-overdue = past its date
+relation-more-issues = { $count ->
+    [one] { $count } other issue
+   *[other] { $count } other issues
+}
+relation-more-items = { $count ->
+    [one] and { $count } more item
+   *[other] and { $count } more items
+}
+keys-relation-move = Go to the block beside, above or below, in the drawing of relationships
+keys-relation-list = See the relationships of the block as a list, and go to the block at the other end
+keys-relation-back = Close the list of relationships and go back to the block
 subscription-issues-title = Issues of { $title }
 subscription-issues-name = Issues of a subscription
 subscription-issues-back = Back to the subscription
@@ -10208,6 +10345,22 @@ receiving-title = Receive into an invoice
 receiving-invoice = The invoice
 receiving-closed = This invoice is closed, so it receives nothing more.
 receiving-closed-link = Open the invoice to reopen it
+receiving-read = Book code
+receiving-read-hint = Read the ISBN on the back cover, or the barcode of an Item already labelled. The line that waits for it opens with the copies filled in.
+receiving-read-find = Find the line
+receiving-read-answer = What the code is for
+receiving-read-several = { $count } lines of this vendor wait for this book. Choose the one to receive.
+receiving-read-not-a-book = “{ $code }” is not an ISBN nor the barcode of an Item. Read the code on the back cover again, or look for the line by its title.
+receiving-read-not-awaited = No line of this vendor waits for the book { $code }.
+receiving-read-title-not-awaited = No line of this vendor waits for “{ $title }” ({ $code }).
+receiving-read-here = Copies already received on this invoice
+receiving-read-close = Close the basket { $name }, which has it and is still open
+receiving-read-order = Order it in the basket { $name }
+receiving-read-new-basket = Order it in a new basket
+receiving-read-add-copies = Add copies in the catalog, without an order
+receiving-read-catalog = Catalog it, without an order
+receiving-read-ways-hint = A line is received after its basket is closed, except in a standing basket. Then read the book again.
+receiving-labels = Put the Items of this invoice in a label batch
 receiving-awaiting = Lines waiting to be received
 receiving-awaiting-none = No line of this vendor waits to be received.
 receiving-filter-title = Title
@@ -10220,6 +10373,10 @@ receiving-copies-standing = Standing order
 receiving-receive = Receive
 receiving-by-fund = Received by fund
 receipt-saved = Copies received.
+receipt-saved-title = “{ $title }”: { $copies ->
+    [1] 1 copy received.
+   *[other] { $copies } copies received.
+}
 receipt-undone = Receipt undone: the copies await receiving again.
 receipt-already-saved = This receipt was already recorded. Nothing was received twice.
 receipt-already-undone = This receipt was already undone. Nothing else changed.
@@ -10605,6 +10762,18 @@ order-line-subscription-on-order = Already on order
 order-line-subscription-other-vendor = Bought through another vendor
 order-line-from-subscription = This line pays for subscription { $number }. It starts from the last line received for it, and makes no Items: the issues make them when they arrive.
 order-line-subscription = Subscription
+order-source-title = Sources of other libraries
+order-source-intro = The description comes whole from the source, and the record is created with the line. Nothing is typed twice.
+order-source-search = Search { $source }
+order-source-again = Search again
+order-source-use = Use this description
+order-source-from = Record described by { $source }
+order-source-hint = The record is created with the line, as the source describes it. The cataloger reviews it later.
+order-source-suggestion = Search the catalog and the sources for this suggestion
+order-line-held-items = Items in the library
+order-line-held-holds = Holds waiting
+order-line-held-ordered = Copies already on order
+order-line-held-none = None
 order-record-not-found = Not in the catalog?
 order-record-type = Type a new record
 order-record-heading = New line with a new record
@@ -10614,7 +10783,7 @@ order-record-full-form = Or catalog it in full in a new tab, then find it here.
 order-record-ean = EAN
 order-record-edition = Edition
 order-record-use = Use this record
-order-record-duplicates-hint = Use a record listed here, or create the typed one anyway.
+order-record-duplicates-hint = Use a record listed here, or create the new one anyway.
 order-record-error-long = Each field of the record takes at most 255 characters.
 order-file-title = Lines from a MARC file
 order-file-link = Make lines from a MARC file
