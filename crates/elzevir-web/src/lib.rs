@@ -67,6 +67,7 @@ mod carousel_settings;
 mod catalog;
 mod catalog_settings;
 mod category_move;
+mod charge_reduction;
 mod checkin_line;
 mod checkout_slip;
 mod chosen_due;
@@ -162,6 +163,7 @@ mod library_lists;
 mod link_lines;
 mod loan_notes;
 mod loan_refusals;
+mod manual_entry;
 mod move_search;
 mod new_record;
 mod new_work;
@@ -194,6 +196,7 @@ mod order_line_source;
 mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
+mod order_relations;
 mod overdue_loans;
 mod own_key;
 mod own_list_adding;
@@ -216,6 +219,7 @@ mod patron_login;
 mod patron_messages;
 mod patron_part_trail;
 mod patron_password;
+mod patron_payment_methods;
 mod patron_privacy;
 mod patron_recovery;
 mod patron_registration;
@@ -236,6 +240,7 @@ mod print_sheets;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
+mod record_defaults;
 mod record_fields;
 mod record_form;
 mod record_order_lines;
@@ -261,6 +266,7 @@ mod shelf_inventory;
 mod shelf_place;
 mod shipments;
 mod short_notices;
+mod source_servers;
 mod sru;
 mod staff;
 mod staff_account;
@@ -272,10 +278,13 @@ mod suggesting;
 mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
+mod suspension_reason;
 mod system_map;
+mod titles_to_catalog;
 mod trail_lines;
 mod transfer_limits;
 mod transfers;
+mod undo_checkout;
 mod undoing;
 mod vendor_contracts;
 mod vendor_purchasing;
@@ -349,6 +358,9 @@ pub struct WebConfig {
     /// The address of the library's privacy policy (docs/specs/opac/privacy-policy-consent.md,
     /// item 1); without one no patron is asked to accept it.
     pub policy_url: Option<String>,
+    /// The library gets a hidden copy of the notices sent by e-mail; the Privacy page says so
+    /// (docs/specs/circulation/notices.md, item 18e).
+    pub notices_copied: bool,
     /// The server sends the e-mail notices: `[notices.email]` is set
     /// (docs/specs/circulation/notices.md, item 47).
     pub notices_by_email: bool,
@@ -442,6 +454,7 @@ impl Default for WebConfig {
             anonymize_expired_days: None,
             suggestions_days: None,
             policy_url: None,
+            notices_copied: false,
             notices_by_email: false,
             expires_waiting_holds: false,
             patrons_control_auto_renewal: false,
@@ -563,7 +576,10 @@ pub struct AppState {
     /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
+    source_servers: Option<Arc<dyn elzevir_app::source_servers::SourceServers>>,
+    server_tester: Option<Arc<dyn elzevir_app::server_test::ServerTester>>,
     quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
+    record_defaults: Option<Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -597,7 +613,7 @@ pub struct AppState {
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
     account_messages: Option<Arc<dyn elzevir_app::account_messages::AccountMessages>>,
     drafts: Option<Arc<draft_station::Drafts>>,
-    authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
+    authority_sources: Option<authority_station::AuthoritySourcesOf>,
     /// The list the top bar's Authorities scope opens (authorities.md, item 33).
     authority_lookup: Option<Arc<dyn elzevir_app::authority_search::AuthorityLookup>>,
     /// The authority file as a download (authority-export.md, item 25).
@@ -772,7 +788,10 @@ impl AppState {
             appearance: None,
             catalog_settings: None,
             opac_rules: None,
+            source_servers: None,
+            server_tester: None,
             quality_rules: None,
+            record_defaults: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1288,6 +1307,28 @@ impl AppState {
         self
     }
 
+    /// Connects the list of servers records are copied from (docs/specs/catalog/
+    /// copy-cataloging.md, items 6b to 6h). Without it, its pages answer 404.
+    #[must_use]
+    pub fn with_source_servers(
+        mut self,
+        servers: Arc<dyn elzevir_app::source_servers::SourceServers>,
+    ) -> Self {
+        self.source_servers = Some(servers);
+        self
+    }
+
+    /// Connects the test of a server (docs/specs/catalog/copy-cataloging.md, item 5).
+    /// Without it, the pages of the servers offer no test.
+    #[must_use]
+    pub fn with_server_tester(
+        mut self,
+        tester: Arc<dyn elzevir_app::server_test::ServerTester>,
+    ) -> Self {
+        self.server_tester = Some(tester);
+        self
+    }
+
     /// Connects what the library expects of a record (docs/specs/catalog/quality-rules.md,
     /// item 12). Without it, its page answers 404.
     #[must_use]
@@ -1296,6 +1337,17 @@ impl AppState {
         rules: Arc<dyn elzevir_app::quality_rules::QualityRulesStore>,
     ) -> Self {
         self.quality_rules = Some(rules);
+        self
+    }
+
+    /// Connects the default values of a new record (docs/specs/catalog/record-creation.md,
+    /// items 37 to 46). Without them, a new family starts as a printed book.
+    #[must_use]
+    pub fn with_record_defaults(
+        mut self,
+        defaults: Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>,
+    ) -> Self {
+        self.record_defaults = Some(defaults);
         self
     }
 
@@ -1504,8 +1556,21 @@ impl AppState {
     /// Connects the institution's draft sources (docs/specs/catalog/capture-station.md).
     /// Without them the new family's form has no capture station and its routes answer 404.
     #[must_use]
-    pub fn with_draft_sources(mut self, source: Arc<dyn elzevir_app::drafts::DraftSource>) -> Self {
-        self.drafts = Some(Arc::new(draft_station::Drafts::new(source)));
+    pub fn with_draft_sources(self, source: Arc<dyn elzevir_app::drafts::DraftSource>) -> Self {
+        self.with_draft_sources_of(move |_| Arc::clone(&source))
+    }
+
+    /// As [`Self::with_draft_sources`], with the sources each operator chose
+    /// (docs/specs/catalog/copy-cataloging.md, item 4a).
+    #[must_use]
+    pub fn with_draft_sources_of(
+        mut self,
+        sources: impl Fn(elzevir_app::staff::StaffId) -> Arc<dyn elzevir_app::drafts::DraftSource>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        self.drafts = Some(Arc::new(draft_station::Drafts::new(Arc::new(sources))));
         self
     }
 
@@ -1537,10 +1602,24 @@ impl AppState {
     /// "+ Authority" form has no search and its route answers 404.
     #[must_use]
     pub fn with_authority_sources(
-        mut self,
+        self,
         source: Arc<dyn elzevir_app::authority_sources::AuthoritySource>,
     ) -> Self {
-        self.authority_sources = Some(source);
+        self.with_authority_sources_of(move |_| Arc::clone(&source))
+    }
+
+    /// As [`Self::with_authority_sources`], with the sources each operator chose.
+    #[must_use]
+    pub fn with_authority_sources_of(
+        mut self,
+        sources: impl Fn(
+            elzevir_app::staff::StaffId,
+        ) -> Arc<dyn elzevir_app::authority_sources::AuthoritySource>
+        + Send
+        + Sync
+        + 'static,
+    ) -> Self {
+        self.authority_sources = Some(Arc::new(sources));
         self
     }
 
@@ -1697,7 +1776,7 @@ pub fn router(state: AppState) -> Router {
         .merge(suggestion_routes().merge(invoice_routes()))
         .merge(appearance_routes())
         .merge(patron_routes().merge(account_pages()))
-        .merge(admin_routes())
+        .merge(admin_routes().merge(source_servers::routes()))
         .merge(authority_routes())
         .merge(importing::routes())
         .merge(circulation::routes())
@@ -1738,6 +1817,11 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             policy_consent::gate,
+        ))
+        // Before the policy: whoever set the password must not answer for the patron.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            opac_password_change::gate,
         ))
         // Inside the header's layer, so the pages it writes get the header too.
         .layer(axum::middleware::from_fn_with_state(
@@ -2432,6 +2516,8 @@ fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
         .merge(bin_pages::routes())
+        .merge(titles_to_catalog::routes())
+        .merge(record_defaults::routes())
         .merge(undoing::routes())
         .merge(family_deletion::routes())
         .route(

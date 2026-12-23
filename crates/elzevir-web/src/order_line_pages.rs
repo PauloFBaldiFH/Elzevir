@@ -733,6 +733,14 @@ async fn line_page(
         Ok(actions) => actions,
         Err(response) => return *response,
     };
+    let relations = match line {
+        Some(line) => crate::order_relations::drawn(state, opened, &lines, basket, line).await,
+        None => Ok(String::new()),
+    };
+    let relations = match relations {
+        Ok(relations) => relations,
+        Err(response) => return *response,
+    };
     let staff = opened.session.identity.id;
     let reader = Arc::clone(&lines);
     let kept = line.map(|line| (line.fund, line.currency));
@@ -799,6 +807,7 @@ async fn line_page(
         basket_page: basket_page(basket.id),
         notices,
         facts,
+        relations,
         form,
         remove,
         cancel: actions.cancel,
@@ -1032,7 +1041,7 @@ pub(crate) async fn new(
     let record_id = match chosen {
         None => {
             let search = params.busca.as_deref().unwrap_or("");
-            return pick(&state, &lines, &basket, search, asked).await;
+            return pick(&state, &opened, &lines, &basket, search, asked).await;
         }
         Some(ChosenRecord::Draft(key)) => {
             return new_record_form(&state, &opened, lines, basket, Some(key)).await;
@@ -1353,6 +1362,7 @@ async fn add_with_record(
 /// The records the search finds, each leading to its line's form (item 13).
 async fn pick(
     state: &AppState,
+    opened: &Opened,
     lines: &Arc<dyn OrderLines>,
     basket: &StoredBasket,
     search: &str,
@@ -1399,7 +1409,15 @@ async fn pick(
         return Redirect::to(&format!("{registro}{}", known.0)).into_response();
     }
     let at_once = choices.is_empty() && scanned_isbn(&search).is_some();
-    let sources = order_line_source::sources(state, &action, &search, asked, at_once).await;
+    let sources = order_line_source::sources(
+        state,
+        opened.session.identity.id,
+        &action,
+        &search,
+        asked,
+        at_once,
+    )
+    .await;
     let reader = Arc::clone(lines);
     let accepted = match blocking(move || reader.accepted_suggestions(SUGGESTIONS)).await {
         Ok(accepted) => accepted,

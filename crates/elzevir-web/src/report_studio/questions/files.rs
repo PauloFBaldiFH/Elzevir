@@ -228,17 +228,23 @@ impl Job {
             answers: &self.answers,
             today: crate::patrons::today(&self.state),
         };
-        let personal = reader
+        let visited = reader
             .visit_report(*operator, filled, &mut visit)
             .map_err(Failed::Run)?;
         if let Some(stopped) = stopped {
             return Err(stopped);
         }
+        if let Some(totals) = visited.totals {
+            let cells = (columns.iter().zip(totals))
+                .map(|(column, cell)| column.file_cell(t, cell))
+                .collect();
+            file.totals(&t.get("studio-run-totals"), cells)?;
+        }
         let (out, _) = file.finish()?;
         let mut file = out.into_inner().map_err(io::IntoInnerError::into_error)?;
         let bytes = file.seek(SeekFrom::End(0))?;
         file.rewind()?;
-        Ok((file, bytes, personal))
+        Ok((file, bytes, visited.personal))
     }
 }
 

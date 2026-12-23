@@ -30,7 +30,7 @@
 24. The branch for charges, rules, and recorded return is where the item is (`LostChargesControl` = `ItemHomeLibrary` with `HomeOrHoldingBranch` = `holdingbranch`). The closed loan goes to history as with check-in, dated on the run's day.
 25. The outcome goes to the log (`long_overdue.marked` with how many items were marked lost and how many incurred charges, or `long_overdue.failed` on failure). It runs right after daily fines, as in Koha's cron.
 26. The patron record shows `LOST` ("Lost item") and `PROCESSING` ("Lost item processing fee") debits like the others, and they count toward the debt in item 8.
-27. **Entry types.** The account knows the types installed by every Koha: debits `ACCOUNT`, `ACCOUNT_RENEW`, `ARTICLE_REQUEST`, `LOST`, `MANUAL`, `NEW_CARD`, `OVERDUE`, `PAYOUT`, `PROCESSING`, `RENT`, `RENT_DAILY`, `RENT_DAILY_RENEW`, `RENT_RENEW`, `RESERVE`, `RESERVE_EXPIRED`, and `VOID`, and credits `CANCELLATION`, `CREDIT`, `DISCOUNT`, `FORGIVEN`, `LOST_FOUND`, `OVERPAYMENT`, `PAYMENT`, `PROCESSING_FOUND`, `PURCHASE`, `REFUND`, and `WRITEOFF`. For now, Elzevir posts only those in items 3, 12, 22 and 29, and its own two settlements (item 34). The others arrive through [Koha migration](../migration/koha-circulation.md) and appear in the patron record, OPAC, and API with their respective names. Every debit counts toward the debt in item 8.
+27. **Entry types.** The account knows the types installed by every Koha: debits `ACCOUNT`, `ACCOUNT_RENEW`, `ARTICLE_REQUEST`, `LOST`, `MANUAL`, `NEW_CARD`, `OVERDUE`, `PAYOUT`, `PROCESSING`, `RENT`, `RENT_DAILY`, `RENT_DAILY_RENEW`, `RENT_RENEW`, `RESERVE`, `RESERVE_EXPIRED`, and `VOID`, and credits `CANCELLATION`, `CREDIT`, `DISCOUNT`, `FORGIVEN`, `LOST_FOUND`, `OVERPAYMENT`, `PAYMENT`, `PROCESSING_FOUND`, `PURCHASE`, `REFUND`, and `WRITEOFF`. Elzevir posts those in items 3, 12, 22, 29, 38, 45 and 46, and its own two settlements (item 34). The others arrive through [Koha migration](../migration/koha-circulation.md) and appear in the patron record, OPAC, and API with their respective names. Every debit counts toward the debt in item 8.
 
 28. **Voiding a credit** (Koha: "Void payment"). On the patron record, staff with circulation permission void a credit that is not void yet: a payment, a write-off, or any other credit, including one that came from Koha. An optional note, of at most 1,000 characters, goes with it.
 29. The void is a `VOID` debit for the credit's amount, made positive, at the desk's branch, with the note and a `CREATE` movement. The credit gets the status `VOID`, its whole amount becomes outstanding again, and it is then applied to the `VOID` debit (an `APPLY` movement), so both end with nothing outstanding.
@@ -50,6 +50,35 @@
     - The replay of a day of Koha (`desk-day.md`) sends no form and has no name. Voiding needs none: a void credit is not voided twice (item 31).
     - Koha: `members/paycollect.pl` answers a payment with a redirect, so reloading does not send the form again, but it keeps no name of the form, and the same form sent twice is two payments. The first sending decides as in Koha, so no parity rule changes.
 
+38. **Manual charge and manual credit (`W2-12`).** Staff with the manual charges and credits permission ([staff profiles](../operations/staff-profiles.md), item 41) put two entries on a patron's account by hand:
+    - a **manual charge** (`MANUAL`), which the patron owes whole from the start;
+    - a **manual credit** (`CREDIT`), an amount in the patron's favour that no payment brought.
+
+    Each takes an amount above zero, a **reason** of 1 to 500 characters, and the barcode of the Item it is about, when there is one. The entry is posted at the desk's branch with its `CREATE` movement. Koha: `members/maninvoice.pl` and `mancredit.pl`, whose reason is optional.
+39. **Who reads the reason.** The staff and the patron: it follows the entry's name on the patron record and in the patron's own account on the OPAC and in the API, as Koha's description does on its OPAC, and the form says so beside the field. The note of a void (item 28) stays with the staff.
+40. **A credit waits.** A manual credit pays nothing by itself (Koha: `AccountAutoReconcile` off, the default; the choice is planned for `W2-28`). While a patron has both a credit with something left and a debt, the record offers **Use credits**: each credit, oldest first, pays the debts, oldest first, while either lasts, with an `APPLY` movement for each debt it reaches. It takes the permission to receive payments, and applies every kind of credit with something left, not only manual ones. With no credit or no debt left, it is refused and nothing changes. Koha: `members/pay.pl` (`apply_credits`), `Koha::Account::reconcile_balance`.
+41. **The two forms.** `/equipe/leitores/{id}/conta/debito` and `/equipe/leitores/{id}/conta/credito` are pages of their own, opened from the Account section of the record. A refusal keeps what was typed; an entry posted returns to the Account section, which says what was posted and what the patron owes. Each form has a name (item 37), so the same form sent twice posts one entry. Leaving with something typed asks first.
+42. **Refusals**, each with nothing posted: an amount that is not above zero, or not an amount; no reason, or one too long; a barcode no Item has; a patron who does not exist; an account without the permission, whatever the form it built.
+43. **The Account section is always there.** The patron record has it even with no entry, and it says so. A manual credit has a receipt and can be voided like any credit (item 28); a manual charge is paid, written off or settled like any debit.
+44. **Erasing the person.** Anonymizing a patron clears the reasons and void notes of their account and of the audit log; the amounts stay ([LGPD](lgpd.md), item 5).
+
+45. **Discount (`W2-12`).** Staff with the discount permission take part or all of what a charge still owes off it, with a reason of 1 to 500 characters: a `DISCOUNT` credit for the amount, applied to that charge alone (`CREATE` and `APPLY` movements). It is offered on every charge that still owes, paid in part or not, and is never more than what the charge owes. Koha: `Koha::Account::Line::reduce` with `DISCOUNT`, offered on a charge nothing was paid of.
+46. **Refund (`W2-12`).** Staff with the refund permission give back what was paid of a charge, with a reason and one of two destinations:
+    - **handed to the patron**: a `REFUND` credit and a `PAYOUT` debit for the same amount, which the credit pays, so both end with nothing outstanding;
+    - **left as credit**: the `REFUND` credit. When the charge still owes at least the amount, the credit goes to that charge; otherwise it waits on the account (item 40), tied to the charge by a movement of zero.
+
+    Koha: `Koha::Account::Line::reduce` with `REFUND`, then `payout` unless the refund is an account credit.
+47. **How much may be given back.** What was given for the charge, less the refunds already made of it, by the staff or by finding the lost Item (`LOST_FOUND`, `PROCESSING_FOUND`), and never more than its amount less every discount and refund (Koha: "Combined reduction"). What the library let go is not something given: write-offs, forgiven amounts, discounts and cancellations do not count. A void credit counts for nothing.
+48. A payout, a void and a credit take neither discount nor refund. A discount or a refund is voided like any credit (item 28): the charge owes again what the discount took, and a payout owes again what was handed, because the patron has the money.
+49. Both have pages of their own, `/equipe/leitores/{id}/conta/{line}/desconto` and `.../reembolso`, which name the charge, its amount and what may still be discounted or given back; the refund starts with the whole amount. They follow items 39 (the patron reads the reason), 41 and 42. A discount keeps the state of a fine still growing: the fine goes on growing from its amount, and the discount stays ([DEV-0021](../../known-deviations.md)).
+
+50. **Payment methods (`W2-13`).** The library keeps a register of the methods it receives payments in ("Cash", "Card", "Pix"), each a name of 1 to 100 characters, unique whatever the case of the letters A to Z (`circ.change_payment_method`, `GET /equipe/circulacao/formas-de-pagamento`, in Administration). Elzevir ships none. It takes the permission of money and patron blocks ([staff profiles](../operations/staff-profiles.md), item 41). It is not the list vendors are paid by ([vendors](../acquisitions/vendors.md), item 18): other people keep it, for other payments. Koha: the authorised values of `PAYMENT_TYPE`.
+51. **The method of a payment.** While the register has a method, the payment form offers them beside the amount, starting at "Not stated". Only a payment has a method: a write-off, a replacement and a compensation receive no money (item 35), so the desk leaves it out of them and the writer refuses it. The account line keeps the **name** the method had, so renaming or removing a method changes no payment. A method removed while the form was open is refused, and nothing is recorded; Koha records a code its list no longer has, unless it requires the type. Koha: `accountlines.payment_type`.
+52. **Where it shows.** After the name of the payment on the patron record, and on its receipt ([receipts](receipts.md), item 3a). The patron's own account in the OPAC shows it too: it is their payment. The REST API does not carry it yet.
+53. There is no cash register, no opening or closing, and no change to give (decision F-12). What was received by method is a [report](../operations/reports.md), items 9a to 9d. The payment type of SIP2 message `37` waits for that message, which the server does not answer yet (`W4-16`).
+54. **Requiring the method.** The choice `circulation.debt.require_payment_method` ([policy choices](../operations/policy-choices.md), item 28; Koha: `RequirePaymentType`, off) refuses a payment that does not state its method. Nothing is recorded, and the answer says that the library requires it and where that was decided. It asks nothing of a write-off, a replacement or a compensation. As in Koha, while the choice is on and the register is empty no payment is received; the answer then says who adds a method, and where.
+55. **From Koha.** The switch brings the `PAYMENT_TYPE` values to the register and the method of each entry ([switch](../migration/koha-circulation.md), item 10a), and saves the choice as the library had it.
+
 ## 2. Origin in Koha
 
 - `C4::Circulation::AddReturn`, `_CalculateAndUpdateFine`, `_FixOverduesOnReturn`.
@@ -58,6 +87,8 @@
 - `misc/cronjobs/longoverdue.pl`, `C4::Circulation::LostItem`, `C4::Accounts::chargelostitem`, `Koha::Checkout::branch_for_fee_context`.
 - `Koha::Account::pay`, `add_credit`, `Koha::Account::Line::apply`, `members/paycollect.pl`.
 - `Koha::Account::Line::void`, `members/boraccount.pl` (`cud-void`).
+- `Koha::Account::add_debit`, `members/maninvoice.pl`, `members/mancredit.pl`; `Koha::Account::reconcile_balance`, `members/pay.pl` (`apply_credits`).
+- `Koha::Account::Line::reduce`, `Koha::Account::Line::payout`, `members/boraccount.pl` (`cud-discount`, `cud-refund`).
 - `members/mancredit.pl`, `Koha::Account::CreditType` (credit types a library makes), `Koha::Account::pay` with `type`.
 - Test: `reference/koha/t/db_dependent/Koha/Account/Line.t` ("void() tests").
 - `C4::Circulation::CanBookBeIssued` (`DEBT`), `Koha::Patron::is_patron_inside_charge_limits`, `Koha::Account::non_issues_charges`.
@@ -80,6 +111,13 @@
 9. Voiding a write-off: the same as a payment; the debit owes again.
 10. Voiding a credit a second time, voiding a debit, or a line of another patron: refused, nothing changes.
 11. A replacement for more than is owed on the selected debits: refused as a payment would be; a replacement of a lost Item's charge alone leaves its processing fee owed.
+12. A manual credit larger than the debt, then **Use credits**: the debt is settled and the credit keeps the rest for the next debt.
+13. Two credits and two debts: the older credit is used up before the newer one is touched, and the older debt is settled first.
+14. **Use credits** pressed twice: the second finds nothing to use and is refused.
+15. The barcode of an Item in the bin or deleted: refused (Koha takes the barcode of a deleted item and keeps no link to it).
+16. A charge of 10.00, a discount of 2.00, a payment of 8.00 and a refund of 8.00 handed to the patron: nothing is owed, no credit waits, and the account has five lines.
+17. A refund of a charge only written off: refused, because nobody gave anything for it (Koha gives it: [DEV-0022](../../known-deviations.md)).
+18. A refund handed to the patron of a charge that still owes at least the amount: posted, and the charge keeps what it owes (Koha puts the refund on the charge and then stops with an error, because nothing is left to pay out).
 
 ## 5. Configuration
 
@@ -100,11 +138,12 @@ The categories, branches, and types filtered by `longoverdue.pl` options do not 
 
 ## 6. Outside this part
 
-- Payment type and cash register (`RequirePaymentType`, `UseCashRegisters`). The payment type (cash, card, Pix, other) comes with evolution roadmap item `W2-13` (decision F-12); the cash register and point of sale stay out of scope (Block B). Also out: change, and credit payout (`payout`, `OVERPAYMENT`). The printed receipt is in [receipts](receipts.md), and the receipt by e-mail (`AutomaticEmailReceipts`) in [messages about the account](account-messages.md).
-- Cancelling a charge (`CANCELLATION`), refunds (`REFUND`), and discounts (`DISCOUNT`).
+- Paying out a credit without a refund (Koha: "Issue payout").
+- Payment type and cash register (`RequirePaymentType`, `UseCashRegisters`). The payment method is kept since evolution roadmap item `W2-13` (decision F-12, items 50 to 53); the cash register and point of sale stay out of scope (Block B). Also out: change (`OVERPAYMENT`). The printed receipt is in [receipts](receipts.md), and the receipt by e-mail (`AutomaticEmailReceipts`) in [messages about the account](account-messages.md).
+- Cancelling a charge (`CANCELLATION`).
 - The note of a line coming from Koha: the switch does not bring notes.
 - A note on a payment or settlement (only a void takes one), and the Item a replacement brought.
-- Manual debits and one-off credits, and the specific payment permission (Koha: `updatecharges`), currently covered by circulation permission.
+- The other types a library may give a manual charge or credit in Koha (`account_debit_types`, `account_credit_types`), with their default amounts, and the additional fields of an entry.
 - Check-in of a lost item: refunding replacement price (`lostreturn`) and reinstating the fine, forgiving a fine on loss (`WhenLostForgiveFine`), and default item-type replacement cost (`useDefaultReplacementCost`).
 - `fines.pl` options (`--maxdays`, `--verify-issue`, report file).
 - Fine exemption on check-in (`exemptfine`). The backdated check-in is in [check-in](check-in.md), items 15 to 21 (evolution roadmap `W2-14`).

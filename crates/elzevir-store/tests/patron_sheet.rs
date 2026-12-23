@@ -53,6 +53,35 @@ fn migrated() -> (tempfile::TempDir, ElzevirStore) {
     migrated_with(None)
 }
 
+/// The card numbers whose password the staff set (patron-account.md, item 84).
+fn staff_set(dir: &tempfile::TempDir) -> Option<String> {
+    Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT group_concat(cardnumber) FROM patrons WHERE password_set_by_staff = 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+}
+
+/// A password of the spreadsheet is the staff's, for a new patron and for one overwritten.
+#[test]
+fn a_password_of_the_spreadsheet_is_one_the_staff_set() {
+    let (dir, store) = migrated();
+    let sheet = "cardnumber,surname,branchcode,categorycode,password\n\
+                 A0001,Silva,NRT,ADU,segredo-novo\n\
+                 A0002,Escola,CTR,ADU,\n\
+                 N0009,Nova,CTR,ADU,segredo-novo\n";
+    let mut kept = options();
+    kept.overwrite = true;
+    import(&store, sheet, kept.clone(), true);
+    assert_eq!(staff_set(&dir).as_deref(), Some("N0009"));
+    kept.overwrite_passwords = true;
+    import(&store, sheet, kept, true);
+    assert_eq!(staff_set(&dir).as_deref(), Some("A0001,N0009"));
+}
+
 /// The same, with the external identifiers from the attribute type `external_id`.
 fn migrated_with(external_id: Option<&str>) -> (tempfile::TempDir, ElzevirStore) {
     let dir = tempfile::tempdir().unwrap();
@@ -92,12 +121,17 @@ fn options() -> SheetOptions {
 }
 
 fn import(store: &ElzevirStore, sheet: &str, options: SheetOptions, confirm: bool) -> SheetReport {
-    let read = read(
+    let mut read = read(
         sheet.as_bytes(),
         &BTreeMap::new(),
         &NumberDefaults::default(),
     )
     .unwrap();
+    for line in &mut read.lines {
+        // A stand-in for Argon2id, as the importer hashes each password before the write.
+        line.hash_password(|typed| Ok::<_, ()>(format!("$hash${}", typed.len())))
+            .unwrap();
+    }
     let at = date(2026, 12, 5)
         .at(10, 0, 0, 0)
         .to_zoned(TimeZone::get("America/Sao_Paulo").unwrap())
@@ -160,7 +194,7 @@ fn a_preview_writes_nothing_and_a_confirm_writes_the_same() {
     let connection = Connection::open(dir.path().join("elzevir.db")).unwrap();
     let (birth, expires, restriction): (String, String, String) = connection
         .query_row(
-            "SELECT p.date_of_birth, p.expires, r.expires FROM patrons p
+            "SELECT p.date_of_birth, p.expires, r.expires || ' ' || r.origin FROM patrons p
              JOIN patron_restrictions r ON r.patron_id = p.id WHERE p.cardnumber = 'N0001'",
             [],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
@@ -168,7 +202,7 @@ fn a_preview_writes_nothing_and_a_confirm_writes_the_same() {
         .unwrap();
     assert_eq!(
         (birth.as_str(), expires.as_str(), restriction.as_str()),
-        ("2010-03-02", "2027-12-05", "2099-01-01")
+        ("2010-03-02", "2027-12-05", "2099-01-01 \"spreadsheet\"")
     );
     let turno: String = connection
         .query_row(

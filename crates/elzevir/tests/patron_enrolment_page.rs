@@ -435,19 +435,18 @@ fn a_section_of_the_record_opens_by_its_address_and_after_its_action() {
     let record = get("");
     assert_eq!(open(&record), "cadastro");
     assert!(record.contains("data-zoom=\"compact\""), "{record}");
-    // No debts, alerts or routing lists: neither section is there, empty.
-    for absent in ["conta", "avisos"] {
-        let section = format!("data-section=\"{absent}\"");
-        assert!(!record.contains(&section), "{record}");
-        assert!(!record.contains(&format!("?secao={absent}\"")), "{record}");
-    }
+    // No alerts or routing lists: their section is not there, empty. The account is, even
+    // with no debts, because a charge or a credit is posted from it (account.md, W2-11).
+    assert!(!record.contains("data-section=\"avisos\""), "{record}");
+    assert!(!record.contains("?secao=avisos\""), "{record}");
+    assert_eq!(open(&get("?secao=conta")), "conta");
     // A section asked for opens in the full view, the only one that shows it.
     let history = get("?secao=historico");
     assert_eq!(open(&history), "historico");
     assert!(history.contains("data-zoom=\"full\""), "{history}");
     assert!(history.contains("did not agree to keep a reading history"));
     // One the record lacks, or no section at all, leaves the record as it opens alone.
-    for other in ["?secao=conta", "?secao=outra", "?secao="] {
+    for other in ["?secao=avisos", "?secao=outra", "?secao="] {
         let record = get(other);
         assert_eq!(open(&record), "cadastro");
         assert!(record.contains("data-zoom=\"compact\""), "{record}");

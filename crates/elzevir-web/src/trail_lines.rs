@@ -10,8 +10,8 @@ use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::StatusName;
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{
-    AuthorityEdited, Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What,
-    describe,
+    AuthorityEdited, Part, PartChange, PatronPart, ServerPart, TrailEntry, TrailReader, VendorPart,
+    What, describe,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
@@ -53,6 +53,22 @@ pub(crate) struct Words<'a> {
     branches: BTreeMap<i64, String>,
     /// The hold whose History this is, if it is one's.
     hold: Option<i64>,
+}
+
+/// A line about what the library chose for its catalog; empty for any other line.
+fn catalog_choice(t: &I18n, what: &What) -> String {
+    match what {
+        What::HidFromPublic {
+            rules,
+            hides_emptied_records,
+            exempt_categories,
+        } => crate::opac_rules::said(t, *rules, *hides_emptied_records, *exempt_categories),
+        What::Expects { properties } => crate::quality_rules::said(t, *properties),
+        What::RecordDefaults { content, removed } => {
+            crate::record_defaults::said(t, content, *removed)
+        }
+        _ => String::new(),
+    }
 }
 
 impl<'a> Words<'a> {
@@ -210,15 +226,9 @@ impl<'a> Words<'a> {
                     None => (said(&[]), Vec::new()),
                 }
             }
-            What::HidFromPublic {
-                rules,
-                hides_emptied_records,
-                exempt_categories,
-            } => (
-                crate::opac_rules::said(t, rules, hides_emptied_records, exempt_categories),
-                Vec::new(),
-            ),
-            What::Expects { properties } => (crate::quality_rules::said(t, properties), Vec::new()),
+            what @ (What::HidFromPublic { .. }
+            | What::Expects { .. }
+            | What::RecordDefaults { .. }) => (catalog_choice(t, &what), Vec::new()),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }
@@ -332,7 +342,7 @@ fn opened_patrons(t: &I18n, report: Option<i64>, fields: &[String], file: bool) 
     )
 }
 
-fn change(t: &I18n, change: &PartChange) -> TrailChange {
+pub(crate) fn change(t: &I18n, change: &PartChange) -> TrailChange {
     let blank = |text: &str| {
         if text.is_empty() {
             t.get("trail-blank")
@@ -344,6 +354,9 @@ fn change(t: &I18n, change: &PartChange) -> TrailChange {
     let said = |text: &str| match (change.part, text) {
         (Part::Vendor(VendorPart::Active), "on") => t.get("trail-yes"),
         (Part::Vendor(VendorPart::Active), "off") => t.get("trail-no"),
+        (Part::Server(part), text) => {
+            crate::source_servers::part_value(t, part, text).unwrap_or_else(|| blank(text))
+        }
         _ => blank(text),
     };
     TrailChange {
@@ -365,6 +378,18 @@ fn part_label(part: Part) -> &'static str {
             VendorPart::Notes => "trail-part-vendor-notes",
             VendorPart::Contacts => "trail-part-vendor-contacts",
             VendorPart::Purchasing => "trail-part-vendor-purchasing",
+        },
+        Part::Server(part) => match part {
+            ServerPart::Name => "sources-name",
+            ServerPart::Protocol => "sources-protocol",
+            ServerPart::Records => "sources-records",
+            ServerPart::Address => "sources-address",
+            ServerPart::Databases => "sources-databases",
+            ServerPart::Format => "sources-format",
+            ServerPart::Charset => "sources-charset",
+            ServerPart::Indexes => "sources-indexes",
+            ServerPart::TimeLimit => "sources-timeout-short",
+            ServerPart::Country => "sources-country",
         },
     }
 }

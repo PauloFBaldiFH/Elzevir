@@ -5,6 +5,7 @@
 //! patron, a message, the SQL of a report or a password.
 
 mod reader;
+mod required;
 mod tables;
 
 use std::io::BufRead;
@@ -14,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::import::koha_sql::{self, DumpError};
 
+pub use required::RequiredFields;
 pub use tables::{Group, Topic};
 
 /// What Elzevir has in the place of a Koha notice text (item 11).
