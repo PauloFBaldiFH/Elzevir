@@ -15,7 +15,7 @@ const HERE: BranchId = BranchId(1);
 const AWAY: BranchId = BranchId(2);
 
 /// Koha: `opac-reserve.pl` (`not_available_at`). The form, once sent, refuses nothing, which
-/// is DEV-0027.
+/// is DEV-0029.
 #[test]
 fn the_form_closes_the_branches_koha_closes() {
     let at = |holding, not_for_loan, lent| ItemAtBranch {
