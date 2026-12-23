@@ -1,6 +1,7 @@
 <form class="record-form" data-endpoint="{{ endpoint }}" data-version="{{ version }}"{% if let Some(note) = authority %} data-works="{{ note.works }}"{% endif %}
       data-stale="{{ t.get("edit-stale") }}" data-failed="{{ t.get("edit-failed") }}" data-new-entity="{{ t.get("edit-new-entity") }}" novalidate>
   <p class="form-alert" role="alert" hidden></p>
+  <template class="form-missing">{% if let Some(mark) = missing %}{% include "staff_missing_mark.html" %}{% endif %}</template>
   {% if let Some(note) = authority %}<p class="form-reach" role="note">{{ note.reach }}</p>
   {% let impact = &note.impact %}{% include "staff_authority_impact.html" %}
   {% if let Some(endpoint) = &note.in_work %}<p><button type="button" class="quiet" data-action="name-in-work" data-in-work="{{ endpoint }}">{{ t.get("in-work-button") }}</button></p>{% endif %}

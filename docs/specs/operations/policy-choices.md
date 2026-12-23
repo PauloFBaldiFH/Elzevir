@@ -30,6 +30,7 @@
    | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`), `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23), `options` (item 24), `whole_number` or `option_set` (item 26); a later group adds its types to `ChoiceType` first. |
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
    | `koha_origin` | The Koha preferences the choice comes from, at least one; none when one of the next two fields is given. |
+   | `koha_empty` | The option that Koha's empty value stands for, when it has no name of its own there, such as "disabled". |
    | `koha_job` | The option of a Koha scheduled job that decides it there, when it is no preference (item 28). The page says so in place of the preference's name. |
    | `no_koha_origin` | Fluent ID of the reason why Koha has nothing for it, neither preference nor job (item 32). |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
@@ -394,6 +395,17 @@
     category takes from the new one ([patrons](../circulation/patrons.md),
     items 58 to 62). They have no preview:
     a change writes on no patron.
+    `patron_age_restriction` and `patron_self_registration_age_restriction`
+    are the greatest age at which someone is registered, at the desk and on
+    the portal ([patrons](../circulation/patrons.md), items 63 to 67). They have no preview: no patron on file changes.
+    `show_patron_first_name` says whether a patron search also shows the first
+    name of who uses a preferred name ([patrons](../circulation/patrons.md),
+    item 71). It has no preview: it changes
+    what a list says, not a record.
+    `notice_email` says which of a patron's two addresses the notices go to,
+    from Koha's three preferences on the same question
+    ([patrons](../circulation/patrons.md), items 75 to 81). It has no preview: it changes the next notices, not a
+    record.
     PR 4 adds [the library's patron form](../circulation/patron-form.md): two
     sets of patron fields, `patron_required_fields` and
     `patron_hidden_fields`, from `BorrowerMandatoryField` and
@@ -454,6 +466,13 @@
     service always ends. The choice needs the permission **privacy policy**
     and no reason. The migration that adds the column gives that permission
     to whoever holds the system.
+
+    Item `W2-26` adds `circulation.privacy.policy_consent` to the group
+    (Koha: `PrivacyPolicyConsent`, default no): whether patrons are asked
+    to accept the library's privacy policy, and whether the account closes
+    until they do ([privacy policy](../opac/privacy-policy-consent.md),
+    item 2). It needs the same permission. Its preview counts the patrons
+    who can sign in and have not accepted.
 
 33. **The group "Notices of renewals and new holds"** (evolution roadmap
     item `W2-25`, PR 4; [its specification](../circulation/renewal-and-hold-placed-notices.md),

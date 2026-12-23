@@ -93,6 +93,8 @@ fn library(data: &Path) -> Library {
     let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(
         &store,
         WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+            preferred_name: None,
+            second_email: None,
             external_id: None,
             cardnumber: "00012345".to_owned(),
             surname: "Souza".to_owned(),
