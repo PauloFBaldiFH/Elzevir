@@ -203,6 +203,8 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
             ],
         ),
         Change::MergeUndone => t.get("history-merge-undone"),
+        Change::ToldApart => t.get("history-told-apart"),
+        Change::ListedAgain => t.get("history-listed-again"),
         Change::ItemMoved => t.get("history-item-moved"),
         Change::InstanceMoved => t.get("history-instance-moved"),
         Change::CatalogingFinished => t.get("history-cataloging-finished"),
