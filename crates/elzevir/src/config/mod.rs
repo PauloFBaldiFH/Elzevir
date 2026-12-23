@@ -2199,8 +2199,8 @@ mod tests {
             ),
             (
                 "[[draft_sources]]\nname = \"A\"\nkind = \"sru\"\nurl = \"https://a\"\n\
-                 [draft_sources.fields]\nsubject = \"dc.subject\"\n",
-                "fields.subject",
+                 [draft_sources.fields]\npersonal_name = \"local.personalName\"\n",
+                "fields.personal_name",
             ),
             (
                 "[[draft_sources]]\nname = \"A\"\nkind = \"sru\"\nurl = \"https://a\"\n\
