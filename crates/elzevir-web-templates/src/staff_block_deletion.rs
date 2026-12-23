@@ -97,6 +97,8 @@ pub struct BlockDeletedDialog<'a> {
     pub heading: String,
     /// What happened, one line each.
     pub lines: Vec<String>,
+    /// Where to go from here, with the name of the link.
+    pub link: Option<(String, String)>,
 }
 
 /// The families of a selection that stay (item 32).

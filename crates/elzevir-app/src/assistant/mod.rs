@@ -3,8 +3,8 @@
 //!
 //! A model understands the question and asks for tools from a closed list. Elzevir runs
 //! them, decides what goes back to the model and what goes to the screen, and keeps the
-//! two apart. Nothing here writes, and nothing here reaches the network: the model is a
-//! port that the binary implements.
+//! two apart. Nothing here changes a loan, a record or a patron, and nothing here reaches
+//! the network: the model is a port that the binary implements.
 
 use std::collections::BTreeSet;
 
@@ -21,7 +21,9 @@ pub mod guide;
 pub mod host;
 mod item;
 mod patron;
+pub mod proposal;
 mod record;
+mod renewal;
 mod search;
 pub mod tools;
 
@@ -31,6 +33,7 @@ mod tests;
 pub use item::ItemSide;
 pub use patron::{Numbers, PatronShown, PatronSide};
 pub use record::{Holding, RecordShown};
+pub use renewal::RenewalShown;
 pub use search::{RecordLine, SearchShown};
 
 use audit::TurnOutcome;
@@ -220,6 +223,8 @@ pub enum Shown {
     Record(Box<RecordShown>),
     /// One patron.
     Patron(Box<PatronShown>),
+    /// The renewal of a patron's loans, for the person to confirm.
+    Renewal(Box<RenewalShown>),
 }
 
 /// A tool that ran, or that was refused.
