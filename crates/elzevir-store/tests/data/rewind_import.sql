@@ -1,3 +1,6 @@
+-- Undo migration 286 (the loans by the day they were made).
+DROP INDEX IF EXISTS returned_loans_by_issue_day;
+DROP INDEX IF EXISTS loans_by_issue_day;
 -- Undo migration 285 (the choice to require a payment method).
 ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
 -- Undo migration 284 (the methods payments are received in).
