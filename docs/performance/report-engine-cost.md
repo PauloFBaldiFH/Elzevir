@@ -81,6 +81,27 @@ One run on 2026-12-22 on the same kind of container. It was compiling other work
 2. **At 2,000,000 one is refused on the screen: a range of call numbers.** The table of phase R0 has it under a millisecond because that query compared `upper(trim(call_number))`, which has an index. A report compares call numbers as the shelf orders them, by the rule of the inventory, which no index holds, so it works out the key of every Item, for the page and again for the total. The refusal says to narrow the filter, and the file has 60 seconds instead of 5 (that one was not measured). A stored key with its index would bring it back to the first table; it needs a migration, and no library of that size asks for it yet.
 3. **A summary by branch takes 2.4 s at 2,000,000 Items**, the slowest that answers. It reads every Item twice, once for the page and once for the number of groups.
 
+### Loans, and the index by day of issue (`RS4-01`)
+
+The same test runs four reports of loans, then drops the two indexes by day of issue and runs them again. A report of loans reads the open and the closed ones together, and its month has 177,000 loans at the largest size. Median and 95th percentile, in milliseconds.
+
+| Report | 30,000 | 300,000 | 2,000,000 |
+|---|---|---|---|
+| Loans of one month, with title and branch | 10.2 / 10.6 | 150 / 172 | 1,343 / 1,369 |
+| The same, with no index | 26 / 29 | 262 / 298 | 1,797 / 1,851 |
+| Loans of one month, by day | 8.2 / 8.6 | 87 / 88 | 720 / 750 |
+| The same, with no index | 24 / 25 | 194 / 219 | 1,273 / 1,286 |
+| Every loan, by branch | 70 / 80 | 663 / 802 | refused at 5 s |
+| The same, with no index | 68 / 73 | 658 / 666 | 4,759 / 4,834 |
+| Items by times lent | 36 / 41 | 374 / 387 | 2,781 / 2,896 |
+| The same, with no index | 35 / 36 | 416 / 637 | 2,766 / 2,812 |
+
+One run on 2026-12-23 on the same kind of container, from the branch of `RS4-01`.
+
+1. **A month of loans is three times faster in a single library and about twice as fast in a large one.** The gain is smaller than in the table of phase R0 (666 ms to 47 ms) because a run does more than that query: it reads the branch of each loan, to show only those the account may see, and it makes the page and then the total.
+2. **The two reports with no period do not use the index**, as expected: their times with and without it are the same, within the noise of one run.
+3. **Every loan ever made, by branch, stands at the limit at 2,000,000 Items** (4,000,000 loans): it answered in 4.8 s in one half of the run and was refused at 5 s in the other. The refusal says to add a filter, and a period is the natural one.
+
 ## Results: a deadline, and the writer beside a report
 
 **Deadline.** A progress handler that checks the clock every 1,000 virtual machine steps interrupted a deliberately hopeless join 100 ms after it started, at all three sizes, with SQLite's "interrupted" error. This is the mechanism the Studio's isolated database already uses; it works the same on a read connection.
@@ -114,7 +135,7 @@ A reader does not block the writer. Each write slows by some tens of microsecond
 
 - **R1** sets the deadline and the page ceiling from these numbers. A first proposal, to be fixed in its specification: an interactive run is interrupted at 5 s with a refusal that says what to narrow; an export gets a longer deadline of its own.
 - **R1 and R2** give each query shape the compiler emits a test that reads the query plan on a seeded database, so a change that turns an index search into a scan fails a test. This measurement stays as the wider check.
-- **R4** asks for an index by day of issue on open and closed loans, as a migration through whoever holds the migration queue. The index by day of return already exists.
+- **R4** asked for an index by day of issue on open and closed loans. `RS4-01` brought it, and the table of loans above has what it changed. The index by day of return already existed.
 - **R8** repeats the writer measurement through the real store, with desks lending while reports run, as [T-MED-05](t-med-05-volume.md) did for the desk alone.
 
 ## What this record does not show

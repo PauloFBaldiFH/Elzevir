@@ -305,6 +305,17 @@ fn emitted_report_cost() {
         }
         emitted_file(&store, items);
         store.shutdown().unwrap();
+        // The reports of loans again, without the index by day of issue, which `RS4-01` brought.
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch("DROP INDEX returned_loans_by_issue_day; DROP INDEX loans_by_issue_day;")
+            .unwrap();
+        let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        for (name, body, answers) in emitted_loans() {
+            let name = format!("{name}, with no index by day of issue");
+            emitted_page(&store, items, &name, &body, &answers);
+        }
+        store.shutdown().unwrap();
     }
 }
 
