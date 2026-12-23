@@ -11,6 +11,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authorities::{
     LinkRequest, MAX_SEARCH_TERM, link_request, validate_agent_changes,
 };
+use elzevir_app::authority_identity::MAX_IDENTIFIER_CHARS;
 use elzevir_app::authority_impact::{AuthorityImpact, ImpactScope};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{
@@ -53,7 +54,7 @@ pub(crate) async fn agent_form(
             agent.version,
             &impact,
             &agent.identifiers,
-            agent.search_terms,
+            (agent.search_terms, agent.own_identifiers),
         ),
         Ok(Ok(None)) => {
             let removed = named;
@@ -88,7 +89,7 @@ pub(crate) async fn subject_form(
             subject.version,
             &impact,
             &subject.identifiers,
-            subject.search_terms,
+            (subject.search_terms, subject.own_identifiers),
         ),
         Ok(Ok(None)) => {
             let removed = named;
@@ -112,8 +113,8 @@ fn unavailable() -> Response {
     (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response()
 }
 
-/// The block of an authority: its heading and search-only terms, what saving it changes
-/// and what else shows it, and its identifiers in other datasets.
+/// The block of an authority: its heading, search-only terms and own identifiers, what
+/// saving it changes and what else shows it, and all its identifiers in other datasets.
 fn heading_block(
     state: &AppState,
     authority: LinkedAuthority,
@@ -121,7 +122,7 @@ fn heading_block(
     version: i64,
     impact: &AuthorityImpact,
     identifiers: &[AuthorityLink],
-    search_terms: Vec<String>,
+    (search_terms, own_identifiers): (Vec<String>, Vec<String>),
 ) -> Response {
     let t = &state.inner.i18n;
     let count = |n: usize| u64::try_from(n).unwrap_or(u64::MAX);
@@ -184,6 +185,17 @@ fn heading_block(
                         FormInput::Texts {
                             values: search_terms,
                             max_length: MAX_SEARCH_TERM,
+                        },
+                    )
+                },
+                FormField {
+                    error: "identifiers",
+                    ..field(
+                        "Identifiers",
+                        "staff-field-own-identifiers",
+                        FormInput::Texts {
+                            values: own_identifiers,
+                            max_length: MAX_IDENTIFIER_CHARS,
                         },
                     )
                 },

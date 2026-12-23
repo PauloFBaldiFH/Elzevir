@@ -370,6 +370,7 @@
     { "screen": "/equipe/leitores/{id}", "keys": "Ctrl+Space", "label": "keys-record-mark", "access": "staff_bar::circulates" },
     { "screen": "/equipe/leitores/{id}", "keys": "F4", "label": "keys-record-renew", "access": "staff_bar::circulates" },
     { "screen": "/equipe/leitores/{id}", "keys": "F2", "label": "patron-edit", "access": "staff_bar::manages_patrons" },
+    { "screen": "/equipe/leitores/{id}", "keys": "F7", "label": "keys-record-due", "access": "staff_bar::chooses_due_date" },
     { "screen": "/equipe/leitores/{id}", "keys": "F8", "label": "keys-record-slip", "access": "staff_bar::circulates" },
     { "screen": "/equipe/leitores/{id}", "keys": "F9", "label": "keys-record-pay", "access": "staff_bar::receives_payments" },
     { "screen": "/equipe/leitores/{id}", "keys": "Alt+Z", "label": "keys-zoom", "access": "staff_bar::circulates" },

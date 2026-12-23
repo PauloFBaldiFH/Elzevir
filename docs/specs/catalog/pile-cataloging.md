@@ -43,5 +43,4 @@ Tests: `e2e/pile-cataloging.mjs` (ten books with a simulated source, the keys co
 
 ## 4. Out of scope for this version
 
-- Opening the print dialog by itself (`SpineLabelAutoPrint` of Koha's quick spine label) and a first location for new Items (`NewItemsDefaultLocation`): choices of the library, in a pull request of their own.
 - Order lines and receiving with the book in hand: `W3-22`.
