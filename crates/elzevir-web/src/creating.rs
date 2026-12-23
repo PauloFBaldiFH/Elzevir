@@ -7,7 +7,7 @@ use axum::Json;
 use axum::extract::{Path, State};
 use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Response};
-use elzevir_app::catalog::{InstanceChange, NewInstanceOfWork, WorkChange};
+use elzevir_app::catalog::{InstanceChange, NewInstance, NewInstanceOfWork, WorkChange};
 use elzevir_app::creating::{new_instance, new_part};
 use elzevir_app::drafts::approved;
 use elzevir_app::editing::{Edit, FieldError};

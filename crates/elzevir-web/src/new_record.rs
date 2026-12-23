@@ -313,19 +313,18 @@ pub(crate) async fn new_instance_of_work(
         Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such work").into_response(),
         _ => return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response(),
     };
-    let (start, draft) = match &params.rascunho {
-        Some(key) => match drafted(&state, key) {
+    let (start, draft) = if let Some(key) = &params.rascunho {
+        match drafted(&state, key) {
             Ok(Drafted { start, mut note }) => {
                 note.work = Some(title);
                 (start, Some(note))
             }
             Err(refused) => return *refused,
-        },
-        None => {
-            let mut start = blank();
-            start.instance.title = title;
-            (start, None)
         }
+    } else {
+        let mut start = blank();
+        start.instance.title = title;
+        (start, None)
     };
     let t = &state.inner.i18n;
     render(&NewRecordForm {

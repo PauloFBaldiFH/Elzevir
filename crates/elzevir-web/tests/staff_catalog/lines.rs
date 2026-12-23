@@ -58,8 +58,8 @@ impl DraftSource for Casmurro {
     fn search_one(&self, _: ServerId, _: &DraftQuery, _: u32) -> Option<SourceResult> {
         let mut found = stored(10).record;
         found.instance.identifiers.clear();
-        found.instance.title = "Dom Casmurro".to_owned();
-        found.work_title = "Dom Casmurro".to_owned();
+        "Dom Casmurro".clone_into(&mut found.instance.title);
+        "Dom Casmurro".clone_into(&mut found.work_title);
         found.languages = vec![self.0.to_owned()];
         let record = bibframe_to_marc(&found, None);
         Some(SourceResult {
@@ -140,6 +140,7 @@ async fn only_the_instance_of_a_record_goes_into_the_stored_work() {
     let gone = send(&app, get(&format!("{uri}?rascunho=nope"), Some(&ana), None)).await;
     assert_eq!(gone.status(), StatusCode::NOT_FOUND);
 
+    let uri = format!("/equipe/acervo/obra/{work}/instancias");
     let token = page_token(&app, &ana).await;
     let sent = format!(r#"{{"instance": [{{"Title": "Dom Casmurro"}}], "draft": "{draft}"}}"#);
     let created = send(&app, post_json(&uri, Some(&ana), Some(&token), &sent)).await;
