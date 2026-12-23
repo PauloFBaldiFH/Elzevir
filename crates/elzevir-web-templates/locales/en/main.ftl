@@ -1517,6 +1517,24 @@ call-all = Always
 call-later = From the second
 call-never = Never
 call-separator = Separator between parts
+call-builder = Parts of the call number
+call-builder-hint = Mark the parts to use and put them in shelf order. The text before and after a part shows only when the part has a value, such as “v. ” before the volume.
+call-builder-unread = The layout written below could not be read as parts. Correct it there, or mark the parts again here.
+call-builder-text = This text cannot have braces or a semicolon.
+call-part-class = Classification
+call-part-notation = Author notation
+call-part-edition = Edition
+call-part-year = Year of publication
+call-part-volume = Volume
+call-part-chronology = Date of the issue
+call-part-copy = Copy number
+call-part-inventory = Inventory number
+call-part-before = Text before
+call-part-after = Text after
+call-part-before-row = Text before: { $part }
+call-part-after-row = Text after: { $part }
+call-part-up = Move up: { $part }
+call-part-down = Move down: { $part }
 call-layout = Layout in shelf order
 call-layout-hint = Separate parts with a semicolon. Use one field per part. Text around a missing field is omitted. Available fields in order below are class, notation, edition, year, volume, date of the issue, copy and inventory number.
 call-remove = Delete profile
@@ -9325,6 +9343,7 @@ assistant-patron-gone = This card is no longer here. Ask again.
 assistant-lost-patrons = The patrons could not be read. Try again in a moment.
 assistant-patrons-off = The library does not accept questions about patrons to the assistant. Whoever looks after the AI Center can change that.
 assistant-failed-patrons = The assistant answers about patrons only to people whose account may operate the circulation desk. Whoever manages the staff profiles can give this permission.
+assistant-failed-cataloguing = The assistant prepares changes to records only for people whose account may catalog. Whoever manages the staff profiles can give this permission.
 assistant-patron-loans = { $loans ->
     [0] No loans
     [one] 1 loan
@@ -9370,13 +9389,39 @@ assistant-renewal-confirm = { $count ->
 assistant-renewal-changed = The loans changed after they were shown, so none was renewed. Ask again to have them as they are now.
 assistant-renewal-busy = The system is busy, and no loan was renewed. Ask again in a moment.
 assistant-renewal-unsure = The renewal did not end as expected, and some loans may have been renewed. Look at the due dates on the patron's record before renewing again.
+assistant-edit-title = Change of a record:
+assistant-edit-title-subjects = More subjects for a record:
+assistant-edit-before = Now: { $value }
+assistant-edit-after = After: { $value }
+assistant-edit-empty = (empty)
+assistant-edit-existing = Subjects it has now, which stay: { $subjects }
+assistant-edit-no-subjects = It has no subject now.
+assistant-edit-editions = { $count ->
+    [one] This is part of the work, and the library has 1 edition of it.
+   *[other] This is part of the work, so its { $count } editions will show the change.
+}
+assistant-edit-confirm = { $count ->
+    [one] Change 1 field
+   *[other] Change { $count } fields
+}
+assistant-edit-confirm-subjects = { $count ->
+    [one] Add 1 subject
+   *[other] Add { $count } subjects
+}
+assistant-edit-running = Being done now. The record in the catalog shows the result.
+assistant-edit-saved = The record was changed.
+assistant-edit-undo = Undo this change…
+assistant-edit-changed = The record or the subject changed after this was shown, so nothing was changed. Ask again to have it as it is now.
+assistant-edit-refused = The catalog did not accept this change, and nothing was changed. Open the record and change it in its form, which shows what each field needs.
+assistant-edit-busy = The system is busy, and nothing was changed. Ask again in a moment.
+assistant-edit-unsure = The change did not end as expected. Open the record to see whether it was changed before trying again.
 assistant-key-own = Your own key answers here. Only you use it, and the use goes to your account.
 assistant-key-library = The library's key answers here. The use goes to the library's account.
 assistant-key-use-own = Use a key of my own
 assistant-no-key = No access key answers you yet. The library has none for the assistant, and accepts that each person uses a key of their own.
 assistant-no-key-register = Register my key
 assistant-destination-changed = Whose key answers, or the provider, changed while this panel was open. Your question was not sent. See above the button who answers now and send it again.
-assistant-start = Ask in your own words. The assistant searches the library's catalog and the help of Elzevir, and shows the records and screens it found. It does not change anything.
+assistant-start = Ask in your own words. The assistant searches the library's catalog and the help of Elzevir, and shows the records and screens it found. It does not change anything by itself: what it prepares is done only when you confirm it with the button.
 assistant-example-available = Which novels can be lent now?
 assistant-example-subject = What do we have about gardening in Spanish?
 assistant-example-clue = A patron wants a book about a whale and a captain. Do we have it?
@@ -9554,7 +9599,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks, the catalog records found for it, and how many tasks wait at the desk when they ask about that. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records and subjects found for it, and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field or more subjects for a record, which only the button of someone who may catalog makes. The conversation is not saved.
 ai-sends-photos = Sends the page images that the cataloger chooses.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
@@ -9591,7 +9636,7 @@ ai-refused-no-model = { $function }: choose a model in step 2.
 ai-refused-not-proven = { $function }: the model { $model } has not passed the test. Test it in step 2 or choose another.
 ai-refused-need-photos = Cataloging suggestions are asked for while reviewing a photograph. Turn on reading photographs too.
 ai-first-heading = Before you start
-ai-first-what = AI answers staff questions about the catalog, reads photographs of a book and suggests how to fill in its record. It does not change anything: whoever catalogs checks everything before saving.
+ai-first-what = AI answers staff questions about the catalog, reads photographs of a book and suggests how to fill in its record. It does not change anything by itself: a person checks and confirms everything.
 ai-first-sends = To do that, the questions, the records found, the pages photographed, the ISBN and the names of the missing fields go to a company outside the library, over the internet.
 ai-first-never = No patron data goes with them. Questions about patrons are a separate choice, which comes turned off. The access key stays on this server.
 ai-first-cost = The company charges for the use, in the account that you open there. Here you can set a daily limit of requests.
