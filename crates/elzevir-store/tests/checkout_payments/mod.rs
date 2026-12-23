@@ -5,7 +5,7 @@
 use super::*;
 
 /// A library whose patron owes one fine of 2.00, line 1.
-fn owing_two(dir: &tempfile::TempDir) -> Library {
+pub(super) fn owing_two(dir: &tempfile::TempDir) -> Library {
     let library = library(dir);
     library.item("0001", ItemStatus::default());
     library.rules(&[
@@ -23,7 +23,7 @@ fn owing_two(dir: &tempfile::TempDir) -> Library {
     library
 }
 
-fn credits(library: &Library) -> i64 {
+pub(super) fn credits(library: &Library) -> i64 {
     library.read("SELECT count(*) FROM account_lines WHERE credit_type IS NOT NULL")
 }
 

@@ -1,3 +1,9 @@
+-- Undo migration 285 (the choice to require a payment method).
+ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
+-- Undo migration 284 (the methods payments are received in).
+DROP TABLE IF EXISTS patron_payment_methods;
+ALTER TABLE account_lines DROP COLUMN payment_method;
+-- Undo migration 283 (its column goes with `circulation_settings` below).
 -- Undo migration 282 (its other column goes with `circulation_settings` below).
 ALTER TABLE patrons DROP COLUMN password_set_by_staff;
 -- Undo migration 281 (the permissions to discount and to refund a charge).
