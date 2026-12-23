@@ -8,9 +8,9 @@ use std::fmt::Write as _;
 use serde_json::{Map, Value};
 
 use super::{
-    DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, RecordCharset, RecordSyntax, ServerAccess,
-    ServerEntry, ServerProblem, ServerRecords, ServerState, SourceServer, SruAccess, SruVersion,
-    Z3950Access,
+    DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, QuerySettings, RecordCharset, RecordSyntax,
+    ServerAccess, ServerEntry, ServerProblem, ServerRecords, ServerState, SourceServer, SruAccess,
+    SruVersion, Z3950Access,
 };
 use crate::drafts::DraftField;
 use crate::import::table::{Delimiter, Encoding, TableError, TableReader};
@@ -23,9 +23,10 @@ pub const MAX_LIST_SERVERS: usize = 1_000;
 /// Most characters shown of a key no server has.
 const MAX_KEY_CHARS: usize = 40;
 
-/// The keys of a server, which are those of `elzevir.toml`, in the order of the CSV. The
-/// indexes of an SRU server follow them, each as `fields.<field>`.
-const KEYS: [&str; 14] = [
+/// The keys of a server, which are those of `elzevir.toml`, in the order of the CSV. Those
+/// of its search fields follow them, each as `fields.<field>`: an index in SRU, attributes
+/// in Z39.50.
+const KEYS: [&str; 15] = [
     "name",
     "kind",
     "records",
@@ -40,12 +41,20 @@ const KEYS: [&str; 14] = [
     "database",
     "syntax",
     "encoding",
+    "attributes",
 ];
 /// The keys only an SRU server has.
 const SRU_KEYS: [&str; 3] = ["url", "version", "record_schema"];
 /// The keys only a Z39.50 server has.
-const Z3950_KEYS: [&str; 5] = ["host", "port", "database", "syntax", "encoding"];
-/// What starts the key of a search index.
+const Z3950_KEYS: [&str; 6] = [
+    "host",
+    "port",
+    "database",
+    "syntax",
+    "encoding",
+    "attributes",
+];
+/// What starts the key of a search field.
 const INDEX: &str = "fields.";
 /// What starts a cell a spreadsheet would read as a formula.
 const FORMULA_STARTS: [char; 4] = ['=', '+', '-', '@'];
@@ -192,12 +201,18 @@ fn cells(entry: &ServerEntry) -> Cells {
             put("database", z3950.databases.join(","));
             put("syntax", z3950.syntax.as_str().to_owned());
             put("encoding", z3950.charset.as_str().to_owned());
+            if !z3950.query.every.is_empty() {
+                put("attributes", z3950.query.every.to_string());
+            }
+            for (field, attributes) in &z3950.query.fields {
+                put(&format!("{INDEX}{}", field.name()), attributes.to_string());
+            }
         }
     }
     cells
 }
 
-/// A server as a JSON object, with its indexes under `fields` and its numbers as numbers.
+/// A server as a JSON object, with its search fields under `fields` and its numbers as numbers.
 fn object(cells: &Cells) -> Value {
     let mut object = Map::new();
     for key in KEYS {
@@ -488,7 +503,7 @@ fn read_rows(rows: Vec<Cells>) -> Result<ListRead, ListUnreadable> {
     Ok(read)
 }
 
-/// The search field a key gives the index of.
+/// The search field a key is about.
 fn index_of(key: &str) -> Option<DraftField> {
     DraftField::from_name(key.strip_prefix(INDEX)?)
 }
@@ -559,9 +574,6 @@ fn sru(cells: &Cells) -> Result<SruAccess, LineProblem> {
 
 fn z3950(cells: &Cells) -> Result<Z3950Access, LineProblem> {
     none_of(cells, &SRU_KEYS)?;
-    if cells.keys().any(|key| key.starts_with(INDEX)) {
-        return Err(LineProblem::OtherProtocol("fields"));
-    }
     let databases = cells.get("database").map_or("", String::as_str);
     Ok(Z3950Access {
         host: cells.get("host").cloned().unwrap_or_default(),
@@ -572,6 +584,13 @@ fn z3950(cells: &Cells) -> Result<Z3950Access, LineProblem> {
         databases: databases.split(',').map(str::to_owned).collect(),
         syntax: choice(cells, "syntax", RecordSyntax::from_name)?,
         charset: choice(cells, "encoding", RecordCharset::from_name)?,
+        query: QuerySettings::read(
+            cells.get("attributes").map_or("", String::as_str),
+            cells
+                .iter()
+                .filter_map(|(key, own)| Some((index_of(key)?, own.as_str()))),
+        )
+        .map_err(LineProblem::Entry)?,
     })
 }
 
@@ -620,6 +639,7 @@ mod tests {
                 databases: vec!["livros".to_owned(), "teses".to_owned()],
                 syntax: RecordSyntax::Unimarc,
                 charset: RecordCharset::Iso5426,
+                query: QuerySettings::read("4=1", [(DraftField::Isbn, "1=7")]).unwrap(),
             }),
             timeout_seconds: 25,
             country: Some("BR".to_owned()),
@@ -824,7 +844,10 @@ mod tests {
         );
         assert_eq!(
             z3950(", fields: {any: x}"),
-            LineProblem::OtherProtocol("fields")
+            LineProblem::Entry(ServerProblem::Attributes {
+                field: Some(DraftField::Any),
+                written: "x".to_owned()
+            })
         );
         assert_eq!(
             problem("- {name: A, kind: sru, url: 'http://a.example.org/', port: 1}"),

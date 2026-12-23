@@ -1619,6 +1619,10 @@ pub struct InstanceView {
     /// The titles of the series the Work belongs to (`bf:relation` of relationship
     /// `series`), in order.
     pub series_titles: Vec<String>,
+    /// The edition statement, as written.
+    pub edition: Option<String>,
+    /// The extent, as written.
+    pub extent: Option<String>,
     /// Place of publication, as written.
     pub place: Option<String>,
     /// Publisher.
