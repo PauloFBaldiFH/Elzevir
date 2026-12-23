@@ -9,7 +9,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::loans::ScheduledRenewal;
 use elzevir_app::notices::{
-    NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, OverdueReport, PendingNotice,
+    NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, OverdueReport, PendingNotice, SuggestionHold,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
@@ -179,6 +179,15 @@ pub(crate) fn values_of(
             values.push((
                 "reason",
                 given(&about.reason, "notice-suggestion-no-reason"),
+            ));
+            values.push((
+                "hold",
+                about.hold.map_or_else(String::new, |hold| {
+                    t.get(match hold {
+                        SuggestionHold::Offered => "notice-suggestion-hold-offered",
+                        SuggestionHold::Placed => "notice-suggestion-hold-placed",
+                    })
+                }),
             ));
         }
         NoticeAbout::SerialIssue(about) => {
@@ -396,8 +405,8 @@ fn built_in_hold_cancelled_text(t: &I18n) -> NoticeText {
 /// paragraph between the greeting, the suggestion and the signature (suggestions.md,
 /// item 24).
 fn built_in_suggestion_text(t: &I18n, decision: SuggestionDecision) -> NoticeText {
-    let placeholders =
-        ["name", "library", "title", "author", "reason"].map(|name| (name, format!("{{{name}}}")));
+    let placeholders = ["name", "library", "title", "author", "reason", "hold"]
+        .map(|name| (name, format!("{{{name}}}")));
     let values: Vec<(&str, &str)> = placeholders
         .iter()
         .map(|(name, value)| (*name, value.as_str()))

@@ -408,7 +408,10 @@ impl PatronDesk for ElzevirStore {
                     "SELECT c.id, c.name, c.enrolment_months, c.enrolment_until,
                             (SELECT count(*) FROM patrons p WHERE p.category_id = c.id),
                             c.guarantee, c.may_guarantee, c.guarantees_limit, c.family_limit,
-                            c.tell_enrolment_end, c.long_overdue_spared,
+                            c.tell_enrolment_end, c.self_renewal, c.self_renewal_before,
+                            c.self_renewal_after, c.self_renewal_debt,
+                            c.self_renewal_questions, c.self_renewal_refusal,
+                            c.long_overdue_spared,
                             c.shelf_pickup_allowed
                      FROM patron_categories c ORDER BY c.name, c.id",
                 )?;
@@ -436,7 +439,8 @@ impl PatronDesk for ElzevirStore {
                             family: row.get::<_, Option<i64>>(8)?.map(Money),
                         },
                         expiry_notice: row.get(9)?,
-                        long_overdue_spared: row.get(10)?,
+                        self_renewal: crate::self_renewal::rule(row, 10)?,
+                        long_overdue_spared: row.get(16)?,
                         shelf_pickup_allowed: row.get(11)?,
                     })
                 })?;

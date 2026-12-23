@@ -84,6 +84,12 @@ async function walk(browser, base) {
   await press(page, page.locator("a.vendors-add"));
   const shown = (name) => page.locator(`[name="${name}"]`).isVisible();
   assert.deepEqual([await shown("host"), await shown("url")], [true, false]);
+  // The attributes are folded, open by keyboard, and show the usual ones of each field.
+  assert.equal(await shown("atributos"), false);
+  await page.locator(".server-attributes summary").focus();
+  await page.keyboard.press("Enter");
+  assert.deepEqual([await shown("atributos"), await shown("atributos_isbn"), await shown("atributos_name")], [true, true, false]);
+  assert.equal(await page.locator('[name="atributos_isbn"]').getAttribute("placeholder"), "1=7 5=1");
   await page.locator('[name="protocolo"]:checked').focus();
   await page.keyboard.press("ArrowDown");
   assert.deepEqual([await shown("host"), await shown("url")], [false, true]);
