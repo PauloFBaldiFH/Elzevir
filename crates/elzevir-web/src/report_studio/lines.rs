@@ -71,12 +71,7 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
             t.get(carrier_badge(kind).label_key)
         }),
         FixedList::MovementKind => all(MovementKind::ALL, MovementKind::code, |kind| {
-            t.get(match kind {
-                MovementKind::Checkout => "studio-movement-checkout",
-                MovementKind::Return => "studio-movement-return",
-                MovementKind::Renewal => "studio-movement-renewal",
-                MovementKind::InHouseUse => "studio-movement-in-house",
-            })
+            t.get(movement_key(kind))
         }),
         FixedList::RenewalChannel => all(RenewalChannel::ALL, RenewalChannel::code, |channel| {
             t.get(renewed_by_key(channel))
@@ -134,6 +129,15 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         FixedList::MonthOfYear => (1..13)
             .map(|month| (month, t.get(&format!("calendar-month-{month}"))))
             .collect(),
+    }
+}
+
+const fn movement_key(kind: MovementKind) -> &'static str {
+    match kind {
+        MovementKind::Checkout => "studio-movement-checkout",
+        MovementKind::Return => "studio-movement-return",
+        MovementKind::Renewal => "studio-movement-renewal",
+        MovementKind::InHouseUse => "studio-movement-in-house",
     }
 }
 

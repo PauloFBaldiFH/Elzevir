@@ -444,7 +444,7 @@ fn the_movements_of_a_period_are_the_circulation_totals() {
     let desk = desk();
     let mut totals = desk.db.prepare(super::CIRCULATION).unwrap();
     let period = ("2024-03-01", "2024-03-10", None::<i64>, BOTH);
-    let of_kind = |kind: usize, count: i64| (count > 0).then(|| (kind, count));
+    let of_kind = |kind: usize, count: i64| (count > 0).then_some((kind, count));
     let mut expected = Vec::new();
     let mut lines = totals.query(period).unwrap();
     while let Some(line) = lines.next().unwrap() {

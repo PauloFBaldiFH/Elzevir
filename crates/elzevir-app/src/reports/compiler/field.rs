@@ -73,6 +73,15 @@ impl FieldSql {
         }
     }
 
+    /// A value worked out for a row, which would answer for one that is not there as well.
+    fn of_row(value: String, row: &Reached) -> Self {
+        if row.optional {
+            Self::guarded(value, format!("{} IS NOT NULL", row.key()))
+        } else {
+            Self::plain(value)
+        }
+    }
+
     /// The value when there is one: what puts rows in the same group, and what is counted.
     pub(super) fn held(&self) -> String {
         self.when(&self.present, &self.value)
@@ -187,20 +196,11 @@ impl Builder<'_> {
             Source::Answer(answer) => self.answer(&row, answer),
             Source::Set(column) => {
                 let value = format!("({} IS NOT NULL)", of(column));
-                return if row.optional {
-                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
-                } else {
-                    FieldSql::plain(value)
-                };
+                return FieldSql::of_row(value, &row);
             }
             Source::Rows(rows) => {
                 let value = self.rows(&row, rows, kind);
-                // Counting for a row that is not there would answer zero.
-                return if row.optional {
-                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
-                } else {
-                    FieldSql::plain(value)
-                };
+                return FieldSql::of_row(value, &row);
             }
             Source::First => return FieldSql::plain(self.first(&row)),
             Source::Year(column) => {
@@ -230,19 +230,11 @@ impl Builder<'_> {
             }
             Source::Granted => {
                 let value = self.granted(&row.key());
-                return if row.optional {
-                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
-                } else {
-                    FieldSql::plain(value)
-                };
+                return FieldSql::of_row(value, &row);
             }
             Source::Overdue => {
                 let value = self.overdue(&row, kind);
-                return if row.optional {
-                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
-                } else {
-                    FieldSql::plain(value)
-                };
+                return FieldSql::of_row(value, &row);
             }
         };
         // Whatever the anonymization left in the column, such as the number that took the place
