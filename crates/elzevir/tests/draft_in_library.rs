@@ -280,14 +280,23 @@ fn a_work_with_no_instance_is_found_until_it_has_one() {
     library.move_to(1, helena, EmptiedWork::Keep);
     assert_eq!(library.lone("casmurro assis"), [casmurro]);
     let same = found("Outra", &["100 $aAssis, M. de", CASMURRO, PORTUGUESE]);
-    let has = library.has(&same);
-    let shown: Vec<_> = has.iter().map(|has| (has.tie, has.instance)).collect();
-    assert_eq!(shown, [(Tie::SameWork, None)]);
+    // The book that moved kept its title, so its Instance is listed too.
+    let lone = |record: &NewRecord| {
+        let has = library.has(record).into_iter();
+        has.filter(|has| has.instance.is_none())
+            .map(|has| (has.tie, has.work.id))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(lone(&same), [(Tie::SameWork, casmurro)]);
     let translated = found("Outra", &[MACHADO, CASMURRO, "041 $aeng"]);
-    assert_eq!(library.ties(&translated), [(Tie::OtherLanguage, casmurro)]);
+    assert_eq!(lone(&translated), [(Tie::OtherLanguage, casmurro)]);
     let repeats = candidates(library.sources(), Creating::Family(&same)).unwrap();
-    let repeats: Vec<_> = repeats.iter().map(|c| (c.instance, c.work.id)).collect();
-    assert_eq!(repeats, [(None, casmurro)]);
+    let repeats: Vec<_> = repeats
+        .iter()
+        .filter(|repeat| repeat.instance.is_none())
+        .map(|repeat| repeat.work.id)
+        .collect();
+    assert_eq!(repeats, [casmurro]);
 
     // A new title and a corrected name are read again.
     let version = |sql: &str| -> i64 {
@@ -299,12 +308,12 @@ fn a_work_with_no_instance_is_found_until_it_has_one() {
         row_version: version("SELECT row_version FROM works WHERE title = 'Dom Casmurro'"),
         changes: vec![WorkChange::Title("Dom Casmurro : romance".to_owned())],
     }));
-    library.apply(Edit::Agent(AgentUpdate {
+    library.apply(Edit::Agent(Box::new(AgentUpdate {
         agent: AgentId(version("SELECT id FROM agents")),
         row_version: version("SELECT row_version FROM agents"),
         changes: vec![AgentChange::Heading("Machado de Assis, J. M.".to_owned())],
         works: None,
-    }));
+    })));
     assert_eq!(library.lone("romance machado j"), [casmurro]);
 
     // Its first Instance takes it out, and so does its deletion.

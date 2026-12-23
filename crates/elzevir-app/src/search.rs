@@ -47,7 +47,7 @@ pub enum Effect {
     ReindexAuthority(crate::authority_unlink::LinkedAuthority),
     /// Read this Work again in the index of the Works with no Instance
     /// (docs/specs/catalog/moving.md, item 28); the catalog skips it.
-    ReindexLoneWork(elzevir_domain::catalog::WorkId),
+    ReindexLoneWork(WorkId),
     /// Rebuild the pages' index from the stored pages
     /// (docs/specs/interface/page-builder.md, item 34); the catalog skips it.
     ReindexPages,

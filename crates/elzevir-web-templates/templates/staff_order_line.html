@@ -62,7 +62,7 @@
     <h3 id="order-record-duplicates-title"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-alert"></use></svg>{{ t.get("duplicates-title") }}</h3>
     <ul>
     {% for duplicate in form.duplicates %}<li><strong>{{ duplicate.title }}</strong>{% if !duplicate.detail.is_empty() %} <span class="muted">{{ duplicate.detail }}</span>{% endif %} <span class="muted">({{ duplicate.why }})</span>
-      <span class="order-record-duplicate-actions"><a class="currency-link" href="{{ duplicate.use_url }}">{{ t.get("order-record-use") }}</a> <a class="currency-link" href="{{ duplicate.open_url }}" target="_blank" rel="noopener">{{ t.get("duplicates-open") }}</a></span></li>{% endfor %}
+      <span class="order-record-duplicate-actions">{% if let Some(use_url) = duplicate.use_url %}<a class="currency-link" href="{{ use_url }}">{{ t.get("order-record-use") }}</a> {% endif %}<a class="currency-link" href="{{ duplicate.open_url }}" target="_blank" rel="noopener">{{ t.get("duplicates-open") }}</a></span></li>{% endfor %}
     </ul>
     <p class="form-hint">{{ t.get("order-record-duplicates-hint") }}</p>
     <div class="currency-buttons"><button type="submit" name="confirmed" value="1" class="secondary">{{ t.get("duplicates-create-anyway") }}</button></div>
