@@ -1,8 +1,8 @@
 # ADR 0033: Which branch pulls the Item of a hold
 
-- **Status:** proposed (2026-12-23, roadmap card `T-ADR-06`). It takes
-  effect when Paulo approves the enabler R plan in doc 03. Card `R-04`
-  follows it.
+- **Status:** accepted (Paulo, 2026-12-23, roadmap card `T-ADR-06`), with
+  alternative C, by his approval of the enabler R plan in doc 03. Card
+  `R-04` follows it.
 - **Roadmap:** [doc 03](../architecture/03-reconstruction-strategy.md),
   "Evolution roadmap (v7.5 audit)", enabler R (`R-04`).
 - **Basis:** proposals S-RES-05 and S-RED-04 of Pass 3 of the v7.5 audit

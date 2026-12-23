@@ -19,7 +19,10 @@ use super::{
     asking::{Round, blocking, listing, tested},
     client,
 };
-use crate::{ai_key::KeyFile, assistant_host::Host};
+use crate::{
+    ai_key::{KeyFile, Secrets},
+    assistant_host::Host,
+};
 
 /// What is known of a person's provider only while the server runs.
 #[derive(Default)]
@@ -40,7 +43,7 @@ impl Parts {
 
     pub(super) fn file_of(&self, own: &OwnAi) -> Option<KeyFile> {
         let name = own.key_file.as_deref()?;
-        Some(KeyFile::own(&self.folder, name))
+        Some(KeyFile::own(&self.folder, Secrets::OwnKeys, name))
     }
 
     /// Puts every person's key in service, and erases the files that belong to nobody.
@@ -60,7 +63,7 @@ impl Parts {
             .iter()
             .filter_map(|(_, own)| own.key_file.as_deref())
             .collect();
-        Ok(KeyFile::keep_only(&self.folder, &kept)?)
+        Ok(KeyFile::keep_only(&self.folder, Secrets::OwnKeys, &kept)?)
     }
 
     fn serve(&self, who: StaffId, own: &OwnAi) -> Result<(), AiControlError> {
@@ -151,8 +154,8 @@ impl Parts {
                 .ok_or(AiControlError::NoKey);
         };
         // The drawn name is new, so the key in use stays until the change is saved.
-        let file = KeyFile::draw(&self.folder)?;
-        let written = KeyFile::own(&self.folder, &file);
+        let file = KeyFile::draw(&self.folder, Secrets::OwnKeys)?;
+        let written = KeyFile::own(&self.folder, Secrets::OwnKeys, &file);
         written
             .stage(&connection.endpoint, typed, Timestamp::now())?
             .publish()?;
