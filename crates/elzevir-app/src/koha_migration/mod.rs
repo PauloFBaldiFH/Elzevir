@@ -181,7 +181,9 @@ pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
 };
-pub use source_servers::{ServerLeftOut, ServerNote, SourceServersRead};
+pub use source_servers::{
+    KohaServer, ServerLeftOut, ServerNote, SourceServersRead, koha_server, koha_servers,
+};
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
 pub use suggestions::{
     KohaMark, KohaSuggestion, KohaSuggestionCost, KohaSuggestionRow, KohaSuggestionsBatch,
