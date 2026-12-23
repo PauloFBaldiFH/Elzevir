@@ -1302,8 +1302,9 @@ come in the next parts. Until then nothing in the interface runs it.
 7. **Interruption.** The slices that ended stay. A slice sent again, because its answer was lost,
    does not write its Items twice. The batch can go on or be undone.
 8. **What follows.** The version of the Item goes up, and that of its record once for each slice,
-   with the search index. The audit log has a line for each command, and the History of the
-   record and of the Item says "Changed in batch 12".
+   with the search index. The audit log has a line for each command, and the History
+   of the record says "Changed in batch 12", and that of the Item "Call number changed in batch
+   12".
 9. **Undoing** gives back the number each Item had, or none, in slices of 50, also of a batch that
    stopped midway. An Item whose number is no longer the one of the batch was changed by somebody
    since: it keeps its number and is counted. A batch that began to be undone takes no more

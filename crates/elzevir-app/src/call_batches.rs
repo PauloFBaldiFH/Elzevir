@@ -81,6 +81,16 @@ impl CallBatchCommand {
             Self::Undo { .. } => "catalog.undo_call_batch",
         }
     }
+
+    /// The batch whose numbers it writes, and whether it gives the old ones back.
+    #[must_use]
+    pub const fn batch(&self) -> Option<(BatchId, bool)> {
+        match self {
+            Self::Open { .. } => None,
+            Self::Apply { batch, .. } => Some((*batch, false)),
+            Self::Undo { batch, .. } => Some((*batch, true)),
+        }
+    }
 }
 
 /// Why an Item was left as it was.

@@ -8,7 +8,6 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde_json::Value as Json;
 
 use crate::authority_unlink::LinkedAuthority;
-use crate::call_batches::CallBatchCommand;
 use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
@@ -460,10 +459,10 @@ fn change_of(command: &WriteCommand) -> Change {
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
         CatalogCommand::Batch(command) => command.batch().map_or(Change::Other, Change::InBatch),
-        CatalogCommand::CallNumbers(command) => match &**command {
-            CallBatchCommand::Open { .. } => Change::Other,
-            CallBatchCommand::Apply { batch, .. } => Change::InBatch(*batch),
-            CallBatchCommand::Undo { batch, .. } => Change::BatchUndone(*batch),
+        CatalogCommand::CallNumbers(command) => match command.batch() {
+            None => Change::Other,
+            Some((batch, false)) => Change::InBatch(batch),
+            Some((batch, true)) => Change::BatchUndone(batch),
         },
         CatalogCommand::TellApart(told) => match told {
             TellApart::From { .. } => Change::ToldApart,
