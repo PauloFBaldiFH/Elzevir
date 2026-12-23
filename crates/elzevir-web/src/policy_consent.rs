@@ -85,11 +85,12 @@ pub(crate) async fn on_account(state: &AppState, patron: PatronId) -> OnAccount 
 }
 
 /// Whether the address stays open without an acceptance (item 6): the policy itself, the
-/// Privacy page with what the patron may ask of their data, signing in and out, and what is
-/// for people who are not signed in.
+/// Privacy page with what the patron may ask of their data, their own password, signing in and
+/// out, and what is for people who are not signed in.
 fn stays_open(path: &str) -> bool {
-    const OPEN: [&str; 6] = [
+    const OPEN: [&str; 7] = [
         PAGE,
+        "/conta/senha/trocar",
         "/conta/entrar",
         "/conta/sair",
         "/conta/senha",
@@ -308,6 +309,7 @@ mod tests {
             "/conta/sair",
             "/conta/entrar",
             "/conta/senha/nova",
+            "/conta/senha/trocar",
             "/conta/cadastro/confirmar",
         ] {
             assert!(stays_open(open), "{open}");
@@ -315,7 +317,6 @@ mod tests {
         for closed in [
             "/conta",
             "/conta/renovar",
-            "/conta/senha/trocar",
             "/conta/politicas",
             "/conta/privacidades",
             "/conta/listas/3",

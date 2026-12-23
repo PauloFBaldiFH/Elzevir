@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A signed-in patron changing their own password, through the running server
-//! (docs/specs/opac/patron-account.md, items 59 to 63).
+//! (docs/specs/opac/patron-account.md, items 59 to 63), also when the staff set it (items 84 to
+//! 90).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -278,6 +279,74 @@ fn off_there_is_no_link_and_no_page() {
     let account = request(address, "GET", "/conta", &session, "");
     assert!(!account.contains(PAGE), "{account}");
     assert_eq!(status(&request(address, "GET", PAGE, &session, "")), 404);
+}
+
+/// The staff set Ana's password and the library asks for another one (item 84).
+fn asks_for_another(data: &Path) {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "UPDATE patrons SET password_set_by_staff = 1;
+             UPDATE circulation_settings SET change_staff_password = 1;",
+        )
+        .unwrap();
+}
+
+/// Items 85 to 87: every page of the account leads to the change, which refuses the password
+/// the staff set, and the account opens after it, also in a library where patrons do not
+/// change their passwords.
+#[test]
+fn a_password_the_staff_set_opens_only_the_change() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "[opac]\npassword_change = false\n");
+    asks_for_another(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, OLD).unwrap();
+    for closed in ["/conta", "/conta/privacidade", "/conta/historico"] {
+        let led = request(address, "GET", closed, &session, "");
+        assert_eq!(header(&led, "location"), Some(PAGE), "{closed}: {led}");
+        assert_eq!(header(&led, "cache-control"), Some("no-store"), "{led}");
+    }
+    let page = request(address, "GET", PAGE, &session, "");
+    assert!(page.contains("The library set this password"), "{page}");
+
+    let same = change(address, &session, OLD, OLD, OLD);
+    assert_eq!(status(&same), 422, "{same}");
+    assert!(same.contains("The new password is the one you"), "{same}");
+    assert!(same.contains("The library set this password"), "{same}");
+
+    let done = change(address, &session, OLD, NEW, NEW);
+    assert_eq!(status(&done), 200, "{done}");
+    assert_eq!(
+        status(&request(address, "GET", "/conta", &session, "")),
+        200
+    );
+    // From here on the library's own choice holds again (item 59).
+    assert_eq!(status(&request(address, "GET", PAGE, &session, "")), 404);
+}
+
+/// Item 88: the API says what is missing, and still answers who the patron is.
+#[test]
+fn the_api_waits_for_the_change_too() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), "");
+    asks_for_another(data.path());
+    let (_server, address) = start(data.path());
+    let issued = request(
+        address,
+        "POST",
+        "/api/v1/patron/tokens",
+        "Content-Type: application/json\r\n",
+        &format!("{{\"card\":\"00012345\",\"password\":\"{OLD}\"}}"),
+    );
+    assert_eq!(status(&issued), 201, "{issued}");
+    let token = running_server::between(&issued, "\"token\":\"", '"');
+    let bearer = format!("Authorization: Bearer {token}\r\n");
+    let loans = request(address, "GET", "/api/v1/patron/loans", &bearer, "");
+    assert_eq!(status(&loans), 403, "{loans}");
+    assert!(loans.contains("password_change_required"), "{loans}");
+    let own = request(address, "GET", "/api/v1/patron/account", &bearer, "");
+    assert_eq!(status(&own), 200, "{own}");
 }
 
 /// What the library saves wins over its file, at the next request

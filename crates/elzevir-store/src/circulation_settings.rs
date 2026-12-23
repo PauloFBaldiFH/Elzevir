@@ -249,6 +249,18 @@ const PATRON_FORM_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
+/// The fields the desk form folds (patron-form.md, item 11), kept as the two above.
+const FOLDED_COLUMN: [(&str, &str); 1] = [(
+    "patron_folded_fields",
+    "ALTER TABLE circulation_settings ADD COLUMN patron_folded_fields TEXT
+         CHECK (length(patron_folded_fields) <= 200)",
+)];
+
+/// Migration 283: adds the column of the folded fields when the row lacks it.
+pub(crate) fn add_folded_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &FOLDED_COLUMN)
+}
+
 /// Migration 252: adds each column of the patron form that the row lacks.
 pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PATRON_FORM_COLUMNS)
@@ -473,7 +485,20 @@ pub(crate) fn add_privacy_choice_columns(connection: &Connection) -> rusqlite::R
     add_missing(connection, &PRIVACY_CHOICE_COLUMNS)
 }
 
-/// Whether a payment states its method (migration 283; account.md, item 54); empty means
+/// Adds whether a password the staff set has to be changed (patron-account.md, item 84) when
+/// the row lacks it (schema.rs, `STAFF_PASSWORDS_VERSION`).
+pub(crate) fn add_staff_password_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "change_staff_password",
+            "ALTER TABLE circulation_settings ADD COLUMN change_staff_password INTEGER
+             CHECK (change_staff_password IN (0, 1))",
+        )],
+    )
+}
+
+/// Whether a payment states its method (migration 285; account.md, item 54); empty means
 /// Koha's default, no.
 const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
     "require_payment_method",
@@ -481,13 +506,13 @@ const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
          CHECK (require_payment_method IN (0, 1))",
 )];
 
-/// Migration 283: adds the column of the choice to require a payment method.
+/// Migration 285: adds the column of the choice to require a payment method.
 pub(crate) fn add_payment_method_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PAYMENT_METHOD_COLUMN)
 }
 
 /// The choices that `elzevir.toml` could already set of the groups "Loans and due dates" and
-/// "Enrolment" (migration 284; policy-choices.md, item 29), one column each: Koha's name of
+/// "Enrolment" (migration 286; policy-choices.md, item 29), one column each: Koha's name of
 /// the value, or yes and no; empty means the file or Koha's default still gives the value.
 const LOAN_COLUMNS: [(&str, &str); 7] = [
     (
@@ -527,12 +552,12 @@ const LOAN_COLUMNS: [(&str, &str); 7] = [
     ),
 ];
 
-/// Migration 284: adds each column of the choices the file could already set.
+/// Migration 286: adds each column of the choices the file could already set.
 pub(crate) fn add_loan_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &LOAN_COLUMNS)
 }
 
-/// The group "Holds" (migration 284; policy-choices.md, item 31), one column each: yes and
+/// The group "Holds" (migration 286; policy-choices.md, item 31), one column each: yes and
 /// no, and a whole number; empty means the file or Koha's default still gives the value.
 const HOLD_COLUMNS: [(&str, &str); 3] = [
     (
@@ -552,12 +577,12 @@ const HOLD_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 284: adds each column of the group "Holds".
+/// Migration 286: adds each column of the group "Holds".
 pub(crate) fn add_hold_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_COLUMNS)
 }
 
-/// The checkout rows of the block matrix (migration 285; policy-choices.md, item 32): two
+/// The checkout rows of the block matrix (migration 287; policy-choices.md, item 32): two
 /// yes-or-no columns and Koha's name of what a lost Item does, each empty at first.
 const CHECKOUT_BLOCK_COLUMNS: [(&str, &str); 3] = [
     (
@@ -577,12 +602,12 @@ const CHECKOUT_BLOCK_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 285: adds each checkout column of the block matrix.
+/// Migration 287: adds each checkout column of the block matrix.
 pub(crate) fn add_checkout_block_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &CHECKOUT_BLOCK_COLUMNS)
 }
 
-/// The check-in rows of the block matrix (migration 285; policy-choices.md, item 33), each
+/// The check-in rows of the block matrix (migration 287; policy-choices.md, item 33), each
 /// column empty at first.
 const CHECKIN_BLOCK_COLUMNS: [(&str, &str); 2] = [
     (
@@ -597,12 +622,12 @@ const CHECKIN_BLOCK_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 285: adds each check-in column of the block matrix.
+/// Migration 287: adds each check-in column of the block matrix.
 pub(crate) fn add_checkin_block_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &CHECKIN_BLOCK_COLUMNS)
 }
 
-/// The patron rows of the block matrix (migration 285; policy-choices.md, item 34), each
+/// The patron rows of the block matrix (migration 287; policy-choices.md, item 34), each
 /// column empty at first.
 const PATRON_BLOCK_COLUMNS: [(&str, &str); 2] = [
     (
@@ -617,7 +642,7 @@ const PATRON_BLOCK_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// The row of an Item on loan to another patron (migration 285; policy-choices.md, item 35),
+/// The row of an Item on loan to another patron (migration 287; policy-choices.md, item 35),
 /// empty at first.
 const AUTO_RETURN_COLUMN: [(&str, &str); 1] = [(
     "auto_return_checked_out",
@@ -625,7 +650,7 @@ const AUTO_RETURN_COLUMN: [(&str, &str); 1] = [(
          CHECK (auto_return_checked_out IN (0, 1))",
 )];
 
-/// The choices about the money of a lost Item (migration 287; policy-choices.md, item 37),
+/// The choices about the money of a lost Item (migration 289; policy-choices.md, item 37),
 /// each empty at first.
 const LOST_ITEM_COLUMNS: [(&str, &str); 4] = [
     (
@@ -650,12 +675,12 @@ const LOST_ITEM_COLUMNS: [(&str, &str); 4] = [
     ),
 ];
 
-/// Migration 287: adds the columns of the choices about the money of a lost Item.
+/// Migration 289: adds the columns of the choices about the money of a lost Item.
 pub(crate) fn add_lost_item_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &LOST_ITEM_COLUMNS)
 }
 
-/// Whether credits pay by themselves (migration 287; policy-choices.md, item 38), empty at
+/// Whether credits pay by themselves (migration 289; policy-choices.md, item 38), empty at
 /// first.
 const AUTO_CREDITS_COLUMN: [(&str, &str); 1] = [(
     "auto_use_credits",
@@ -663,17 +688,17 @@ const AUTO_CREDITS_COLUMN: [(&str, &str); 1] = [(
          CHECK (auto_use_credits IN (0, 1))",
 )];
 
-/// Migration 287: adds the column of the credits that pay by themselves.
+/// Migration 289: adds the column of the credits that pay by themselves.
 pub(crate) fn add_auto_credits_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_CREDITS_COLUMN)
 }
 
-/// Migration 285: adds the column of the Items on loan to another patron.
+/// Migration 287: adds the column of the Items on loan to another patron.
 pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_RETURN_COLUMN)
 }
 
-/// Migration 285: adds each patron column of the block matrix.
+/// Migration 287: adds each patron column of the block matrix.
 pub(crate) fn add_patron_block_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PATRON_BLOCK_COLUMNS)
 }
@@ -793,6 +818,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",
         ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
         ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
+        ChoiceKey::PatronFoldedFields => "patron_folded_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
         ChoiceKey::UpdateExpiryDateOnCategoryChange => "update_expiry_date_on_category_change",
         ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
@@ -803,6 +829,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
+        ChoiceKey::ChangeStaffPassword => "change_staff_password",
         ChoiceKey::RenewalBase => "renewal_base",
         ChoiceKey::AutomaticRenewalBase => "automatic_renewal_base",
         ChoiceKey::AutomaticRenewalNotices => "automatic_renewal_notices",
@@ -1078,6 +1105,9 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let asks = policy.policy_consent().value.asks();
                 crate::account_closing::impact(connection, at, days, asks)
+            }
+            (ChoiceKey::ChangeStaffPassword, ChoiceValue::Boolean(true)) => {
+                crate::staff_set_passwords::impact(connection).map(Some)
             }
             _ => notice_impact(connection, choice, value, at.date()),
         }

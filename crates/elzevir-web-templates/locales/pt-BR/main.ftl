@@ -902,6 +902,11 @@ patron-new = Novo leitor
 patron-edit = Editar leitor
 patron-surname = Sobrenome
 patron-first-name = Nome
+patron-more-fields = Mais campos
+patron-more-fields-filled = { $count ->
+    [one] 1 campo preenchido
+   *[other] { $count } campos preenchidos
+ }
 patron-preferred-name = Nome social
 patron-preferred-name-hint = O nome que a pessoa usa, quando não é o do registro. É por ele que a biblioteca chama a pessoa em todo lugar.
 patron-registered-name = nome de registro: { $name }
@@ -1446,6 +1451,12 @@ choice-patron-required-fields-second_email = Segundo e-mail
 choice-patron-required-fields-phone = Telefone
 choice-patron-required-fields-address = Endereço
 choice-patron-required-fields-staff_note = Observação interna
+choice-change-staff-password = Quando a equipe cria a senha do leitor, ele precisa escolher outra na primeira vez que entra?
+choice-change-staff-password-search = senha, primeiro acesso, trocar, obrigar, equipe, OPAC, leitor, ForcePasswordResetWhenSetByStaff
+choice-preview-staff-passwords = { $patrons ->
+    [one] Um leitor usa a senha criada pela equipe e teria de escolher outra na próxima vez que usar a conta.
+   *[other] { $patrons } leitores usam a senha criada pela equipe e teriam de escolher outra na próxima vez que usarem a conta.
+}
 choice-patron-hidden-fields = Quais campos a biblioteca deixa fora do formulário de leitor? O que já está no cadastro fica, e um campo deixado de fora nunca é obrigatório.
 choice-patron-hidden-fields-search = formulário de leitor, cadastro, campos, esconder, oculto, deixar de fora, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = Nome
@@ -1458,6 +1469,18 @@ choice-patron-hidden-fields-second_email = Segundo e-mail
 choice-patron-hidden-fields-phone = Telefone
 choice-patron-hidden-fields-address = Endereço
 choice-patron-hidden-fields-staff_note = Observação interna
+choice-patron-folded-fields = Quais campos o formulário do balcão deixa recolhidos em "Mais campos"? Um campo obrigatório nunca fica recolhido.
+choice-patron-folded-fields-search = formulário de leitor, cadastro, campos, recolher, recolhido, curto, rápido, CollapseFieldsPatronAddForm, PatronQuickAddFields
+choice-patron-folded-fields-first_name = Nome
+choice-patron-folded-fields-preferred_name = Nome social
+choice-patron-folded-fields-cpf = CPF
+choice-patron-folded-fields-external_id = Identificador externo
+choice-patron-folded-fields-date_of_birth = Data de nascimento
+choice-patron-folded-fields-email = E-mail
+choice-patron-folded-fields-second_email = Segundo e-mail
+choice-patron-folded-fields-phone = Telefone
+choice-patron-folded-fields-address = Endereço
+choice-patron-folded-fields-staff_note = Observação interna
 choice-dependent-prefill-fields = Ao cadastrar um dependente, quais campos já vêm preenchidos com os dados do fiador? A equipe pode mudá-los antes de salvar.
 choice-dependent-prefill-fields-search = dependente, fiador, responsável, família, criança, menor, preencher, copiar, PrefillGuaranteeField
 choice-dependent-prefill-fields-surname = Sobrenome
@@ -4210,6 +4233,8 @@ opac-password-done = Sua senha foi trocada. Você já pode entrar com ela.
 opac-password-change = Trocar a senha
 opac-password-current = Senha atual
 opac-password-wrong-current = A senha atual não está certa.
+opac-password-staff-set = Esta senha foi criada pela biblioteca. Escolha uma que só você conheça para continuar na sua conta.
+opac-password-unchanged = A senha nova é igual à atual. Escolha outra.
 opac-password-changed = Sua senha foi trocada. Os outros lugares em que você estava conectado saíram da conta.
 opac-policy = Política de privacidade
 opac-policy-read = Ler a política de privacidade da biblioteca (abre em outra aba)
@@ -4580,6 +4605,7 @@ patron-password-none = Este leitor não tem senha e não entra no OPAC.
 patron-password-set = Este leitor entra no OPAC com o número do cartão e uma senha.
 patron-password-new = Nova senha
 patron-password-hint = Pelo menos 8 caracteres, diferente do número do cartão e do CPF. Informe ao leitor pessoalmente; ela não aparece de novo.
+patron-password-first = Na primeira vez que entrar, o leitor terá de escolher outra.
 patron-password-save = Definir senha
 patron-password-remove = Tirar o acesso ao OPAC
 patron-password-saved = A senha do OPAC foi salva.
@@ -6876,10 +6902,12 @@ alternatives-heading = Outro livro já tem este número. Escolha outro ou manten
 alternatives-none = Outro livro já tem este número, e o Elzevir não achou outro para sugerir. Confira a edição, o ano e o volume, ou mantenha o número e edite na planilha.
 alternatives-author = Este autor já tem outro número nesta estante. Escolha esse número ou mantenha o gerado:
 alternatives-order = O número gerado deixaria este autor fora da ordem alfabética entre os livros desta classe. Escolha o que cabe ou mantenha o gerado:
+alternatives-recorded = O registro veio com outro número do livro, que não começa com a letra desta entrada. Escolha esse número ou mantenha o gerado:
 alternative-keep = Manter o número repetido
 alternative-keep-generated = Manter o número gerado
 alternative-established = O número que este autor já tem na estante
 alternative-ordered = Entre os autores que vêm antes e depois deste
+alternative-recorded = O número do livro que veio com o registro
 alternative-whole-number = O número inteiro da tabela de autor, que este perfil abrevia
 alternative-extra-digit = Mais um dígito no número do autor
 alternative-translator = A inicial do tradutor depois do idioma
@@ -7045,6 +7073,9 @@ call-why-event-no-year = É um evento, mas o nome dele no registro não tem um s
 call-why-lc = O número de Cutter vem da tabela da Biblioteca do Congresso. É um ponto de partida: compare com os livros de cada lado.
 call-why-lc-between = A tabela da Biblioteca do Congresso não traz uma das primeiras letras, e por isso o número ficou entre as mais próximas. Confira os livros de cada lado antes de usar.
 call-why-lc-numeral = Começa com um numeral, que fica antes da letra A. O número é o meio do intervalo .A12 a .A19. Confira os outros numerais desta classe antes de usar.
+call-why-lc-book = O número de Cutter é o que veio com o registro, “{ $book }”. Se há uma data nele, ela fica de fora, porque quem decide a data é o modelo de composição. Compare com os livros de cada lado.
+call-why-lc-book-other = O registro veio com o número do livro “{ $book }”, que não começa com a letra desta entrada, e por isso não foi usado.
+call-why-lc-book-unread = O registro traz também “{ $book }” depois da classe. Não é um número de Cutter sozinho, e por isso não foi usado. Confira o registro.
 call-why-volume = O volume é o que está gravado no exemplar. Digite outro em “Volume” para trocar nesta prévia.
 call-why-volume-left-out = O volume digitado ficou de fora, porque a composição deste perfil não tem lugar para ele.
 call-why-chronology = A data do fascículo é a que está gravada no exemplar.
@@ -9009,6 +9040,14 @@ quality-rules-missing = { $count ->
     }
 quality-rules-saved = Regras salvas. Já estão valendo.
 quality-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
+quality-mark = { $count ->
+        [one] falta { $count }
+       *[other] faltam { $count }
+    }
+quality-field = A biblioteca espera um valor aqui
+quality-filter = Falta preencher
+quality-filter-any = Qualquer campo esperado
+quality-filter-measuring = O acervo ainda está sendo lido para uma regra nova: esta lista pode crescer.
 
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
 tool-appearance = Aparência
