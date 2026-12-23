@@ -1092,7 +1092,8 @@ fn web_app(
     let state = state
         .with_draft_sources(Arc::new(sources(ServerRecords::Bibliographic)?))
         .with_authority_sources(Arc::new(sources(ServerRecords::Authority)?))
-        .with_source_servers(servers);
+        .with_source_servers(servers)
+        .with_server_tester(Arc::new(draft_search::Tester::new()?));
     let state = match oai {
         Some(repository) => state.with_oai(repository),
         None => state,

@@ -11,13 +11,14 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use axum::{Form, Router};
 use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::server_test::ServerTester;
 use elzevir_app::source_servers::{
     ServerCommand, ServerEntry, ServerError, ServerId, ServerOutput, ServerRefusal, ServerState,
     SourceServer, SourceServers, Step,
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::trail::server_changes;
-use elzevir_web_templates::{I18n, ServerConflict, SourceServerPage};
+use elzevir_web_templates::{I18n, ServerConflict, ServerTestResult, SourceServerPage};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
@@ -27,6 +28,7 @@ use crate::{AppState, render};
 
 mod form;
 mod list;
+mod testing;
 
 use form::Typed;
 use list::ListParams;
@@ -132,6 +134,7 @@ async fn last_change(state: &AppState, id: ServerId) -> String {
 struct Said {
     refused: Option<String>,
     conflict: Option<ServerConflict>,
+    tested: Option<ServerTestResult>,
 }
 
 /// The page of `stored`, or of a new server, with the fields as `typed`.
@@ -162,7 +165,9 @@ fn page(
         refused: said.refused,
         conflict: said.conflict,
         form,
-        unsaved: refused,
+        unsaved: refused || said.tested.as_ref().is_some_and(|tested| tested.unsaved),
+        tested: said.tested,
+        can_test: state.server_tester.is_some(),
         remove: stored.map(|server| format!("{}/remover", page_of(server.id))),
     });
     let status = if refused {
@@ -206,7 +211,7 @@ async fn show(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<
     }
 }
 
-/// `POST /equipe/admin/servidores/novo`: adds a server at the end of the list.
+/// `POST /equipe/admin/servidores/novo`: adds a server at the end of the list, or tests it.
 async fn add(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -219,15 +224,14 @@ async fn add(
     if !tokens_match(&session.csrf, &typed.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let state_now = if typed.em_uso.is_some() {
-        ServerState::InUse
-    } else {
-        ServerState::Listed
-    };
-    save(&state, &session, &port, None, typed, state_now).await
+    match tester(&state, &typed) {
+        Some(tester) => testing::run(&state, &session, tester, None, typed).await,
+        None => save(&state, &session, &port, None, typed).await,
+    }
 }
 
-/// `POST /equipe/admin/servidores/{id}`: writes everything about a server again.
+/// `POST /equipe/admin/servidores/{id}`: writes everything about a server again, or
+/// tests it.
 async fn edit(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -248,8 +252,18 @@ async fn edit(
     let Some(stored) = servers.iter().find(|server| server.id.0 == id) else {
         return list::gone(&state, &session, &servers);
     };
-    let state_now = stored.entry.state;
-    save(&state, &session, &port, Some(stored), typed, state_now).await
+    match tester(&state, &typed) {
+        Some(tester) => testing::run(&state, &session, tester, Some(stored), typed).await,
+        None => save(&state, &session, &port, Some(stored), typed).await,
+    }
+}
+
+/// The tester, when the button pressed was **Test**.
+fn tester(state: &AppState, typed: &Typed) -> Option<Arc<dyn ServerTester>> {
+    state
+        .server_tester
+        .clone()
+        .filter(|_| !typed.testar.is_empty())
 }
 
 /// Saves what was typed, for a new server or over `stored`.
@@ -259,17 +273,16 @@ async fn save(
     port: &Port,
     stored: Option<&SourceServer>,
     mut typed: Typed,
-    state_now: ServerState,
 ) -> Response {
     let t = &state.inner.i18n;
-    let refused = |typed: &Typed, text| {
+    let refused = |typed: &Typed, why: String| {
         let said = Said {
-            refused: Some(text),
+            refused: Some(t.get_with("sources-not-saved", "why", &why)),
             ..Said::default()
         };
         page(state, session, stored, typed, said)
     };
-    let entry = match typed.entry(state_now) {
+    let entry = match typed.entry(typed.state(stored)) {
         Ok(entry) => entry,
         Err(problem) => {
             let text = typed.refuse(t, &problem);
