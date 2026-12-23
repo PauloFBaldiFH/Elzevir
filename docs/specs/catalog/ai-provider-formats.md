@@ -543,6 +543,8 @@ It intercepts uploads in the browser, holds one failure until Escape
 returns to the draft and checks recovery after a second explicit send.
 It then supplies a synthetic comparison in Chromium and checks a delayed
 denial, a busy station, an unavailable service and a consumed opportunity.
+It also takes what does not differ in a comparison of ten properties, sees
+which ones stay open and reads the choices that the page sends.
 The server rejects a mismatched CSRF token and a request without the
 session cookie. The test checks removal of the evidence and keyboard
 recovery in both cases. No suggestion reaches a provider. The Rust tests
