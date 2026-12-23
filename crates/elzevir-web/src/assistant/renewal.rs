@@ -1,32 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The proposal to renew a patron's loans (docs/specs/interface/assistant.md, sections 5.9
-//! and 7): its card, and the only two routes that settle it. Nothing the model writes and
-//! nothing typed in the conversation reaches them.
+//! and 7): its card, and the renewals once the person confirmed it.
 
-use std::sync::Arc;
-
-use axum::extract::{Path, State};
-use axum::http::{HeaderMap, StatusCode};
-use axum::response::Response;
-use elzevir_app::assistant::proposal::{Standing, VALID_FOR};
-use elzevir_app::assistant::{RenewalShown, Shown, ToolsFailure};
+use elzevir_app::assistant::{RenewalShown, Shown};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::loans::LoanDesk;
-use elzevir_app::staff::{Permission, StaffId};
-use elzevir_web_templates::{AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow};
-use jiff::{Timestamp, Zoned};
+use elzevir_app::staff::StaffId;
+use elzevir_web_templates::{AssistantRenewalCard, AssistantRenewalRow};
+use jiff::Zoned;
 
-use super::answering::{Asker, still_may};
-use super::patron::check;
-use super::talk::Talk;
-use super::{gone, open};
-use crate::circulation::{due_text, money, now, refused};
+use super::answering::Asker;
+use super::proposal::{Outcome, until};
+use crate::AppState;
+use crate::circulation::{due_text, money, now};
 use crate::patron_loans::{Batch, NotRenewed, lines, reasons, renew_all};
 use crate::patrons::{full_name, shown as shown_day};
 use crate::session::ActiveSession;
-use crate::{AppState, render};
 
 /// The renewals a turn prepared, the last one of each patron.
 pub(super) fn prepared(shown: &[Shown]) -> Vec<RenewalShown> {
@@ -65,131 +56,13 @@ pub(super) async fn draw(
             }),
         }
     }
-    let until = shown.read_at.checked_add(VALID_FOR);
     AssistantRenewalCard {
         href: format!("/equipe/leitores/{}", shown.patron.0),
         name: full_name(&shown.surname, shown.first_name.as_deref()),
         cardnumber: shown.cardnumber.clone(),
         rows,
         not_renewed: reasons(state, session, not_renewed).await,
-        until: until.map_or_else(
-            |_| String::new(),
-            |until| until.strftime("%H:%M").to_string(),
-        ),
-    }
-}
-
-/// `GET /equipe/ia/assistente/proposta/{n}`: the card, as it stands now.
-pub(super) async fn card(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(number): Path<u64>,
-) -> Response {
-    match opened(&state, &headers) {
-        Ok((_, talk)) => page(&state, &talk, number),
-        Err(response) => *response,
-    }
-}
-
-/// `POST /equipe/ia/assistente/proposta/{n}/descartar`: gives it up.
-pub(super) async fn discard(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(number): Path<u64>,
-) -> Response {
-    match opened(&state, &headers) {
-        Ok((_, talk)) => {
-            talk.discard(number, Timestamp::now());
-            page(&state, &talk, number)
-        }
-        Err(response) => *response,
-    }
-}
-
-/// `POST /equipe/ia/assistente/proposta/{n}`: does what the card shows, once. Sent again,
-/// it says what the first one did.
-pub(super) async fn confirm(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(number): Path<u64>,
-) -> Response {
-    let (asker, talk) = match opened(&state, &headers) {
-        Ok(opened) => opened,
-        Err(response) => return *response,
-    };
-    // The stored account too, which may have lost the permission since the sign-in.
-    let (checked, who) = (state.clone(), asker.clone());
-    let allowed = tokio::task::spawn_blocking(move || {
-        still_may(
-            &checked,
-            &who,
-            &[Permission::Assistant, Permission::OperateDesk],
-        )
-    })
-    .await
-    .unwrap_or(Err(ToolsFailure::Unavailable));
-    let (status, key) = match allowed {
-        Ok(_) => {
-            if let Some(shown) = talk.confirm(number, Timestamp::now()) {
-                let running = carry_out(state.clone(), asker, Arc::clone(&talk), (number, shown));
-                // Apart from this request, so that one dropped halfway still ends the
-                // proposal. A task that broke leaves it as being done, which nobody can
-                // confirm again.
-                tokio::spawn(running).await.ok();
-            }
-            return page(&state, &talk, number);
-        }
-        Err(ToolsFailure::NotPermitted(Permission::OperateDesk)) => {
-            (StatusCode::FORBIDDEN, "assistant-failed-patrons")
-        }
-        Err(ToolsFailure::NotPermitted(_)) => {
-            (StatusCode::FORBIDDEN, "assistant-failed-permission")
-        }
-        Err(ToolsFailure::Unavailable) => {
-            (StatusCode::SERVICE_UNAVAILABLE, "assistant-failed-server")
-        }
-    };
-    gone(&state, status, key)
-}
-
-/// The conversation of this session, for a person who may see patrons now.
-fn opened(state: &AppState, headers: &HeaderMap) -> Result<(Asker, Arc<Talk>), Box<Response>> {
-    let opened = open(state, headers)?;
-    check(state, &opened)?;
-    let (talk, _) = opened.talk(state)?;
-    let talk = talk.ok_or_else(|| {
-        Box::new(gone(
-            state,
-            StatusCode::NOT_FOUND,
-            "assistant-proposal-gone",
-        ))
-    })?;
-    Ok((opened.asker, talk))
-}
-
-fn page(state: &AppState, talk: &Talk, number: u64) -> Response {
-    let t = &state.inner.i18n;
-    match talk.proposal(number, Timestamp::now()) {
-        Some((card, standing, outcome)) => render(&AssistantRenewal {
-            t,
-            number,
-            standing: standing_name(standing).map(|key| t.get(key)),
-            card: &card,
-            outcome: &outcome,
-        }),
-        None => gone(state, StatusCode::NOT_FOUND, "assistant-proposal-gone"),
-    }
-}
-
-/// The message that says where a proposal is. One that waits has its buttons instead, and
-/// one that was done has its outcome.
-const fn standing_name(standing: Standing) -> Option<&'static str> {
-    match standing {
-        Standing::Waiting => None,
-        Standing::Expired => Some("assistant-proposal-expired"),
-        Standing::Discarded => Some("assistant-proposal-discarded"),
-        Standing::Running => Some("assistant-proposal-running"),
-        Standing::Done => Some("assistant-proposal-done"),
+        until: until(&shown.read_at),
     }
 }
 
@@ -203,32 +76,29 @@ enum Ended {
     Busy,
 }
 
-async fn carry_out(
-    state: AppState,
-    asker: Asker,
-    talk: Arc<Talk>,
-    (number, shown): (u64, RenewalShown),
-) {
-    let (loans, at, actor) = (state.loans.clone(), now(&state), asker.identity.id);
+/// Does what the card shows, and says what came of it.
+pub(super) async fn carry_out(state: &AppState, asker: &Asker, shown: RenewalShown) -> Outcome {
+    let (loans, at, actor) = (state.loans.clone(), now(state), asker.identity.id);
     let ended = match loans {
         Some(loans) => {
             tokio::task::spawn_blocking(move || renew(&*loans, actor, &shown, &at)).await
         }
         None => Ok(Err(CirculationDeskError::Busy)),
     };
-    let t = &state.inner.i18n;
-    let none = |key| vec![refused(t.get(key))];
-    let outcome = match ended {
+    let none = |key| Outcome::refused(&state.inner.i18n, key);
+    match ended {
         Ok(Ok(Ended::Each(batch))) => {
             let session = asker.session_of(asker.identity.clone());
-            lines(&state, &session, batch).await
+            Outcome {
+                notices: lines(state, &session, batch).await,
+                undo: None,
+            }
         }
         Ok(Ok(Ended::Changed)) => none("assistant-renewal-changed"),
         Ok(Ok(Ended::Busy) | Err(CirculationDeskError::Busy)) => none("assistant-renewal-busy"),
         // It may have failed after some of them.
         Ok(Err(_)) | Err(_) => none("assistant-renewal-unsure"),
-    };
-    talk.finish(number, outcome);
+    }
 }
 
 /// Renews what the card shows, if a second rehearsal still gives the same. Each command
