@@ -56,6 +56,7 @@ The library uses this data to lend items, manage holds and fines, send notices a
 | Connection | What is sent | Who receives it |
 | --- | --- | --- |
 | E-mail notices, password recovery and self-registration | The patron's name and e-mail address, titles and due dates, or the link to choose a password | The mail server the library chose |
+| Copy of the e-mail notices for the library itself. **Off by default.** | The same notice, with the patron's name, e-mail address, titles and due dates | The mailbox the library chose, through its mail server |
 | WhatsApp and SMS notices | The patron's mobile number and the text of the notice | The gateway or provider the library chose |
 | Telegram notices | The patron's Telegram chat and the text of the notice, only after the patron shares their own contact with the library's bot | Telegram |
 | Orders and claims to vendors | The order's or claim's details, sent by staff | The vendor, through the library's mail server |
