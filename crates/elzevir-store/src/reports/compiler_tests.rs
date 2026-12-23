@@ -1117,6 +1117,140 @@ fn a_day_is_counted_from_the_day_of_the_run() {
     assert_eq!(since(serde_json::json!({"year": 1})), day("2025-01-01", 1));
 }
 
+/// How many Items were last seen in each of these parts.
+fn seen_by(db: &Connection, parts: &[&str], filter: &serde_json::Value) -> Vec<String> {
+    let groups: Vec<_> = (parts.iter())
+        .map(|part| serde_json::json!({"field": format!("last_seen.{part}")}))
+        .collect();
+    let body = serde_json::json!({
+        "version": 2, "entity": "item", "filter": filter,
+        "show": {"summary": {"groups": groups, "measures": [{"of": {"count": "id"}}]}}
+    });
+    lines(db, &body)
+}
+
+#[test]
+fn a_day_falls_in_its_year_month_week_and_weekday() {
+    let (_dir, db) = catalog();
+    let see = |days: [Option<&str>; 4]| {
+        for (id, day) in (1..).zip(days) {
+            db.execute("UPDATE items SET last_seen = ?2 WHERE id = ?1", (id, day))
+                .unwrap();
+        }
+    };
+    let all = serde_json::Value::Null;
+    // A Saturday and the Sunday after it, over the turn of a year, a text that is no day,
+    // and nothing.
+    see([Some("2022-12-31"), Some("2023-01-01"), Some("2023"), None]);
+    for (part, expected) in [
+        ("year", ["- 2", "2022 1", "2023 1"]),
+        ("month", ["- 2", "2022-12-01 1", "2023-01-01 1"]),
+        ("week", ["- 2", "2022-12-25 1", "2023-01-01 1"]),
+        ("month_of_year", ["- 2", "1 1", "12 1"]),
+        ("day_of_month", ["- 2", "1 1", "31 1"]),
+        ("weekday", ["- 2", "0 1", "6 1"]),
+    ] {
+        assert_eq!(seen_by(&db, &[part], &all), expected, "{part}");
+    }
+    // Two groups of one field, one inside the other.
+    see([
+        Some("2025-03-10"),
+        Some("2025-04-07"),
+        Some("2024-03-01"),
+        Some("2025-03-31"),
+    ]);
+    assert_eq!(
+        seen_by(&db, &["year", "month_of_year"], &all),
+        ["2024 3 1", "2025 3 2", "2025 4 1"]
+    );
+    // Any day of a month stands for it, whatever the test.
+    let month = |test: serde_json::Value| {
+        let filter = is("last_seen.month", test);
+        item_ids(&db, &filter)
+    };
+    let of = |day: &str| serde_json::json!({ "day": day });
+    assert_eq!(
+        month(serde_json::json!({"equal": of("2025-03-15")})),
+        ids(&[1, 4])
+    );
+    assert_eq!(
+        month(serde_json::json!({"one_of": [of("2025-03-15"), of("2024-03-31")]})),
+        ids(&[1, 3, 4])
+    );
+    assert_eq!(
+        month(serde_json::json!({"more": of("2025-03-01")})),
+        ids(&[2])
+    );
+    assert_eq!(
+        month(serde_json::json!({"at_most": of("2025-03-01")})),
+        ids(&[1, 3, 4])
+    );
+    // Weekdays only: the three Mondays, and the Friday.
+    let workdays = serde_json::json!({"one_of": [
+        {"number": 1}, {"number": 2}, {"number": 3}, {"number": 4}, {"number": 5}
+    ]});
+    assert_eq!(
+        seen_by(&db, &["weekday"], &is("last_seen.weekday", workdays)),
+        ["1 3", "5 1"]
+    );
+}
+
+#[test]
+fn a_weekday_is_that_of_the_library_across_a_change_of_its_clock() {
+    // The clocks of New York go from 2 to 3 in the morning of Sunday, 8 March 2026, and back
+    // on Sunday, 1 November. Each moment is written as the library's clock shows it: whole by
+    // a loan, and its day by an inventory.
+    let (_dir, db) = catalog();
+    db.execute_batch("DELETE FROM loans; DELETE FROM returned_loans; DELETE FROM items;")
+        .unwrap();
+    let zone = jiff::tz::TimeZone::get("America/New_York").unwrap();
+    let moments = [
+        // 23:30 of Saturday, at five hours from UTC.
+        "2026-03-08T04:30:00Z",
+        // 23:30 of Sunday, at four hours: at five it would still be 22:30 of Sunday.
+        "2026-03-09T03:30:00Z",
+        // 00:30 of Monday, at four hours: at five it would be Sunday.
+        "2026-03-09T04:30:00Z",
+        // 00:30 of Sunday, still at four hours: at five it would be Saturday.
+        "2026-11-01T04:30:00Z",
+        // 23:30 of Sunday, at five hours: at four it would be Monday.
+        "2026-11-02T04:30:00Z",
+    ];
+    for (id, moment) in (1_i64..).zip(moments) {
+        let moment: jiff::Timestamp = moment.parse().unwrap();
+        let there = moment.to_zoned(zone.clone());
+        let day = there.date().to_string();
+        db.execute(
+            "INSERT INTO items (id, instance_id, home_branch, holding_branch, policy_id, last_seen)
+             VALUES (?1, 1, 1, 1, 1, ?2)",
+            (id, day),
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
+             VALUES (?1, 1, 1, ?2, ?2, 0)",
+            (id, there.strftime("%Y-%m-%dT%H:%M:%S%:z").to_string()),
+        )
+        .unwrap();
+    }
+    let all = serde_json::Value::Null;
+    assert_eq!(seen_by(&db, &["weekday"], &all), ["0 3", "1 1", "6 1"]);
+    let lent = |part: &str| {
+        let body = serde_json::json!({"version": 2, "entity": "loan", "show": {"summary": {
+            "groups": [{"field": format!("issued_on.{part}")}],
+            "measures": [{"of": {"count": "id"}}]
+        }}});
+        lines(&db, &body)
+    };
+    assert_eq!(lent("weekday"), ["0 3", "1 1", "6 1"]);
+    assert_eq!(lent("month"), ["2026-03-01 3", "2026-11-01 2"]);
+    // The Sunday of the change begins a week, and the Saturday before it ends another.
+    assert_eq!(
+        seen_by(&db, &["week"], &all),
+        ["2026-03-01 1", "2026-03-08 2", "2026-11-01 2"]
+    );
+}
+
 /// The steps of a query, as the database plans them.
 fn plan(db: &Connection, body: &serde_json::Value) -> Vec<String> {
     let report = definition::open(&body.to_string()).unwrap();
