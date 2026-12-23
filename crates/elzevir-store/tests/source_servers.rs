@@ -12,9 +12,9 @@ use std::collections::BTreeMap;
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::drafts::DraftField;
 use elzevir_app::source_servers::{
-    RecordCharset, RecordSyntax, ServerAccess, ServerCommand, ServerEntry, ServerError, ServerId,
-    ServerOutput, ServerProblem, ServerRecords, ServerRefusal, ServerState, SourceServers as _,
-    SruAccess, SruVersion, Step, Z3950Access,
+    QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerCommand, ServerEntry,
+    ServerError, ServerId, ServerOutput, ServerProblem, ServerRecords, ServerRefusal, ServerState,
+    SourceServers as _, SruAccess, SruVersion, Step, Z3950Access,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::trail::TrailReader as _;
@@ -85,6 +85,7 @@ fn z3950(name: &str) -> ServerEntry {
             databases: vec!["books".to_owned(), "serials".to_owned()],
             syntax: RecordSyntax::Unimarc,
             charset: RecordCharset::Iso5426,
+            query: QuerySettings::read("4=1 2=3", [(DraftField::Title, "1=4 5=100")]).unwrap(),
         }),
         country: None,
         state: ServerState::Listed,
@@ -310,6 +311,7 @@ fn a_server_moves_among_those_shown_with_it() {
             databases: vec!["names".to_owned()],
             syntax: RecordSyntax::Usmarc,
             charset: RecordCharset::Marc8,
+            query: QuerySettings::default(),
         }),
         ..authority
     };

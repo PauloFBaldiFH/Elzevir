@@ -239,6 +239,32 @@ pub(crate) fn part_record(number: &str, title: &str, host: &str) -> Vec<u8> {
     ])
 }
 
+/// A record with these ISBNs, as typed, part of `host` when there is one.
+pub(crate) fn isbn_record(
+    number: &str,
+    title: &str,
+    isbns: &[&str],
+    host: Option<&str>,
+) -> Vec<u8> {
+    let mut fields = vec![
+        control(*b"001", number),
+        control(*b"003", "XX-Ficticia"),
+        data(*b"245", *b"10", &[(b'a', title)]),
+        data(
+            *b"264",
+            *b" 1",
+            &[(b'b', "Editora Fictícia"), (b'c', "1999")],
+        ),
+    ];
+    fields.extend(
+        isbns
+            .iter()
+            .map(|isbn| data(*b"020", *b"  ", &[(b'a', isbn)])),
+    );
+    fields.extend(host.map(|host| data(*b"773", *b"0 ", &[(b'w', host)])));
+    iso2709(fields)
+}
+
 /// A value the ontology allows for `property`, as the coverage test of the model picks.
 fn sample(property: &bibframe::Property) -> Value {
     if property.kind == PropertyKind::Datatype {
