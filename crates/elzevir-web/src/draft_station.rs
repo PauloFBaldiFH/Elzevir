@@ -10,7 +10,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::drafts::{
-    DRAFTS_PER_PAGE, Draft, DraftQuery, DraftQueryError, DraftSource, MAX_DRAFT_PAGE,
+    DRAFTS_PER_PAGE, Draft, DraftField, DraftQuery, DraftQueryError, DraftSource, MAX_DRAFT_PAGE,
     SourceOutcome, TypedQuery,
 };
 use elzevir_app::server_test::TestStep;
