@@ -1,0 +1,33 @@
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get("ending-title") }}{% endblock %}
+{% block content %}
+<div class="registries enrolments-ending">
+<h1>{{ t.get("ending-title") }}</h1>
+<p class="form-hint">{{ intro }}</p>
+{% if let Some(status) = status %}<p class="muted" role="status">{{ status }}</p>{% endif %}
+{% if let Some(url) = change_url %}<p><a href="{{ url }}">{{ t.get("ending-change-all") }}</a></p>{% endif %}
+{% if !rows.is_empty() %}
+<p class="list-orders">{{ t.get("overdue-sorted") }} {% for order in orders %}{% if !loop.first %} · {% endif %}{% if order.current %}<strong>{{ order.text }}</strong>{% else %}<a href="{{ order.href }}">{{ order.text }}</a>{% endif %}{% endfor %}</p>
+<table class="waiting-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("ending-last-day") }}</th>
+    <th scope="col">{{ t.get("patron-name") }}</th>
+    <th scope="col">{{ t.get("patron-cardnumber") }}</th>
+    <th scope="col">{{ t.get("patron-category") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td>{{ row.expires }}</td><td><a href="{{ row.url }}">{{ row.name }}</a></td><td>{{ row.cardnumber }}</td><td>{{ row.category }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}
+<nav class="patron-pages" aria-label="{{ t.get("waiting-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+</div>
+{% endblock %}
