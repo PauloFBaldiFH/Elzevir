@@ -975,9 +975,12 @@ fn the_block_matrix_shows_each_situation_with_its_answer_and_source() {
         &matrix,
         &[
             "<h1>Block matrix of the desk</h1>",
-            "3 situations in this matrix",
+            "11 situations in this matrix",
             "<th scope=\"row\">A patron owes more than the checkout debt limit</th>\n    <td>Blocks</td>\n    <td>Blocks · Needs an exception</td>",
             "<td>Asks to confirm</td>",
+            "<th scope=\"row\">The patron has as many loans as the rules allow</th>\n    <td>Needs an exception</td>\n    <td>Needs an exception · Blocks</td>",
+            "<th scope=\"row\">The item is not for loan</th>\n    <td>Blocks</td>",
+            "<th scope=\"row\">Lending an item marked as lost</th>\n    <td>Only warns</td>\n    <td>Only warns · Asks to confirm · Allows</td>",
             "<td>Allows</td>\n    <td>Allows · Needs an exception</td>",
             "In force: No, Koha&#39;s default.",
             "href=\"/equipe/admin/escolhas#circulation-desk_blocks-overdues_block_renewing\"",

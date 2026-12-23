@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Validation of untrusted, native bibliographic proposals before cataloger review.
 
-use std::{collections::BTreeSet, fmt};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt,
+};
 
-use elzevir_domain::{capture::capture_isbn, catalog::AgentKind};
+use elzevir_domain::{
+    capture::{StatedText, capture_isbn},
+    catalog::AgentKind,
+};
 use serde_json::Deserializer;
 use thiserror::Error;
 
@@ -33,6 +39,8 @@ pub struct Proposal {
     work_title: Option<String>,
     contributions: Vec<Contribution>,
     isbns: Vec<String>,
+    stated: BTreeMap<StatedText, String>,
+    languages: Vec<String>,
 }
 
 // A successful reply can carry private text just as easily as a refused one.
@@ -50,6 +58,8 @@ impl fmt::Debug for Proposal {
             .field("has_title", &self.work_title.is_some())
             .field("contribution_count", &self.contributions.len())
             .field("isbn_count", &self.isbns.len())
+            .field("stated", &self.stated.keys())
+            .field("language_count", &self.languages.len())
             .finish_non_exhaustive()
     }
 }
@@ -65,6 +75,18 @@ impl Proposal {
     #[must_use]
     pub fn contributions(&self) -> &[Contribution] {
         &self.contributions
+    }
+
+    /// What the publication states about the Instance, each as one text.
+    #[must_use]
+    pub fn stated(&self) -> &BTreeMap<StatedText, String> {
+        &self.stated
+    }
+
+    /// Codes of the languages the text is in, as the model judged them.
+    #[must_use]
+    pub fn languages(&self) -> &[String] {
+        &self.languages
     }
 
     /// Canonical ISBN-13 identifiers of the Instance.
@@ -84,6 +106,8 @@ impl From<Proposal> for elzevir_domain::capture::CaptureFields {
                 .map(|c| (c.kind, c.heading))
                 .collect(),
             isbns: proposal.isbns,
+            stated: proposal.stated,
+            languages: proposal.languages,
         }
     }
 }
@@ -109,6 +133,9 @@ pub enum ProposalError {
     /// Equivalent ISBNs occur more than once.
     #[error("duplicate proposed ISBN")]
     DuplicateIsbn,
+    /// A language is not a three-letter code, or occurs more than once.
+    #[error("invalid proposed language")]
+    InvalidLanguage,
     /// No bibliographic value was supplied.
     #[error("empty bibliographic proposal")]
     Empty,
@@ -140,6 +167,16 @@ fn check_text(text: &str) -> Result<(), ProposalError> {
     Ok(())
 }
 
+fn check_languages(codes: &[String]) -> Result<(), ProposalError> {
+    let mut seen = BTreeSet::new();
+    let code = |text: &str| text.len() == 3 && text.bytes().all(|b| b.is_ascii_lowercase());
+    if codes.iter().all(|text| code(text) && seen.insert(text)) {
+        Ok(())
+    } else {
+        Err(ProposalError::InvalidLanguage)
+    }
+}
+
 /// Validates a proposal for one Work and Instance. Partial proposals are accepted.
 /// Enforces the byte budget before decoding or allocating response fields.
 ///
@@ -154,14 +191,35 @@ pub fn validate_proposal(bytes: &[u8]) -> Result<Proposal, ProposalError> {
     let wire::Document { work, instance } =
         wire::object(&mut decoder).map_err(|_| ProposalError::InvalidStructure)?;
     decoder.end().map_err(|_| ProposalError::InvalidStructure)?;
-    if work.contribution.len() > MAX_VALUES || instance.identified_by.len() > MAX_VALUES {
+    if work.contribution.len() > MAX_VALUES
+        || work.language.len() > MAX_VALUES
+        || instance.identified_by.len() > MAX_VALUES
+    {
         return Err(ProposalError::TooManyValues);
     }
-    if let Some(title) = &work.title {
-        check_text(title)?;
-    } else if work.contribution.is_empty() && instance.identified_by.is_empty() {
+    let stated: BTreeMap<StatedText, String> = [
+        (StatedText::Edition, instance.edition_statement),
+        (StatedText::Place, instance.provision_activity.place),
+        (StatedText::Publisher, instance.provision_activity.agent),
+        (StatedText::Date, instance.provision_activity.date),
+        (StatedText::Extent, instance.extent),
+        (StatedText::Series, instance.series_statement),
+    ]
+    .into_iter()
+    .filter_map(|(text, value)| Some((text, value?)))
+    .collect();
+    if work.title.is_none()
+        && work.contribution.is_empty()
+        && work.language.is_empty()
+        && instance.identified_by.is_empty()
+        && stated.is_empty()
+    {
         return Err(ProposalError::Empty);
     }
+    for text in work.title.iter().chain(stated.values()) {
+        check_text(text)?;
+    }
+    check_languages(&work.language)?;
 
     let contributions = work
         .contribution
@@ -189,5 +247,7 @@ pub fn validate_proposal(bytes: &[u8]) -> Result<Proposal, ProposalError> {
         work_title: work.title,
         contributions,
         isbns,
+        stated,
+        languages: work.language,
     })
 }

@@ -9,7 +9,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::loans::ScheduledRenewal;
 use elzevir_app::notices::{
-    NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, OverdueReport, PendingNotice,
+    NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, OverdueReport, PendingNotice, SuggestionHold,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
@@ -180,6 +180,15 @@ pub(crate) fn values_of(
                 "reason",
                 given(&about.reason, "notice-suggestion-no-reason"),
             ));
+            values.push((
+                "hold",
+                about.hold.map_or_else(String::new, |hold| {
+                    t.get(match hold {
+                        SuggestionHold::Offered => "notice-suggestion-hold-offered",
+                        SuggestionHold::Placed => "notice-suggestion-hold-placed",
+                    })
+                }),
+            ));
         }
         NoticeAbout::SerialIssue(about) => {
             let published = about
@@ -232,6 +241,7 @@ const fn reason_key(why: AutoRenewalRefusal) -> &'static str {
         Why::TooLate => "notice-renewal-too-late",
         Why::TooSoon => "notice-renewal-too-soon",
         Why::TooMany => "notice-renewal-too-many",
+        Why::Restricted => "notice-renewal-restricted",
         Why::Overdue => "notice-renewal-overdue",
         Why::TooMuchOwing => "notice-renewal-owing",
         Why::OnHold => "notice-renewal-on-hold",
@@ -394,8 +404,8 @@ fn built_in_hold_cancelled_text(t: &I18n) -> NoticeText {
 /// paragraph between the greeting, the suggestion and the signature (suggestions.md,
 /// item 24).
 fn built_in_suggestion_text(t: &I18n, decision: SuggestionDecision) -> NoticeText {
-    let placeholders =
-        ["name", "library", "title", "author", "reason"].map(|name| (name, format!("{{{name}}}")));
+    let placeholders = ["name", "library", "title", "author", "reason", "hold"]
+        .map(|name| (name, format!("{{{name}}}")));
     let values: Vec<(&str, &str)> = placeholders
         .iter()
         .map(|(name, value)| (*name, value.as_str()))

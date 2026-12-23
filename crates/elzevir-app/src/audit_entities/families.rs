@@ -114,20 +114,20 @@ pub(super) fn vendor(command: &VendorCommand, output: &WriteOutput) -> Touched {
 /// the entry; a mark is the operator's own and shows in none.
 pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> Touched {
     match command {
-        ServerCommand::Add(_) | ServerCommand::EnterFromFile(_) | ServerCommand::MigrateKoha(_) => {
-            match as_variant!(output, WriteOutput::SourceServers) {
-                Some(ServerOutput::Saved { id, .. }) => one(E::SourceServer, id.0),
-                Some(
-                    ServerOutput::Entered(ids)
-                    | ServerOutput::Brought(Brought { entered: ids, .. }),
-                ) => Touches::default()
-                    .ids(E::SourceServer, ids.iter().map(|id| id.0))
-                    .or(Untouched::Run),
-                Some(ServerOutput::Moved | ServerOutput::Removed | ServerOutput::Marked) | None => {
-                    Touched::Nothing(Untouched::Run)
-                }
+        ServerCommand::Add(_)
+        | ServerCommand::EnterFromFile(_)
+        | ServerCommand::MigrateKoha(_)
+        | ServerCommand::Import(_) => match as_variant!(output, WriteOutput::SourceServers) {
+            Some(ServerOutput::Saved { id, .. }) => one(E::SourceServer, id.0),
+            Some(
+                ServerOutput::Entered(ids) | ServerOutput::Brought(Brought { entered: ids, .. }),
+            ) => Touches::default()
+                .ids(E::SourceServer, ids.iter().map(|id| id.0))
+                .or(Untouched::Run),
+            Some(ServerOutput::Moved | ServerOutput::Removed | ServerOutput::Marked) | None => {
+                Touched::Nothing(Untouched::Run)
             }
-        }
+        },
         ServerCommand::Edit { id, .. }
         | ServerCommand::SetState { id, .. }
         | ServerCommand::Move { id, .. }
@@ -180,15 +180,19 @@ pub(super) fn group(command: &GroupCommand) -> Touched {
     }
 }
 
-/// An order line.
+/// An order line. The hold placed for the reader who suggested the purchase is named by the
+/// hold alone: the link to the reader is the hold's, and ends with it.
 pub(super) fn line(command: &LineCommand, output: &WriteOutput) -> Touched {
-    let saved = as_variant!(output, WriteOutput::OrderLines).and_then(|done| {
-        if let LineOutput::Saved { id, .. } = done {
-            Some(id.0)
-        } else {
-            None
-        }
-    });
+    let (saved, holds) = as_variant!(output, WriteOutput::OrderLines)
+        .and_then(|done| {
+            if let LineOutput::Saved { id, holds, .. } = done {
+                Some((id.0, holds.as_slice()))
+            } else {
+                None
+            }
+        })
+        .unzip();
+    let holds = holds.unwrap_or_default();
     match command {
         LineCommand::Add {
             basket, instance, ..
@@ -196,10 +200,12 @@ pub(super) fn line(command: &LineCommand, output: &WriteOutput) -> Touched {
             .id(E::Basket, basket.0)
             .id(E::Instance, instance.0)
             .maybe(E::OrderLine, saved)
+            .ids(E::Hold, holds.iter().map(|hold| hold.0))
             .or(Untouched::Run),
         LineCommand::AddWithRecord { basket, .. } => Touches::default()
             .id(E::Basket, basket.0)
             .maybe(E::OrderLine, saved)
+            .ids(E::Hold, holds.iter().map(|hold| hold.0))
             .or(Untouched::Run),
         LineCommand::Edit { id, .. } | LineCommand::Remove { id, .. } => one(E::OrderLine, id.0),
         LineCommand::Cancel(cancel) => one(E::OrderLine, cancel.id.0),
@@ -249,12 +255,18 @@ pub(super) fn invoice(command: &InvoiceCommand, output: &WriteOutput) -> Touched
             AdjustmentChange::Edit { .. } | AdjustmentChange::Delete { .. },
         )
         | InvoiceCommand::AdjustmentReason(_) => Touched::Nothing(Untouched::NoHistory),
-        InvoiceCommand::Receive(receipt) => Touches::default()
-            .id(E::OrderLine, receipt.line.0)
-            .id(E::Invoice, receipt.invoice.0)
-            .id(E::Fund, receipt.fund.0)
-            .ids(E::Item, receipt.items.iter().map(|item| item.0))
-            .or(Untouched::Run),
+        InvoiceCommand::Receive(receipt) => {
+            let holds = as_variant!(output, WriteOutput::Invoices)
+                .and_then(|done| as_variant!(done, InvoiceOutput::Received))
+                .map_or(&[][..], |done| done.holds.as_slice());
+            Touches::default()
+                .id(E::OrderLine, receipt.line.0)
+                .id(E::Invoice, receipt.invoice.0)
+                .id(E::Fund, receipt.fund.0)
+                .ids(E::Item, receipt.items.iter().map(|item| item.0))
+                .ids(E::Hold, holds.iter().map(|hold| hold.0))
+                .or(Untouched::Run)
+        }
         InvoiceCommand::UndoReceipt(undo) => one(E::OrderLine, undo.line.0),
         InvoiceCommand::MigrateKoha(_)
         | InvoiceCommand::MigrateKohaReasons(_)
@@ -373,7 +385,8 @@ pub(super) fn category(change: &CategoryChange, output: &PatronOutput) -> Touche
         CategoryChange::Update { category, .. }
         | CategoryChange::Delete(category)
         | CategoryChange::SetGuarantee { category, .. }
-        | CategoryChange::SetExpiryNotice { category, .. } => one(E::PatronCategory, category.0),
+        | CategoryChange::SetExpiryNotice { category, .. }
+        | CategoryChange::SetSelfRenewal { category, .. } => one(E::PatronCategory, category.0),
     }
 }
 
@@ -399,6 +412,7 @@ pub(super) fn recovery(command: &RecoveryCommand, output: &PatronOutput) -> Touc
 pub(super) fn enrolment(command: &EnrolmentCommand, output: &PatronOutput) -> Touched {
     match command {
         EnrolmentCommand::Renew { patron, .. }
+        | EnrolmentCommand::RenewOwn { patron, .. }
         | EnrolmentCommand::ReplaceCard { patron, .. }
         | EnrolmentCommand::AcceptRegistration { patron, .. } => one(E::Patron, patron.0),
         EnrolmentCommand::Merge { keeper, .. } => {

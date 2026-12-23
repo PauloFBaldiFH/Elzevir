@@ -157,7 +157,8 @@ fn read_record(
 ) -> Result<Option<Record>, ()> {
     let catalog = &*state.inner.opac.catalog;
     let sight = crate::opac_rules::sight_of(state, Some(patron.id));
-    let Some(page) = opac::record(catalog, id, sight).map_err(drop)? else {
+    // A form open since before a merge holds the record that stayed.
+    let Some(page) = opac::standing_record(catalog, id, sight).map_err(drop)? else {
         return Ok(None);
     };
     let codes = catalog.codes().map_err(drop)?;
@@ -205,6 +206,39 @@ fn read_record(
                 name: branch.name,
             })
             .collect(),
+    }))
+}
+
+/// Where the patron stands with a record they suggested, once it arrives
+/// (docs/specs/acquisitions/suggestions.md, item 6).
+pub(crate) enum SuggestedRecord {
+    /// The patron already waits for it.
+    Waiting,
+    /// One press holds the next Item available, for pickup at the patron's own branch.
+    MayHold(PickupChoice),
+    /// It is in the catalog, and the form would offer no hold of the next Item available.
+    InCatalog,
+}
+
+/// Where `patron`, with `holds`, stands with the record `id`; `None` when the OPAC does not
+/// show it. What may be held is what the hold form offers, so the two never disagree.
+pub(crate) fn suggested_record(
+    state: &AppState,
+    patron: &PatronIdentity,
+    holds: &[PatronHold],
+    id: InstanceId,
+) -> Result<Option<SuggestedRecord>, ()> {
+    let Some(record) = read_record(state, patron, id)? else {
+        return Ok(None);
+    };
+    if holds.iter().any(|hold| hold.instance == id) {
+        return Ok(Some(SuggestedRecord::Waiting));
+    }
+    let open = state.loans.is_some() && record.any_item && record.barcode.is_some();
+    let own = record.pickups.into_iter().find(|pickup| pickup.selected);
+    Ok(Some(match own.filter(|_| open) {
+        Some(pickup) => SuggestedRecord::MayHold(pickup),
+        None => SuggestedRecord::InCatalog,
     }))
 }
 

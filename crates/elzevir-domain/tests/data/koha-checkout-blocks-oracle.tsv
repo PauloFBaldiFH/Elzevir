@@ -1,0 +1,16 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/checkout_blocks.pl
+# key	preference	situation	answer
+TOO_MANY	0	0	none
+TOO_MANY	1	0	none
+TOO_MANY	0	1	impossible
+TOO_MANY	1	1	confirm
+NOT_FOR_LOAN	0	0	none
+NOT_FOR_LOAN	1	0	none
+NOT_FOR_LOAN	0	1	impossible
+NOT_FOR_LOAN	1	1	confirm
+ITEM_LOST	confirm	0	none
+ITEM_LOST	alert	0	none
+ITEM_LOST	nothing	0	none
+ITEM_LOST	confirm	1	confirm
+ITEM_LOST	alert	1	alert
+ITEM_LOST	nothing	1	none

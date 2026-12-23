@@ -2,6 +2,7 @@
 //! The reader's notice of the library's decision on a purchase suggestion
 //! (docs/specs/acquisitions/suggestions.md, item 24).
 
+use elzevir_app::notices::SuggestionHold;
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_domain::due_notice::Transports;
 use elzevir_domain::notice_text::NoticeTextKind;
@@ -49,13 +50,14 @@ fn suggested(connection: &Connection, id: SuggestionId) -> rusqlite::Result<Opti
 /// Queues the notice of `decision` on suggestion `id` to the reader who suggested it, by
 /// each transport of the reader's "purchase suggestion" message; a reader without the
 /// address or number gets it as failed. Nothing goes without a reader or that message.
+/// `hold` is what it says about the reader's hold (item 24a).
 ///
 /// Koha: `C4::Suggestions::ModSuggestion`, which queues the letter named after the new
 /// status by e-mail.
 pub(crate) fn queue_decision_notice(
     connection: &Connection,
     id: SuggestionId,
-    decision: SuggestionDecision,
+    (decision, hold): (SuggestionDecision, Option<SuggestionHold>),
     at: &Zoned,
 ) -> rusqlite::Result<()> {
     let Some(suggested) = suggested(connection, id)? else {
@@ -83,10 +85,34 @@ pub(crate) fn queue_decision_notice(
         };
         let notice = insert_notice(connection, &notice, at)?;
         connection.execute(
-            "INSERT INTO notice_suggestions (notice_id, title, author, reason)
-             VALUES (?1, ?2, ?3, ?4)",
-            params![notice, suggested.title, suggested.author, suggested.reason],
+            "INSERT INTO notice_suggestions (notice_id, title, author, reason, hold)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                notice,
+                suggested.title,
+                suggested.author,
+                suggested.reason,
+                hold.map(SuggestionHold::as_str)
+            ],
         )?;
     }
     Ok(())
+}
+
+/// Migration 274: what a decision notice says about the reader's hold (item 24a), added
+/// when the table lacks it, so that a step run again changes nothing.
+pub(crate) fn add_hold_column(connection: &Connection) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('notice_suggestions')
+                         WHERE name = 'hold')",
+        [],
+        |row| row.get(0),
+    )?;
+    if present {
+        return Ok(());
+    }
+    connection.execute_batch(
+        "ALTER TABLE notice_suggestions ADD COLUMN hold TEXT
+             CHECK (hold IN ('offered', 'placed'))",
+    )
 }

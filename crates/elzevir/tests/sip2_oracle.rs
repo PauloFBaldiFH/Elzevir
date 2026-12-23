@@ -263,7 +263,7 @@ fn as_recorded(ours: &str) -> String {
 fn with_deviations(koha: &str) -> String {
     // DEV-0004: the greeting; DEV-0003: the messages Elzevir v0 does not support.
     koha.replace("Greetings from Koha.", "Greetings from Elzevir.")
-        .replace("|BXYYYYYYYYYYYNYYYY|", "|BXYYYNYYYYYNYNNNYN|")
+        .replace("|BXYYYYYYYYYYYNYYYY|", "|BXYYYNYYYYYNYNNNYY|")
 }
 
 #[test]
