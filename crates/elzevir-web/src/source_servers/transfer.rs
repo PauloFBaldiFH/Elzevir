@@ -276,6 +276,9 @@ fn imported(
         .iter()
         .map(|note| t.get(note_key(*note)))
         .collect();
+    if entry.needs_password() && !line.notes.contains(&ServerNote::Password) {
+        notes.push(t.get(note_key(ServerNote::Password)));
+    }
     if name != entry.name {
         notes.insert(0, t.get_with("sources-import-renamed", "name", &entry.name));
     }
@@ -311,7 +314,7 @@ fn unreadable(t: &I18n, why: &ListUnreadable) -> String {
 /// What a server of Koha loses.
 const fn note_key(note: ServerNote) -> &'static str {
     match note {
-        ServerNote::Password => "sources-koha-password",
+        ServerNote::Password => "sources-import-password",
         ServerNote::Transformation => "sources-koha-transformation",
         ServerNote::Attributes => "sources-koha-attributes",
         ServerNote::Libraries => "sources-koha-libraries",

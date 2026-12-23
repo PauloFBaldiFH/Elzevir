@@ -544,6 +544,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::MergeAuthorities(merge) => records
             .authority(&merge.pair.from())
             .authority(&merge.pair.into()),
+        CatalogCommand::UndoAuthorityMerge(undo) => apart(records, &undo.removed, output),
         CatalogCommand::MarkDistinct(marked) => marked
             .others
             .iter()
@@ -568,6 +569,16 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::ChangeRegistry(change) => return families::registry(change, output),
     };
     touches.or(Untouched::Run)
+}
+
+/// The two authorities of a merge that was undone: the one that came back may have another
+/// number now (authority-merge.md, item 57).
+fn apart(records: Touches, removed: &LinkedAuthority, output: &CatalogOutput) -> Touches {
+    let records = records.authority(removed);
+    match as_variant!(output, CatalogOutput::AuthoritiesApart) {
+        Some(apart) => records.authority(&apart.back).authority(&apart.kept),
+        None => records,
+    }
 }
 
 /// The Items a list of them deleted or changed; a refused or unchanged one was not. The
@@ -840,6 +851,13 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
         CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
+        CirculationCommand::ReturnClaim(command) => {
+            let (patron, item) = command.about();
+            Touches::default()
+                .id(E::Patron, patron.0)
+                .id(E::Item, item.0)
+                .or(Untouched::Run)
+        }
         CirculationCommand::Transfer(request) => Touches::default()
             .barcode(&request.barcode)
             .or(Untouched::Run),
