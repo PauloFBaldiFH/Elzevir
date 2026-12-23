@@ -1273,6 +1273,8 @@ const MIGRATIONS: &[&str] = &[
     // 298: what patrons say they already returned (return-claims.md), and its two choices,
     // columns added by `circulation_settings::add_return_claim_columns` when missing.
     include_str!("return_claims.sql"),
+    // 299: the login of the servers records are copied from (copy-cataloging.md, item 10).
+    include_str!("source_server_logins.sql"),
 ];
 
 /// The migration that creates `match_keys`.
