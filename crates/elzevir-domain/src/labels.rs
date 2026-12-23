@@ -26,6 +26,56 @@ pub fn split_dewey_call_number(call_number: &str) -> Vec<String> {
     lines
 }
 
+/// The same lines with each abbreviation beside its number: `v.` and `3` become `v. 3`, and
+/// `2.` and `ed.` become `2. ed.` (item 80). The first line is the class and stays alone.
+#[must_use]
+pub fn keep_together(lines: Vec<String>) -> Vec<String> {
+    let mut lines = lines.into_iter().peekable();
+    let mut kept: Vec<String> = lines.next().into_iter().collect();
+    while let Some(line) = lines.next() {
+        let pair = lines.next_if(|next| {
+            (is_abbreviation(&line) && is_numeral(next)) || (is_ordinal(&line) && is_edition(next))
+        });
+        kept.push(match pair {
+            Some(next) => format!("{line} {next}"),
+            None => line,
+        });
+    }
+    kept
+}
+
+/// One to six letters and a period: `v.`, `ex.`, `fasc.`.
+fn is_abbreviation(word: &str) -> bool {
+    word.strip_suffix('.').is_some_and(|letters| {
+        (1..=6).contains(&letters.chars().count()) && letters.chars().all(char::is_alphabetic)
+    })
+}
+
+/// What an abbreviation counts: digits first (`3`, `2-4`, `12a`), a Roman number or one
+/// capital letter.
+fn is_numeral(word: &str) -> bool {
+    let mut letters = word.chars();
+    let first = letters.next();
+    first.is_some_and(|c| c.is_ascii_digit())
+        || (first.is_some_and(|c| c.is_ascii_uppercase()) && letters.next().is_none())
+        || (!word.is_empty() && word.chars().all(|c| "IVXLCDM".contains(c)))
+}
+
+/// `2.`, `2ª`, `2nd`: one to three digits and how a language ends an ordinal.
+fn is_ordinal(word: &str) -> bool {
+    let ending = word.trim_start_matches(|c: char| c.is_ascii_digit());
+    let digits = word.len() - ending.len();
+    (1..=3).contains(&digits)
+        && matches!(ending, "." | "ª" | "a" | "a." | "st" | "nd" | "rd" | "th")
+}
+
+/// `ed.` and longer forms of the word.
+fn is_edition(word: &str) -> bool {
+    word.get(..2)
+        .is_some_and(|start| start.eq_ignore_ascii_case("ed"))
+        && word.trim_end_matches('.').chars().all(char::is_alphabetic)
+}
+
 /// Where the leading part ends: letters and hyphens, at most one space, then maybe a Dewey
 /// number of three digits or more, followed by a space (Koha's
 /// `^([-a-zA-Z]*\s?(?:\d{3,}(?:\.\d+)?)?)\s+(.+)`, with its backtracking).
@@ -439,6 +489,33 @@ mod tests {
         );
         assert_eq!(split("J 869.3 A474d"), ["J", "869.3", "A474d"]);
         assert_eq!(split("869.3/A474d"), ["869.3A474d"]);
+    }
+
+    #[test]
+    fn an_abbreviation_stays_with_its_number() {
+        let together = |number: &str| keep_together(split(number)).join("|");
+        for (number, lines) in [
+            (
+                "869.3 A848d 2. ed. v. 3 ex. 2",
+                "869.3|A848d|2. ed.|v. 3|ex. 2",
+            ),
+            (
+                "869.3 A848d 2ª ed. t. IV 1998",
+                "869.3|A848d|2ª ed.|t. IV|1998",
+            ),
+            ("050 V426 v. 12 (jan. 1998)", "050|V426|v. 12|(jan.|1998)"),
+            ("869.3 A848d v.3 ex.2", "869.3|A848d|v.3|ex.2"),
+            // Nothing to count, so nothing joins.
+            ("869.3 A848d ed. rev.", "869.3|A848d|ed.|rev."),
+            ("869.3 A848d 1998 ed. 3", "869.3|A848d|1998|ed. 3"),
+            // The class stays alone, also when it looks like an abbreviation.
+            ("R. 869.3 A848d", "R.|869.3|A848d"),
+            ("", ""),
+        ] {
+            assert_eq!(together(number), lines, "{number:?}");
+        }
+        let congress = keep_together(lc("QA76.73 .S26 2026 v. 3 c. 2")).join("|");
+        assert_eq!(congress, "QA|76.73|.S26|2026|v. 3|c. 2");
     }
 
     #[test]
