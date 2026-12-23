@@ -2464,6 +2464,7 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .chart-strips svg {stroke:none}
 .chart-strips .chart-whole {background:var(--elzevir-color-soft); outline:1px solid var(--elzevir-color-border-strong)}
 .chart-lines {display:flex; gap:.75rem; padding:1rem 1rem 2.25rem 0}
+.chart-lines svg {min-width:0}
 .chart-lines svg:first-child {flex:none}
 .chart-lines line {stroke-width:2}
 .chart-lines .chart-zero {stroke:var(--elzevir-color-border-strong); stroke-width:1}

@@ -264,12 +264,17 @@ async function thereAndBack(page, name) {
     const found = [await read()];
     const [drawn] = workspace.getBlocksByType("chart");
     const [first, , share] = workspace.getBlocksByType("measure");
-    const offered = () => drawn.getField("COLUMN").getOptions(false).length;
-    const offers = [offered()];
+    // What is chosen stays among the offers even when it does not fit any more.
+    const others = () => {
+      const chosen = drawn.getFieldValue("COLUMN");
+      const names = drawn.getField("COLUMN").getOptions(false).map(([, name]) => name).filter((name) => name !== chosen);
+      return names.map((name) => workspace.getBlockById(name.split(" ")[1]).getFieldValue("MEASURE"));
+    };
+    const offers = [others()];
     first.dispose(true);
     found.push(await read());
     drawn.setFieldValue("shares", "DRAW");
-    offers.push(offered());
+    offers.push(others());
     found.push(await read());
     share.dispose(true);
     found.push(await read());
@@ -282,7 +287,7 @@ async function thereAndBack(page, name) {
   const bars = { draw: "bars", measure: 2 };
   assert.deepEqual(
     chart,
-    { found: [bars, { ...bars, measure: 1 }, ["chart"], ["chart-share"], { draw: "lines", measure: 1 }, ["chart-group"]], offers: [2, 1] },
+    { found: [bars, { ...bars, measure: 1 }, ["chart"], ["chart-share"], { draw: "lines", measure: 1 }, ["chart-group"]], offers: [["count share"], ["count share"]] },
     name,
   );
   // The conditions of the lines a summary keeps are of measures, and those of its rows are of

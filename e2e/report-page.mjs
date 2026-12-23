@@ -42,6 +42,16 @@ Object.keys(browsers).forEach((name, place) => {
     JSON.stringify({ version: 1, columns: ["item_id"], filter: { equal: "item_id" } }),
   );
 });
+// Two charts of the same prices, one of them of an Item with none.
+["bars", "lines"].forEach((draw, place) => {
+  const summary = { groups: [{ field: "barcode" }], measures: [{ of: { greatest: "price" } }], chart: { draw, measure: 1 } };
+  db.prepare("INSERT INTO report_definitions (id, owner, name, revision) VALUES (?, ?, ?, 1)").run(OLD + 10 + place, author, `Prices as ${draw}`);
+  db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUES (?, 1, 'blocks', ?)").run(
+    OLD + 10 + place,
+    JSON.stringify({ version: 2, entity: "item", show: { summary } }),
+  );
+});
+db.exec("UPDATE items SET price_cents = 1000 * (2 * id - 1) WHERE id < 3");
 db.close();
 const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies", "--lang", "en"]);
 const base = await new Promise((resolve, reject) => {
@@ -99,6 +109,30 @@ async function old(name, page, browser) {
   } finally {
     await plain.close();
   }
+}
+
+/** A chart is drawn under the policy of the page, to scale, and within a narrow screen. */
+async function charts(name, page) {
+  const own = `${base}/equipe/relatorios/estudio/${OLD + 10}`;
+  const ran = async (address) => {
+    await page.goto(`${address}/rodar`);
+    await page.locator("main").getByRole("button", { name: "Run report" }).click();
+  };
+  await ran(own);
+  const chart = page.getByRole("img", { name: "Price: greatest, for each Barcode The table below has the same numbers." });
+  await chart.waitFor();
+  const widths = () => chart.locator("rect").evaluateAll((bars) => bars.map((bar) => bar.getBoundingClientRect().width));
+  const [least, greatest, none] = await widths();
+  assert.ok(least > 0 && Math.abs(greatest - 3 * least) < 1 && none === 0, `${name}: ${least} ${greatest} ${none}`);
+  const wide = page.viewportSize();
+  await page.setViewportSize({ width: 390, height: 800 });
+  const over = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  assert.equal(await over(), 0, name);
+  await ran(own.replace(/\d+$/, (id) => Number(id) + 1));
+  await page.getByRole("img", { name: /^Price: greatest/ }).waitFor();
+  assert.equal(await page.locator("figure circle").count(), 2, name);
+  assert.equal(await over(), 0, name);
+  await page.setViewportSize(wide);
 }
 
 async function run(name) {
@@ -262,6 +296,7 @@ async function run(name) {
     assert.deepEqual(await cells(), ["E-2"]);
     assert.equal(await answer.inputValue(), "E-2");
 
+    await charts(name, page);
     await old(name, page, browser);
     await context.close();
     return wrong;

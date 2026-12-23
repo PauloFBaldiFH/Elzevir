@@ -8,10 +8,12 @@ use elzevir_web_templates::{
     ChartJoint, ChartName, ChartPoint, ChartShape, ChartStrip, I18n, ReportRunChart,
 };
 
+use jiff::civil::{Date, date};
+
 use super::lines::Heading;
 
-/// Names under the points of a chart at most: more would run into each other.
-const NAMES: usize = 6;
+/// How much of the chart the name of a point takes, in percent.
+const NAMED: f64 = 18.0;
 /// Letters of one of them at most.
 const ROOM: usize = 20;
 
@@ -21,6 +23,8 @@ struct Drawn {
     value: String,
     /// Absent when nothing was measured.
     size: Option<f64>,
+    /// Its day or its number, when that is what its one group is.
+    place: Option<f64>,
 }
 
 /// The chart of the first `lines` of a report of `total`, under the headings of its table.
@@ -39,6 +43,10 @@ pub(super) fn drawn(
         .into_iter()
         .map(|mut line| {
             let value = line.get_mut(groups + chart.measure - 1)?.take();
+            let place = match line.get(..groups)? {
+                [Some(one)] => day(one).or_else(|| size(one)),
+                _ => None,
+            };
             let names = (line.into_iter().take(groups).zip(headings))
                 .map(|(cell, heading)| written(t, heading, cell))
                 .collect::<Vec<_>>();
@@ -46,6 +54,7 @@ pub(super) fn drawn(
                 name: names.join(" \u{b7} "),
                 size: value.as_ref().and_then(size),
                 value: written(t, measure, value),
+                place,
             })
         })
         .collect::<Option<_>>()?;
@@ -95,6 +104,13 @@ const fn size(cell: &Cell) -> Option<f64> {
     }
 }
 
+/// How many days a day is from the first of 1970.
+fn day(cell: &Cell) -> Option<f64> {
+    let Cell::Text(day) = cell else { return None };
+    let day: Date = day.parse().ok()?;
+    Some(f64::from((day - date(1970, 1, 1)).get_days()))
+}
+
 /// The least and the greatest of the sizes and zero, from which every bar starts.
 fn ends(drawn: &[Drawn]) -> (f64, f64) {
     (drawn.iter().filter_map(|one| one.size)).fold((0.0, 0.0), |(least, greatest), size| {
@@ -120,15 +136,19 @@ fn bars(drawn: Vec<Drawn>) -> ChartShape {
     let zero = place(0.0, ends);
     let strips = drawn
         .into_iter()
-        .map(|Drawn { name, value, size }| {
-            let end = size.map_or(zero, |size| place(size, ends));
-            ChartStrip {
-                name,
-                value,
-                start: percent(end.min(zero)),
-                length: percent((end - zero).abs()),
-            }
-        })
+        .map(
+            |Drawn {
+                 name, value, size, ..
+             }| {
+                let end = size.map_or(zero, |size| place(size, ends));
+                ChartStrip {
+                    name,
+                    value,
+                    start: percent(end.min(zero)),
+                    length: percent((end - zero).abs()),
+                }
+            },
+        )
         .collect();
     ChartShape::Bars(strips)
 }
@@ -149,16 +169,21 @@ fn shares(t: &I18n, mut drawn: Vec<Drawn>) -> ChartShape {
             name: t.get("studio-chart-rest"),
             value: super::lines::decimal(t, rest),
             size: Some(rest),
+            place: None,
         });
     }
     let strips = drawn
         .into_iter()
-        .map(|Drawn { name, value, size }| ChartStrip {
-            name,
-            value,
-            start: percent(0.0),
-            length: percent(size.unwrap_or_default()),
-        })
+        .map(
+            |Drawn {
+                 name, value, size, ..
+             }| ChartStrip {
+                name,
+                value,
+                start: percent(0.0),
+                length: percent(size.unwrap_or_default()),
+            },
+        )
         .collect();
     ChartShape::Shares(strips)
 }
@@ -166,20 +191,8 @@ fn shares(t: &I18n, mut drawn: Vec<Drawn>) -> ChartShape {
 fn points(drawn: Vec<Drawn>, zero: String) -> ChartShape {
     let sizes = ends(&drawn);
     let last = drawn.len() - 1;
-    let across = |at: usize| {
-        let place = |at: usize| u32::try_from(at).map_or(0.0, f64::from);
-        // One point alone is in the middle.
-        if last == 0 {
-            50.0
-        } else {
-            place(at) / place(last) * 100.0
-        }
-    };
-    let named = |at: usize| {
-        let step = last.div_ceil(NAMES - 1).max(1);
-        // The last one is always named, and the one it would run into is not.
-        at == last || (at.is_multiple_of(step) && last - at >= step)
-    };
+    let places = places(&drawn);
+    let under = named(&places);
     let down = |size: f64| 100.0 - place(size, sizes);
     // Zero, and then each end, unless it would be written over it.
     let mut scale = vec![(percent(down(0.0)), zero)];
@@ -194,9 +207,15 @@ fn points(drawn: Vec<Drawn>, zero: String) -> ChartShape {
     let mut joints = Vec::new();
     let mut names = Vec::new();
     let mut before: Option<(String, String)> = None;
-    for (at, Drawn { name, value, size }) in drawn.into_iter().enumerate() {
-        let x = percent(across(at));
-        if named(at) {
+    for (
+        at,
+        Drawn {
+            name, value, size, ..
+        },
+    ) in drawn.into_iter().enumerate()
+    {
+        let x = percent(places.get(at).copied().unwrap_or_default());
+        if under.contains(&at) {
             let anchor = match at {
                 _ if last == 0 => "middle",
                 0 => "start",
@@ -229,6 +248,42 @@ fn points(drawn: Vec<Drawn>, zero: String) -> ChartShape {
     }
 }
 
+/// Where each line goes, from one side to the other: as far apart as their days or numbers are
+/// when they follow them, and otherwise at equal distances.
+fn places(drawn: &[Drawn]) -> Vec<f64> {
+    let equal = || {
+        (0..drawn.len())
+            .map(|at| u32::try_from(at).map_or(0.0, f64::from))
+            .collect()
+    };
+    let given: Option<Vec<f64>> = drawn.iter().map(|one| one.place).collect();
+    let follow = |given: &Vec<f64>| {
+        given.is_sorted_by(|one, next| one < next) || given.is_sorted_by(|one, next| one > next)
+    };
+    let places: Vec<f64> = given.filter(follow).unwrap_or_else(equal);
+    match (places.first(), places.last()) {
+        (Some(&first), Some(&last)) if places.len() > 1 => (places.iter())
+            .map(|place| (place - first) / (last - first) * 100.0)
+            .collect(),
+        // One point alone is in the middle.
+        _ => vec![50.0; places.len()],
+    }
+}
+
+/// Which points have their names under them: the last one, and before it those with room.
+fn named(places: &[f64]) -> Vec<usize> {
+    let end = places.last().copied().unwrap_or_default();
+    let mut named = Vec::new();
+    let mut free = 0.0;
+    for (at, &place) in places.iter().enumerate() {
+        if at + 1 == places.len() || (place >= free && end - place >= NAMED) {
+            named.push(at);
+            free = place + NAMED;
+        }
+    }
+    named
+}
+
 /// A name with room for it under its point, which says the whole of it.
 fn short(name: &str) -> String {
     if name.chars().count() <= ROOM {
@@ -246,6 +301,7 @@ mod tests {
             name: format!("n{at}"),
             value: size.map_or_else(String::new, |size| size.to_string()),
             size: *size,
+            place: None,
         };
         sizes.iter().enumerate().map(drawn).collect()
     }
@@ -304,17 +360,13 @@ mod tests {
 
     #[test]
     fn a_long_line_names_a_few_points_and_always_the_last() {
-        for count in 1..=200 {
+        for count in 1..=200_usize {
             let ChartShape::Lines { names, .. } =
                 points(line(&vec![Some(1.0); count]), String::new())
             else {
                 panic!("not points");
             };
-            assert!(
-                (1..=NAMES).contains(&names.len()),
-                "{count}: {}",
-                names.len()
-            );
+            assert!((1..=6).contains(&names.len()), "{count}: {}", names.len());
             assert_eq!(names.last().unwrap().text, format!("n{}", count - 1));
         }
     }
@@ -342,5 +394,40 @@ mod tests {
             Err(t.get("studio-chart-below-zero"))
         );
         assert_eq!(lengths(&[None]), Err(t.get("studio-chart-no-whole")));
+    }
+
+    #[test]
+    fn days_are_as_far_apart_as_in_the_calendar_whichever_comes_first() {
+        let placed = |days: &[&str]| {
+            let mut drawn = line(&vec![Some(1.0); days.len()]);
+            for (one, day) in drawn.iter_mut().zip(days) {
+                one.place = super::day(&Cell::Text((*day).to_owned()));
+            }
+            places(&drawn)
+        };
+        let near = |places: Vec<f64>, wanted: &[f64]| {
+            assert_eq!(places.len(), wanted.len());
+            for (place, wanted) in places.iter().zip(wanted) {
+                assert!((place - wanted).abs() < 0.01, "{places:?}");
+            }
+        };
+        near(
+            placed(&["2026-01-01", "2026-01-11", "2026-01-31"]),
+            &[0.0, 33.33, 100.0],
+        );
+        near(
+            placed(&["2026-01-31", "2026-01-11", "2026-01-01"]),
+            &[0.0, 66.67, 100.0],
+        );
+        // Sorted by something else, or with one that is not a day, they are only one after the other.
+        near(
+            placed(&["2026-01-11", "2026-01-31", "2026-01-01"]),
+            &[0.0, 50.0, 100.0],
+        );
+        near(
+            placed(&["2026-01-01", "2026-01-11", "unknown"]),
+            &[0.0, 50.0, 100.0],
+        );
+        near(placed(&["2026-01-01"]), &[50.0]);
     }
 }

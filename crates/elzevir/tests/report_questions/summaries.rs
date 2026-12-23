@@ -299,7 +299,7 @@ fn a_cross_has_a_column_for_each_value_on_the_page_and_in_the_files() {
     };
     let one = json!([{"of": {"count": "id"}, "title": "Copies"}]);
     let by_class = cross("main_class", one);
-    assert_status(&import(addr, &sender, "By class", &by_class), 303);
+    assert_status(&keep(addr, &sender, "By class", &by_class), 303);
     let path = format!("{STUDIO}/1/rodar");
     let page = run(addr, &sender, &path, "");
     let heads: Vec<_> = ["No value", "000\u{2013}099", "800\u{2013}899"].to_vec();
@@ -330,7 +330,7 @@ fn a_cross_has_a_column_for_each_value_on_the_page_and_in_the_files() {
 
     let two = json!([{"of": {"count": "id"}}, {"of": {"count": "id"}, "share": true}]);
     let named = cross("main_class", two);
-    assert_status(&import(addr, &sender, "Two measures", &named), 303);
+    assert_status(&keep(addr, &sender, "Two measures", &named), 303);
     let page = run(addr, &sender, &format!("{STUDIO}/2/rodar"), "");
     assert!(
         page.contains(">No value \u{b7} Item ID: how many (%)</th>"),
@@ -351,7 +351,7 @@ fn a_cross_with_too_many_columns_says_how_many_it_can_have() {
             "across": "barcode", "measures": [{"of": {"count": "id"}}]
         }}
     });
-    assert_status(&import(addr, &sender, "Too wide", &by_barcode), 303);
+    assert_status(&keep(addr, &sender, "Too wide", &by_barcode), 303);
     let path = format!("{STUDIO}/1/rodar");
     let refused = "and here it can have 100. There are more.";
     for asked in ["", "size=50&format=csv"] {
