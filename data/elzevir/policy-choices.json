@@ -596,7 +596,7 @@
       "question": "choice-claim-returned-charge-fee",
       "search_words": "choice-claim-returned-charge-fee-search",
       "permission": "money_policy",
-      "sensitivity": "ordinary",
+      "sensitivity": "money",
       "consumers": ["desk"]
     },
     {
