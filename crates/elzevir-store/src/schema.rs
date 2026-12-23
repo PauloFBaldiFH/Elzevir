@@ -1275,9 +1275,13 @@ const MIGRATIONS: &[&str] = &[
     include_str!("return_claims.sql"),
     // 299: the login of the servers records are copied from (copy-cataloging.md, item 10).
     include_str!("source_server_logins.sql"),
-    // 300: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    // 300: what undoes a merge of authorities (authority-merge.md, item 56).
+    include_str!("authority_merge_undo.sql"),
+    // 301: the donors (gifts.md, items 1 to 14).
+    include_str!("donors.sql"),
+    // 302: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
     include_str!("opac_account_settings.sql"),
-    // 301: the choices about the money of a lost Item and about credits (lost-items.md, items 4
+    // 303: the choices about the money of a lost Item and about credits (lost-items.md, items 4
     // and 16; account.md, item 40), columns added by
     // `circulation_settings::add_lost_item_columns`,
     // `circulation_settings::add_auto_credits_column`.
@@ -1464,7 +1468,7 @@ const SELF_RENEWAL_VERSION: i64 = 295;
 /// The migration of the claims of returned Items and of their choices (W3-19).
 const RETURN_CLAIMS_VERSION: i64 = 298;
 /// The migration that adds the choices about the money of a lost Item and about credits.
-const MONEY_CHOICES_VERSION: i64 = 301;
+const MONEY_CHOICES_VERSION: i64 = 303;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
