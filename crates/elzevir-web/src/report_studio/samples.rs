@@ -153,10 +153,32 @@ fn odd() -> Value {
         "limit": 4_294_967_295_u32})
 }
 
-/// Reports drawn with choices that are the same each time.
+/// Whether the editor has a block for every part of what the report shows. It refuses the
+/// others, and a part it gains is added here.
+fn held(definition: &Value) -> bool {
+    let only = |part: &Value, names: &[&str]| {
+        let part = part.as_object().unwrap();
+        part.keys().all(|name| names.contains(&name.as_str()))
+    };
+    let each = |parts: &Value, held: &dyn Fn(&Value) -> bool| {
+        parts.as_array().is_none_or(|parts| parts.iter().all(held))
+    };
+    let column = |one: &Value| only(one, &["field", "title"]);
+    if let Some(rows) = definition["show"].get("rows") {
+        return only(rows, &["columns", "order"])
+            && each(&rows["columns"], &column)
+            && each(&rows["order"], &|level| level["by"].is_string());
+    }
+    let summary = &definition["show"]["summary"];
+    only(summary, &["groups", "measures", "order"])
+        && each(&summary["groups"], &column)
+        && each(&summary["measures"], &|one| only(one, &["of", "title"]))
+}
+
+/// Reports drawn with choices that are the same each time, without those the editor refuses.
 fn drawn() -> impl Iterator<Item = (String, Value)> {
     let mut seed = 2026_u32;
-    (0..DRAWN).map(move |at| {
+    let bodies = std::iter::repeat_with(move || {
         let choices: Vec<u16> = std::iter::repeat_with(|| {
             seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
             (seed >> 16) as u16
@@ -165,8 +187,11 @@ fn drawn() -> impl Iterator<Item = (String, Value)> {
         .collect();
         let any_report::Drawn { body, answers } = any_report::draw(&choices, false);
         assert_eq!(body["questions"].as_array().unwrap().len(), answers.len());
-        (format!("drawn {at}"), body)
-    })
+        canonical(body)
+    });
+    (0..DRAWN)
+        .zip(bodies.filter(held))
+        .map(|(at, body)| (format!("drawn {at}"), body))
 }
 
 #[test]

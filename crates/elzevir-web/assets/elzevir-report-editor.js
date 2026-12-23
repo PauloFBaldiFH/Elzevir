@@ -929,6 +929,14 @@
     return { type, ...block, fields: { ...fields, ...block.fields, TITLE: title } };
   };
 
+  /** `part` of a definition, which holds nothing but `names`: a part with no block would be lost
+   * the next time the report is saved. */
+  function holding(part, ...names) {
+    const other = Object.keys(part).find((name) => !names.includes(name));
+    if (other) throw new Error(`no block for ${other}`);
+    return part;
+  }
+
   function exact(number) {
     if (!Number.isSafeInteger(number)) throw new RangeError("a number too large for a browser");
     return number;
@@ -990,13 +998,14 @@
     }
   }
 
-  function reportState({ entity, questions: asked = [], show, filter, limit }) {
+  function reportState(definition) {
+    const { entity, questions: asked = [], show, filter, limit } = holding(definition, "version", "entity", "questions", "show", "filter", "limit");
     const fields = { ENTITY: entity, LIMIT: limit === undefined ? "" : String(limit) };
     const shared = {
       QUESTIONS: chain(asked.map(({ name, title = "" }) => ({ type: "question", extraState: { name }, fields: { TITLE: title } }))),
       WHERE: stackState(filter, entity),
     };
-    const columns = (all = []) => chain(all.map(({ field, title }) => headed("column", field, title)));
+    const columns = (all = []) => chain(all.map((one) => headed("column", holding(one, "field", "title").field, one.title)));
     const levels = (all = [], block) =>
       chain(
         all.map(({ by, descending }) => {
@@ -1005,14 +1014,19 @@
         }),
       );
     if (show.rows) {
-      const { columns: shown, order } = show.rows;
-      return { type: "rows", fields, inputs: inputs({ ...shared, COLUMNS: columns(shown), ORDER: levels(order, namedField) }) };
+      const { columns: shown, order } = holding(show.rows, "columns", "order");
+      const field = (by) => {
+        if (typeof by !== "string") throw new Error("no block for the order by a column");
+        return namedField(by);
+      };
+      return { type: "rows", fields, inputs: inputs({ ...shared, COLUMNS: columns(shown), ORDER: levels(order, field) }) };
     }
     const column = ({ group, measure }) => {
       const [[kind, path]] = Object.entries(measure ?? { group });
       return { fields: { FIELD0: `${kind} ${path}` } };
     };
-    const measures = show.summary.measures.map(({ of, title }) => {
+    const measures = holding(show.summary, "groups", "measures", "order").measures.map((one) => {
+      const { of, title } = holding(one, "of", "title");
       const [[measure, path]] = Object.entries(of);
       return headed("measure", path, title, { MEASURE: measure });
     });
