@@ -186,7 +186,7 @@ jobs:
       - name: Check the preview of a notice's text in Chromium and Firefox
         working-directory: e2e
         run: npm run notice-preview -- ../target/debug/elzevir chromium firefox
-      - name: Check the page of what the public does not see in Chromium and Firefox
+      - name: Check the pages of rules the library marks in Chromium and Firefox
         working-directory: e2e
         run: npm run opac-rules -- ../target/debug/elzevir chromium firefox
       - name: Check that AI goes on and off from the AI Center, with the key on no page, in Chromium and Firefox

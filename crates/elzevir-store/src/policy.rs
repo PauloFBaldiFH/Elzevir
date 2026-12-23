@@ -12,6 +12,7 @@ use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
+use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -78,6 +79,11 @@ fn form_fields(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<FormFiel
     Ok(saved.as_deref().map(FormFields::from_names))
 }
 
+/// A choice's column that keeps a name, or a list of names, as text.
+fn text(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<String>> {
+    row.get(column)
+}
+
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
@@ -99,7 +105,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     item_barcode_fallback_search, notify_borrower_departure,
                     cardnumber_shortest, cardnumber_longest, dependent_prefill_fields,
                     update_expiry_date_on_category_change,
-                    update_messaging_prefs_on_category_change, patron_age_restriction,
+                    update_messaging_prefs_on_category_change, restrict_failed_notices,
+                    patron_changes_pickup, patron_loan_notes, patron_age_restriction,
                     patron_self_registration_age_restriction, show_patron_first_name,
                     notice_email, patron_folded_fields
                FROM circulation_settings WHERE id = 1",
@@ -116,31 +123,24 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     all_fines_need_override: flag(row, 7)?,
                     // The column's CHECK keeps Koha's three names; another would read as
                     // nothing saved.
-                    overdues_block_renewing: row
-                        .get::<_, Option<String>>(8)?
+                    overdues_block_renewing: text(row, 8)?
                         .as_deref()
                         .and_then(OverduesBlockRenewing::from_koha),
-                    fines_calendar: row
-                        .get::<_, Option<String>>(9)?
-                        .as_deref()
-                        .and_then(FinesCalendar::from_koha),
-                    fines_include_grace_period: flag(row, 10)?,
-                    charge_fines_on_closed_days: flag(row, 11)?,
-                    suspensions_calendar: row
-                        .get::<_, Option<String>>(12)?
+                    fines_calendar: text(row, 9)?.as_deref().and_then(FinesCalendar::from_koha),
+                    fines_include_grace_period: row.get(10)?,
+                    charge_fines_on_closed_days: row.get(11)?,
+                    suspensions_calendar: text(row, 12)?
                         .as_deref()
                         .and_then(SuspensionsCalendar::from_koha),
-                    cumulative_restriction_periods: flag(row, 13)?,
-                    overdue_notice_calendar: flag(row, 14)?,
-                    decrease_loan_high_holds: flag(row, 15)?,
-                    decrease_loan_high_holds_control: row
-                        .get::<_, Option<String>>(16)?
+                    cumulative_restriction_periods: row.get(13)?,
+                    overdue_notice_calendar: row.get::<_, Option<i64>>(14)?.map(|saved| saved != 0),
+                    decrease_loan_high_holds: row.get(15)?,
+                    decrease_loan_high_holds_control: text(row, 16)?
                         .as_deref()
                         .and_then(HighHoldsControl::from_koha),
                     decrease_loan_high_holds_value: whole(row, 17)?,
                     decrease_loan_high_holds_duration: whole(row, 18)?,
-                    decrease_loan_high_holds_ignore_statuses: row
-                        .get::<_, Option<String>>(19)?
+                    decrease_loan_high_holds_ignore_statuses: text(row, 19)?
                         .as_deref()
                         .map(IgnoredStatuses::from_koha),
                     membership_expiry_days_notice: whole(row, 20)?,
@@ -153,30 +153,31 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     notify_borrower_departure: whole(row, 34)?,
                     cardnumber_shortest: whole(row, 35)?,
                     cardnumber_longest: whole(row, 36)?,
-                    dependent_prefill_fields: row
-                        .get::<_, Option<String>>(37)?
+                    dependent_prefill_fields: text(row, 37)?
                         .as_deref()
                         .map(SharedFields::from_names),
                     update_expiry_date_on_category_change: on_change(row, 38)?,
                     update_messaging_prefs_on_category_change: on_change(row, 39)?,
-                    service_idle: row
-                        .get::<_, Option<String>>(27)?
-                        .as_deref()
-                        .and_then(ServiceIdle::from_name),
+                    service_idle: text(row, 27)?.as_deref().and_then(ServiceIdle::from_name),
                     renewal_notice: row.get(28)?,
                     hold_placed_patron_email: row.get(29)?,
                     hold_placed_library_email: row.get(30)?,
                     print_notices_max_lines: whole(row, 31)?,
                     email_overdues_no_email: row.get(32)?,
                     item_barcode_fallback_search: row.get(33)?,
-                    patron_age_restriction: whole(row, 40)?,
-                    patron_self_registration_age_restriction: whole(row, 41)?,
-                    show_patron_first_name: row.get(42)?,
+                    restrict_failed_notices: row.get(40)?,
+                    patron_changes_pickup: text(row, 41)?
+                        .as_deref()
+                        .map(MovableStatuses::from_koha),
+                    patron_loan_notes: row.get(42)?,
+                    patron_age_restriction: whole(row, 43)?,
+                    patron_self_registration_age_restriction: whole(row, 44)?,
+                    show_patron_first_name: row.get(45)?,
                     notice_email: row
-                        .get::<_, Option<String>>(43)?
+                        .get::<_, Option<String>>(46)?
                         .as_deref()
                         .and_then(NoticeEmail::from_name),
-                    patron_folded_fields: form_fields(row, 44)?,
+                    patron_folded_fields: form_fields(row, 47)?,
                 })
             },
         )

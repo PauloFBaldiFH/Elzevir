@@ -238,6 +238,10 @@ const FATES: &[(&str, Fate)] = &[
         "holds",
         Elsewhere("an Item with holds is not deleted, and a record's are cancelled for good"),
     ),
+    (
+        "loan_notes",
+        Elsewhere("what a patron said of an ended loan, which goes with the Item"),
+    ),
     ("ended_holds", Elsewhere("history, which keeps the number")),
     (
         "returned_loans",
@@ -268,6 +272,14 @@ const FATES: &[(&str, Fate)] = &[
     (
         "availability_changes",
         Elsewhere("records waiting for the index, emptied by it"),
+    ),
+    (
+        "quality_misses",
+        Computed("SELECT * FROM quality_misses WHERE instance_id = {instance}"),
+    ),
+    (
+        "instances_to_catalog",
+        Elsewhere("the cataloger's list, which a record back from the bin does not enter"),
     ),
     (
         "opac_copy_changes",

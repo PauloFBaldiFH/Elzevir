@@ -60,6 +60,14 @@ const FATES: &[(&str, Merging)] = &[
         "cover_searches",
         Bin("the search of a cover for a record that is gone"),
     ),
+    (
+        "quality_misses",
+        Bin("what the kept one misses is read again, with what it received"),
+    ),
+    (
+        "instances_to_catalog",
+        Bin("the cataloger's list: whoever merged has just handled the record"),
+    ),
     ("ended_holds", Keeps(HISTORY)),
     ("capture_confirmations", Keeps(HISTORY)),
     (

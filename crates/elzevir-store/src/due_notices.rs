@@ -279,7 +279,7 @@ fn loans_and_patrons(
 ///
 /// Koha: `misc/cronjobs/advance_notices.pl -c`, `C4::Letters::EnqueueLetter` and
 /// `_send_message_by_email` (`NO_EMAIL`).
-pub(crate) fn queue_due_notices(connection: &Connection, at: &Zoned) -> Applied {
+pub(crate) fn queue(connection: &Connection, at: &Zoned) -> Applied {
     let today = at.date();
     let mut queued = 0;
     if !first_run_today(connection, "due_notices", today).map_err(storage)? {
