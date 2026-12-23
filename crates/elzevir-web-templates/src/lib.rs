@@ -31,6 +31,7 @@ pub use assistant::{
 mod appearance;
 mod board;
 mod catalog_settings;
+mod category_ages;
 mod circulation_choices;
 mod contents;
 mod covers;
@@ -164,6 +165,7 @@ pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection, VersionRow,
 };
+pub use category_ages::{CategoryAgesForm, OutsideAgesLine, StaffCategoryAges};
 pub use circulation_choices::{
     ChoiceGroupShown, ChoiceShown, MatrixRowShown, StaffBlockMatrix, StaffCirculationChoices,
     StaffExceptionReasons,
@@ -379,8 +381,8 @@ pub use staff_patrons::{
     DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
     GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode, LoanLine,
     Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader,
-    PatronLine, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices,
-    SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
+    PatronLine, PatronWarnings, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped,
+    SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
     StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry,
     StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
     StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,

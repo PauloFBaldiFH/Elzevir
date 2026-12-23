@@ -1,3 +1,7 @@
+-- Undo migration 290 (the ages of the patron categories).
+ALTER TABLE patron_categories DROP COLUMN next_category_id;
+ALTER TABLE patron_categories DROP COLUMN age_from;
+ALTER TABLE patron_categories DROP COLUMN age_to;
 -- Undo migration 289 (the renewal by the patron).
 ALTER TABLE patron_categories DROP COLUMN self_renewal;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_before;

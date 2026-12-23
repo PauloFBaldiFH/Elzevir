@@ -49,6 +49,7 @@ fn changed(data: &Path, ana: i64) {
             patron: PatronId(ana),
             row_version: patron.row_version,
             category_notices: false,
+            checked_on: None,
             fields,
         }))),
     );

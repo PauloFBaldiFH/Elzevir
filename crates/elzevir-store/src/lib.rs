@@ -72,6 +72,7 @@ mod capture_confirmation;
 mod capture_lookup;
 mod capture_usage;
 mod catalog;
+mod category_ages;
 mod circulation_rules;
 mod codes;
 mod config;

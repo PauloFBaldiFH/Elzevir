@@ -147,6 +147,9 @@ fn edit(
     check_form(connection, &update.fields, &FormField::ALL)?;
     check_card(connection, &update.fields.cardnumber, Some(update.patron))?;
     check_age(connection, &update.fields, Some(update.patron))?;
+    if let Some(day) = update.checked_on {
+        crate::category_ages::check_change(connection, update.patron, &update.fields, day)?;
+    }
     crate::patron_fields::check_required(connection, &update.fields)?;
     let output = update_patron(connection, update)?;
     if update.category_notices {
@@ -395,6 +398,9 @@ fn change_category(
         CategoryChange::SetExpiryNotice { category, always } => {
             crate::expiry_notices::set_category(connection, category, always)
         }
+        CategoryChange::SetAges { category, ages } => {
+            crate::category_ages::set_category(connection, category, ages)
+        }
         CategoryChange::SetSelfRenewal { category, rule } => {
             crate::self_renewal::set_category(connection, category, &rule)
         }
@@ -406,7 +412,9 @@ fn change_category(
                           + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
                           + (SELECT count(*) FROM due_notice_preferences
                              WHERE category_id = ?1 AND kind NOT IN ('SUGGESTION', 'SERIAL'))
-                          + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)",
+                          + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)
+                          + (SELECT count(*) FROM patron_categories
+                             WHERE next_category_id = ?1)",
                     [category.0],
                     |row| row.get(0),
                 )
@@ -646,6 +654,7 @@ fn enrol(
     check_form(connection, fields, &FormField::ALL)?;
     check_card(connection, &fields.cardnumber, None)?;
     check_age(connection, fields, None)?;
+    crate::category_ages::check(connection, fields, fields.enrolled)?;
     crate::patron_fields::check_required(connection, fields)?;
     add(connection, fields)
 }

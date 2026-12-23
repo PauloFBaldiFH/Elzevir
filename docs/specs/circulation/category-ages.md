@@ -26,7 +26,7 @@ A library has "Child" until 12, "Youth" until 17 and "Adult" from 18 on. Childre
 
 ### Registering
 
-5. **At the desk** a patron whose age on the day of the enrolment is outside the ages of the category is refused. The refusal says the age, the ages of the category, and that the category or the date of birth has to change; the form keeps what was typed. The form says the ages beside each category.
+5. **At the desk** a patron whose age on the day of the enrolment is outside the ages of the category is refused. The form says the ages beside the name of each category, and the refusal says that they do not fit, and that the category or the date of birth has to change; what was typed stays.
 6. **A patron on file stays.** Growing older never stops an edit. The ages are checked again only when the category or the date of birth changes, against today. A change of category made by a batch is not refused: the preview counts who would be outside the ages of the new category.
 7. **Without a date of birth** nobody is refused. A library that depends on the ages requires that field ([patron form](patron-form.md)).
 8. **On the portal** a registration is checked against the ages of the category registrations wait in, before any e-mail goes out, and so is a patron's request to change their date of birth against their own category.
@@ -52,7 +52,7 @@ A library has "Child" until 12, "Youth" until 17 and "Adult" from 18 on. Childre
 
 ### From Koha
 
-22. **The switch** brings the two ages with the category. A category found by name keeps its own ages unless Koha has one. Koha keeps the next category in the command line of its job, outside the database, so the report of the switch says that it has to be chosen. A least age above the greatest is left out, both of them, and counted.
+22. **The switch** brings the two ages with the category. A category found by name keeps its own ages unless Koha has one. Koha keeps the next category in the command line of its job, outside the database, so the library chooses it on the page of the ages. A least age above the greatest is left out, both of them.
 
 ## 2. Edge cases
 

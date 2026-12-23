@@ -1243,6 +1243,9 @@ const MIGRATIONS: &[&str] = &[
     // 289: how the patrons of a category renew their own enrolment (self-renewal.md, item
     // 1), columns added by `self_renewal::add_columns` when missing.
     "SELECT 1;",
+    // 290: the ages of the patron categories (category-ages.md, item 1), columns added by
+    // `category_ages::add_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1412,6 +1415,8 @@ const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
 const RESTRICTION_ORIGIN_VERSION: i64 = 286;
 /// The version that adds how a category's patrons renew their own enrolment.
 const SELF_RENEWAL_VERSION: i64 = 289;
+/// The version that adds the ages of the patron categories.
+const CATEGORY_AGES_VERSION: i64 = 290;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1689,6 +1694,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
         SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
+        CATEGORY_AGES_VERSION => crate::category_ages::add_columns(connection)?,
         _ => {}
     }
     Ok(())

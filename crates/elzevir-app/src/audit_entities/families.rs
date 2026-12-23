@@ -371,7 +371,8 @@ pub(super) fn category(change: &CategoryChange, output: &PatronOutput) -> Touche
         | CategoryChange::Delete(category)
         | CategoryChange::SetGuarantee { category, .. }
         | CategoryChange::SetExpiryNotice { category, .. }
-        | CategoryChange::SetSelfRenewal { category, .. } => one(E::PatronCategory, category.0),
+        | CategoryChange::SetSelfRenewal { category, .. }
+        | CategoryChange::SetAges { category, .. } => one(E::PatronCategory, category.0),
     }
 }
 
