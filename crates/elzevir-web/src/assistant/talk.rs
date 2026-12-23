@@ -8,12 +8,13 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::assistant::host::{AssistantHost, TurnRefusal};
 use elzevir_app::assistant::proposal::{Proposal, Standing};
-use elzevir_app::assistant::{
-    ModelDialogue, Progress, RecordLine, References, RenewalShown, so_far,
-};
-use elzevir_web_templates::{AssistantLive, AssistantRenewalCard, AssistantTurn, I18n, Notice};
+use elzevir_app::assistant::{ModelDialogue, Progress, RecordLine, References, so_far};
+use elzevir_app::staff::Permission;
+use elzevir_web_templates::{AssistantLive, AssistantTurn, I18n};
 use jiff::Timestamp;
 use tokio::sync::{oneshot, watch};
+
+use super::proposal::{Card, Content, Outcome};
 
 /// Turns the panel keeps (item 9).
 const TURNS_SHOWN: usize = 20;
@@ -53,11 +54,11 @@ pub(super) fn paragraphs(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// A renewal prepared for the person, and what came of it.
+/// An operation prepared for the person, and what came of it.
 struct Proposed {
-    card: AssistantRenewalCard,
-    renewal: Proposal<RenewalShown>,
-    outcome: Vec<Notice>,
+    card: Card,
+    held: Proposal<Content>,
+    outcome: Outcome,
 }
 
 #[derive(Default)]
@@ -280,19 +281,25 @@ impl Talk {
         self.lock().cards.get(&number).cloned()
     }
 
-    /// Keeps a renewal for the person to confirm, and gives its number.
-    pub(super) fn propose(&self, card: AssistantRenewalCard, renewal: RenewalShown) -> u64 {
-        let made = renewal.read_at.timestamp();
+    /// Keeps what was read at `made` for the person to confirm, and gives its number.
+    pub(super) fn propose(&self, card: Card, content: Content, made: Timestamp) -> u64 {
         let mut inner = self.lock();
         inner.drawn += 1;
         let number = inner.drawn;
         let proposed = Proposed {
             card,
-            renewal: Proposal::new(renewal, made),
-            outcome: Vec::new(),
+            held: Proposal::new(content, made),
+            outcome: Outcome::default(),
         };
         inner.proposals.insert(number, proposed);
         number
+    }
+
+    /// The permission a proposal takes, while its turn is on the screen.
+    pub(super) fn permission(&self, number: u64) -> Option<Permission> {
+        let inner = self.lock();
+        let one = inner.proposals.get(&number)?;
+        Some(one.held.content().permission())
     }
 
     /// The card of a proposal, where it is at `now`, and what it did.
@@ -300,17 +307,17 @@ impl Talk {
         &self,
         number: u64,
         now: Timestamp,
-    ) -> Option<(AssistantRenewalCard, Standing, Vec<Notice>)> {
+    ) -> Option<(Card, Standing, Outcome)> {
         let inner = self.lock();
         let one = inner.proposals.get(&number)?;
-        let standing = one.renewal.standing(now);
+        let standing = one.held.standing(now);
         Some((one.card.clone(), standing, one.outcome.clone()))
     }
 
-    /// What to renew, for the first confirmation of a proposal still valid.
-    pub(super) fn confirm(&self, number: u64, now: Timestamp) -> Option<RenewalShown> {
+    /// What to do, for the first confirmation of a proposal still valid.
+    pub(super) fn confirm(&self, number: u64, now: Timestamp) -> Option<Content> {
         let mut inner = self.lock();
-        let taken = inner.proposals.get_mut(&number)?.renewal.confirm(now);
+        let taken = inner.proposals.get_mut(&number)?.held.confirm(now);
         let taken = taken.cloned();
         drop(inner);
         *self.last_used() = Instant::now();
@@ -320,14 +327,14 @@ impl Talk {
     /// Gives up a proposal that waits.
     pub(super) fn discard(&self, number: u64, now: Timestamp) {
         if let Some(one) = self.lock().proposals.get_mut(&number) {
-            one.renewal.discard(now);
+            one.held.discard(now);
         }
     }
 
-    /// Ends the renewal of [`Self::confirm`] with what it did.
-    pub(super) fn finish(&self, number: u64, outcome: Vec<Notice>) {
+    /// Ends what [`Self::confirm`] began with what it did.
+    pub(super) fn finish(&self, number: u64, outcome: Outcome) {
         if let Some(one) = self.lock().proposals.get_mut(&number) {
-            one.renewal.finish();
+            one.held.finish();
             one.outcome = outcome;
         }
     }
