@@ -386,6 +386,7 @@ fn each_renewal_is_kept_with_who_made_it_after_the_loan_ends() {
         desk,
         at: at(day),
         by_patron: None,
+        as_shown: None,
     };
     let renew = |day: &str, desk| {
         let command = CirculationCommand::Renew(request(day, desk));
