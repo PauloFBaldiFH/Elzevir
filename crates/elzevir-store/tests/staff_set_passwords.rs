@@ -76,10 +76,12 @@ impl Library {
                 cardnumber: "100".to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
                 external_id: None,
                 cpf: None,
                 date_of_birth: None,
                 email: None,
+                second_email: None,
                 phone: None,
                 mobile_number: None,
                 address: None,
@@ -243,7 +245,7 @@ fn the_migration_marks_nobody() {
         .unwrap();
     // The first migration that has to run again; the later ones run twice without harm.
     connection
-        .pragma_update(None, "user_version", version.min(275))
+        .pragma_update(None, "user_version", version.min(279))
         .unwrap();
     drop(connection);
     let store = open(&dir);

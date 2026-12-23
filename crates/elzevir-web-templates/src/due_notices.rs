@@ -74,6 +74,8 @@ pub struct DueNoticesSection {
     pub form: DueNoticesForm,
     /// Whether the patron has no e-mail address, so no notice goes out.
     pub no_email: bool,
+    /// The patron has an e-mail address, but not the one the library sends notices to.
+    pub other_email: bool,
     /// Where the automatic renewal form posts, and whether it is on.
     pub auto_renew: (String, bool),
     /// Message key of what the last change did.

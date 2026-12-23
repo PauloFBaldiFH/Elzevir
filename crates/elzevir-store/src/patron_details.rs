@@ -62,7 +62,16 @@ fn ask(
     approve: bool,
 ) -> Result<DetailsOutput, Failed> {
     let (_, fields) = record(connection, patron)?;
-    checked_patron(applied(fields, changes).map_err(refused)?).map_err(refused)?;
+    let before = fields.date_of_birth;
+    let asked = checked_patron(applied(fields, changes).map_err(refused)?).map_err(refused)?;
+    let (_, limit) = crate::policy::age_limits(connection)?;
+    if asked.date_of_birth != before
+        && asked
+            .date_of_birth
+            .is_some_and(|born| limit.refuses(born, asked.enrolled))
+    {
+        return Err(refused(PatronRefusal::AbovePortalAgeLimit));
+    }
     check_required(changes, crate::policy::patron_form(connection)?).map_err(refused)?;
     forget(connection, patron)?;
     if approve {
@@ -177,7 +186,7 @@ pub(crate) fn requests(
         let fields = &record.fields;
         found.push(DetailRequest {
             patron,
-            name: [fields.first_name.as_deref(), Some(fields.surname.as_str())]
+            name: [fields.called(), Some(fields.surname.as_str())]
                 .into_iter()
                 .flatten()
                 .collect::<Vec<_>>()
