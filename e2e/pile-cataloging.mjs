@@ -70,7 +70,8 @@ function library(known, port) {
   writeFileSync(join(dir, "records.mrc"), Buffer.concat(known.map(marcRecord)));
   execFileSync(binary, ["import", "--data-dir", dir, join(dir, "records.mrc")]);
   if (port) {
-    const source = (name) => `[[draft_sources]]\nname = "Source ${name}"\nkind = "sru"\nurl = "http://127.0.0.1:${port}/${name}"\ntimeout_seconds = 30\n[draft_sources.fields]\nisbn = "bath.isbn"\ntitle = "dc.title"\nauthor = "dc.creator"\nany = "cql.anywhere"\n`;
+    // The silent one has a host of its own: a search asks one server of each host at a time.
+    const source = (name) => `[[draft_sources]]\nname = "Source ${name}"\nkind = "sru"\nurl = "http://${name === "silent" ? "localhost" : "127.0.0.1"}:${port}/${name}"\ntimeout_seconds = 30\n[draft_sources.fields]\nisbn = "bath.isbn"\ntitle = "dc.title"\nauthor = "dc.creator"\nany = "cql.anywhere"\n`;
     writeFileSync(join(dir, "elzevir.toml"), ["silent", "good", "other"].map(source).join("\n"));
   }
   const db = new DatabaseSync(join(dir, "elzevir.db"));
