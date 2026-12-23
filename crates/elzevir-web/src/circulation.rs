@@ -1248,7 +1248,7 @@ const fn is_unknown_code(refusal: &CirculationRefusal) -> bool {
 
 /// The exception the form opens, or the page that says why nobody authorized it: the form
 /// again, with what was typed (desk-exceptions.md, item 40).
-async fn opened(
+async fn exception_given(
     state: &AppState,
     session: &ActiveSession,
     parts: &Parts,
@@ -1325,7 +1325,7 @@ pub(crate) async fn circulate(
         let desks = (patrons, loans);
         return answer(&state, &session, headers, desks, patron, outcome).await;
     }
-    let exception = match opened(&state, &session, &parts, &form).await {
+    let exception = match exception_given(&state, &session, &parts, &form).await {
         Ok(exception) => exception,
         Err(refused) => {
             let found = match refused {
@@ -1361,7 +1361,7 @@ pub(crate) async fn circulate(
     };
     let desks = (patrons, loans);
     let asked = (&form, patron, on_site);
-    match told(
+    match told_after(
         &state,
         &session,
         (&desks.0, &desks.1),
@@ -1377,7 +1377,7 @@ pub(crate) async fn circulate(
 }
 
 /// What the page says of a desk operation just asked for.
-async fn told(
+async fn told_after(
     state: &AppState,
     session: &ActiveSession,
     (patrons, loans): (&Arc<dyn PatronDesk>, &Arc<dyn LoanDesk>),

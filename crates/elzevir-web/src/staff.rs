@@ -341,11 +341,7 @@ pub(crate) async fn log_out(
     }
 }
 
-fn start_session(
-    state: &AppState,
-    identity: elzevir_app::staff::StaffIdentity,
-    branch: Option<i64>,
-) -> Response {
+fn start_session(state: &AppState, identity: StaffIdentity, branch: Option<i64>) -> Response {
     let Ok(id) = state.inner.sessions.start_at(identity, branch) else {
         return (StatusCode::INTERNAL_SERVER_ERROR, "internal error").into_response();
     };

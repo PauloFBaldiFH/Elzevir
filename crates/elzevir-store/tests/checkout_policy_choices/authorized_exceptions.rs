@@ -76,7 +76,7 @@ fn the_store_reads_who_authorizes_before_lending() {
     active(true);
 
     ask(authorized(head, "chefe")).unwrap();
-    let logged = library.read(
+    let logged: String = library.read(
         "SELECT actor || ' ' || command FROM audit_log WHERE kind = 'circ.checkout'
           ORDER BY seq DESC LIMIT 1",
     );

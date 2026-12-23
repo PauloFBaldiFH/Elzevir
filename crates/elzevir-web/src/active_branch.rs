@@ -10,7 +10,7 @@ use axum::Form;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::staff::{ActiveBranchChanged, ActiveBranchError, Permission};
+use elzevir_app::staff::{ActiveBranchChanged, ActiveBranchError, Permission, StaffId};
 use elzevir_app::staff_profiles::Reach;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{BarBranch, I18n, StaffBranchRefused};
@@ -140,7 +140,7 @@ fn at(chosen: Option<i64>, ids: &[i64]) -> Option<i64> {
 
 /// Where a new session of `staff` starts: the branch the account chose last, read from the
 /// record of changes (item 51). Whether it still exists is asked when it is used.
-pub(crate) async fn starting(state: &AppState, staff: elzevir_app::staff::StaffId) -> Option<i64> {
+pub(crate) async fn starting(state: &AppState, staff: StaffId) -> Option<i64> {
     let record = state.active_branches.clone()?;
     // Without the record the session starts at the first branch: the sign-in goes on.
     tokio::task::spawn_blocking(move || record.last(staff))

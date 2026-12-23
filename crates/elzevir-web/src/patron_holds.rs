@@ -13,6 +13,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
+use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::hold_reasons::CancellationReasonId;
 use elzevir_app::holds::{
     GivingUp, HoldAside, HoldCancellation, HoldExceptionRefusal, HoldId, HoldLevel, HoldPlaced,
@@ -305,6 +306,20 @@ enum Asked {
     Suspension(HoldId, SuspensionChange),
 }
 
+impl Asked {
+    /// The exception a placing opens, taken out; the note stays for the page to show again.
+    fn take_exception(&mut self, outcome: &mut Outcome) -> Option<PostedException> {
+        let Self::Place {
+            note, exception, ..
+        } = self
+        else {
+            return None;
+        };
+        outcome.hold_note.clone_from(note);
+        exception.take()
+    }
+}
+
 /// Reads the form: the token, the desk, and what to do; `None` when a field is unknown or
 /// missing.
 fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>, Asked)> {
@@ -404,7 +419,7 @@ pub(crate) async fn change(
         return crate::refusal::lacks(&[Permission::Holds]);
     }
     let kept = kept_fields(&fields);
-    let Some((csrf, desk, asked)) = read_form(fields) else {
+    let Some((csrf, desk, mut asked)) = read_form(fields) else {
         return (StatusCode::BAD_REQUEST, "unknown field").into_response();
     };
     if !tokens_match(&session.csrf, &csrf) {
@@ -413,8 +428,20 @@ pub(crate) async fn change(
     let t = &state.inner.i18n;
     let patron = PatronId(id);
     let at = now(&state);
+    let desks = (Arc::clone(&patrons), Arc::clone(&loans));
     let mut outcome = Outcome::of(PatronSection::Holds, desk);
-    let mut posted = PostedException::default();
+    let posted = asked.take_exception(&mut outcome);
+    let exception = match authorized(&state, &session, &parts, posted.as_ref()).await {
+        Ok(exception) => exception,
+        Err(message) => {
+            outcome.notices.push(refused(message));
+            outcome.hold_exception = match exception_form(&state, &session, posted, kept).await {
+                Ok(form) => Some(form),
+                Err(response) => return response,
+            };
+            return answer(&state, &session, headers, desks, patron, outcome).await;
+        }
+    };
     let command = match asked {
         Asked::Place {
             barcode,
@@ -422,31 +449,10 @@ pub(crate) async fn change(
             pickup,
             days: (from, until),
             note,
-            exception,
+            ..
         } => {
-            outcome.hold_note.clone_from(&note);
             let Ok(pickup) = pickup.branch(&state, &barcode, desk).await else {
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
-            };
-            let exception = match exception {
-                Some(typed) => {
-                    posted = typed;
-                    let from = (crate::staff::origin(&parts), None);
-                    match crate::on_the_spot::given(&state, &session, from, &posted).await {
-                        Ok(exception) => Some(exception),
-                        Err(message) => {
-                            outcome.notices.push(refused(message));
-                            let form = exception_form(&state, &session, &posted, kept).await;
-                            match form {
-                                Ok(form) => outcome.hold_exception = Some(form),
-                                Err(response) => return response,
-                            }
-                            let desks = (patrons, loans);
-                            return answer(&state, &session, headers, desks, patron, outcome).await;
-                        }
-                    }
-                }
-                None => None,
             };
             CirculationCommand::PlaceHold(HoldRequest {
                 exception,
@@ -477,22 +483,13 @@ pub(crate) async fn change(
     let actor = session.identity.id;
     let writer = Arc::clone(&loans);
     match tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await {
-        Ok(Ok(CirculationOutput::HoldPlaced(placed))) => {
-            outcome.hold_note.clear();
-            outcome.notices.extend(placed_notices(t, &placed));
-        }
-        Ok(Ok(CirculationOutput::HoldCancelled)) => {
-            outcome.notices.push(ok(t.get("hold-cancelled")));
-        }
-        Ok(Ok(CirculationOutput::HoldSuspensionChanged)) => {
-            outcome.notices.push(ok(t.get("hold-suspension-changed")));
-        }
-        Ok(Ok(_)) => {}
+        Ok(Ok(output)) => told(t, &mut outcome, &output),
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
             outcome.notices = refusal_notices(t, &refusal);
-            if let Some(next) = exception_step(&refusal) {
-                outcome.notices.extend(next.map(|key| refused(t.get(key))));
-                match exception_form(&state, &session, &posted, kept).await {
+            if let CirculationRefusal::Hold(HoldRefused::Exception(refusal)) = &refusal {
+                let next = exception_line(refusal).map(|key| refused(t.get(key)));
+                outcome.notices.extend(next);
+                match exception_form(&state, &session, posted, kept).await {
                     Ok(form) => outcome.hold_exception = Some(form),
                     Err(response) => return response,
                 }
@@ -505,8 +502,39 @@ pub(crate) async fn change(
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     }
-    let desks = (patrons, loans);
     answer(&state, &session, headers, desks, patron, outcome).await
+}
+
+/// What the page says of a change of a hold that was made.
+fn told(t: &I18n, outcome: &mut Outcome, output: &CirculationOutput) {
+    match output {
+        CirculationOutput::HoldPlaced(placed) => {
+            outcome.hold_note.clear();
+            outcome.notices.extend(placed_notices(t, placed));
+        }
+        CirculationOutput::HoldCancelled => outcome.notices.push(ok(t.get("hold-cancelled"))),
+        CirculationOutput::HoldSuspensionChanged => {
+            outcome.notices.push(ok(t.get("hold-suspension-changed")));
+        }
+        _ => {}
+    }
+}
+
+/// The exception the form opens, or the line that says why nobody authorized it
+/// (desk-exceptions.md, item 40). A hold belongs to no desk.
+async fn authorized(
+    state: &AppState,
+    session: &ActiveSession,
+    parts: &Parts,
+    posted: Option<&PostedException>,
+) -> Result<Option<DeskException>, String> {
+    let Some(posted) = posted else {
+        return Ok(None);
+    };
+    let from = (crate::staff::origin(parts), None);
+    crate::on_the_spot::given(state, session, from, posted)
+        .await
+        .map(Some)
 }
 
 /// What was asked of the hold, for the form of the exception to ask it again.
@@ -526,26 +554,24 @@ fn kept_fields(fields: &[(String, String)]) -> Vec<(String, String)> {
         .collect()
 }
 
-/// Where a desk exception would place the refused hold, the line that says so; `None` when
-/// none would (desk-exceptions.md, item 37).
-const fn exception_step(refusal: &CirculationRefusal) -> Option<Option<&'static str>> {
-    let CirculationRefusal::Hold(HoldRefused::Exception(refusal)) = refusal else {
-        return None;
-    };
-    Some(match refusal {
+/// The line that says how a desk exception would place the refused hold (desk-exceptions.md,
+/// item 37); `None` when the refusal is of the exception itself and says it.
+const fn exception_line(refusal: &HoldExceptionRefusal) -> Option<&'static str> {
+    match refusal {
         HoldExceptionRefusal::NotPermitted(_) => Some("hold-exception-ask"),
         HoldExceptionRefusal::Needed(_) => Some("hold-exception-next"),
         HoldExceptionRefusal::Reason(_) => None,
-    })
+    }
 }
 
 /// The form that asks the refused hold again through a desk exception.
 async fn exception_form(
     state: &AppState,
     session: &ActiveSession,
-    posted: &PostedException,
+    posted: Option<PostedException>,
     kept: Vec<(String, String)>,
 ) -> Result<HoldExceptionForm, Response> {
+    let posted = posted.unwrap_or_default();
     Ok(HoldExceptionForm {
         kept,
         fields: posted.fields(session, offered_reasons(state).await?),
