@@ -13,6 +13,8 @@ mod described_tests;
 mod fund_orders;
 pub(crate) mod library;
 #[cfg(test)]
+mod loan_tests;
+#[cfg(test)]
 mod model_tests;
 #[cfg(test)]
 mod population_compiled_tests;
