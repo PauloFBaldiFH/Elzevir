@@ -937,7 +937,7 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
 }
 
 /// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b), and the
-/// report of overdue notices on paper (item 33e). An
+/// report of overdue notices on paper (item 33e), and who gets a copy of them (item 18d). An
 /// address that does not read as one stays in `[koha_legacy]`.
 fn notices(values: &mut Values) -> Option<Section> {
     let mut settings = Vec::new();
@@ -945,6 +945,7 @@ fn notices(values: &mut Values) -> Option<Section> {
         ("ReplytoDefault", "email_reply_to"),
         ("ReturnpathDefault", "email_return_path"),
         ("AddressForFailedOverdueNotices", "overdue_report_to"),
+        ("NoticeBcc", "notice_copy_to"),
     ] {
         let address = values.get(name).trim();
         if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
@@ -1239,6 +1240,24 @@ pub fn koha_card_length(text: &str) -> (u32, u32) {
     (number(start), number(end))
 }
 
+/// The fields of `StatisticsFields`, whose names Koha joins by bars. Empty is Koha's default.
+/// A name that is none of the fields that group Items brings nothing at all, so the report
+/// shows what the page would lack (docs/specs/circulation/loan-counts.md, item 6).
+///
+/// Koha: `C4::Members::Statistics::get_fields`
+fn loan_count_fields(text: &str) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    use elzevir_domain::loan_counts::LoanCountField;
+    let text = if text.is_empty() {
+        "location|itype|ccode"
+    } else {
+        text
+    };
+    let fields: Option<Vec<LoanCountField>> =
+        text.split('|').map(LoanCountField::from_koha).collect();
+    OptionSet::of(fields?.into_iter().map(LoanCountField::koha_name)).map(ChoiceValue::OptionSet)
+}
+
 /// The value Koha applies for `choice`, whose preference `name` the dump has: `None` when it
 /// is not brought.
 fn choice_value(
@@ -1341,6 +1360,7 @@ fn koha_choice_value(
             return elzevir_domain::policy_consent::PolicyConsent::from_koha(text)
                 .map(|value| ChoiceValue::Option(OptionName(value.name())));
         }
+        ChoiceKey::LoanCountFields => return loan_count_fields(text),
         // Koha's 0 closes at the next run, the day after the answer; here zero is never
         // (privacy-policy-consent.md, item 19).
         ChoiceKey::UnsubscribeReflectionDays if text == "0" => {
@@ -1664,6 +1684,7 @@ mod tests {
             ("ReplytoDefault", " atendimento@example.org"),
             ("ReturnpathDefault", "devolvidos@example.org"),
             ("AddressForFailedOverdueNotices", "avisos@example.org"),
+            ("NoticeBcc", "copias@example.org"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1699,7 +1720,8 @@ mod tests {
             table(
                 "email_reply_to = \"atendimento@example.org\"\n\
                  email_return_path = \"devolvidos@example.org\"\n\
-                 overdue_report_to = \"avisos@example.org\""
+                 overdue_report_to = \"avisos@example.org\"\n\
+                 notice_copy_to = \"copias@example.org\""
             )
             .into()
         );
@@ -1908,6 +1930,32 @@ mod tests {
         let default = prefs_config(&preferences(&[("maxoutstanding", "5")]));
         assert!(default.report.lines.is_empty());
         assert_eq!(default.report.at_default, 1);
+    }
+
+    /// loan-counts.md, item 6: the fields come whole or stay in the report, and an empty
+    /// preference is Koha's default.
+    #[test]
+    fn the_fields_of_the_loan_counts_come_whole_or_not_at_all() {
+        use crate::circulation_settings::{ChoiceKey, ChoiceValue};
+        let read = |text: &str| match koha_choice_value(ChoiceKey::LoanCountFields, text) {
+            Some(ChoiceValue::OptionSet(set)) => Some(set.names()),
+            Some(other) => panic!("not a set: {other:?}"),
+            None => None,
+        };
+        assert_eq!(read("homebranch|ccode"), Some(vec!["ccode", "homebranch"]));
+        assert_eq!(read(""), Some(vec!["location", "itype", "ccode"]));
+        assert_eq!(read("location|barcode"), None);
+        let config = prefs_config(&preferences(&[("StatisticsFields", "location|barcode")]));
+        assert!(config.report.policy_choices.is_empty());
+        assert!(
+            config
+                .report
+                .lines
+                .iter()
+                .any(|line| line.name == "StatisticsFields"),
+            "{:?}",
+            config.report.lines
+        );
     }
 
     /// patron-form.md, item 9: any column of a field makes it required; only every one of

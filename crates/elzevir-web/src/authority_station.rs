@@ -3,20 +3,26 @@
 //! (docs/specs/catalog/authority-sources.md, items 16 to 19): each source asked on
 //! its own; "Approve" fills the form's row and stores nothing.
 
+use std::sync::Arc;
+
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::authority_sources::{
-    AuthorityDraft, AuthorityObservation, AuthorityQuery, review_page,
+    AuthorityDraft, AuthorityObservation, AuthorityQuery, AuthoritySource, review_page,
 };
 use elzevir_app::drafts::{DRAFTS_PER_PAGE, DraftQueryError, MAX_DRAFT_PAGE, SourceOutcome};
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{AuthorityApproval, DraftAnswer, DraftLine, DraftOutcome, I18n};
 use serde::Deserialize;
 
 use crate::record_form::{subject_kind, subject_names};
 use crate::staff::current_session;
 use crate::{AppState, render};
+
+/// The authority servers each operator's search asks
+/// (docs/specs/catalog/copy-cataloging.md, item 4a).
+pub(crate) type AuthoritySourcesOf = Arc<dyn Fn(StaffId) -> Arc<dyn AuthoritySource> + Send + Sync>;
 
 /// The query string of one source's answer (item 18).
 #[derive(Deserialize)]
@@ -87,7 +93,7 @@ pub(crate) async fn answer(
             Ok(())
         };
         check_access()?;
-        let answer = sources
+        let answer = sources(operator.id)
             .search_one_authority(index, &query, page)
             .ok_or(StatusCode::NOT_FOUND)?;
         let outcome = shown(

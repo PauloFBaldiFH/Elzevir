@@ -348,6 +348,7 @@ fn a_visit_gives_one_notice_of_each_kind_until_the_sender_runs() {
             desk: None,
             at: at("2026-12-02"),
             by_patron: None,
+            as_shown: None,
         })),
     );
     assert!(renewed.is_ok(), "{renewed:?}");

@@ -6,14 +6,15 @@ use serde_json::{Value, json};
 
 use super::guide::SystemGuide;
 use super::{
-    Call, Output, Ran, References, Shown, ToolsFailure, guide, item, patron, record, search,
+    Call, Output, Ran, References, Shown, ToolsFailure, guide, item, patron, record, renewal,
+    search,
 };
 use crate::catalog::CatalogReader;
 use crate::listing::CatalogListing;
 use crate::search::SearchIndex;
 use crate::staff::Permission;
 
-/// A tool the model may ask for. None of them writes or reaches the network.
+/// A tool the model may ask for. None of them changes anything or reaches the network.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Tool {
@@ -31,6 +32,8 @@ pub enum Tool {
     ItemSituation,
     /// Counts what waits for the desk.
     DeskCounts,
+    /// Says what the renewal of a patron's loans would give, for the person to confirm.
+    PrepareRenewal,
 }
 
 /// What of a tool's outcome may return to the model (section 6 of the specification).
@@ -56,7 +59,7 @@ pub struct ToolOffer {
 
 impl Tool {
     /// Every tool.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::SearchCatalog,
         Self::ReadRecord,
         Self::FindScreen,
@@ -64,6 +67,7 @@ impl Tool {
         Self::PatronSituation,
         Self::ItemSituation,
         Self::DeskCounts,
+        Self::PrepareRenewal,
     ];
 
     /// The tools of a conversation, with the ones about patrons only when the library
@@ -85,6 +89,7 @@ impl Tool {
             Self::PatronSituation => "patron_situation",
             Self::ItemSituation => "item_situation",
             Self::DeskCounts => "desk_counts",
+            Self::PrepareRenewal => "prepare_renewal",
         }
     }
 
@@ -101,7 +106,7 @@ impl Tool {
             | Self::ItemSituation
             | Self::DeskCounts => Permission::StaffInterface,
             // As the patron's record.
-            Self::PatronSituation => Permission::OperateDesk,
+            Self::PatronSituation | Self::PrepareRenewal => Permission::OperateDesk,
         }
     }
 
@@ -111,7 +116,7 @@ impl Tool {
         match self {
             Self::SearchCatalog | Self::ReadRecord | Self::ItemSituation => Privacy::Bibliographic,
             Self::FindScreen | Self::Explain | Self::DeskCounts => Privacy::System,
-            Self::PatronSituation => Privacy::Patron,
+            Self::PatronSituation | Self::PrepareRenewal => Privacy::Patron,
         }
     }
 
@@ -126,6 +131,7 @@ impl Tool {
             Self::PatronSituation => (patron::DESCRIPTION, patron::schema()),
             Self::ItemSituation => (item::DESCRIPTION, item::schema()),
             Self::DeskCounts => (guide::DESK_COUNTS, guide::desk_schema()),
+            Self::PrepareRenewal => (renewal::DESCRIPTION, renewal::schema()),
         };
         ToolOffer {
             name: self.name(),
@@ -216,6 +222,9 @@ impl Toolbox<'_> {
             }
             Tool::ItemSituation => {
                 decoded(arguments).and_then(|asked| item::run(self, references, &asked))
+            }
+            Tool::PrepareRenewal => {
+                decoded(arguments).and_then(|asked| renewal::run(self, references, &asked))
             }
             Tool::DeskCounts => decoded(arguments)
                 .map(|guide::Nothing {}| guide::desk(self.guide.desk(), references)),

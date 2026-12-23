@@ -9,6 +9,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod assistant_renewals;
 mod assistant_site;
 mod fictional_catalog;
 mod simulated_provider;

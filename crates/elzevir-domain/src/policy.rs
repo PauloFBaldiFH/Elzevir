@@ -32,6 +32,7 @@ use crate::hold::{HoldPickup, HoldSettings};
 use crate::hold_days::{HoldDaysRules, RequiredHoldDays, counted_until};
 use crate::hold_end::{DefaultHoldEnd, HoldEndUnit};
 use crate::hold_pickup::MovableStatuses;
+use crate::loan_counts::LoanCountFields;
 use crate::lost_item::LostSettings;
 use crate::notice::{NoticeSettings, OverdueRestrictionEnd};
 use crate::notice_email::NoticeEmail;
@@ -382,6 +383,8 @@ pub struct CirculationRow {
     /// `circulation.enrolment.change_staff_password` (Koha:
     /// `ForcePasswordResetWhenSetByStaff`).
     pub change_staff_password: Option<bool>,
+    /// `circulation.loans.loan_count_fields` (Koha: `StatisticsFields`).
+    pub loan_count_fields: Option<LoanCountFields>,
     /// `circulation.loans.renewal_base` (Koha:
     /// `ManualRenewalPeriodBase`).
     pub renewal_base: Option<RenewalBase>,
@@ -513,6 +516,7 @@ impl CirculationRow {
         policy_consent: None,
         unsubscribe_reflection_days: None,
         change_staff_password: None,
+        loan_count_fields: None,
         renewal_base: None,
         automatic_renewal_base: None,
         automatic_renewal_notices: None,
@@ -666,6 +670,7 @@ pub struct CirculationPolicy {
     policy_consent: Resolved<PolicyConsent>,
     unsubscribe_reflection_days: Resolved<u32>,
     change_staff_password: Resolved<bool>,
+    loan_count_fields: Resolved<LoanCountFields>,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -1077,6 +1082,17 @@ const fn koha_movable_statuses() -> MovableStatuses {
     }
 }
 
+/// The value a new Koha installation has for `StatisticsFields`, from the registry.
+const fn koha_loan_count_fields() -> LoanCountFields {
+    match ChoiceKey::LoanCountFields.info().value {
+        ChoiceType::OptionSet { koha_default, .. } => LoanCountFields::from_names(koha_default),
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. } => LoanCountFields::NONE,
+    }
+}
+
 /// The value a new Koha installation has for a money choice of the registry.
 const fn koha_money(choice: ChoiceKey) -> MoneyLimit {
     match choice.info().value {
@@ -1421,6 +1437,10 @@ impl CirculationPolicy {
             change_staff_password: saved_or_koha(
                 row.saved(row.change_staff_password),
                 koha_boolean(ChoiceKey::ChangeStaffPassword),
+            ),
+            loan_count_fields: saved_or_koha(
+                row.saved(row.loan_count_fields),
+                koha_loan_count_fields(),
             ),
             patron_changes_pickup: saved_or_koha(
                 row.saved(row.patron_changes_pickup),
@@ -1948,6 +1968,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn change_staff_password(&self) -> Resolved<bool> {
         self.change_staff_password
+    }
+
+    /// The fields of the Item that split the loan counts of the patron record (Koha:
+    /// `StatisticsFields`, `location|itype|ccode`).
+    #[must_use]
+    pub const fn loan_count_fields(&self) -> Resolved<LoanCountFields> {
+        self.loan_count_fields
     }
 
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
