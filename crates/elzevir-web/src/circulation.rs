@@ -833,6 +833,10 @@ async fn around(
     Ok(((desks, messages, policy), send))
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one line for each field of the record"
+)]
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
