@@ -158,6 +158,24 @@ fn wants_notices(library: &Library, patron: PatronId) {
         .unwrap();
 }
 
+/// What a hold may have besides its place, by column.
+const HOLD_DATA: [(&str, &str); 4] = [
+    ("starts_on", "2026-11-19"),
+    ("wanted_until", "2026-12-30"),
+    ("note", "Large print, please"),
+    ("passed_on", "2026-11-18"),
+];
+
+fn hold_data(library: &Library, hold: HoldId) {
+    let file = library.read::<String>("SELECT file FROM pragma_database_list");
+    let connection = rusqlite::Connection::open(file).unwrap();
+    for (column, value) in HOLD_DATA {
+        let sql = format!("UPDATE holds SET {column} = ?2 WHERE id = ?1");
+        let changed = connection.execute(&sql, (hold.0, value)).unwrap();
+        assert_eq!(changed, 1, "{column}");
+    }
+}
+
 /// A hold in the middle of the queue and suspended until a day goes back to its place, one
 /// set aside waits again, and a lost Item is lost again: nothing else differs in any table.
 #[test]
@@ -185,6 +203,8 @@ fn undoing_leaves_everything_as_before_the_checkout() {
     )
     .unwrap();
     wants_notices(&library, caio);
+    hold_data(&library, second.hold);
+    hold_data(&library, first.hold);
 
     // From the middle of the queue, a lost Item, and a notice that has not gone out.
     let before = everything(&dir);
@@ -482,4 +502,26 @@ fn the_snapshot_of_a_hold_knows_every_column() {
         "created_at expires_on found id instance_id item_id item_level patron_id pickup_id \
          placed_on priority suspended suspended_until waiting_since"
     );
+}
+
+/// A checkout that charged the fee of the hold it answered is not undone: the debit is in the
+/// account, and may be paid already.
+#[test]
+fn a_checkout_that_charged_the_fee_of_a_hold_is_not_undone() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = lending(&dir);
+    library.rules(&[("reservesallowed", "5"), ("hold_fee", "1.50")]);
+    super::hold_fees::option(&library, ChoiceKey::HoldFeeMode, "any_time_is_collected");
+    let ana = library.patron;
+    library
+        .hold(ana, "0001", HoldLevel::Record, library.annex)
+        .unwrap();
+    let lent = lend_as(&library, None, (ana, "0001"));
+    assert_eq!(lent.hold_fee, Some(Money(150)));
+    let before = everything(&dir);
+    assert_eq!(
+        undo(&library, (ana, "0001"), &lent),
+        Err(UndoRefusal::Happened(HappenedSince::Charged))
+    );
+    assert_eq!(differences(&before, &everything(&dir)), NOTHING);
 }

@@ -149,6 +149,10 @@ fn before(hold: Option<i64>) -> BeforeCheckout {
                 expires_on: None,
                 suspended: false,
                 suspended_until: None,
+                starts_on: None,
+                wanted_until: None,
+                note: None,
+                passed_on: None,
             })
         }),
     }

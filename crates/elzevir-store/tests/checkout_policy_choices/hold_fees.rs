@@ -122,7 +122,7 @@ fn third(state: &str) -> ItemStatus {
 }
 
 /// Chooses `value`, with the reason a choice that moves money asks for.
-fn option(library: &Library, choice: ChoiceKey, value: &'static str) {
+pub(super) fn option(library: &Library, choice: ChoiceKey, value: &'static str) {
     change(
         library,
         CirculationSettingsCommand::Save {
