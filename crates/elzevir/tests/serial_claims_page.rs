@@ -511,6 +511,44 @@ fn the_page_lists_vendors_and_issues_and_says_when_claims_cannot_go() {
     );
 }
 
+/// The message is seen before it goes, for one issue and for all of the vendor's; the mail
+/// server of the test takes one message, which is the claim's.
+fn sees_the_message_first(
+    address: SocketAddr,
+    session: &str,
+    token: &str,
+    [eight, eleven]: [&str; 2],
+) {
+    // The message is seen first, for one issue and for all of them, and nothing goes.
+    let one = [
+        ("csrf", token),
+        ("fornecedor", "1"),
+        ("fasciculo", eight),
+        ("acao", "ver"),
+    ];
+    let seen = post(address, session, PAGE, &one);
+    assert_status(&seen, 200);
+    assert!(seen.contains("The message for 1 issue"), "{seen}");
+    assert!(
+        seen.contains("Claim of serial issues not received"),
+        "{seen}"
+    );
+    assert!(
+        seen.contains("Revista Fictícia de Letras: No. 8, expected on")
+            && !seen.contains("Revista Fictícia de Letras: No. 11, expected on"),
+        "{seen}"
+    );
+    let all = [one[0], one[1], ("acao", "ver-todos")];
+    let seen = post(address, session, PAGE, &all);
+    assert!(seen.contains("The message for 2 issues"), "{seen}");
+    for id in [eight, eleven] {
+        let sent_again = format!("type=\"hidden\" name=\"fasciculo\" value=\"{id}\"");
+        assert!(seen.contains(&sent_again), "{seen}");
+    }
+    let empty = [one[0], one[1], one[3]];
+    assert_status(&post(address, session, PAGE, &empty), 422);
+}
+
 #[test]
 fn a_claim_goes_by_e_mail_and_then_counts_and_marks_the_issues() {
     let data = tempfile::tempdir().unwrap();
@@ -531,15 +569,22 @@ fn a_claim_goes_by_e_mail_and_then_counts_and_marks_the_issues() {
     );
     assert_status(&none, 422);
     let (eight, eleven) = (ticked_id(&vendor, "No. 8"), ticked_id(&vendor, "No. 11"));
+    let token = csrf(&vendor);
+    sees_the_message_first(address, &session, &token, [&eight, &eleven]);
+    let untouched = "SELECT count(*) FROM serial_issues WHERE claims > 0";
+    assert_eq!(count(data.path(), untouched), 0);
+
+    // "Send this message" sends what was shown.
     let claimed = post(
         address,
         &session,
         PAGE,
         &[
-            ("csrf", &csrf(&vendor)),
+            ("csrf", &token),
             ("fornecedor", "1"),
             ("fasciculo", &eight),
             ("fasciculo", &eleven),
+            ("acao", "enviar"),
         ],
     );
     assert_status(&claimed, 303);

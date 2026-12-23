@@ -264,6 +264,8 @@ pub enum FixedList {
     Weekday,
     /// The months of a year, from 1.
     MonthOfYear,
+    /// The Dewey main classes, each by its first number: 0, 100, and so on to 900.
+    MainClass,
 }
 
 /// What a calendar day is part of, or is within it. A field of days has them all, each named
@@ -418,6 +420,8 @@ pub enum Source {
     First,
     /// The year in this column, which holds a date as the publication writes it.
     Year(&'static str),
+    /// The Dewey main class of the call number in this column, when it begins with a class.
+    MainClass(&'static str),
     /// The day, the hour, or for a [`Kind::Moment`] the day and time, in this column, which
     /// holds a moment with the offset of the library's clock when it was written.
     Clock(&'static str),
@@ -624,7 +628,9 @@ fn flaws(entity: &Entity) -> Vec<String> {
     let mut flaws = names_flaws(entity);
     for field in entity.fields {
         let personal = match field.source {
-            Source::Column(column) | Source::Year(column) => personal_of(column),
+            Source::Column(column) | Source::Year(column) | Source::MainClass(column) => {
+                personal_of(column)
+            }
             Source::Clock(column) => {
                 if !matches!(field.kind, Kind::Date | Kind::Moment | Kind::Number) {
                     flaws.push(format!("{} is nothing of a moment", field.name));

@@ -206,6 +206,9 @@ need a second mode for whatever takes two steps.
   requires. This ADR changes none of them.
 - **Two migrations** are expected: profiles and usage (E3) and proposals
   (E6). Each number is asked of the lane that holds the migration queue.
+  Stage E6 found that proposals need none: they live with the
+  conversation, and the command itself refuses a state that is no longer
+  the one shown (section 7 of the assistant specification).
 - **Capture keeps working.** It shares the transport, so its integration
   tests and browser script are the guard while the provider layer grows.
 
