@@ -2470,7 +2470,7 @@ koha-left-group-additional-fields-do = Neither the fields nor their values are b
 koha-left-group-attachments = Files kept inside the Koha database
 koha-left-group-attachments-do = None is brought: save the ones the library needs.
 koha-left-group-cataloguing = Cataloging frameworks and rules over MARC fields
-koha-left-group-cataloguing-do = Nothing to do: Elzevir has one form with every field.
+koha-left-group-cataloguing-do = Nothing to do: Elzevir has one form with every field. What the frameworks required is offered as a suggestion under Administration, in “What the library expects of a record”.
 koha-left-group-plugins = Plugins
 koha-left-group-plugins-do = Koha plugins do not run in Elzevir: look for the same function before the switch.
 koha-left-group-other-tables = Tables Koha 26.05 does not create
@@ -9232,6 +9232,11 @@ quality-rules-missing = { $count ->
        *[other] { $count } records lack it
     }
 quality-rules-saved = Rules saved. They are in force now.
+quality-suggested-title = From your Koha
+quality-suggested-koha = The cataloging frameworks of your Koha required these properties, and nothing asks for them here yet. None counts until you save it.
+quality-suggested-group = { $entity }: { $names }
+quality-suggested-mark = Mark them below and see the preview
+quality-suggested-without = No rule here asks for the same as these fields, also required there: { $fields }.
 quality-rules-error-stale = Nothing was saved: someone changed these rules meanwhile. What you marked is still here; the counts above are of the rules saved now. Save again to replace them.
 quality-mark = { $count ->
         [one] { $count } missing
