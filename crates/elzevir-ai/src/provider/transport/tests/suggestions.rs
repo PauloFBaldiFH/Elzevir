@@ -20,6 +20,7 @@ fn fields(title: Option<&str>, contributor: bool) -> CaptureFields {
             Vec::new()
         },
         isbns: vec!["0-306-40615-2".into(), "9788560342013".into()],
+        ..Default::default()
     }
 }
 
@@ -175,6 +176,15 @@ async fn rejects_mixed_scope_isbns_and_forged_provenance_without_echoing_text() 
         (
             MissingWorkFields::TitleAndContributions,
             r#"{"Work":{"title":"Private"},"Instance":{"identifiedBy":[{"Isbn":"9780306406157"}]}}"#,
+        ),
+        // A model that has only an ISBN guesses these.
+        (
+            MissingWorkFields::Title,
+            r#"{"Work":{"title":"Private"},"Instance":{"provisionActivity":{"date":"2008"}}}"#,
+        ),
+        (
+            MissingWorkFields::Title,
+            r#"{"Work":{"title":"Private","language":["por"]}}"#,
         ),
     ] {
         assert!(matches!(

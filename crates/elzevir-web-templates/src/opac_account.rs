@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{AccountRow, HoldSuspensionAction, I18n};
+use crate::{AccountRow, HoldSuspensionAction, I18n, OwnRenewalOffer};
 
 /// What the "Patron account" panel shows.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -305,6 +305,9 @@ pub struct OpacAccount<'a> {
     /// The warning that the enrolment ended or is about to end
     /// (docs/specs/circulation/expiry-notices.md, item 13).
     pub enrolment: Option<String>,
+    /// The renewal of the enrolment by the patron, or what stops it
+    /// (docs/specs/circulation/self-renewal.md, item 6).
+    pub own_renewal: Option<OwnRenewalOffer>,
     /// The library's messages to the patron that they have not read, the latest first
     /// (docs/specs/circulation/patron-messages.md, item 4).
     pub messages: Vec<crate::OpacMessageRow>,

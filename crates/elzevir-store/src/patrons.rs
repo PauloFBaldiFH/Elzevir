@@ -125,7 +125,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::RegistrationRequest(request) => {
             crate::self_registration::apply_request(connection, request)?
         }
-        PatronCommand::Enrolment(command) => crate::patron_enrolment::apply(connection, command)?,
+        PatronCommand::Enrolment(command) => crate::patron_enrolment::apply(tx, command)?,
         PatronCommand::Details(command) => crate::patron_details::apply(connection, command)?,
         PatronCommand::Message(command) => {
             crate::patron_messages::apply(connection, tx.actor(), command)?
@@ -401,11 +401,14 @@ fn change_category(
         CategoryChange::SetShelfPickup { category, allowed } => {
             allow(connection, category, allowed)
         }
+        CategoryChange::SetSelfRenewal { category, rule } => {
+            crate::self_renewal::set_category(connection, category, &rule)
+        }
         CategoryChange::Delete(category) => delete_category(connection, category),
     }
 }
 
-/// Deletes a category that nothing uses.
+/// Deletes a category nothing uses.
 fn delete_category(
     connection: &Connection,
     category: PatronCategoryId,

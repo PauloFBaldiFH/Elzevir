@@ -178,6 +178,13 @@
 <button type="submit" name="action" value="remove" formnovalidate>{{ t.get("call-remove-confirm") }}</button></details>{% endif %}
 </div>
 <output class="call-wide" aria-live="polite"></output>
+<fieldset class="call-wide call-trial" data-error="{{ t.get("edit-failed") }}" hidden>
+<legend>{{ t.get("call-trial") }}</legend>
+<p class="form-hint">{{ t.get("call-trial-hint") }}</p>
+<div class="call-trial-field"><label>{{ t.get("call-trial-barcode") }}<input name="trial" maxlength="256" autocomplete="off" spellcheck="false"></label>
+<button type="button">{{ t.get("call-trial-see") }}</button></div>
+<output aria-live="polite"></output>
+</fieldset>
 </form>
 </details>
 {% endfor %}
