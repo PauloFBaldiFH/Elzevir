@@ -376,7 +376,7 @@ pub use staff_profiles::{
 };
 pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
-    QualityRulesPage,
+    QualityRulesPage, QualitySuggestion,
 };
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
