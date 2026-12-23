@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use axum::http::StatusCode;
 use elzevir_app::assistant::{EditField, EditShown, EditSide, Edited, Shown};
 use elzevir_app::catalog::CatalogRefusal;
 use elzevir_app::editing::EditFailed;
@@ -60,7 +61,7 @@ pub(super) fn draw(t: &I18n, shown: &EditShown, made: &Zoned) -> AssistantEditCa
                 .iter()
                 .map(|one| AssistantSubject {
                     heading: one.heading.clone(),
-                    detail: detail(t, one.kind, one.thesaurus.as_deref()),
+                    detail: subject_detail(t, one.kind, one.thesaurus.as_deref()),
                 })
                 .collect(),
             existing: existing.iter().map(|one| one.heading.clone()).collect(),
@@ -77,7 +78,7 @@ pub(super) fn draw(t: &I18n, shown: &EditShown, made: &Zoned) -> AssistantEditCa
 }
 
 /// What a subject names, and the list it comes from.
-fn detail(t: &I18n, kind: SubjectKind, thesaurus: Option<&str>) -> String {
+pub(crate) fn subject_detail(t: &I18n, kind: SubjectKind, thesaurus: Option<&str>) -> String {
     let kind = subject_names(kind).map(|(_, key)| t.get(key));
     let parts: Vec<String> = kind
         .into_iter()
@@ -128,18 +129,25 @@ pub(super) async fn carry_out(state: &AppState, asker: &Asker, shown: EditShown)
             }],
             undo: save.map(undoing::address),
         },
-        Ok(
-            Ok(None)
-            | Err(EditFailed::Refused(
-                CatalogRefusal::Stale { .. }
-                | CatalogRefusal::UnknownWork(_)
-                | CatalogRefusal::UnknownInstance(_),
-            )),
-        ) => none("assistant-edit-changed"),
-        Ok(Err(EditFailed::Refused(refusal))) => {
-            none(field_refusal(&refusal).map_or("assistant-edit-refused", |(_, key)| key))
-        }
-        Ok(Err(EditFailed::Busy)) => none("assistant-edit-busy"),
-        Ok(Err(EditFailed::Unavailable(_))) | Err(_) => none("assistant-edit-unsure"),
+        Ok(Ok(None)) => none("assistant-edit-changed"),
+        Ok(Err(error)) => none(failed_edit(&error).1),
+        Err(_) => none("assistant-edit-unsure"),
+    }
+}
+
+/// The status and the message of an edit that did not go in.
+pub(crate) fn failed_edit(error: &EditFailed) -> (StatusCode, &'static str) {
+    match error {
+        EditFailed::Refused(
+            CatalogRefusal::Stale { .. }
+            | CatalogRefusal::UnknownWork(_)
+            | CatalogRefusal::UnknownInstance(_),
+        ) => (StatusCode::CONFLICT, "assistant-edit-changed"),
+        EditFailed::Refused(refusal) => (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            field_refusal(refusal).map_or("assistant-edit-refused", |(_, key)| key),
+        ),
+        EditFailed::Busy => (StatusCode::SERVICE_UNAVAILABLE, "assistant-edit-busy"),
+        EditFailed::Unavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, "assistant-edit-unsure"),
     }
 }

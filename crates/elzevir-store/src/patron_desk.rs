@@ -411,6 +411,7 @@ impl PatronDesk for ElzevirStore {
                             c.tell_enrolment_end, c.self_renewal, c.self_renewal_before,
                             c.self_renewal_after, c.self_renewal_debt,
                             c.self_renewal_questions, c.self_renewal_refusal,
+                            c.age_from, c.age_to, c.next_category_id,
                             c.long_overdue_spared,
                             c.shelf_pickup_allowed
                      FROM patron_categories c ORDER BY c.name, c.id",
@@ -440,7 +441,8 @@ impl PatronDesk for ElzevirStore {
                         },
                         expiry_notice: row.get(9)?,
                         self_renewal: crate::self_renewal::rule(row, 10)?,
-                        long_overdue_spared: row.get(16)?,
+                        ages: crate::category_ages::ages(row, 16)?,
+                        long_overdue_spared: row.get(19)?,
                         shelf_pickup_allowed: row.get(17)?,
                     })
                 })?;
