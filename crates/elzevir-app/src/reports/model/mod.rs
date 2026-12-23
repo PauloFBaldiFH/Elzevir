@@ -43,11 +43,13 @@ pub enum EntityId {
     Identifier,
     /// A branch of the library.
     Branch,
+    /// One Item lent once, whether it came back or not.
+    Loan,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -60,6 +62,7 @@ impl EntityId {
         Self::WorkRelation,
         Self::Identifier,
         Self::Branch,
+        Self::Loan,
     ];
 
     /// The declaration of this entity.
@@ -78,6 +81,7 @@ impl EntityId {
             Self::WorkRelation => &entities::WORK_RELATION,
             Self::Identifier => &entities::IDENTIFIER,
             Self::Branch => &entities::BRANCH,
+            Self::Loan => &entities::LOAN,
         }
     }
 }
@@ -87,8 +91,36 @@ impl EntityId {
 pub enum Scope {
     /// Every row of the institution.
     Institution,
-    /// Only the rows of the branches granted to the operator for reports, by this column.
-    GrantedBranch(&'static str),
+    /// Only the rows of the branches granted to the operator for reports. A row is of each
+    /// branch these columns name.
+    GrantedBranch(&'static [&'static str]),
+}
+
+/// Where the rows of an entity are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Stored {
+    /// In this table.
+    Table(&'static str),
+    /// In several tables, each with some of the rows, read one after the other.
+    Arms(&'static [Arm]),
+}
+
+/// A table with some of the rows of an entity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Arm {
+    /// The table.
+    pub table: &'static str,
+    /// Each column of the entity, in the same order in every arm: its name, and what it is
+    /// in this table.
+    pub columns: &'static [(&'static str, &'static str)],
+}
+
+impl Arm {
+    /// What a column of the entity is in this table.
+    #[must_use]
+    pub fn column(&self, name: &str) -> Option<&'static str> {
+        (self.columns.iter()).find_map(|(column, is)| (*column == name).then_some(*is))
+    }
 }
 
 /// One entity as its owner declares it.
@@ -102,8 +134,10 @@ pub struct Entity {
     pub owner: Owner,
     /// Which rows an operator may read.
     pub scope: Scope,
+    /// What an account needs, beyond the Report Studio, to read any row.
+    pub needs: Option<Permission>,
     /// Where it is stored, one row per entity.
-    pub table: &'static str,
+    pub stored: Stored,
     /// The integer columns that identify a row, in the order rows follow when nothing else
     /// sorts them: one, or the row it belongs to and its position there.
     pub key: &'static [&'static str],
@@ -156,6 +190,8 @@ pub enum Kind {
     /// A calendar day, stored as `YYYY-MM-DD`. Imported data may hold another text, which
     /// is no day.
     Date,
+    /// A day and its time by the clock of the library. It is compared by its day.
+    Moment,
     /// An amount in cents of the library's currency.
     Money,
     /// Zero is no; any other number is yes.
@@ -343,6 +379,9 @@ pub enum Source {
     Year(&'static str),
     /// The Dewey main class of the call number in this column, when it begins with a class.
     MainClass(&'static str),
+    /// The day, the hour, or for a [`Kind::Moment`] the day and time, in this column, which
+    /// holds a moment with the offset of the library's clock when it was written.
+    Clock(&'static str),
     /// The first entry of one list of this row that is of one kind.
     Entry(EntryOf),
     /// What kind of content an Instance has, by its classes and those of its Work.
@@ -382,6 +421,9 @@ pub struct Rows {
     pub through: &'static [&'static str],
     /// The yes or no field of the last entity that a row must have as yes to count.
     pub only: Option<&'static str>,
+    /// Whether the count is a fact of the row it is shown on, which whoever sees that row may
+    /// know: rows count whatever their branch, and without the permission their entity needs.
+    pub whole: bool,
 }
 
 impl Field {
@@ -413,6 +455,14 @@ impl Field {
         }
     }
 
+    /// Read from this column, which holds a moment.
+    const fn clock(self, column: &'static str) -> Self {
+        Self {
+            source: Source::Clock(column),
+            ..self
+        }
+    }
+
     const fn column(self, column: &'static str) -> Self {
         Self {
             source: Source::Column(column),
@@ -426,6 +476,7 @@ impl Field {
             source: Source::Rows(Rows {
                 through,
                 only: None,
+                whole: false,
             }),
             ..self
         }
@@ -496,26 +547,29 @@ fn flaws(entity: &Entity) -> Vec<String> {
             .iter()
             .any(|declared| declared.table == table && declared.personal.contains(&column))
     };
-    let word =
-        |name: &str| !name.is_empty() && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
-    let mut flaws = Vec::new();
-    let names: Vec<_> = (entity.fields.iter().map(|field| field.name))
-        .chain(entity.relations.iter().map(|relation| relation.name))
-        .chain(entity.many.iter().map(|many| many.name))
-        .collect();
-    for (at, name) in names.iter().enumerate() {
-        if names.iter().take(at).any(|earlier| earlier == name) {
-            flaws.push(format!("{name} is declared twice"));
-        }
-        // A tag of an exchange format has digits; a name of the model never does.
-        if !word(name) {
-            flaws.push(format!("{name} is not a plain word"));
-        }
-    }
+    let personal_of = |column: &'static str| match entity.stored {
+        Stored::Table(table) => personal_column(table, column),
+        // What a column is in an arm can name columns of other tables too.
+        Stored::Arms(arms) => arms.iter().filter_map(|arm| arm.column(column)).any(|is| {
+            let mut words = is.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+            words.any(|word| {
+                let mut personal = PERSONAL_TABLES.iter().flat_map(|table| table.personal);
+                personal.any(|column| *column == word)
+            })
+        }),
+    };
+    let stored_in = |table| entity.stored == Stored::Table(table);
+    let mut flaws = names_flaws(entity);
     for field in entity.fields {
         let personal = match field.source {
             Source::Column(column) | Source::Year(column) | Source::MainClass(column) => {
-                personal_column(entity.table, column)
+                personal_of(column)
+            }
+            Source::Clock(column) => {
+                if !matches!(field.kind, Kind::Date | Kind::Moment | Kind::Number) {
+                    flaws.push(format!("{} is nothing of a moment", field.name));
+                }
+                personal_of(column)
             }
             Source::Rows(rows) => {
                 let counts = matches!(field.kind, Kind::Number | Kind::YesNo);
@@ -546,13 +600,13 @@ fn flaws(entity: &Entity) -> Vec<String> {
                     Source::Content => FixedList::ContentKind,
                     _ => FixedList::CarrierKind,
                 };
-                if entity.table != "instances" || field.kind != Kind::Fixed(list) {
+                if !stored_in("instances") || field.kind != Kind::Fixed(list) {
                     flaws.push(format!("{} is not of an Instance", field.name));
                 }
                 false
             }
             Source::Note(_) => {
-                if entity.table != "items" || field.kind != Kind::Text {
+                if !stored_in("items") || field.kind != Kind::Text {
                     flaws.push(format!("{} is not a note of an Item", field.name));
                 }
                 false
@@ -582,6 +636,44 @@ fn flaws(entity: &Entity) -> Vec<String> {
     flaws
 }
 
+/// What is wrong with the names of a declaration, and with how its rows are kept.
+#[cfg(test)]
+fn names_flaws(entity: &Entity) -> Vec<String> {
+    let word =
+        |name: &str| !name.is_empty() && name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
+    let mut flaws = Vec::new();
+    let names: Vec<_> = (entity.fields.iter().map(|field| field.name))
+        .chain(entity.relations.iter().map(|relation| relation.name))
+        .chain(entity.many.iter().map(|many| many.name))
+        .collect();
+    for (at, name) in names.iter().enumerate() {
+        if names.iter().take(at).any(|earlier| earlier == name) {
+            flaws.push(format!("{name} is declared twice"));
+        }
+        // A tag of an exchange format has digits; a name of the model never does.
+        if !word(name) {
+            flaws.push(format!("{name} is not a plain word"));
+        }
+    }
+    if let Stored::Arms([first, others @ ..]) = entity.stored {
+        let names = |arm: &Arm| {
+            arm.columns
+                .iter()
+                .map(|(name, _)| *name)
+                .collect::<Vec<_>>()
+        };
+        for arm in others {
+            if names(arm) != names(first) {
+                flaws.push(format!("{} has other columns", arm.table));
+            }
+        }
+    }
+    if let (Scope::GrantedBranch(_), None) = (entity.scope, entity.needs) {
+        flaws.push(format!("{} asks for no permission", entity.name));
+    }
+    flaws
+}
+
 /// Whether the links of a count exist and end where its condition is a yes or no.
 #[cfg(test)]
 fn reaches(entity: &Entity, rows: Rows) -> bool {
@@ -591,9 +683,17 @@ fn reaches(entity: &Entity, rows: Rows) -> bool {
         .and_then(|name| entity.many(name))
         .and_then(|first| names.try_fold(first, |many, name| many.target.entity().many(name)));
     last.is_some_and(|last| {
-        rows.only.is_none_or(|only| {
-            (last.target.entity().field(only)).is_some_and(|field| field.kind == Kind::YesNo)
-        })
+        let last = last.target.entity();
+        if let Stored::Arms(arms) = last.stored {
+            // Each table is counted whole or not at all.
+            let decided = |only| {
+                let is = |arm: &Arm| matches!(arm.column(only), Some("0" | "1"));
+                arms.iter().all(is)
+            };
+            return rows.whole && rows.only.is_none_or(decided);
+        }
+        rows.only
+            .is_none_or(|only| (last.field(only)).is_some_and(|field| field.kind == Kind::YesNo))
     })
 }
 
@@ -618,8 +718,9 @@ mod tests {
             name: "patron",
             label: "",
             owner: Owner::Patrons,
-            scope: Scope::GrantedBranch("branch_id"),
-            table: "patrons",
+            scope: Scope::GrantedBranch(&["branch_id"]),
+            needs: None,
+            stored: Stored::Table("patrons"),
             key: &["id"],
             fields: &[
                 Field::new("surname", "", Kind::Text),
@@ -650,6 +751,7 @@ mod tests {
                 })),
                 Field::new("content", "", Kind::Text).from(Source::Content),
                 Field::new("note", "", Kind::Number).from(Source::Note(NoteOf::Staff)),
+                Field::new("hour", "", Kind::Text).clock("enrolled"),
             ],
             relations: &[],
             many: &[],
@@ -659,6 +761,7 @@ mod tests {
             [
                 "enrolled is declared twice",
                 "tag_100 is not a plain word",
+                "patron asks for no permission",
                 "surname shows personal data unmarked",
                 "email needs a permission that sees patrons",
                 "enrolled is not a declared personal column",
@@ -667,6 +770,34 @@ mod tests {
                 "isbn is in no list",
                 "content is not of an Instance",
                 "note is not a note of an Item",
+                "hour is nothing of a moment",
+            ]
+        );
+    }
+
+    #[test]
+    fn an_entity_in_two_tables_is_the_same_in_both() {
+        const HALVES: &[Arm] = &[
+            Arm {
+                table: "patrons",
+                columns: &[("id", "id"), ("name", "upper(surname)")],
+            },
+            Arm {
+                table: "loans",
+                columns: &[("id", "id")],
+            },
+        ];
+        const NAME: &[Field] = &[Field::new("name", "", Kind::Text)];
+        let half = Entity {
+            stored: Stored::Arms(HALVES),
+            fields: NAME,
+            ..*EntityId::Loan.entity()
+        };
+        assert_eq!(
+            flaws(&half),
+            [
+                "loans has other columns",
+                "name shows personal data unmarked"
             ]
         );
     }
@@ -677,7 +808,8 @@ mod tests {
 
         for id in EntityId::ALL {
             let entity = id.entity();
-            assert_eq!(entity.scope, Scope::Institution, "{}", entity.name);
+            let open = entity.scope == Scope::Institution && entity.needs.is_none();
+            assert_eq!(open, entity.owner != Owner::Circulation, "{}", entity.name);
             // The rows of a Work's lists say whose list it is.
             let term = entity.name.trim_start_matches("work_");
             let class = |name: &str| name.to_lowercase() == term;

@@ -52,18 +52,20 @@ impl Lines {
 }
 
 impl Builder<'_> {
-    /// Every line of the report, in its order.
+    /// Every line of the report, in its order, and whether the branches of the account limit
+    /// what it reads.
     pub(super) fn lines(
         mut self,
         report: &Report,
         heads: &[Option<Bound>],
-    ) -> Result<Statement, CompileError> {
+    ) -> Result<(Statement, bool), CompileError> {
         let mut from = self.from(report.entity);
         let lines = match &report.show {
             Show::Rows(rows) => self.of_rows(&mut from, rows, report),
             Show::Summary(summary) => self.of_summary(&mut from, summary, report, heads),
         };
-        self.finish(lines.sql())
+        let limited = self.limited();
+        Ok((self.finish(lines.sql())?, limited))
     }
 
     /// The number of lines and what their columns come to. It reads the very lines of the
@@ -390,21 +392,18 @@ impl Builder<'_> {
     fn of_list(&mut self, from: &mut From, column: &ListColumn<Reach, ReachMany>) -> String {
         let ListColumn { list, read, .. } = column;
         let row = self.follow(from, &list.of.steps);
-        let mut rows = self.from(list.of.many.target);
+        let mut rows = self.list(list.of.many, &row);
         let value = match read {
             Read::Measure(measure) => {
                 let measure = self.measured(&mut rows, measure);
-                format!(
-                    "(SELECT {measure} {})",
-                    self.belonging(&mut rows, list, &row)
-                )
+                format!("(SELECT {measure} {})", self.belonging(&mut rows, list))
             }
             Read::Joined(field) => {
                 let text = self.field(&mut rows, field).shown();
                 let place = rows.key().last().unwrap_or_default();
                 let values = format!(
                     "SELECT {text} AS value, min({place}) AS place {} GROUP BY 1",
-                    self.belonging(&mut rows, list, &row)
+                    self.belonging(&mut rows, list)
                 );
                 format!("(SELECT group_concat(value, '; ' ORDER BY place) FROM ({values}))")
             }

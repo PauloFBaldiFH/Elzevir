@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use elzevir_app::reports::model::{Entity, EntityId, FixedList, Kind, Link, Scope, Source};
+use elzevir_app::reports::model::{Entity, EntityId, FixedList, Kind, Link, Scope, Source, Stored};
 use rusqlite::Connection;
 
 /// Columns no report field offers, each with why.
@@ -40,9 +40,19 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "tells apart equal headings when linking",
     ),
     ("branches", "row_version", "edit control"),
+    (
+        "loans",
+        "auto_renew_result",
+        "what the last automatic run answered, a code of the desk",
+    ),
+    (
+        "returned_loans",
+        "patron_id",
+        "waits for the patron as an entity",
+    ),
 ];
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct Column {
     stored: String,
     required: bool,
@@ -76,16 +86,18 @@ fn the_model_names_the_schema_as_it_is() {
     let db = crate::schema::open_writer(&dir.path().join("model.db")).unwrap();
     for id in EntityId::ALL {
         let entity = id.entity();
-        let stored = columns(&db, entity.table);
+        let stored = columns_of(&db, entity);
         let at = |column: &str| {
             stored
                 .get(column)
-                .unwrap_or_else(|| panic!("{} has no column {column}", entity.table))
+                .unwrap_or_else(|| panic!("{} has no column {column}", entity.name))
         };
         let key = key(&stored);
         assert_eq!(key, sorted(entity.key), "{}", entity.name);
-        if let Scope::GrantedBranch(column) = entity.scope {
-            at(column);
+        if let Scope::GrantedBranch(columns) = entity.scope {
+            for column in columns {
+                assert!(references(&db, entity, column, EntityId::Branch.entity()));
+            }
         }
         for field in entity.fields {
             let name = format!("{}.{}", entity.name, field.name);
@@ -107,6 +119,11 @@ fn the_model_names_the_schema_as_it_is() {
                 assert!(field.optional, "{name}");
                 continue;
             }
+            if let Source::Clock(source) = field.source {
+                assert_eq!(at(source).stored, "TEXT", "{name}");
+                assert_eq!(field.optional, !at(source).required, "{name}");
+                continue;
+            }
             let Source::Column(source) = field.source else {
                 // Computed, so it always has a value; `flaws` checks what it follows.
                 assert!(!field.optional, "{name}");
@@ -114,7 +131,7 @@ fn the_model_names_the_schema_as_it_is() {
             };
             let column = at(source);
             let kept_as = match field.kind {
-                Kind::Text | Kind::CallNumber | Kind::Date => "TEXT",
+                Kind::Text | Kind::CallNumber | Kind::Date | Kind::Moment => "TEXT",
                 Kind::Identifier
                 | Kind::Number
                 | Kind::Money
@@ -145,8 +162,11 @@ fn the_model_names_the_schema_as_it_is() {
             let target = relation.target.entity();
             match relation.link {
                 Link::Column(column) => {
-                    assert_eq!(relation.optional, !at(column).required, "{name}");
-                    assert!(references(&db, entity.table, column, target), "{name}");
+                    // A row that keeps the number of what is gone refers to nothing.
+                    let leads = references(&db, entity, column, target);
+                    assert_eq!(relation.optional, !at(column).required || !leads, "{name}");
+                    let kept = KEPT_NUMBERS.contains(&(entity.name, relation.name));
+                    assert_ne!(leads, kept, "{name}");
                 }
                 Link::First(first) => {
                     // The two columns are the primary key, so one row comes first.
@@ -154,16 +174,20 @@ fn the_model_names_the_schema_as_it_is() {
                     let from = sorted(&[first.from, first.order]);
                     assert_eq!(self::key(&joining), from, "{name}");
                     assert!(joining.contains_key(first.flag), "{name}");
-                    assert!(references(&db, first.table, first.from, entity), "{name}");
-                    assert!(references(&db, first.table, first.to, target), "{name}");
+                    assert!(refers(&db, first.table, first.from, entity), "{name}");
+                    assert!(refers(&db, first.table, first.to, target), "{name}");
                     assert!(relation.optional, "{name}: nothing says a row exists");
                 }
             }
         }
         for many in entity.many {
-            let table = many.target.entity().table;
+            let list = many.target.entity();
             let name = format!("{}.{}", entity.name, many.name);
-            assert!(references(&db, table, many.column, entity), "{name}");
+            let kept = list.relations.iter().any(|relation| {
+                relation.link == Link::Column(many.column)
+                    && KEPT_NUMBERS.contains(&(list.name, relation.name))
+            });
+            assert!(references(&db, list, many.column, entity) || kept, "{name}");
         }
     }
 }
@@ -182,12 +206,77 @@ fn key(columns: &BTreeMap<String, Column>) -> Vec<&str> {
         .collect()
 }
 
-/// Whether a foreign key leads from this column to the entity.
-fn references(db: &Connection, table: &str, column: &str, target: &Entity) -> bool {
+/// The columns of an entity and what each is in one table.
+type ArmColumns = &'static [(&'static str, &'static str)];
+
+/// The tables of an entity, each with what a column of the entity is there.
+fn tables(entity: &Entity) -> Vec<(&'static str, Option<ArmColumns>)> {
+    match entity.stored {
+        Stored::Table(table) => vec![(table, None)],
+        Stored::Arms(arms) => (arms.iter())
+            .map(|arm| (arm.table, Some(arm.columns)))
+            .collect(),
+    }
+}
+
+/// The columns of an entity. In several tables, a value is there when each of them has it,
+/// and is of the type of the first that keeps it as it is.
+fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
+    let mut together = BTreeMap::<String, Column>::new();
+    for (table, arm) in tables(entity) {
+        let stored = columns(db, table);
+        let Some(arm) = arm else { return stored };
+        // The database reads every expression of the declaration.
+        let read: Vec<_> = arm.iter().map(|(_, is)| *is).collect();
+        db.prepare(&format!("SELECT {} FROM {table}", read.join(", ")))
+            .unwrap();
+        for (name, is) in arm {
+            let key = entity.key.contains(name);
+            let column = stored.get(*is).cloned().unwrap_or_else(|| Column {
+                stored: String::new(),
+                required: key || ["0", "1"].contains(is),
+                key,
+            });
+            let number = if ["0", "1"].contains(is) {
+                "INTEGER"
+            } else {
+                ""
+            };
+            let known = together.entry((*name).to_owned()).or_insert(Column {
+                stored: number.to_owned(),
+                required: true,
+                key,
+            });
+            known.required &= column.required;
+            if known.stored.is_empty() {
+                known.stored = column.stored;
+            }
+        }
+    }
+    together
+}
+
+/// Relations from a number a row keeps after what it names was deleted.
+const KEPT_NUMBERS: [(&str, &str); 1] = [("loan", "item")];
+
+/// Whether a foreign key leads from this column to the entity, wherever the column is stored.
+fn references(db: &Connection, entity: &Entity, column: &str, target: &Entity) -> bool {
+    tables(entity).into_iter().all(|(table, arm)| {
+        let is = arm.map_or(Some(column), |arm| {
+            (arm.iter()).find_map(|(name, is)| (*name == column).then_some(*is))
+        });
+        is == Some("NULL") || is.is_some_and(|is| refers(db, table, is, target))
+    })
+}
+
+fn refers(db: &Connection, table: &str, column: &str, target: &Entity) -> bool {
+    let Stored::Table(of) = target.stored else {
+        return false;
+    };
     db.query_row(
         "SELECT EXISTS (SELECT 1 FROM pragma_foreign_key_list(?1)
          WHERE \"from\" = ?2 AND \"table\" = ?3 AND \"to\" = ?4)",
-        [table, column, target.table, target.key[0]],
+        [table, column, of, target.key[0]],
         |row| row.get(0),
     )
     .unwrap()
@@ -201,19 +290,35 @@ fn a_column_a_report_cannot_read_has_a_reason() {
     let mut explained = 0;
     for id in EntityId::ALL {
         let entity = id.entity();
-        for column in columns(&db, entity.table).into_keys() {
-            let offered = (entity.fields.iter())
-                .any(|field| matches!(field.source, Source::Column(source) if source == column))
-                || entity
-                    .relations
+        let offered = |column: &str| {
+            let read = |source| match source {
+                Source::Column(source) | Source::Clock(source) => source == column,
+                _ => false,
+            };
+            (entity.fields.iter()).any(|field| read(field.source))
+                || (entity.relations.iter())
+                    .any(|relation| matches!(relation.link, Link::Column(link) if link == column))
+        };
+        for (stored, arm) in tables(entity) {
+            for column in columns(&db, stored).into_keys() {
+                let offered = arm.map_or_else(
+                    || offered(&column),
+                    |arm| {
+                        // By itself, or in what stands for a column of the entity here.
+                        let words = |is: &str| {
+                            is.split(|c: char| !c.is_ascii_alphanumeric() && c != '_')
+                                .any(|word| word == column)
+                        };
+                        arm.iter().any(|(name, is)| words(is) && offered(name))
+                    },
+                );
+                let left_out = LEFT_OUT
                     .iter()
-                    .any(|relation| matches!(relation.link, Link::Column(link) if link == column));
-            let left_out = LEFT_OUT
-                .iter()
-                .any(|(table, name, _)| *table == entity.table && *name == column);
-            explained += usize::from(left_out && !offered);
-            if offered == left_out {
-                unexplained.push(format!("{}.{column}", entity.table));
+                    .any(|(table, name, _)| *table == stored && *name == column);
+                explained += usize::from(left_out && !offered);
+                if offered == left_out {
+                    unexplained.push(format!("{stored}.{column}"));
+                }
             }
         }
     }
