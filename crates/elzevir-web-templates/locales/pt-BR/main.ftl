@@ -4271,6 +4271,7 @@ opac-privacy-suggestions-days = Uma sugestão de compra que não aguarda mais de
 } depois da última mudança.
 opac-privacy-suggestions-kept = As suas sugestões de compra ficam até a biblioteca apagá-las.
 opac-privacy-account = Os seus débitos e pagamentos ficam como registro financeiro da biblioteca, também depois que o cadastro é anonimizado.
+opac-privacy-notices-copied = A biblioteca recebe uma cópia de cada aviso que manda para você por e-mail. Essa cópia fica na caixa de e-mail da biblioteca enquanto ela a guardar lá, também depois que os seus dados são apagados aqui.
 opac-privacy-openings-title = Quem abriu o seu cadastro
 opac-privacy-openings-intro = Quantas vezes por mês a equipe da biblioteca abriu o seu cadastro, viu o seu CPF completo ou copiou os seus dados. Os nomes da equipe não aparecem.
 opac-privacy-openings-none = A equipe da biblioteca não abriu o seu cadastro.

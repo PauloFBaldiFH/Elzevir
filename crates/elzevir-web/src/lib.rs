@@ -358,6 +358,9 @@ pub struct WebConfig {
     /// The address of the library's privacy policy (docs/specs/opac/privacy-policy-consent.md,
     /// item 1); without one no patron is asked to accept it.
     pub policy_url: Option<String>,
+    /// The library gets a hidden copy of the notices sent by e-mail; the Privacy page says so
+    /// (docs/specs/circulation/notices.md, item 18e).
+    pub notices_copied: bool,
     /// The server sends the e-mail notices: `[notices.email]` is set
     /// (docs/specs/circulation/notices.md, item 47).
     pub notices_by_email: bool,
@@ -451,6 +454,7 @@ impl Default for WebConfig {
             anonymize_expired_days: None,
             suggestions_days: None,
             policy_url: None,
+            notices_copied: false,
             notices_by_email: false,
             expires_waiting_holds: false,
             patrons_control_auto_renewal: false,
