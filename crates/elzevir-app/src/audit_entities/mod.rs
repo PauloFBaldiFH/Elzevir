@@ -458,6 +458,23 @@ fn saved_items(output: &CatalogOutput) -> Vec<i64> {
     }
 }
 
+/// The Items that a merge, or its undoing, took to another record.
+fn items_moved(output: &CatalogOutput) -> Vec<i64> {
+    as_variant!(output, CatalogOutput::Merged)
+        .map(|merged| &merged.moved)
+        .or_else(|| as_variant!(output, CatalogOutput::Unmerged).map(|unmerged| &unmerged.moved))
+        .map(|moved| items(moved))
+        .unwrap_or_default()
+}
+
+/// An authority that has its earlier heading again (undo.md, item 22).
+fn renamed_back(records: Touches, output: &CatalogOutput) -> Touches {
+    match as_variant!(output, CatalogOutput::Undone).and_then(|undone| undone.authority) {
+        Some(authority) => records.authority(&authority),
+        None => records,
+    }
+}
+
 fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
     use AuditEntity as E;
     let records = Touches::default().catalog(crate::history::touched(command, output));
@@ -495,6 +512,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::EditStatements(_)
         | CatalogCommand::MergeWorks(_)
         | CatalogCommand::MergeHubs(_)
+        | CatalogCommand::Batch(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
         CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
@@ -510,26 +528,14 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::MoveItem(moved) => records.id(E::Item, moved.item.0),
         CatalogCommand::UpdateAgent(update) => records.id(E::Agent, update.agent.0),
         CatalogCommand::UpdateSubject(update) => records.id(E::Subject, update.subject.0),
-        // An authority that has its earlier heading again (undo.md, item 22).
-        CatalogCommand::UndoSave(_) => {
-            match as_variant!(output, CatalogOutput::Undone).and_then(|undone| undone.authority) {
-                Some(authority) => records.authority(&authority),
-                None => records,
-            }
-        }
+        CatalogCommand::UndoSave(_) => renamed_back(records, output),
         // Each Item that changed record is in its own History too (record-merge.md, item 19).
-        CatalogCommand::MergeInstances(_) => records.ids(
-            E::Item,
-            as_variant!(output, CatalogOutput::Merged)
-                .map(|merged| items(&merged.moved))
-                .unwrap_or_default(),
-        ),
-        CatalogCommand::UndoMerge(_) => records.ids(
-            E::Item,
-            as_variant!(output, CatalogOutput::Unmerged)
-                .map(|unmerged| items(&unmerged.moved))
-                .unwrap_or_default(),
-        ),
+        CatalogCommand::MergeInstances(_) | CatalogCommand::UndoMerge(_) => {
+            records.ids(E::Item, items_moved(output))
+        }
+        CatalogCommand::TellApart(told) => {
+            records.ids(E::Instance, told.named().into_iter().map(|id| id.0))
+        }
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
         CatalogCommand::UnlinkAuthority(unlink) => records.authority(&unlink.authority),
         CatalogCommand::NameInWork(change) => records
@@ -721,14 +727,18 @@ fn waiting_holds(
 }
 
 /// A checkout or its undo: who borrowed, the Item, and the borrower's hold it filled or
-/// gave back (checkout.md, item 42).
+/// gave back (checkout.md, item 42); and who had the Item when the checkout returned it
+/// first.
 fn lent(patron: PatronId, barcode: &str, output: &CirculationOutput) -> Touched {
     let filled = as_variant!(output, CirculationOutput::CheckedOut)
         .and_then(|lent| lent.before.hold.as_ref().map(|hold| hold.id.0));
+    let returned_from = as_variant!(output, CirculationOutput::CheckedOut)
+        .and_then(|lent| lent.returned_from.map(|patron| patron.0));
     let back = as_variant!(output, CirculationOutput::CheckoutUndone)
         .and_then(|undone| undone.hold.map(|hold| hold.0));
     Touches::default()
         .id(AuditEntity::Patron, patron.0)
+        .ids(AuditEntity::Patron, returned_from)
         .barcode(barcode)
         .maybe(AuditEntity::Hold, filled.or(back))
         .or(Untouched::Run)
@@ -830,6 +840,13 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
         CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
+        CirculationCommand::ReturnClaim(command) => {
+            let (patron, item) = command.about();
+            Touches::default()
+                .id(E::Patron, patron.0)
+                .id(E::Item, item.0)
+                .or(Untouched::Run)
+        }
         CirculationCommand::Transfer(request) => Touches::default()
             .barcode(&request.barcode)
             .or(Untouched::Run),

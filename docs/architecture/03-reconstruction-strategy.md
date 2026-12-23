@@ -492,7 +492,7 @@ None of these tasks blocks the switch: the library can move after Phase 7 and wo
 | 8.5 | Self-registration and password recovery in the OPAC (A13): off by default; a self-registered patron waits for staff approval or verifies the e-mail, in the library's default category; a forgotten password is reset by an e-mailed link that expires | `opac-memberentry.pl`, `PatronSelfRegistration`, `PatronSelfRegistrationVerifyByEmail`, `opac-password-recovery.pl`, `OpacResetPassword` | Registration, verification and reset scenarios work end to end in the OPAC; with both off, nothing new is reachable |
 | 8.6 | Renew enrolment, replace the card and merge patrons (A14), and the patron editing their own details and additional fields in the OPAC with staff approval | `Koha::Patron::renew_account` (`BorrowerRenewalPeriodBase`), `Koha::Patron::merge_with`, `OPACPatronDetails`, `borrower_modifications` | The new expiry date matches Koha for each renewal base; a merge moves loans, holds, accounts and history as Koha does; a change made in the OPAC waits for approval |
 
-Out of this phase: housebound patrons, patron cards in bulk (done in 5.6b), patron clubs, discharges, and two-factor authentication for staff.
+Out of this phase: housebound patrons, patron cards in bulk (done in 5.6b), patron clubs, discharges (reopened later: evolution roadmap item `Q-01`), and two-factor authentication for staff.
 
 ### Phase 9: catalog and OPAC
 
@@ -602,6 +602,13 @@ Order reviewed in task 6.6 and approved by Paulo on 2026-11-27 ([cutover gaps](.
 | 12 | Reports | Block reports, overdue items, lost items, and census |
 
 After Phase 12: AI assistant, WhatsApp and Telegram (the label designer became task 9.14). Out of scope (Block B of the inventory): editable MARC frameworks and item types, Zebra and Elasticsearch, loose preferences, repeated daily summaries, interlibrary loan, course reserves, stock rotation and recalls, article requests, curbside pickup and home delivery, the cash register and point of sale (the payment type, by contrast, is recorded when a payment is received: Paulo, 2026-12-19, decision F-12 of the v7.5 audit, roadmap item `W2-13`), EDIFACT, Mana KB, OPAC tags and comments, plugins and ad hoc CSS or JS, free-form SQL in reports, offline circulation, ERM, preservation, and item groups.
+
+**Discharge is reopened.** The inventory had left the patron discharge ("nada consta") in Block B. Paulo reopened it on 2026-12-19 (decision E9 of the v7.5 audit) in **two kinds** (decision F-15), as roadmap item `Q-01`:
+
+- **"On the date"**: the patron owes nothing today. The statement changes nothing else, and the patron goes on borrowing. It serves a re-enrolment, a grant renewal, or an administrative process. Koha has no such kind.
+- **"Closing"**: the patron owes nothing and is leaving. It cancels the patron's holds and restricts the record, as Koha's discharge does (`Koha::Patron::Discharge`, `useDischarge`), and also ends the enrolment, which Koha does not. The conditions and effects the two share are proven against the oracle.
+
+Both ask for the same conditions Koha asks for, no loan in progress and no debt, and both carry a code that anyone can check on a public page that shows no patron data beyond the initials. The rest of Block B stays out of scope. The three other items the audit reopened wait for their ADRs and for `T-DOC-12`.
 
 Phase 12 is detailed as items interleaved in the evolution waves, and the work approved after Phase 11 is ordered in the [evolution roadmap](#evolution-roadmap-v75-audit) below ([Phase 12 items](#phase-12-reports-as-interleaved-items)).
 

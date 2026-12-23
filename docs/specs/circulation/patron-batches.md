@@ -5,7 +5,7 @@
 A school extends the enrolment of 400 pupils for another year; a library that closes a branch moves its patrons to another one. Today each is an edit of one record, or a spreadsheet prepared outside. This item lets the staff change many patrons in one operation, see beforehand what will change, and undo the operation as a whole.
 
 - **PR 1:** the numbered batch, with preview and reversal, and the first field: the end of the enrolment (items 1 to 20).
-- **PR 2:** the other fields: category, branch and one additional field (items 21 to 24).
+- **PR 2:** the other fields: category, branch and one additional field (items 21 to 26).
 
 ## 1. Behavior
 
@@ -20,7 +20,7 @@ A school extends the enrolment of 400 pupils for another year; a library that cl
 
 5. **Two ways**, on the page "Change many patrons" (`/equipe/leitores/lotes/novo`), linked from Patrons, with the permission to register and edit patrons (Koha: `tools.edit_patrons`):
    - **A list of card numbers**, typed, pasted or read with a scanner, split on spaces and line breaks, at most 1,000. A number is found as the patron search finds one, a replaced card included ([patrons](patrons.md), items 10 and 30). A number twice counts once.
-   - **A filter**: category, branch, and the end of the enrolment from one day to another. Each is optional and they add up; with none filled the page asks for one, since "every patron" is never what an empty form means.
+   - **A filter**: category, branch, and the end of the enrolment from one day to another. Each is optional and they add up; with none filled the page asks for one, since "every patron" is never what an empty form means. The list of enrolments about to end ([expiry notices](expiry-notices.md), item 22) opens the page with the filter filled in; it is still a form nobody sent, and the preview comes only from its button.
 6. An anonymized patron is never chosen. A patron waiting for acceptance ([patron account](../opac/patron-account.md), item 40) is chosen by a list and not by a filter that does not name their category.
 7. A batch takes at most 20,000 patrons. A larger choice is refused with its count, before anything is read further.
 
@@ -51,10 +51,17 @@ A school extends the enrolment of 400 pupils for another year; a library that cl
 
 ### The other fields (PR 2)
 
-21. **Category**: the choices of the library about what a patron takes from a new category ([patrons](patrons.md), items 57 to 61) are asked once for the batch.
-22. **Branch.**
-23. **One additional field** ([additional fields](patron-attributes.md)): set a value or clear it. A field with a unique value is not offered, since many patrons cannot have the same one (Koha: `next if $attr_type->unique_id`). A field only for another category leaves the patron out, counted as refused with the reason.
-24. A batch changes one field. Two changes are two batches, each with its preview and its reversal.
+21. **What to change** is one of: the end of the enrolment, the category, the branch, or one additional field. Each is an option of the form with its own box, and only the option marked counts. A batch changes one thing. Two changes are two batches, each with its preview and its reversal.
+22. **Category.** A patron already in the category is already right, whatever the end of their enrolment.
+    - What a patron takes from the new category follows the two choices of the library ([patrons](patrons.md), items 57 to 60): when the library asks, the form comes back once for the whole batch, with a box for each question, ticked as the library proposes, and seeing the preview again follows the boxes. The new end counts from the day of the change and is the same for everyone; the preview shows it. The notices become a copy of the category's.
+    - The category registrations wait in is not offered: it would turn patrons into registrations.
+    - A registration that waits for acceptance ([patron account](../opac/patron-account.md), item 40) is not accepted by a batch: it is left as it is, counted with the reason.
+    - A patron with a guarantor does not go to a category that never has guarantors, because the guarantor would be lost and undoing could not bring them back. They are left as they are, counted with the reason, and the change is made on their record.
+    - The values of additional fields of the former category stay until the next edit of the record ([additional fields](patron-attributes.md), item 11), so that undoing finds them.
+23. **Branch.** The patron's own library. Loans, holds and debts stay where they are.
+24. **One additional field**: give it a value, or leave it empty. The value takes the place of every value the patron has in that field, also when the field takes more than one. A field whose value cannot be repeated between patrons is not offered (Koha: `next if $attr_type->unique_id`), and a required field cannot be left empty. A patron of a category the field is not for is left as they are, counted with the reason.
+25. **The preview, the page of the batch and the History** show the names of the categories, the branches and the options, not their numbers; one that was deleted since shows its number.
+26. **Undoing** gives back everything the batch wrote: with the category, the end of the enrolment and the notices when they were taken. The patron stays as they are when any of these changed since, and also when the value before no longer exists or no longer fits: a category, a branch, a field or an option deleted since, a field whose values can no longer be repeated, a guarantor the former category does not have.
 
 ## 2. Origin in Koha
 
@@ -73,6 +80,8 @@ Not an area of required parity. Exit class N2.
 5. A batch undone after one of its patrons was anonymized: that patron has no row any more and is not touched.
 6. Two batches one after the other over the same patrons, and the first is undone: the patrons hold the second's value, so they are "changed since" and stay.
 7. Two people ask to undo the same batch at once: the second is told it was already undone.
+8. The category, the branch, the field or the option of the change is deleted between the preview and the button: nothing is written, and the page says so.
+9. A category that gives no end of enrolment: there is no question about it and the patrons keep theirs.
 
 ## 5. Deviations
 

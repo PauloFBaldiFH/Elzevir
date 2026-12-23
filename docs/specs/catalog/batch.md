@@ -31,6 +31,10 @@
 
 The selection bar deletes the selected families, after a preview: [record bin](record-bin.md), items 32 to 34.
 
+### Change a property of the records
+
+One property of many Works or Instances changes in a numbered batch: [changing many records at once](record-batches.md).
+
 ### Named lists (part c)
 
 15. A named list stores families to revisit later: "2026 donations," "To review." Lists belong to staff. Everyone on staff can see all lists, and catalogers can create, add to, remove from, and delete lists.
