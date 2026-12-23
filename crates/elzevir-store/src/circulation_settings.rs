@@ -169,7 +169,7 @@ const DESK_SEARCH_COLUMNS: [(&str, &str); 1] = [(
          CHECK (item_barcode_fallback_search IN (0, 1))",
 )];
 
-/// The group "Returns the patron claims" (migration 297; return-claims.md): whether a claim
+/// The group "Returns the patron claims" (migration 298; return-claims.md): whether a claim
 /// charges the patron, and the lost status of the Item; empty means Koha's value.
 const RETURN_CLAIM_COLUMNS: [(&str, &str); 2] = [
     (
@@ -184,7 +184,7 @@ const RETURN_CLAIM_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 297: adds the columns of the group "Returns the patron claims" that the row
+/// Migration 298: adds the columns of the group "Returns the patron claims" that the row
 /// lacks.
 pub(crate) fn add_return_claim_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RETURN_CLAIM_COLUMNS)
