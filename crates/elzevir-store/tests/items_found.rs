@@ -12,6 +12,7 @@ use elzevir_app::export::item_codes;
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::items_found::{ItemOrder, ItemsAsked, ItemsFoundReader, SHELF_ORDER_LIMIT};
 use elzevir_app::search::DayRange;
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_marc::Limits;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -138,7 +139,10 @@ fn copies(dir: &tempfile::TempDir) -> BranchId {
                                 created_at, found, waiting_since)
                  SELECT 5, instance_id, id, home_branch, 0, '2026-12-01', '2026-12-01', 'W',
                         '2026-12-02'
-                 FROM items WHERE barcode = 'L6';",
+                 FROM items WHERE barcode = 'L6';
+             INSERT INTO item_sources (item_id, source)
+                 SELECT id, CASE barcode WHEN 'L1' THEN 'gift' ELSE 'purchase' END
+                 FROM items WHERE barcode IN ('L0', 'L1');",
         )
         .unwrap();
     BranchId(branch)
@@ -212,6 +216,11 @@ fn a_filter_of_the_item_chooses_the_items_and_not_all_of_their_titles() {
     assert_eq!(
         with(|asked| asked.acquired = DayRange::parse(None, Some("2025-01-31"))),
         "L1 L6"
+    );
+    assert_eq!(with(|asked| asked.sources = vec![ItemSource::Gift]), "L1");
+    assert_eq!(
+        with(|asked| asked.sources = vec![ItemSource::Purchase, ItemSource::Gift]),
+        "L0 L1"
     );
     assert_eq!(with(|asked| asked.instances = Some(Vec::new())), "");
     let picked = |ids: Vec<ItemId>| {

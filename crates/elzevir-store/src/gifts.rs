@@ -220,6 +220,16 @@ fn edit(
             params![id.0, entry.kind.source().as_str()],
         )
         .map_err(storage)?;
+    // The staff's search filters by it, so the records are written to the index again.
+    connection
+        .execute(
+            "INSERT OR IGNORE INTO availability_changes (instance_id)
+             SELECT i.instance_id FROM gift_titles t JOIN item_sources s ON s.title_id = t.id
+                  JOIN items i ON i.id = s.item_id
+             WHERE t.entry_id = ?1",
+            [id.0],
+        )
+        .map_err(storage)?;
     Ok(GiftOutput::Saved(id))
 }
 
@@ -542,6 +552,13 @@ fn title(row: &Row<'_>) -> rusqlite::Result<StoredTitle> {
 fn kind(row: &Row<'_>, at: usize) -> rusqlite::Result<GiftKind> {
     let name: String = row.get(at)?;
     GiftKind::from_name(&name).ok_or_else(|| unreadable(at, &name))
+}
+
+/// How the library came to have an Item, in column `at` of `row`; none when not known.
+pub(crate) fn source_at(row: &Row<'_>, at: usize) -> rusqlite::Result<Option<ItemSource>> {
+    row.get::<_, Option<String>>(at)?
+        .map(|name| ItemSource::from_name(&name).ok_or_else(|| unreadable(at, &name)))
+        .transpose()
 }
 
 fn read(

@@ -6,6 +6,7 @@
 //!
 //! Koha: `catalogue/itemsearch.pl`, a page of its own with its own fields.
 
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, ItemId, Money, SublocationId};
 
 use crate::catalog::{CatalogReadError, ItemView};
@@ -86,6 +87,8 @@ pub struct ItemsAsked {
     pub available: bool,
     /// Statuses, as [`ItemView::statuses`] names them.
     pub statuses: Vec<&'static str>,
+    /// How the library came to have them.
+    pub sources: Vec<ItemSource>,
     /// Acquisition days.
     pub acquired: Option<DayRange>,
     /// The order.
@@ -119,6 +122,10 @@ impl ItemsAsked {
             statuses: ITEM_STATUSES
                 .into_iter()
                 .filter(|status| values(query, Facet::ItemStatus).any(|value| value == *status))
+                .collect(),
+            sources: ItemSource::ALL
+                .into_iter()
+                .filter(|s| values(query, Facet::ItemSource).any(|value| value == s.as_str()))
                 .collect(),
             acquired: query.acquired,
             order,
@@ -245,6 +252,8 @@ mod tests {
             ("availability", "available"),
             ("item_status", "damaged"),
             ("item_status", "stolen"),
+            ("item_source", "gift"),
+            ("item_source", "found"),
         ]);
         let query = SearchQuery {
             filters: &filters,
@@ -261,6 +270,7 @@ mod tests {
                 collections: Vec::new(),
                 available: true,
                 statuses: vec!["damaged"],
+                sources: vec![ItemSource::Gift],
                 acquired: Some(DayRange {
                     from: Some(20_260_101),
                     to: None,

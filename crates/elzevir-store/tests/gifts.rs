@@ -7,12 +7,13 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::catalog::{CatalogCommand, CatalogRefusal};
+use elzevir_app::catalog::{CatalogCommand, CatalogReader as _, CatalogRefusal};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::donors::{
     DonorChangeRefusal, DonorCommand, DonorId, DonorName, DonorOutput, Donors, DonorsError,
 };
+use elzevir_app::export::RecordSource as _;
 use elzevir_app::gifts::{
     Acceptance, AcceptedAs, CopyCounts, Decision, EntryQuery, GiftChangeRefusal, GiftCommand,
     GiftEntry, GiftEntryId, GiftOutput, GiftTitleId, Gifts, GiftsError, StoredEntry, StoredTitle,
@@ -24,9 +25,12 @@ use elzevir_app::patron_enrolment::EnrolmentCommand;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory, Retention,
 };
+use elzevir_app::search::document_of;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::donor::{Donor, DonorForm, DonorKind};
-use elzevir_domain::acquisitions::gift::{Destination, GiftKind, GiftRefusal, GiftTitle};
+use elzevir_domain::acquisitions::gift::{
+    Destination, GiftKind, GiftRefusal, GiftTitle, ItemSource,
+};
 use elzevir_domain::barcode::AutoBarcode;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::patron::Enrolment;
@@ -547,6 +551,14 @@ fn an_entry_corrected_to_an_exchange_corrects_its_items() {
         })
         .unwrap();
     assert_eq!(library.sources(), [("exchange".to_owned(), 1)]);
+    // The staff's search and the export read the source from the Items.
+    let made = library.store.items(InstanceId(1)).unwrap();
+    let sources: Vec<_> = made.iter().map(|item| item.source).collect();
+    assert_eq!(sources, [Some(ItemSource::Exchange)]);
+    let instance = library.store.instance(InstanceId(1)).unwrap().unwrap();
+    assert_eq!(document_of(&instance, &made).item_sources, ["exchange"]);
+    let held = library.store.held_items(InstanceId(1)).unwrap();
+    assert_eq!(held.first().unwrap().source, Some(ItemSource::Exchange));
 }
 
 #[test]
