@@ -2,6 +2,7 @@
 //! Setting and reading circulation rules (docs/specs/circulation/rules.md).
 
 pub use elzevir_data::RuleKind;
+use elzevir_domain::account::{ManualKind, Reduction};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::{
     CirculationRule, RuleEffect, RuleScopeKey, RuleValueError, charges_or_blocks, checked_value,
@@ -19,7 +20,11 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::account_messages::AccountMessage;
-use crate::accounts::{Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided};
+use crate::accounts::{
+    CreditsUsed, ManualEntry, ManualEntryRefusal, ManualPosted, Paid, PayRefusal, PaymentRequest,
+    ReduceCharge, ReduceRefusal, Reduced, UseCredits, UseCreditsRefusal, VoidRefusal, VoidRequest,
+    Voided,
+};
 use crate::calendar::CalendarChange;
 use crate::holds::{
     HoldAside, HoldCancellation, HoldPlaced, HoldRefused, HoldRequest, HoldSuspensionRequest,
@@ -67,6 +72,13 @@ pub enum CirculationCommand {
     Pay(PaymentRequest),
     /// Voids a credit (docs/specs/circulation/account.md, items 28 to 33).
     VoidCredit(VoidRequest),
+    /// Posts a manual charge or credit (docs/specs/circulation/account.md, items 38 to 42).
+    PostManual(ManualEntry),
+    /// Discounts a charge or refunds what was paid of it
+    /// (docs/specs/circulation/account.md, items 45 to 49).
+    ReduceCharge(ReduceCharge),
+    /// Pays debts with the credits waiting (docs/specs/circulation/account.md, item 40).
+    UseCredits(UseCredits),
     /// Changes the lost, damaged or withdrawn status of an Item
     /// (docs/specs/circulation/lost-items.md).
     SetItemStatus(crate::item_status::ItemStatusChange),
@@ -268,6 +280,9 @@ impl CirculationCommand {
             Self::RehearseRenewals(asked) => asked.desk,
             Self::Pay(request) => Some(request.desk),
             Self::VoidCredit(request) => Some(request.desk),
+            Self::PostManual(entry) => Some(entry.desk),
+            Self::ReduceCharge(request) => Some(request.desk),
+            Self::UseCredits(request) => Some(request.desk),
             Self::SetHoldAside(aside) => Some(aside.desk),
             Self::Transfer(request) => Some(request.from),
             _ => None,
@@ -299,6 +314,17 @@ impl CirculationCommand {
             Self::RehearseRenewals(_) => "circ.rehearse_renewals",
             Self::Pay(_) => "circ.pay",
             Self::VoidCredit(_) => "circ.void",
+            Self::PostManual(ManualEntry {
+                kind: ManualKind::Charge,
+                ..
+            }) => "circ.manual_charge",
+            Self::PostManual(_) => "circ.manual_credit",
+            Self::ReduceCharge(ReduceCharge {
+                reduction: Reduction::Discount,
+                ..
+            }) => "circ.discount",
+            Self::ReduceCharge(_) => "circ.refund",
+            Self::UseCredits(_) => "circ.use_credits",
             Self::SetItemStatus(_) => "circ.set_item_status",
             Self::Transfer(_) => "circ.transfer",
             Self::CancelTransfer(_) => "circ.cancel_transfer",
@@ -475,6 +501,12 @@ pub enum CirculationOutput {
     Paid(Paid),
     /// A credit was voided.
     Voided(Voided),
+    /// A manual charge or credit was posted.
+    ManualPosted(ManualPosted),
+    /// A charge was discounted or refunded.
+    Reduced(Reduced),
+    /// Credits paid debts.
+    CreditsUsed(CreditsUsed),
     /// The daily run went through the overdue loans.
     OverduesCharged(OverduesCharged),
     /// What the run of long overdue Items did.
@@ -686,6 +718,15 @@ pub enum CirculationRefusal {
     /// A void was refused.
     #[error(transparent)]
     Void(#[from] VoidRefusal),
+    /// A manual charge or credit was refused.
+    #[error(transparent)]
+    Manual(#[from] ManualEntryRefusal),
+    /// A discount or a refund was refused.
+    #[error(transparent)]
+    Reduce(#[from] ReduceRefusal),
+    /// The credits were not used.
+    #[error(transparent)]
+    UseCredits(#[from] UseCreditsRefusal),
     /// A hold was refused, or could not be cancelled.
     #[error(transparent)]
     Hold(#[from] HoldRefused),
@@ -754,6 +795,9 @@ impl CirculationRefusal {
             Self::Rehearsal(refusal) => refusal.message_key(),
             Self::Pay(refusal) => refusal.message_key(),
             Self::Void(refusal) => refusal.message_key(),
+            Self::Manual(refusal) => refusal.message_key(),
+            Self::Reduce(refusal) => refusal.message_key(),
+            Self::UseCredits(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
             Self::Transfer(refusal) => refusal.message_key(),
             Self::Reason(refusal) => refusal.message_key(),

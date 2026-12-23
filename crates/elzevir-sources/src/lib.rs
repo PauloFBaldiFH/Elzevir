@@ -7,6 +7,7 @@
 pub mod ber;
 mod cql;
 mod response;
+mod server_test;
 pub mod z3950;
 mod z3950_client;
 pub mod z3950_server;
@@ -27,6 +28,7 @@ use elzevir_app::source_servers::{
 pub use cql::cql;
 pub use elzevir_app::source_servers::{RecordCharset, RecordSyntax, SruVersion};
 pub use response::{MAX_RESPONSE_BYTES, ParsedResponse, parse};
+pub use server_test::test_server;
 pub use z3950_client::{Dialer, Z3950Server, to_utf8};
 
 /// Longest time limit a server may have.
@@ -109,9 +111,21 @@ pub struct HttpAnswer {
 /// Why the transport got nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum TransportError {
-    /// The time limit ran out, or the connection failed.
+    /// The connection failed, or closed before the answer.
     #[error("no response")]
     NoResponse,
+    /// The time limit ran out.
+    #[error("no response in time")]
+    TimedOut,
+    /// No address has the server's name.
+    #[error("unknown name")]
+    UnknownName,
+    /// Nothing answers on the server's port.
+    #[error("connection refused")]
+    NotListening,
+    /// The certificate or the encryption is not valid.
+    #[error("the connection is not secure")]
+    Insecure,
     /// The body is longer than [`MAX_RESPONSE_BYTES`].
     #[error("response too large")]
     TooLarge,
@@ -125,11 +139,21 @@ pub trait Transport: Send + Sync {
     ///
     /// When nothing usable came back in time.
     fn get(&self, url: &str, timeout: Duration) -> Result<HttpAnswer, TransportError>;
+
+    /// Whether it connects to the servers themselves. Through a proxy, the proxy finds and
+    /// reaches them, and this computer may not be able to.
+    fn direct(&self) -> bool {
+        true
+    }
 }
 
 impl<T: Transport> Transport for &T {
     fn get(&self, url: &str, timeout: Duration) -> Result<HttpAnswer, TransportError> {
         (**self).get(url, timeout)
+    }
+
+    fn direct(&self) -> bool {
+        (**self).direct()
     }
 }
 
@@ -274,8 +298,8 @@ fn ask_sru<R>(
     let first = sru_url_of(server, fields, first_of(page), DRAFTS_PER_PAGE);
     let (total, records, skipped) = match retrieve(transport, &first, server.timeout) {
         Ok(answer) => answer,
-        Err(None) => return SourceOutcome::NoResponse,
-        Err(Some(message)) => return SourceOutcome::Refused(message),
+        Err(Unanswered::Silent(_)) => return SourceOutcome::NoResponse,
+        Err(Unanswered::Refused(message)) => return SourceOutcome::Refused(message),
     };
     let mut found = Page::new(page, total);
     let mut more = found.add(records, skipped);
@@ -292,22 +316,29 @@ fn ask_sru<R>(
     found.outcome(&format!("sru:{}", server.name), read)
 }
 
-/// One searchRetrieve: the total, the readable records and how many were not; or the
-/// refusal, `None` when nothing came back.
+/// Why a searchRetrieve brought no records.
+pub(crate) enum Unanswered {
+    /// Nothing came back.
+    Silent(TransportError),
+    /// The server refused, or its answer cannot be taken.
+    Refused(String),
+}
+
+/// One searchRetrieve: the total, the readable records and how many were not.
 fn retrieve(
     transport: &impl Transport,
     url: &str,
     timeout: Duration,
-) -> Result<(u64, Vec<ReceivedRecord>, u32), Option<String>> {
+) -> Result<(u64, Vec<ReceivedRecord>, u32), Unanswered> {
     let answer = transport.get(url, timeout).map_err(|error| match error {
-        TransportError::NoResponse => None,
-        TransportError::TooLarge => Some("response too large".to_owned()),
+        TransportError::TooLarge => Unanswered::Refused(error.to_string()),
+        silent => Unanswered::Silent(silent),
     })?;
     if !(200..300).contains(&answer.status) {
-        return Err(Some(format!("HTTP {}", answer.status)));
+        return Err(Unanswered::Refused(format!("HTTP {}", answer.status)));
     }
     match parse(&answer.body) {
-        Ok(ParsedResponse::Diagnostic(message)) => Err(Some(message)),
+        Ok(ParsedResponse::Diagnostic(message)) => Err(Unanswered::Refused(message)),
         Ok(ParsedResponse::Records {
             total,
             records,
@@ -325,7 +356,7 @@ fn retrieve(
                 .collect();
             Ok((total, records, skipped))
         }
-        Err(problem) => Err(Some(problem.to_string())),
+        Err(problem) => Err(Unanswered::Refused(problem.to_string())),
     }
 }
 

@@ -10,6 +10,7 @@
 
 use std::collections::HashMap;
 use std::io::{self, Cursor, Read, Write};
+use std::net::{IpAddr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -80,12 +81,24 @@ impl Write for Replay {
 impl Dialer for Recorded {
     type Stream = Replay;
 
-    fn dial(&self, host: &str, port: u16, _: Instant) -> io::Result<Replay> {
+    fn resolve(&self, host: &str, port: u16, _: Instant) -> io::Result<Vec<SocketAddr>> {
         assert_eq!(port, 210);
-        let answers = self
-            .answers
-            .get(host)
-            .ok_or(io::ErrorKind::ConnectionRefused)?;
+        let place = self
+            .hosts()
+            .iter()
+            .position(|known| *known == host)
+            .and_then(|place| u8::try_from(place).ok())
+            .ok_or(io::ErrorKind::NotFound)?;
+        Ok(vec![SocketAddr::from(([192, 0, 2, place], port))])
+    }
+
+    fn connect(&self, addresses: &[SocketAddr], _: Instant) -> io::Result<Replay> {
+        let IpAddr::V4(address) = addresses.first().unwrap().ip() else {
+            return Err(io::ErrorKind::ConnectionRefused.into());
+        };
+        let [.., place] = address.octets();
+        let host = *self.hosts().get(usize::from(place)).unwrap();
+        let answers = self.answers.get(host).unwrap();
         Ok(Replay {
             host: host.to_owned(),
             answers: Cursor::new(answers.concat()),
@@ -95,6 +108,13 @@ impl Dialer for Recorded {
 }
 
 impl Recorded {
+    /// The hosts that answer; the place of each is its address.
+    fn hosts(&self) -> Vec<&'static str> {
+        let mut hosts: Vec<_> = self.answers.keys().copied().collect();
+        hosts.sort_unstable();
+        hosts
+    }
+
     /// The tags of the messages `host` received, in order.
     fn tags(&self, host: &str) -> Vec<u32> {
         let received = self.received.lock().unwrap();
