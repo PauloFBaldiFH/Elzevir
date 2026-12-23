@@ -164,16 +164,20 @@ pub fn holds_to_pull(
             .or_default()
             .insert(hold.patron);
     }
+    let mut first_holds: BTreeMap<InstanceId, (u32, HoldId)> = BTreeMap::new();
+    for hold in &counted {
+        let place = (hold.priority, hold.id);
+        first_holds
+            .entry(hold.instance)
+            .and_modify(|first| *first = place.min(*first))
+            .or_insert(place);
+    }
     available
         .into_iter()
         .filter_map(|(instance, mut items)| {
             items.sort_unstable();
             items.dedup();
-            let first_hold = counted
-                .iter()
-                .filter(|hold| hold.instance == instance)
-                .min_by_key(|hold| (hold.priority, hold.id))?
-                .id;
+            let (_, first_hold) = *first_holds.get(&instance)?;
             let patrons = patrons
                 .get(&instance)
                 .map_or(0, |set| u32::try_from(set.len()).unwrap_or(u32::MAX));

@@ -512,6 +512,28 @@ pub(crate) struct ProfileFields {
     profile: Profile,
 }
 
+/// The library's own label with a number not saved yet (labels.md, item 81): the drawing
+/// with its words, a sentence when there is none, or nothing without printing defaults.
+fn spine_shown(
+    state: &AppState,
+    item: elzevir_domain::catalog::ItemId,
+    number: &str,
+) -> serde_json::Value {
+    use crate::quick_labels::{QuickRefusal, spine_with};
+    use serde_json::json;
+    let t = &state.inner.i18n;
+    match spine_with(state, item, number) {
+        Ok(spine) => json!({
+            "title": t.get("call-trial-label"),
+            "svg": spine.svg,
+            "alt": t.get_with("call-trial-label-lines", "lines", &spine.lines.join(" | ")),
+            "note": spine.cut.then(|| t.get("call-trial-label-cut")),
+        }),
+        Err(QuickRefusal::NoDefaults) => serde_json::Value::Null,
+        Err(QuickRefusal::Failed) => json!({"note": t.get("call-trial-label-failed")}),
+    }
+}
+
 /// The number the profile in the form gives one book of the library. Nothing is saved.
 async fn trial(
     state: AppState,
@@ -529,10 +551,16 @@ async fn trial(
             items: &*state.inner.staff_ports.items,
             tables: &tables,
         };
-        crate::items::tried(&from, &profile, &barcode)
+        let answer = crate::items::tried(&from, &profile, &barcode)?;
+        Ok::<_, ()>(answer.map(|answer| {
+            let label = answer
+                .proposed
+                .map(|(item, number)| spine_shown(&state, item, &number));
+            serde_json::json!({"said": answer.said, "label": label})
+        }))
     });
     match read.await {
-        Ok(Ok(Ok(said))) => said.into_response(),
+        Ok(Ok(Ok(answer))) => axum::Json(answer).into_response(),
         Ok(Ok(Err(why))) => (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
