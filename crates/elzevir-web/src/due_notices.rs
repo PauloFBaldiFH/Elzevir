@@ -227,11 +227,9 @@ pub(crate) fn section(
             format!("/equipe/leitores/{}/renovacao", patron.id.0),
             patron.auto_renew,
         ),
-        no_email: patron
-            .fields
-            .email
-            .as_deref()
-            .is_none_or(|email| email.trim().is_empty()),
+        no_email: patron.notice_email.is_none(),
+        other_email: patron.notice_email.is_none()
+            && (patron.fields.email.is_some() || patron.fields.second_email.is_some()),
         notice,
         error,
     }

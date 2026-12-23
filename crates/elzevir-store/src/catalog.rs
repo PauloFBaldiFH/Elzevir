@@ -101,6 +101,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::RestoreDeletion(restore) => {
             crate::record_bin::restore_deletion(tx, *restore)?
         }
+        CatalogCommand::FinishCataloging(instance) => {
+            crate::titles_to_catalog::finish(tx, *instance)?
+        }
         CatalogCommand::PurgeDeletion(purge) => crate::record_bin::purge_deletion(tx, *purge)?,
         CatalogCommand::UndoSave(undo) => crate::record_bin::undo_save(tx, *undo)?,
         CatalogCommand::MergeInstances(merge) => crate::record_merge::merge_instances(tx, merge)?,
