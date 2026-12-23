@@ -83,14 +83,24 @@ Deferred: in-grid filtering and sorting, rendering only visible rows (item 27), 
 42. After a paste the message says how many rows were filled and how many of them are new, and that nothing is saved yet. The focus goes to the first refused cell or, without one, to the first pasted cell. Saving is still `Ctrl+Enter`, with the same checks for every row (items 5 and 10).
 43. Giving a refused cell another value takes its mark and its reason away; the next save checks it again.
 
+### Where new Items start (evolution roadmap item W3-10)
+
+44. Each branch may choose, under **Branches and policies** (`/equipe/admin/cadastros`, permission `cataloguing`), one of its own locations as the **location of new items**, such as "Processing". It is empty until the library chooses. The choice is a detail of the branch, like its barcode prefix, and is in the branch's History. A location chosen this way is in use, so it is not deleted.
+45. A new Item saved **without a location** takes the one of its home branch: in this grid, in the copies of an order line, whether typed, repeated from another line or read from the vendor's file, and in the Items of a serial issue. A location the Item names always wins, the row above and the batch values included (items 19 and 30). In the grid a new row with an empty location shows, in gray, where the save puts it.
+46. It decides only when the Item is made. Editing a saved Item and clearing its location leaves it without one, setting or changing the choice moves no Item, and an Item brought by an import, by the switch from Koha or by a restore stays as its source has it.
+47. The switch reads Koha's `NewItemsDefaultLocation`, which is one `LOC` code for the whole installation: every branch gets its own location of that code, created in the branches that have none, as an Item with that code would create it.
+
 ## 2. Origin in Koha
 
 - Adding and editing items: `cataloguing/additem.pl` (`C4::Items::AddItemFromMarc`, `ModItemFromMarc`; `Koha::Item->store`).
 - Batch: `tools/batchMod.pl` (batch editing) and "Add multiple copies" in `additem.pl`, which increments the barcode (`C4::Barcodes`).
+- Where new Items start: `NewItemsDefaultLocation` in `Koha::Item->store`, only for an Item being created and only when it has no location (`t/db_dependent/Koha/Items.t`, "location NOT passed to ->store").
 - Unique barcode: `itembarcodeidx` constraint on `items.barcode`.
 - Permission: `editcatalogue` (`edit_items`).
 
 ## 3. Parity
+
+Items 44 to 47 follow Koha's rule, with two differences. The place is chosen per branch, because a location belongs to a branch here. Koha also applies it to the Items of a staged MARC import, which here keep what the file says (item 46): a file that names no location says so, and [batch editing](batch.md) gives one to all of them at once. Koha keeps the shelf an Item will go to in a second field, `permanent_location`; that belongs to the roadmap item that moves Items out of processing (`W2-28`).
 
 `livre`: the grid is interface. Required parity remains MARC export (`952`), which item 16 preserves. Koha has no pasting into items; its `additem.pl` only repeats one item with counted barcodes. Intentional difference: Koha saves one item at a time. Elzevir saves the whole batch or nothing.
 

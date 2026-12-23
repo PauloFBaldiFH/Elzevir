@@ -23,6 +23,7 @@ pub fn authority_to_marc(authority: &StoredAuthority, today: Date) -> Record {
             let mut out = original.clone();
             // The links first: their fields are known by position.
             rewrite_links(&mut out, authority);
+            rewrite_identifiers(&mut out, original, authority);
             rewrite_forms(&mut out, original, authority, today);
             out
         }
@@ -199,6 +200,65 @@ fn rewrite_links(out: &mut Record, authority: &StoredAuthority) {
         subfields.retain(|s| s.code != b'9');
         subfields.extend(numbers);
     }
+}
+
+/// The `024` and `035`, and the `$0` and `$1` of the `1XX`: without the identifiers the
+/// library took from the record, and with those it gave it (authorities.md, items 69 and
+/// 71). The fields are known by their position in `original`.
+fn rewrite_identifiers(out: &mut Record, original: &Record, authority: &StoredAuthority) {
+    let before = authority_import::project(original, Vec::new(), 0, String::new()).ok();
+    let (heading, fields) = before.as_ref().map_or((&[][..], &[][..]), |before| {
+        (
+            before.authorized.identifiers.as_slice(),
+            before.identifiers.as_slice(),
+        )
+    });
+    let gained: Vec<Field> = authority
+        .form
+        .identifiers
+        .iter()
+        .filter(|link| !heading.contains(link) && !fields.iter().any(|held| held.link == **link))
+        .map(identifier_field)
+        .collect();
+    if !authority.withdrawn.is_empty() {
+        let mut position = 0;
+        out.fields.retain_mut(|field| {
+            position += 1;
+            if HEADING_TAGS.contains(&field.tag().as_bytes()) {
+                withdraw_from_heading(field, &authority.withdrawn);
+            }
+            !fields
+                .iter()
+                .any(|held| held.field == position && authority.withdrawn.contains(&held.link))
+        });
+    }
+    insert_in_tag_order(out, gained);
+}
+
+/// Takes the `$0` and `$1` of a `1XX` that say one of `withdrawn`.
+fn withdraw_from_heading(field: &mut Field, withdrawn: &[AuthorityLink]) {
+    let Field::Data {
+        tag,
+        indicators,
+        subfields,
+    } = field
+    else {
+        return;
+    };
+    let (tag, indicators) = (*tag.as_bytes(), *indicators);
+    let (links, heading): (Vec<Subfield>, Vec<Subfield>) = subfields
+        .iter()
+        .cloned()
+        .partition(|s| matches!(s.code, b'0' | b'1'));
+    let gone: Vec<Subfield> = links
+        .into_iter()
+        .filter(|link| {
+            let alone: Vec<Subfield> = heading.iter().chain([link]).cloned().collect();
+            authority_import::heading_form(tag, indicators, &alone)
+                .is_some_and(|form| form.identifiers.iter().any(|id| withdrawn.contains(id)))
+        })
+        .collect();
+    subfields.retain(|s| !gone.contains(s));
 }
 
 /// The authorized form, the variants gained and the thesaurus, where they differ from what

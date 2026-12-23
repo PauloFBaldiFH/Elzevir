@@ -8,7 +8,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde::{Deserialize, Serialize};
 
 use crate::authority_unlink::LinkedAuthority;
-use crate::catalog::{AuthorityRole, CatalogCommand, NamePart};
+use crate::catalog::{AuthorityLink, AuthorityRole, CatalogCommand, NamePart};
 use crate::editing::Edit;
 use crate::entity_image::{
     ContributionImage, EntityImage, FORMAT, HubImage, ImageError, InstanceImage, ItemImage,
@@ -149,6 +149,12 @@ pub struct AuthorityName {
     pub parts: Vec<NamePart>,
     /// The variant forms, in order.
     pub variants: Vec<String>,
+    /// The search-only terms, in order (authorities.md, item 56).
+    #[serde(default)]
+    pub search_terms: Vec<String>,
+    /// Its own identifiers, in order (authorities.md, item 65).
+    #[serde(default)]
+    pub identifiers: Vec<AuthorityLink>,
 }
 
 /// The name with the format of the images, as it is kept.
@@ -197,23 +203,34 @@ pub fn name_to_undo(
     if now.heading != after.heading {
         return None;
     }
-    let mut variants: Vec<String> = now
-        .variants
-        .iter()
-        .filter(|form| **form != before.heading)
-        .filter(|form| before.variants.contains(form) || !after.variants.contains(form))
-        .cloned()
-        .collect();
-    for (position, form) in before.variants.iter().enumerate() {
-        if !after.variants.contains(form) && !variants.contains(form) {
-            variants.insert(position.min(variants.len()), form.clone());
-        }
-    }
+    let mut variants = list_to_undo(&before.variants, &after.variants, &now.variants);
+    variants.retain(|form| *form != before.heading);
     Some(AuthorityName {
         heading: before.heading.clone(),
         parts: before.parts.clone(),
         variants,
+        search_terms: list_to_undo(&before.search_terms, &after.search_terms, &now.search_terms),
+        identifiers: list_to_undo(&before.identifiers, &after.identifiers, &now.identifiers),
     })
+}
+
+/// `now` without what a save put in a list and with what it took out, in its place. What
+/// came since stays.
+fn list_to_undo<T: Clone + PartialEq>(before: &[T], after: &[T], now: &[T]) -> Vec<T> {
+    if now == after {
+        return before.to_vec();
+    }
+    let mut list: Vec<T> = now
+        .iter()
+        .filter(|entry| before.contains(entry) || !after.contains(entry))
+        .cloned()
+        .collect();
+    for (position, entry) in before.iter().enumerate() {
+        if !after.contains(entry) && !list.contains(entry) {
+            list.insert(position.min(list.len()), entry.clone());
+        }
+    }
+    list
 }
 
 const fn block(entity: EntityKind, id: i64) -> EntityRef {
@@ -376,7 +393,7 @@ fn contribution_key(
     &Option<String>,
     &Option<String>,
     bool,
-    &[crate::catalog::AuthorityLink],
+    &[AuthorityLink],
 ) {
     (
         contribution.agent.id.0,
@@ -388,7 +405,7 @@ fn contribution_key(
 }
 
 /// A subject without what a renaming of it changes (item 9).
-fn subject_key(subject: &SubjectImage) -> (i64, &[crate::catalog::AuthorityLink]) {
+fn subject_key(subject: &SubjectImage) -> (i64, &[AuthorityLink]) {
     (subject.id.0, &subject.identifiers)
 }
 
@@ -646,7 +663,41 @@ mod tests {
             heading: heading.to_owned(),
             parts: Vec::new(),
             variants: variants.iter().map(|form| (*form).to_owned()).collect(),
+            search_terms: Vec::new(),
+            identifiers: Vec::new(),
         }
+    }
+
+    #[test]
+    fn undoing_gives_back_the_terms_and_identifiers_the_save_changed_and_no_other() {
+        let terms = |terms: &[&str]| -> Vec<String> {
+            terms.iter().map(|term| (*term).to_owned()).collect()
+        };
+        assert_eq!(
+            list_to_undo(
+                &terms(&["b", "a"]),
+                &terms(&["a", "b"]),
+                &terms(&["a", "b"])
+            ),
+            terms(&["b", "a"]),
+            "the order it had"
+        );
+        assert_eq!(
+            list_to_undo(
+                &terms(&["taken", "a"]),
+                &terms(&["a", "given"]),
+                &terms(&["a", "given", "since"])
+            ),
+            terms(&["taken", "a", "since"])
+        );
+    }
+
+    #[test]
+    fn a_name_kept_before_there_were_terms_and_identifiers_is_read() {
+        let text = format!(
+            r#"{{"format":{FORMAT},"name":{{"heading":"Silva, Ana","parts":[],"variants":[]}}}}"#
+        );
+        assert_eq!(AuthorityName::decode(&text), Ok(name("Silva, Ana", &[])));
     }
 
     #[test]
