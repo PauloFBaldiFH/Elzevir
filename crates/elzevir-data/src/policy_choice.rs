@@ -370,10 +370,12 @@ mod tests {
     /// choice exactly when a choice names it as its origin (policy-choices.md, item 22).
     #[test]
     fn the_triage_names_every_origin_as_a_policy_choice() {
-        use crate::{KOHA_SYSPREFS, SysprefDestination};
+        use crate::{CatalogChoiceKey, KOHA_SYSPREFS, SysprefDestination};
         let origins: Vec<&str> = ChoiceKey::ALL
             .iter()
-            .flat_map(|choice| choice.info().koha_origin.iter().copied())
+            .map(|choice| choice.info())
+            .chain(CatalogChoiceKey::ALL.iter().map(|choice| choice.info()))
+            .flat_map(|info| info.koha_origin.iter().copied())
             .collect();
         for syspref in KOHA_SYSPREFS {
             assert_eq!(
