@@ -244,11 +244,11 @@ fn sign_in(address: SocketAddr, login: &str) -> String {
     format!("Cookie: {}\r\n", cookie(&signed, "elzevir_session"))
 }
 
-/// The barcodes of the lines, in order.
+/// The barcodes of the lines, in order: the cell after the check box.
 fn listed(page: &str) -> Vec<&str> {
     page.split("<tr><td>")
         .skip(1)
-        .map(|line| line.split_once('<').unwrap().0)
+        .map(|line| line.split("</td><td>").nth(1).unwrap())
         .collect()
 }
 
@@ -313,6 +313,23 @@ fn a_search_is_seen_as_items_with_their_own_filters_order_and_pages() {
     assert_eq!(listed(&priced)[..2], ["FICT-08", "FICT-01"]);
     assert!(priced.contains("aria-sort=\"ascending\""));
 
+    // The whole list as a file, in its order, and as a batch.
+    let file = get(&format!("{items}?ordem=price&formato=csv"));
+    let body = file.split_once("\r\n\r\n").unwrap().1;
+    let rows: Vec<&str> = body.lines().collect();
+    assert_eq!(rows.len(), 62, "{file}");
+    assert!(file.contains("filename=\"exemplares.csv\""), "{file}");
+    assert_eq!(
+        rows[1],
+        "FICT-08,,Entradas fictícias,,FICB,,,Available now,2026-03-01,45.50,"
+    );
+    let batch = get(&format!(
+        "{items}/lote?q=entradas&f=item_status%3Adamaged&busca=1"
+    ));
+    assert!(batch.contains(">FICT-07</textarea>"), "{batch}");
+    let batch = get(&format!("{items}/lote?item=1&item=x&item=2"));
+    assert!(batch.contains(">FICT-01\nFICT-02</textarea>"), "{batch}");
+
     // What is to fill in goes along, narrows the Items and keeps their order.
     let titles = get("/equipe/acervo?q=&incomplete=any");
     let link = "/equipe/acervo/exemplares?q=&amp;incomplete=any";
@@ -324,6 +341,14 @@ fn a_search_is_seen_as_items_with_their_own_filters_order_and_pages() {
     assert!(missing.contains(chip), "{missing}");
     let one = "/equipe/acervo/exemplares?q=&amp;incomplete=obra%3Asubject&amp;ordem=price";
     assert!(escaped(&missing).contains(one), "{missing}");
+    let batch = get(&format!("{items}/lote?q=&incomplete=any&busca=1"));
+    assert!(batch.contains(">FICT-61</textarea>"), "{batch}");
+    let file = get(&format!("{items}?q=&incomplete=any&formato=csv"));
+    assert_eq!(
+        file.split_once("\r\n\r\n").unwrap().1.lines().count(),
+        2,
+        "{file}"
+    );
 
     let desk = sign_in(address, "desk");
     assert_status(&request(address, "GET", items, &desk, ""), 403);

@@ -1900,6 +1900,15 @@ pub trait CatalogReader: Send + Sync {
     /// When storage fails.
     fn withdrawn(&self, id: InstanceId) -> Result<bool, CatalogReadError>;
 
+    /// The Instance that stands for the number `id`: the one it was merged into, through as
+    /// many merges as there were, or itself (docs/specs/catalog/record-merge.md, item 39).
+    /// It may be gone from the catalog, or never have been there.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError>;
+
     /// The Items of an Instance, in creation order.
     ///
     /// # Errors

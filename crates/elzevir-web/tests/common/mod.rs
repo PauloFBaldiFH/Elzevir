@@ -55,6 +55,10 @@ impl CatalogReader for Catalog {
         Ok(false)
     }
 
+    fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError> {
+        Ok(id)
+    }
+
     fn items(&self, instance: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
         Ok(self
             .records

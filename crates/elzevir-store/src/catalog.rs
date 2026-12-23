@@ -1555,6 +1555,14 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError> {
+        let named = crate::record_bin::entity(EntityKind::Instance, id.0);
+        self.readers()
+            .read(|c| crate::record_merge::standing(c, named))
+            .map(|stands| InstanceId(stands.id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn items(&self, instance: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
         self.readers()
             .read(|c| {
