@@ -217,8 +217,9 @@ pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
     StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
-    SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
-    SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
+    SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHoldRow,
+    SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader,
+    WorklistTab,
 };
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
