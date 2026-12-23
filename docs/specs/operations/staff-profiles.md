@@ -138,7 +138,9 @@ Paulo approved on 2026-12-19 (decision F-10 of the v7.5 audit) that the permissi
     | | **reorder a hold queue** | Move a hold in the queue of a title, with a reason. With its item, `W2-21` | `reserveforothers.modify_holds_priority` |
     | fines | **receive a payment** | Payment, and settlement by replacement or compensation | `updatecharges.remaining_permissions` |
     | | **write off** | Write-off, and voiding a credit | `updatecharges.writeoff` |
-    | | **manual charges and credits** | Manual debit and credit, discount and refund, each with a reason. With their item, `W2-12` | `manual_invoice`, `manual_credit`, `discount`, `refund` |
+    | | **manual charges and credits** | Post a manual charge or a manual credit, with a reason. Created by `W2-12` and given to the accounts and profiles that could both receive and write off, which is what fines was ([account](../circulation/account.md), items 38 to 43) | `manual_invoice`, `manual_credit` |
+    | | **discount** | Take part or all of a charge off it, with a reason. Created by `W2-12` and given as the line above ([account](../circulation/account.md), item 45) | `discount` |
+    | | **refund** | Give back what was paid of a charge, with a reason. Created by `W2-12` and given as the line above (item 46 there) | `refund`, `payout` |
     | patrons | **see patrons** | Find patrons and open the record outside the desk, and card batches, which show patrons' names and change none of them (item 43b) | `borrowers.list_borrowers` |
     | | **register and edit patrons** | Create and edit patrons, their categories and additional fields, guarantors, the spreadsheet import, enrolment renewal, and the requests waiting for staff | `borrowers.edit_borrowers` |
     | | **merge patrons** | Merge two records (irreversible) | `borrowers.merge_borrowers` |

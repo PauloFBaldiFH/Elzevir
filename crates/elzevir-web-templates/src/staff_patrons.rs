@@ -144,6 +144,14 @@ pub struct StaffPatron<'a> {
     pub owed: Option<String>,
     /// The lines of the account, newest first.
     pub account: Vec<AccountRow>,
+    /// Whether credits wait while the patron owes (account.md, item 40).
+    pub credits_wait: bool,
+    /// Whether the staff member may discount a charge (account.md, item 45).
+    pub may_discount: bool,
+    /// Whether the staff member may refund a charge (account.md, item 46).
+    pub may_refund: bool,
+    /// Whether the staff member may post manual charges and credits (account.md, item 38).
+    pub may_charge: bool,
     /// The patron's holds, oldest first.
     pub holds: Vec<HoldRow>,
     /// The reasons a cancellation may give, by id and name (holds.md, item 21).
@@ -182,6 +190,8 @@ pub struct StaffPatron<'a> {
     pub due_awaiting: Option<String>,
     /// The "Return by" field, for who may choose the due date (checkout.md, item 33).
     pub chosen_due: Option<ChosenDueField>,
+    /// What was lent in the service in progress, the latest first (checkout.md, item 44).
+    pub lent_now: Vec<LentNowRow>,
     /// The barcode to keep in the box, when a checkout asks for confirmation.
     pub barcode: String,
     /// What the last circulation action did.
@@ -202,11 +212,14 @@ pub struct StaffPatron<'a> {
     /// the last checkout needs an exception and the account may open one
     /// (docs/specs/circulation/desk-exceptions.md, item 10).
     pub exception: Option<Vec<(i64, String)>>,
-    /// The operation the exception form posts: `except` lends, `renew-except` renews.
+    /// The operation the exception form posts: `except` lends, `renew-except` renews and
+    /// `undo` undoes a checkout.
     pub exception_op: &'static str,
     /// The minimal record offered when nothing has the code read
     /// (docs/specs/circulation/desk-record.md, item 18).
     pub desk_record: Option<crate::DeskRecordOffer>,
+    /// The note already typed in that form, when it comes back for its reason.
+    pub exception_note: String,
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
@@ -246,6 +259,19 @@ pub struct DeskFoundItem {
     pub state: Option<String>,
     /// The button's whole name, for who does not see the line.
     pub lend: String,
+}
+
+/// A checkout of the service in progress.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LentNowRow {
+    /// The title of the Item's Instance.
+    pub title: String,
+    /// Its barcode.
+    pub barcode: String,
+    /// When it is due.
+    pub due: String,
+    /// Whether the checkout may still be undone.
+    pub undo: bool,
 }
 
 /// Loans shown as cards with a cord; the Loans section lists the rest (interface §24.3,
@@ -417,6 +443,10 @@ pub struct LoanLine {
 
 /// A line of the patron's account as shown.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an action the line takes or not, read by the template on its own"
+)]
 pub struct AccountRow {
     /// The line's id, for the payment form.
     pub id: i64,
@@ -424,12 +454,18 @@ pub struct AccountRow {
     pub day: String,
     /// What it is, with the Item's barcode.
     pub description: String,
+    /// Why the staff posted it by hand, when they did (account.md, item 39).
+    pub reason: Option<String>,
     /// The amount, negative for a credit.
     pub amount: String,
     /// What is left of it.
     pub outstanding: String,
     /// Whether it still owes, so it can be chosen for a payment.
     pub payable: bool,
+    /// Whether it is a charge that may be discounted (account.md, item 45).
+    pub discountable: bool,
+    /// Whether it is a charge with something to give back (account.md, item 47).
+    pub refundable: bool,
     /// Whether it is a credit that may be voided (account.md, item 32).
     pub voidable: bool,
     /// Whether it is a credit, which has a receipt (receipts.md, item 6).
@@ -545,6 +581,94 @@ pub struct RestrictionTyped {
     pub until: String,
     /// The text for the patron.
     pub patron_text: String,
+}
+
+/// The form of a manual charge or a manual credit (docs/specs/circulation/account.md, items
+/// 38 to 42).
+#[derive(Template)]
+#[template(path = "staff_manual_entry.html")]
+pub struct StaffManualEntry<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The name of this sending of the form (account.md, item 37).
+    pub send: String,
+    /// The patron's id.
+    pub id: i64,
+    /// The patron's name.
+    pub name: String,
+    /// Whether it is a credit; otherwise a charge.
+    pub credit: bool,
+    /// Why the last sending was refused.
+    pub notices: Vec<Notice>,
+    /// The branches; the selected one is where the entry is posted.
+    pub desks: Vec<DeskOption>,
+    /// What was typed in a form that was refused.
+    pub typed: EntryTyped,
+}
+
+/// The form of a discount on a charge or of a refund of it (docs/specs/circulation/account.md,
+/// items 45 to 49).
+#[derive(Template)]
+#[template(path = "staff_charge_reduction.html")]
+pub struct StaffChargeReduction<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The name of this sending of the form (account.md, item 37).
+    pub send: String,
+    /// The patron's id.
+    pub id: i64,
+    /// The charge.
+    pub line: i64,
+    /// The patron's name.
+    pub name: String,
+    /// Whether it is a refund; otherwise a discount.
+    pub refund: bool,
+    /// The charge as the account shows it: one row.
+    pub charge: Vec<AccountRow>,
+    /// The most it may be; `None` when there is nothing to discount or give back.
+    pub most: Option<String>,
+    /// Why the last sending was refused.
+    pub notices: Vec<Notice>,
+    /// The branches; the selected one is where it is posted.
+    pub desks: Vec<DeskOption>,
+    /// What the fields start with.
+    pub typed: ReductionTyped,
+    /// Whether the form came back refused, so leaving it asks first.
+    pub warns: bool,
+}
+
+/// The form of a discount or a refund, as typed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReductionTyped {
+    /// The amount.
+    pub amount: String,
+    /// The reason.
+    pub reason: String,
+    /// Whether a refund stays as credit; otherwise the patron takes it away.
+    pub credit: bool,
+}
+
+/// The form of a manual charge or credit, as typed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EntryTyped {
+    /// The amount.
+    pub amount: String,
+    /// The reason.
+    pub reason: String,
+    /// The barcode of the Item it is about.
+    pub barcode: String,
+}
+
+impl EntryTyped {
+    /// Whether nothing was typed.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.amount.is_empty() && self.reason.is_empty() && self.barcode.is_empty()
+    }
 }
 
 /// The register of restriction types (docs/specs/circulation/suspension.md, item 24).

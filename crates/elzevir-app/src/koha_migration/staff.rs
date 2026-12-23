@@ -105,6 +105,8 @@ pub fn koha_permissions(
 ) -> BTreeSet<Permission> {
     let module = |bit: u32| flags & (1 << SUPERLIBRARIAN) != 0 || flags & (1 << bit) != 0;
     let sub = |bit: u32, code: &str| module(bit) || granted.contains(&(bit, code.to_owned()));
+    // Koha: `members/boraccount.pl`, `members/pay.pl` and `members/maninvoice.pl`.
+    let account = |code: &str| sub(UPDATE_CHARGES, code) && sub(BORROWERS, "edit_borrowers");
     Permission::ALL
         .into_iter()
         .filter(|permission| match permission {
@@ -186,12 +188,12 @@ pub fn koha_permissions(
             }
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
             Permission::ReorderHolds => sub(RESERVE_FOR_OTHERS, "modify_holds_priority"),
-            Permission::ReceivePayments => {
-                sub(UPDATE_CHARGES, "remaining_permissions") && sub(BORROWERS, "edit_borrowers")
-            }
-            Permission::WriteOff => {
-                sub(UPDATE_CHARGES, "writeoff") && sub(BORROWERS, "edit_borrowers")
-            }
+            Permission::ReceivePayments => account("remaining_permissions"),
+            Permission::WriteOff => account("writeoff"),
+            Permission::ManualCharges => account("manual_invoice") && account("manual_credit"),
+            // The account page asks its own two permissions besides the action's.
+            Permission::Discount => account("discount") && account("remaining_permissions"),
+            Permission::Refund => account("refund") && account("remaining_permissions"),
             Permission::SeePatrons => {
                 sub(BORROWERS, "list_borrowers") || sub(BORROWERS, "edit_borrowers")
             }
@@ -338,6 +340,9 @@ mod tests {
                 Permission::PatronPrivacy,
                 Permission::ReceivePayments,
                 Permission::WriteOff,
+                Permission::ManualCharges,
+                Permission::Discount,
+                Permission::Refund,
             ]
             .into()
         );

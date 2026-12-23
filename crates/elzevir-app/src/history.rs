@@ -427,6 +427,14 @@ fn change_of(command: &WriteCommand) -> Change {
             absorbed: merge.absorbed.entity(),
             kept: merge.kept.entity(),
         },
+        CatalogCommand::MergeWorks(merge) => Change::Merged {
+            absorbed: merge.absorbed.entity(),
+            kept: merge.kept.entity(),
+        },
+        CatalogCommand::MergeHubs(merge) => Change::Merged {
+            absorbed: merge.absorbed.entity(),
+            kept: merge.kept.entity(),
+        },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::FinishCataloging(_) => Change::CatalogingFinished,

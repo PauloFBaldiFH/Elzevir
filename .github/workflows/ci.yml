@@ -162,6 +162,9 @@ jobs:
       - name: Check that a pile of books is processed by barcode reader and keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run pile-cataloging -- ../target/debug/elzevir chromium firefox
+      - name: Check the servers of other catalogs by keyboard in Chromium and Firefox
+        working-directory: e2e
+        run: npm run source-servers -- ../target/debug/elzevir chromium firefox
       - name: Check that a shelf is read with the barcode reader alone and loses nothing without the network in Chromium and Firefox
         working-directory: e2e
         run: npm run shelf-inventory -- ../target/debug/elzevir chromium firefox

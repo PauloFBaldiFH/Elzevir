@@ -216,6 +216,8 @@ fn a_book_nobody_cataloged_is_registered_and_lent() {
     assert!(lent.contains("Lent until"), "{lent}");
     assert!(lent.contains("“Mareluz” has a minimal record now"));
     assert!(lent.contains("0099"), "the list of codes stays");
+    // It is a loan of this service like any other, which can be undone there.
+    assert!(lent.contains("value=\"ask:0042\""), "{lent}");
     // Sent twice, nothing is created or lent again.
     let again = desk.post("registro-minimo", body);
     assert!(has_status(&again, 200), "{again}");
