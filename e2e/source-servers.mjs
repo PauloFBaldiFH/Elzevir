@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The servers records are copied from (docs/specs/catalog/copy-cataloging.md, items 6b to
-// 6h; roadmap card CC2-02): the whole screen by keyboard from the Administration page, the
+// 8c; roadmap cards CC2-02 and CC2-03): the whole screen by keyboard from the Administration page, the
 // focus after each change, the fields of the protocol chosen, a refusal and what was typed
 // but not saved.
 //
@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as playwright from "playwright";
@@ -144,6 +144,37 @@ async function walk(browser, base) {
   assert.deepEqual(await rows(page), ["Alfa", "Beta"]);
   assert.match((await focus(page)).text, /^“Delta” deleted/);
   assert.equal(asked.length, 1, "nothing saved was asked about");
+
+  // A list goes out and comes back by keyboard: the focus goes to what the file brings,
+  // and then to what entered.
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Export for a spreadsheet (CSV)" }).press("Enter"),
+  ]);
+  const exported = readFileSync(await download.path(), "utf8");
+  const [columns, ...lines] = exported.split("\r\n");
+  const alfa = lines.find((line) => line.startsWith("Alfa,"));
+  await press(page, page.getByRole("link", { name: "Import a list" }));
+  assert.equal((await focus(page)).name, "arquivo");
+  await page.setInputFiles('[name="arquivo"]', {
+    name: "servers.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from([columns, alfa, alfa.replace("Alfa", "Zeta").replace("210", "211")].join("\r\n")),
+  });
+  await press(page, page.getByRole("button", { name: "Read the file" }));
+  at = await focus(page);
+  assert.match(at.text, /^2 servers in the file: 1 new, 1 left out as repeated/);
+  assert.ok(at.seen, "no header over the summary");
+  await page.getByRole("checkbox", { name: "Import “Zeta”" }).focus();
+  await page.keyboard.press("Space");
+  await press(page, page.getByRole("button", { name: "Import the ones ticked" }));
+  assert.match((await focus(page)).text, /^Nothing entered, because no new server is ticked/);
+  await press(page, page.getByRole("button", { name: "Import the ones ticked" }));
+  assert.match((await focus(page)).text, /^1 server entered/);
+  assert.deepEqual(await rows(page), ["Zeta"]);
+  await page.goto(base + PAGE);
+  await press(page, page.getByRole("button", { name: "Hide: Zeta" }));
+  assert.deepEqual(await rows(page), ["Alfa", "Beta"]);
 
   // Enter in the word of the test runs the test and saves nothing; the focus goes to what
   // it found, and what was typed stays. Nothing listens on port 1 of this computer.

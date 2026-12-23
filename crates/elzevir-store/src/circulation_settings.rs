@@ -592,6 +592,97 @@ pub(crate) fn add_hold_columns(connection: &Connection) -> rusqlite::Result<()> 
     add_missing(connection, &HOLD_COLUMNS)
 }
 
+/// The checkout rows of the block matrix (migration 292; policy-choices.md, item 32): two
+/// yes-or-no columns and Koha's name of what a lost Item does, each empty at first.
+const CHECKOUT_BLOCK_COLUMNS: [(&str, &str); 3] = [
+    (
+        "allow_too_many_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_too_many_override INTEGER
+             CHECK (allow_too_many_override IN (0, 1))",
+    ),
+    (
+        "allow_not_for_loan_override",
+        "ALTER TABLE circulation_settings ADD COLUMN allow_not_for_loan_override INTEGER
+             CHECK (allow_not_for_loan_override IN (0, 1))",
+    ),
+    (
+        "lost_item_checkout",
+        "ALTER TABLE circulation_settings ADD COLUMN lost_item_checkout TEXT
+             CHECK (lost_item_checkout IN ('confirm', 'alert', 'nothing'))",
+    ),
+];
+
+/// Migration 292: adds each checkout column of the block matrix.
+pub(crate) fn add_checkout_block_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CHECKOUT_BLOCK_COLUMNS)
+}
+
+/// The check-in rows of the block matrix (migration 292; policy-choices.md, item 33), each
+/// column empty at first.
+const CHECKIN_BLOCK_COLUMNS: [(&str, &str); 2] = [
+    (
+        "block_withdrawn_returns",
+        "ALTER TABLE circulation_settings ADD COLUMN block_withdrawn_returns INTEGER
+             CHECK (block_withdrawn_returns IN (0, 1))",
+    ),
+    (
+        "block_lost_returns",
+        "ALTER TABLE circulation_settings ADD COLUMN block_lost_returns INTEGER
+             CHECK (block_lost_returns IN (0, 1))",
+    ),
+];
+
+/// Migration 292: adds each check-in column of the block matrix.
+pub(crate) fn add_checkin_block_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &CHECKIN_BLOCK_COLUMNS)
+}
+
+/// The patron rows of the block matrix (migration 292; policy-choices.md, item 34), each
+/// column empty at first.
+const PATRON_BLOCK_COLUMNS: [(&str, &str); 2] = [
+    (
+        "overdues_block_checkout",
+        "ALTER TABLE circulation_settings ADD COLUMN overdues_block_checkout TEXT
+             CHECK (overdues_block_checkout IN ('noblock', 'confirmation', 'block'))",
+    ),
+    (
+        "restriction_blocks_renewing",
+        "ALTER TABLE circulation_settings ADD COLUMN restriction_blocks_renewing INTEGER
+             CHECK (restriction_blocks_renewing IN (0, 1))",
+    ),
+];
+
+/// The row of an Item on loan to another patron (migration 292; policy-choices.md, item 35),
+/// empty at first.
+const AUTO_RETURN_COLUMN: [(&str, &str); 1] = [(
+    "auto_return_checked_out",
+    "ALTER TABLE circulation_settings ADD COLUMN auto_return_checked_out INTEGER
+         CHECK (auto_return_checked_out IN (0, 1))",
+)];
+
+/// Migration 292: adds the column of the Items on loan to another patron.
+pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &AUTO_RETURN_COLUMN)
+}
+
+/// Migration 292: adds each patron column of the block matrix.
+pub(crate) fn add_patron_block_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PATRON_BLOCK_COLUMNS)
+}
+
+/// The hold for who suggested a purchase (migration 293; suggestions.md, item 24a);
+/// empty means Koha's value.
+const SUGGESTER_HOLD_COLUMN: (&str, &str) = (
+    "hold_for_suggester",
+    "ALTER TABLE circulation_settings ADD COLUMN hold_for_suggester INTEGER
+         CHECK (hold_for_suggester IN (0, 1))",
+);
+
+/// Migration 293: adds the column of the hold for who suggested a purchase.
+pub(crate) fn add_suggester_hold_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &[SUGGESTER_HOLD_COLUMN])
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -648,6 +739,14 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RequirePaymentMethod => "require_payment_method",
         ChoiceKey::AllowFineOverride => "allow_fine_override",
         ChoiceKey::AllFinesNeedOverride => "all_fines_need_override",
+        ChoiceKey::AllowTooManyOverride => "allow_too_many_override",
+        ChoiceKey::AllowNotForLoanOverride => "allow_not_for_loan_override",
+        ChoiceKey::LostItemCheckout => "lost_item_checkout",
+        ChoiceKey::AutoReturnCheckedOut => "auto_return_checked_out",
+        ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
+        ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
+        ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
+        ChoiceKey::BlockLostReturns => "block_lost_returns",
         ChoiceKey::OverduesBlockRenewing => "overdues_block_renewing",
         ChoiceKey::FinesCalendar => "fines_calendar",
         ChoiceKey::FinesIncludeGracePeriod => "fines_include_grace_period",
@@ -662,6 +761,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ItemBarcodeFallbackSearch => "item_barcode_fallback_search",
         ChoiceKey::MembershipExpiryDaysNotice => "membership_expiry_days_notice",
         ChoiceKey::HoldReminderDays => "hold_reminder_days",
+        ChoiceKey::HoldForSuggester => "hold_for_suggester",
         ChoiceKey::WelcomeEmail => "welcome_email",
         ChoiceKey::PasswordChangeEmail => "password_change_email",
         ChoiceKey::PaymentReceiptEmail => "payment_receipt_email",

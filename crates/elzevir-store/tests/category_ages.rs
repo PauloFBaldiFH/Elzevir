@@ -268,7 +268,7 @@ fn growing_older_never_stops_an_edit() {
     let grown = date(2027, 6, 1);
     library
         .edit(ana, grown, |fields| {
-            fields.phone = Some("3333-0000".to_owned())
+            fields.phone = Some("3333-0000".to_owned());
         })
         .unwrap();
     let youth = library.youth;

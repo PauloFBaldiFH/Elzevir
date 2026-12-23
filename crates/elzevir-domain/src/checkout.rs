@@ -343,6 +343,65 @@ pub enum LostItemCheckout {
     Nothing,
 }
 
+impl LostItemCheckout {
+    /// Koha's name of the value, which the registry and the institution row use.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Confirm => "confirm",
+            Self::Alert => "alert",
+            Self::Nothing => "nothing",
+        }
+    }
+
+    /// The value Koha names `name`, if any; `const` so the registry's default resolves at
+    /// compile time.
+    #[must_use]
+    pub const fn from_koha(name: &str) -> Option<Self> {
+        match name.as_bytes() {
+            b"confirm" => Some(Self::Confirm),
+            b"alert" => Some(Self::Alert),
+            b"nothing" => Some(Self::Nothing),
+            _ => None,
+        }
+    }
+}
+
+/// What an overdue loan of the patron does to a checkout (`OverduesBlockCirc`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OverduesBlockCheckout {
+    /// Nothing (`noblock`).
+    Allow,
+    /// The staff must confirm (`confirmation`).
+    Confirm,
+    /// Nothing is lent (`block`).
+    Block,
+}
+
+impl OverduesBlockCheckout {
+    /// Koha's name of the value, which the registry and the institution row use.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Allow => "noblock",
+            Self::Confirm => "confirmation",
+            Self::Block => "block",
+        }
+    }
+
+    /// The value Koha names `name`, if any; `const` so the registry's default resolves at
+    /// compile time.
+    #[must_use]
+    pub const fn from_koha(name: &str) -> Option<Self> {
+        match name.as_bytes() {
+            b"noblock" => Some(Self::Allow),
+            b"confirmation" => Some(Self::Confirm),
+            b"block" => Some(Self::Block),
+            _ => None,
+        }
+    }
+}
+
 /// The library's settings for checkouts, with Koha's defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -355,6 +414,8 @@ pub struct CheckoutSettings {
     pub lost_item: Resolved<LostItemCheckout>,
     /// `AutoReturnCheckedOutItems` (Koha: off).
     pub auto_return_checked_out: bool,
+    /// `OverduesBlockCirc` (Koha: `noblock`), with its source, which the reason carries.
+    pub overdues: Resolved<OverduesBlockCheckout>,
     /// What debts do.
     pub debt: DebtSettings,
 }
@@ -374,6 +435,8 @@ pub enum Impossible {
     /// The patron is suspended (`DEBARRED`, with `USERBLOCKEDWITHENDDATE` or
     /// `USERBLOCKEDNOENDDATE`).
     Suspended(SuspensionEnd),
+    /// The patron has overdue loans (`USERBLOCKEDOVERDUE`).
+    Overdue(OverdueLoans),
     /// The patron's registration has expired, on this day (`EXPIRED`).
     PatronExpired(Date),
     /// The patron's guarantees owe more than the limit (`DEBT_GUARANTEES`).
@@ -399,6 +462,7 @@ impl Impossible {
         match self {
             Self::Suspended(SuspensionEnd::Day(_)) => &["DEBARRED", "USERBLOCKEDWITHENDDATE"],
             Self::Suspended(SuspensionEnd::WhenLifted) => &["DEBARRED", "USERBLOCKEDNOENDDATE"],
+            Self::Overdue(_) => &["USERBLOCKEDOVERDUE"],
             Self::PatronExpired(_) => &["EXPIRED"],
             Self::GuaranteesDebt(_) => &["DEBT_GUARANTEES"],
             Self::FamilyDebt(_) => &["DEBT_GUARANTORS"],
@@ -418,6 +482,8 @@ pub enum Confirm {
     Renew,
     /// Another patron has the Item; it is returned first (`ISSUED_TO_ANOTHER`).
     IssuedToAnother,
+    /// The patron has overdue loans (`USERBLOCKEDOVERDUE`).
+    Overdue(OverdueLoans),
     /// The patron's guarantees owe this (`DEBT_GUARANTEES`).
     GuaranteesDebt(Owed),
     /// The patron's family owes this (`DEBT_GUARANTORS`).
@@ -463,17 +529,26 @@ pub enum Confirm {
 
 impl Confirm {
     /// Whether only a desk exception goes past this reason, with the permission and a
-    /// reason (docs/specs/circulation/desk-exceptions.md): a debt above its limit, which
-    /// asks for confirmation only when `AllowFineOverride` sends it to an exception, and a
-    /// chosen due date beyond the loan period. Every other reason asks any desk account to
-    /// confirm.
+    /// reason (docs/specs/circulation/desk-exceptions.md): a debt above its limit, the loan
+    /// limit and an Item not for loan, which ask only when the library's choice sends them
+    /// to an exception and block otherwise, and a chosen due date beyond the loan period.
+    /// Every other reason asks any desk account to confirm.
     #[must_use]
     pub const fn needs_exception(&self) -> bool {
-        matches!(
-            self,
-            Self::Debt(owed) | Self::GuaranteesDebt(owed) | Self::FamilyDebt(owed)
-                if owed.passed.limit().is_some()
-        ) || matches!(self, Self::DueBeyond { .. })
+        match self {
+            Self::Debt(owed) | Self::GuaranteesDebt(owed) | Self::FamilyDebt(owed) => {
+                owed.passed.limit().is_some()
+            }
+            Self::TooMany(_) | Self::NotForLoan(_) | Self::DueBeyond { .. } => true,
+            Self::Renew
+            | Self::IssuedToAnother
+            | Self::Overdue(_)
+            | Self::DuePast(_)
+            | Self::PatronCannotBorrow
+            | Self::Lost { .. }
+            | Self::Held(_)
+            | Self::HighHolds { .. } => false,
+        }
     }
 
     /// The key Koha's `CanBookBeIssued` gives this reason in `needsconfirmation`.
@@ -482,6 +557,7 @@ impl Confirm {
         match self {
             Self::Renew => "RENEW_ISSUE",
             Self::IssuedToAnother => "ISSUED_TO_ANOTHER",
+            Self::Overdue(_) => "USERBLOCKEDOVERDUE",
             Self::GuaranteesDebt(_) => "DEBT_GUARANTEES",
             Self::FamilyDebt(_) => "DEBT_GUARANTORS",
             Self::Debt(_) => "DEBT",
@@ -498,6 +574,15 @@ impl Confirm {
             Self::DueBeyond { .. } => "DUE_BEYOND",
         }
     }
+}
+
+/// The patron's overdue loans, when they stop a checkout or ask to confirm it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OverdueLoans {
+    /// How many loans are overdue.
+    pub count: usize,
+    /// Where `OverduesBlockCirc`, which decided, comes from.
+    pub origin: Source,
 }
 
 /// A debt that refused a checkout or asks to confirm it, with what it passed, so that the
@@ -651,6 +736,8 @@ pub struct FamilyDebt {
 pub struct CheckoutFacts {
     /// The patron's suspension, while it holds today.
     pub suspended: Option<SuspensionEnd>,
+    /// How many loans of the patron are overdue (Koha: `Koha::Patron::has_overdues`).
+    pub overdue: usize,
     /// The day the patron's registration expired, when it has expired today.
     pub expired_on: Option<Date>,
     /// What the patron owes: the outstanding debits.
@@ -663,6 +750,25 @@ pub struct CheckoutFacts {
     pub too_many: Option<TooMany>,
     /// The hold of another patron the Item answers, if any.
     pub held_for_another: Option<HeldFor>,
+}
+
+/// The patron's overdue loans, which a suspended patron is not told of: like Koha, the
+/// suspension answers first.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`USERBLOCKEDOVERDUE`).
+fn overdue_line(facts: &CheckoutFacts, settings: &CheckoutSettings, check: &mut CheckoutCheck) {
+    if facts.overdue == 0 || facts.suspended.is_some() {
+        return;
+    }
+    let overdue = OverdueLoans {
+        count: facts.overdue,
+        origin: settings.overdues.source,
+    };
+    match settings.overdues.value {
+        OverduesBlockCheckout::Allow => {}
+        OverduesBlockCheckout::Confirm => check.confirm.push(Confirm::Overdue(overdue)),
+        OverduesBlockCheckout::Block => check.impossible.push(Impossible::Overdue(overdue)),
+    }
 }
 
 /// The patron's own, the guarantees' and the family's debt: what refuses, what asks to
@@ -730,6 +836,7 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
     if let Some(end) = facts.suspended {
         check.impossible.push(Impossible::Suspended(end));
     }
+    overdue_line(facts, settings, &mut check);
     if let Some(day) = facts.expired_on {
         check.impossible.push(Impossible::PatronExpired(day));
     }
@@ -1058,6 +1165,7 @@ mod tests {
             kind: RuleKind::Maxissueqty,
         };
         let facts = CheckoutFacts {
+            overdue: 0,
             suspended: Some(SuspensionEnd::Day(jiff::civil::date(2026, 12, 1))),
             expired_on: Some(jiff::civil::date(2026, 11, 30)),
             owed: Money(0),
@@ -1098,6 +1206,7 @@ mod tests {
             allow_not_for_loan_override: true,
             lost_item: Resolved::koha_default(LostItemCheckout::Confirm),
             auto_return_checked_out: true,
+            overdues: Resolved::koha_default(OverduesBlockCheckout::Block),
             debt: DebtSettings::default(),
         };
         let check = check_checkout(&facts, &strict);
@@ -1134,6 +1243,7 @@ mod tests {
             kind: RuleKind::Maxissueqty,
         };
         let renewing = CheckoutFacts {
+            overdue: 0,
             suspended: None,
             expired_on: None,
             owed: Money(0),
@@ -1187,6 +1297,7 @@ mod tests {
             ..CheckoutSettings::default()
         };
         let facts = CheckoutFacts {
+            overdue: 0,
             suspended: None,
             expired_on: None,
             owed: Money(501),
@@ -1228,6 +1339,7 @@ mod tests {
             })
         };
         let facts = |guarantees, family| CheckoutFacts {
+            overdue: 0,
             suspended: None,
             expired_on: None,
             owed: Money(0),

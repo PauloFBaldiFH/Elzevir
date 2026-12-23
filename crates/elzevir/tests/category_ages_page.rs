@@ -302,7 +302,12 @@ fn who_grew_is_counted_and_changed_at_once() {
 
     let new = "/equipe/leitores/lotes/novo";
     let wrong = link.replace("ages=over", "ages=beside");
-    let refused = post(address, (new, &ana), &token, &format!("&{wrong}&moved_to=2"));
+    let refused = post(
+        address,
+        (new, &ana),
+        &token,
+        &format!("&{wrong}&moved_to=2"),
+    );
     assert_eq!(status(&refused), 422, "{refused}");
     // The category next is for older people than Bia: the preview says so.
     let next = "/equipe/leitores/categorias/2/idades";
