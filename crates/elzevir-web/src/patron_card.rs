@@ -125,12 +125,12 @@ pub(crate) fn header(
         .iter()
         .filter(|loan| loan.urgency(now) == LoanUrgency::Overdue)
         .count();
-    let display_name = match &fields.first_name {
+    let display_name = match fields.called() {
         Some(first) => format!("{first} {}", fields.surname),
         None => fields.surname.clone(),
     };
     PatronHeader {
-        initials: initials(&fields.surname, fields.first_name.as_deref()),
+        initials: initials(&fields.surname, fields.called()),
         display_name,
         cardnumber: fields.cardnumber.clone(),
         category: patron.category_name.clone(),
@@ -139,6 +139,7 @@ pub(crate) fn header(
         status: status(t, overdue, owed, expired),
         contact: present([
             ("patron-email", fields.email.clone()),
+            ("patron-second-email", fields.second_email.clone()),
             ("patron-phone", fields.phone.clone()),
             ("patron-address", fields.address.clone()),
             (
@@ -160,6 +161,14 @@ pub(crate) fn header(
         cpf_hidden: fields.cpf.is_some() && !reveal_cpf,
         identity: present([
             ("patron-cardnumber", Some(fields.cardnumber.clone())),
+            // Only when the page calls the person by another name (patrons.md, item 70).
+            (
+                "patron-first-name",
+                fields
+                    .preferred_name
+                    .as_ref()
+                    .and(fields.first_name.clone()),
+            ),
             (
                 "patron-cpf",
                 fields.cpf.as_ref().map(|cpf| {
@@ -199,7 +208,12 @@ fn family(lines: &[elzevir_app::guarantors::GuarantorLine]) -> Vec<GuarantorRow>
 
 /// One patron of the search: a line in the compact view, a card in the full one. Nothing
 /// personal beyond the name and card number, and no titles (interface §24.6).
-pub(crate) fn patron_line(t: &I18n, row: PatronRow, now: &Zoned) -> PatronLine {
+pub(crate) fn patron_line(
+    t: &I18n,
+    row: PatronRow,
+    now: &Zoned,
+    shows_first_name: bool,
+) -> PatronLine {
     let overdue = row
         .loans_due
         .iter()
@@ -212,6 +226,10 @@ pub(crate) fn patron_line(t: &I18n, row: PatronRow, now: &Zoned) -> PatronLine {
         id: row.id.0,
         initials: initials(&row.surname, row.first_name.as_deref()),
         name: full_name(&row.surname, row.first_name.as_deref()),
+        registered_name: row
+            .other_first_name
+            .filter(|_| shows_first_name)
+            .map(|name| t.get_texts("patron-registered-name", &[("name", &name)])),
         status: status(t, overdue, row.owed, expired),
         loans,
         loans_text: count(

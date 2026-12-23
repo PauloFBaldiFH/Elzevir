@@ -13,7 +13,8 @@ use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatuses;
-use elzevir_domain::patron::CardLength;
+use elzevir_domain::notice_email::NoticeEmail;
+use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
@@ -35,6 +36,15 @@ pub(crate) fn circulation_policy(
     ))
 }
 
+/// The age limits of a registration at the desk and on the portal, read with the writer's
+/// connection.
+pub(crate) fn age_limits(
+    connection: &Connection,
+) -> Result<(AgeLimit, AgeLimit), crate::StoreError> {
+    let policy = circulation_policy(connection, &CirculationFile::default())?;
+    Ok((policy.age_limit(), policy.portal_age_limit()))
+}
+
 /// The length of the library's card numbers, read with the writer's connection.
 pub(crate) fn card_length(connection: &Connection) -> Result<CardLength, crate::StoreError> {
     Ok(circulation_policy(connection, &CirculationFile::default())?.card_length())
@@ -44,6 +54,11 @@ pub(crate) fn card_length(connection: &Connection) -> Result<CardLength, crate::
 /// institution row sets: `elzevir.toml` has no key for it.
 pub(crate) fn patron_form(connection: &Connection) -> Result<PatronForm, crate::StoreError> {
     Ok(circulation_policy(connection, &CirculationFile::default())?.patron_form())
+}
+
+/// A yes-or-no choice's column read back; its `CHECK` keeps it to 0 and 1.
+fn flag(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<bool>> {
+    row.get(column)
 }
 
 /// A whole-number choice's column read back; its `CHECK` keeps it within `u32`.
@@ -90,21 +105,22 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     item_barcode_fallback_search, notify_borrower_departure,
                     cardnumber_shortest, cardnumber_longest, dependent_prefill_fields,
                     update_expiry_date_on_category_change,
-                    update_messaging_prefs_on_category_change,
-                    restrict_failed_notices, patron_changes_pickup, patron_loan_notes,
-                    require_payment_method
+                    update_messaging_prefs_on_category_change, restrict_failed_notices,
+                    patron_changes_pickup, patron_loan_notes, patron_age_restriction,
+                    patron_self_registration_age_restriction, show_patron_first_name,
+                    notice_email, require_payment_method
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
                 Ok(CirculationRow {
-                    return_before_expiry: row.get::<_, Option<i64>>(0)?.map(|saved| saved != 0),
+                    return_before_expiry: flag(row, 0)?,
                     checkout_debt_limit: row.get::<_, Option<i64>>(1)?.map(money_limit),
                     renewal_debt_limit: row.get::<_, Option<i64>>(2)?.map(money_limit),
                     hold_debt_limit: row.get::<_, Option<i64>>(3)?.map(money_limit),
                     overdue_fine_cap: row.get::<_, Option<i64>>(4)?.map(money_limit),
                     row_version: row.get(5)?,
-                    allow_fine_override: row.get::<_, Option<i64>>(6)?.map(|saved| saved != 0),
-                    all_fines_need_override: row.get::<_, Option<i64>>(7)?.map(|saved| saved != 0),
+                    allow_fine_override: flag(row, 6)?,
+                    all_fines_need_override: flag(row, 7)?,
                     // The column's CHECK keeps Koha's three names; another would read as
                     // nothing saved.
                     overdues_block_renewing: text(row, 8)?
@@ -154,7 +170,14 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .as_deref()
                         .map(MovableStatuses::from_koha),
                     patron_loan_notes: row.get(42)?,
-                    require_payment_method: row.get::<_, Option<i64>>(43)?.map(|saved| saved != 0),
+                    patron_age_restriction: whole(row, 43)?,
+                    patron_self_registration_age_restriction: whole(row, 44)?,
+                    show_patron_first_name: row.get(45)?,
+                    notice_email: row
+                        .get::<_, Option<String>>(46)?
+                        .as_deref()
+                        .and_then(NoticeEmail::from_name),
+                    require_payment_method: row.get::<_, Option<i64>>(47)?.map(|saved| saved != 0),
                 })
             },
         )

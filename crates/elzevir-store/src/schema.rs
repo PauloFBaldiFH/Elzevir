@@ -1196,14 +1196,27 @@ const MIGRATIONS: &[&str] = &[
     // 274: what the library expects of a record, and the records that miss it
     // (docs/specs/catalog/quality-rules.md).
     include_str!("quality_rules.sql"),
-    // 275: the permission to post manual charges and credits (account.md, item 38).
+    // 275: the inventory sessions at the shelf (inventory.md, section 6).
+    include_str!("shelf_inventory.sql"),
+    // 276: the age limits of a registration (patrons.md, item 63), two columns added by
+    // `circulation_settings::add_age_columns` when missing.
+    "SELECT 1;",
+    // 277: the name a patron uses in place of the first name (patrons.md, item 68), a column
+    // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
+    // `circulation_settings::add_first_name_column`, each when missing.
+    "SELECT 1;",
+    // 278: a patron's second e-mail address (patrons.md, item 75), a column added by
+    // `patrons::add_second_email`, and which of the two the notices go to, one added by
+    // `circulation_settings::add_notice_email_column`, each when missing.
+    "SELECT 1;",
+    // 279: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
-    // 276: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    // 280: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
-    // 277: the methods payments are received in (account.md, items 50 to 53); the column of
+    // 281: the methods payments are received in (account.md, items 50 to 53); the column of
     // the account lines is added by `patron_payment_methods::add_column`.
     include_str!("patron_payment_methods.sql"),
-    // 278: the choice to require a payment method (account.md, item 54), a column added by
+    // 282: the choice to require a payment method (account.md, item 54), a column added by
     // `circulation_settings::add_payment_method_column`.
     "",
 ];
@@ -1354,10 +1367,16 @@ const CATEGORY_MOVE_VERSION: i64 = 271;
 const PATRON_CHOICES_VERSION: i64 = 272;
 /// Migration that adds the choice of accepting questions about patrons.
 const AI_PATRONS_VERSION: i64 = 273;
+/// Migration that adds the age limits of a registration.
+const AGE_LIMIT_VERSION: i64 = 276;
+/// The migration that adds the preferred name of a patron.
+const PREFERRED_NAME_VERSION: i64 = 277;
+/// The migration that adds the second e-mail address of a patron.
+const SECOND_EMAIL_VERSION: i64 = 278;
 /// The migration that adds the method a payment was received in (W2-13).
-const PAYMENT_METHOD_VERSION: i64 = 277;
+const PAYMENT_METHOD_VERSION: i64 = 281;
 /// The migration that adds the choice to require it (W2-13).
-const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 278;
+const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 282;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1617,6 +1636,15 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_patron_choice_columns(connection)?;
         }
         AI_PATRONS_VERSION => crate::ai_center::add_choice(connection, "patrons")?,
+        AGE_LIMIT_VERSION => crate::circulation_settings::add_age_columns(connection)?,
+        PREFERRED_NAME_VERSION => {
+            crate::patrons::add_preferred_name(connection)?;
+            crate::circulation_settings::add_first_name_column(connection)?;
+        }
+        SECOND_EMAIL_VERSION => {
+            crate::patrons::add_second_email(connection)?;
+            crate::circulation_settings::add_notice_email_column(connection)?;
+        }
         PAYMENT_METHOD_VERSION => crate::patron_payment_methods::add_column(connection)?,
         REQUIRE_PAYMENT_METHOD_VERSION => {
             crate::circulation_settings::add_payment_method_column(connection)?;

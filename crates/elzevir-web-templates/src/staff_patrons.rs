@@ -58,8 +58,10 @@ pub struct PatronLine {
     pub id: i64,
     /// Library card number.
     pub cardnumber: String,
-    /// "Surname, First name".
+    /// "Surname, First name", with the preferred name when there is one.
     pub name: String,
+    /// "Registered as ...", when the library shows the first name of who uses another.
+    pub registered_name: Option<String>,
     /// Category name.
     pub category: String,
     /// Expiry date as shown.
@@ -897,6 +899,9 @@ pub struct StaffPatronForm<'a> {
     pub rules: PatronFormRules,
     /// The length of the library's card numbers, said beside the field when it chose one.
     pub card_length: Option<String>,
+    /// The greatest age the library registers, said beside the date of birth when it chose
+    /// one.
+    pub age_limit: Option<String>,
     /// Branches to choose from: id and name.
     pub branches: Vec<(i64, String)>,
     /// Categories to choose from: id and name.
@@ -984,6 +989,8 @@ impl FieldRule {
 pub struct PatronFormRules {
     /// First name.
     pub first_name: FieldRule,
+    /// The name the person uses in place of the first name.
+    pub preferred_name: FieldRule,
     /// The ID number (CPF).
     pub cpf: FieldRule,
     /// The number another institution gave the person.
@@ -992,6 +999,8 @@ pub struct PatronFormRules {
     pub date_of_birth: FieldRule,
     /// E-mail address.
     pub email: FieldRule,
+    /// The second e-mail address.
+    pub second_email: FieldRule,
     /// Phone number.
     pub phone: FieldRule,
     /// Postal address.
@@ -1079,6 +1088,8 @@ pub struct PatronFormValues {
     pub surname: String,
     /// First name.
     pub first_name: String,
+    /// The name the person uses in place of the first name.
+    pub preferred_name: String,
     /// CPF, whole: only this form shows it.
     pub cpf: String,
     /// The number another institution gave the person.
@@ -1087,6 +1098,8 @@ pub struct PatronFormValues {
     pub date_of_birth: String,
     /// E-mail address.
     pub email: String,
+    /// The second e-mail address.
+    pub second_email: String,
     /// Phone number.
     pub phone: String,
     /// Mobile number, as typed or stored with `+`.

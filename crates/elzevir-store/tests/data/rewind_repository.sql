@@ -1,14 +1,26 @@
--- Undo migration 278 (the choice to require a payment method).
+-- Undo migration 282 (the choice to require a payment method).
 ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
--- Undo migration 277 (the methods payments are received in).
+-- Undo migration 281 (the methods payments are received in).
 DROP TABLE IF EXISTS patron_payment_methods;
 ALTER TABLE account_lines DROP COLUMN payment_method;
--- Undo migration 276 (the permissions to discount and to refund a charge).
+-- Undo migration 280 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
--- Undo migration 275 (the permission to post manual charges and credits).
+-- Undo migration 279 (the permission to post manual charges and credits).
 DELETE FROM staff_permissions WHERE permission = 'manual_charges';
 DELETE FROM staff_profile_permissions WHERE permission = 'manual_charges';
+-- Undo migration 278 (its choice goes with `circulation_settings` below).
+ALTER TABLE patrons DROP COLUMN second_email;
+-- Undo migration 277 (its choice goes with `circulation_settings` below).
+DROP TRIGGER patron_names_changed;
+DROP VIEW patron_name_words;
+-- The other triggers name the view, and SQLite reads them when a column goes.
+CREATE VIEW patron_name_words AS SELECT id AS patron_id, surname AS name, '' AS fields FROM patrons;
+ALTER TABLE patrons DROP COLUMN preferred_name;
+-- Undo migration 276 (its columns go with `circulation_settings` below).
+-- Undo migration 275 (the inventory sessions at the shelf).
+DROP TABLE inventory_readings;
+DROP TABLE inventory_sessions;
 -- Undo migration 274 (what the library expects of a record).
 DROP TABLE IF EXISTS record_defaults;
 DROP TABLE IF EXISTS instances_to_catalog;
