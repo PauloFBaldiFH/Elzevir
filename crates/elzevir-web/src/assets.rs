@@ -303,6 +303,17 @@ pub(crate) async fn covers_script() -> impl IntoResponse {
     )
 }
 
+/// The keyboard of a relation map (docs/specs/interface/relation-map.md, item 7).
+pub(crate) async fn relations_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-relations.js"),
+    )
+}
+
 /// Finding a field in a long record form (docs/specs/catalog/editing.md, items 64 to 68).
 pub(crate) async fn form_script() -> impl IntoResponse {
     (
