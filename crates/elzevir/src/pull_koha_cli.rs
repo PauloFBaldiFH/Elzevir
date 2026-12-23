@@ -8,7 +8,8 @@ use std::path::PathBuf;
 
 use clap::Args;
 use elzevir_app::holds_to_pull::{
-    KohaPullList, KohaPullRow, PullCheck, PullFilter, PullListRow, compare_pull_lists,
+    KohaPullList, KohaPullRow, PullCheck, PullFilter, PullListRow, PullOrder, PullPart,
+    compare_pull_lists,
 };
 use elzevir_app::loans::LoanDesk;
 use elzevir_store::ElzevirStore;
@@ -44,8 +45,9 @@ pub(crate) fn run(args: &PullKohaArgs) -> Result<(), String> {
     let data = open_store(&args.data_dir)?;
     let ours = data
         .store
-        .holds_to_pull(filter)
+        .holds_to_pull(filter, PullOrder::Shelf, PullPart::Whole)
         .map_err(|e| e.to_string())?
+        .rows
         .iter()
         .map(|row| in_koha_keys(&data.store, row))
         .collect::<Result<Vec<_>, _>>()?;

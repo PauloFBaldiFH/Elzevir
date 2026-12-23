@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The access key of the AI provider, in a file of its own
-//! (docs/specs/interface/assistant.md, items 2.3 and 2.10).
+//! (docs/specs/interface/assistant.md, items 2.3 and 2.10), and, by the same rules, the
+//! password of each server records are copied from (docs/specs/catalog/copy-cataloging.md,
+//! item 10a).
 //!
 //! The file sits in the institution's folder, which only the account that runs the server
 //! can read. It is not in the database, in backups, in logs or in diagnoses.
@@ -19,6 +21,8 @@ use zeroize::Zeroizing;
 pub const KEY_FILE: &str = "ai-key.json";
 /// Name of the folder with the keys that people have of their own (item 2.11).
 pub const OWN_KEYS: &str = "ai-keys";
+/// Name of the folder with the passwords of the servers records are copied from.
+pub const SERVER_PASSWORDS: &str = "server-passwords";
 const MAX_FILE: u64 = 8 * 1024;
 const MAX_KEY: usize = 4096;
 /// A shorter key would give away too much of itself.
@@ -87,11 +91,31 @@ impl StoredKey {
     }
 }
 
-/// The file of one key, of the institution or of one person.
+/// The secrets that have a file each, in a folder of their own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Secrets {
+    /// The keys of people for the AI provider.
+    OwnKeys,
+    /// The passwords of the servers records are copied from.
+    ServerPasswords,
+}
+
+impl Secrets {
+    const fn folder(self) -> &'static str {
+        match self {
+            Self::OwnKeys => OWN_KEYS,
+            Self::ServerPasswords => SERVER_PASSWORDS,
+        }
+    }
+}
+
+/// The file of one key, of the institution or of one person, or of one password.
 #[derive(Clone, Debug)]
 pub struct KeyFile {
     folder: PathBuf,
     name: String,
+    /// The secret in a typed text, when the text can be one.
+    secret_of: fn(&str) -> Option<&str>,
 }
 
 /// A key written beside the file in use and not yet in its place. Dropping it erases it.
@@ -107,24 +131,29 @@ impl KeyFile {
         Self {
             folder: folder.to_owned(),
             name: KEY_FILE.to_owned(),
+            secret_of: key_of,
         }
     }
 
-    /// The file with the key of one person, by the name that [`Self::draw`] gave it.
+    /// The file with one of `secrets`, by the name that [`Self::draw`] gave it.
     #[must_use]
-    pub fn own(folder: &Path, name: &str) -> Self {
+    pub fn own(folder: &Path, secrets: Secrets, name: &str) -> Self {
         Self {
-            folder: folder.join(OWN_KEYS),
+            folder: folder.join(secrets.folder()),
             name: format!("{name}.json"),
+            secret_of: match secrets {
+                Secrets::OwnKeys => key_of,
+                Secrets::ServerPasswords => password_of,
+            },
         }
     }
 
-    /// A name for a new key of a person, which says nothing about whose it is, and the
+    /// A name for one more of `secrets`, which says nothing about whose it is, and the
     /// folder it goes in, for the account that runs the server alone.
     ///
     /// # Errors
     /// Reports a folder that cannot be made.
-    pub fn draw(folder: &Path) -> Result<String, KeyError> {
+    pub fn draw(folder: &Path, secrets: Secrets) -> Result<String, KeyError> {
         let mut drawn = [0; 16];
         getrandom::fill(&mut drawn).map_err(|_| KeyError::Unavailable)?;
         #[cfg(unix)]
@@ -136,7 +165,7 @@ impl KeyFile {
         };
         #[cfg(not(unix))]
         let folders = std::fs::DirBuilder::new();
-        match folders.create(folder.join(OWN_KEYS)) {
+        match folders.create(folder.join(secrets.folder())) {
             Err(error) if error.kind() != std::io::ErrorKind::AlreadyExists => {
                 Err(KeyError::Unavailable)
             }
@@ -144,13 +173,13 @@ impl KeyFile {
         }
     }
 
-    /// Erases the key of every person whose name is not in `kept`. Goes on after a file
-    /// that cannot be erased.
+    /// Erases each of `secrets` whose name is not in `kept`. Goes on after a file that
+    /// cannot be erased.
     ///
     /// # Errors
     /// Reports that something stayed.
-    pub fn keep_only(folder: &Path, kept: &[&str]) -> Result<(), KeyError> {
-        let found = match std::fs::read_dir(folder.join(OWN_KEYS)) {
+    pub fn keep_only(folder: &Path, secrets: Secrets, kept: &[&str]) -> Result<(), KeyError> {
+        let found = match std::fs::read_dir(folder.join(secrets.folder())) {
             Ok(found) => found,
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
             Err(_) => return Err(KeyError::Unavailable),
@@ -207,7 +236,7 @@ impl KeyFile {
         let saved: Contents<String> =
             serde_json::from_str(&text).map_err(|_| KeyError::Malformed)?;
         let key = Zeroizing::new(saved.key);
-        if !valid_key(&key) {
+        if (self.secret_of)(&key) != Some(key.as_str()) {
             return Err(KeyError::Malformed);
         }
         Ok(Some(StoredKey {
@@ -227,11 +256,7 @@ impl KeyFile {
         typed: &str,
         saved_at: Timestamp,
     ) -> Result<StagedKey, KeyError> {
-        // A copied key often brings a space or a line break along.
-        let key = typed.trim();
-        if !valid_key(key) {
-            return Err(KeyError::Invalid);
-        }
+        let key = (self.secret_of)(typed).ok_or(KeyError::Invalid)?;
         let contents = Contents {
             endpoint: endpoint.to_owned(),
             saved_at,
@@ -280,8 +305,18 @@ impl StagedKey {
     }
 }
 
-fn valid_key(key: &str) -> bool {
-    !key.is_empty() && key.len() <= MAX_KEY && key.bytes().all(|b| b.is_ascii_graphic())
+/// The rule of [`elzevir_app::source_servers::ServerPassword`]: spaces and accents may be
+/// part of it.
+fn password_of(typed: &str) -> Option<&str> {
+    elzevir_app::source_servers::ServerPassword::new(typed).map(|_| typed)
+}
+
+fn key_of(typed: &str) -> Option<&str> {
+    // A copied key often brings a space or a line break along.
+    let key = typed.trim();
+    let valid =
+        !key.is_empty() && key.len() <= MAX_KEY && key.bytes().all(|b| b.is_ascii_graphic());
+    valid.then_some(key)
 }
 
 #[cfg(test)]
@@ -355,6 +390,31 @@ mod tests {
     }
 
     #[test]
+    fn a_password_of_a_server_is_kept_as_typed_for_its_address() {
+        let folder = tempfile::tempdir().unwrap();
+        let name = KeyFile::draw(folder.path(), Secrets::ServerPasswords).unwrap();
+        let file = KeyFile::own(folder.path(), Secrets::ServerPasswords, &name);
+        let address = "z3950://z.example.org:210";
+        for refused in ["", "two\nlines", &"x".repeat(201)] {
+            let staged = file.stage(address, refused, Timestamp::UNIX_EPOCH);
+            assert_eq!(staged.err(), Some(KeyError::Invalid));
+        }
+        let password = " senha fictícia ";
+        file.stage(address, password, Timestamp::UNIX_EPOCH)
+            .unwrap()
+            .publish()
+            .unwrap();
+        let kept = file.read().unwrap().unwrap();
+        assert_eq!(kept.for_address(address), Some(password));
+        assert_eq!(kept.for_address("z3950://other.example.org:210"), None);
+        // The keys of people are another folder.
+        KeyFile::keep_only(folder.path(), Secrets::OwnKeys, &[]).unwrap();
+        assert!(file.read().unwrap().is_some());
+        KeyFile::keep_only(folder.path(), Secrets::ServerPasswords, &[]).unwrap();
+        assert!(file.read().unwrap().is_none());
+    }
+
+    #[test]
     fn a_damaged_file_is_told_apart_from_no_key() {
         let folder = tempfile::tempdir().unwrap();
         let file = KeyFile::of(folder.path());
@@ -372,15 +432,15 @@ mod tests {
     #[test]
     fn the_keys_of_people_are_apart_and_those_of_nobody_go() {
         let folder = tempfile::tempdir().unwrap();
-        KeyFile::keep_only(folder.path(), &[]).unwrap();
+        KeyFile::keep_only(folder.path(), Secrets::OwnKeys, &[]).unwrap();
         let library = KeyFile::of(folder.path());
         save(&library, KEY);
         let names: Vec<String> = (0..2)
-            .map(|_| KeyFile::draw(folder.path()).unwrap())
+            .map(|_| KeyFile::draw(folder.path(), Secrets::OwnKeys).unwrap())
             .collect();
         assert_ne!(names[0], names[1]);
         for name in &names {
-            save(&KeyFile::own(folder.path(), name), name);
+            save(&KeyFile::own(folder.path(), Secrets::OwnKeys, name), name);
         }
         #[cfg(unix)]
         {
@@ -388,8 +448,12 @@ mod tests {
             let own = std::fs::metadata(folder.path().join(OWN_KEYS)).unwrap();
             assert_eq!(own.permissions().mode() & 0o777, 0o700);
         }
-        KeyFile::keep_only(folder.path(), &[&names[1]]).unwrap();
-        let read = |name: &str| KeyFile::own(folder.path(), name).read().unwrap();
+        KeyFile::keep_only(folder.path(), Secrets::OwnKeys, &[&names[1]]).unwrap();
+        let read = |name: &str| {
+            KeyFile::own(folder.path(), Secrets::OwnKeys, name)
+                .read()
+                .unwrap()
+        };
         assert!(read(&names[0]).is_none());
         assert_eq!(
             read(&names[1]).unwrap().for_address(ADDRESS),

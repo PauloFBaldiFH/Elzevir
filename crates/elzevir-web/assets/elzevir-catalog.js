@@ -4458,7 +4458,7 @@ async function showDeletion(request, failed) {
   if (merging) mergeReady(merging);
 }
 
-const catalogToken = () => document.querySelector(".catalog")?.dataset.csrf ?? "";
+const catalogToken = () => document.querySelector(".catalog, .record-duplicates")?.dataset.csrf ?? "";
 
 const postDeletion = (address, body) =>
   fetch(address, {
@@ -4539,7 +4539,8 @@ document.addEventListener("click", (event) => {
   if (open) {
     event.preventDefault();
     event.stopPropagation();
-    openMove(open.dataset.merge);
+    // The list of possible duplicates opens it with the one that stays chosen.
+    openMove(open.dataset.merge, open.dataset.choose);
     return;
   }
   const all = target?.closest(".merge-all-kept");
