@@ -1218,6 +1218,9 @@ const MIGRATIONS: &[&str] = &[
     // a report", item 7).
     "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
      CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
+    // 276: the channel each hold was placed through (holds.md, item 7), two columns and an
+    // index that `hold_channel::migrate` adds when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1341,6 +1344,8 @@ const HOLD_REMINDER_VERSION: i64 = 247;
 const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
+/// The migration that keeps the channel of a hold (RS4-04).
+const HOLD_CHANNEL_VERSION: i64 = 276;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1617,6 +1622,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_account_message_columns(connection)?;
         }
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
+        HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,

@@ -4,8 +4,8 @@
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::{
-    CheckinHold, HoldAside, HoldCancellation, HoldId, HoldLevel, HoldPlaced, HoldRefused,
-    HoldRequest, PatronHold, SetAside, Suspension,
+    CheckinHold, HoldAside, HoldCancellation, HoldChannel, HoldId, HoldLevel, HoldPlaced,
+    HoldRefused, HoldRequest, PatronHold, SetAside, Suspension,
 };
 use elzevir_app::loans::checked_barcode;
 use elzevir_app::undo_checkout::FilledHold;
@@ -261,10 +261,10 @@ pub(crate) fn place_hold(
     let items = instance_items(connection, instance).map_err(storage)?;
     let limits =
         limits_of(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
-    let placer = if request.by_patron {
-        HoldPlacer::Patron
+    let (placer, channel) = if request.by_patron {
+        (HoldPlacer::Patron, HoldChannel::Patron)
     } else {
-        HoldPlacer::Staff
+        (HoldPlacer::Staff, HoldChannel::Staff)
     };
     let target = match request.level {
         HoldLevel::Item => HoldTarget::Item(ItemId(item)),
@@ -294,8 +294,8 @@ pub(crate) fn place_hold(
     connection
         .execute(
             "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
-                                created_at, item_level)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL)",
+                                created_at, item_level, channel)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8)",
             params![
                 request.patron.0,
                 instance,
@@ -303,7 +303,8 @@ pub(crate) fn place_hold(
                 request.pickup.0,
                 queued + 1,
                 today.to_string(),
-                request.at.to_string()
+                request.at.to_string(),
+                channel.code()
             ],
         )
         .map_err(storage)?;
@@ -813,9 +814,9 @@ pub(crate) fn fill_at_checkout(
     let mut filled = crate::undo_checkout::whole_hold(connection, hold)?;
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
-                                  ended_at, outcome)
+                                  ended_at, outcome, channel)
          SELECT CASE WHEN p.reading_history = 1 THEN h.patron_id END,
-                h.instance_id, ?2, h.pickup_id, h.placed_on, ?3, 'FILLED'
+                h.instance_id, ?2, h.pickup_id, h.placed_on, ?3, 'FILLED', h.channel
          FROM holds h JOIN patrons p ON p.id = h.patron_id
          WHERE h.id = ?1",
         params![hold.0, item.id.0, at],
@@ -870,9 +871,10 @@ pub(crate) fn end_hold(
 ) -> rusqlite::Result<()> {
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
-                                  ended_at, outcome, cancellation_reason)
+                                  ended_at, outcome, cancellation_reason, channel)
          SELECT CASE WHEN p.reading_history = 1 THEN h.patron_id END,
-                h.instance_id, h.item_id, h.pickup_id, h.placed_on, ?2, ?3, ?4
+                h.instance_id, h.item_id, h.pickup_id, h.placed_on, ?2, ?3, ?4,
+                h.channel
          FROM holds h JOIN patrons p ON p.id = h.patron_id
          WHERE h.id = ?1",
         params![hold, at, outcome, reason],
