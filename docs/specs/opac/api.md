@@ -1,6 +1,6 @@
 # REST API for the public catalog and patron account (v0)
 
-> Status: v0, task 4.7. Implemented: 4.7a (items 1 to 7, catalog and contract) and 4.7b (items 8 to 17, patron account with tokens). Based on [doc 03](../../architecture/03-reconstruction-strategy.md), Phase 4, task 4.7, [search and record](search-and-record.md), the [patron account](patron-account.md), and [OPAC visibility](../catalog/opac-visibility.md). Reference: Koha's `api/v1` (`api/v1/swagger/swagger.yaml`, `Koha/REST/V1/Auth.pm`). Task criterion: **OpenAPI contract published and tested**.
+> Status: v0, task 4.7. Implemented: 4.7a (items 1 to 7, catalog and contract), 4.7b (items 8 to 17, patron account with tokens), and `RS6-06` (item 18, reports of the library). Based on [doc 03](../../architecture/03-reconstruction-strategy.md), Phase 4, task 4.7, [search and record](search-and-record.md), the [patron account](patron-account.md), and [OPAC visibility](../catalog/opac-visibility.md). Reference: Koha's `api/v1` (`api/v1/swagger/swagger.yaml`, `Koha/REST/V1/Auth.pm`). Task criterion: **OpenAPI contract published and tested**.
 
 An app, a municipal website, or another library's dashboard reads the public catalog and, with a patron token, the patron's account as JSON. The API is outside the parity list (CLAUDE.md, "Koha parity"). It has its own design using JSON from the BIBFRAME model, with no copies of Koha paths or objects, which expose `biblio` columns and MARC tags (the golden rule in [ARCHITECTURE_VISION](../../ARCHITECTURE_VISION.md)). It takes these ideas from Koha: public routes separate from staff, a published and validated contract, and one token per client.
 
@@ -19,10 +19,11 @@ An app, a municipal website, or another library's dashboard reads the public cat
    - `unauthorized` (401): missing token, expired token, or rejected card number and password;
    - `locked` (429): the card number is locked because of attempts (item 13);
    - `refused` (409): circulation rejected the request, with `reason` (item 17);
-   - `unavailable` (503): catalog, index, or circulation failed.
+   - `forbidden` (403), `too_large` and `too_slow` (422), and `busy` (429): only of a report (item 18), whose `bad_request` also has `question`;
+   - `unavailable` (503): catalog, index, circulation, or the reports failed.
    An unknown route under `/api/v1` returns `not_found` in JSON instead of the OPAC 404 page.
 4. Dates are `AAAA-MM-DD` in the library time zone. Monetary values are in integer cents as in the core (`Money`).
-5. No CORS yet, so a browser on another domain cannot read the API. A server client or app can read it.
+5. No CORS, so a browser on another domain cannot read the API. A server client or app can read it. The answer of a public report (item 18) is the exception, with `Access-Control-Allow-Origin: *`: it is for the pages of the library's site, takes no cookie, and has nothing of a person.
 
 ### Public catalog (4.7a)
 
@@ -68,3 +69,4 @@ An app, a municipal website, or another library's dashboard reads the public cat
 - 4.7a: the OpenAPI document is valid JSON, version 3.0.3, and each path in it responds without a route-level 404. Each example test response runs through a minimal schema checker (types, `required`, `properties`, `items`, `nullable`, `enum`, `$ref`) using the document schema. No router route under `/api/v1` is outside the document.
 - Search with hidden Instance, hidden record, checked-out (with `due`) and lost item, invalid `id` and unknown route.
 - 4.7b, end to end on the real server, with each response passing the same schema checker: token issued, used, and ended; missing token and forged token; invalid body; account without CPF; debit from overdue check-in; accepted and rejected renewal (`too_many`); another patron's Item (`not_found`); OPAC session does not accept the token; hold placed, repeated (`already_held`), listed and cancelled; API attempts also lock in OPAC.
+- `RS6-06`, on the real server: a report not marked, marked, and public; the key shown once, used, and deleted; the same answer within the validity and a new one after it; a missing, wrong, and unknown parameter; a key without the permission of a field; the History of an answer with a personal field.
