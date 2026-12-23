@@ -1,6 +1,7 @@
 {# A page of a report that ran, with its sizes, its order, and its files. #}
 {% macro lines(result, csrf, action, t) %}<section id="report-lines"><h2>{{ t.get("studio-run-result") }}</h2>
 <p role="status" tabindex="-1" autofocus>{{ result.count }}</p>
+{% if let Some(branches) = result.branches %}<p>{{ branches }}</p>{% endif %}
 {% if !result.lines.is_empty() %}<form method="post" id="report-lines-form" action="{{ action }}">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="sorted" value="{{ result.sort }}">
 {% for (name, value) in result.answers %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}

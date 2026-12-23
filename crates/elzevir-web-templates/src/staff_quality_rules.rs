@@ -14,8 +14,38 @@ pub struct QualityOption {
     pub label: String,
     /// How many records miss it, in words, when it was counted.
     pub missing: Option<String>,
+    /// The staff listing of those records, for a rule in force.
+    pub records: Option<String>,
     /// Whether it is marked.
     pub checked: bool,
+}
+
+/// What a block misses, on the button that goes to the first field
+/// (quality-rules.md, items 16 and 17).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MissingMark {
+    /// "2 missing".
+    pub text: String,
+    /// The properties, by their names in the form.
+    pub names: String,
+}
+
+/// The menu "To fill in" of the staff listing (quality-rules.md, item 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IncompleteMenu {
+    /// Any expected property, then each one.
+    pub options: Vec<IncompleteOption>,
+    /// Whether the filter in force answers from a catalog not read whole yet (item 21).
+    pub measuring: bool,
+}
+
+/// One choice of the menu.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IncompleteOption {
+    /// What the records miss.
+    pub label: String,
+    /// The listing with it as the filter; `None` when it is the filter in force.
+    pub add_url: Option<String>,
 }
 
 /// The properties of one section of the record form.

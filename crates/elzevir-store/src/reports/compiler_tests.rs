@@ -13,6 +13,7 @@ use elzevir_app::reports::definition::{self, Checked};
 use elzevir_app::reports::studio::{Cell, Definition, Predicate};
 use elzevir_app::staff::Permission;
 use elzevir_data::personal_data::PERSONAL_TABLES;
+use elzevir_domain::catalog::BranchId;
 use rusqlite::Connection;
 use rusqlite::hooks::{AuthAction, Authorization};
 use rusqlite::types::Value;
@@ -57,7 +58,18 @@ fn catalog() -> (tempfile::TempDir, Connection) {
          INSERT INTO work_relations (work_id, position, kind, related_work_id) VALUES
             (7, 0, 1, 5), (9, 0, 5, 7), (9, 1, 200, 11);
          INSERT INTO instance_identifiers (instance_id, position, kind, value) VALUES
-            (1, 1, 1, '9780306406157'), (1, 2, 6, '10.1/x'), (3, 0, 200, '?');",
+            (1, 1, 1, '9780306406157'), (1, 2, 6, '10.1/x'), (3, 0, 200, '?');
+         INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Adult', 12);
+         INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled, expires)
+            VALUES (1, 'P1', 'Fictional', 1, 1, '2024-01-01', '2030-01-01');
+         INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site) VALUES
+            (4, 1, 1, '2026-03-01T10:00:00-03:00', '2026-03-15T23:59:00-03:00', 0);
+         INSERT INTO returned_loans (item_id, branch_id, issued_at, due, on_site, returned_at,
+                                     return_branch_id) VALUES
+            (4, 2, '2024-02-29T10:00:00-03:00', '2024-03-15T23:59:00-03:00', 0,
+             '2024-03-01T09:00:00-03:00', 1),
+            (90, 1, '2023-01-01T10:00:00-03:00', '2023-01-15T23:59:00-03:00', 1,
+             '2023-01-01T11:00:00-03:00', 1);",
     )
     .unwrap();
     (dir, db)
@@ -65,8 +77,8 @@ fn catalog() -> (tempfile::TempDir, Connection) {
 
 fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileError> {
     let access = Access {
-        branches: &[],
-        permissions: &BTreeSet::from([Permission::Cataloguing]),
+        branches: &[BranchId(1)],
+        permissions: &BTreeSet::from([Permission::Cataloguing, Permission::OperateDesk]),
     };
     let filled = Filled {
         report,
@@ -566,6 +578,86 @@ fn a_ranking_has_every_group_or_the_first_ones_asked_for() {
     body["show"]["summary"]["order"] =
         serde_json::json!([{"by": {"group": "subject.heading"}, "descending": true}]);
     assert_eq!(lines(&db, &body)[0], "Subject 250 3");
+}
+
+#[test]
+fn a_summary_keeps_only_the_lines_whose_measures_pass() {
+    let (_dir, db) = catalog();
+    let kept = |keep: serde_json::Value, answers: &[Vec<Given>]| {
+        let mut body = serde_json::json!({
+            "version": 2, "entity": "item",
+            "show": {"summary": {
+                "groups": [{"field": "instance.id"}],
+                "measures": [{"of": {"count": "id"}}, {"of": {"sum": "price"}}],
+                "keep": keep
+            }}
+        });
+        if !answers.is_empty() {
+            body["questions"] = serde_json::json!([{"name": "least"}]);
+        }
+        let report = definition::open(&body.to_string()).unwrap();
+        // `run` also compares the number of lines with the total.
+        run(&db, &compile(&report, answers).unwrap())
+            .into_iter()
+            .map(|line| line.into_iter().next().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let test = |measure: &str, field: &str, is: serde_json::Value| serde_json::json!({"where": {"field": {measure: field}, "is": is}});
+    // Instance 1 has two Items and one price, 1050; 2 has one, free; 3 has one, 990.
+    let more = |number: i64| serde_json::json!({"more": {"number": number}});
+    let cents = |cents: i64| serde_json::json!({"more": {"amount": cents}});
+    assert_eq!(kept(test("count", "id", more(1)), &[]), ids(&[1]));
+    assert_eq!(kept(test("sum", "price", cents(0)), &[]), ids(&[1, 3]));
+    assert_eq!(kept(test("average", "price", cents(1049)), &[]), ids(&[1]));
+    // What decides needs neither to be shown nor to be of the entity itself.
+    assert_eq!(
+        kept(
+            test(
+                "greatest",
+                "acquired_on",
+                serde_json::json!({"less": {"day": "2025-01-01"}})
+            ),
+            &[]
+        ),
+        ids(&[1])
+    );
+    let hub = test("count", "instance.work.hub.id", more(0));
+    assert_eq!(kept(hub.clone(), &[]), ids(&[3]));
+    assert_eq!(kept(not(hub), &[]), ids(&[1, 2]));
+    // A measure of nothing passes no comparison, and its denial does.
+    let late = test(
+        "least",
+        "acquired_on",
+        serde_json::json!({"more": {"day": "1900-01-01"}}),
+    );
+    assert_eq!(kept(late.clone(), &[]), ids(&[1, 3]));
+    assert_eq!(kept(not(late), &[]), ids(&[2]));
+    assert_eq!(
+        kept(test("least", "acquired_on", "missing".into()), &[]),
+        ids(&[2])
+    );
+    let asked = test(
+        "count",
+        "id",
+        serde_json::json!({"at_least": {"question": "least"}}),
+    );
+    assert_eq!(kept(asked.clone(), &[vec![Given::Number(2)]]), ids(&[1]));
+    assert_eq!(kept(asked, &[vec![Given::Number(3)]]), ids(&[]));
+
+    // With a limit, the first of the lines kept; without groups, the one line or none.
+    let mut body = serde_json::json!({
+        "version": 2, "entity": "item", "limit": 1,
+        "show": {"summary": {
+            "groups": [{"field": "instance.id"}],
+            "measures": [{"of": {"count": "id"}}],
+            "keep": test("count", "id", serde_json::json!({"less": {"number": 2}}))
+        }}
+    });
+    assert_eq!(lines(&db, &body), ["2 1"]);
+    body["show"]["summary"]["groups"] = serde_json::json!([]);
+    assert!(lines(&db, &body).is_empty());
+    body["show"]["summary"]["keep"] = test("count", "id", more(3));
+    assert_eq!(lines(&db, &body), ["4"]);
 }
 
 #[test]

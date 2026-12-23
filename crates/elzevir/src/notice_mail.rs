@@ -20,8 +20,8 @@ use elzevir_web::{notice_text, overdue_report_text};
 use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
 use lettre::address::Envelope;
-use lettre::message::Mailbox;
 use lettre::message::header::ContentType;
+use lettre::message::{Mailbox, Mailboxes};
 use lettre::transport::smtp::authentication::Credentials;
 use lettre::{Address, Message, SmtpTransport, Transport};
 
@@ -337,7 +337,8 @@ fn deliver(
     text: (String, String),
     notice: &PendingNotice,
 ) -> Delivery {
-    let Some(Ok(to)) = notice.to.as_deref().map(str::parse::<Mailbox>) else {
+    // One message to the two addresses when the library sends to both (patrons.md, item 76).
+    let Some(Ok(to)) = notice.to.as_deref().map(str::parse::<Mailboxes>) else {
         return failed(NoticeFailure::BadAddress);
     };
     let reply_to = notice
@@ -352,13 +353,15 @@ fn deliver_to(
     transport: &SmtpTransport,
     settings: &MailSettings,
     (subject, body): (String, String),
-    (to, reply_to): (Mailbox, Option<Mailbox>),
+    (to, reply_to): (Mailboxes, Option<Mailbox>),
 ) -> Delivery {
     let mut builder = Message::builder()
         .from(settings.from.clone())
-        .to(to)
         .subject(subject)
         .header(ContentType::TEXT_PLAIN);
+    for to in to {
+        builder = builder.to(to);
+    }
     if let Some(reply_to) = reply_to.or_else(|| settings.reply_to.clone()) {
         builder = builder.reply_to(reply_to);
     }
@@ -404,7 +407,7 @@ fn send_reports(
             &transport,
             settings,
             overdue_report_text(t, &report),
-            (to, None),
+            (to.into(), None),
         ) {
             Delivery::Done(NoticeOutcome::Sent) => sent += 1,
             Delivery::Done(_) => failed += 1,
@@ -972,6 +975,27 @@ mod tests {
         assert!(seen.contains("Reply-To: central@example.org"), "{seen}");
         assert!(
             seen.contains("From: Biblioteca <biblioteca@example.org>"),
+            "{seen}"
+        );
+    }
+
+    /// docs/specs/circulation/patrons.md, item 76: `both` is one message to the two.
+    #[test]
+    fn a_notice_to_two_addresses_is_one_message() {
+        let (port, server) = mail_server(false);
+        let settings = settings(port);
+        let transport = settings.transport().unwrap();
+        let mut both = notice();
+        both.to = Some("ana@home.example, ana@work.example".to_owned());
+        let text = ("Subject".to_owned(), "Olá, Ana.".to_owned());
+        assert_eq!(
+            deliver(&transport, &settings, text, &both),
+            Delivery::Done(NoticeOutcome::Sent)
+        );
+        drop(transport);
+        let seen = server.join().unwrap();
+        assert!(
+            seen.contains("To: ana@home.example, ana@work.example"),
             "{seen}"
         );
     }

@@ -14,8 +14,10 @@ use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
 use crate::restrictions::StaffRestrictionCommand;
 
 mod records;
+mod servers;
 
 pub use records::{AGENT_HEADING_KINDS, SUBJECT_HEADING_KINDS, VENDOR_RECORD_KINDS, VendorPart};
+pub use servers::{SERVER_RECORD_KINDS, ServerPart, server_changes, server_parts};
 
 /// Lines a page of a trail shows.
 pub const TRAIL_PAGE_SIZE: usize = 50;
@@ -165,6 +167,7 @@ pub fn record_kinds(entity: AuditEntity) -> &'static [&'static str] {
     match entity {
         AuditEntity::Patron => &PATRON_RECORD_KINDS,
         AuditEntity::Vendor => &VENDOR_RECORD_KINDS,
+        AuditEntity::SourceServer => &SERVER_RECORD_KINDS,
         AuditEntity::Agent => &AGENT_HEADING_KINDS,
         AuditEntity::Subject => &SUBJECT_HEADING_KINDS,
         _ => &[],
@@ -190,6 +193,8 @@ pub enum PatronPart {
     Surname,
     /// The first name.
     FirstName,
+    /// The name the person uses in place of the first name.
+    PreferredName,
     /// The ID number, never shown in a trail, as the record masks it.
     IdNumber,
     /// The number another institution gave the person.
@@ -198,6 +203,8 @@ pub enum PatronPart {
     DateOfBirth,
     /// The e-mail.
     Email,
+    /// The second e-mail.
+    SecondEmail,
     /// The phone.
     Phone,
     /// The mobile number.
@@ -229,6 +236,8 @@ pub enum Part {
     Patron(PatronPart),
     /// A part of a vendor's record.
     Vendor(VendorPart),
+    /// A part of what the library wrote about a server of other catalogs.
+    Server(ServerPart),
 }
 
 /// What a part was and became; `values` is `None` where the trail does not show them.
@@ -432,6 +441,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Vendors(crate::vendors::VendorCommand::Edit { vendor, .. }) => {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
+        WriteCommand::SourceServers(command) => servers::line(entry, command, earlier),
         WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateAgent(update)) => {
             records::heading(&update.changes, earlier.map(|e| e.command.as_str()))
                 .unwrap_or_else(|| done(None))
@@ -604,6 +614,16 @@ fn minute(at: &jiff::Zoned) -> i64 {
 /// loan or hold loses its patron (docs/specs/circulation/lgpd.md, item 36).
 fn without_patron(entry: &TrailEntry) -> What {
     let command = serde_json::from_str::<Value>(&entry.command).unwrap_or_default();
+    // The log keeps whether the patron accepted, and nothing else of the answer
+    // (privacy-policy-consent.md, item 11).
+    if entry.kind == "patrons.answer_policy"
+        && let Some(on) = command.get("accepted").and_then(Value::as_bool)
+    {
+        return What::Turned {
+            kind: entry.kind.clone(),
+            on,
+        };
+    }
     let request = command
         .get("Circulation")
         .and_then(Value::as_object)
@@ -615,6 +635,7 @@ fn without_patron(entry: &TrailEntry) -> What {
         patron: None,
         // One that cannot be read is left out, as any other part of such a command.
         exception: field("exception")
+            .or_else(|| field("reason"))
             .and_then(|exception| serde_json::from_value(exception.clone()).ok()),
         // An on-site loan ends today whatever the field said.
         chosen_due: field("chosen_due")
@@ -642,6 +663,13 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             exception: request.exception.clone(),
             // An on-site loan ends today whatever the field said.
             chosen_due: request.chosen_due.filter(|_| !request.on_site),
+        },
+        CirculationCommand::UndoCheckout(request) => What::Done {
+            kind: entry.kind.clone(),
+            barcode: Some(request.barcode.clone()),
+            patron: Some(request.patron.0),
+            exception: Some(request.reason.clone()),
+            chosen_due: None,
         },
         CirculationCommand::Checkin(request) => match &request.returned {
             Some(date) if minute(date.moment()) != minute(&request.at) => What::Returned {
@@ -782,6 +810,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         before.first_name.shown(),
         after.first_name.shown(),
     );
+    shown(
+        P::PreferredName,
+        before.preferred_name.shown(),
+        after.preferred_name.shown(),
+    );
     let id_number = (P::IdNumber, json(&before.cpf) != json(&after.cpf));
     shown(
         P::ExternalId,
@@ -794,6 +827,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         after.date_of_birth.shown(),
     );
     shown(P::Email, before.email.shown(), after.email.shown());
+    shown(
+        P::SecondEmail,
+        before.second_email.shown(),
+        after.second_email.shown(),
+    );
     shown(P::Phone, before.phone.shown(), after.phone.shown());
     shown(
         P::MobileNumber,
@@ -833,6 +871,7 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
     parts.sort_by_key(|change| match change.part {
         Part::Patron(part) => part as u8,
         Part::Vendor(part) => part as u8,
+        Part::Server(part) => part as u8,
     });
     parts
 }

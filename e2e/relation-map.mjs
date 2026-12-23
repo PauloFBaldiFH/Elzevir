@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The relation map of a subscription (docs/specs/interface/relation-map.md; evolution
-// roadmap item W3-24): the Instance, the subscription, its issues and the Items made from
-// them, joined by cords. The cords are drawn, the late issue's is broken, and the same
-// relations are a list. The whole journey is done by keyboard. On a narrow screen and
-// without a script no cord is drawn, and the list still says every relation.
+// The relation maps of a subscription and of an order line
+// (docs/specs/interface/relation-map.md; evolution roadmap item W3-24): the Instance, the
+// subscription, its issues and the Items made from them, and what a purchase comes from and
+// what came of it, joined by cords. The cords are drawn, the one of what is late is broken,
+// and the same relations are a list. The whole journey is done by keyboard. On a narrow
+// screen and without a script no cord is drawn, and the list still says every relation.
 //
 // Usage: node relation-map.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -20,6 +21,7 @@ assert.ok(binary, "usage: node relation-map.mjs <elzevir binary> [browser ...]")
 const browsers = names.length > 0 ? names : ["chromium", "firefox"];
 const password = "synthetic-admin-password";
 const PAGE = "/equipe/periodicos/assinaturas/1";
+const ORDER = "/equipe/aquisicao/linhas";
 
 function marcRecord() {
   const fields = [
@@ -41,6 +43,39 @@ function marcRecord() {
 const now = new Date();
 /** The first day of the month `ago` months before this one, or after it when negative. */
 const month = (ago) => new Date(Date.UTC(now.getFullYear(), now.getMonth() - ago, 1)).toISOString().slice(0, 10);
+
+/** An order closed long ago with a vendor that delivers in ten days: of its five copies two
+ * came on an invoice, one of them already an Item, and three are late. */
+function purchase(db) {
+  db.exec(`
+    INSERT INTO vendors (id, name, active, notes) VALUES (1, 'Fictional Books', 1, '');
+    INSERT INTO vendor_purchasing (vendor_id, postal_address, physical_address, phone, fax, website,
+                                   account_number, kind, list_includes_tax, invoice_includes_tax, delivery_days)
+      VALUES (1, '', '', '', '', '', '', '', 0, 0, 10);
+    INSERT INTO budgets (id, description, first_day, last_day, active, locked)
+      VALUES (1, 'Fictional budget', '${month(6)}', '${month(-6)}', 1, 0);
+    INSERT INTO funds (id, budget_id, code, code_key, name, allocated, access)
+      VALUES (1, 1, 'BOOKS', 'books', 'Books', 100000000, 'anyone');
+    INSERT INTO baskets (id, vendor_id, name, created_on, closed_on)
+      VALUES (1, 1, 'Fictional basket', '${month(3)}', '${month(3)}');
+    INSERT INTO suggestions (id, title, status, suggested_on)
+      VALUES (1, 'A title someone asked for', 'ordered', '${month(4)}');
+    INSERT INTO invoices (id, vendor_id, number, number_key) VALUES (1, 1, 'INV 9', 'inv 9');`);
+  for (const [id, quantity, received, status] of [[1, 3, 0, "partial"], [2, 2, 2, "complete"]]) {
+    db.prepare(
+      `INSERT INTO order_lines (id, basket_id, instance_id, fund_id, quantity, received, rate, list_includes_tax,
+         list_price, discount, tax_rate, retail, replacement, estimated, unit, retail_tax_included,
+         retail_tax_excluded, estimated_tax_included, estimated_tax_excluded, unit_tax_included,
+         unit_tax_excluded, tax_value, status, created_on)
+       SELECT ?, 1, id, 1, ?, ?, 100000, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ?, ? FROM instances`,
+    ).run(id, quantity, received, status, month(3));
+  }
+  db.exec(`
+    INSERT INTO order_line_suggestions (line_id, suggestion_id) VALUES (1, 1);
+    INSERT INTO order_line_receipts (line_id, parent_id, received_on, invoice_id)
+      VALUES (2, 1, '${month(2)}', 1);
+    INSERT INTO order_line_items (item_id, line_id) VALUES (2, 2);`);
+}
 
 /** One subscription: an issue late since long ago, three that came, one of them with two
  * Items, and the next, not yet due. */
@@ -73,6 +108,7 @@ function library() {
     ).run(barcode);
   }
   db.exec("INSERT INTO serial_items (item_id, issue_id) SELECT id, 4 FROM items");
+  purchase(db);
   db.close();
   return dir;
 }
@@ -111,6 +147,56 @@ const listed = (page) =>
     ),
   );
 
+/** The cords drawn on the page, as [from, to, broken], once the script drew them. */
+async function drawn(page) {
+  // The labels depend on the fonts, so the paths are what the script waits for.
+  await page.locator(".relation-map .cord-path").first().waitFor({ state: "attached" });
+  return page
+    .locator(".relation-map .cord-path")
+    .evaluateAll((paths) => paths.map((path) => [path.dataset.from, path.dataset.to, path.classList.contains("missing")]));
+}
+
+/** Every cord drawn is a line of the list at both of its ends. */
+async function listedTwice(name, page, cords) {
+  const lines = await listed(page);
+  assert.equal(lines.length, cords.length * 2, `${name}: ${lines.join("; ")}`);
+  for (const [from, to] of cords) {
+    assert.ok(lines.some((line) => line.startsWith(`${from} >`) && line.endsWith(`> ${to}`)), `${name}: ${from} to ${to}`);
+    assert.ok(lines.some((line) => line.startsWith(`${to} >`) && line.endsWith(`> ${from}`)), `${name}: ${to} to ${from}`);
+  }
+}
+
+/** The order that is late, by keyboard, up to the part that came and its Item. */
+async function order(name, page, base) {
+  await page.goto(`${base}${ORDER}/1`);
+  const cords = await drawn(page);
+  const instance = await page.locator('.relation-item[id^="instancia-"]').getAttribute("id");
+  assert.deepEqual(
+    cords.sort(),
+    [
+      ["cesta-1", "linha-1", false],
+      ["fundo-1", "linha-1", false],
+      ["linha-1", instance, true],
+      ["linha-1", "linha-2", false],
+      ["sugestao-1", "linha-1", false],
+    ].sort(),
+    `${name}: the cords of an order, the one of what did not come broken`,
+  );
+  await listedTwice(name, page, cords);
+  const focus = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.hash || "");
+  await page.locator("#linha-1").focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await focus(), instance, `${name}: what the order buys`);
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await focus(), "linha-2", `${name}: the part that came`);
+  await Promise.all([page.waitForURL(`**${ORDER}/2`), page.keyboard.press("Enter")]);
+  const part = await drawn(page);
+  assert.ok(part.some(([from, to]) => from === "linha-2" && to === "nota-1"), `${name}: its invoice`);
+  assert.ok(part.some(([from, to]) => from === "linha-2" && to === "exemplar-2"), `${name}: its Item`);
+  assert.ok(part.every(([, , broken]) => !broken), `${name}: nothing late in what came`);
+  await listedTwice(name, page, part);
+}
+
 async function check(name, browser, base) {
   const context = await browser.newContext({ locale: "en-US", viewport: { width: 1360, height: 900 } });
   const page = await context.newPage();
@@ -118,11 +204,7 @@ async function check(name, browser, base) {
   page.on("pageerror", (error) => errors.push(String(error)));
   await signIn(page, base);
   await page.goto(`${base}${PAGE}`);
-  // The labels depend on the fonts, so the paths are what the script waits for.
-  await page.locator(".relation-map .cord-path").first().waitFor({ state: "attached" });
-  const cords = await page
-    .locator(".relation-map .cord-path")
-    .evaluateAll((paths) => paths.map((path) => [path.dataset.from, path.dataset.to, path.classList.contains("missing")]));
+  const cords = await drawn(page);
   const instance = await page.locator(".relation-instance").getAttribute("id");
   assert.deepEqual(
     cords,
@@ -137,13 +219,7 @@ async function check(name, browser, base) {
     ],
     `${name}: one cord a relation, the late one broken`,
   );
-  // Every cord drawn is a line at both of its ends.
-  const lines = await listed(page);
-  assert.equal(lines.length, cords.length * 2, `${name}: ${lines.join("; ")}`);
-  for (const [from, to] of cords) {
-    assert.ok(lines.some((line) => line.startsWith(`${from} >`) && line.endsWith(`> ${to}`)), `${name}: ${from} to ${to}`);
-    assert.ok(lines.some((line) => line.startsWith(`${to} >`) && line.endsWith(`> ${from}`)), `${name}: ${to} to ${from}`);
-  }
+  await listedTwice(name, page, cords);
 
   // By keyboard: from the subscription to the late issue, its line, and back.
   const focus = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.hash || "");
@@ -179,11 +255,18 @@ async function check(name, browser, base) {
   await page.getByText("See the relationships of the block as a list").waitFor();
   await page.keyboard.press("Escape");
 
+  await order(name, page, base);
+
   // On a phone the blocks are stacked, with no cord, and nothing runs over the side.
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForFunction(() => document.querySelectorAll(".relation-map .cord-path").length === 0);
-  const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  assert.ok(over <= 0, `${name}: the page fits a phone (${over} px over)`);
+  for (const address of [PAGE, `${ORDER}/1`]) {
+    await page.setViewportSize({ width: 1360, height: 900 });
+    await page.goto(`${base}${address}`);
+    await drawn(page);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => document.querySelectorAll(".relation-map .cord-path").length === 0);
+    const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    assert.ok(over <= 0, `${name}: ${address} fits a phone (${over} px over)`);
+  }
   assert.deepEqual(errors, [], `${name}: no script error`);
 
   const plain = await browser.newContext({ locale: "en-US", javaScriptEnabled: false });
@@ -204,7 +287,7 @@ for (const name of browsers) {
   const browser = await playwright[name].launch();
   try {
     await check(name, browser, base);
-    console.log(`${name}: the cords and their list, the keyboard, the phone and the page without scripts`);
+    console.log(`${name}: the cords of a subscription and of an order and their list, the keyboard, the phone and the page without scripts`);
   } finally {
     await browser.close();
     server.kill("SIGKILL");

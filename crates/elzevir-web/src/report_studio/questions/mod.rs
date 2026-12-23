@@ -428,7 +428,13 @@ fn label(t: &I18n, asked: Asked) -> String {
         (Some(Choice::Named(_)), Some(relation)) if asked.field.name == "id" => {
             t.get(relation.label)
         }
-        (_, through) => lines::heading(t, through, asked.field),
+        (_, through) => {
+            let name = lines::heading(t, through, asked.field);
+            match asked.measure {
+                Some(of) => lines::measuring(t, &of, &name),
+                None => name,
+            }
+        }
     }
 }
 
@@ -511,6 +517,14 @@ fn refusal(t: &I18n, error: &RunError) -> (StatusCode, String) {
             (
                 StatusCode::FORBIDDEN,
                 t.get_texts("studio-run-forbidden", &texts),
+            )
+        }
+        RunError::Refused(CompileError::Closed { entity, permission }) => {
+            let permission = t.get(&format!("staff-permission-{}", permission.as_str()));
+            let texts = [("entity", &*t.get(entity)), ("permission", &permission)];
+            (
+                StatusCode::FORBIDDEN,
+                t.get_texts("studio-run-closed", &texts),
             )
         }
         // The answers were read against the same questions a moment ago.
