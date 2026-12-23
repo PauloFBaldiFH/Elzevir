@@ -427,6 +427,8 @@ fn part_label(part: Part) -> &'static str {
             ServerPart::Attributes => "sources-attributes",
             ServerPart::TimeLimit => "sources-timeout-short",
             ServerPart::Country => "sources-country",
+            ServerPart::Login => "sources-login",
+            ServerPart::Password => "sources-password",
         },
     }
 }
