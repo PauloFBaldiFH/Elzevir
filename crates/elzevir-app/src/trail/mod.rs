@@ -190,6 +190,8 @@ pub enum PatronPart {
     Surname,
     /// The first name.
     FirstName,
+    /// The name the person uses in place of the first name.
+    PreferredName,
     /// The ID number, never shown in a trail, as the record masks it.
     IdNumber,
     /// The number another institution gave the person.
@@ -198,6 +200,8 @@ pub enum PatronPart {
     DateOfBirth,
     /// The e-mail.
     Email,
+    /// The second e-mail.
+    SecondEmail,
     /// The phone.
     Phone,
     /// The mobile number.
@@ -604,6 +608,16 @@ fn minute(at: &jiff::Zoned) -> i64 {
 /// loan or hold loses its patron (docs/specs/circulation/lgpd.md, item 36).
 fn without_patron(entry: &TrailEntry) -> What {
     let command = serde_json::from_str::<Value>(&entry.command).unwrap_or_default();
+    // The log keeps whether the patron accepted, and nothing else of the answer
+    // (privacy-policy-consent.md, item 11).
+    if entry.kind == "patrons.answer_policy"
+        && let Some(on) = command.get("accepted").and_then(Value::as_bool)
+    {
+        return What::Turned {
+            kind: entry.kind.clone(),
+            on,
+        };
+    }
     let request = command
         .get("Circulation")
         .and_then(Value::as_object)
@@ -782,6 +796,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         before.first_name.shown(),
         after.first_name.shown(),
     );
+    shown(
+        P::PreferredName,
+        before.preferred_name.shown(),
+        after.preferred_name.shown(),
+    );
     let id_number = (P::IdNumber, json(&before.cpf) != json(&after.cpf));
     shown(
         P::ExternalId,
@@ -794,6 +813,11 @@ pub fn changes(before: &PatronFields, after: &PatronFields) -> Vec<PartChange> {
         after.date_of_birth.shown(),
     );
     shown(P::Email, before.email.shown(), after.email.shown());
+    shown(
+        P::SecondEmail,
+        before.second_email.shown(),
+        after.second_email.shown(),
+    );
     shown(P::Phone, before.phone.shown(), after.phone.shown());
     shown(
         P::MobileNumber,
