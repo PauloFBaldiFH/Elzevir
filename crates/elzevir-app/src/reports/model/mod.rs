@@ -53,11 +53,15 @@ pub enum EntityId {
     Transfer,
     /// One notice to a patron, whatever became of it.
     Notice,
+    /// One subscription of a serial.
+    Subscription,
+    /// One issue of a subscription, arrived or not.
+    SerialIssue,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 20] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -76,6 +80,8 @@ impl EntityId {
         Self::AccountLine,
         Self::Transfer,
         Self::Notice,
+        Self::Subscription,
+        Self::SerialIssue,
     ];
 
     /// The declaration of this entity.
@@ -100,6 +106,8 @@ impl EntityId {
             Self::AccountLine => &entities::ACCOUNT_LINE,
             Self::Transfer => &entities::TRANSFER,
             Self::Notice => &entities::NOTICE,
+            Self::Subscription => &entities::SUBSCRIPTION,
+            Self::SerialIssue => &entities::SERIAL_ISSUE,
         }
     }
 }
@@ -258,6 +266,8 @@ pub enum FixedList {
     NoticeChannel,
     /// `crate::notice_center::NoticeState`.
     NoticeState,
+    /// `elzevir_domain::serial::receiving::IssueState`.
+    IssueState,
 }
 
 /// The list that names the values of a coded field.
@@ -842,8 +852,8 @@ mod tests {
         for id in EntityId::ALL {
             let entity = id.entity();
             let open = entity.scope == Scope::Institution && entity.needs.is_none();
-            let of_people = matches!(entity.owner, Owner::Circulation | Owner::Patrons);
-            assert_eq!(open, !of_people, "{}", entity.name);
+            let of_catalog = matches!(entity.owner, Owner::Catalog | Owner::Institution);
+            assert_eq!(open, of_catalog, "{}", entity.name);
             // The rows of a Work's lists say whose list it is.
             let term = entity.name.trim_start_matches("work_");
             let class = |name: &str| name.to_lowercase() == term;

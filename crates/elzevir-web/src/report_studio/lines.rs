@@ -18,6 +18,7 @@ use elzevir_app::transfers::TransferWhy;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
+use elzevir_domain::serial::receiving::IssueState;
 use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
 use jiff::civil::DateTime;
 
@@ -101,6 +102,9 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
                 NoticeState::Sent => "notice-center-is-sent",
                 NoticeState::Failed => "notice-center-is-failed",
             })
+        }),
+        FixedList::IssueState => all(&IssueState::ALL, IssueState::code, |state| {
+            t.get(&format!("issue-state-{}", state.as_str()))
         }),
         FixedList::HoldChannel => all(HoldChannel::ALL, HoldChannel::code, |channel| {
             t.get(match channel {

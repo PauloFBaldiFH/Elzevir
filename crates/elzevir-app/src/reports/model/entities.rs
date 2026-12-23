@@ -313,6 +313,12 @@ pub(super) static INSTANCE: Entity = Entity {
             column: "instance_id",
         },
         Many {
+            name: "subscriptions",
+            label: "studio-many-subscriptions",
+            target: EntityId::Subscription,
+            column: "instance_id",
+        },
+        Many {
             name: "holds",
             label: "studio-many-holds",
             target: EntityId::Hold,
@@ -1327,5 +1333,171 @@ pub(super) static NOTICE: Entity = Entity {
             whole: false,
         },
     ],
+    many: &[],
+};
+
+pub(super) static SUBSCRIPTION: Entity = Entity {
+    name: "subscription",
+    label: "studio-entity-subscription",
+    owner: Owner::Serials,
+    scope: Scope::GrantedBranch(&["branch_id"]),
+    needs: Some(Permission::ReceiveIssues),
+    stored: Stored::Arms(&[Arm {
+        table: "subscriptions",
+        columns: &[
+            ("id", "id"),
+            ("instance_id", "instance_id"),
+            ("branch_id", "branch_id"),
+            ("sublocation_id", "sublocation_id"),
+            ("collection_id", "collection_id"),
+            ("call_number", "call_number"),
+            ("adds_items", "adds_items"),
+            ("start_date", "start_date"),
+            ("end_date", "end_date"),
+            ("grace_days", "grace_days"),
+            ("note", "note"),
+            ("staff_note", "staff_note"),
+            ("closed", "closed"),
+            (
+                "renewed_on",
+                "CAST((SELECT r.renewed_on FROM subscription_renewals r \
+                 WHERE r.subscription_id = subscriptions.id) AS TEXT)",
+            ),
+        ],
+    }]),
+    key: &["id"],
+    erased: None,
+    fields: &[
+        Field::new("id", "studio-field-subscription-id", Kind::Identifier),
+        Field::new("closed", "studio-field-subscription-closed", Kind::YesNo),
+        Field::new("starts_on", "studio-field-starts-on", Kind::Date).column("start_date"),
+        Field::new("ends_on", "studio-field-ends-on", Kind::Date)
+            .column("end_date")
+            .optional(),
+        Field::new("renewed_on", "studio-field-renewed-on", Kind::Date).optional(),
+        Field::new("grace_days", "studio-field-grace-days", Kind::Number),
+        Field::new("adds_items", "studio-field-adds-items", Kind::YesNo),
+        Field::new("call_number", "items-column-call-number", Kind::CallNumber).optional(),
+        Field::new("location", "item-batches-field-location", LOCATIONS)
+            .column("sublocation_id")
+            .optional(),
+        Field::new("collection", "item-batches-field-collection", COLLECTIONS)
+            .column("collection_id")
+            .optional(),
+        Field::new("note", "studio-field-subscription-note", Kind::Text).optional(),
+        Field::new(
+            "staff_note",
+            "studio-field-subscription-staff-note",
+            Kind::Text,
+        )
+        .optional(),
+        Field::new("issue_count", "studio-field-issue-count", Kind::Number).rows(&["issues"]),
+    ],
+    relations: &[
+        Relation {
+            name: "instance",
+            label: "studio-entity-instance",
+            link: Link::Column("instance_id"),
+            target: EntityId::Instance,
+            optional: false,
+            whole: false,
+        },
+        Relation {
+            name: "branch",
+            label: "studio-relation-subscription-branch",
+            link: Link::Column("branch_id"),
+            target: EntityId::Branch,
+            optional: false,
+            whole: false,
+        },
+    ],
+    many: &[Many {
+        name: "issues",
+        label: "studio-many-issues",
+        target: EntityId::SerialIssue,
+        column: "subscription_id",
+    }],
+};
+
+pub(super) static SERIAL_ISSUE: Entity = Entity {
+    name: "serial_issue",
+    label: "studio-entity-serial-issue",
+    owner: Owner::Serials,
+    // Of the branch of its subscription.
+    scope: Scope::GrantedBranch(&["branch_id"]),
+    needs: Some(Permission::ReceiveIssues),
+    stored: Stored::Arms(&[Arm {
+        table: "serial_issues",
+        columns: &[
+            ("id", "id"),
+            ("subscription_id", "subscription_id"),
+            (
+                "branch_id",
+                "(SELECT s.branch_id FROM subscriptions s \
+                 WHERE s.id = serial_issues.subscription_id)",
+            ),
+            (
+                "state",
+                "CAST(CASE status WHEN 'expected' THEN 1 WHEN 'arrived' THEN 2 WHEN \
+                 'circulating' THEN 3 WHEN 'out_for_binding' THEN 4 WHEN 'bound' THEN 5 WHEN \
+                 'late' THEN 6 WHEN 'missing' THEN 7 WHEN 'missing_never_received' THEN 8 \
+                 WHEN 'missing_sold_out' THEN 9 WHEN 'missing_damaged' THEN 10 WHEN \
+                 'missing_lost' THEN 11 WHEN 'claimed' THEN 12 WHEN 'not_issued' THEN 13 WHEN \
+                 'stopped' THEN 14 ELSE 0 END AS INTEGER)",
+            ),
+            ("planned", "planned"),
+            ("published", "published"),
+            ("published_on", "published_on"),
+            ("number", "number"),
+            ("note", "note"),
+            ("claims", "claims"),
+            ("claimed_on", "claimed_on"),
+        ],
+    }]),
+    key: &["id"],
+    erased: None,
+    fields: &[
+        Field::new("id", "studio-field-issue-id", Kind::Identifier),
+        Field::new(
+            "state",
+            "studio-field-issue-state",
+            Kind::Fixed(FixedList::IssueState),
+        ),
+        Field::new("planned_on", "studio-field-issue-planned-on", Kind::Date)
+            .column("planned")
+            .optional(),
+        Field::new(
+            "published_on",
+            "studio-field-issue-published-on",
+            Kind::Date,
+        )
+        .column("published")
+        .optional(),
+        Field::new(
+            "printed_date",
+            "studio-field-issue-printed-date",
+            Kind::Text,
+        )
+        .column("published_on")
+        .optional(),
+        Field::new(
+            "written_number",
+            "studio-field-issue-written-number",
+            Kind::Text,
+        )
+        .column("number")
+        .optional(),
+        Field::new("claims", "studio-field-issue-claims", Kind::Number),
+        Field::new("claimed_on", "studio-field-issue-claimed-on", Kind::Date).optional(),
+        Field::new("note", "studio-field-issue-note", Kind::Text).optional(),
+    ],
+    relations: &[Relation {
+        name: "subscription",
+        label: "studio-entity-subscription",
+        link: Link::Column("subscription_id"),
+        target: EntityId::Subscription,
+        optional: false,
+        whole: false,
+    }],
     many: &[],
 };

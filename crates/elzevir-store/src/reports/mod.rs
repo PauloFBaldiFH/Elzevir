@@ -33,6 +33,8 @@ mod run;
 mod run_tests;
 #[cfg(test)]
 mod sent_tests;
+#[cfg(test)]
+mod serial_tests;
 mod studio;
 #[cfg(test)]
 mod subject_tests;
