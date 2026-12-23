@@ -82,6 +82,19 @@
       {% for index in form.indexes %}<label class="currency-field for-{{ index.records }}"><span>{{ index.label }}</span><input type="text" name="{{ index.name }}" value="{{ index.value }}" maxlength="2000" autocomplete="off" spellcheck="false"{% if form.wrong(index.name.as_str()) %} aria-invalid="true" autofocus{% endif %}></label>{% endfor %}
     </div>
   </section>
+  <section class="currency-form" aria-labelledby="server-login-title">
+    <h2 id="server-login-title">{{ t.get("sources-access") }}</h2>
+    <p class="form-hint" id="server-login-hint">{{ t.get("sources-access-hint") }}</p>
+    {% if let Some(text) = form.password %}<p id="server-password-state">{{ text }}</p>{% endif %}
+    <div class="currency-fields">
+      <label class="currency-field of-z3950"><span>{{ t.get("sources-group") }}</span><input type="text" name="grupo" value="{{ form.group }}" maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="server-login-hint"{% if form.wrong("grupo") %} aria-invalid="true" autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("sources-login") }}</span><input type="text" name="login" value="{{ form.login }}" maxlength="200" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="server-login-hint"{% if form.wrong("login") %} aria-invalid="true" autofocus{% endif %}></label>
+      <label class="currency-field"><span>{{ t.get("sources-password") }}</span><input type="password" name="senha" maxlength="200" autocomplete="new-password" aria-describedby="{% if form.password.is_some() %}server-password-state {% endif %}{% if form.password_again %}server-password-again {% endif %}server-password-hint"{% if form.wrong("senha") %} aria-invalid="true" autofocus{% endif %}></label>
+    </div>
+    {% if form.password_again %}<p class="codes-refused" id="server-password-again">{{ t.get("sources-password-again") }}</p>{% endif %}
+    {% if form.password.is_some() %}<label class="currency-check"><input type="checkbox" name="sem_senha" value="1"{% if form.no_password %} checked{% endif %}><span>{{ t.get("sources-no-password") }}</span></label>{% endif %}
+    <p class="form-hint" id="server-password-hint">{{ t.get("sources-password-hint") }}</p>
+  </section>
   {% if can_test %}<section class="currency-form" aria-labelledby="server-test-title">
     <h2 id="server-test-title">{{ t.get("sources-test") }}</h2>
     <div class="currency-fields">

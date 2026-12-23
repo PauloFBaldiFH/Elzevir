@@ -1,15 +1,17 @@
--- Undo migration 302 (the groups of the reports of the institution; its columns go with
+-- Undo migration 303 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 301 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 302 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 300 (each renewal of a loan).
+-- Undo migration 301 (each renewal of a loan).
 DROP TABLE loan_renewals;
--- Undo migration 299 (the channel of a hold).
+-- Undo migration 300 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
 ALTER TABLE holds DROP COLUMN channel;
+-- Undo migration 299 (the login of the servers records are copied from).
+DROP TABLE source_server_logins;
 -- Undo migration 298 (the claims; its choices go with `circulation_settings` below).
 DROP TABLE return_claims;
 -- Undo migration 297 (the batches of records).

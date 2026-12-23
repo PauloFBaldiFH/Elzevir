@@ -30,6 +30,8 @@ pub(crate) fn agent(
         .tls_config(tls)
         .https_only(https_only)
         .http_status_as_error(false)
+        // A login never follows a redirect to another host, or out of `https`.
+        .redirect_auth_headers(ureq::config::RedirectAuthHeaders::SameHost)
         .max_redirects(redirects)
         .timeout_global(Some(timeout))
         .build()
