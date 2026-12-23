@@ -141,7 +141,12 @@ fn the_model_names_the_schema_as_it_is() {
         assert_eq!(key, sorted(entity.key), "{}", entity.name);
         if let Scope::GrantedBranch(columns) = entity.scope {
             for column in columns {
-                assert!(references(&db, entity, column, EntityId::Branch.entity()));
+                let kept = entity.relations.iter().any(|relation| {
+                    relation.link == Link::Column(column)
+                        && KEPT_NUMBERS.contains(&(entity.name, relation.name))
+                });
+                let branch = EntityId::Branch.entity();
+                assert!(kept || references(&db, entity, column, branch), "{column}");
             }
         }
         if let Some(erased) = entity.erased {
@@ -330,11 +335,12 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
 }
 
 /// Relations from a number a row keeps after what it names was deleted.
-const KEPT_NUMBERS: [(&str, &str); 4] = [
+const KEPT_NUMBERS: [(&str, &str); 5] = [
     ("loan", "item"),
     ("hold", "instance"),
     ("hold", "item"),
     ("account_line", "item"),
+    ("account_line", "branch"),
 ];
 
 /// Whether a foreign key leads from this column to the entity, wherever the column is stored.

@@ -85,10 +85,7 @@ fn a_hold_is_one_row_active_or_ended() {
 fn the_holds_patrons_placed_come_with_the_patron_and_the_place() {
     let (dir, db) = holds();
     let page = ask(&dir, EAST, &corpus::c_06()).unwrap();
-    assert_eq!(
-        page.personal,
-        ["patron-cardnumber", "studio-field-patron-name"]
-    );
+    assert_eq!(page.personal, ["name", "card_number"]);
     assert_eq!(
         lines(page),
         [
