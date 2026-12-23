@@ -448,7 +448,12 @@ pub(crate) async fn form_page_with(
         categories: categories
             .into_iter()
             .filter(|category| dependent.is_none() || category.guarantee != GuaranteeRule::Never)
-            .map(|category| (category.id.0, category.name))
+            .map(|category| {
+                let range = category.ages.range;
+                let name =
+                    crate::category_ages::option_name(&state.inner.i18n, category.name, range);
+                (category.id.0, name)
+            })
             .collect(),
         saved: page.saved,
         refused,
@@ -888,6 +893,7 @@ pub(crate) async fn update_patron(
         patron: PatronId(id),
         row_version: form.row_version,
         category_notices,
+        checked_on: Some(today(&state)),
         fields,
     };
     let actor = session.identity.id;
