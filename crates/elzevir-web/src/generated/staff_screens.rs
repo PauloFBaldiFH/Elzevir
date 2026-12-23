@@ -2513,6 +2513,24 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
         allowed: crate::serials::receive::receives_issues,
     },
     ScreenKeyEntry {
+        screen: "/equipe/periodicos/assinaturas/{id}",
+        keys: "↑ ↓ ← →",
+        label_key: "keys-relation-move",
+        allowed: crate::serials::subscriptions::sees_subscriptions,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/periodicos/assinaturas/{id}",
+        keys: "C",
+        label_key: "keys-relation-list",
+        allowed: crate::serials::subscriptions::sees_subscriptions,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/periodicos/assinaturas/{id}",
+        keys: "Esc",
+        label_key: "keys-relation-back",
+        allowed: crate::serials::subscriptions::sees_subscriptions,
+    },
+    ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
         label_key: "keys-block-rows",
