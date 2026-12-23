@@ -185,6 +185,24 @@ async function buildLayout(context, base, name) {
   await layout.fill("R {inventory};{class}");
   assert.equal(await form.locator(".call-builder [role=alert]").isVisible(), false);
   assert.deepEqual(await order(), ["inventory", "class"], `${name}: the written parts`);
+
+  // A ready profile fills the form of a new one (section 37).
+  await page.goto(`${base}/equipe/admin/catalogo`);
+  await page.locator("#call-new > summary").click();
+  await page.locator("#call-new").getByRole("link", { name: /^School/ }).click();
+  await page.waitForURL(/modelo=school/);
+  const fresh = page.locator("#call-new");
+  for (const [width, height] of [[390, 900], [1280, 900]]) {
+    await page.setViewportSize({ width, height });
+    const clear = await fresh.evaluate((form) => {
+      form.scrollIntoView();
+      return form.getBoundingClientRect().top >= document.querySelector(".staff-bar").getBoundingClientRect().bottom;
+    });
+    assert.ok(clear, `${name}: the bar does not cover the chosen form at ${width}`);
+  }
+  assert.equal(await fresh.locator('input[name="layout"]').inputValue(), "{class};{notation};v. {volume};ex. {copy}", `${name}: the ready layout`);
+  assert.equal(await fresh.locator('select[name="method"]').inputValue(), "letters");
+  assert.ok(await fresh.getByRole("checkbox", { name: "Volume" }).isChecked(), `${name}: its parts are marked`);
   await page.close();
 }
 
