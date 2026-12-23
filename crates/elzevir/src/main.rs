@@ -1352,7 +1352,7 @@ fn serve_controlled(
             Arc::clone(&probe),
         )?;
         let file = loaded.draft_sources.clone();
-        let sources = source_directory::Directory::open(Arc::clone(&store) as _, file)?;
+        let sources = source_directory::Directory::open(Arc::clone(&store) as _, data_dir, file)?;
         let sources = Arc::new(sources);
         let background = Background::from(&loaded);
         let catalog = public_catalog(&store, settings);
