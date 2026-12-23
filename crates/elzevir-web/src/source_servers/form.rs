@@ -3,14 +3,16 @@
 //! (docs/specs/catalog/copy-cataloging.md, items 6e and 6f).
 
 use std::collections::BTreeMap;
+use std::fmt;
 
 use elzevir_app::drafts::DraftField;
 use elzevir_app::server_test::MAX_WORD_CHARS;
 use elzevir_app::source_servers::{
     Cells, DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, LineProblem, MAX_ADDRESS_CHARS,
-    MAX_ATTRIBUTES, MAX_DATABASE_CHARS, MAX_NAME_CHARS, MAX_TIMEOUT_SECONDS, QuerySettings,
-    RecordCharset, RecordSyntax, ServerAccess, ServerEntry, ServerProblem, ServerRecords,
-    ServerState, SourceServer, SruAccess, SruVersion, Z3950Access, usual_attributes,
+    MAX_ATTRIBUTES, MAX_DATABASE_CHARS, MAX_LOGIN_CHARS, MAX_NAME_CHARS, MAX_TIMEOUT_SECONDS,
+    PasswordState, QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerEntry,
+    ServerLogin, ServerPassword, ServerProblem, ServerRecords, ServerState, SourceServer,
+    SruAccess, SruVersion, Z3950Access, usual_attributes,
 };
 use elzevir_web_templates::{I18n, ServerChoice, ServerForm, ServerIndex};
 use serde::Deserialize;
@@ -56,6 +58,11 @@ pub(crate) struct Typed {
     url: String,
     versao: String,
     esquema: String,
+    grupo: String,
+    login: String,
+    senha: Secret,
+    /// The server takes no password; the one kept goes.
+    sem_senha: Option<String>,
     /// The button pressed, when it is **Test**: of the form, or `guardado` for what the list keeps.
     pub(super) testar: String,
     /// The word a test looks for.
@@ -66,6 +73,17 @@ pub(crate) struct Typed {
     /// The field a refusal is about.
     #[serde(skip)]
     refused: Option<String>,
+}
+
+/// What was typed as the password: it goes neither to a page nor to a log.
+#[derive(Default, Deserialize)]
+#[serde(transparent)]
+struct Secret(String);
+
+impl fmt::Debug for Secret {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Secret(redacted)")
+    }
 }
 
 /// Why what was typed is not saved.
@@ -80,6 +98,10 @@ pub(super) enum Problem {
     Entry(ServerProblem),
     /// The word of the test is too long.
     Word,
+    /// No server can have this password.
+    Password,
+    /// The password kept is for another address.
+    OtherAddress,
     /// Another server of this protocol has the name.
     Taken(&'static str),
 }
@@ -145,6 +167,8 @@ impl Typed {
             pais: entry.country.clone().unwrap_or_default(),
             limite: entry.timeout_seconds.to_string(),
             protocolo: entry.access.kind().to_owned(),
+            grupo: entry.login.group.clone(),
+            login: entry.login.name.clone(),
             ..Self::blank(entry.records)
         };
         match &entry.access {
@@ -194,6 +218,9 @@ impl Typed {
             url: value("url"),
             versao: value("version"),
             esquema: value("record_schema"),
+            grupo: value("group"),
+            login: value("login"),
+            others: cells.clone(),
             ..Self::default()
         }
     }
@@ -215,14 +242,16 @@ impl Typed {
                     "records" => &self.tipo,
                     "version" => &self.versao,
                     "syntax" => &self.sintaxe,
-                    _ => &self.caracteres,
+                    "encoding" => &self.caracteres,
+                    other => self.others.get(other).map_or("", String::as_str),
                 };
                 let takes = match *key {
                     "kind" => "z3950, sru",
                     "records" => "bibliographic, authority",
                     "version" => "1.2, 2.0",
                     "syntax" => "usmarc, unimarc",
-                    _ => "auto, utf-8, marc-8, iso-5426",
+                    "encoding" => "auto, utf-8, marc-8, iso-5426",
+                    _ => "true, false",
                 };
                 t.get_texts(
                     "sources-import-choice",
@@ -247,12 +276,32 @@ impl Typed {
 
     /// The state the server has: the one of the list, or the one the form of a new server
     /// asks for.
-    pub(super) fn state(&self, stored: Option<&SourceServer>) -> ServerState {
+    fn state(&self, stored: Option<&SourceServer>) -> ServerState {
         match stored {
             Some(server) => server.entry.state,
             None if self.em_uso.is_some() => ServerState::InUse,
             None => ServerState::Listed,
         }
+    }
+
+    /// The password just typed.
+    pub(super) fn password(&self) -> Option<ServerPassword> {
+        ServerPassword::new(&self.senha.0)
+    }
+
+    /// Where the password stands after this form: a blank field keeps the one kept.
+    fn password_state(&self, stored: Option<&SourceServer>) -> Result<PasswordState, Problem> {
+        if !self.senha.0.is_empty() {
+            // It is needed until its file is written.
+            return self
+                .password()
+                .map(|_| PasswordState::Needed)
+                .ok_or(Problem::Password);
+        }
+        Ok(match stored {
+            Some(server) if self.sem_senha.is_none() => server.entry.login.password.clone(),
+            _ => PasswordState::None,
+        })
     }
 
     /// The same fields over the version kept now (item 6g).
@@ -270,10 +319,41 @@ impl Typed {
 
     /// What was typed, as an entry: only the fields of the protocol and of the kind of
     /// records chosen, since the page hides the others.
-    pub(super) fn entry(&self, state: ServerState) -> Result<ServerEntry, Problem> {
+    pub(super) fn entry(&self, stored: Option<&SourceServer>) -> Result<ServerEntry, Problem> {
         let records = self.records().ok_or(Problem::Choice)?;
         let timeout_seconds = self.limite.trim().parse().map_err(|_| Problem::Timeout)?;
-        let access = match self.protocolo.as_str() {
+        let access = self.access(records)?;
+        let country = self.pais.trim();
+        let entry = ServerEntry {
+            name: self.nome.clone(),
+            records,
+            timeout_seconds,
+            country: (!country.is_empty()).then(|| country.to_owned()),
+            state: self.state(stored),
+            login: ServerLogin {
+                group: match access {
+                    ServerAccess::Z3950(_) => self.grupo.clone(),
+                    ServerAccess::Sru(_) => String::new(),
+                },
+                name: self.login.clone(),
+                password: self.password_state(stored)?,
+            },
+            access,
+        }
+        .checked()
+        .map_err(Problem::Entry)?;
+        // The password kept goes only to the address it was typed for.
+        let moved = stored
+            .is_some_and(|server| server.entry.password_address() != entry.password_address());
+        if moved && matches!(entry.login.password, PasswordState::Kept(_)) {
+            return Err(Problem::OtherAddress);
+        }
+        Ok(entry)
+    }
+
+    /// The protocol chosen, with its fields.
+    fn access(&self, records: ServerRecords) -> Result<ServerAccess, Problem> {
+        Ok(match self.protocolo.as_str() {
             "sru" => ServerAccess::Sru(SruAccess {
                 url: self.url.clone(),
                 version: chosen(&self.versao, SruVersion::from_name)?,
@@ -296,18 +376,7 @@ impl Typed {
                 .map_err(Problem::Entry)?,
             }),
             _ => return Err(Problem::Choice),
-        };
-        let country = self.pais.trim();
-        ServerEntry {
-            name: self.nome.clone(),
-            records,
-            access,
-            timeout_seconds,
-            country: (!country.is_empty()).then(|| country.to_owned()),
-            state,
-        }
-        .checked()
-        .map_err(Problem::Entry)
+        })
     }
 
     /// What was typed for each search field of `records`, by the name `named` gives it.
@@ -357,6 +426,8 @@ impl Typed {
             }
             Problem::Choice => ("tipo".to_owned(), t.get("sources-error-choice")),
             Problem::Word => limit("palavra", "sources-error-word", MAX_WORD_CHARS),
+            Problem::Password => limit("senha", "sources-error-password", MAX_LOGIN_CHARS),
+            Problem::OtherAddress => ("senha".to_owned(), t.get("sources-error-password-address")),
             Problem::Taken(kind) => (
                 "nome".to_owned(),
                 t.get_texts(
@@ -371,6 +442,7 @@ impl Typed {
                 ServerProblem::Name => limit("nome", "sources-error-name", MAX_NAME_CHARS),
                 ServerProblem::Country(_) => given("pais", "sources-error-country", &self.pais),
                 ServerProblem::Url(_) => given("url", "sources-error-url", &self.url),
+                ServerProblem::LoginInUrl => ("url".to_owned(), t.get("sources-error-url-login")),
                 ServerProblem::Schema => {
                     limit("esquema", "sources-error-schema", MAX_ADDRESS_CHARS)
                 }
@@ -390,6 +462,8 @@ impl Typed {
                     attributes_field(Some(*field)),
                     t.get("sources-error-attributes-use"),
                 ),
+                ServerProblem::Group => limit("grupo", "sources-error-group", MAX_LOGIN_CHARS),
+                ServerProblem::Login => limit("login", "sources-error-login", MAX_LOGIN_CHARS),
                 ServerProblem::Host(_) => given("host", "sources-error-host", &self.host),
                 ServerProblem::Database => {
                     limit("bases", "sources-error-databases", MAX_DATABASE_CHARS)
@@ -499,6 +573,18 @@ impl Typed {
             ),
             timeout: self.limite.clone(),
             country: self.pais.clone(),
+            group: self.grupo.clone(),
+            login: self.login.clone(),
+            password: stored
+                .map(|server| &server.entry.login.password)
+                .and_then(|password| match password {
+                    PasswordState::None => None,
+                    PasswordState::Needed => Some("sources-password-needed"),
+                    PasswordState::Kept(_) => Some("sources-password-kept"),
+                })
+                .map(|key| t.get(key)),
+            password_again: !self.senha.0.is_empty(),
+            no_password: self.sem_senha.is_some(),
             word: self.palavra.clone(),
             in_use: self.em_uso.is_some(),
             refused: self.refused.clone(),
