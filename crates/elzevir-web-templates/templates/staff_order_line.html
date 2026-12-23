@@ -22,6 +22,15 @@
   {% if let Some(record) = form.record %}<input type="hidden" name="record" value="{{ record }}">{% endif %}
   {% if let Some(suggestion) = form.suggestion %}<input type="hidden" name="suggestion" value="{{ suggestion }}">{% endif %}
   {% if let Some(subscription) = form.subscription %}<input type="hidden" name="subscription" value="{{ subscription }}">{% endif %}
+  {% if let Some(draft) = form.record_draft %}
+  <input type="hidden" name="rascunho" value="{{ draft.key }}">
+  <fieldset class="order-record">
+    <legend>{{ t.get_with("order-source-from", "source", draft.source) }}</legend>
+    <p><strong>{{ draft.title }}</strong>{% if !draft.details.is_empty() %}<br>{{ draft.details }}{% endif %}{% if !draft.isbns.is_empty() %}<br>ISBN {{ draft.isbns }}{% endif %}</p>
+    <p class="form-hint">{{ t.get("order-source-hint") }}</p>
+  </fieldset>
+  {% endif %}
+  {% if let Some(url) = form.source_search %}<p class="form-hint"><a class="currency-link" href="{{ url }}">{{ t.get("order-source-suggestion") }}</a></p>{% endif %}
   {% if let Some(inputs) = form.record_inputs %}
   <input type="hidden" name="novo" value="1">
   <fieldset class="order-record">

@@ -201,9 +201,9 @@ A separate Portuguese Chromium run without JavaScript exported one Hub with
 | Location | Responsibility |
 | --- | --- |
 | [Application reports](../../crates/elzevir-app/src/reports/mod.rs) | Catalog, block definitions, SQL conversion, summaries and guided interpretation |
-| [Store reports](../../crates/elzevir-store/src/reports/mod.rs) | Projections, SQL authorization, limits, snapshot cursors, private ownership and sharing |
+| [Store reports](../../crates/elzevir-store/src/reports/mod.rs) | Projections, SQL authorization, limits, compiled runs, private ownership and sharing |
 | [Studio routes](../../crates/elzevir-web/src/report_studio/mod.rs) | Grants, editor, templates, run history, circulation, funds and transfers |
-| [Inventory snapshots](../../crates/elzevir-web/src/inventory_snapshot.rs) | Snapshot scope and exports |
+| [Blocks of the editor](../../crates/elzevir-web/src/report_studio/blocks.rs) | Runs and exports blocks over the whole catalog |
 | [Browser editor](../../crates/elzevir-web/assets/elzevir-reports.js) | Blocks, keyboard, undo, navigation guard and library state |
 | [Template data](../../crates/elzevir-web-templates/src/staff_reports.rs) | Studio, gallery and history templates with English and Brazilian Portuguese Fluent resources |
 | [Population tests](../../crates/elzevir-store/src/reports/population_tests.rs), [HTTP tests](../../crates/elzevir/tests/report_favorites/mod.rs), [browser workflow](../../e2e/report-studio.mjs) | Independent data checks and complete user journeys |
