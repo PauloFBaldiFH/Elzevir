@@ -934,3 +934,35 @@ Parity: `livre`. Evidence (N2): the numbers and the texts in `call_number::volum
 (`elzevir-app`); saved, typed and counted volumes on the running server in
 `crates/elzevir/tests/catalog_settings_page/volumes.rs`; a set numbered and applied in
 `e2e/call-number-apply.mjs`, Chromium and Firefox.
+
+## 32. The date of an issue (CN-10 part 3)
+
+A bound volume of a serial is often marked with its volume and its year: `v. 12 1998`. The
+year of publication of the record is the year the serial began, so it does not serve.
+
+1. The layout has a part for it, `{chronology}`, as in
+   `{class};{notation};v. {volume};{chronology}`. No starting layout has it, and no saved
+   profile changes.
+2. The date comes only from the Item: the chronology saved with it, as recorded (`1998`,
+   `jan. 2020`, `1998-2000`). It is never made from the year of the record. An Item without
+   one leaves nothing behind.
+3. When the designation used as the volume already has the same date, as `n. 5 (jan. 2020)`,
+   the date is not repeated.
+4. A typed volume does not replace the date.
+5. A supplement or an index has its own word in the volume, as `Suplemento 1`, and goes in
+   as written (section 31, item 5).
+
+**What each part of a layout means, and where it comes from:**
+
+| Part | From | Saved |
+| --- | --- | --- |
+| `{class}`, `{notation}` | The Work and the profile | In the record |
+| `{edition}` | The first number of the edition statement, up to three digits | In the record |
+| `{year}` | The year of publication, or of the event (section 30) | In the record |
+| `{volume}` | The Item, or typed for the preview (section 31) | With the Item; a typed one only in the call number |
+| `{chronology}` | The Item | With the Item |
+| `{copy}`, `{inventory}` | The row of the grid | With the Item |
+
+Parity: `livre`. Evidence (N2): the date and the designation in `call_number::volume`
+(`elzevir-app`); an Item with a date, without one and with a typed volume on the running
+server in `crates/elzevir/tests/catalog_settings_page/volumes.rs`.
