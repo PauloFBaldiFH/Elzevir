@@ -1387,9 +1387,11 @@ shelf-count = Matching Instances
 alternatives-heading = Another book has this number. Choose another one, or keep it:
 alternatives-none = Another book has this number, and Elzevir found no other one to suggest. Check the edition, year and volume, or keep the number and edit it in the grid.
 alternatives-author = This author already has another number on this shelf. Choose it, or keep the generated one:
+alternatives-order = The generated number would leave this author out of alphabetical order among the books of this class. Choose the one that fits, or keep the generated one:
 alternative-keep = Keep the shared number
 alternative-keep-generated = Keep the generated number
 alternative-established = The number this author already has on the shelf
+alternative-ordered = Between the authors that come before and after this one
 alternative-whole-number = The whole number of the author table, which this profile shortens
 alternative-extra-digit = One more digit in the author number
 alternative-translator = The translator's initial after the language
@@ -1402,6 +1404,7 @@ neighbors-first = Nothing before: it would be the first one
 neighbors-last = Nothing after: it would be the last one
 neighbors-unknown = Elzevir cannot tell the place of this number: it does not follow the classification, or the classification has no known shelf order. Check the shelf.
 neighbors-failed = The shelf could not be read. Check it before saving.
+neighbors-unclear = The authors of this class nearest to this one are not in alphabetical order on the shelf, so Elzevir suggests no other number. Check the shelf and type the number that fits.
 neighbors-unread = { $count ->
     [one] 1 saved Item is not in this comparison, because its call number does not follow this classification.
    *[other] { $count } saved Items are not in this comparison, because their call numbers do not follow this classification.
@@ -9322,6 +9325,37 @@ subscription-page-all-issues = { $count ->
     [one] See the { $count } issue
    *[other] See all { $count } issues
 }
+subscription-page-relations = What this subscription is related to
+relation-map-list = List of relationships
+relation-map-total = { $count ->
+    [one] { $count } relationship
+   *[other] { $count } relationships
+}
+relation-kind-subscription = Subscription
+relation-kind-issue = Issue
+relation-column-issues = Issues
+relation-column-items = Items
+relation-subscribes = subscribes to
+relation-subscribed-by = subscribed to by
+relation-issue-of = issue of
+relation-issue = issue
+relation-became-item = became the item
+relation-from-issue = made from the issue
+relation-broken-late = late
+relation-broken-claimed = claimed
+relation-broken-missing = did not come
+relation-broken-overdue = past its date
+relation-more-issues = { $count ->
+    [one] { $count } other issue
+   *[other] { $count } other issues
+}
+relation-more-items = { $count ->
+    [one] and { $count } more item
+   *[other] and { $count } more items
+}
+keys-relation-move = Go to the block beside, above or below, in the drawing of relationships
+keys-relation-list = See the relationships of the block as a list, and go to the block at the other end
+keys-relation-back = Close the list of relationships and go back to the block
 subscription-issues-title = Issues of { $title }
 subscription-issues-name = Issues of a subscription
 subscription-issues-back = Back to the subscription

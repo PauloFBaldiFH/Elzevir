@@ -5,6 +5,7 @@
 mod blocks;
 mod editor;
 mod files;
+mod pressed;
 
 use std::fmt::Write as _;
 use std::net::SocketAddr;
@@ -288,7 +289,7 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
     assert_eq!(barcodes(&last)[..2], ["C1200", "C1196"]);
     assert!(last.contains(r#"aria-sort="descending"><button name="sort" value="1">Barcode"#));
     assert!(last.contains(r#"<input type="hidden" name="q.branch" value="72">"#));
-    assert!(last.contains(r#"<input type="hidden" name="sort" value="-1">"#));
+    assert!(last.contains(r#"<input type="hidden" name="sorted" value="-1">"#));
     assert!(last.contains("<option selected>20</option>"));
     // Every line ties, so they follow the author's order.
     assert_eq!(barcodes(&page("sort=2"))[..2], ["C0004", "C0008"]);
@@ -371,6 +372,50 @@ fn a_shelf_list_finds_and_sorts_texts_as_the_library_reads_them() {
     assert!(lines.contains("3 lines in the whole report."));
     let none = run(addr, &sender, &path, "q.title=mar");
     assert!(none.contains("No line passes the filter"));
+}
+
+#[test]
+fn a_list_is_one_column_with_its_name_and_sorts_the_report() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 3);
+    db.execute_batch(
+        "INSERT INTO works (id, title) VALUES (72, 'Without copies');
+         INSERT INTO agents (id, kind, heading) VALUES (71, 1, 'Reis, Ana'), (72, 1, 'Lima, Rui');
+         INSERT INTO contributions (work_id, position, agent_id, is_primary) VALUES
+            (71, 0, 71, 1), (71, 1, 72, 0);",
+    )
+    .unwrap();
+    let works = json!({
+        "version": 2, "entity": "work",
+        "show": {"rows": {"columns": [
+            {"field": "title"},
+            {"list": {"of": "contributions"}, "read": {"joined": "agent.heading"}},
+            {"list": {"of": "instances"}, "read": {"measure": {"count": "id"}}}
+        ]}},
+        "filter": {"where": {"field": "id", "is": {"at_least": {"number": 71}}}}
+    });
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    assert_status(&import(addr, &sender, "Works", &works), 303);
+    let sorted = |by: &str| {
+        let page = run(addr, &sender, &format!("{STUDIO}/1/rodar"), by);
+        assert_status(&page, 200);
+        page
+    };
+    let page = sorted("sort=3");
+    assert!(
+        page.contains(r#"value="2">Contributions · Agent · Heading</button>"#),
+        "{page}"
+    );
+    assert!(page.contains(r#"value="-3">Instances: how many"#), "{page}");
+    let with = "<td>Tales &#60;of&#62; the sea</td><td>Reis, Ana; Lima, Rui</td><td>1</td>";
+    let without = "<td>Without copies</td><td></td><td>0</td>";
+    let place =
+        |page: &str, line: &str| page.find(line).unwrap_or_else(|| panic!("{line}: {page}"));
+    assert!(place(&page, without) < place(&page, with));
+    let turned = sorted("sort=-3");
+    assert!(place(&turned, with) < place(&turned, without));
 }
 
 #[test]

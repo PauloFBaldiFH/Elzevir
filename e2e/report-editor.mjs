@@ -162,19 +162,25 @@ async function thereAndBack(page, name) {
     { seen: [[{ measure: { distinct: "id" } }, group], [{ measure: { count: "id" } }, group], ["measure", "shown"]], offered: 2 },
     name,
   );
-  // Unsaid by the test above: a number the browser would round is refused, and the report
+  // Unsaid by the test above: what the blocks do not hold is refused, not lost, and the report
   // that was there stays.
-  const refused = await page.evaluate(() => {
-    const is = { equal: { number: 2 ** 53 } };
-    const kept = window.editor.read();
-    try {
-      window.editor.show({ version: 2, entity: "item", show: { rows: { columns: [{ field: "id" }] } }, filter: { where: { field: "id", is } } });
-      return null;
-    } catch {
-      return JSON.stringify(window.editor.read()) === JSON.stringify(kept);
-    }
-  });
-  assert.equal(refused, true, `${name}: a number over 2^53`);
+  const rows = { columns: [{ field: "id" }] };
+  const refused = {
+    "a number over 2^53": { show: { rows }, filter: { where: { field: "id", is: { equal: { number: 2 ** 53 } } } } },
+    "a column over a list": { show: { rows: { columns: [{ list: { of: "instance.identifiers" }, read: { joined: "value" } }] } } },
+  };
+  for (const [what, part] of Object.entries(refused)) {
+    const stays = await page.evaluate((definition) => {
+      const kept = JSON.stringify(window.editor.read());
+      try {
+        window.editor.show(definition);
+        return false;
+      } catch {
+        return JSON.stringify(window.editor.read()) === kept;
+      }
+    }, { version: 2, entity: "item", ...part });
+    assert.equal(stays, true, `${name}: ${what}`);
+  }
 }
 
 /** What fits where, and what is said of a report not finished. */
