@@ -110,6 +110,7 @@ fn save(store: &ElzevirStore, choice: ChoiceKey, value: ChoiceValue) {
 /// `0004`. The patron has a password, and the account `cir` works at a terminal.
 fn four_reasons(data: &Path) -> i64 {
     let patron = library(data);
+    several_loans(data, patron);
     std::fs::write(
         data.join("elzevir.toml"),
         "[sip2]\nlisten = \"127.0.0.1:0\"\n\n[[sip2.terminals]]\nlogin = \"cir\"\n\
