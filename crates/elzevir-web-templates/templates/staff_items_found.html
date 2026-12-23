@@ -1,5 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("items-found") }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-items.js"></script>{% endblock %}
 {% block content %}
 <div class="wide items-found">
 <h1>{{ t.get("items-found") }}</h1>
@@ -16,12 +17,22 @@
 </div>
 <p role="status" class="items-found-status">{{ status }}</p>
 {% if let Some(notice) = notice.as_ref() %}<p class="form-hint">{{ notice }}</p>{% endif %}
-{% if lines.is_empty() %}<p>{{ t.get("items-found-none") }}</p>{% else %}<div class="table-scroll"><table class="inventory-lines items-found-lines">
-  <thead><tr>{% for column in columns %}<th scope="col"{% if let Some(sorted) = column.sorted %} aria-sort="{{ sorted }}"{% endif %}>{% if let Some(url) = column.url.as_ref() %}<a href="{{ url }}">{{ t.get(column.key) }}{% if let Some(sorted) = column.sorted %} <span aria-hidden="true">{% if *sorted == "ascending" %}↑{% else %}↓{% endif %}</span>{% endif %}</a>{% else %}{{ t.get(column.key) }}{% endif %}</th>{% endfor %}</tr></thead>
+{% if lines.is_empty() %}<p>{{ t.get("items-found-none") }}</p>{% else %}<form method="get" action="/equipe/acervo/exemplares/lote" class="items-found-picked" data-search="{{ search }}" data-count="{{ t.get("items-found-picked") }}" data-full="{{ t.get("items-found-picked-full") }}">
+<div class="items-found-actions" role="group" aria-label="{{ t.get("items-found-actions") }}">
+  <span class="items-found-count" role="status" hidden></span>
+  <button type="submit">{{ t.get("batch-items-open-list") }}</button>
+  {% if labels %}<button type="submit" formaction="/equipe/etiquetas/impressao">{{ t.get("label-print-open") }}</button>
+  <button type="submit" formaction="/equipe/etiquetas/lotes/adicionar">{{ t.get("label-batch-add-to") }}</button>{% endif %}
+  <button type="button" class="items-found-clear" hidden>{{ t.get("selection-clear") }}</button>
+  <span class="items-found-whole">{{ t.get("items-found-whole") }} {% if let Some(url) = batch_url.as_ref() %}<a href="{{ url }}">{{ t.get("batch-items-open-list") }}</a> {% endif %}<a href="{{ csv_url }}" download data-no-prefetch>{{ t.get("shelf-csv") }}</a></span>
+</div>
+<div class="table-scroll"><table class="inventory-lines items-found-lines">
+  <thead><tr><th scope="col"><input type="checkbox" class="items-found-page" aria-label="{{ t.get("items-found-pick-page") }}" hidden></th>{% for column in columns %}<th scope="col"{% if let Some(sorted) = column.sorted %} aria-sort="{{ sorted }}"{% endif %}>{% if let Some(url) = column.url.as_ref() %}<a href="{{ url }}">{{ t.get(column.key) }}{% if let Some(sorted) = column.sorted %} <span aria-hidden="true">{% if *sorted == "ascending" %}↑{% else %}↓{% endif %}</span>{% endif %}</a>{% else %}{{ t.get(column.key) }}{% endif %}</th>{% endfor %}</tr></thead>
   <tbody>
-  {% for line in lines %}<tr><td>{{ line.barcode }}</td><td>{{ line.accession }}</td><td><a href="{{ line.url }}">{{ line.title }}</a></td><td>{{ line.call_number }}</td><td>{{ line.place }}</td><td{% if !line.available %} class="items-found-apart"{% endif %}>{{ line.status }}</td><td>{{ line.acquired }}</td><td class="amount">{{ line.price }}</td></tr>
+  {% for line in lines %}<tr><td><input type="checkbox" name="item" value="{{ line.item }}" aria-label="{{ t.get_with("items-found-pick", "item", line.name()) }}"></td><td>{{ line.barcode }}</td><td>{{ line.accession }}</td><td><a href="{{ line.url }}">{{ line.title }}</a></td><td>{{ line.call_number }}</td><td>{{ line.place }}</td><td{% if !line.available %} class="items-found-apart"{% endif %}>{{ line.status }}</td><td>{{ line.acquired }}</td><td class="amount">{{ line.price }}</td></tr>
   {% endfor %}</tbody>
-</table></div>{% endif %}
+</table></div>
+</form>{% endif %}
 {% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("trail-pages") }}">{% if let Some(previous) = previous.as_ref() %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next.as_ref() %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
 </div>
 {% endblock %}

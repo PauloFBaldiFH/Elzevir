@@ -54,6 +54,28 @@ const BIN_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `catalog.portal.opac_on_order`.
+const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.opac_on_order",
+    domain: ChoiceDomain::Catalog,
+    column: "opac_on_order",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACAcquisitionDetails"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-opac-on-order",
+    search_words: "choice-opac-on-order-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `circulation.account_messages.password_change_email`.
 const PASSWORD_CHANGE_EMAIL: ChoiceInfo = ChoiceInfo {
     key: "circulation.account_messages.password_change_email",
@@ -1763,11 +1785,13 @@ pub enum CatalogChoiceKey {
     BinAutoPurge,
     /// `catalog.bin.bin_days`.
     BinDays,
+    /// `catalog.portal.opac_on_order`.
+    OpacOnOrder,
 }
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 2] = [Self::BinAutoPurge, Self::BinDays];
+    pub const ALL: [Self; 3] = [Self::BinAutoPurge, Self::BinDays, Self::OpacOnOrder];
 
     /// What the registry declares about this choice.
     #[must_use]
@@ -1775,6 +1799,7 @@ impl CatalogChoiceKey {
         match self {
             Self::BinAutoPurge => &BIN_AUTO_PURGE,
             Self::BinDays => &BIN_DAYS,
+            Self::OpacOnOrder => &OPAC_ON_ORDER,
         }
     }
 

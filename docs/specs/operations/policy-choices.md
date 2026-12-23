@@ -437,12 +437,19 @@
     Its second is `catalog.bin.bin_auto_purge`: whether what is past that
     period is deleted for good by itself, once a day, off by default
     (the same specification, items 55 and 56).
+    Its third is `catalog.portal.opac_on_order` (item `W3-22`): whether the
+    OPAC says how many copies of a title are on the way
+    ([orders](../acquisitions/orders.md), item 24a), from Koha's
+    `OPACAcquisitionDetails`, off by default. The switch saves the value
+    Koha had.
 29. **Its command and its screen.** `catalog_settings.choose` saves one
     choice, or empties it, over the version of the row the person read, and
     refuses a stale one like item 13. The screen is
     `/equipe/admin/lixeira`, apart from the circulation choices, with the
     same parts: the value in force with its source, the preview, the last
-    change with its undo.
+    change with its undo. The copies on the way have a form of their own on
+    `/equipe/admin/visibilidade`, where the library says what the public
+    sees; in place of a preview it says how many titles it is about now.
 30. **Its History** is the catalog settings' (entity `Settings`, id 1), with
     the lines of item 21.
 

@@ -46,6 +46,8 @@ pub(crate) struct ListParams {
     feito: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     servidor: String,
+    #[serde(skip_serializing_if = "String::is_empty")]
+    quantos: String,
 }
 
 impl ListParams {
@@ -91,6 +93,7 @@ impl ListParams {
         Self {
             feito: String::new(),
             servidor: String::new(),
+            quantos: String::new(),
             ..self.clone()
         }
     }
@@ -119,6 +122,15 @@ impl ListParams {
                 (None, Some(server)) => server.entry.name.clone(),
                 (None, None) => String::new(),
             };
+        })
+    }
+
+    /// Where an import leads: the servers not in use, saying how many entered.
+    pub(super) fn imported(&self, entered: usize) -> String {
+        self.with(|to| {
+            ServerState::Listed.as_str().clone_into(&mut to.situacao);
+            "importado".clone_into(&mut to.feito);
+            to.quantos = entered.to_string();
         })
     }
 
@@ -155,7 +167,7 @@ pub(super) fn address(access: &ServerAccess) -> String {
 }
 
 /// The protocol and what is asked for: "Z39.50 · MARC 21".
-fn format_of(access: &ServerAccess) -> String {
+pub(super) fn format_of(access: &ServerAccess) -> String {
     match access {
         ServerAccess::Sru(sru) => format!("SRU {} · {}", sru.version.as_str(), sru.record_schema),
         ServerAccess::Z3950(z3950) => format!("Z39.50 · {}", syntax_label(z3950.syntax.as_str())),
@@ -243,6 +255,10 @@ fn done(t: &I18n, params: &ListParams, servers: &[SourceServer]) -> Option<Notic
         "listed" => "sources-done-listed",
         "hidden" => "sources-done-hidden",
         "sobe" | "desce" => "sources-done-moved",
+        "importado" => {
+            let count = params.quantos.parse().ok()?;
+            return Some(ok(t.get_numbers("sources-import-done", &[("count", count)])));
+        }
         "removido" => {
             return Some(ok(t.get_with(
                 "sources-done-removed",
@@ -356,7 +372,7 @@ impl Shown<'_> {
     }
 }
 
-fn number(count: usize) -> u64 {
+pub(super) fn number(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
 }
 
