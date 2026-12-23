@@ -42,8 +42,20 @@ function reply(socket, body) {
   socket.end(`HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: ${length}\r\nConnection: close\r\n\r\n${body}`);
 }
 
-// Answers one request with one record.
-const found = (socket) => socket.once("data", () => reply(socket, FOUND));
+// Another book, by an author, and another edition of it, neither with a number in common.
+const authored = (isbn, year) => FOUND.replace("9780000000002", isbn).replace("s2020", `s${year}`)
+  .replace("O rio das águas claras", "A ponte de pedra")
+  .replace('<datafield tag="245"', '<datafield tag="100" ind1="1" ind2=" "><subfield code="a">Prado, Lia</subfield></datafield>\n<datafield tag="245"');
+const EDITIONS = {
+  9780000000019: authored("9780000000019", 2001),
+  9780000000026: authored("9780000000026", 2015),
+};
+
+// Answers one request with the record of the number asked for.
+const found = (socket) => socket.once("data", (asked) => {
+  const edition = Object.keys(EDITIONS).find((isbn) => asked.includes(isbn));
+  reply(socket, EDITIONS[edition] ?? FOUND);
+});
 
 async function walk(browser, base, password, silent, quick) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
@@ -135,6 +147,8 @@ async function walk(browser, base, password, silent, quick) {
   await stop.waitFor({ state: "hidden" });
   await tryNow(page, base, silent);
   await oneLine(page, base, silent);
+  silent.on("connection", found);
+  await intoTheCatalog(page, base);
   await page.close();
 }
 
@@ -171,6 +185,44 @@ async function oneLine(page, base, silent) {
   await page.keyboard.press("ArrowUp");
   assert.notEqual(await focused(), draft);
   assert.ok(await focused(), "the arrows walk what represents the line and what is behind it");
+}
+
+// 1 brings the whole record; once the catalog has the Work, 2 brings only the Instance of
+// another edition into it (items 26a to 27c; roadmap card CC4-02).
+async function intoTheCatalog(page, base) {
+  const line = page.locator(".draft-line").first();
+  const bring = async (isbn, key) => {
+    await page.goto(`${base}/equipe/acervo`);
+    await page.locator('[data-action="new-family"]').first().focus();
+    await page.keyboard.press("Enter");
+    await page.locator('[data-action="draft-open"]').focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type(isbn);
+    await page.keyboard.press("Enter");
+    await line.getByText("A ponte de pedra").first().waitFor();
+    await page.locator('[data-action="draft-stop"]').waitFor({ state: "hidden" });
+    await page.keyboard.press("ArrowDown");
+    const library = await line.locator(".draft-library").allTextContents();
+    await page.keyboard.press(key);
+    await page.locator(".draft-note").waitFor();
+    const note = await page.locator(".draft-note").textContent();
+    await page.waitForFunction(() => document.activeElement.closest(".record-form"));
+    const stored = page.waitForResponse((answer) => answer.request().method() === "POST");
+    await page.keyboard.press("Control+Enter");
+    assert.equal((await stored).status(), 201);
+    await page.locator(".draft-note").waitFor({ state: "detached" });
+    return { library: library.join(" "), note };
+  };
+  const first = await bring("9780000000019", "1");
+  assert.equal(first.library, "", "the catalog has nothing of it");
+  const second = await bring("9780000000026", "2");
+  assert.match(second.library, /Same title, author and language:\s*A ponte de pedra/);
+  assert.match(second.note, /New Instance of the Work “A ponte de pedra”, which does not change\./);
+  await page.goto(`${base}/equipe/acervo?q=ponte`);
+  const cards = (level) => page.locator(`.card-${level}`);
+  await cards("instance").nth(1).waitFor({ state: "attached" });
+  assert.equal(await cards("work").count(), 1, "one Work");
+  assert.equal(await cards("instance").count(), 2, "with both editions");
 }
 
 // The screen of servers says who is left alone, and Try now ends it once the server answers
