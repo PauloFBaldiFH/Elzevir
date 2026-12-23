@@ -1726,6 +1726,10 @@ a.card-works { text-decoration: none; }
 .call-starters a { display: inline-block; padding: 4px 0; }
 .call-starters a[aria-current] { font-weight: 600; }
 .call-starters code { color: var(--elzevir-color-muted); }
+.call-trial { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
+.call-trial-field { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.call-trial-field label { flex: 1 1 14rem; }
+.call-trial output { display: block; margin-top: 8px; }
 .call-builder { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
 .call-builder ol { list-style: none; margin: 0; padding: 0; }
 .call-builder li { display: grid; grid-template-columns: minmax(11rem, 1.4fr) 1fr 1fr auto; gap: 8px; align-items: end; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
