@@ -3,6 +3,7 @@
 //! (docs/specs/catalog/record-merge.md; ADR 0026, decisions 7 to 12): the union of what the
 //! two say, what the person decides, and what is kept to undo it.
 
+mod preview;
 mod titles;
 
 use elzevir_domain::catalog::{BatchId, HubId, InstanceId, WorkId};
@@ -16,6 +17,7 @@ use crate::entity_image::{ExternalIdentity, InstanceImage, MatchKeyImage};
 use crate::record_bin::Unfit;
 use crate::undo::{InstancePart, WorkPart};
 
+pub use preview::{Compared, Hindrance, MergePreview, Moves, Pair};
 pub use titles::{
     HubManifest, HubMerge, LeftPlace, ListPlaces, RelatedBy, WorkConflict, WorkManifest, WorkMerge,
     hub_union, relations_renamed, work_conflicts, work_union,

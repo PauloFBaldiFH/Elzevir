@@ -565,6 +565,59 @@ fn a_line_is_kept_by_a_test_its_measure_can_take() {
 }
 
 #[test]
+fn only_what_adds_up_has_a_percentage_or_a_total() {
+    let summary = |measures: Value| {
+        let body = json!({
+            "version": 2, "entity": "item",
+            "show": {"summary": {
+                "groups": [{"field": "lost"}], "measures": measures, "totals": true
+            }}
+        });
+        Definition::read(&body.to_string())
+    };
+    // A count and its percentage are two measures.
+    let both = json!([{"of": {"count": "id"}}, {"of": {"count": "id"}, "share": true}]);
+    assert!(summary(both).is_ok());
+    let flaw = |read: Result<Checked, ReadError>| match read {
+        Err(ReadError::Flawed(flaw)) => flaw,
+        other => panic!("{other:?}"),
+    };
+    let share = |of: Value| json!({"of": of, "share": true});
+    let twice = json!([
+        share(json!({"sum": "price"})),
+        share(json!({"sum": "price"}))
+    ]);
+    assert_eq!(flaw(summary(twice)), Flaw::Repeated("price".into()));
+    for measure in ["distinct", "average", "least", "greatest"] {
+        let refused = summary(json!([share(json!({measure: "price"}))]));
+        assert_eq!(flaw(refused), Flaw::NotMeasured("price".into()));
+    }
+
+    let rows = |totals: Value| {
+        let holds = |measure: Value| json!({"list": {"of": "items"}, "read": measure});
+        let body = json!({
+            "version": 2, "entity": "instance",
+            "show": {"rows": {
+                "columns": [
+                    {"field": "id"}, {"field": "title"},
+                    holds(json!({"measure": {"count": "id"}})),
+                    holds(json!({"measure": {"sum": "price"}})),
+                    holds(json!({"measure": {"distinct": "home_branch.id"}})),
+                    holds(json!({"joined": "barcode"}))
+                ],
+                "totals": totals
+            }}
+        });
+        Definition::read(&body.to_string())
+    };
+    assert!(rows(json!([4, 3])).is_ok());
+    for place in [0, 1, 2, 5, 6, 7] {
+        assert_eq!(flaw(rows(json!([place]))), Flaw::NoTotal(place));
+    }
+    assert_eq!(flaw(rows(json!([3, 3]))), Flaw::NoTotal(3));
+}
+
+#[test]
 fn a_column_over_a_list_reads_what_can_be_joined_or_measured() {
     let mut body = json!({
         "version": 2, "entity": "work", "questions": [{"name": "role"}],

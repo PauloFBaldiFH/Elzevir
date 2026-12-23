@@ -85,6 +85,8 @@ fn work_form<'a>(t: &'a I18n, of: WorkId, source: &NewRecord) -> NewRecordForm<'
             work_title: source.work_title.clone(),
             options: NewWorkKind::ALL.into_iter().map(option).collect(),
         }),
+        starts: Vec::new(),
+        keeps_defaults: false,
     }
 }
 
