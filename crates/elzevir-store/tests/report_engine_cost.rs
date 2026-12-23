@@ -8,6 +8,7 @@
 //! interrupts a read, what a long read costs a concurrent writer, and what an index by
 //! the day of issue changes. Run it with
 //! `cargo test --release -p elzevir-store --test report_engine_cost -- --ignored --nocapture`.
+//! What SQL mode would pay to read whole relations is in [`publish`].
 //! `ELZEVIR_MEASURE_ITEMS` takes a comma-separated list of collection sizes.
 #![expect(
     clippy::unwrap_used,
@@ -31,6 +32,8 @@ use rusqlite::{Connection, OpenFlags};
 
 #[path = "../src/reports/corpus.rs"]
 mod corpus;
+#[path = "report_engine_cost/publish.rs"]
+mod publish;
 
 /// Branches of the fictional network.
 const BRANCHES: i64 = 20;
