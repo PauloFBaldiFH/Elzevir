@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The tools of the assistant over a real database and a real index, with a fictional
-//! catalog (docs/specs/interface/assistant.md, sections 5.2 to 5.8).
+//! catalog (docs/specs/interface/assistant.md, sections 5.2 to 5.8 and 5.10 to 5.12).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -8,6 +8,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod assistant_edit_tools;
 mod fictional_catalog;
 
 use elzevir_app::advanced_search::Mode;
@@ -15,7 +16,7 @@ use elzevir_app::assistant::guide::{
     DeskCount, DeskCounts, Opening, Place, ScreenEntry, SystemGuide, Topic, TopicKind,
 };
 use elzevir_app::assistant::tools::{Tool, Toolbox};
-use elzevir_app::assistant::{Call, ItemSide, References, SearchShown, Shown};
+use elzevir_app::assistant::{Call, EditSide, ItemSide, References, SearchShown, Shown};
 use elzevir_app::catalog::{CatalogCommand, CatalogReader as _, NewInstance, NewInstanceOfWork};
 use elzevir_app::search::Sort;
 use elzevir_domain::catalog::InstanceId;
@@ -96,6 +97,14 @@ struct Library {
     sees_holds: bool,
 }
 
+const fn editing(store: &ElzevirStore) -> EditSide<'_> {
+    EditSide {
+        records: store,
+        suggestions: store,
+        authorities: store,
+    }
+}
+
 fn library() -> Library {
     let dir = tempfile::tempdir().unwrap();
     let store = ElzevirStore::open(
@@ -131,6 +140,7 @@ impl Library {
                 loans: &self.store,
                 sees_holds: self.sees_holds,
             }),
+            editing: editing(&self.store),
         };
         let call = Call {
             id: "call-1".to_owned(),

@@ -190,9 +190,9 @@ same text the privacy policy carries.
 | --- | --- | --- |
 | Reading photographs | The page images the cataloger chose | on `main` |
 | Cataloging suggestions | The chosen ISBN and the names of the missing fields | on `main` |
-| Conversation about the catalog and the system | The question, and catalog and help data the tools return, with the status of an Item and the counters of the desk (items 5.7 and 5.8) | E4, E5 |
+| Conversation about the catalog and the system | The question, and catalog and help data the tools return, with the status of an Item and the counters of the desk (items 5.7 and 5.8), and the subjects of the library (item 5.10) | E4, E5, E6 |
 | Questions about a patron | The question, an opaque reference, counts and dates (item 2.12) | E5 |
-| Proposals | The same as the conversation; the values of a proposal stay on the server | E6 |
+| Proposals | The same as the conversation. Of a record, the fields that would change, before and after (item 5.11); of a patron, counts and dates (item 5.9) | E6 |
 | Reports | The question and the names of reports and of their fields | E8 |
 
 ### 2.7 Limits and consumption
@@ -515,7 +515,10 @@ without both knowing it.
 | Item situation | Status, place, due date and number of holds of one Item | E5, second part |
 | Desk counters | The fixed counters of the desk, such as holds to pull | E5, second part |
 | Prepare a renewal | What the renewal of a patron's loans would give, as a proposal (sections 5.9 and 7) | E6, first part |
-| Prepare an edit of a record or of an authority | The current state of what would change (section 7) | E6 |
+| Find subjects | The subject headings the library has, by their words (section 5.10) | E6, second part |
+| Prepare an edit | What an edit of some fields of one record would change, as a proposal (sections 5.11 and 7) | E6, second part |
+| Prepare subjects | What more subjects of a Work would change, as a proposal (sections 5.12 and 7) | E6, second part |
+| Prepare the correction of an authority | The current name and its reach (section 7) | E6, third part |
 | Find, open or prepare a report | The Report Studio's own contracts | E8 |
 
 The stage that delivers a tool writes its arguments and its outcome here
@@ -728,6 +731,83 @@ confirm. The privacy class is patron.
 6. When no loan would be renewed there is no proposal to confirm. The
    card shows the reasons alone.
 
+### 5.10 Find subjects (`find_subjects`)
+
+Finds the subjects the library already has, so that a new subject of a
+record is one of them and never a heading the model wrote. The privacy
+class is bibliographic, and every account of the staff interface may use
+it, as it may use the suggestions of the forms.
+
+1. The only argument is `words`, from 2 to 200 characters. The search is
+   the one of the suggestions of the Work's form
+   ([editing.md](../catalog/editing.md), items 33 to 37 and 61 to 63): by
+   the start of each word, case and accents ignored, also in the variant
+   forms.
+2. To the model, at most 10 subjects: a reference (`a1`), the heading,
+   what it names (topic, place, period, person and so on), the thesaurus,
+   how many Works have it, and the sources that tell it from a homonym.
+   With none, that the library has none with these words.
+3. Nothing goes to the screen: the answer names the headings in text, and
+   its marks (`[a1]`) are taken out.
+
+### 5.11 Prepare an edit (`prepare_edit`)
+
+Prepares the change of some fields of one record. It changes nothing: it
+leaves a proposal (section 7). The privacy class is bibliographic, and
+the permission is `cataloguing`, as for the form.
+
+1. The arguments are `record`, a reference such as `r1`, and `changes`,
+   from 1 to 5 of `field` and `value`. An empty `value` empties the
+   field.
+2. The fields are the ones that hold one text. **Of the edition** (the
+   Instance): `title`, `edition`, `place`, `publisher`, `date`, `extent`
+   and `series`. **Of the work** (the Work): `work_title`, `summary`,
+   `audience` and `classification`, whose scheme stays as it is. Lists
+   (contributors, subjects, languages, identifiers, notes), the material
+   type and the visibility in the OPAC are edited in the form. A subject
+   has its own tool (section 5.12).
+3. One proposal is one command, so the fields of one call are all of the
+   edition or all of the work. A call with both is refused, and the model
+   prepares two. A field named twice is refused.
+4. The values pass the validation of the form
+   ([editing.md](../catalog/editing.md), item 19). A value has at most 500
+   characters, and the summary at most 4,000. Outside the summary, breaks
+   of line become spaces. A field that already has the value leaves the
+   call, and a call where nothing would change is refused.
+5. To the model: each field with its value now and after, how many
+   editions a change of the work reaches, and that nothing was changed so
+   far.
+6. To the screen, the card of the proposal: the record, each field with
+   its value before and after, that a field would be emptied, and, for a
+   change of the work, how many editions show it.
+
+### 5.12 Prepare subjects (`prepare_subjects`)
+
+Prepares more subjects for the Work of a record. The class, the
+permission and what "prepare" means are those of section 5.11.
+
+1. The arguments are `record` and `subjects`, from 1 to 5 references that
+   "Find subjects" gave in this conversation. There is no argument for a
+   heading in text, so **the role is validated by the type**: only a
+   subject the library has, controlled and still there, can be proposed.
+   They go in one proposal, because each one changes the list that the
+   next would be compared with.
+2. A new heading is not created by conversation. The model says that the
+   library has none and points to "+ Authority" and to the form of the
+   Work, which validate it and search the authority sources
+   ([authorities.md](../catalog/authorities.md), items 6 to 10).
+3. A subject the Work already has leaves the call, and a call where none
+   is new is refused.
+4. The new subjects go after the others, which stay as they are, by the
+   same command as the form of the Work with a suggestion chosen
+   ([editing.md](../catalog/editing.md), item 43): the link is to that
+   very authority, not to its text.
+5. To the model: the headings, how many subjects the Work has, how many
+   editions show them, and that nothing was changed so far. To the
+   screen, the card: the record, each new heading with what it names and
+   its thesaurus, the subjects the Work has now, and how many editions
+   show them.
+
 ## 6. Privacy classes
 
 | Class | Examples | Returns to the model |
@@ -786,11 +866,25 @@ confirm. The privacy class is patron.
      proposal can run twice even if the answer to the first is lost.
    - The card has its own route, as the patron card (item 5.6), because it
      says who the patron is and what they have.
+   - An edit of a record compares what the card showed: each field it
+     changes, or the list of subjects and the heading of the authority. A
+     change of another field in the meantime does not stop it. It then
+     names the version it has just read, which the command compares again.
+   - A second proposal for the same fields of the same record takes the
+     place of the first only in the same turn. In a later one the first
+     still waits, and the state tells which of them may still be done.
+   - The card asks for the permission of what it proposes: to operate the
+     desk for a renewal, `cataloguing` for an edit. Without the choice of
+     item 2.12, only a proposal about a patron is out of reach.
 5. A refusal by a rule is the refusal of the existing command, stated
    with the fact, the value, the source and the next step
    ([refuse by rule](interaction-patterns.md#18-refuse-by-rule)).
 6. What a proposal did shows in the History of each entity it touched,
-   and can be undone where the operation already has an undo.
+   and can be undone where the operation already has an undo. The card of
+   an edit that was done leads to the record and to the page that undoes
+   the change ([undo.md](../catalog/undo.md), item 27). A form of the same
+   record left open in the meantime is refused when it is saved, as after
+   any other edit, and keeps what was typed.
 
 First operations: renew the loans of a patron; edit a field of the open
 record; add a subject, with the authority validated by role. Second

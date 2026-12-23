@@ -24,10 +24,11 @@ pub use staff_repository::{
 mod ai_settings;
 mod assistant;
 pub use assistant::{
-    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel,
-    AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
-    AssistantRead, AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow,
-    AssistantSearch, AssistantTurn,
+    AssistantEdit, AssistantEditCard, AssistantEditRow, AssistantEdits, AssistantHolding,
+    AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel, AssistantPatronCard,
+    AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace, AssistantRead,
+    AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow, AssistantSearch,
+    AssistantSubject, AssistantTurn,
 };
 mod appearance;
 mod board;
