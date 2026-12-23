@@ -65,6 +65,17 @@ impl From {
         self.within.clone()
     }
 
+    /// Starts from the rows of `alias`, which holds the key of the entity in its columns `k1`
+    /// on, instead of from all of them.
+    pub(super) fn led_by(&mut self, alias: &str) {
+        let same: Vec<_> = (self.key().enumerate())
+            .map(|(at, column)| format!("{column} = {alias}.k{}", at + 1))
+            .collect();
+        if let Some(first) = self.tables.first_mut() {
+            *first = format!("{alias} JOIN {first} ON {}", same.join(" AND "));
+        }
+    }
+
     pub(super) fn sql(&self) -> String {
         self.tables.join("\n")
     }
