@@ -14,6 +14,7 @@ An app, a municipal website, or another library's dashboard reads the public cat
    - `not_found` (404): route, record, or resource does not exist or is not public;
    - `gone` (410): the record was public and was withdrawn from the catalog ([record bin](../catalog/record-bin.md), item 57);
    - `bad_request` (400): parameter or body is invalid;
+   - `policy_not_accepted` (403): the library requires its privacy policy to be accepted, and the patron has not ([its specification](privacy-policy-consent.md), item 6);
    - `unauthorized` (401): missing token, expired token, or rejected card number and password;
    - `locked` (429): the card number is locked because of attempts (item 13);
    - `refused` (409): circulation rejected the request, with `reason` (item 17);

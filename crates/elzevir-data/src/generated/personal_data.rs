@@ -473,7 +473,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         links: &["patron_id"],
         through: None,
         personal: &["answer"],
-        other: &["asked_at", "answered_at"],
+        other: &["asked_at", "answered_at", "closed_at"],
         export: &["erasure_request"],
         anonymized: Anonymized::Deleted,
         movement: &[("patron_id", Movement::Requests)],
@@ -493,6 +493,18 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         statement: Some(
             "DELETE FROM patron_guarantors WHERE guarantee_id = ?1 OR guarantor_id = ?1",
         ),
+    },
+    PersonalTable {
+        table: "patron_policy_answers",
+        links: &["patron_id"],
+        through: None,
+        personal: &["accepted"],
+        other: &["answered_at", "policy_url", "closed_at"],
+        export: &["policy_consent"],
+        anonymized: Anonymized::Deleted,
+        movement: &[("patron_id", Movement::Requests)],
+        why: None,
+        statement: Some("DELETE FROM patron_policy_answers WHERE patron_id = ?1"),
     },
     PersonalTable {
         table: "patron_origins",

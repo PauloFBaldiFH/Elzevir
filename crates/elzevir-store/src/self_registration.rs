@@ -44,6 +44,17 @@ pub(crate) fn apply(
             params![registration.password_hash, patron.0],
         )
         .map_err(StoreError::from)?;
+    if let Some((at, policy_url)) = &registration.accepted_policy {
+        crate::policy_answers::apply(
+            connection,
+            &elzevir_app::policy_answers::PolicyAnswer {
+                patron,
+                accepted: true,
+                at: *at,
+                policy_url: policy_url.clone(),
+            },
+        )?;
+    }
     Ok(PatronOutput::SelfRegistered(Registered {
         patron,
         cardnumber,

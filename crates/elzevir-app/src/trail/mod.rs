@@ -608,6 +608,16 @@ fn minute(at: &jiff::Zoned) -> i64 {
 /// loan or hold loses its patron (docs/specs/circulation/lgpd.md, item 36).
 fn without_patron(entry: &TrailEntry) -> What {
     let command = serde_json::from_str::<Value>(&entry.command).unwrap_or_default();
+    // The log keeps whether the patron accepted, and nothing else of the answer
+    // (privacy-policy-consent.md, item 11).
+    if entry.kind == "patrons.answer_policy"
+        && let Some(on) = command.get("accepted").and_then(Value::as_bool)
+    {
+        return What::Turned {
+            kind: entry.kind.clone(),
+            on,
+        };
+    }
     let request = command
         .get("Circulation")
         .and_then(Value::as_object)

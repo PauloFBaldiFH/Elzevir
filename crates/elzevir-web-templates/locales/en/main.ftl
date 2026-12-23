@@ -2591,7 +2591,7 @@ koha-left-topic-report-results = stored results of reports
 koha-left-topic-search-history = searches made
 koha-left-topic-last-borrowers = last borrowers of items
 koha-left-topic-pseudonymized-circulation = pseudonymized circulation events
-koha-left-topic-patron-consents = patron consents
+koha-left-topic-patron-consents = patron consents of a kind a plugin added
 koha-left-topic-discharges = patron discharges
 koha-left-topic-vendor-messages = EDIFACT messages
 koha-left-topic-link-clicks = clicks on OPAC links
@@ -2767,6 +2767,22 @@ choice-update-messaging-prefs-on-category-change-softyes = Ask, with yes propose
 choice-update-messaging-prefs-on-category-change-softno = Ask, with no proposed
 choice-update-messaging-prefs-on-category-change-no = No: the patron's notices stay
 choice-group-privacy = Privacy
+choice-policy-consent = Does the library ask patrons to accept its privacy policy? The address of the policy is policy_url, under [privacy] in elzevir.toml. Without it nobody is asked.
+choice-policy-consent-search = privacy, policy, consent, accept, terms, data protection, LGPD, GDPR, account, OPAC
+choice-policy-consent-not_asked = No
+choice-policy-consent-Permissive = Ask, and let them go on without accepting
+choice-policy-consent-Enforced = Ask, and close the account until they accept
+choice-preview-patrons-to-accept = { $patrons ->
+    [one] One patron with a password has not accepted the policy yet.
+   *[other] { $patrons } patrons with a password have not accepted the policy yet.
+}
+choice-unsubscribe-reflection-days = How many days does a patron have to change their mind after not accepting the privacy policy, or after asking to have their data erased? Then their account is closed: the enrolment ends and the holds are cancelled. Zero never closes one.
+choice-unsubscribe-reflection-days-search = privacy, policy, refuse, not accept, erase, days, reflection, close, account, enrolment, LGPD, GDPR, UnsubscribeReflectionDelay
+choice-preview-accounts-to-close = { $accounts ->
+    [0] No account would be closed on the next run.
+    [one] One account would be closed on the next run, within the hour.
+   *[other] { $accounts } accounts would be closed on the next run, within the hour.
+}
 choice-service-idle = How long does a service in progress at the desk last without activity? After that, the way back to the patron is gone and the card is read again.
 choice-service-idle-search = privacy, service, desk, time, idle, inactivity, minutes, patron, screen, session
 choice-service-idle-no-origin = Koha has no preference for this: it keeps no service in progress.
@@ -4691,6 +4707,11 @@ trail-patrons-deny-details = Change of details denied
 trail-patrons-write-message = Message written
 trail-patrons-close-message = Message ended
 trail-patrons-read-message = Message read by the patron
+trail-patrons-answer-policy = Privacy policy { $state ->
+    [on] accepted by the patron
+   *[off] not accepted by the patron
+}
+trail-patrons-close-account = Account closed, since the days to change their mind were over: the enrolment ended and the holds were cancelled
 trail-patrons-ask-erasure = Erasure of data requested by the patron
 trail-patrons-withdraw-erasure = Request to erase data withdrawn by the patron
 trail-patrons-approve-erasure = Anonymized at the patron's request
@@ -5396,6 +5417,28 @@ opac-password-change = Change password
 opac-password-current = Current password
 opac-password-wrong-current = The current password is not right.
 opac-password-changed = Your password changed. Other places where you were signed in were signed out.
+opac-policy = Privacy policy
+opac-policy-read = Read the library's privacy policy (opens in another tab)
+opac-policy-closed = The library needs you to accept its privacy policy before you use your account.
+opac-policy-question = Do you accept the library's privacy policy?
+opac-policy-accept = I accept the library's privacy policy
+opac-policy-refuse = I do not accept it
+opac-policy-refuse-hint = If you do not accept, you are signed out and the account stays closed until you accept. You can come back to this page and change your answer.
+opac-policy-closing-before = If you do not accept and do not change your answer within { $days ->
+    [one] one day
+   *[other] { $days } days
+}, the library closes your account: your enrolment ends and your holds are cancelled.
+opac-policy-closing-until = You can change your answer until { $date }. After that the library closes your account: your enrolment ends and your holds are cancelled.
+opac-policy-closing-done = The library closed your account because you did not accept the policy: your enrolment ended and your holds were cancelled. To use the library again, accept the policy and ask the library staff to renew your enrolment.
+opac-policy-save = Save my answer
+opac-policy-saved = Your answer about the privacy policy was saved.
+opac-policy-choose = Choose one of the two answers.
+opac-policy-required = To create an account here you need to accept the library's privacy policy.
+opac-policy-accepted-on = You accepted on { $date }.
+opac-policy-refused-on = You said on { $date } that you do not accept.
+opac-policy-reminder = You have not accepted the library's privacy policy yet.
+opac-policy-answer = Read and answer
+opac-policy-rights = Whatever you answer, you can see what the library keeps about you, download it and ask to have it erased on the page
 opac-privacy = Privacy
 opac-privacy-intro = What the library keeps about you, for how long, and how often library staff opened your record. You can also download a copy of all of it.
 opac-privacy-kept-title = What we keep
@@ -5434,6 +5477,7 @@ opac-privacy-kept-erasure-request = Your request to erase your data
 opac-privacy-kept-password-recovery = A link to choose a password, waiting
 opac-privacy-kept-origins = Systems your record came from
 opac-privacy-kept-record-access = Times library staff opened your record
+opac-privacy-kept-policy-consent = Your answer to the library's privacy policy
 opac-privacy-kept-other = Other records ({ $key })
 opac-privacy-periods-title = For how long
 opac-privacy-history-kept-days = You keep a reading history: the items you return and your ended holds stay linked to you for { $days ->
@@ -5489,6 +5533,12 @@ opac-privacy-erase-obstacles = The library can only do it once nothing is open. 
     }
 }.
 opac-privacy-erase-owed = You owe { $amount }. It does not prevent the request, and the debt stays in the library's financial record.
+opac-privacy-erase-closing-before = If you ask and do not withdraw the request within { $days ->
+    [one] one day
+   *[other] { $days } days
+}, the library closes your account: your enrolment ends and your holds are cancelled.
+opac-privacy-erase-closing-until = You can withdraw the request until { $date } and keep your account. After that the library closes it: your enrolment ends and your holds are cancelled.
+opac-privacy-erase-closing-done = The library closed your account because of this request: your enrolment ended and your holds were cancelled.
 opac-privacy-erase = Ask to erase my data
 opac-privacy-erase-asked = Your request was sent to the library.
 opac-privacy-erase-waiting = You asked on { $date }. The request waits for the library's answer.

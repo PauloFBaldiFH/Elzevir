@@ -28,6 +28,7 @@
    - `notice_placed_holds`: the title and the pickup branch of a hold just placed, until its message goes ([notices of a renewal and of a hold placed](renewal-and-hold-placed-notices.md), item 6);
    - `former_cards`: the numbers of the patron's replaced cards, with the day of each replacement ([patrons](patrons.md), item 30);
    - `detail_request`: the patron's request to change their details that waits, with the fields asked and when ([patron account](../opac/patron-account.md), item 52);
+   - `policy_consent`: what the patron answered to the library's privacy policy, with the day and the address of the policy ([privacy policy](../opac/privacy-policy-consent.md), item 10);
    - `erasure_request`: the patron's request to erase their data, with the day asked and the library's answer ([patron account](../opac/patron-account.md), item 83);
    - `card_batches`: each card batch entry naming the patron, with the batch's number, description and the entry's position ([patron cards](patron-cards.md), item 33);
    - `routing_lists`: each routing list naming the patron, with the subscription's title and branch and the patron's position ([routing lists](../serials/routing-lists.md), item 19);

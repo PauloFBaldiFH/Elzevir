@@ -641,6 +641,16 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::Details(command) => families::details(command),
         PatronCommand::Message(command) => one(E::Patron, command.patron().0),
         PatronCommand::Erasure(command) => one(E::Patron, command.patron().0),
+        PatronCommand::AnswerPolicy(answer) => one(E::Patron, answer.patron.0),
+        PatronCommand::CloseAccount(close) => Touches::default()
+            .id(E::Patron, close.patron.0)
+            .ids(
+                E::Hold,
+                as_variant!(output, PatronOutput::AccountClosed)
+                    .into_iter()
+                    .flat_map(|closed| closed.holds.iter().map(|hold| hold.0)),
+            )
+            .or(Untouched::Run),
     }
 }
 
