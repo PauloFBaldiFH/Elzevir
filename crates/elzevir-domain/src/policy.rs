@@ -304,6 +304,8 @@ pub struct CirculationRow {
     pub membership_expiry_days_notice: Option<u32>,
     /// `circulation.hold_notices.hold_reminder_days`, which Koha keeps in a crontab.
     pub hold_reminder_days: Option<u32>,
+    /// `circulation.holds.hold_for_suggester` (Koha: `PlaceHoldsOnOrdersFromSuggestions`).
+    pub hold_for_suggester: Option<bool>,
     /// `circulation.account_messages.welcome_email` (Koha: `AutoEmailNewUser`).
     pub welcome_email: Option<bool>,
     /// `circulation.account_messages.password_change_email` (Koha:
@@ -481,6 +483,7 @@ impl CirculationRow {
         decrease_loan_high_holds_ignore_statuses: None,
         membership_expiry_days_notice: None,
         hold_reminder_days: None,
+        hold_for_suggester: None,
         welcome_email: None,
         password_change_email: None,
         payment_receipt_email: None,
@@ -637,6 +640,7 @@ pub struct CirculationPolicy {
     high_holds: HighHoldsChoices,
     membership_expiry_days_notice: Resolved<u32>,
     hold_reminder_days: Resolved<u32>,
+    hold_for_suggester: Resolved<bool>,
     account_messages: AccountMessageChoices,
     notify_borrower_departure: Resolved<u32>,
     cardnumber_shortest: Resolved<u32>,
@@ -1352,6 +1356,10 @@ impl CirculationPolicy {
                 row.saved(row.hold_reminder_days),
                 koha_whole_number(ChoiceKey::HoldReminderDays),
             ),
+            hold_for_suggester: saved_or_koha(
+                row.saved(row.hold_for_suggester),
+                koha_boolean(ChoiceKey::HoldForSuggester),
+            ),
             account_messages: AccountMessageChoices::resolve(row),
             notify_borrower_departure: saved_or_koha(
                 row.saved(row.notify_borrower_departure),
@@ -1707,6 +1715,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn hold_reminder_days(&self) -> Resolved<u32> {
         self.hold_reminder_days
+    }
+
+    /// Whether the reader who suggested a purchase gets a hold on the title once it is
+    /// ordered (Koha: `PlaceHoldsOnOrdersFromSuggestions`, off).
+    #[must_use]
+    pub const fn hold_for_suggester(&self) -> Resolved<bool> {
+        self.hold_for_suggester
     }
 
     /// Whether a new patron gets the welcome e-mail (Koha: `AutoEmailNewUser`, off).

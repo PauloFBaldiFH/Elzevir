@@ -60,7 +60,7 @@ async function undo() {
     const response = await fetch(address, {
       method: "POST",
       credentials: "same-origin",
-      headers: { Accept: "application/json", "X-Elzevir-Csrf": document.querySelector(".catalog")?.dataset.csrf ?? "" },
+      headers: { Accept: "application/json", "X-Elzevir-Csrf": document.querySelector(".catalog, .record-duplicates")?.dataset.csrf ?? "" },
     });
     if (response.ok || response.status === 409) outcome = await response.json();
   } catch {

@@ -644,28 +644,6 @@ const ALLOW_HELD_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
-/// `circulation.desk_blocks.allow_hold_policy_override`.
-const ALLOW_HOLD_POLICY_OVERRIDE: ChoiceInfo = ChoiceInfo {
-    key: "circulation.desk_blocks.allow_hold_policy_override",
-    domain: ChoiceDomain::Circulation,
-    column: "allow_hold_policy_override",
-    value: ChoiceType::Boolean {
-        koha_default: false,
-    },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["AllowHoldPolicyOverride"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-desk-blocks",
-    question: "choice-allow-hold-policy-override",
-    search_words: "choice-allow-hold-policy-override-search",
-    permission: ChoicePermission::MoneyPolicy,
-    sensitivity: Sensitivity::PatronBlock,
-    consumers: &[Channel::Desk],
-};
-
 /// `circulation.desk_blocks.allow_not_for_loan_override`.
 const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.allow_not_for_loan_override",
@@ -1756,6 +1734,28 @@ const FILL_HOLDS_AT_CHECKIN: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.holds.hold_for_suggester`.
+const HOLD_FOR_SUGGESTER: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.hold_for_suggester",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_for_suggester",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PlaceHoldsOnOrdersFromSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-hold-for-suggester",
+    search_words: "choice-hold-for-suggester-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.holds_on_damaged_items`.
 const HOLDS_ON_DAMAGED_ITEMS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.holds_on_damaged_items",
@@ -1838,28 +1838,6 @@ const LATER_DAY_BLOCKS_RENEWAL: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
-};
-
-/// `circulation.holds.pass_expired_hold_on`.
-const PASS_EXPIRED_HOLD_ON: ChoiceInfo = ChoiceInfo {
-    key: "circulation.holds.pass_expired_hold_on",
-    domain: ChoiceDomain::Circulation,
-    column: "pass_expired_hold_on",
-    value: ChoiceType::Boolean {
-        koha_default: false,
-    },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["ExpireReservesAutoFill"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-holds",
-    question: "choice-pass-expired-hold-on",
-    search_words: "choice-pass-expired-hold-on-search",
-    permission: ChoicePermission::CirculationPolicy,
-    sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::PeriodicRun],
 };
 
 /// `circulation.holds.patron_changes_pickup`.
@@ -1967,28 +1945,6 @@ const PICKUP_WHERE_ON_SHELF: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Opac, Channel::Api],
-};
-
-/// `circulation.holds.print_slip_when_set_aside`.
-const PRINT_SLIP_WHEN_SET_ASIDE: ChoiceInfo = ChoiceInfo {
-    key: "circulation.holds.print_slip_when_set_aside",
-    domain: ChoiceDomain::Circulation,
-    column: "print_slip_when_set_aside",
-    value: ChoiceType::Boolean {
-        koha_default: false,
-    },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["HoldsAutoFillPrintSlip"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-holds",
-    question: "choice-print-slip-when-set-aside",
-    search_words: "choice-print-slip-when-set-aside-search",
-    permission: ChoicePermission::CirculationPolicy,
-    sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk],
 };
 
 /// `circulation.holds.renew_when_copies_fill_holds`.
@@ -2668,8 +2624,6 @@ pub enum ChoiceKey {
     AllowFineOverride,
     /// `circulation.desk_blocks.allow_held_item_checkout`.
     AllowHeldItemCheckout,
-    /// `circulation.desk_blocks.allow_hold_policy_override`.
-    AllowHoldPolicyOverride,
     /// `circulation.desk_blocks.allow_not_for_loan_override`.
     AllowNotForLoanOverride,
     /// `circulation.desk_blocks.allow_several_copies`.
@@ -2764,6 +2718,8 @@ pub enum ChoiceKey {
     ExpireWaitingHolds,
     /// `circulation.holds.fill_holds_at_checkin`.
     FillHoldsAtCheckin,
+    /// `circulation.holds.hold_for_suggester`.
+    HoldForSuggester,
     /// `circulation.holds.holds_on_damaged_items`.
     HoldsOnDamagedItems,
     /// `circulation.holds.holds_on_own_loans`.
@@ -2772,8 +2728,6 @@ pub enum ChoiceKey {
     LaterDay,
     /// `circulation.holds.later_day_blocks_renewal`.
     LaterDayBlocksRenewal,
-    /// `circulation.holds.pass_expired_hold_on`.
-    PassExpiredHoldOn,
     /// `circulation.holds.patron_changes_pickup`.
     PatronChangesPickup,
     /// `circulation.holds.patron_notes`.
@@ -2784,8 +2738,6 @@ pub enum ChoiceKey {
     PatronsSuspendHolds,
     /// `circulation.holds.pickup_where_on_shelf`.
     PickupWhereOnShelf,
-    /// `circulation.holds.print_slip_when_set_aside`.
-    PrintSlipWhenSetAside,
     /// `circulation.holds.renew_when_copies_fill_holds`.
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.required_days`.
@@ -2846,7 +2798,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 113] = [
+    pub const ALL: [Self; 111] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2873,7 +2825,6 @@ impl ChoiceKey {
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
         Self::AllowHeldItemCheckout,
-        Self::AllowHoldPolicyOverride,
         Self::AllowNotForLoanOverride,
         Self::AllowSeveralCopies,
         Self::AllowTooManyOverride,
@@ -2921,17 +2872,16 @@ impl ChoiceKey {
         Self::DefaultPickup,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
+        Self::HoldForSuggester,
         Self::HoldsOnDamagedItems,
         Self::HoldsOnOwnLoans,
         Self::LaterDay,
         Self::LaterDayBlocksRenewal,
-        Self::PassExpiredHoldOn,
         Self::PatronChangesPickup,
         Self::PatronNotes,
         Self::PatronsChooseLaterDay,
         Self::PatronsSuspendHolds,
         Self::PickupWhereOnShelf,
-        Self::PrintSlipWhenSetAside,
         Self::RenewWhenCopiesFillHolds,
         Self::RequiredDays,
         Self::TerminalHoldsWait,
@@ -2993,7 +2943,6 @@ impl ChoiceKey {
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::AllowHeldItemCheckout => &ALLOW_HELD_ITEM_CHECKOUT,
-            Self::AllowHoldPolicyOverride => &ALLOW_HOLD_POLICY_OVERRIDE,
             Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
             Self::AllowSeveralCopies => &ALLOW_SEVERAL_COPIES,
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
@@ -3043,17 +2992,16 @@ impl ChoiceKey {
             Self::DefaultPickup => &DEFAULT_PICKUP,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
+            Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
             Self::HoldsOnDamagedItems => &HOLDS_ON_DAMAGED_ITEMS,
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
             Self::LaterDay => &LATER_DAY,
             Self::LaterDayBlocksRenewal => &LATER_DAY_BLOCKS_RENEWAL,
-            Self::PassExpiredHoldOn => &PASS_EXPIRED_HOLD_ON,
             Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
             Self::PatronNotes => &PATRON_NOTES,
             Self::PatronsChooseLaterDay => &PATRONS_CHOOSE_LATER_DAY,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::PickupWhereOnShelf => &PICKUP_WHERE_ON_SHELF,
-            Self::PrintSlipWhenSetAside => &PRINT_SLIP_WHEN_SET_ASIDE,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::RequiredDays => &REQUIRED_DAYS,
             Self::TerminalHoldsWait => &TERMINAL_HOLDS_WAIT,

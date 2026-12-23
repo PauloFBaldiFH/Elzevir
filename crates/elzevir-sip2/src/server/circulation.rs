@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Item messages: information (`17`), checkout (`11`), checkin (`09`) and renewal
-//! (`29`), on the circulation desk of the terminal's branch
+//! The Item messages: information (`17`), checkout (`11`), checkin (`09`), renewal (`29`)
+//! and the renewal of all loans (`65`), on the circulation desk of the terminal's branch
 //! (docs/specs/circulation/sip2.md, items 25 to 29).
 //!
 //! Koha: `C4::SIP::ILS::checkout`, `checkin`, `renew`, `C4::SIP::ILS::Item`,
@@ -25,10 +25,11 @@ use jiff::civil::DateTime;
 
 use super::patron::{FoundPatron, find, shown};
 use super::{Session, Unavailable};
-use crate::request::{Checkin, Checkout, ItemInformation, Renew};
+use crate::request::{Checkin, Checkout, ItemInformation, Renew, RenewAll};
 use crate::response::{
     CheckedOut, CheckinItem, CheckinResponse, CheckoutRefused, CheckoutResponse, CirculationStatus,
-    ItemInformationResponse, KnownItem, RenewRefused, RenewResponse, Renewed, Response,
+    ItemInformationResponse, KnownItem, RenewAllResponse, RenewRefused, RenewResponse, Renewed,
+    RenewedAll, Response,
 };
 
 /// A moment as Koha keeps a due date: cut to the minute, in the library's time zone.
@@ -596,16 +597,7 @@ pub(crate) fn renew(
         item_id: loan.barcode.clone(),
         title: loan.title.clone(),
     };
-    let command = CirculationCommand::Renew(RenewRequest {
-        barcode: loan.barcode.clone(),
-        override_limit: false,
-        exception: None,
-        desk: None,
-        at: now.clone(),
-        by_patron: None,
-        as_shown: None,
-    });
-    Ok(match circulate(session, command)? {
+    Ok(match renew_loan(session, &loan.barcode, now)? {
         Ok(CirculationOutput::Renewed(renewed)) => respond(
             Ok(Renewed {
                 patron_id: card,
@@ -622,6 +614,69 @@ pub(crate) fn renew(
         Ok(_) => respond(Err(refused_item), None),
         Err(refusal) => respond(Err(refused_item), Some(renewal_message(&refusal))),
     })
+}
+
+/// Renews the loan of `barcode` for message `29` or `65`: the same command, and so the same
+/// refusals, as the desk and the patron's account (docs/specs/circulation/renewal.md, item
+/// 21).
+fn renew_loan(
+    session: &Session<'_>,
+    barcode: &str,
+    now: &Zoned,
+) -> Result<Result<CirculationOutput, CirculationRefusal>, Unavailable> {
+    let command = CirculationCommand::Renew(RenewRequest {
+        barcode: barcode.to_owned(),
+        override_limit: false,
+        exception: None,
+        desk: None,
+        at: now.clone(),
+        by_patron: None,
+        as_shown: None,
+    });
+    circulate(session, command)
+}
+
+/// `65`: each loan of the patron on its own, the latest lent first.
+///
+/// Koha: `C4::SIP::ILS::renew_all` and
+/// `C4::SIP::ILS::Transaction::RenewAll::do_renew_all`, which do not check the patron's
+/// password.
+pub(crate) fn renew_all(
+    session: &Session<'_>,
+    asked: &RenewAll,
+    now: &Zoned,
+) -> Result<Response, Unavailable> {
+    let respond = |outcome, message: Option<&str>| {
+        Response::RenewAll(RenewAllResponse {
+            now: now.datetime(),
+            institution: session.terminal.institution.clone(),
+            outcome,
+            screen_message: message.map(str::to_owned),
+            print_line: None,
+        })
+    };
+    let Some(found) = find(session, asked.patron.as_deref(), now)? else {
+        return Ok(respond(None, Some("Invalid patron barcode.")));
+    };
+    if found.standing.blocked() {
+        return Ok(respond(None, Some("Renewals not allowed.")));
+    }
+    let mut all = RenewedAll::default();
+    for loan in found.latest_first() {
+        let renewed = match renew_loan(session, &loan.barcode, now) {
+            Ok(answer) => matches!(answer, Ok(CirculationOutput::Renewed(_))),
+            // `96` would make the terminal ask again and renew twice what is renewed.
+            Err(Unavailable) if !all.renewed.is_empty() => false,
+            Err(unavailable) => return Err(unavailable),
+        };
+        let list = if renewed {
+            &mut all.renewed
+        } else {
+            &mut all.unrenewed
+        };
+        list.push(loan.barcode.clone());
+    }
+    Ok(respond(Some(all), None))
 }
 
 /// The screen message of a renewal the desk refused: Koha's code, translated where
