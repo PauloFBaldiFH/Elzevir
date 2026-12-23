@@ -597,7 +597,7 @@ pub(crate) async fn catalog(
         strip,
         batch,
         zoom,
-        authority_sources: source_names(&state),
+        authority_sources: source_names(&state, session.identity.id),
         notice_key,
         headings: shown.headings,
         suggestion: suggestion
@@ -720,11 +720,11 @@ async fn read_with_covers(
 }
 
 /// The names of the authority sources a form row searches (editing.md, item 51).
-fn source_names(state: &AppState) -> Vec<String> {
+fn source_names(state: &AppState, staff: elzevir_app::staff::StaffId) -> Vec<String> {
     state
         .authority_sources
         .as_ref()
-        .map(|sources| sources.authority_sources())
+        .map(|sources| sources(staff).authority_sources())
         .unwrap_or_default()
 }
 

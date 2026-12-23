@@ -12,6 +12,7 @@ use elzevir_app::description::printed_book;
 use elzevir_app::drafts::approved;
 use elzevir_app::export::stored_record;
 use elzevir_app::listing::{ScanCode, scanned_isbn};
+use elzevir_app::source_servers::ServerRecords;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId, WorkId};
 use elzevir_domain::statement::Description;
@@ -21,6 +22,7 @@ use serde::Deserialize;
 use crate::form_sections::{instance_sections, work_sections};
 use crate::host_field::{ChosenHost, new_instance_sections};
 use crate::record_form::is_filled;
+use crate::source_servers::station_sources;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
@@ -54,10 +56,10 @@ pub(crate) async fn new_family(
         return refused;
     }
     if let Some(key) = &params.rascunho {
-        return drafted_family(&state, key).await;
+        return drafted_family(&state, &headers, key).await;
     }
     if let Some(host) = params.parte_de {
-        return new_part(&state, InstanceId(host)).await;
+        return new_part(&state, &headers, InstanceId(host)).await;
     }
     let previous = match params.from {
         Some(id) => match read(&state, InstanceId(id)).await {
@@ -83,23 +85,25 @@ pub(crate) async fn new_family(
     }
     let mut form = family_form(t, &start, inherited, None);
     // A scanned ISBN the catalog lacks is looked up in the sources at once (item 6).
-    form.station = station(&state, isbn);
+    form.station = station(&state, &headers, isbn);
     render(&form)
 }
 
 /// The new family can offer source search, photo intake or both.
-fn station(state: &AppState, isbn: Option<String>) -> Option<DraftStation> {
+fn station(state: &AppState, headers: &HeaderMap, isbn: Option<String>) -> Option<DraftStation> {
     let photos = state.photos.is_open();
-    let sources = state
-        .drafts
-        .as_ref()
-        .map_or_else(Vec::new, |drafts| drafts.sources());
-    if !photos && sources.is_empty() {
+    let sources = current_session(state, headers).and_then(|session| {
+        station_sources(state, session.identity.id, ServerRecords::Bibliographic)
+    });
+    if !photos && sources.is_none() {
         return None;
     }
+    let asks = sources
+        .as_ref()
+        .is_some_and(|sources| !sources.slots.is_empty());
     Some(DraftStation {
         photos,
-        auto: !sources.is_empty() && isbn.is_some(),
+        auto: asks && isbn.is_some(),
         sources,
         isbn: isbn.unwrap_or_default(),
     })
@@ -107,7 +111,7 @@ fn station(state: &AppState, isbn: Option<String>) -> Option<DraftStation> {
 
 /// The form of a new family filled from the draft kept under `key`, with the ISBNs the
 /// catalog already has (docs/specs/catalog/capture-station.md, items 11 and 12).
-async fn drafted_family(state: &AppState, key: &str) -> Response {
+async fn drafted_family(state: &AppState, headers: &HeaderMap, key: &str) -> Response {
     let Some(draft) = state.drafts.as_ref().and_then(|drafts| drafts.kept(key)) else {
         return (StatusCode::NOT_FOUND, state.inner.i18n.get("draft-expired")).into_response();
     };
@@ -137,7 +141,7 @@ async fn drafted_family(state: &AppState, key: &str) -> Response {
     };
     let t = &state.inner.i18n;
     let mut form = family_form(t, &start, false, None);
-    form.station = station(state, None);
+    form.station = station(state, headers, None);
     form.draft = Some(DraftNote {
         key: key.to_owned(),
         source: draft
@@ -153,7 +157,7 @@ async fn drafted_family(state: &AppState, key: &str) -> Response {
 /// "New part" (docs/specs/catalog/parts-and-host.md, item 23): a blank family whose
 /// "Contained in" already names `host`, as Koha's "New child record" does; nothing of the
 /// previous record carries over.
-async fn new_part(state: &AppState, host: InstanceId) -> Response {
+async fn new_part(state: &AppState, headers: &HeaderMap, host: InstanceId) -> Response {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let found =
         tokio::task::spawn_blocking(move || crate::item_move::record(&*catalog, host)).await;
@@ -168,7 +172,7 @@ async fn new_part(state: &AppState, host: InstanceId) -> Response {
     let t = &state.inner.i18n;
     let mut form = family_form(t, &blank(), false, Some(chosen));
     form.heading_key = "new-part-heading";
-    form.station = station(state, None);
+    form.station = station(state, headers, None);
     render(&form)
 }
 

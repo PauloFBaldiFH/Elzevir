@@ -13,7 +13,7 @@ use elzevir_app::drafts::{
     DRAFTS_PER_PAGE, Draft, DraftQuery, DraftQueryError, DraftSource, MAX_DRAFT_PAGE,
     SourceOutcome, TypedQuery,
 };
-use elzevir_app::staff::Permission;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{DraftAnswer, DraftLine, DraftOutcome, I18n};
 use serde::Deserialize;
 
@@ -26,9 +26,12 @@ const KEPT_FOR: Duration = Duration::from_hours(2);
 /// Most drafts kept at once; the oldest goes first (item 14).
 const MOST_KEPT: usize = 1000;
 
+/// The servers each operator's search asks (docs/specs/catalog/copy-cataloging.md, item 4a).
+pub(crate) type DraftSourcesOf = Arc<dyn Fn(StaffId) -> Arc<dyn DraftSource> + Send + Sync>;
+
 /// The institution's draft sources and the drafts they found lately.
 pub(crate) struct Drafts {
-    source: Arc<dyn DraftSource>,
+    source: DraftSourcesOf,
     kept: Mutex<VecDeque<Kept>>,
 }
 
@@ -39,21 +42,16 @@ struct Kept {
 }
 
 impl Drafts {
-    pub(crate) fn new(source: Arc<dyn DraftSource>) -> Self {
+    pub(crate) fn new(source: DraftSourcesOf) -> Self {
         Self {
             source,
             kept: Mutex::new(VecDeque::new()),
         }
     }
 
-    /// Borrow the configured readers without adding results to the approval queue.
-    pub(crate) fn port(&self) -> &dyn DraftSource {
-        self.source.as_ref()
-    }
-
-    /// The sources' names, in the configured order.
-    pub(crate) fn sources(&self) -> Vec<String> {
-        self.source.sources()
+    /// The servers `staff` asks, without adding results to the approval queue.
+    pub(crate) fn of(&self, staff: StaffId) -> Arc<dyn DraftSource> {
+        (self.source)(staff)
     }
 
     /// Keeps `draft` under a new random key; `None` when no key can be drawn.
@@ -110,13 +108,13 @@ pub(crate) async fn answer(
     let Some(drafts) = state.drafts.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    match current_session(&state, &headers) {
+    let staff = match current_session(&state, &headers) {
         None => return StatusCode::UNAUTHORIZED.into_response(),
         Some(session) if !session.identity.can(Permission::Cataloguing) => {
             return StatusCode::FORBIDDEN.into_response();
         }
-        Some(_) => {}
-    }
+        Some(session) => session.identity.id,
+    };
     let t = &state.inner.i18n;
     let query = match DraftQuery::new(&TypedQuery {
         isbn: &params.isbn,
@@ -135,7 +133,7 @@ pub(crate) async fn answer(
         }
     };
     let page = params.page.unwrap_or(1).clamp(1, MAX_DRAFT_PAGE);
-    let source = Arc::clone(&drafts.source);
+    let source = drafts.of(staff);
     match tokio::task::spawn_blocking(move || source.search_one(index, &query, page)).await {
         Ok(Some(result)) => render(&DraftAnswer {
             t,
