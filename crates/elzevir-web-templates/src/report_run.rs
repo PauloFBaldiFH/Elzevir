@@ -8,7 +8,7 @@ use crate::{CsvOptions, I18n};
 
 /// A saved report, ready to run or just run.
 #[derive(Template)]
-#[template(path = "report_run.html")]
+#[template(path = "report_run.html", blocks = ["asked"])]
 pub struct ReportRun<'a> {
     /// Interface language.
     pub t: &'a I18n,
@@ -18,6 +18,8 @@ pub struct ReportRun<'a> {
     pub name: &'a str,
     /// Where the form goes: the address of the page itself.
     pub action: &'a str,
+    /// Whether only the questions and the lines are wanted, to go beside the blocks.
+    pub part: bool,
     /// The report's own history, for its owner.
     pub history: Option<i64>,
     /// What is asked, in order.

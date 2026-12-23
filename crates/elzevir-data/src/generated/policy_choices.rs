@@ -598,26 +598,6 @@ const ALLOW_FINE_OVERRIDE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
-/// `circulation.desk_blocks.allow_held_item_checkout`.
-const ALLOW_HELD_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
-    key: "circulation.desk_blocks.allow_held_item_checkout",
-    domain: ChoiceDomain::Circulation,
-    column: "allow_held_item_checkout",
-    value: ChoiceType::Boolean { koha_default: true },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["AllowHoldCheckoutOverride"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-desk-blocks",
-    question: "choice-allow-held-item-checkout",
-    search_words: "choice-allow-held-item-checkout-search",
-    permission: ChoicePermission::MoneyPolicy,
-    sensitivity: Sensitivity::PatronBlock,
-    consumers: &[Channel::Desk],
-};
-
 /// `circulation.desk_blocks.allow_not_for_loan_override`.
 const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.allow_not_for_loan_override",
@@ -1776,29 +1756,6 @@ const AUTOMATIC_RENEWAL_NOTICES: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
-/// `circulation.loans.barcode_filter`.
-const BARCODE_FILTER: ChoiceInfo = ChoiceInfo {
-    key: "circulation.loans.barcode_filter",
-    domain: ChoiceDomain::Circulation,
-    column: "barcode_filter",
-    value: ChoiceType::Options {
-        values: &["OFF", "whitespace", "cuecat", "T-prefix", "EAN13"],
-        koha_default: "OFF",
-    },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["itemBarcodeInputFilter"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-loans-and-due-dates",
-    question: "choice-barcode-filter",
-    search_words: "choice-barcode-filter-search",
-    permission: ChoicePermission::CirculationPolicy,
-    sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
-};
-
 /// `circulation.loans.loan_count_fields`.
 const LOAN_COUNT_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.loan_count_fields",
@@ -2044,6 +2001,49 @@ const RENEWAL_NOTICE: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.return_claims.claim_returned_charge_fee`.
+const CLAIM_RETURNED_CHARGE_FEE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_charge_fee",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_charge_fee",
+    value: ChoiceType::Options {
+        values: &["ask", "charge", "no_charge"],
+        koha_default: "ask",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ClaimReturnedChargeFee"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-charge-fee",
+    search_words: "choice-claim-returned-charge-fee-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.return_claims.claim_returned_lost_value`.
+const CLAIM_RETURNED_LOST_VALUE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_lost_value",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_lost_value",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ClaimReturnedLostValue"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-lost-value",
+    search_words: "choice-claim-returned-lost-value-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.service.service_idle`.
 const SERVICE_IDLE: ChoiceInfo = ChoiceInfo {
     key: "circulation.service.service_idle",
@@ -2177,46 +2177,6 @@ const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
-/// `staff.accounts.session_minutes`.
-const SESSION_MINUTES: ChoiceInfo = ChoiceInfo {
-    key: "staff.accounts.session_minutes",
-    domain: ChoiceDomain::Staff,
-    column: "session_minutes",
-    value: ChoiceType::WholeNumber { koha_default: 1440 },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["timeout"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-staff-access",
-    question: "choice-session-minutes",
-    search_words: "choice-session-minutes-search",
-    permission: ChoicePermission::System,
-    sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk],
-};
-
-/// `staff.accounts.wrong_passwords_before_wait`.
-const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
-    key: "staff.accounts.wrong_passwords_before_wait",
-    domain: ChoiceDomain::Staff,
-    column: "wrong_passwords_before_wait",
-    value: ChoiceType::WholeNumber { koha_default: 0 },
-    exceptions: NO_EXCEPTION,
-    koha_origin: &["FailedLoginAttempts"],
-    koha_job: None,
-    no_koha_origin: None,
-    effect: ChoiceEffect::Decides,
-    moment: Moment::NextOperations,
-    group: "choice-group-staff-access",
-    question: "choice-wrong-passwords-before-wait",
-    search_words: "choice-wrong-passwords-before-wait-search",
-    permission: ChoicePermission::System,
-    sensitivity: Sensitivity::Ordinary,
-    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
-};
-
 /// A policy choice of `circulation` or `opac` or `staff`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
@@ -2268,8 +2228,6 @@ pub enum ChoiceKey {
     AllFinesNeedOverride,
     /// `circulation.desk_blocks.allow_fine_override`.
     AllowFineOverride,
-    /// `circulation.desk_blocks.allow_held_item_checkout`.
-    AllowHeldItemCheckout,
     /// `circulation.desk_blocks.allow_not_for_loan_override`.
     AllowNotForLoanOverride,
     /// `circulation.desk_blocks.allow_several_copies`.
@@ -2370,8 +2328,6 @@ pub enum ChoiceKey {
     AutomaticRenewalBase,
     /// `circulation.loans.automatic_renewal_notices`.
     AutomaticRenewalNotices,
-    /// `circulation.loans.barcode_filter`.
-    BarcodeFilter,
     /// `circulation.loans.loan_count_fields`.
     LoanCountFields,
     /// `circulation.loans.on_site_checkouts`.
@@ -2394,6 +2350,10 @@ pub enum ChoiceKey {
     UnsubscribeReflectionDays,
     /// `circulation.renewal_notices.renewal_notice`.
     RenewalNotice,
+    /// `circulation.return_claims.claim_returned_charge_fee`.
+    ClaimReturnedChargeFee,
+    /// `circulation.return_claims.claim_returned_lost_value`.
+    ClaimReturnedLostValue,
     /// `circulation.service.service_idle`.
     ServiceIdle,
     /// `opac.account.approve_details`.
@@ -2406,15 +2366,11 @@ pub enum ChoiceKey {
     ProtectSystemAccounts,
     /// `staff.accounts.record_sign_ins`.
     RecordSignIns,
-    /// `staff.accounts.session_minutes`.
-    SessionMinutes,
-    /// `staff.accounts.wrong_passwords_before_wait`.
-    WrongPasswordsBeforeWait,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 95] = [
+    pub const ALL: [Self; 93] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2439,7 +2395,6 @@ impl ChoiceKey {
         Self::RequirePaymentMethod,
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
-        Self::AllowHeldItemCheckout,
         Self::AllowNotForLoanOverride,
         Self::AllowSeveralCopies,
         Self::AllowTooManyOverride,
@@ -2490,7 +2445,6 @@ impl ChoiceKey {
         Self::TotalHoldsLimit,
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
-        Self::BarcodeFilter,
         Self::LoanCountFields,
         Self::OnSiteCheckouts,
         Self::PatronLoanNotes,
@@ -2502,14 +2456,14 @@ impl ChoiceKey {
         Self::PolicyConsent,
         Self::UnsubscribeReflectionDays,
         Self::RenewalNotice,
+        Self::ClaimReturnedChargeFee,
+        Self::ClaimReturnedLostValue,
         Self::ServiceIdle,
         Self::ApproveDetails,
         Self::PasswordChange,
         Self::PatronDetails,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
-        Self::SessionMinutes,
-        Self::WrongPasswordsBeforeWait,
     ];
 
     /// What the registry declares about this choice.
@@ -2540,7 +2494,6 @@ impl ChoiceKey {
             Self::RequirePaymentMethod => &REQUIRE_PAYMENT_METHOD,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
-            Self::AllowHeldItemCheckout => &ALLOW_HELD_ITEM_CHECKOUT,
             Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
             Self::AllowSeveralCopies => &ALLOW_SEVERAL_COPIES,
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
@@ -2593,7 +2546,6 @@ impl ChoiceKey {
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
-            Self::BarcodeFilter => &BARCODE_FILTER,
             Self::LoanCountFields => &LOAN_COUNT_FIELDS,
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
             Self::PatronLoanNotes => &PATRON_LOAN_NOTES,
@@ -2605,14 +2557,14 @@ impl ChoiceKey {
             Self::PolicyConsent => &POLICY_CONSENT,
             Self::UnsubscribeReflectionDays => &UNSUBSCRIBE_REFLECTION_DAYS,
             Self::RenewalNotice => &RENEWAL_NOTICE,
+            Self::ClaimReturnedChargeFee => &CLAIM_RETURNED_CHARGE_FEE,
+            Self::ClaimReturnedLostValue => &CLAIM_RETURNED_LOST_VALUE,
             Self::ServiceIdle => &SERVICE_IDLE,
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,
-            Self::SessionMinutes => &SESSION_MINUTES,
-            Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
         }
     }
 
