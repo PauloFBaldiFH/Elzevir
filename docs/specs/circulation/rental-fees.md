@@ -17,7 +17,7 @@ A library may charge for lending an Item, such as a film or a bestseller of the 
 
 ## 2. When
 
-6. **At the checkout** the fixed fee becomes a debit `RENT` and the one by time a debit `RENT_DAILY`, also when it is by the hour, as in Koha. The time runs to the due date the loan gets, so a date the desk chose, or a loan shortened for the queue, changes the fee.
+6. **At the checkout** the fixed fee becomes a debit `RENT` and the one by time a debit `RENT_DAILY`, also when it is by the hour, as in Koha. The time runs to the due date the loan gets, so a date the desk chose, or a loan shortened for the queue, changes the fee. A checkout that charged a fee is not undone ([checkout](checkout.md), item 41): the way back is a check-in, and the debit is discounted, or refunded once paid ([account](account.md), items 45 and 46).
 7. **At each renewal**, by hand, in the portal, at a terminal or automatic, the fees are charged again as `RENT_RENEW` and `RENT_DAILY_RENEW`. The time runs from the due date the loan had to the new one, whatever the new period is counted from (Koha: `C4::Circulation::AddRenewal`).
 8. **The debits** name the Item and belong to the branch of the desk, or of the patron in the portal; an automatic renewal has no branch, as in Koha. They are debits like any other in the [account](account.md). An early return gives nothing back, as in Koha.
 
