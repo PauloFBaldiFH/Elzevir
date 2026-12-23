@@ -32,6 +32,7 @@
     { "route": "/equipe/leitores/categorias/{id}/historico", "hub": "patrons", "kind": "record", "access": "staff_bar::manages_patrons", "name": "history-heading" },
     { "route": "/equipe/admin/regras/historico", "hub": "administration", "kind": "record", "access": "staff_bar::sets_rules", "name": "history-heading" },
     { "route": "/equipe/admin/catalogo/historico", "hub": "administration", "kind": "record", "access": "catalog_settings::offered", "name": "history-heading" },
+    { "route": "/equipe/admin/qualidade/historico", "hub": "administration", "kind": "record", "access": "quality_rules::offered", "name": "history-heading" },
     { "route": "/equipe/admin/visibilidade/historico", "hub": "administration", "kind": "record", "access": "opac_rules::offered", "name": "history-heading" },
     { "route": "/equipe/admin/ia/historico", "hub": "administration", "kind": "record", "access": "ai_settings::offered", "name": "history-heading" },
     { "route": "/equipe/admin/escolhas/historico", "hub": "administration", "kind": "record", "access": "circulation_choices::offered", "name": "history-heading" },
@@ -200,6 +201,7 @@
     { "route": "/equipe/admin/ia/uso", "hub": "administration", "kind": "policy", "access": "ai_settings::offered", "name": "ai-use-title", "words": ["intelligence", "tokens", "limit", "spending", "inteligência", "limite", "gasto"] },
     { "route": "/equipe/admin/ia", "hub": "administration", "kind": "policy", "access": "ai_settings::offered", "name": "ai-center-title", "words": ["intelligence", "provider", "key", "model", "inteligência", "provedor", "chave", "modelo"] },
     { "route": "/equipe/admin/catalogo", "hub": "administration", "kind": "policy", "access": "catalog_settings::offered", "name": "tool-catalog-settings" },
+    { "route": "/equipe/admin/qualidade", "hub": "administration", "kind": "policy", "access": "quality_rules::offered", "name": "quality-rules-title", "words": ["quality", "minimum", "incomplete", "required", "mandatory", "qualidade", "mínimo", "incompleto", "obrigatório", "campos"] },
     { "route": "/equipe/admin/visibilidade", "hub": "administration", "kind": "policy", "access": "opac_rules::offered", "name": "opac-rules-title", "words": ["hide", "hidden", "opac", "visibility", "lost", "ocultar", "oculto", "esconder", "visibilidade", "portal", "perdido"] },
     { "route": "/equipe/admin/escolhas", "hub": "administration", "kind": "policy", "access": "circulation_choices::offered", "name": "choices-title", "words": ["choice", "setting", "preference", "fine", "debt", "privacy", "escolha", "configuração", "preferência", "multa", "dívida", "privacidade"] },
     { "route": "/equipe/admin/lixeira", "hub": "administration", "kind": "policy", "access": "catalog_settings::offered", "name": "bin-period-title", "words": ["bin", "trash", "deleted", "retention", "days", "period", "lixeira", "apagados", "prazo", "dias", "guarda"] },
@@ -306,6 +308,7 @@
     { "route": "/equipe/conteudo/{id}/ver", "serves": "/equipe/conteudo/{id}" },
     { "route": "/equipe/conteudo/{id}/versoes/{version}", "serves": "/equipe/conteudo/{id}" },
     { "route": "/equipe/listas/escolha", "serves": "/equipe/listas" },
+    { "route": "/equipe/relatorios/estudio/blocos", "serves": "/equipe/relatorios/estudio" },
     { "route": "/equipe/relatorios/estudio/{id}/definicao", "serves": "/equipe/relatorios/estudio" }
   ],
   "hubs": [
@@ -351,6 +354,9 @@
   ],
   "screen_keys": [
     { "screen": "/equipe/periodicos/receber", "keys": "F7", "label": "cover-supplement-key", "access": "serials::receive::receives_issues" },
+    { "screen": "/equipe/periodicos/assinaturas/{id}", "keys": "↑ ↓ ← →", "label": "keys-relation-move", "access": "serials::subscriptions::sees_subscriptions" },
+    { "screen": "/equipe/periodicos/assinaturas/{id}", "keys": "C", "label": "keys-relation-list", "access": "serials::subscriptions::sees_subscriptions" },
+    { "screen": "/equipe/periodicos/assinaturas/{id}", "keys": "Esc", "label": "keys-relation-back", "access": "serials::subscriptions::sees_subscriptions" },
     { "screen": "/equipe/acervo", "keys": "↑ ↓", "label": "keys-block-rows", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/acervo", "keys": "→", "label": "keys-block-enter", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/acervo", "keys": "← →", "label": "keys-block-columns", "access": "staff_bar::any_staff" },

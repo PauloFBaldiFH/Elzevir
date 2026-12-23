@@ -10,6 +10,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
+
 use crate::initial_articles::ANY_LANGUAGE;
 
 /// Most lines a table may have; the printed tables have a few thousand.
@@ -374,29 +377,41 @@ fn is_number(text: &str) -> bool {
     !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// A Latin letter without its accent; other characters as they are.
-fn unaccent(c: char) -> char {
-    match c {
-        'á' | 'à' | 'â' | 'ã' | 'ä' | 'Á' | 'À' | 'Â' | 'Ã' | 'Ä' => 'a',
-        'é' | 'è' | 'ê' | 'ë' | 'É' | 'È' | 'Ê' | 'Ë' => 'e',
-        'í' | 'ì' | 'î' | 'ï' | 'Í' | 'Ì' | 'Î' | 'Ï' => 'i',
-        'ó' | 'ò' | 'ô' | 'õ' | 'ö' | 'Ó' | 'Ò' | 'Ô' | 'Õ' | 'Ö' => 'o',
-        'ú' | 'ù' | 'û' | 'ü' | 'Ú' | 'Ù' | 'Û' | 'Ü' => 'u',
-        'ç' | 'Ç' => 'c',
-        'ñ' | 'Ñ' => 'n',
-        'ý' | 'ÿ' | 'Ý' => 'y',
-        other => other,
-    }
+/// The characters of a text without their accents, and each Latin letter that is not an
+/// accented one, such as `ø`, as the letters from A to Z it files as. Other alphabets and
+/// signs stay as they are.
+pub(crate) fn plain_letters(text: &str) -> impl Iterator<Item = char> + '_ {
+    text.nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .flat_map(char::to_lowercase)
+        .flat_map(|c| {
+            let [first, second] = match c {
+                'ø' => ['o', '\0'],
+                'ł' => ['l', '\0'],
+                'đ' | 'ð' => ['d', '\0'],
+                'ħ' => ['h', '\0'],
+                'ı' => ['i', '\0'],
+                'ß' => ['s', 's'],
+                'æ' => ['a', 'e'],
+                'œ' => ['o', 'e'],
+                'þ' => ['t', 'h'],
+                other => [other, '\0'],
+            };
+            std::iter::once(first).chain((second != '\0').then_some(second))
+        })
 }
 
-/// Lower case without accents, only letters, digits and single spaces.
-fn folded(text: &str) -> String {
+/// Lower case without accents, only letters, digits and single spaces. A text that starts in
+/// another alphabet keeps its first letter, so that nobody takes a later one for it.
+#[must_use]
+pub fn folded(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
-    for c in text.chars().map(unaccent).flat_map(char::to_lowercase) {
+    for c in plain_letters(text) {
         if c == '\'' || c == '’' {
             continue;
         }
-        let c = if c.is_ascii_lowercase() || c.is_ascii_digit() {
+        let foreign_initial = out.is_empty() && !c.is_ascii() && c.is_alphabetic();
+        let c = if c.is_ascii_lowercase() || c.is_ascii_digit() || foreign_initial {
             c
         } else {
             ' '
@@ -501,6 +516,32 @@ mod tests {
 
     fn table() -> AuthorTable {
         AuthorTable::parse(TABLE).unwrap().0
+    }
+
+    #[test]
+    fn an_initial_is_never_lost_to_the_letter_after_it() {
+        for (name, key) in [
+            ("Škvorecký, Josef", "skvorecky josef"),
+            ("Çelik", "celik"),
+            ("Dvořák", "dvorak"),
+            ("Øverland", "overland"),
+            ("Łukasz", "lukasz"),
+            ("Æsop", "aesop"),
+            ("Þórbergur", "thorbergur"),
+            ("Weiß", "weiss"),
+            ("“¿Qué?”", "que"),
+        ] {
+            assert_eq!(name_key(name), key, "{name}");
+        }
+        // Another alphabet has no letter from A to Z to file by, even with some after it.
+        let (table, _) = AuthorTable::parse("Lev 1\nTol 2\n").unwrap();
+        for name in ["Толстой", "Толстой Lev", "Ωmega"] {
+            assert_eq!(
+                table.match_key(&name_key(name)),
+                Err(NotationError::NoLetter),
+                "{name}"
+            );
+        }
     }
 
     #[test]
