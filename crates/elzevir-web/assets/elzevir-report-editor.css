@@ -17,3 +17,9 @@
 .report-choice:hover { background: var(--elzevir-color-bg); }
 .report-choice.active { outline: 2px solid currentColor; outline-offset: -2px; }
 .report-day { min-width: 9.5rem; }
+
+/* The page: its board takes most of a screen, and its bar stays in one line where it fits
+   ("Page of the block editor"). */
+.report-editor-head { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.report-editor-head input { flex: 1 1 18rem; max-width: 40rem; }
+.report-board { height: clamp(24rem, 70vh, 60rem); border: 1px solid var(--elzevir-color-border-strong); }

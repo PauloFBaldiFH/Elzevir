@@ -21,6 +21,11 @@ pub enum CatalogChoice {
     BinDays(Option<BinPeriod>),
     /// Whether what is past that period is deleted for good by itself (item 55).
     BinAutoPurge(bool),
+    /// Whether the OPAC says how many copies of a title are on the way
+    /// (docs/specs/acquisitions/orders.md, item 24a).
+    ///
+    /// Koha: `OPACAcquisitionDetails`.
+    OpacOnOrder(bool),
 }
 
 impl CatalogChoice {
@@ -30,6 +35,7 @@ impl CatalogChoice {
         match self {
             Self::BinDays(_) => CatalogChoiceKey::BinDays,
             Self::BinAutoPurge(_) => CatalogChoiceKey::BinAutoPurge,
+            Self::OpacOnOrder(_) => CatalogChoiceKey::OpacOnOrder,
         }
     }
 
@@ -39,6 +45,7 @@ impl CatalogChoice {
         match key {
             CatalogChoiceKey::BinDays => Self::BinDays(None),
             CatalogChoiceKey::BinAutoPurge => Self::BinAutoPurge(false),
+            CatalogChoiceKey::OpacOnOrder => Self::OpacOnOrder(false),
         }
     }
 }
@@ -90,6 +97,8 @@ pub struct CatalogSettings {
     pub bin_period: Option<BinPeriod>,
     /// Whether what is past the period is deleted for good by itself.
     pub bin_auto_purge: bool,
+    /// Whether the OPAC says how many copies of a title are on the way.
+    pub opac_on_order: bool,
     /// Its version, for an edit.
     pub row_version: i64,
 }
@@ -140,6 +149,9 @@ pub enum CatalogSettingsCommand {
         /// The format Koha had.
         auto_barcode: AutoBarcode,
     },
+    /// The switch: a choice from its Koha preference, whatever the row's version, since it
+    /// runs before anyone saves one here.
+    MigrateKohaChoice(CatalogChoice),
 }
 
 impl CatalogSettingsCommand {
@@ -151,6 +163,7 @@ impl CatalogSettingsCommand {
             Self::Save { .. } => "catalog_settings.save",
             Self::Choose { .. } => "catalog_settings.choose",
             Self::MigrateKoha { .. } => "catalog_settings.migrate_koha",
+            Self::MigrateKohaChoice(_) => "catalog_settings.migrate_koha_choice",
         }
     }
 }

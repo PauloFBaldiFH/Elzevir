@@ -8,7 +8,7 @@
 
 use elzevir_app::appearance::AppearanceCommand;
 use elzevir_app::catalog::CatalogCommand;
-use elzevir_app::catalog_settings::CatalogSettingsCommand;
+use elzevir_app::catalog_settings::{CatalogChoice, CatalogSettingsCommand};
 use elzevir_app::circulation_settings::{ChoiceValue, CirculationSettingsCommand, MoneyLimit};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::koha_prefs::PrefsReport;
@@ -26,6 +26,10 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
     let format = prefs.auto_barcode.map(|auto_barcode| {
         WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKoha { auto_barcode })
     });
+    let on_order = prefs.opac_on_order.map(|on| {
+        let choice = CatalogChoice::OpacOnOrder(on);
+        WriteCommand::CatalogSettings(CatalogSettingsCommand::MigrateKohaChoice(choice))
+    });
     // Whatever the row's version: the switch runs before anyone saves a choice here.
     let choices = (!prefs.policy_choices.is_empty()).then(|| {
         WriteCommand::CirculationSettings(CirculationSettingsCommand::MigrateKoha {
@@ -41,6 +45,7 @@ pub(crate) fn migrate(store: &ElzevirStore, prefs: &PrefsReport) -> Result<(), S
     for command in name
         .into_iter()
         .chain(format)
+        .chain(on_order)
         .chain(choices)
         .chain(new_items)
     {
@@ -98,6 +103,14 @@ pub(crate) fn report(prefs: &PrefsReport) -> String {
         text.push_str(&info.koha_origin.join(", "));
         text.push('\n');
     }
+    if let Some(on) = prefs.opac_on_order {
+        let info = CatalogChoice::OpacOnOrder(on).key().info();
+        text.push_str("policy choices: ");
+        text.push_str(info.key);
+        text.push_str(if on { " = yes from " } else { " = no from " });
+        text.push_str(&info.koha_origin.join(", "));
+        text.push('\n');
+    }
     if !prefs.appearance_review.is_empty() {
         text.push_str("appearance: not carried over, pick the logo and color in Elzevir: ");
         text.push_str(&prefs.appearance_review.join(", "));
@@ -117,6 +130,7 @@ mod tests {
             library_name: LibraryName::new("Biblioteca Exemplo").unwrap(),
             auto_barcode: Some(elzevir_domain::barcode::AutoBarcode::BranchYearMonth),
             new_item_place: Some("PROC".to_owned()),
+            opac_on_order: Some(true),
             appearance_review: vec!["OPACUserCSS", "OPACUserJS"],
             policy_choices: vec![(
                 elzevir_app::circulation_settings::Choice(
@@ -132,6 +146,7 @@ mod tests {
              catalog settings: automatic barcodes \"branch_year_month\" from autoBarcode\n\
              branches: new items start at the shelving location of NewItemsDefaultLocation\n\
              policy choices: circulation.due_date.return_before_expiry = yes from ReturnBeforeExpiry\n\
+             policy choices: catalog.portal.opac_on_order = yes from OPACAcquisitionDetails\n\
              appearance: not carried over, pick the logo and color in Elzevir: OPACUserCSS, OPACUserJS\n"
         );
         let unset = report(&PrefsReport::default());
