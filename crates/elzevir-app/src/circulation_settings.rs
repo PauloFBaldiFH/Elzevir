@@ -663,9 +663,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AllowTooManyOverride => boolean(policy.allow_too_many_override()),
         ChoiceKey::AllowNotForLoanOverride => boolean(policy.allow_not_for_loan_override()),
         ChoiceKey::LostItemCheckout => {
-            by_name(policy.lost_item_checkout(), LostItemCheckout::koha_name)
+            named_by(policy.lost_item_checkout(), LostItemCheckout::koha_name)
         }
-        ChoiceKey::OverduesBlockCheckout => by_name(
+        ChoiceKey::OverduesBlockCheckout => named_by(
             policy.overdues_block_checkout(),
             OverduesBlockCheckout::koha_name,
         ),
@@ -683,16 +683,16 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::DebtBlocksAutomaticRenewal => boolean(policy.debt_blocks_automatic_renewal()),
         ChoiceKey::RenewWhenCopiesFillHolds => boolean(policy.renew_when_copies_fill_holds()),
         ChoiceKey::AllowHeldItemCheckout => boolean(policy.allow_held_item_checkout()),
-        ChoiceKey::BarcodeFilter => by_name(policy.barcode_filter(), BarcodeFilter::koha_name),
-        ChoiceKey::DefaultPickup => by_name(policy.default_pickup(), HoldPickup::koha_name),
+        ChoiceKey::BarcodeFilter => named_by(policy.barcode_filter(), BarcodeFilter::koha_name),
+        ChoiceKey::DefaultPickup => named_by(policy.default_pickup(), HoldPickup::koha_name),
         ChoiceKey::DefaultEnd => boolean(policy.default_hold_end()),
         ChoiceKey::DefaultEndAfter => whole(policy.default_hold_end_after()),
         ChoiceKey::DefaultEndUnit => {
-            by_name(policy.default_hold_end_unit(), HoldEndUnit::koha_name)
+            named_by(policy.default_hold_end_unit(), HoldEndUnit::koha_name)
         }
         ChoiceKey::LaterDay => boolean(policy.holds_for_later_day()),
         ChoiceKey::PatronsChooseLaterDay => boolean(policy.patrons_choose_later_day()),
-        ChoiceKey::RequiredDays => by_name(policy.required_hold_days(), RequiredHoldDays::name),
+        ChoiceKey::RequiredDays => named_by(policy.required_hold_days(), RequiredHoldDays::name),
         ChoiceKey::CountDaysAhead => whole(policy.count_holds_days_ahead()),
         ChoiceKey::LaterDayBlocksRenewal => boolean(policy.later_day_blocks_renewal()),
         ChoiceKey::BlockWithdrawingWhen => {
@@ -702,7 +702,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
                 resolved.source,
             )
         }
-        ChoiceKey::OverdueRestrictionEnd => by_name(
+        ChoiceKey::OverdueRestrictionEnd => named_by(
             policy.overdue_restriction_end(),
             OverdueRestrictionEnd::koha_name,
         ),
@@ -710,21 +710,21 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
         ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),
         ChoiceKey::BlockLostReturns => boolean(policy.block_lost_returns()),
-        ChoiceKey::OverduesBlockRenewing => by_name(
+        ChoiceKey::OverduesBlockRenewing => named_by(
             policy.overdues_block_renewing(),
             OverduesBlockRenewing::koha_name,
         ),
-        ChoiceKey::FinesCalendar => by_name(policy.fines_calendar(), FinesCalendar::koha_name),
+        ChoiceKey::FinesCalendar => named_by(policy.fines_calendar(), FinesCalendar::koha_name),
         ChoiceKey::FinesIncludeGracePeriod => boolean(policy.fines_include_grace_period()),
         ChoiceKey::ChargeFinesOnClosedDays => boolean(policy.charge_fines_on_closed_days()),
-        ChoiceKey::SuspensionsCalendar => by_name(
+        ChoiceKey::SuspensionsCalendar => named_by(
             policy.suspensions_calendar(),
             SuspensionsCalendar::koha_name,
         ),
         ChoiceKey::CumulativeRestrictionPeriods => boolean(policy.cumulative_restriction_periods()),
         ChoiceKey::OverdueNoticeCalendar => boolean(policy.overdue_notice_calendar()),
         ChoiceKey::DecreaseLoanHighHolds => boolean(policy.decrease_loan_high_holds()),
-        ChoiceKey::DecreaseLoanHighHoldsControl => by_name(
+        ChoiceKey::DecreaseLoanHighHoldsControl => named_by(
             policy.decrease_loan_high_holds_control(),
             HighHoldsControl::koha_name,
         ),
@@ -746,9 +746,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
-        ChoiceKey::RenewalBase => by_name(policy.renewal_base(), RenewalBase::koha_name),
+        ChoiceKey::RenewalBase => named_by(policy.renewal_base(), RenewalBase::koha_name),
         ChoiceKey::AutomaticRenewalBase => {
-            by_name(policy.automatic_renewal_base(), RenewalBase::koha_name)
+            named_by(policy.automatic_renewal_base(), RenewalBase::koha_name)
         }
         ChoiceKey::AutomaticRenewalNotices => {
             let resolved = policy.automatic_renewal_notices();
@@ -768,7 +768,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ExpireWaitingHolds => boolean(policy.expire_waiting_holds()),
         ChoiceKey::TotalHoldsLimit => whole(policy.total_holds_limit()),
         ChoiceKey::RecordLocalUse => boolean(policy.record_local_use()),
-        ChoiceKey::EnrolmentRenewalBase => by_name(
+        ChoiceKey::EnrolmentRenewalBase => named_by(
             policy.enrolment_renewal_base(),
             EnrolmentRenewalBase::koha_name,
         ),
@@ -824,7 +824,7 @@ fn set_of(names: impl Iterator<Item = &'static str>, source: Source) -> Resolved
 }
 
 /// A value of a list choice, by the name Koha gives it, with its source.
-fn by_name<T>(resolved: Resolved<T>, name: impl Fn(T) -> &'static str) -> Resolved<ChoiceValue> {
+fn named_by<T>(resolved: Resolved<T>, name: impl Fn(T) -> &'static str) -> Resolved<ChoiceValue> {
     named(name(resolved.value), resolved.source)
 }
 
