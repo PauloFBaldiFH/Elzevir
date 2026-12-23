@@ -347,7 +347,7 @@ date: 2026-12-21
 
 With `PlaceHoldsOnOrdersFromSuggestions`, Koha calls `AddReserve` when a suggestion is ordered: it checks no rule, so a restricted patron gets a hold too, and it never tries again. In Elzevir the same choice places the hold only when the rules of every other hold allow it, on ordering or, when there was no Item to hold yet, on the receipt (card `W3-24` of the evolution roadmap; [purchase suggestions](specs/acquisitions/suggestions.md), item 24a). The library sees fewer holds that nobody could fill, and a reader without the hold still hears that the title arrived.
 
-## DEV-0023: The `T-prefix` filter leaves alone what is not a number
+## DEV-0025: The `T-prefix` filter leaves alone what is not a number
 
 ```deviation
 id: DEV-0023
@@ -360,7 +360,7 @@ date: 2026-12-22
 
 With `itemBarcodeInputFilter` set to `T-prefix`, Koha turns any text that is not a number into one: `B-77` becomes `T0000000`, and `2600 23 15` becomes `T0002600`, which can be the barcode of another Item. In the cataloguing form the same function runs on saving, so an Item typed as `B-77` is saved as `T0000000`. Elzevir leaves such text as it was typed, so the desk answers "unknown barcode" and the form keeps what the person wrote. The other 151 readings of the recording are the same as Koha's ([checkout](specs/circulation/checkout.md), item 12a).
 
-## DEV-0024: An item type's price of zero is no price
+## DEV-0026: An item type's price of zero is no price
 
 ```deviation
 id: DEV-0024
