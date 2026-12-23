@@ -372,6 +372,7 @@ fn state_with_catalog(
                 Permission::CirculationBackOffice,
                 Permission::DeleteItems,
                 Permission::DeleteRecords,
+                Permission::MergeRecords,
             ]
             .into(),
             active: true,
@@ -2833,6 +2834,8 @@ mod duplicate_authorities;
 mod in_work;
 #[path = "staff_catalog/merging.rs"]
 mod merging;
+#[path = "staff_catalog/merging_blocks.rs"]
+mod merging_blocks;
 #[path = "staff_catalog/new_record.rs"]
 mod new_record;
 #[path = "staff_catalog/parts_and_host.rs"]

@@ -1,0 +1,22 @@
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get("patron-batches-title") }}{% endblock %}
+{% block content %}
+<div class="registries">
+<h1>{{ t.get("patron-batches-title") }}</h1>
+<p class="form-hint">{{ t.get("patron-batches-hint") }}</p>
+<p><a class="button-link" href="/equipe/leitores/lotes/novo">{{ t.get("patron-batch-new-title") }}</a></p>
+<p class="muted" role="status">{{ summary }}</p>
+{% if !rows.is_empty() %}
+<div class="table-scroll">
+<table class="code-table">
+<thead><tr><th scope="col">{{ t.get("patron-batch-number") }}</th><th scope="col">{{ t.get("patron-batch-change") }}</th><th scope="col">{{ t.get("patron-batch-made") }}</th><th scope="col">{{ t.get("patron-batch-state") }}</th></tr></thead>
+<tbody>
+{% for row in rows %}<tr><th scope="row"><a href="/equipe/leitores/lotes/{{ row.id }}">{{ row.id }}</a></th><td>{{ row.change }}</td><td>{{ row.about }}</td><td>{{ row.state }}</td></tr>
+{% endfor %}</tbody>
+</table>
+</div>
+{% include "patron_batch_pages.html" %}
+{% endif %}
+</div>
+{% endblock %}

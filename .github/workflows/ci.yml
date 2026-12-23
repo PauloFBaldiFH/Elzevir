@@ -153,6 +153,9 @@ jobs:
       - name: Check that a block is deleted from its dialog, and never by accident, in Chromium and Firefox
         working-directory: e2e
         run: npm run catalog-delete-block -- ../target/debug/elzevir chromium firefox
+      - name: Check that two blocks are compared and merged, and never by accident, in Chromium and Firefox
+        working-directory: e2e
+        run: npm run catalog-merge -- ../target/debug/elzevir chromium firefox
       - name: Check the acceptance journey of the catalog in blocks in Chromium and Firefox
         working-directory: e2e
         run: npm run blocks-acceptance -- ../target/debug/elzevir chromium firefox
