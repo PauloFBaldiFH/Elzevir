@@ -191,6 +191,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
             "created_at",
             "updated_at",
             "send_id",
+            "payment_method",
         ],
         export: &["account_lines"],
         anonymized: Anonymized::Cleared,
@@ -223,7 +224,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         table: "patron_restrictions",
         links: &["patron_id"],
         through: None,
-        personal: &["reason", "patron_text"],
+        personal: &["reason", "patron_text", "origin"],
         other: &[
             "id",
             "kind",
@@ -236,10 +237,10 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         anonymized: Anonymized::Cleared,
         movement: &[("patron_id", Movement::Restrictions)],
         why: Some(
-            "The restriction stays on the anonymized record, which names no one; what the staff wrote about the person goes, here and in the audit log (item 5).",
+            "The restriction stays on the anonymized record, which names no one; what the staff wrote about the person goes, here and in the audit log (item 5), and so does the late return a suspension came from.",
         ),
         statement: Some(
-            "UPDATE patron_restrictions SET reason = NULL, patron_text = NULL WHERE patron_id = ?1",
+            "UPDATE patron_restrictions SET reason = NULL, patron_text = NULL, origin = NULL WHERE patron_id = ?1",
         ),
     },
     PersonalTable {
@@ -480,6 +481,18 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         movement: &[("patron_id", Movement::Requests)],
         why: None,
         statement: Some("DELETE FROM patron_erasure_requests WHERE patron_id = ?1"),
+    },
+    PersonalTable {
+        table: "patron_batch_rows",
+        links: &["patron_id"],
+        through: None,
+        personal: &["before", "after"],
+        other: &["batch_id", "state"],
+        export: &["batches"],
+        anonymized: Anonymized::Deleted,
+        movement: &[],
+        why: None,
+        statement: Some("DELETE FROM patron_batch_rows WHERE patron_id = ?1"),
     },
     PersonalTable {
         table: "patron_guarantors",

@@ -10,7 +10,7 @@ use super::debt::{limit, save_money};
 use super::*;
 
 const ORACLE: &str = include_str!("../data/koha-renewal-fine-oracle.tsv");
-const LENT: &str = "2026-11-02T10:00:00-03:00";
+pub(super) const LENT: &str = "2026-11-02T10:00:00-03:00";
 /// When a loan of seven days made on [`LENT`] is due.
 const DUE: &str = "2026-11-09T23:59:00-03:00[America/Sao_Paulo]";
 
@@ -26,7 +26,7 @@ fn cases(kind: &str) -> Vec<Vec<&'static str>> {
 }
 
 /// One day of fine is 1.00 with no grace, and a renewal counts from now, as recorded.
-fn counting_from_now(dir: &tempfile::TempDir) -> Library {
+pub(super) fn counting_from_now(dir: &tempfile::TempDir) -> Library {
     let library = library_with(
         dir,
         CirculationFile {
@@ -47,7 +47,7 @@ fn counting_from_now(dir: &tempfile::TempDir) -> Library {
 }
 
 /// Ten in the morning, `days` after the day of `due`.
-fn after(due: &Zoned, days: i64) -> Zoned {
+pub(super) fn after(due: &Zoned, days: i64) -> Zoned {
     due.checked_add(days.days())
         .unwrap()
         .with()
@@ -65,7 +65,7 @@ fn cents(amount: &str) -> i64 {
 
 impl Library {
     /// The overdue fines of the patron as the recorder writes them.
-    fn fines(&self, patron: PatronId) -> String {
+    pub(super) fn fines(&self, patron: PatronId) -> String {
         self.read::<String>(&format!(
             "SELECT coalesce(group_concat(printf('%d.%02d/%d.%02d/%s', amount / 100, amount % 100,
                                                  outstanding / 100, outstanding % 100, status), ';'),
@@ -76,7 +76,7 @@ impl Library {
         ))
     }
 
-    fn renew_at(&self, barcode: &str, at: Zoned) -> Renewed {
+    pub(super) fn renew_at(&self, barcode: &str, at: Zoned) -> Renewed {
         let command = WriteCommand::Circulation(CirculationCommand::Renew(RenewRequest {
             barcode: barcode.to_owned(),
             override_limit: true,
@@ -84,6 +84,7 @@ impl Library {
             desk: None,
             at,
             by_patron: None,
+            as_shown: None,
         }));
         match submit(&self.store, command) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => done,
@@ -144,6 +145,7 @@ fn a_renewal_charges_the_fine_of_a_late_loan_and_closes_it_as_koha_does() {
                         desk: library.central,
                         at: after(&due, grown.parse().unwrap()),
                         send: None,
+                        method: None,
                     })),
                 )
                 .unwrap();

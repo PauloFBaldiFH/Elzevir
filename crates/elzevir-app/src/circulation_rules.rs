@@ -65,6 +65,9 @@ pub enum CirculationCommand {
     Checkin(CheckinRequest),
     /// Renews a loan (docs/specs/circulation/renewal.md).
     Renew(RenewRequest),
+    /// Says what the renewal of a patron's loans would give, and renews none
+    /// (docs/specs/circulation/renewal.md, item 23).
+    RehearseRenewals(crate::renewal_rehearsal::RenewalRehearsal),
     /// Pays or writes off what a patron owes (docs/specs/circulation/account.md).
     Pay(PaymentRequest),
     /// Voids a credit (docs/specs/circulation/account.md, items 28 to 33).
@@ -76,6 +79,9 @@ pub enum CirculationCommand {
     ReduceCharge(ReduceCharge),
     /// Pays debts with the credits waiting (docs/specs/circulation/account.md, item 40).
     UseCredits(UseCredits),
+    /// Adds, renames or removes a method the library receives payments in
+    /// (docs/specs/circulation/account.md, item 50).
+    ChangePaymentMethod(crate::patron_payment_methods::PaymentMethodChange),
     /// Changes the lost, damaged or withdrawn status of an Item
     /// (docs/specs/circulation/lost-items.md).
     SetItemStatus(crate::item_status::ItemStatusChange),
@@ -274,6 +280,7 @@ impl CirculationCommand {
             Self::UndoCheckout(undo) => Some(undo.desk),
             Self::Checkin(request) => Some(request.desk),
             Self::Renew(request) => request.desk,
+            Self::RehearseRenewals(asked) => asked.desk,
             Self::Pay(request) => Some(request.desk),
             Self::VoidCredit(request) => Some(request.desk),
             Self::PostManual(entry) => Some(entry.desk),
@@ -307,6 +314,7 @@ impl CirculationCommand {
             Self::UndoCheckout(_) => "circ.undo_checkout",
             Self::Checkin(_) => "circ.checkin",
             Self::Renew(_) => "circ.renew",
+            Self::RehearseRenewals(_) => "circ.rehearse_renewals",
             Self::Pay(_) => "circ.pay",
             Self::VoidCredit(_) => "circ.void",
             Self::PostManual(ManualEntry {
@@ -320,6 +328,7 @@ impl CirculationCommand {
             }) => "circ.discount",
             Self::ReduceCharge(_) => "circ.refund",
             Self::UseCredits(_) => "circ.use_credits",
+            Self::ChangePaymentMethod(_) => "circ.change_payment_method",
             Self::SetItemStatus(_) => "circ.set_item_status",
             Self::Transfer(_) => "circ.transfer",
             Self::CancelTransfer(_) => "circ.cancel_transfer",
@@ -490,6 +499,8 @@ pub enum CirculationOutput {
     CheckedIn(CheckedIn),
     /// A loan was renewed.
     Renewed(Renewed),
+    /// What the renewal of each loan would give; none was renewed.
+    RenewalsRehearsed(Vec<crate::renewal_rehearsal::RehearsedRenewal>),
     /// A payment or write-off was made.
     Paid(Paid),
     /// A credit was voided.
@@ -528,6 +539,8 @@ pub enum CirculationOutput {
     Restricted(crate::restrictions::RestrictionId),
     /// A restriction type was added, renamed or removed.
     RestrictionTypeChanged,
+    /// A payment method was added, renamed or removed.
+    PaymentMethodChanged,
     /// An Item was set aside for a hold.
     HoldSetAside(SetAside),
     /// How many waiting holds were cancelled for being past their last day.
@@ -702,6 +715,9 @@ pub enum CirculationRefusal {
     /// A renewal was refused.
     #[error(transparent)]
     Renew(#[from] RenewRefusal),
+    /// A rehearsal of renewals was refused.
+    #[error(transparent)]
+    Rehearsal(#[from] crate::renewal_rehearsal::RehearsalRefusal),
     /// A payment or write-off was refused.
     #[error(transparent)]
     Pay(#[from] PayRefusal),
@@ -717,6 +733,9 @@ pub enum CirculationRefusal {
     /// The credits were not used.
     #[error(transparent)]
     UseCredits(#[from] UseCreditsRefusal),
+    /// The register of payment methods was not changed.
+    #[error(transparent)]
+    PaymentMethod(#[from] crate::patron_payment_methods::PaymentMethodRefusal),
     /// A hold was refused, or could not be cancelled.
     #[error(transparent)]
     Hold(#[from] HoldRefused),
@@ -782,11 +801,13 @@ impl CirculationRefusal {
             Self::UndoCheckout(refusal) => refusal.message_key(),
             Self::Checkin(refusal) => refusal.message_key(),
             Self::Renew(refusal) => refusal.message_key(),
+            Self::Rehearsal(refusal) => refusal.message_key(),
             Self::Pay(refusal) => refusal.message_key(),
             Self::Void(refusal) => refusal.message_key(),
             Self::Manual(refusal) => refusal.message_key(),
             Self::Reduce(refusal) => refusal.message_key(),
             Self::UseCredits(refusal) => refusal.message_key(),
+            Self::PaymentMethod(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
             Self::Transfer(refusal) => refusal.message_key(),
             Self::Reason(refusal) => refusal.message_key(),

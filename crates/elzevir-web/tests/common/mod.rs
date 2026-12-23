@@ -30,6 +30,14 @@ pub(crate) struct Catalog {
     pub(crate) reads: AtomicUsize,
     /// What [`CatalogReader::deletion_preview`] answers, by its block.
     pub(crate) deletions: Mutex<Vec<elzevir_app::block_deletion::DeletionPreview>>,
+    /// What [`CatalogReader::merge_preview`] answers, by the two blocks: the one that stays
+    /// first.
+    pub(crate) merges: Mutex<
+        Vec<(
+            [elzevir_domain::statement::EntityRef; 2],
+            elzevir_app::record_merge::MergePreview,
+        )>,
+    >,
 }
 
 impl CatalogReader for Catalog {
@@ -235,6 +243,20 @@ impl CatalogReader for Catalog {
             .iter()
             .find(|preview| preview.block == block)
             .cloned())
+    }
+
+    fn merge_preview(
+        &self,
+        kept: elzevir_domain::statement::EntityRef,
+        absorbed: elzevir_domain::statement::EntityRef,
+    ) -> Result<Option<elzevir_app::record_merge::MergePreview>, CatalogReadError> {
+        Ok(self
+            .merges
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(pair, _)| *pair == [kept, absorbed])
+            .map(|(_, preview)| preview.clone()))
     }
 
     fn codes(&self) -> Result<CodeLists, CatalogReadError> {
@@ -624,8 +646,13 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::Restore(_)
             | Edit::RestoreDeletion(_)
             | Edit::FinishCataloging(_)
+            | Edit::AddDeskRecord(_)
+            | Edit::ReviewDeskRecord(_)
             | Edit::PurgeDeletion(_)
             | Edit::UndoSave(_)
+            | Edit::MergeInstances(_)
+            | Edit::MergeWorks(_)
+            | Edit::MergeHubs(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -640,6 +667,7 @@ fn refused(edit: &elzevir_app::editing::Edit) -> Option<elzevir_app::catalog::Ca
     heading_taken(edit)
         .or_else(|| host_refusal(edit))
         .or_else(|| block_refusal(edit))
+        .or_else(|| merge_refusal(edit))
         .or_else(|| saved_refusal(edit))
 }
 
@@ -674,6 +702,65 @@ fn block_refusal(
         }
     };
     Some(CatalogRefusal::Deletion(refusal))
+}
+
+/// What a merge names: the one that stays, the one that goes, and the versions read of each.
+fn merge_pair(
+    edit: &elzevir_app::editing::Edit,
+) -> Option<([elzevir_domain::statement::EntityRef; 2], [i64; 2])> {
+    use elzevir_app::editing::Edit;
+    use elzevir_domain::statement::{EntityKind, EntityRef};
+    let pair = |entity, ids: [i64; 2]| ids.map(|id| EntityRef { entity, id });
+    Some(match edit {
+        Edit::MergeInstances(merge) => (
+            pair(EntityKind::Instance, [merge.kept.id.0, merge.absorbed.id.0]),
+            [merge.kept.version, merge.absorbed.version],
+        ),
+        Edit::MergeWorks(merge) => (
+            pair(EntityKind::Work, [merge.kept.id.0, merge.absorbed.id.0]),
+            [merge.kept.version, merge.absorbed.version],
+        ),
+        Edit::MergeHubs(merge) => (
+            pair(EntityKind::Hub, [merge.kept.id.0, merge.absorbed.id.0]),
+            [merge.kept.version, merge.absorbed.version],
+        ),
+        _ => return None,
+    })
+}
+
+/// A merge into block 13 lacks an answer, and one read at another version than 1 changed.
+fn merge_refusal(
+    edit: &elzevir_app::editing::Edit,
+) -> Option<elzevir_app::catalog::CatalogRefusal> {
+    use elzevir_app::catalog::CatalogRefusal;
+    use elzevir_app::record_merge::MergeRefusal;
+    let ([kept, _], read) = merge_pair(edit)?;
+    if let Some(read) = read.into_iter().find(|read| *read != 1) {
+        return Some(CatalogRefusal::Stale { read, current: 1 });
+    }
+    (kept.id == 13).then_some(CatalogRefusal::Merge(MergeRefusal::UndecidedHub))
+}
+
+/// A merge that moved one Item and two holds, and left block 7 empty.
+fn blocks_merged(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
+    use elzevir_domain::statement::{EntityKind, EntityRef};
+    let ([kept, absorbed], _) = merge_pair(edit).unwrap();
+    elzevir_app::catalog::CatalogOutput::Merged(elzevir_app::record_merge::Merged {
+        batch: elzevir_domain::catalog::BatchId(1),
+        kept,
+        absorbed,
+        above: None,
+        moved: vec![EntityRef {
+            entity: EntityKind::Item,
+            id: 20,
+        }],
+        holds: 2,
+        emptied: vec![EntityRef {
+            entity: EntityKind::Work,
+            id: 7,
+        }],
+        named: Vec::new(),
+    })
 }
 
 /// What a deletion took: the blocks it read and, of the Items, one.
@@ -1767,8 +1854,11 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             CatalogOutput::Restored(elzevir_app::record_bin::Restored::default())
         }
         Edit::FinishCataloging(instance) => CatalogOutput::CatalogingFinished(*instance),
+        Edit::AddDeskRecord(_) => desk_record_added(),
+        Edit::ReviewDeskRecord(review) => CatalogOutput::DeskRecordReviewed(review.instance),
         Edit::PurgeDeletion(_) => CatalogOutput::Purged(elzevir_app::record_bin::Purged::default()),
         Edit::UndoSave(_) => CatalogOutput::Undone(elzevir_app::undo::Undone::default()),
+        Edit::MergeInstances(_) | Edit::MergeWorks(_) | Edit::MergeHubs(_) => blocks_merged(edit),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,
@@ -1794,6 +1884,15 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             instance: InstanceId(902),
         },
         Edit::Inventory(scan) => inventoried(scan.barcodes.len()),
+    }
+}
+
+/// A minimal record of the desk.
+const fn desk_record_added() -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::Record {
+        work: WorkId(1),
+        instance: InstanceId(1),
+        items: Vec::new(),
     }
 }
 

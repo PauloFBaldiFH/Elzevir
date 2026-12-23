@@ -304,6 +304,7 @@ impl Library {
                 desk: None,
                 at,
                 by_patron: None,
+                as_shown: None,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::Renewed(done))) => Ok(done),
@@ -922,6 +923,7 @@ fn pay_from(
             lines: lines.iter().copied().map(AccountLineId).collect(),
             desk: library.central,
             at,
+            method: None,
             send: send.map(|name| SendId::parse(name).unwrap()),
         })),
     ) {
@@ -1100,7 +1102,9 @@ fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, Void
 
 /// docs/specs/circulation/account.md, items 28 to 31 and edge cases 8 to 10.
 mod checkout_manual_entries;
+mod checkout_payment_methods;
 mod checkout_payments;
+mod checkout_payments_report;
 mod checkout_policy_choices;
 mod checkout_reductions;
 mod checkout_restrictions;
@@ -2211,6 +2215,7 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
                 desk: None,
                 at: format!("{at}[America/Sao_Paulo]").parse().unwrap(),
                 by_patron: None,
+                as_shown: None,
             },
         )
     };

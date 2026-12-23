@@ -57,6 +57,7 @@ mod restrictions;
 mod rules;
 mod search_filters;
 mod serials;
+mod source_servers;
 mod staff;
 mod suggestions;
 mod transfer_limits;
@@ -174,6 +175,7 @@ pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
 };
+pub use source_servers::{ServerLeftOut, ServerNote, SourceServersRead};
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
 pub use suggestions::{
     KohaMark, KohaSuggestion, KohaSuggestionCost, KohaSuggestionRow, KohaSuggestionsBatch,
@@ -398,6 +400,9 @@ pub struct KohaBatch {
     /// The restriction types the library made, by name.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub restriction_types: Vec<String>,
+    /// The methods payments are received in, by name.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub payment_methods: Vec<String>,
     /// Patrons to add.
     pub patrons: Vec<KohaPatron>,
 }
@@ -425,6 +430,8 @@ pub struct KohaMigrated {
     pub restriction_types: usize,
     /// Answers to the privacy policy added.
     pub policy_answers: usize,
+    /// Payment methods added to the register; one it already had is not counted.
+    pub payment_methods: usize,
     /// OPAC passwords brought, also to patrons a former run added without one.
     pub passwords: usize,
     /// Patrons left out because another patron has the card number.
@@ -444,6 +451,7 @@ impl KohaMigrated {
         self.messages += other.messages;
         self.restriction_types += other.restriction_types;
         self.policy_answers += other.policy_answers;
+        self.payment_methods += other.payment_methods;
         self.passwords += other.passwords;
         self.cardnumber_taken.extend(other.cardnumber_taken);
     }
@@ -521,6 +529,9 @@ pub struct KohaPlan {
     pub messages_left: usize,
     /// The restriction types the library made (item 14a).
     pub restriction_types: Vec<String>,
+    /// The payment methods, the `PAYMENT_TYPE` authorised values (koha-circulation.md,
+    /// item 10a).
+    pub payment_methods: Vec<String>,
     /// Comments of restrictions longer than a reason may be, cut.
     pub cut_comments: usize,
     /// Passwords in a format older than bcrypt, not brought.
@@ -713,6 +724,8 @@ pub struct KohaPlan {
     pub uploads: Vec<KohaUpload>,
     /// The search filters (advanced-search.md, item 57).
     pub search_filters: Vec<KohaSearchFilter>,
+    /// The servers records are copied from (copy-cataloging.md, item 9).
+    pub source_servers: SourceServersRead,
     /// The acquisitions modules' letters (koha-cutover.md, item 9d).
     pub letters: Vec<KohaLetter>,
 }
@@ -731,12 +744,14 @@ impl KohaPlan {
             branches: self.branches.clone(),
             categories: self.categories.clone(),
             restriction_types: self.restriction_types.clone(),
+            payment_methods: self.payment_methods.clone(),
             patrons: chunks.next().map(<[_]>::to_vec).unwrap_or_default(),
         }];
         batches.extend(chunks.map(|patrons| KohaBatch {
             branches: Vec::new(),
             categories: Vec::new(),
             restriction_types: Vec::new(),
+            payment_methods: Vec::new(),
             patrons: patrons.to_vec(),
         }));
         batches
@@ -842,13 +857,7 @@ pub fn plan_with(
     serials::subscriptions::routing::read(&tables.rows, &mut plan);
     serials::issues::read(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
-    currencies::read(&tables.rows, &mut plan);
-    budgets::read(&tables.rows, &mut plan);
-    vendors::read(&tables.rows, &mut plan);
-    invoices::read(&tables.rows, &mut plan);
-    baskets::read(&tables.rows, &mut plan);
-    order_lines::read(&tables.rows, &mut plan);
-    order_claims::read(&tables.rows, &mut plan);
+    acquisitions(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
     print_settings::read(&tables.rows, &mut plan);
     label_layouts::read(&tables.rows, &mut plan);
@@ -856,6 +865,7 @@ pub fn plan_with(
     label_batches::read(&tables.rows, &mut plan);
     card_batches::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
+    source_servers::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
@@ -867,6 +877,17 @@ pub fn plan_with(
     place_names::read(&tables.rows, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
     Ok(plan)
+}
+
+/// The tables of the acquisitions module. The orders name the vendors and the funds.
+fn acquisitions(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    currencies::read(rows, plan);
+    budgets::read(rows, plan);
+    vendors::read(rows, plan);
+    invoices::read(rows, plan);
+    baskets::read(rows, plan);
+    order_lines::read(rows, plan);
+    order_claims::read(rows, plan);
 }
 
 /// The cell `column` as trimmed text; `None` when NULL, empty or not UTF-8.

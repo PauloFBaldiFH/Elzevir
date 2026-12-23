@@ -422,6 +422,7 @@ fn renew(store: &ElzevirStore, itemnumber: u64, at: Zoned) -> Replayed {
             desk: None,
             at,
             by_patron: None,
+            as_shown: None,
         }),
     )?;
     let answer = match done {
@@ -474,6 +475,16 @@ fn pay(
         Ok(patron) => patron,
         Err(gap) => return Ok(Err(gap)),
     };
+    // The day's record does not name the method; where the library requires one, the first
+    // of the register stands for it (account.md, item 54).
+    let method = match kind {
+        PaymentKind::Payment => store
+            .payment_methods()
+            .map_err(|error| error.to_string())?
+            .first()
+            .map(|method| method.id),
+        _ => None,
+    };
     let done = submit(
         store,
         CirculationCommand::Pay(PaymentRequest {
@@ -483,6 +494,7 @@ fn pay(
             lines: Vec::new(),
             desk: branch,
             at,
+            method,
             send: None,
         }),
     )?;
