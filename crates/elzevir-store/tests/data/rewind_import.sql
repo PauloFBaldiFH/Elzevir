@@ -1,4 +1,4 @@
--- Undo migration 286 (the loan, enrolment and hold choices that elzevir.toml could already set).
+-- Undo migration 288 (the loan, enrolment and hold choices that elzevir.toml could already set).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;
 ALTER TABLE circulation_settings DROP COLUMN patrons_suspend_holds;
@@ -9,6 +9,11 @@ ALTER TABLE circulation_settings DROP COLUMN patrons_control_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_notices;
 ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_base;
 ALTER TABLE circulation_settings DROP COLUMN renewal_base;
+-- Undo migration 287 (the loans by the day they were made).
+DROP INDEX IF EXISTS returned_loans_by_issue_day;
+DROP INDEX IF EXISTS loans_by_issue_day;
+-- Undo migration 286 (why a rule restricted a patron).
+ALTER TABLE patron_restrictions DROP COLUMN origin;
 -- Undo migration 285 (the choice to require a payment method).
 ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
 -- Undo migration 284 (the methods payments are received in).

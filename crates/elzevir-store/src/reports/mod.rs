@@ -181,7 +181,7 @@ impl ReportReader for ElzevirStore {
         visit: &mut dyn FnMut(
             Vec<Option<elzevir_app::reports::studio::Cell>>,
         ) -> std::ops::ControlFlow<()>,
-    ) -> Result<(), RunError> {
+    ) -> Result<Option<elzevir_app::reports::run::Totals>, RunError> {
         let mut reader = self
             .readers()
             .export_reader()
