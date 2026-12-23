@@ -58,7 +58,7 @@ pub enum SwitchStep {
 }
 
 /// The preferences a step of the switch reads, and the step.
-const READ_BY_THE_SWITCH: [(&str, SwitchStep); 18] = [
+const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("UseBranchTransferLimits", SwitchStep::TransferLimits),
     ("BranchTransferLimitsType", SwitchStep::TransferLimits),
     ("ChildNeedsGuarantor", SwitchStep::Guarantors),
@@ -83,6 +83,7 @@ const READ_BY_THE_SWITCH: [(&str, SwitchStep); 18] = [
     ),
     ("hidelostitems", SwitchStep::PublicVisibility),
     ("OpacHiddenItemsHidesRecord", SwitchStep::PublicVisibility),
+    ("OpacHiddenItemsExceptions", SwitchStep::PublicVisibility),
 ];
 
 /// What became of one preference that differs from Koha's default, with its reason.

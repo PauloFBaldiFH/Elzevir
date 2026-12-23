@@ -123,6 +123,8 @@ fn library(data: &Path, config: &str) {
                 cardnumber: card.to_owned(),
                 surname: "Souza".to_owned(),
                 first_name: Some(first_name.to_owned()),
+                preferred_name: None,
+                second_email: None,
                 external_id: None,
                 cpf: None,
                 date_of_birth: None,

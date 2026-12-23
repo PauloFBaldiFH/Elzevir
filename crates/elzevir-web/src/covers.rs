@@ -411,17 +411,31 @@ pub(crate) async fn make_main(
 }
 
 /// One size of a cover; the cover of an Instance hidden from the OPAC only for a staff
-/// session (item 8).
+/// session (item 8), or for a patron the rules do not hold for (docs/specs/catalog/
+/// opac-visibility.md, item 26).
 async fn serve(state: &AppState, headers: &HeaderMap, cover: CoverId, size: CoverSize) -> Response {
     let Some(covers) = state.covers.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let (file, cache) = match tokio::task::spawn_blocking(move || covers.file(cover, size)).await {
-        Ok(Ok(Some((file, false)))) => (file, CACHE_A_YEAR),
+    let patron = crate::opac_rules::signed_in(state, headers);
+    let worker_state = state.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let Some((file, hiding)) = covers.file(cover, size)? else {
+            return Ok(None);
+        };
+        // Whether the rules let this patron see it is asked for a hidden record alone.
+        let shown = hiding.is_some()
+            && crate::opac_rules::sight_of(&worker_state, patron).sees_instance(hiding);
+        Ok::<_, CoverError>(Some((file, hiding, shown)))
+    });
+    let (file, cache) = match read.await {
+        Ok(Ok(Some((file, None, _)))) => (file, CACHE_A_YEAR),
         // Only the staff member's own browser keeps a hidden record's cover.
-        Ok(Ok(Some((file, true)))) if current_session(state, headers).is_some() => {
+        Ok(Ok(Some((file, Some(_), _)))) if current_session(state, headers).is_some() => {
             (file, "private, max-age=3600")
         }
+        // A patron may be on a shared computer (opac-visibility.md, item 28).
+        Ok(Ok(Some((file, Some(_), true)))) => (file, "no-store"),
         Ok(Ok(_)) => return StatusCode::NOT_FOUND.into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };

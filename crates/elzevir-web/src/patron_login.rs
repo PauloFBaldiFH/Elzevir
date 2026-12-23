@@ -325,6 +325,16 @@ pub(crate) struct LogoutFields {
     csrf: String,
 }
 
+/// Ends the session of the request and goes to the public search.
+pub(crate) fn signed_out(state: &AppState, headers: &HeaderMap) -> Response {
+    if let Some(id) = cookie(headers, SESSION_COOKIE) {
+        state.inner.patron_sessions.end(&id);
+    }
+    let mut response = Redirect::to("/").into_response();
+    set_cookie(&mut response, &expired_cookie(SESSION_COOKIE));
+    response
+}
+
 /// `POST /conta/sair`.
 pub(crate) async fn log_out_patron(
     State(state): State<AppState>,
@@ -335,12 +345,7 @@ pub(crate) async fn log_out_patron(
         return Redirect::to("/").into_response();
     };
     match state.inner.patron_sessions.touch(&id) {
-        Some(session) if tokens_match(&session.csrf, &form.csrf) => {
-            state.inner.patron_sessions.end(&id);
-            let mut response = Redirect::to("/").into_response();
-            set_cookie(&mut response, &expired_cookie(SESSION_COOKIE));
-            response
-        }
+        Some(session) if tokens_match(&session.csrf, &form.csrf) => signed_out(&state, &headers),
         Some(_) => (StatusCode::FORBIDDEN, "invalid form token").into_response(),
         None => Redirect::to("/").into_response(),
     }
