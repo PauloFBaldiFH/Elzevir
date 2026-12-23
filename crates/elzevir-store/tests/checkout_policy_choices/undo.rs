@@ -501,7 +501,8 @@ fn the_snapshot_of_a_hold_knows_every_column() {
             "SELECT group_concat(name, ' ') FROM (
                  SELECT name FROM pragma_table_info('holds') ORDER BY name)"
         ),
-        "created_at expires_on found id instance_id item_id item_level patron_id pickup_id \
-         placed_on priority suspended suspended_until waiting_since"
+        "created_at expires_on found id instance_id item_id item_level note passed_on \
+         patron_id pickup_id placed_on priority starts_on suspended suspended_until \
+         waiting_since wanted_until"
     );
 }
