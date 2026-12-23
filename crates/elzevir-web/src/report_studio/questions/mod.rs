@@ -98,7 +98,7 @@ pub(super) async fn own(
     Path(id): Path<i64>,
     Query(told): Query<Told>,
 ) -> Response {
-    match open(&state, &headers, Saved::Own(id)).await {
+    match open(&state, &headers, Saved::Own(id), None).await {
         Ok(mut opened) => {
             opened.deleted = told.apagado.is_some();
             opened.page(&state, StatusCode::OK, &Vec::new(), Outcome::NotAsked)
@@ -220,7 +220,7 @@ async fn open(
         let kept = match saved {
             Saved::Own(id) => from.kept_results(operator, id, today)?,
             // A copy of one's own keeps its results.
-            Saved::Received(..) => Vec::new(),
+            Saved::Received(..) | Saved::Unsaved => Vec::new(),
         };
         Ok::<_, ReportError>(Some((draft, Some((report, lists, kept)))))
     })
@@ -466,7 +466,7 @@ impl Opened {
                 let mut shown = lines::shown(t, &self.running.report, view, page, answers, file);
                 shown.keep = match self.saved {
                     Saved::Own(id) => Some(kept::list_of(id)),
-                    Saved::Received(..) => None,
+                    Saved::Received(..) | Saved::Unsaved => None,
                 };
                 (Vec::new(), None, Some(shown))
             }
@@ -509,7 +509,7 @@ impl Opened {
                     rows: kept::rows(state, id, &self.kept),
                     deleted: self.deleted,
                 }),
-                Saved::Received(..) => None,
+                Saved::Received(..) | Saved::Unsaved => None,
             },
         };
         let head = [(header::CACHE_CONTROL, "no-store")];
