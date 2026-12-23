@@ -2504,6 +2504,49 @@ const RENEWAL_NOTICE: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.return_claims.claim_returned_charge_fee`.
+const CLAIM_RETURNED_CHARGE_FEE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_charge_fee",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_charge_fee",
+    value: ChoiceType::Options {
+        values: &["ask", "charge", "no_charge"],
+        koha_default: "ask",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ClaimReturnedChargeFee"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-charge-fee",
+    search_words: "choice-claim-returned-charge-fee-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.return_claims.claim_returned_lost_value`.
+const CLAIM_RETURNED_LOST_VALUE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_lost_value",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_lost_value",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ClaimReturnedLostValue"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-lost-value",
+    search_words: "choice-claim-returned-lost-value-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.service.service_idle`.
 const SERVICE_IDLE: ChoiceInfo = ChoiceInfo {
     key: "circulation.service.service_idle",
@@ -2941,6 +2984,10 @@ pub enum ChoiceKey {
     UnsubscribeReflectionDays,
     /// `circulation.renewal_notices.renewal_notice`.
     RenewalNotice,
+    /// `circulation.return_claims.claim_returned_charge_fee`.
+    ClaimReturnedChargeFee,
+    /// `circulation.return_claims.claim_returned_lost_value`.
+    ClaimReturnedLostValue,
     /// `circulation.service.service_idle`.
     ServiceIdle,
     /// `opac.account.approve_details`.
@@ -2963,7 +3010,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 117] = [
+    pub const ALL: [Self; 119] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -3072,6 +3119,8 @@ impl ChoiceKey {
         Self::PolicyConsent,
         Self::UnsubscribeReflectionDays,
         Self::RenewalNotice,
+        Self::ClaimReturnedChargeFee,
+        Self::ClaimReturnedLostValue,
         Self::ServiceIdle,
         Self::ApproveDetails,
         Self::PasswordChange,
@@ -3198,6 +3247,8 @@ impl ChoiceKey {
             Self::PolicyConsent => &POLICY_CONSENT,
             Self::UnsubscribeReflectionDays => &UNSUBSCRIBE_REFLECTION_DAYS,
             Self::RenewalNotice => &RENEWAL_NOTICE,
+            Self::ClaimReturnedChargeFee => &CLAIM_RETURNED_CHARGE_FEE,
+            Self::ClaimReturnedLostValue => &CLAIM_RETURNED_LOST_VALUE,
             Self::ServiceIdle => &SERVICE_IDLE,
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::PasswordChange => &PASSWORD_CHANGE,

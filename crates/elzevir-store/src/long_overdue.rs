@@ -35,7 +35,9 @@ struct LoanOut {
 }
 
 /// The loans whose Item does not have the lost status yet, nor one the library keeps out
-/// of the run, and whose patron's category is not spared; oldest due date first.
+/// of the run, and whose patron's category is not spared; oldest due date first. An open
+/// claim that the Item was returned has a term of its own
+/// (docs/specs/circulation/return-claims.md, item 12).
 fn loans_out(
     connection: &Connection,
     settings: &LongOverdueSettings,
@@ -48,6 +50,8 @@ fn loans_out(
               JOIN patron_categories c ON c.id = p.category_id
          WHERE i.lost <> ?1 AND i.lost NOT IN (SELECT value FROM json_each(?2))
            AND NOT c.long_overdue_spared
+           AND NOT EXISTS (SELECT 1 FROM return_claims r
+                           WHERE r.item_id = i.id AND r.outcome IS NULL)
          ORDER BY l.due, l.id",
     )?;
     let skipped = serde_json::json!(settings.skip_lost_statuses).to_string();
@@ -84,28 +88,50 @@ pub(crate) fn charge_lost(
     replacement_price: Option<Money>,
     at: &str,
 ) -> rusqlite::Result<Vec<(DebitType, Money)>> {
-    let charged_before: bool = connection.query_row(
-        "SELECT EXISTS (SELECT 1 FROM account_lines WHERE loan_id = ?1 AND debit_type = ?2)",
-        params![about.loan, DebitType::Lost.code()],
-        |row| row.get(0),
-    )?;
-    if charged_before {
+    if charged_for_loss(connection, about.loan)? {
         return Ok(Vec::new());
     }
+    let fee = processing_fee(rules, about.branch, policy);
+    let price = crate::loss_charges::price(connection, policy, replacement_price)?;
+    let charges = lost_charges(fee, price);
+    post_charges(connection, about, policy, &charges, at)?;
+    Ok(charges)
+}
+
+/// Whether the loan was already charged for the loss of its Item.
+pub(crate) fn charged_for_loss(connection: &Connection, loan: i64) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM account_lines WHERE loan_id = ?1 AND debit_type = ?2)",
+        params![loan, DebitType::Lost.code()],
+        |row| row.get(0),
+    )
+}
+
+/// The lost item processing fee of the branch and policy.
+pub(crate) fn processing_fee(
+    rules: &[CirculationRule],
+    branch: BranchId,
+    policy: PolicyId,
+) -> Option<Money> {
     let scope = RuleScopeKey {
-        branch: Some(about.branch),
+        branch: Some(branch),
         category: None,
         policy: Some(policy),
     };
-    let fee = effective_rule(rules, RuleKind::LostItemProcessingFee, &scope)
-        .and_then(|rule| rule_money(&rule.value));
-    // The policy answers for an Item without a price of its own (lost-items.md, item 4a).
+    effective_rule(rules, RuleKind::LostItemProcessingFee, &scope)
+        .and_then(|rule| rule_money(&rule.value))
+}
+
+/// Posts the charges of a loss, the processing fee with the note its policy gives.
+pub(crate) fn post_charges(
+    connection: &Connection,
+    about: &OverdueLoan,
+    policy: PolicyId,
+    charges: &[(DebitType, Money)],
+    at: &str,
+) -> rusqlite::Result<()> {
     let of_policy = crate::loss_charges::read(connection, policy)?;
-    let price = replacement_price
-        .filter(|price| price.0 != 0)
-        .or(of_policy.default_price);
-    let charges = lost_charges(fee, price);
-    for (kind, amount) in &charges {
+    for (kind, amount) in charges {
         add_debit(connection, about, *kind, None, *amount, at)?;
         if *kind == DebitType::Processing
             && let Some(note) = &of_policy.fee_note
@@ -116,7 +142,7 @@ pub(crate) fn charge_lost(
             )?;
         }
     }
-    Ok(charges)
+    Ok(())
 }
 
 /// Applies `circ.mark_long_overdue`: every Item on loan long past its due date at `at`
