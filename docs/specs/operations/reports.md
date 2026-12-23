@@ -533,17 +533,10 @@ A definition is what the author of a block report wrote. Format version 2, read 
 6. **What passes a test.** What item 4 of the [report definition](#report-definition) says. A day compares only when it is a day of the calendar: "2023" is present and is neither before nor after any day.
 7. **Same rows as before.** A test runs the filters version 1 offers on each of its fifteen catalog sources, plain and denied, on today's engine and on this one over the same fictional catalog, and compares every row. Another asks the questions of the old population tests of a catalog of more than 1,000 rows of each kind, more than the old sample held, and compares lines and totals with statements written by hand.
 8. **Order.** By what the author asked for, then by the identifier of the entity. Rows with no value come first, and last when the order is turned. A coded value is sorted by the name shown. A summary follows the order of its author, and then its groups. A measure of a line with no value to measure is absent and sorts as such. A text or a name is sorted as the lists of the catalog sort a title, without regard to accents, capitals, or punctuation; a call number, as the inventory lists the shelf. Two different texts in the same place stay apart, in a summary too.
-<<<<<<< HEAD
 9. **Limit and pages.** The limit is the end of the last page, and the total never passes it. The total joins only what the filter and the groups need. The totals of the columns are read with it, in one statement over the very lines of the report: all of them when it has no limit, without sorting, or the first ones in their order.
 10. **Summaries.** Rows fall into the same line when they have the same value, not the same name: two values the library named alike stay apart. A measure counts a row once, because no relation multiplies rows. Measures by size, and the sum and the mean, leave out a day that is not one of the calendar. The lines a summary keeps are chosen before the limit and are the ones the total counts. What a percentage is of is read apart, once, whatever the lines.
-11. **Branches.** A row of an entity that belongs to a branch is read only when the account has that branch granted for reports. This holds wherever the entity is: the rows of the report, the end of a relation, a list in a filter or in a column, and what a count adds up. A row in reach that points to one out of reach stays, and shows nothing of it. An account with no branch granted gets no row of such an entity. No entity of the catalog belongs to a branch, by its owner's declaration, so the tests declare it for six of them and look at every table of any report drawn; loans will be the first real one (`RS4-01`).
-12. **Permissions.** A report that uses a field the account may not see is refused, naming the field and the permission, also when the field is only in the filter, the order, or a measure.
-=======
-9. **Limit and pages.** The limit is the end of the last page, and the total never passes it. The total joins only what the filter and the groups need.
-10. **Summaries.** Rows fall into the same line when they have the same value, not the same name: two values the library named alike stay apart. A measure counts a row once, because no relation multiplies rows. Measures by size, and the sum and the mean, leave out a day that is not one of the calendar. The lines a summary keeps are chosen before the limit and are the ones the total counts.
 11. **Branches.** A row of an entity that belongs to a branch is read only when the account has that branch granted for reports. This holds wherever the entity is: the rows of the report, the end of a relation, a list in a filter or in a column, and what a count adds up. A row in reach that points to one out of reach stays, and shows nothing of it. An account with no branch granted gets no row of such an entity. A row can belong to more than one branch, and any of them granted is enough. No entity of the catalog belongs to a branch, by its owner's declaration, so the tests declare it for six of them and look at every table of any report drawn; loans are the first real one.
 12. **Permissions.** A report that uses a field the account may not see is refused, naming the field and the permission, also when the field is only in the filter, the order, or a measure. So is one that reaches an entity that asks for a permission the account does not have, naming the entity; a count or a yes or no kept on another entity does not reach it.
->>>>>>> l27
 13. **Rules lent to the database.** Looking for a text, its order, the order of the shelf, the year of a publication, and the content and carrier of a record are rules of Elzevir, written once and used by its other screens. The store lends each to the connection of the run as a function of the texts it is given, so a report never has a second version of them. They read no clock and no table: the day a relative day counts from is given to the compiler, and is a value of the statement like any other.
 14. **What they cost.** An index cannot answer them, so such a test reads the rows the rest of the report leaves. A test reads the plan of each: it adds no second pass over a table, and a filter an index answers still uses it. The deadline of the run holds for them too.
 
@@ -557,13 +550,8 @@ A definition is what the author of a block report wrote. Format version 2, read 
 2. **The account is checked on every run.** It must be enabled and hold the staff interface and the Report Studio. A permission or a branch taken away counts from the next run, whatever the screen still shows.
 3. **Whole and exact.** The run reads the library's own database, on a connection of its own that cannot write and does not take the place of an ordinary read. There is no sample.
 4. **Page.** At most 200 lines, whatever is asked. A page after the end has no line and still has the total.
-<<<<<<< HEAD
 5. **Deadline.** A run reads for up to 5 seconds. Then it is interrupted in the database, not only abandoned, and refused with the time it had and what to do: give the report a filter when it has none, or a tighter one, such as a shorter period or one branch. The page is not shown without its total, nor without the totals of its columns when the report has them.
-6. **Other refusals.** An account that may not open the Studio; an answer that does not fit its question; a field the account may not see, by name and with the permission it needs. A failure of the database is not a refusal and says nothing about the report.
-=======
-5. **Deadline.** A run reads for up to 5 seconds. Then it is interrupted in the database, not only abandoned, and refused with the time it had and what to do: give the report a filter when it has none, or a tighter one, such as a shorter period or one branch. The page is not shown without its total.
 6. **Other refusals.** An account that may not open the Studio; an answer that does not fit its question; a field or an entity the account may not see, by name and with the permission it needs. A failure of the database is not a refusal and says nothing about the report.
->>>>>>> l27
 7. **Runs at the same time.** The Studio keeps its limit of two report jobs at once, held by the screens for every kind of job. A run counts as one, and a third is refused.
 
 ## Report questions
@@ -609,13 +597,9 @@ The lines of a report, on the page that asks its questions.
    - A report that keeps only its first lines has no such headings: another order would keep other lines.
 3. **The same answers.** Pages and headings use the answers the report ran with, not what was typed over them since. Only **Run report** takes new ones.
 4. **Address.** The page, the order, and the answers are sent in the form and are not in the address, unlike other lists ([interaction patterns](../interface/interaction-patterns.md), 1.1): a pasted list does not fit there, and an address stays in the browser's history and in logs, where an answer may not.
-<<<<<<< HEAD
-5. **Totals.** The last row of every page says what the columns of the whole report come to, not those of the page, and is called "Total of the report" in its first empty cell. It stays last in any order.
-6. **Each page is a run**, checked, limited, and noted as one ("Report run").
-=======
 5. **Each page is a run**, checked, limited, and noted as one ("Report run").
 6. **Its branches.** A report that reads what belongs to a branch says which branches it read, by name, and who grants them, also when it has no line. An account with none reads that nothing is counted for that reason ("Report branches").
->>>>>>> l27
+7. **Totals.** The last row of every page says what the columns of the whole report come to, not those of the page, and is called "Total of the report" in its first empty cell. It stays last in any order.
 
 ## Report files
 
@@ -625,13 +609,8 @@ The whole report as a file, from its result page, for an account that may export
 
 1. **All of it.** Every line, not the page shown, in the order of the page and with the answers the report ran with. The file and its lines are read at one instant, checked like any run ("Report run"), and noted with its format before it is handed over.
 2. **Formats.** CSV with a comma or a semicolon, with or without the mark by which Excel knows UTF-8 (it starts with the mark, and with the semicolon where the language writes a decimal comma, as Excel expects there); TSV; JSON; ODS; and XLSX.
-<<<<<<< HEAD
-3. **What a cell holds.** What the screen shows, with two differences for the program that reads it: a day is `YYYY-MM-DD`, and a number is a number. In CSV and TSV an amount has the decimal mark of the interface's language; in the others it has a point. A text that a spreadsheet would run as a formula has an apostrophe before it in CSV and TSV, and is marked as text in ODS and XLSX. A number of more than 15 digits is text there, because Excel would round it. A control character, which their format cannot hold, becomes the sign U+FFFD.
-4. **JSON** is one object: `version` 2, the `title`, the headings in `columns`, the lines in `rows`, their number in `total`, and in `totals` what each column comes to, when the report has totals. In the other formats that is one row more, the last, as on the screen.
-=======
 3. **What a cell holds.** What the screen shows, with two differences for the program that reads it: a day is `YYYY-MM-DD`, with its time after a space and to the second when it has one (the screen stops at the minute), and a number is a number. In CSV and TSV an amount has the decimal mark of the interface's language; in the others it has a point. A text that a spreadsheet would run as a formula has an apostrophe before it in CSV and TSV, and is marked as text in ODS and XLSX. A number of more than 15 digits is text there, because Excel would round it. A control character, which their format cannot hold, becomes the sign U+FFFD.
-4. **JSON** is one object: `version` 2, the `title`, the headings in `columns`, the lines in `rows`, and their `total`.
->>>>>>> l27
+4. **JSON** is one object: `version` 2, the `title`, the headings in `columns`, the lines in `rows`, their number in `total`, and in `totals` what each column comes to, when the report has totals. In the other formats that is one row more, the last, as on the screen.
 5. **Memory.** Lines are written to a temporary file as they are read, and the file is sent from there, so the memory used does not grow with the report. A sort of many lines goes to a temporary file of the database for the same reason. The file is deleted when it was sent or given up.
 6. **Limits.** 60 seconds to read and write it; 512 MB for CSV, TSV, and JSON, and 3 GB before compression for the others. A spreadsheet has 1,048,576 rows, headings included, and 32,767 characters in an XLSX or ODS cell. Over a limit there is no file, never part of one, and the page says which limit and what to choose instead.
 
