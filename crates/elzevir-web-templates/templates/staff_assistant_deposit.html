@@ -1,0 +1,12 @@
+<p><strong>{% if let AssistantDepositStep::Start = card.step %}{{ t.get("assistant-deposit-title-start") }}{% else %}{{ t.get("assistant-deposit-title-publish") }}{% endif %}</strong> <a href="{{ card.href }}"><bdi>{{ card.title }}</bdi></a></p>
+{% if standing.is_some() %}<div class="assistant-outcome" tabindex="-1">{% if let Some(standing) = standing %}<p class="assistant-note">{{ standing }}</p>{% endif %}{% for notice in outcome %}
+  <p{% if notice.refused %} class="assistant-problem"{% endif %}>{{ notice.text }}</p>{% endfor %}</div>{% endif %}
+{% match card.step %}{% when AssistantDepositStep::Start %}<p>{{ t.get("assistant-deposit-start") }}</p>{% when AssistantDepositStep::Publish with { again, files } %}<ul class="assistant-reasons">{% for file in files %}
+  <li><strong><bdi>{{ file.label }}</bdi></strong> <small>{{ file.role }}</small><br>{{ file.access }}</li>{% endfor %}
+</ul>
+<p>{% if *again %}{{ t.get("assistant-deposit-again") }} {% endif %}{{ t.get("assistant-deposit-publish") }}</p>{% endmatch %}
+{% if standing.is_none() %}<div class="assistant-actions">
+  <button type="button" class="tool-btn assistant-confirm" data-assistant="confirm" data-proposal="{{ number }}">{% if let AssistantDepositStep::Start = card.step %}{{ t.get("assistant-deposit-confirm-start") }}{% else %}{{ t.get("assistant-deposit-confirm-publish") }}{% endif %}</button>
+  <button type="button" class="tool-btn" data-assistant="discard" data-proposal="{{ number }}">{{ t.get("assistant-proposal-discard") }}</button>
+</div>
+<small>{{ t.get_with("assistant-proposal-until", "time", card.until.as_str()) }}</small>{% endif %}

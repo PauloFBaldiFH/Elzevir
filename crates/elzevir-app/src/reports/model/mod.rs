@@ -45,11 +45,13 @@ pub enum EntityId {
     Branch,
     /// One Item lent once, whether it came back or not.
     Loan,
+    /// A person registered at the library, anonymized or not.
+    Patron,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -63,6 +65,7 @@ impl EntityId {
         Self::Identifier,
         Self::Branch,
         Self::Loan,
+        Self::Patron,
     ];
 
     /// The declaration of this entity.
@@ -82,6 +85,7 @@ impl EntityId {
             Self::Identifier => &entities::IDENTIFIER,
             Self::Branch => &entities::BRANCH,
             Self::Loan => &entities::LOAN,
+            Self::Patron => &entities::PATRON,
         }
     }
 }
@@ -141,6 +145,9 @@ pub struct Entity {
     /// The integer columns that identify a row, in the order rows follow when nothing else
     /// sorts them: one, or the row it belongs to and its position there.
     pub key: &'static [&'static str],
+    /// The column that is set once the row lost its personal data. From then on its personal
+    /// fields have no value, whatever was left in their columns.
+    pub erased: Option<&'static str>,
     /// What can be shown, filtered and sorted by.
     pub fields: &'static [Field],
     /// Entities reached without multiplying rows.
@@ -369,6 +376,12 @@ pub struct Field {
 pub enum Source {
     /// This column of the entity's table.
     Column(&'static str),
+    /// Yes when this column has a value.
+    Set(&'static str),
+    /// The name of a person, from the columns of the surname, of the name they prefer, and of
+    /// the first name that stands for it when there is none; the last two can be missing:
+    /// "Surname, Name", as every list of patrons writes it.
+    Name(&'static str, &'static str, &'static str),
     /// The rows of another entity that belong to this one: how many, for a number, or
     /// whether there is any, for a yes or no.
     Rows(Rows),
@@ -455,6 +468,14 @@ impl Field {
         }
     }
 
+    /// Whether this column has a value.
+    const fn set(self, column: &'static str) -> Self {
+        Self {
+            source: Source::Set(column),
+            ..self
+        }
+    }
+
     /// Read from this column, which holds a moment.
     const fn clock(self, column: &'static str) -> Self {
         Self {
@@ -466,6 +487,15 @@ impl Field {
     const fn column(self, column: &'static str) -> Self {
         Self {
             source: Source::Column(column),
+            ..self
+        }
+    }
+
+    /// Personal data of a patron, which an anonymized one does not have.
+    const fn personal(self) -> Self {
+        Self {
+            optional: true,
+            exposure: Exposure::Personal(Permission::SeePatrons),
             ..self
         }
     }
@@ -496,6 +526,9 @@ pub struct Relation {
     pub target: EntityId,
     /// Whether a row can lead nowhere.
     pub optional: bool,
+    /// Whether what it leads to is part of the row it starts from: whoever may read the row
+    /// sees it, whatever its branch. The permission it needs is still asked.
+    pub whole: bool,
 }
 
 /// How a row of an entity finds its one row of another.
@@ -539,7 +572,6 @@ pub struct Many {
 /// What is wrong with a declaration, for the tests that hold the model together.
 #[cfg(test)]
 fn flaws(entity: &Entity) -> Vec<String> {
-    use super::projections::permission_sees_patrons;
     use elzevir_data::personal_data::PERSONAL_TABLES;
 
     let personal_column = |table: &str, column: &str| {
@@ -549,12 +581,13 @@ fn flaws(entity: &Entity) -> Vec<String> {
     };
     let personal_of = |column: &'static str| match entity.stored {
         Stored::Table(table) => personal_column(table, column),
-        // What a column is in an arm can name columns of other tables too.
-        Stored::Arms(arms) => arms.iter().filter_map(|arm| arm.column(column)).any(|is| {
-            let mut words = is.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
-            words.any(|word| {
-                let mut personal = PERSONAL_TABLES.iter().flat_map(|table| table.personal);
-                personal.any(|column| *column == word)
+        // What a column is in an arm can read other tables, which it names.
+        Stored::Arms(arms) => arms.iter().any(|arm| {
+            let is = arm.column(column).unwrap_or_default();
+            let words = || is.split(|c: char| !c.is_ascii_alphanumeric() && c != '_');
+            words().any(|word| {
+                let mut read = words().chain([arm.table]);
+                read.any(|table| personal_column(table, word))
             })
         }),
     };
@@ -570,6 +603,18 @@ fn flaws(entity: &Entity) -> Vec<String> {
                     flaws.push(format!("{} is nothing of a moment", field.name));
                 }
                 personal_of(column)
+            }
+            Source::Set(column) => {
+                if field.kind != Kind::YesNo {
+                    flaws.push(format!("{} is no yes or no", field.name));
+                }
+                personal_of(column)
+            }
+            Source::Name(surname, preferred, first) => {
+                if field.kind != Kind::Text {
+                    flaws.push(format!("{} is no name", field.name));
+                }
+                personal_of(surname) || personal_of(preferred) || personal_of(first)
             }
             Source::Rows(rows) => {
                 let counts = matches!(field.kind, Kind::Number | Kind::YesNo);
@@ -612,21 +657,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 false
             }
         };
-        match field.exposure {
-            Exposure::Personal(_) if !personal => {
-                flaws.push(format!("{} is not a declared personal column", field.name));
-            }
-            Exposure::Personal(grant) if !permission_sees_patrons(grant) => {
-                flaws.push(format!(
-                    "{} needs a permission that sees patrons",
-                    field.name
-                ));
-            }
-            Exposure::Open | Exposure::Restricted(_) if personal => {
-                flaws.push(format!("{} shows personal data unmarked", field.name));
-            }
-            _ => {}
-        }
+        flaws.extend(exposure_flaw(field, personal));
         if let Kind::Coded(list) = field.kind
             && personal_column(list.table, list.label)
         {
@@ -634,6 +665,22 @@ fn flaws(entity: &Entity) -> Vec<String> {
         }
     }
     flaws
+}
+
+/// What is wrong with who may see a field, which holds personal data or not.
+#[cfg(test)]
+fn exposure_flaw(field: &Field, personal: bool) -> Option<String> {
+    use super::projections::permission_sees_patrons;
+
+    let wrong = match field.exposure {
+        Exposure::Personal(_) if !personal => "is not a declared personal column",
+        Exposure::Personal(grant) if !permission_sees_patrons(grant) => {
+            "needs a permission that sees patrons"
+        }
+        Exposure::Open | Exposure::Restricted(_) if personal => "shows personal data unmarked",
+        _ => return None,
+    };
+    Some(format!("{} {wrong}", field.name))
 }
 
 /// What is wrong with the names of a declaration, and with how its rows are kept.
@@ -667,6 +714,10 @@ fn names_flaws(entity: &Entity) -> Vec<String> {
                 flaws.push(format!("{} has other columns", arm.table));
             }
         }
+    }
+    let personal = |field: &Field| matches!(field.exposure, Exposure::Personal(_));
+    if entity.erased.is_none() && entity.fields.iter().any(personal) {
+        flaws.push(format!("{} never loses its personal data", entity.name));
     }
     if let (Scope::GrantedBranch(_), None) = (entity.scope, entity.needs) {
         flaws.push(format!("{} asks for no permission", entity.name));
@@ -722,8 +773,15 @@ mod tests {
             needs: None,
             stored: Stored::Table("patrons"),
             key: &["id"],
+            erased: None,
             fields: &[
                 Field::new("surname", "", Kind::Text),
+                Field::new("name", "", Kind::Date).from(Source::Name(
+                    "surname",
+                    "preferred_name",
+                    "first_name",
+                )),
+                Field::new("gone", "", Kind::Date).set("anonymized_at"),
                 Field {
                     exposure: Exposure::Personal(Permission::Cataloguing),
                     ..Field::new("email", "", Kind::Text)
@@ -761,8 +819,12 @@ mod tests {
             [
                 "enrolled is declared twice",
                 "tag_100 is not a plain word",
+                "patron never loses its personal data",
                 "patron asks for no permission",
                 "surname shows personal data unmarked",
+                "name is no name",
+                "name shows personal data unmarked",
+                "gone is no yes or no",
                 "email needs a permission that sees patrons",
                 "enrolled is not a declared personal column",
                 "items counts nothing",
@@ -809,7 +871,8 @@ mod tests {
         for id in EntityId::ALL {
             let entity = id.entity();
             let open = entity.scope == Scope::Institution && entity.needs.is_none();
-            assert_eq!(open, entity.owner != Owner::Circulation, "{}", entity.name);
+            let of_people = matches!(entity.owner, Owner::Circulation | Owner::Patrons);
+            assert_eq!(open, !of_people, "{}", entity.name);
             // The rows of a Work's lists say whose list it is.
             let term = entity.name.trim_start_matches("work_");
             let class = |name: &str| name.to_lowercase() == term;
