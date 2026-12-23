@@ -3277,6 +3277,38 @@ situation-hold-limit = O leitor já tem todas as reservas permitidas: { $limit }
 situation-source-hold-settings = Origem: as configurações de reserva da biblioteca ({ $setting }).
 situation-next-cancel-hold = Próximo passo: cancelar uma reserva ou esperar que uma seja atendida.
 patron-suspended = Suspenso até { $date }.
+patron-suspended-late = Suspenso até { $date }: { $late ->
+    [one] 1 dia de atraso
+   *[other] { $late } dias de atraso
+}, { $days ->
+    [one] 1 dia de suspensão
+   *[other] { $days } dias de suspensão
+} { $period ->
+    [one] por dia
+   *[other] a cada { $period } dias
+}.
+suspension-since = Desde { $date }.
+suspension-origin-unknown = A origem não foi registrada.
+suspension-origin-koha = Veio do Koha, que não diz qual regra a criou.
+suspension-origin-failed = A biblioteca escolheu suspender o leitor com endereço ausente ou errado.
+suspension-origin-sheet = Veio de uma planilha de leitores.
+suspension-late = Um exemplar com prazo em { $due } voltou em { $returned }, com { $late ->
+    [one] 1 dia de atraso.
+   *[other] { $late } dias de atraso.
+}
+suspension-grace = { $grace ->
+    [one] 1 dia de carência não conta.
+   *[other] { $grace } dias de carência não contam.
+}
+suspension-rule = Quem decidiu foi a regra de circulação “{ $rule }”, { $value }, definida para { $branch } · { $category } · { $policy }.
+suspension-rule-gone = (não está mais no cadastro)
+suspension-limited = A suspensão máxima, de { $max ->
+    [one] 1 dia
+   *[other] { $max } dias
+}, a limitou.
+suspension-added = Foi contada a partir de { $date }, o fim da suspensão anterior.
+suspension-open-days = Os dias em que a biblioteca está fechada não contam.
+suspension-notice = O aviso de atraso { $level } suspendeu o leitor, pela regra de atraso definida para { $branch } · { $category }.
 patron-suspended-lifted = Suspenso até a equipe retirar a suspensão.
 patron-restricted-overdues = Suspenso por atraso até a equipe retirar a suspensão.
 patron-restricted-failed-notice = Suspenso porque um aviso não chegou ao leitor, até a equipe retirar a suspensão. Próximo passo: corrija o e-mail ou o celular no cadastro e retire a suspensão.
@@ -4842,6 +4874,19 @@ opac-owes = Você deve { $amount }.
 opac-suspended = Seus empréstimos estão suspensos até { $date }.
 opac-suspended-lifted = Seus empréstimos estão suspensos; fale com a biblioteca.
 opac-restricted-overdues = Seus empréstimos estão bloqueados por exemplares em atraso; devolva-os e fale com a biblioteca.
+opac-suspension-ask = Pergunte o motivo à biblioteca.
+opac-suspension-late = Você devolveu em { $returned } um exemplar com prazo em { $due }, com { $late ->
+    [one] 1 dia de atraso.
+   *[other] { $late } dias de atraso.
+}
+opac-suspension-days = { $period ->
+    [one] Cada dia de atraso suspende
+   *[other] Cada { $period } dias de atraso suspendem
+} por { $days ->
+    [one] 1 dia.
+   *[other] { $days } dias.
+}
+opac-suspension-notice = O aviso de atraso { $level } foi enviado a você.
 opac-restricted-failed-notice = Seus empréstimos estão bloqueados porque uma mensagem da biblioteca não chegou até você; confira seu e-mail e seu celular e fale com a biblioteca.
 opac-messages-title = { $count ->
     [one] Uma mensagem da biblioteca
@@ -6061,6 +6106,8 @@ studio-measure-sum = { $field }: soma
 studio-measure-mean = { $field }: média
 studio-measure-least = { $field }: menor
 studio-field-or = { $first } ou { $second }
+studio-measure-share = { $measure } (%)
+studio-run-totals = Total do relatório
 studio-measure-greatest = { $field }: maior
 studio-block-rows = Listar cada { $entity }
 studio-block-summary = Resumir por grupo cada { $entity }
@@ -9715,6 +9762,26 @@ to-catalog-done = Saiu da lista: { $title }.
 to-catalog-done-untitled = O título saiu da lista.
 to-catalog-gone = Nada mudou: este título já não estava na lista. Alguém o concluiu, o registro ficou completo ou o recebimento foi desfeito.
 to-catalog-pages = Páginas dos títulos recebidos
+
+## Valores padrão do registro novo (docs/specs/catalog/record-creation.md, itens 37 a 46).
+defaults-title = Valores padrão do registro novo
+defaults-intro = Com o que o registro novo começa, um conjunto para cada tipo de conteúdo. Cada valor vem marcado no formulário até quem cataloga confirmar ou mudar. Os registros já guardados nunca mudam.
+defaults-open-catalog = Para criar ou mudar um conjunto, abra um registro novo no catálogo, preencha o que se repete e escolha “Guardar como valores padrão”.
+defaults-none = Ainda não há valores padrão: o registro novo começa como livro impresso.
+defaults-remove = Retirar
+defaults-remove-of = Retirar os valores padrão de { $content }
+defaults-removed = Valores padrão retirados: { $content }.
+defaults-stale = Nada foi retirado: alguém mudou estes valores enquanto isso. A página mostra como estão agora.
+defaults-yes = sim
+defaults-start = Começar com
+defaults-keep = Guardar como valores padrão
+defaults-replace = Substituir os valores padrão
+defaults-kept = Guardados como valores padrão de { $content }. Títulos, identificadores e ligações com outros registros ficaram de fora. Este registro ainda não foi criado.
+defaults-replace-ask = { $content } já tem valores padrão. Nada foi guardado ainda: aperte de novo para substituir.
+defaults-error-content = Escolha um tipo de conteúdo: os valores padrão são guardados para ele.
+trail-defaults-kept = guardou os valores padrão de { $content }
+trail-defaults-removed = retirou os valores padrão de { $content }
+edit-default = valor padrão
 
 ## O que a biblioteca espera de um registro (docs/specs/catalog/quality-rules.md).
 quality-rules-title = O que a biblioteca espera de um registro
