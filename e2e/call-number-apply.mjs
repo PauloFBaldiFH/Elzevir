@@ -145,6 +145,42 @@ async function generate(page) {
   return apply;
 }
 
+/** The parts of a layout as rows (section 36): opening changes nothing, the keyboard moves a
+ * part, and the written layout follows. Nothing is saved. */
+async function buildLayout(context, base, name) {
+  const page = await context.newPage();
+  await page.goto(`${base}/equipe/admin/catalogo`);
+  await page.locator("#call-profiles summary", { hasText: "Set" }).click();
+  const form = page.locator("form.call-profile").filter({ has: page.locator('input[name="name"][value="Set"]') });
+  const layout = form.locator('input[name="layout"]');
+  const order = () => form.locator(".call-builder li").evaluateAll((rows) => rows.filter((row) => row.querySelector("[type=checkbox]").checked).map((row) => row.dataset.part));
+  assert.equal(await layout.inputValue(), "{class};v. {volume}", `${name}: opening keeps the layout`);
+  assert.deepEqual(await order(), ["class", "volume"], `${name}: the parts in order`);
+
+  await form.getByRole("button", { name: "Move up: Volume" }).focus();
+  await page.keyboard.press("Enter");
+  assert.equal(await layout.inputValue(), "v. {volume};{class}", `${name}: the volume moved up`);
+  // The first row cannot go up, so the focus goes to the button that still works.
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute("aria-label")), "Move down: Volume");
+  await until(page, async () => (await form.locator("output").textContent()).includes("v. 3 005.1"), `${name}: the examples of the new order`);
+
+  await form.getByRole("checkbox", { name: "Copy number" }).check();
+  await form.getByRole("textbox", { name: "Text before: Copy number" }).fill("ex. ");
+  assert.equal(await layout.inputValue(), "v. {volume};{class};ex. {copy}", `${name}: a part added`);
+  await form.getByRole("textbox", { name: "Text after: Copy number" }).fill(";");
+  assert.equal(await layout.inputValue(), "v. {volume};{class};ex. {copy}", `${name}: a semicolon is refused`);
+  assert.equal(await form.evaluate((form) => form.checkValidity()), false, `${name}: and the form does not go`);
+  await form.getByRole("textbox", { name: "Text after: Copy number" }).fill("");
+
+  // The written layout is read back, and a mistake in it is said.
+  await layout.fill("{class};{nothing}");
+  await until(page, () => form.locator(".call-builder [role=alert]").isVisible(), `${name}: the unread layout`);
+  await layout.fill("R {inventory};{class}");
+  assert.equal(await form.locator(".call-builder [role=alert]").isVisible(), false);
+  assert.deepEqual(await order(), ["inventory", "class"], `${name}: the written parts`);
+  await page.close();
+}
+
 async function run(name, browser, base, dir) {
   const title = `Synthetic call ${name}`;
   const context = await browser.newContext({ locale: "en-US", viewport: { width: 1440, height: 900 } });
@@ -328,6 +364,7 @@ async function run(name, browser, base, dir) {
   await until(page, async () => (await callNumber(page, before + 1)) === "500 v. II", `${name}: the volumes applied`);
   assert.equal(await callNumber(page, before), "500 v. I", `${name}: the first volume`);
   assert.equal(await callNumber(page, 0), "S200", `${name}: a row with a number keeps it`);
+  await buildLayout(context, base, name);
   await context.close();
 }
 
