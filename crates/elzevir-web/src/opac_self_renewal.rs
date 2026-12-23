@@ -55,7 +55,10 @@ async fn read(
     enrolments: Arc<dyn OwnEnrolments>,
     patron: PatronId,
 ) -> Result<OwnRenewal, Response> {
-    let (day, base) = (today(state), state.inner.config.enrolment_renewal_base);
+    let policy = crate::policy_in_force::read(state)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let (day, base) = (today(state), policy.enrolment_renewal_base().value);
     match tokio::task::spawn_blocking(move || enrolments.own_renewal(patron, day, base)).await {
         Ok(Ok(Some(own))) => Ok(own),
         Ok(Ok(None)) => Err(Redirect::to("/conta/entrar").into_response()),
@@ -214,7 +217,11 @@ async fn renew(
         }
         Some(true) => {}
     }
-    let (day, base) = (today(&state), state.inner.config.enrolment_renewal_base);
+    let policy = match crate::policy_in_force::read(&state).await {
+        Ok(policy) => policy,
+        Err(status) => return status.into_response(),
+    };
+    let (day, base) = (today(&state), policy.enrolment_renewal_base().value);
     match tokio::task::spawn_blocking(move || enrolments.renew_own(patron, day, base)).await {
         Ok(Ok(Ok(_))) => Redirect::to("/conta?aviso=inscricao").into_response(),
         Ok(Ok(Err(PatronRefusal::UnknownPatron))) => Redirect::to("/conta/entrar").into_response(),
