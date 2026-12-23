@@ -371,6 +371,59 @@ impl Z3950Access {
     }
 }
 
+impl ServerEntry {
+    /// Whether it is the same server as `other`, whatever the names (item 9c): the
+    /// protocol, the kind of records, the address, the port and the databases.
+    #[must_use]
+    pub fn is_same_server(&self, other: &Self) -> bool {
+        self.records == other.records
+            && match (&self.access, &other.access) {
+                (ServerAccess::Sru(one), ServerAccess::Sru(two)) => {
+                    let (one, two) = (host_and_path(&one.url), host_and_path(&two.url));
+                    one.0.eq_ignore_ascii_case(two.0) && one.1 == two.1
+                }
+                (ServerAccess::Z3950(one), ServerAccess::Z3950(two)) => {
+                    one.host.eq_ignore_ascii_case(&two.host)
+                        && one.port == two.port
+                        && one.databases == two.databases
+                }
+                _ => false,
+            }
+    }
+
+    /// Its name, or the first with a number, "Example (2)", that is not `taken` (item 9b).
+    #[must_use]
+    pub fn free_name(&self, taken: impl Fn(&str) -> bool) -> String {
+        let mut name = self.name.clone();
+        let mut nth = 1;
+        while taken(&name) {
+            nth += 1;
+            let number = format!(" ({nth})");
+            let kept: String = self
+                .name
+                .chars()
+                .take(MAX_NAME_CHARS.saturating_sub(number.len()))
+                .collect();
+            name = format!("{}{number}", kept.trim_end());
+        }
+        name
+    }
+}
+
+/// An SRU address as its scheme and host, whose case does not matter, and its path.
+fn host_and_path(url: &str) -> (&str, &str) {
+    let host = url
+        .split_once("://")
+        .map_or(0, |(scheme, _)| scheme.len() + 3);
+    let path = url
+        .bytes()
+        .enumerate()
+        .skip(host)
+        .find(|(_, byte)| *byte == b'/')
+        .map_or(url.len(), |(at, _)| at);
+    url.split_at(path)
+}
+
 /// A server as the list keeps it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceServer {
@@ -454,6 +507,8 @@ pub enum ServerCommand {
     },
     /// The servers of `elzevir.toml`, on the first start that finds any (item 3).
     EnterFromFile(Vec<ServerEntry>),
+    /// The servers of the Koha the library comes from (item 9), after those listed.
+    MigrateKoha(Vec<ServerEntry>),
 }
 
 impl ServerCommand {
@@ -474,6 +529,7 @@ impl ServerCommand {
             Self::Remove { .. } => "sources.remove_server",
             Self::Mark { .. } => "sources.mark_server",
             Self::EnterFromFile(_) => "sources.enter_servers_of_file",
+            Self::MigrateKoha(_) => "sources.migrate_koha_servers",
         }
     }
 }
@@ -496,6 +552,21 @@ pub enum ServerOutput {
     Marked,
     /// The servers of the file that entered. None when they had entered before.
     Entered(Vec<ServerId>),
+    /// The servers of another list that entered, and what became of the rest.
+    Brought(Brought),
+}
+
+/// What became of the servers of another list (items 9b and 9c).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Brought {
+    /// The servers that entered.
+    pub entered: Vec<ServerId>,
+    /// How many of them are in use.
+    pub in_use: usize,
+    /// The names of those that did not, because the list already has the same server.
+    pub listed: Vec<String>,
+    /// The names already taken, each with the one its server got.
+    pub renamed: Vec<(String, String)>,
 }
 
 /// Why a change was refused.
@@ -732,6 +803,49 @@ mod tests {
             charset.to_string(),
             "encoding must be auto, utf-8 or marc-8 with syntax usmarc, not iso-5426"
         );
+    }
+
+    #[test]
+    fn the_same_server_is_told_by_its_address_and_not_by_its_name() {
+        use ServerRecords::{Authority, Bibliographic};
+        let one = z3950(Bibliographic, |_| {}).checked().unwrap();
+        let same = |change: fn(&mut Z3950Access)| {
+            let other = z3950(Bibliographic, change).checked().unwrap();
+            one.is_same_server(&ServerEntry {
+                name: "Outro nome".to_owned(),
+                ..other
+            })
+        };
+        assert!(same(|a| a.host = "Z.EXAMPLE.org".to_owned()));
+        assert!(same(|a| a.charset = RecordCharset::Utf8));
+        assert!(!same(|a| a.port = 2100));
+        assert!(!same(|a| a.databases = vec!["Livros".to_owned()]));
+        assert!(!one.is_same_server(&z3950(Authority, |_| {}).checked().unwrap()));
+        let at = |url: &str| {
+            let mut entry = sru(Bibliographic, &[]);
+            if let ServerAccess::Sru(access) = &mut entry.access {
+                url.clone_into(&mut access.url);
+            }
+            entry.checked().unwrap()
+        };
+        let catalog = at("https://sru.example.org/catalogo");
+        assert!(catalog.is_same_server(&at("https://SRU.example.org/catalogo/")));
+        assert!(!catalog.is_same_server(&at("https://sru.example.org/Catalogo")));
+        assert!(!catalog.is_same_server(&at("https://sru.example.org")));
+        assert!(!catalog.is_same_server(&one));
+    }
+
+    #[test]
+    fn a_taken_name_gains_a_number_and_still_fits() {
+        let mut entry = sru(ServerRecords::Bibliographic, &[]);
+        entry.name = "Exemplo".to_owned();
+        assert_eq!(entry.free_name(|_| false), "Exemplo");
+        let taken = ["Exemplo", "Exemplo (2)"];
+        assert_eq!(entry.free_name(|name| taken.contains(&name)), "Exemplo (3)");
+        entry.name = "é".repeat(MAX_NAME_CHARS);
+        let long = entry.free_name(|name| !name.ends_with("(12)"));
+        assert_eq!(long.chars().count(), MAX_NAME_CHARS);
+        assert!(long.ends_with("é (12)"));
     }
 
     #[test]

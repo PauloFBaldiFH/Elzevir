@@ -6,7 +6,7 @@ use std::time::Duration;
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::{Checked, open};
 use elzevir_app::reports::model::{BRANCHES, EntityId, Kind, Pick};
-use elzevir_app::reports::run::{Asked, DEADLINE, MAX_PAGE, Narrow, ReportPage, RunError};
+use elzevir_app::reports::run::{Asked, DEADLINE, MAX_PAGE, Narrow, Piece, ReportPage, RunError};
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::StaffId;
 use rusqlite::Connection;
@@ -102,6 +102,7 @@ fn a_page_comes_with_the_total_of_the_whole() {
                     Some(Cell::Text(format!("Hub {id}")))
                 ])
                 .to_vec(),
+            heads: Vec::new(),
             total: 450,
             totals: None,
             branches: None,
@@ -278,7 +279,14 @@ fn every_line_is_visited_in_order_until_the_visitor_breaks() {
     let report = hubs();
     let run = |stop: usize| {
         let mut seen = Vec::new();
-        let mut push = |line: Vec<Option<Cell>>| {
+        let mut push = |piece| {
+            let line = match piece {
+                Piece::Heads(heads) => {
+                    assert!(seen.is_empty() && heads.is_empty());
+                    return ControlFlow::Continue(());
+                }
+                Piece::Line(line) => line,
+            };
             seen.extend(line.into_iter().next().flatten());
             if seen.len() == stop {
                 ControlFlow::Break(())
