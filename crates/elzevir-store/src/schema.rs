@@ -1238,6 +1238,8 @@ const MIGRATIONS: &[&str] = &[
     // a report", item 7).
     "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
      CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
+    // 288: what each batch changed in the patrons (patron-batches.md).
+    include_str!("patron_batches.sql"),
 ];
 
 /// The migration that creates `match_keys`.

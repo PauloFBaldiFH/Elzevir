@@ -21,6 +21,18 @@
 {% if let Some(vendor) = vendor %}<section class="claim-issues" aria-labelledby="claim-vendor-title">
   <h2 id="claim-vendor-title">{% if let Some(url) = vendor.url %}<a href="{{ url }}">{{ vendor.name }}</a>{% else %}{{ vendor.name }}{% endif %}</h2>
   {% if let Some(recipients) = vendor.recipients %}<p class="claim-recipients">{{ recipients }}</p>{% else %}<p class="codes-alert codes-refused" role="alert">{{ t.get("claims-no-contact") }}</p>{% endif %}
+  {% if let Some(preview) = preview %}<section class="claim-preview" aria-labelledby="claim-preview-title">
+    <h3 id="claim-preview-title" tabindex="-1" autofocus>{{ preview.title }}</h3>
+    <p class="muted">{{ t.get("claims-preview-hint") }}</p>
+    <p><strong>{{ preview.subject }}</strong></p>
+    <div class="notice-preview-text">{{ preview.body }}</div>
+    <form method="post" action="{{ action }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="fornecedor" value="{{ vendor.id }}">
+      {% for issue in preview.issues %}<input type="hidden" name="fasciculo" value="{{ issue }}">{% endfor %}
+      <p class="subscription-actions claim-actions"><button type="submit" name="acao" value="enviar" class="tool-btn tool-primary">{{ t.get("claims-send-this") }}</button></p>
+    </form>
+  </section>{% endif %}
   {% if vendor.rows.is_empty() %}<p class="muted">{{ t.get("claims-vendor-none") }}</p>{% else %}
   <form method="post" action="{{ action }}" class="issue-tick-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -49,7 +61,7 @@
         <td class="issue-note" data-label="{{ t.get("subscription-issues-note") }}">{{ row.note }}</td>
       </tr>{% endfor %}</tbody>
     </table></div>
-    {% if can_send && vendor.recipients.is_some() %}<p class="subscription-actions claim-actions"><button type="submit" class="tool-btn tool-primary">{{ t.get("claims-send") }}</button></p>{% endif %}
+    {% if can_send && vendor.recipients.is_some() %}<p class="subscription-actions claim-actions"><button type="submit" name="acao" value="ver" class="tool-btn">{{ t.get("claims-see") }}</button><button type="submit" name="acao" value="ver-todos" class="tool-btn">{{ t.get("claims-see-all") }}</button><button type="submit" name="acao" value="enviar" class="tool-btn tool-primary">{{ t.get("claims-send") }}</button></p>{% endif %}
   </form>{% endif %}
 </section>{% else %}<p class="muted">{{ t.get("claims-choose") }}</p>{% endif %}
 {% endif %}
