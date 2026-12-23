@@ -7,7 +7,6 @@ use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm, Impossible};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use jiff::Zoned;
 use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
@@ -185,7 +184,7 @@ impl ReturnDate {
 }
 
 /// A checkin that happened.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckedIn {
     /// Who had the Item, when its loan ended.
     pub patron: Option<PatronId>,
@@ -211,6 +210,9 @@ pub struct CheckedIn {
     pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
     /// The check-in was recorded as an in-house use (Koha: `LocalUse`).
     pub local_use: bool,
+    /// What the patron wrote about the loan that ended
+    /// (docs/specs/circulation/loan-notes.md, item 7).
+    pub note: Option<crate::loan_notes::LoanNote>,
     /// When the Item had come back, when this reading only repeats that check-in.
     pub repeats: Option<DateTime>,
 }
@@ -481,7 +483,8 @@ pub trait LoanDesk: Send + Sync {
     /// When storage fails.
     fn loans(&self, patron: PatronId) -> Result<Vec<PatronLoan>, CirculationDeskError>;
 
-    /// The patron's restrictions that hold on `today`, by kind.
+    /// The patron's restrictions that hold on `today`: the ones of the rules by kind, then
+    /// the staff's, oldest first.
     ///
     /// # Errors
     ///
@@ -490,7 +493,17 @@ pub trait LoanDesk: Send + Sync {
         &self,
         patron: PatronId,
         today: Date,
-    ) -> Result<Vec<(RestrictionKind, SuspensionEnd)>, CirculationDeskError>;
+    ) -> Result<Vec<crate::restrictions::HeldRestriction>, CirculationDeskError>;
+
+    /// The library's restriction types, by name (docs/specs/circulation/suspension.md,
+    /// item 14).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn restriction_types(
+        &self,
+    ) -> Result<Vec<crate::restrictions::RestrictionType>, CirculationDeskError>;
 
     /// What the patron owes: the outstanding debits.
     ///
@@ -588,6 +601,23 @@ pub trait LoanDesk: Send + Sync {
     ///
     /// When storage fails.
     fn holds(&self, patron: PatronId) -> Result<Vec<PatronHold>, CirculationDeskError>;
+
+    /// The branches where the patron may have their own `hold` picked up instead, as the
+    /// rules stand on `today` (docs/specs/opac/patron-account.md, item 25b); the refusal
+    /// when the hold does not move now, and `None` when it is not a hold of the patron.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn pickup_choices(
+        &self,
+        patron: PatronId,
+        hold: crate::holds::HoldId,
+        today: Date,
+    ) -> Result<
+        Option<Result<crate::holds::PickupChoices, crate::holds::PickupChangeRefusal>>,
+        CirculationDeskError,
+    >;
 
     /// What the patron's hold form offers for `instance` on `today`: the next Item
     /// available and the Items the patron may choose (docs/specs/circulation/holds.md,

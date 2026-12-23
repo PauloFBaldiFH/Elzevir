@@ -13,10 +13,12 @@ use elzevir_domain::patron::PatronCategoryId;
 use rusqlite::{Connection, params};
 
 use crate::catalog::exists;
+use crate::hold_suspension::{resume_suspended_holds, suspend_hold};
+use crate::overdue_fines::charge_overdues;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages, due_notices,
-    hold_reasons, holds, loans, notice_center, notices, renewals, returns, transfers,
-    waiting_holds,
+    hold_pickup, hold_reasons, holds, loan_notes, loans, notice_center, notices, renewals, returns,
+    transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -88,16 +90,14 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds::act(connection, change),
         CirculationCommand::MoveHold(change) => crate::hold_queue::move_hold(connection, change),
         CirculationCommand::CollectWaitingHold(read) => waiting_holds::collect(connection, read),
-        CirculationCommand::ChargeOverdues { at } => {
-            crate::overdue_fines::charge_overdues(connection, at, &policy)
-        }
+        CirculationCommand::ChargeOverdues { at } => charge_overdues(connection, at, &policy),
         CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at),
-        CirculationCommand::SuspendHold(request) => {
-            crate::hold_suspension::suspend_hold(connection, request)
+        CirculationCommand::SuspendHold(request) => suspend_hold(connection, request),
+        CirculationCommand::ChangeHoldPickup(change) => {
+            hold_pickup::change(connection, change, &policy)
         }
-        CirculationCommand::ResumeSuspendedHolds { at } => {
-            crate::hold_suspension::resume_suspended_holds(connection, at)
-        }
+        CirculationCommand::LoanNote(note) => loan_notes::apply(connection, note, &policy),
+        CirculationCommand::ResumeSuspendedHolds { at } => resume_suspended_holds(connection, at),
         CirculationCommand::MarkLongOverdue { at, settings } => {
             crate::long_overdue::mark_long_overdue(connection, at, settings)
         }
@@ -125,15 +125,16 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::LiftRestriction { patron, kind } => {
             lift_restriction(connection, *patron, *kind)
         }
+        CirculationCommand::StaffRestriction(command) => {
+            crate::manual_restrictions::apply(connection, command, tx.actor())
+        }
         CirculationCommand::QueueOverdueNotices { at } => {
             notices::queue_overdue_notices(connection, at, &policy)
         }
         CirculationCommand::SetDueNotices { category, notices } => {
             due_notices::set_category(connection, *category, *notices)
         }
-        CirculationCommand::QueueDueNotices { at } => {
-            due_notices::queue_due_notices(connection, at)
-        }
+        CirculationCommand::QueueDueNotices { at } => due_notices::queue(connection, at),
         CirculationCommand::QueueExpiryNotices { at, phone } => {
             crate::expiry_notices::queue_expiry_notices(connection, at, (&policy, *phone))
         }

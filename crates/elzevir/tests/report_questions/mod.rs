@@ -4,6 +4,7 @@
 
 mod blocks;
 mod files;
+mod pressed;
 mod summaries;
 
 use std::fmt::Write as _;
@@ -286,7 +287,7 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
     assert_eq!(barcodes(&last)[..2], ["C1200", "C1196"]);
     assert!(last.contains(r#"aria-sort="descending"><button name="sort" value="1">Barcode"#));
     assert!(last.contains(r#"<input type="hidden" name="q.branch" value="72">"#));
-    assert!(last.contains(r#"<input type="hidden" name="sort" value="-1">"#));
+    assert!(last.contains(r#"<input type="hidden" name="sorted" value="-1">"#));
     assert!(last.contains("<option selected>20</option>"));
     // Every line ties, so they follow the author's order.
     assert_eq!(barcodes(&page("sort=2"))[..2], ["C0004", "C0008"]);
@@ -413,4 +414,53 @@ fn a_list_is_one_column_with_its_name_and_sorts_the_report() {
     assert!(place(&page, without) < place(&page, with));
     let turned = sorted("sort=-3");
     assert!(place(&turned, with) < place(&turned, without));
+}
+
+#[test]
+fn the_block_editor_gets_the_model_with_the_lists_of_this_library() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    stacks(&db);
+    let (_server, addr) = start(data.path());
+    let path = format!("{STUDIO}/blocos");
+    let sender = sign_in(addr, "sender");
+    let answer = request(addr, "GET", &path, &sender, "");
+    assert_status(&answer, 200);
+    let head = answer.to_lowercase();
+    assert!(head.contains("cache-control: no-store") && head.contains("application/json"));
+    let (_, body) = answer.split_once("\r\n\r\n").unwrap();
+    let model: Value = serde_json::from_str(body).unwrap();
+
+    assert_eq!(model["order"][0], "item");
+    assert_eq!(model["words"]["rows"], "List each %1");
+    let field = |entity: &str, name: &str| {
+        let fields = model["entities"][entity]["fields"].as_array().unwrap();
+        fields.iter().find(|field| field["name"] == name).unwrap()
+    };
+    let names = |field: &Value| {
+        let list = usize::try_from(field["list"].as_u64().unwrap()).unwrap();
+        model["lists"][list].clone()
+    };
+    // The names are those of the library, and one list serves every field that uses it.
+    let branches = names(field("branch", "id"));
+    assert!(branches.as_array().unwrap().contains(&json!([72, "West"])));
+    let policies = names(field("item", "policy"));
+    assert!(policies.as_array().unwrap().contains(&json!([71, "Shelf"])));
+    assert_eq!(names(field("item", "lost")), json!([[1, "Yes"], [0, "No"]]));
+    assert_eq!(
+        field("item", "lost")["list"],
+        field("contribution", "is_primary")["list"]
+    );
+    assert_eq!(field("item", "barcode")["list"], Value::Null);
+    assert_eq!(field("item", "call_number")["kind"], "call_number");
+
+    // Only for an account of the Studio.
+    assert_status(&request(addr, "GET", &path, "", ""), 303);
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_studio'",
+        [],
+    )
+    .unwrap();
+    let refused = request(addr, "GET", &path, &sender, "");
+    assert_status(&refused, 403);
 }

@@ -159,7 +159,7 @@ async fn open(
         .map(|(_, asked)| match asked.choice? {
             Choice::Named(_) => lists.next(),
             Choice::Fixed(list) => Some(lines::fixed(t, list)),
-            Choice::YesNo => Some(vec![(1, t.get("choice-yes")), (0, t.get("choice-no"))]),
+            Choice::YesNo => Some(lines::yes_or_no(t)),
         })
         .collect();
     Ok(Opened {
@@ -229,7 +229,7 @@ async fn answer(
         }
     };
     let field = |name| values(&typed, name).next();
-    let view = View::read(field("page"), field("size"), field("sort"));
+    let view = View::read(field);
     let refuse = |(status, why)| opened.page(&state, status, &typed, Outcome::Refused(why));
     if let Some(format) = field("format") {
         let Some(format) = files::Format::named(format, &files::csv_options(t, &typed)) else {
