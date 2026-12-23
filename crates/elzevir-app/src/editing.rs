@@ -60,6 +60,8 @@ pub enum Edit {
     Restore(crate::record_bin::Restore),
     /// Brings everything of a deletion back (docs/specs/catalog/record-bin.md, item 36).
     RestoreDeletion(crate::record_bin::RestoreDeletion),
+    /// Says a title received is cataloged (docs/specs/catalog/quality-rules.md, item 26).
+    FinishCataloging(elzevir_domain::catalog::InstanceId),
     /// Deletes for good what a deletion has in the bin (docs/specs/catalog/record-bin.md,
     /// item 42).
     PurgeDeletion(crate::record_bin::PurgeDeletion),
@@ -125,6 +127,7 @@ impl From<Edit> for CatalogCommand {
             Edit::DeleteBlock(deletion) => Self::DeleteBlock(deletion),
             Edit::Restore(restore) => Self::Restore(restore),
             Edit::RestoreDeletion(restore) => Self::RestoreDeletion(restore),
+            Edit::FinishCataloging(instance) => Self::FinishCataloging(instance),
             Edit::PurgeDeletion(purge) => Self::PurgeDeletion(purge),
             Edit::UndoSave(undo) => Self::UndoSave(undo),
             Edit::SavedList(change) => Self::ChangeSavedList(change),

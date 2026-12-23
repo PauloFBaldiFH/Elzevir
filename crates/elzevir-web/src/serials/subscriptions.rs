@@ -34,7 +34,7 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 
 /// The list's address.
-pub(super) const LIST: &str = "/equipe/periodicos/assinaturas";
+pub(crate) const LIST: &str = "/equipe/periodicos/assinaturas";
 
 /// Rows a page shows (item 22.2).
 const PAGE_ROWS: usize = 50;
