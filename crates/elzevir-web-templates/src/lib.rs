@@ -373,7 +373,10 @@ pub use staff_print_settings::{
 pub use staff_profiles::{
     MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
 };
-pub use staff_quality_rules::{QualityEntity, QualityGroup, QualityOption, QualityRulesPage};
+pub use staff_quality_rules::{
+    IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
+    QualityRulesPage,
+};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
