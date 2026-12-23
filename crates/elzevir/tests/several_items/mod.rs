@@ -60,6 +60,12 @@ fn three_items(data: &Path, several: bool) -> i64 {
     ana
 }
 
+/// The fields of a form where every one of `items` is checked under `name`.
+fn all_checked(name: &str, items: &[String]) -> String {
+    let fields: Vec<String> = items.iter().map(|id| format!("&{name}={id}")).collect();
+    fields.concat()
+}
+
 /// The Items the page lets the person choose, in order, by the name of their field.
 fn offered(page: &str, field: &str) -> Vec<String> {
     page.split(&format!("name=\"{field}\" value=\""))
@@ -98,7 +104,7 @@ fn a_patron_holds_the_items_checked_and_the_refused_ones_stay_with_why() {
     );
     let (token, pickup) = (csrf(&form).to_owned(), selected_option(&form).to_owned());
     let headers = format!("{patron}Content-Type: application/x-www-form-urlencoded\r\n");
-    let checked: String = items.iter().map(|id| format!("&item={id}")).collect();
+    let checked = all_checked("item", &items);
     // The third is one more than the rules allow on one record.
     let body = format!("csrf={token}&pickup={pickup}&last_day=2099-01-31{checked}");
     let some = request(address, "POST", path, &headers, &body);
@@ -156,7 +162,7 @@ fn the_staff_choose_the_items_of_one_title() {
         let body = format!("csrf={token}&op=place&registro=1&pickup={pickup}{fields}");
         request(address, "POST", STAFF, &headers, &body)
     };
-    let checked: String = items.iter().map(|id| format!("&exemplar={id}")).collect();
+    let checked = all_checked("exemplar", &items);
     // What was checked stays while the patron is not found.
     let nobody = post(&format!("{checked}&leitor="));
     assert_status(&nobody, 422);
