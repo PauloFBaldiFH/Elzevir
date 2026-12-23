@@ -33,8 +33,9 @@ use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
 use crate::library_lists::{sort_choices, titles};
+use crate::opac::BesideRows;
 use crate::opac::result_line;
-use crate::opac_lists::{Covers, covers_of, page_links};
+use crate::opac_lists::{beside, page_links};
 use crate::patron_login::{current_patron, no_store};
 use crate::security::{random_token, tokens_match};
 use crate::session::Live;
@@ -254,17 +255,17 @@ pub(crate) struct ListParams {
     aviso: Option<String>,
 }
 
-/// A page of a list as read, with its covers and, for its owner while patrons share
+/// A page of a list as read, with what is shown beside its rows and, for its owner while patrons share
 /// lists, how many of its links wait.
 struct Shown {
     list: OwnListPage,
-    covers: Covers,
+    beside: BesideRows,
     waiting: Option<usize>,
     /// Whether holds are placed on several of its titles at once.
     holding: bool,
 }
 
-/// Page `page` of list `id` as the patron sees it, with its covers; `Ok(None)` when they
+/// Page `page` of list `id` as the patron sees it, with what is shown beside its rows; `Ok(None)` when they
 /// neither own nor share it or the page is past the last.
 async fn read_page(
     state: &AppState,
@@ -277,11 +278,11 @@ async fn read_page(
     let patron = session.identity.id;
     let index = Arc::clone(&state.inner.opac.index);
     let catalog = Arc::clone(&state.inner.opac.catalog);
-    let covers = state.covers.clone();
+    let worker_state = state.clone();
     let sharing = state.inner.config.list_sharing.is_some();
     let read = tokio::task::spawn_blocking(move || {
         let shown = own_list(&*lists, &*index, &*catalog, (patron, id), sort, page)?;
-        let covers = covers_of(covers.as_ref(), shown.as_ref().map(|shown| &shown.page));
+        let beside = beside(&worker_state, shown.as_ref().map(|shown| &shown.page));
         let owned = shown
             .as_ref()
             .is_some_and(|shown| shown.standing == ListStanding::Owner);
@@ -290,17 +291,17 @@ async fn read_page(
         } else {
             None
         };
-        Ok::<_, elzevir_app::opac_lists::OpacListError>((shown, covers, waiting))
+        Ok::<_, elzevir_app::opac_lists::OpacListError>((shown, beside, waiting))
     })
     .await;
-    let Ok(Ok((shown, covers, waiting))) = read else {
+    let Ok(Ok((shown, beside, waiting))) = read else {
         return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
     };
     Ok(shown
         .filter(|shown| page == 1 || !shown.page.rows.is_empty())
         .map(|list| Shown {
             list,
-            covers,
+            beside,
             waiting,
             holding,
         }))
@@ -348,7 +349,7 @@ fn list_page(
     session: &Live<PatronIdentity>,
     Shown {
         list: shown,
-        covers,
+        beside,
         waiting,
         holding,
     }: &Shown,
@@ -375,7 +376,7 @@ fn list_page(
         .iter()
         .map(|row| ResultLine {
             picking: *holding,
-            ..result_line(row, covers)
+            ..result_line(row, beside)
         })
         .collect();
     let changes_entries = may(shown.standing, shown.who_may_change, ListAct::ChangeEntries);
