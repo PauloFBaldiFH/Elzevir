@@ -1256,29 +1256,41 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_patron_block_columns`,
     // `circulation_settings::add_auto_return_column`.
     "",
-    // 293: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    // 293: the hold of who suggested a purchase (suggestions.md, item 24a): the choice's
+    // column and what the notice says of it, both added when missing by
+    // `circulation_settings::add_suggester_hold_column` and
+    // `suggestion_decisions::add_hold_column`.
+    "SELECT 1;",
+    // 294: what arrived of what a staff member ordered (noticeboard.md, item 10).
+    include_str!("order_arrivals.sql"),
+    // 295: how the patrons of a category renew their own enrolment (self-renewal.md, item
+    // 1), columns added by `self_renewal::add_columns` when missing.
+    "SELECT 1;",
+    // 296: records with a number in common that are not one (record-merge.md, item 46).
+    include_str!("records_apart.sql"),
+    // 297: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
     include_str!("opac_account_settings.sql"),
-    // 294: the choices about the money of a lost Item and about credits (lost-items.md, items 4
+    // 298: the choices about the money of a lost Item and about credits (lost-items.md, items 4
     // and 16; account.md, item 40), columns added by
     // `circulation_settings::add_lost_item_columns`,
     // `circulation_settings::add_auto_credits_column`.
     "",
-    // 295: the second copy of a title, holds filled at check-in and what may be held
+    // 299: the second copy of a title, holds filled at check-in and what may be held
     // (desk-exceptions.md, item 33; holds.md, items 6a and 14a), columns added by
     // `circulation_settings::add_several_copies_column`,
     // `circulation_settings::add_fill_holds_column`,
     // `circulation_settings::add_hold_subject_columns`.
     "",
-    // 296: the choices about staff accounts (policy-choices.md, item 42).
+    // 300: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
-    // 297: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // 301: the choices about closed days, overdue restrictions, renewals and withdrawing
     // (policy-choices.md, items 43 to 46), columns added by
     // `circulation_settings::add_hold_closed_days_columns`,
     // `circulation_settings::add_overdue_ends_columns`,
     // `circulation_settings::add_renew_with_copies_columns`,
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
-    // 298: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // 302: the choices about held Items, sign-ins, long overdues and scanned barcodes
     // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
     // `circulation_settings::add_held_items_columns`,
     // `circulation_settings::add_sign_in_columns`,
@@ -1460,14 +1472,18 @@ const LIBRARY_CHOICES_VERSION: i64 = 290;
 const ON_THE_WAY_VERSION: i64 = 291;
 /// The migration that adds the rows of the block matrix.
 const BLOCK_ROWS_VERSION: i64 = 292;
+/// The migration of the hold for who suggested a purchase (W3-24).
+const SUGGESTER_HOLD_VERSION: i64 = 293;
+/// The version that adds how a category's patrons renew their own enrolment.
+const SELF_RENEWAL_VERSION: i64 = 295;
 /// The migration that adds the choices about the money of a lost Item and about credits.
-const MONEY_CHOICES_VERSION: i64 = 294;
+const MONEY_CHOICES_VERSION: i64 = 298;
 /// The migration that adds the second copy of a title, holds filled at check-in and what may be held.
-const HOLD_SUBJECTS_VERSION: i64 = 295;
+const HOLD_SUBJECTS_VERSION: i64 = 299;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
-const LOAN_ENDS_VERSION: i64 = 297;
+const LOAN_ENDS_VERSION: i64 = 301;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
-const DESK_CHOICES_VERSION: i64 = 298;
+const DESK_CHOICES_VERSION: i64 = 302;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1756,6 +1772,11 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_patron_block_columns(connection)?;
             crate::circulation_settings::add_auto_return_column(connection)?;
         }
+        SUGGESTER_HOLD_VERSION => {
+            crate::circulation_settings::add_suggester_hold_column(connection)?;
+            crate::suggestion_decisions::add_hold_column(connection)?;
+        }
+        SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
         MONEY_CHOICES_VERSION => {
             crate::circulation_settings::add_lost_item_columns(connection)?;
             crate::circulation_settings::add_auto_credits_column(connection)?;

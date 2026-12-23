@@ -284,7 +284,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         links: &[],
         through: Some("notices"),
         personal: &[],
-        other: &["notice_id", "title", "author", "reason"],
+        other: &["notice_id", "title", "author", "reason", "hold"],
         export: &["notice_suggestions"],
         anonymized: Anonymized::Kept,
         movement: &[],

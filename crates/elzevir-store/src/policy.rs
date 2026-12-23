@@ -5,11 +5,8 @@
 //! its own. Both read the institution row in the operation's own transaction, so a choice
 //! saved on screen applies to the next operation, with no cache to empty.
 
-use std::borrow::Cow;
-
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
-use elzevir_domain::barcode_filter::BarcodeFilter;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::checkout::LostItemCheckout;
@@ -22,7 +19,6 @@ use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
-use elzevir_domain::opac_policy::OpacRow;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -30,9 +26,9 @@ use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow,
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::service_idle::ServiceIdle;
-use elzevir_domain::staff_policy::StaffRow;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
+use elzevir_domain::barcode_filter::BarcodeFilter;
 use rusqlite::{Connection, OptionalExtension, Row};
 
 use crate::ElzevirStore;
@@ -110,50 +106,6 @@ fn named<T>(
         .and_then(from_koha))
 }
 
-/// The institution row of the `opac` domain, `opac_account_settings`; empty when a fixture rebuilt
-/// a schema without it.
-pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
-    Ok(connection
-        .query_row(
-            "SELECT patron_details, approve_details, password_change, row_version
-               FROM opac_account_settings WHERE id = 1",
-            [],
-            |row| {
-                Ok(OpacRow {
-                    patron_details: flag(row, 0)?,
-                    approve_details: flag(row, 1)?,
-                    password_change: flag(row, 2)?,
-                    row_version: row.get(3)?,
-                })
-            },
-        )
-        .optional()?
-        .unwrap_or(OpacRow::EMPTY))
-}
-
-/// The institution row of the `staff` domain, `staff_settings`; empty when a fixture rebuilt
-/// a schema without it.
-pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
-    Ok(connection
-        .query_row(
-            "SELECT protect_system_accounts, record_sign_ins, row_version,
-                    wrong_passwords_before_wait, session_minutes
-               FROM staff_settings WHERE id = 1",
-            [],
-            |row| {
-                Ok(StaffRow {
-                    protect_system_accounts: flag(row, 0)?,
-                    record_sign_ins: flag(row, 1)?,
-                    row_version: row.get(2)?,
-                    wrong_passwords_before_wait: row.get(3)?,
-                    session_minutes: row.get(4)?,
-                })
-            },
-        )
-        .optional()?
-        .unwrap_or(StaffRow::EMPTY))
-}
-
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 #[expect(clippy::too_many_lines, reason = "one line for each column")]
@@ -185,12 +137,13 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     total_holds_limit, allow_too_many_override, allow_not_for_loan_override,
                     lost_item_checkout, block_withdrawn_returns, block_lost_returns,
                     overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out,
-                    charge_lost_items, forgive_lost_item_fine, lost_refund_days,
-                    paid_lost_refund_days, auto_use_credits, allow_several_copies,
-                    fill_holds_at_checkin, holds_on_damaged_items, holds_on_own_loans,
-                    pickup_skips_closed_days, expire_holds_on_closed_days, overdue_restriction_end,
-                    debt_blocks_automatic_renewal, renew_when_copies_fill_holds,
-                    block_withdrawing_when, allow_held_item_checkout, barcode_filter
+                    hold_for_suggester, charge_lost_items, forgive_lost_item_fine,
+                    lost_refund_days, paid_lost_refund_days, auto_use_credits,
+                    allow_several_copies, fill_holds_at_checkin, holds_on_damaged_items,
+                    holds_on_own_loans, pickup_skips_closed_days, expire_holds_on_closed_days,
+                    overdue_restriction_end, debt_blocks_automatic_renewal,
+                    renew_when_copies_fill_holds, block_withdrawing_when, allow_held_item_checkout,
+                    barcode_filter
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -214,9 +167,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     decrease_loan_high_holds_control: named(row, 16, HighHoldsControl::from_koha)?,
                     decrease_loan_high_holds_value: whole(row, 17)?,
                     decrease_loan_high_holds_duration: whole(row, 18)?,
-                    decrease_loan_high_holds_ignore_statuses: text(row, 19)?
-                        .as_deref()
-                        .map(IgnoredStatuses::from_koha),
+                    decrease_loan_high_holds_ignore_statuses: text(row, 19)?.as_deref().map(IgnoredStatuses::from_koha),
                     membership_expiry_days_notice: whole(row, 20)?,
                     hold_reminder_days: whole(row, 21)?,
                     welcome_email: row.get(22)?,
@@ -227,9 +178,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     notify_borrower_departure: whole(row, 27)?,
                     cardnumber_shortest: whole(row, 28)?,
                     cardnumber_longest: whole(row, 29)?,
-                    dependent_prefill_fields: text(row, 30)?
-                        .as_deref()
-                        .map(SharedFields::from_names),
+                    dependent_prefill_fields: text(row, 30)?.as_deref().map(SharedFields::from_names),
                     update_expiry_date_on_category_change: on_change(row, 31)?,
                     update_messaging_prefs_on_category_change: on_change(row, 32)?,
                     service_idle: named(row, 33, ServiceIdle::from_name)?,
@@ -240,9 +189,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     email_overdues_no_email: row.get(38)?,
                     item_barcode_fallback_search: row.get(39)?,
                     restrict_failed_notices: row.get(40)?,
-                    patron_changes_pickup: text(row, 41)?
-                        .as_deref()
-                        .map(MovableStatuses::from_koha),
+                    patron_changes_pickup: text(row, 41)?.as_deref().map(MovableStatuses::from_koha),
                     patron_loan_notes: row.get(42)?,
                     patron_age_restriction: whole(row, 43)?,
                     patron_self_registration_age_restriction: whole(row, 44)?,
@@ -256,9 +203,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     loan_count_fields: text(row, 52)?.as_deref().map(LoanCountFields::from_text),
                     renewal_base: named(row, 53, RenewalBase::from_koha)?,
                     automatic_renewal_base: named(row, 54, RenewalBase::from_koha)?,
-                    automatic_renewal_notices: row
-                        .get::<_, Option<String>>(55)?
-                        .map(|saved| saved == "preferences"),
+                    automatic_renewal_notices: row.get::<_, Option<String>>(55)?.map(|saved| saved == "preferences"),
                     patrons_control_automatic_renewal: flag(row, 56)?,
                     on_site_checkouts: flag(row, 57)?,
                     record_local_use: flag(row, 58)?,
@@ -274,47 +219,29 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdues_block_checkout: named(row, 68, OverduesBlockCheckout::from_koha)?,
                     restriction_blocks_renewing: flag(row, 69)?,
                     auto_return_checked_out: flag(row, 70)?,
-                    charge_lost_items: flag(row, 71)?,
-                    forgive_lost_item_fine: flag(row, 72)?,
-                    lost_refund_days: whole(row, 73)?,
-                    paid_lost_refund_days: whole(row, 74)?,
-                    auto_use_credits: flag(row, 75)?,
-                    allow_several_copies: flag(row, 76)?,
-                    fill_holds_at_checkin: flag(row, 77)?,
-                    holds_on_damaged_items: flag(row, 78)?,
-                    holds_on_own_loans: flag(row, 79)?,
-                    pickup_skips_closed_days: flag(row, 80)?,
-                    expire_holds_on_closed_days: flag(row, 81)?,
-                    overdue_restriction_end: named(row, 82, OverdueRestrictionEnd::from_koha)?,
-                    debt_blocks_automatic_renewal: flag(row, 83)?,
-                    renew_when_copies_fill_holds: flag(row, 84)?,
-                    block_withdrawing_when: row
-                        .get::<_, Option<String>>(85)?
-                        .as_deref()
-                        .map(WithdrawalBlocks::from_koha),
-                    allow_held_item_checkout: flag(row, 86)?,
-                    barcode_filter: named(row, 87, BarcodeFilter::from_koha)?,
+                    hold_for_suggester: flag(row, 71)?,
+                    charge_lost_items: flag(row, 72)?,
+                    forgive_lost_item_fine: flag(row, 73)?,
+                    lost_refund_days: whole(row, 74)?,
+                    paid_lost_refund_days: whole(row, 75)?,
+                    auto_use_credits: flag(row, 76)?,
+                    allow_several_copies: flag(row, 77)?,
+                    fill_holds_at_checkin: flag(row, 78)?,
+                    holds_on_damaged_items: flag(row, 79)?,
+                    holds_on_own_loans: flag(row, 80)?,
+                    pickup_skips_closed_days: flag(row, 81)?,
+                    expire_holds_on_closed_days: flag(row, 82)?,
+                    overdue_restriction_end: named(row, 83, OverdueRestrictionEnd::from_koha)?,
+                    debt_blocks_automatic_renewal: flag(row, 84)?,
+                    renew_when_copies_fill_holds: flag(row, 85)?,
+                    block_withdrawing_when: row.get::<_, Option<String>>(86)?.as_deref().map(WithdrawalBlocks::from_koha),
+                    allow_held_item_checkout: flag(row, 87)?,
+                    barcode_filter: named(row, 88, BarcodeFilter::from_koha)?,
                 })
             },
         )
         .optional()?
         .unwrap_or(CirculationRow::EMPTY))
-}
-
-/// The barcode of the Item that `scanned` asks for, read the way the library chose
-/// (docs/specs/circulation/checkout.md, item 12a). Every look for an Item by a scanned or
-/// typed barcode passes here, so the desk, the OPAC, the API and SIP2 find the same Item.
-pub(crate) fn scanned_barcode<'a>(
-    connection: &Connection,
-    scanned: &'a str,
-) -> rusqlite::Result<Cow<'a, str>> {
-    let filter = connection
-        .prepare_cached("SELECT barcode_filter FROM circulation_settings WHERE id = 1")?
-        .query_row([], |row| named(row, 0, BarcodeFilter::from_koha))
-        .optional()?
-        .flatten()
-        .unwrap_or_default();
-    Ok(filter.read(scanned))
 }
 
 /// What a money choice's column holds for the library's "No limit"; any other value is

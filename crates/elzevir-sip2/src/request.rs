@@ -31,6 +31,8 @@ pub enum Request {
     Checkin(Checkin),
     /// `29`.
     Renew(Renew),
+    /// `65`.
+    RenewAll(RenewAll),
     /// `35`.
     EndPatronSession(EndPatronSession),
 }
@@ -231,6 +233,23 @@ pub struct Renew {
     pub fee_acknowledged: Option<String>,
 }
 
+/// `65`: renew every loan of a patron.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenewAll {
+    /// The terminal's date.
+    pub date: String,
+    /// `AO`.
+    pub institution: Option<String>,
+    /// `AA`.
+    pub patron: Option<String>,
+    /// `AD`.
+    pub patron_password: Option<String>,
+    /// `AC`.
+    pub terminal_password: Option<String>,
+    /// `BO`.
+    pub fee_acknowledged: Option<String>,
+}
+
 /// `35`: the patron is done.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EndPatronSession {
@@ -271,6 +290,7 @@ impl Request {
             b"11" => checkout(body, v2),
             b"09" => checkin(body, v2),
             b"29" if v2 => renew(body),
+            b"65" if v2 => renew_all(body),
             b"35" if v2 => end_patron_session(body),
             _ => return None,
         })
@@ -411,6 +431,25 @@ fn renew(body: &[u8]) -> Request {
         title: parts.take(TITLE_ID),
         terminal_password: parts.take(TERMINAL_PASSWORD),
         item_properties: parts.take(ITEM_PROPERTIES),
+        fee_acknowledged: parts.take(FEE_ACKNOWLEDGED),
+    })
+}
+
+fn renew_all(body: &[u8]) -> Request {
+    let codes = [
+        INSTITUTION_ID,
+        PATRON_ID,
+        PATRON_PASSWORD,
+        TERMINAL_PASSWORD,
+        FEE_ACKNOWLEDGED,
+    ];
+    let mut parts = Parts::of(body, &[18], &codes);
+    Request::RenewAll(RenewAll {
+        date: parts.fixed(),
+        institution: parts.take(INSTITUTION_ID),
+        patron: parts.take(PATRON_ID),
+        patron_password: parts.take(PATRON_PASSWORD),
+        terminal_password: parts.take(TERMINAL_PASSWORD),
         fee_acknowledged: parts.take(FEE_ACKNOWLEDGED),
     })
 }
@@ -558,7 +597,20 @@ mod tests {
             Request::parse(b"9720240903    134450", Version::V1),
             Some(Request::Resend)
         );
-        for code in ["01", "15", "19", "25", "37", "65", "xx"] {
+        let all = b"6520240903    134450AOCPL|AA1|AD1234|BOY|XXignored|";
+        assert_eq!(Request::parse(all, Version::V1), None);
+        assert_eq!(
+            Request::parse(all, Version::V2),
+            Some(Request::RenewAll(RenewAll {
+                date: "20240903    134450".to_owned(),
+                institution: Some("CPL".to_owned()),
+                patron: Some("1".to_owned()),
+                patron_password: Some("1234".to_owned()),
+                terminal_password: None,
+                fee_acknowledged: Some("Y".to_owned()),
+            }))
+        );
+        for code in ["01", "15", "19", "25", "37", "xx"] {
             assert_eq!(Request::parse(code.as_bytes(), Version::V2), None);
         }
         assert_eq!(Request::parse(b"9", Version::V2), None);
