@@ -41,12 +41,16 @@ async function serve(dir) {
   return { server, base };
 }
 
-// The focused element, and whether nothing covers it.
-const focus = (page) => page.evaluate(() => {
-  const at = document.activeElement;
-  const { top, left } = at.getBoundingClientRect();
-  return { text: at.textContent.trim(), seen: document.elementFromPoint(left + 5, top + 5) === at };
-});
+// The focused element, and whether nothing covers it. The browser gives the focus to the
+// answer (`autofocus`) as it draws the page, which may be after the page is loaded.
+const focus = async (page) => {
+  await page.waitForFunction(() => document.activeElement !== document.body);
+  return page.evaluate(() => {
+    const at = document.activeElement;
+    const { top, left } = at.getBoundingClientRect();
+    return { text: at.textContent.trim(), seen: document.elementFromPoint(left + 5, top + 5) === at };
+  });
+};
 
 async function walk(browser, base, { PAGE, mark, closed }) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });

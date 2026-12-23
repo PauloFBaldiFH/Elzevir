@@ -1,10 +1,14 @@
--- Undo migration 306 (the choices about staff accounts).
+-- Undo migration 307 (the choices about staff accounts).
 DROP TABLE staff_settings;
--- Undo migration 305 (the second copy of a title, holds filled at check-in and what may be held).
+-- Undo migration 306 (the second copy of a title, holds filled at check-in and what may be held).
 ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
 ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
 ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
+-- Undo migration 305 (the channel of a hold).
+DROP INDEX IF EXISTS ended_holds_by_instance;
+ALTER TABLE ended_holds DROP COLUMN channel;
+ALTER TABLE holds DROP COLUMN channel;
 -- Undo migration 304 (the choices about the money of a lost Item and about credits).
 ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
 ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;

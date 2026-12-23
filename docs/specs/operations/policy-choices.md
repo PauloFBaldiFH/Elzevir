@@ -671,19 +671,19 @@
     its reason, and the switch from Koha saves it. Its effect is in
     [account](../circulation/account.md), item 40.
 39. **The row of a title already on loan to the patron** (evolution roadmap
-    item `W2-28`, tenth group). Migration 305 adds one column, empty at
+    item `W2-28`, tenth group). Migration 306 adds one column, empty at
     first: `circulation.desk_blocks.allow_several_copies` (Koha:
     `AllowMultipleIssuesOnABiblio`, yes). It has no key in the file, a change
     needs its reason, and the switch from Koha saves it. Its effect and its
     proof are in [desk exceptions](../circulation/desk-exceptions.md), items
     33 and 34.
 40. **Holds filled at check-in** (evolution roadmap item `W2-28`, eleventh
-    group). Migration 305 adds one column, empty at first:
+    group). Migration 306 adds one column, empty at first:
     `circulation.holds.fill_holds_at_checkin` (Koha: `HoldsAutoFill`, no). It
     has no key in the file, and the switch from Koha saves it. Its effect is
     in [holds](../circulation/holds.md), item 14a.
 41. **What may be held** (evolution roadmap item `W2-28`, twelfth group).
-    Migration 305 adds two columns, empty at first:
+    Migration 306 adds two columns, empty at first:
     `circulation.holds.holds_on_damaged_items` (Koha:
     `AllowHoldsOnDamagedItems`, yes) and
     `circulation.holds.holds_on_own_loans` (Koha:
@@ -694,7 +694,7 @@
     2026-12-22, and `crates/elzevir-domain/src/policy_hold_subjects_oracle.rs`.
 42. **Staff and access, a third row** (evolution roadmap item `W2-28`,
     thirteenth group). The domain `staff` has its own row, `staff_settings`
-    (migration 306), as item 36 gave the domain `opac` one, with two columns,
+    (migration 307), as item 36 gave the domain `opac` one, with two columns,
     empty at first:
     - `staff.accounts.protect_system_accounts` (Koha:
       `ProtectSuperlibrarianPrivileges`, yes);
