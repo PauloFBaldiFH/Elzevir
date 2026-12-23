@@ -247,6 +247,8 @@ fn renewal_error(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::UnknownBarcode | RenewRefusal::NotOnLoan => "no_checkout",
         RenewRefusal::NoDueDate => "no_due_date",
         RenewRefusal::ExceptionNotPermitted | RenewRefusal::ExceptionReason(_) => "exception",
+        // Koha has no renewal bound to what was shown, and no recorded case sends one.
+        RenewRefusal::Changed => "changed",
     }
 }
 

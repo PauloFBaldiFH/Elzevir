@@ -15,6 +15,7 @@ use rusqlite::{Connection, params};
 use crate::catalog::exists;
 use crate::hold_suspension::{resume_suspended_holds, suspend_hold};
 use crate::overdue_fines::charge_overdues;
+use crate::renewal_rehearsal::rehearse;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages, due_notices,
     hold_pickup, hold_reasons, holds, loan_notes, loans, notice_center, notices, renewals, returns,
@@ -67,9 +68,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::Renew(request) => {
             renewals::renew(connection, (request, tx.actor()), &policy)
         }
-        CirculationCommand::RehearseRenewals(asked) => {
-            crate::renewal_rehearsal::rehearse(connection, asked, &policy)
-        }
+        CirculationCommand::RehearseRenewals(asked) => rehearse(connection, asked, &policy),
         CirculationCommand::Pay(request) => crate::accounts::pay(connection, request, &policy),
         CirculationCommand::VoidCredit(request) => crate::accounts::void(connection, request),
         CirculationCommand::SetItemStatus(change) => {

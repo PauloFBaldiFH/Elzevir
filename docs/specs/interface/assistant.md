@@ -332,7 +332,8 @@ without both knowing it.
    either.
 2. The AI Center shows it as a part of its own, "Questions about
    patrons", with what goes to the provider (that a patron was chosen, how
-   many loans, delays, holds and open charges, and dates) and what never
+   many loans, delays, holds and open charges, how many loans a renewal
+   would renew, and dates) and what never
    goes (name, documents, contact, titles, amounts and reasons).
 3. It holds for every conversation of the library, also for those that a
    key of the person's own answers. The screen says so.
@@ -341,7 +342,8 @@ without both knowing it.
    it.
 5. A change ends the conversations, is audited as `ai.patrons`, and shows
    in the History of the AI Center.
-6. While it is off, the tool of item 5.6 is not offered to the model, the
+6. While it is off, the tools of sections 5.6 and 5.9 are not offered to
+   the model, the
    panel has no choice of a patron, and a request that names one is
    refused.
 
@@ -721,8 +723,8 @@ confirm. The privacy class is patron.
    was renewed so far. Never a title, an amount or a reason.
 5. To the screen, the card of the proposal: who the patron is, each loan
    with its due date before and after, the fine it would have, whether it
-   would still be overdue, and the loans that would not be renewed, with the fact, the source and the
-   next step.
+   would still be overdue, and the loans that would not be renewed, with
+   the fact, the source and the next step.
 6. When no loan would be renewed there is no proposal to confirm. The
    card shows the reasons alone.
 
