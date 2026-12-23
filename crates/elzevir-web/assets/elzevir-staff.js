@@ -1648,6 +1648,130 @@ document.addEventListener("input", (event) => {
   if (form) form.querySelector("output").textContent = "";
 });
 
+// The parts of a call number layout as rows (docs/specs/catalog/call-number.md, section 36).
+// The written layout stays the only value sent: opening a profile never rewrites it, and a
+// change in the rows writes it again.
+(() => {
+  /** The parts of a layout, or null when the server would not read it either. */
+  function parts(layout) {
+    const found = [];
+    for (const piece of layout.split(";")) {
+      const match = /^([^{}]*)\{(\w+)\}([^{}]*)$/.exec(piece.trim());
+      if (!match || found.some((part) => part.key === match[2])) return null;
+      found.push({ before: match[1], key: match[2], after: match[3] });
+    }
+    return found;
+  }
+
+  const rows = (builder) => [...builder.querySelectorAll("li")];
+  const used = (row) => row.querySelector('input[type="checkbox"]');
+
+  /** The parts in use stand first, and only they move or have text. */
+  function settle(builder) {
+    const all = rows(builder);
+    const last = all.filter((row) => used(row).checked).length - 1;
+    all.forEach((row, index) => {
+      const on = used(row).checked;
+      row.querySelector('[data-move="up"]').disabled = !on || index === 0;
+      row.querySelector('[data-move="down"]').disabled = !on || index === last;
+      for (const text of row.querySelectorAll('input:not([type="checkbox"])')) text.disabled = !on;
+    });
+  }
+
+  /** Puts a part just marked where shelves usually have it, and one just left out last. */
+  function place(builder, row) {
+    const usual = [...document.getElementById("call-builder").content.querySelectorAll("li")].map((part) => part.dataset.part);
+    const rank = usual.indexOf(row.dataset.part);
+    const others = rows(builder).filter((other) => other !== row && used(other).checked);
+    const before = used(row).checked ? others.findLast((other) => usual.indexOf(other.dataset.part) < rank) : others.at(-1);
+    if (before) before.after(row);
+    else builder.querySelector("ol").prepend(row);
+    used(row).focus();
+  }
+
+  /** Shows the written layout in the rows: its parts in order, then the ones left out. */
+  function read(builder, layout) {
+    const found = parts(layout.value);
+    const byKey = new Map(rows(builder).map((row) => [row.dataset.part, row]));
+    const known = found?.every((part) => byKey.has(part.key)) ?? false;
+    builder.querySelector('[role="alert"]').hidden = known || !layout.value.trim();
+    if (!known) return;
+    const list = builder.querySelector("ol");
+    for (const row of byKey.values()) used(row).checked = false;
+    for (const part of [...found].reverse()) {
+      const row = byKey.get(part.key);
+      used(row).checked = true;
+      row.querySelector(".call-part-before").value = part.before;
+      row.querySelector(".call-part-after").value = part.after;
+      list.prepend(row);
+    }
+    settle(builder);
+  }
+
+  /** Writes the layout from the rows and asks for the examples again. */
+  function write(builder, layout) {
+    settle(builder);
+    const texts = [...builder.querySelectorAll('input:not([type="checkbox"])')];
+    for (const text of texts) text.setCustomValidity(!text.disabled && /[{};]/.test(text.value) ? builder.dataset.refused : "");
+    const wrong = texts.find((text) => !text.validity.valid);
+    if (wrong) {
+      wrong.reportValidity();
+      return;
+    }
+    layout.value = rows(builder)
+      .filter((row) => used(row).checked)
+      .map((row) => `${row.querySelector(".call-part-before").value}{${row.dataset.part}}${row.querySelector(".call-part-after").value}`)
+      .join(";");
+    builder.querySelector('[role="alert"]').hidden = true;
+    layout.form.querySelector("output").textContent = "";
+    clearTimeout(builder.examples);
+    const example = layout.form.querySelector(".call-example");
+    const show = () => {
+      // The last request may still be on its way.
+      if (example.disabled) builder.examples = setTimeout(show, 200);
+      else if (layout.value) example.click();
+    };
+    builder.examples = setTimeout(show, 300);
+  }
+
+  function open() {
+    const template = document.getElementById("call-builder");
+    if (!template) return;
+    for (const form of document.querySelectorAll(".call-profile")) {
+      if (form.querySelector(".call-builder")) continue;
+      form.querySelector(".call-layout").before(template.content.cloneNode(true));
+      read(form.querySelector(".call-builder"), form.elements.layout);
+    }
+  }
+
+  document.addEventListener("input", (event) => {
+    const form = event.target.closest?.(".call-profile");
+    const builder = form?.querySelector(".call-builder");
+    if (!builder) return;
+    if (event.target === form.elements.layout) read(builder, form.elements.layout);
+    else if (builder.contains(event.target)) {
+      if (event.target.type === "checkbox") place(builder, event.target.closest("li"));
+      write(builder, form.elements.layout);
+    }
+  });
+
+  document.addEventListener("click", (event) => {
+    const button = event.target.closest?.(".call-builder [data-move]");
+    if (!button) return;
+    const row = button.closest("li");
+    if (button.dataset.move === "up") row.previousElementSibling?.before(row);
+    else row.nextElementSibling?.after(row);
+    const builder = button.closest(".call-builder");
+    write(builder, builder.closest("form").elements.layout);
+    // At either end this button has nothing left to do.
+    if (button.disabled) row.querySelector("[data-move]:not(:disabled)").focus();
+    else button.focus();
+  });
+
+  document.addEventListener("elzevir:navigate", open);
+  open();
+})();
+
 // Other settings on the page can have unsaved edits.
 document.addEventListener("submit", async (event) => {
   const form = event.target;

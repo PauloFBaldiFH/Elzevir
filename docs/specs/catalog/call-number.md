@@ -1075,3 +1075,30 @@ Parity: `livre`. Evidence (N2): what is read from a book number in `lc_cutter`
 (`elzevir-domain`); the letter, the marks, the chosen entry, another classification and the
 ways out in `call_number::lc` (`elzevir-app`); both languages in `elzevir-web`; imported
 records on the running server in `crates/elzevir/tests/catalog_settings_page/lc.rs`.
+
+## 36. Building a layout from its parts (CN-14 part 1)
+
+A layout such as `{class};{notation};{edition}. ed.;ex. {copy}` asks a librarian to learn a
+code. Under Catalog settings, each profile now also shows its layout as a list of parts.
+
+1. Each part has a mark to use it, the text before it and the text after it. A part without a
+   value is left out with its texts, as before.
+2. The parts in use stand first, in shelf order. Two buttons move a part, by mouse or by
+   keyboard, and the focus follows it. A part just marked goes where shelves usually have it:
+   classification, notation, edition, year, volume, date of the issue, copy, inventory number.
+3. **The written layout stays, and it is the only value sent.** A change in the parts writes
+   it, and a change in the text shows in the parts. Opening a profile writes nothing, so
+   saving it unchanged keeps the layout to the letter.
+4. A text with braces or a semicolon is refused at its field, with the reason, and the layout
+   stays as it was. A written layout that cannot be read as parts is said above the list, and
+   the parts stay as they were.
+5. After each change the two fictional examples of section 4 are drawn again. Nothing is saved
+   before the person saves the profile, and the server checks the layout as before.
+6. Without JavaScript, only the written layout shows, as before.
+
+Out of this part: starter profiles for kinds of library, and an example with a record of the
+library.
+
+Parity: `livre`. Evidence (N2): opening without a change, moving by keyboard, the usual place,
+a refused text and a layout written by hand, in Chromium and Firefox, in
+`e2e/call-number-apply.mjs`.

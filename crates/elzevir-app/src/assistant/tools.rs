@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 
 use super::guide::SystemGuide;
 use super::{
-    Call, Output, Ran, References, Shown, ToolsFailure, guide, item, patron, record, renewal,
-    search,
+    Call, Output, Ran, References, Shown, ToolsFailure, edit, guide, item, patron, record, renewal,
+    search, subjects,
 };
 use crate::catalog::CatalogReader;
 use crate::listing::CatalogListing;
@@ -34,6 +34,12 @@ pub enum Tool {
     DeskCounts,
     /// Says what the renewal of a patron's loans would give, for the person to confirm.
     PrepareRenewal,
+    /// Finds the subjects the library already has.
+    FindSubjects,
+    /// Says what an edit of a record would change, for the person to confirm.
+    PrepareEdit,
+    /// Says what more subjects of a Work would change, for the person to confirm.
+    PrepareSubjects,
 }
 
 /// What of a tool's outcome may return to the model (section 6 of the specification).
@@ -59,7 +65,7 @@ pub struct ToolOffer {
 
 impl Tool {
     /// Every tool.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 11] = [
         Self::SearchCatalog,
         Self::ReadRecord,
         Self::FindScreen,
@@ -68,6 +74,9 @@ impl Tool {
         Self::ItemSituation,
         Self::DeskCounts,
         Self::PrepareRenewal,
+        Self::FindSubjects,
+        Self::PrepareEdit,
+        Self::PrepareSubjects,
     ];
 
     /// The tools of a conversation, with the ones about patrons only when the library
@@ -90,6 +99,9 @@ impl Tool {
             Self::ItemSituation => "item_situation",
             Self::DeskCounts => "desk_counts",
             Self::PrepareRenewal => "prepare_renewal",
+            Self::FindSubjects => "find_subjects",
+            Self::PrepareEdit => "prepare_edit",
+            Self::PrepareSubjects => "prepare_subjects",
         }
     }
 
@@ -98,15 +110,19 @@ impl Tool {
     pub const fn permission(self) -> Permission {
         match self {
             // The staff catalog opens to every account of the staff interface, and the
-            // guide and the counters have only what the account may see.
+            // guide and the counters have only what the account may see. The forms suggest
+            // subjects to every account too.
             Self::SearchCatalog
             | Self::ReadRecord
             | Self::FindScreen
             | Self::Explain
             | Self::ItemSituation
-            | Self::DeskCounts => Permission::StaffInterface,
+            | Self::DeskCounts
+            | Self::FindSubjects => Permission::StaffInterface,
             // As the patron's record.
             Self::PatronSituation | Self::PrepareRenewal => Permission::OperateDesk,
+            // As the form of the record.
+            Self::PrepareEdit | Self::PrepareSubjects => Permission::Cataloguing,
         }
     }
 
@@ -114,7 +130,12 @@ impl Tool {
     #[must_use]
     pub const fn privacy(self) -> Privacy {
         match self {
-            Self::SearchCatalog | Self::ReadRecord | Self::ItemSituation => Privacy::Bibliographic,
+            Self::SearchCatalog
+            | Self::ReadRecord
+            | Self::ItemSituation
+            | Self::FindSubjects
+            | Self::PrepareEdit
+            | Self::PrepareSubjects => Privacy::Bibliographic,
             Self::FindScreen | Self::Explain | Self::DeskCounts => Privacy::System,
             Self::PatronSituation | Self::PrepareRenewal => Privacy::Patron,
         }
@@ -132,6 +153,9 @@ impl Tool {
             Self::ItemSituation => (item::DESCRIPTION, item::schema()),
             Self::DeskCounts => (guide::DESK_COUNTS, guide::desk_schema()),
             Self::PrepareRenewal => (renewal::DESCRIPTION, renewal::schema()),
+            Self::FindSubjects => (subjects::DESCRIPTION, subjects::schema()),
+            Self::PrepareEdit => (edit::EDIT, edit::edit_schema()),
+            Self::PrepareSubjects => (edit::SUBJECTS, edit::subjects_schema()),
         };
         ToolOffer {
             name: self.name(),
@@ -178,6 +202,8 @@ pub struct Toolbox<'a> {
     pub patrons: Option<patron::PatronSide<'a>>,
     /// Where the Items are and their holds, when circulation is in use.
     pub items: Option<item::ItemSide<'a>>,
+    /// What the edits of a record need.
+    pub editing: edit::EditSide<'a>,
 }
 
 impl Toolbox<'_> {
@@ -225,6 +251,15 @@ impl Toolbox<'_> {
             }
             Tool::PrepareRenewal => {
                 decoded(arguments).and_then(|asked| renewal::run(self, references, &asked))
+            }
+            Tool::FindSubjects => {
+                decoded(arguments).and_then(|asked| subjects::run(self, references, &asked))
+            }
+            Tool::PrepareEdit => {
+                decoded(arguments).and_then(|asked| edit::edit(self, references, &asked))
+            }
+            Tool::PrepareSubjects => {
+                decoded(arguments).and_then(|asked| edit::subjects(self, references, &asked))
             }
             Tool::DeskCounts => decoded(arguments)
                 .map(|guide::Nothing {}| guide::desk(self.guide.desk(), references)),
