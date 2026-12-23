@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use super::compiler::{CompileError, Filled};
-use super::definition::Checked;
+use super::definition::{Checked, Show};
 use super::studio::Cell;
 
 /// How long a run may read before it is interrupted. The measurements of phase R0 put every
@@ -57,6 +57,8 @@ pub struct ReportPage {
     pub total: u64,
     /// Over all of them, when the report has a line of totals.
     pub totals: Option<Totals>,
+    /// The first lines of the report, for its chart, whatever the page. Empty when it has none.
+    pub drawn: Vec<Vec<Option<Cell>>>,
     /// The names of the branches it read, those granted to the account, when it reads only
     /// what belongs to them.
     pub branches: Option<Vec<String>>,
@@ -97,6 +99,15 @@ pub enum Narrow {
     AddFilter,
     /// Its filter lets too much in: ask for fewer rows, as a shorter period or one branch.
     TightenFilter,
+}
+
+/// Lines the chart of a report draws at most, none when it has no chart.
+#[must_use]
+pub fn drawn(report: &Checked) -> u64 {
+    match &report.definition().show {
+        Show::Summary(summary) => summary.chart.map_or(0, |chart| chart.draw.most()),
+        Show::Rows(_) => 0,
+    }
 }
 
 impl Narrow {

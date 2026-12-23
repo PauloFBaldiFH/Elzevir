@@ -249,6 +249,42 @@ async function thereAndBack(page, name) {
     return { ...found, gaps: window.editor.read().gaps.map(({ what }) => what) };
   });
   assert.deepEqual(parts, { value: "March", more: null, months: ["acquired_on.month"], gaps: ["again"] }, name);
+  // A chart follows its measure when the measures change places, and is offered only what it can
+  // draw: a day has no size, and only a percentage is a part of the whole.
+  const chart = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const read = async () => {
+      await new Promise((next) => setTimeout(next, 50));
+      const { definition, gaps } = window.editor.read();
+      return definition ? definition.show.summary.chart : gaps.map(({ what }) => what);
+    };
+    const measures = [{ of: { greatest: "acquired_on" } }, { of: { count: "id" } }, { of: { count: "id" }, share: true }];
+    const summary = { groups: [{ field: "lost" }], measures, chart: { draw: "bars", measure: 2 } };
+    window.editor.show({ version: 2, entity: "item", show: { summary } });
+    const found = [await read()];
+    const [drawn] = workspace.getBlocksByType("chart");
+    const [first, , share] = workspace.getBlocksByType("measure");
+    const offered = () => drawn.getField("COLUMN").getOptions(false).length;
+    const offers = [offered()];
+    first.dispose(true);
+    found.push(await read());
+    drawn.setFieldValue("shares", "DRAW");
+    offers.push(offered());
+    found.push(await read());
+    share.dispose(true);
+    found.push(await read());
+    drawn.setFieldValue("lines", "DRAW");
+    found.push(await read());
+    workspace.getBlocksByType("column")[0].dispose(true);
+    found.push(await read());
+    return { found, offers };
+  });
+  const bars = { draw: "bars", measure: 2 };
+  assert.deepEqual(
+    chart,
+    { found: [bars, { ...bars, measure: 1 }, ["chart"], ["chart-share"], { draw: "lines", measure: 1 }, ["chart-group"]], offers: [2, 1] },
+    name,
+  );
   // The conditions of the lines a summary keeps are of measures, and those of its rows are of
   // fields; a group of conditions takes the sort it has. A measure follows the type of the field.
   const kept = await page.evaluate(async () => {

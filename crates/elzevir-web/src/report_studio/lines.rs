@@ -282,9 +282,7 @@ pub(super) fn shown(
     let written = |line: Vec<Option<Cell>>| -> Vec<String> {
         line.into_iter()
             .zip(&headings)
-            .map(|(cell, heading)| {
-                cell.map_or_else(String::new, |cell| heading.holds.write(t, cell))
-            })
+            .map(|(cell, heading)| cell.map_or_else(String::new, |cell| heading.cell(t, cell)))
             .collect()
     };
     let lines = page.lines.into_iter().map(written).collect();
@@ -292,8 +290,15 @@ pub(super) fn shown(
     if let Some(empty) = totals.iter_mut().find(|cell| cell.is_empty()) {
         *empty = t.get("studio-run-totals");
     }
+    let chart = match &report.definition().show {
+        Show::Summary(summary) => summary.chart.and_then(|chart| {
+            super::chart::drawn(t, summary, chart, &headings, page.drawn, page.total)
+        }),
+        Show::Rows(_) => None,
+    };
     ReportRunLines {
         count,
+        chart,
         branches: page.branches.map(|names| branches(t, &names)),
         lines,
         totals,
@@ -413,11 +418,16 @@ pub(super) fn measuring<F>(t: &I18n, of: &Measurement<F>, name: &str) -> String 
     t.get_with(key, "field", name)
 }
 
-fn decimal(t: &I18n, number: f64) -> String {
+pub(super) fn decimal(t: &I18n, number: f64) -> String {
     format!("{number:.2}").replace('.', &t.get("money-decimal-separator"))
 }
 
 impl Heading {
+    /// A cell of this column on the page.
+    pub(super) fn cell(&self, t: &I18n, cell: Cell) -> String {
+        self.holds.write(t, cell)
+    }
+
     /// A cell of this column in a file: the words of the screen, but a day and a number as a
     /// program reads them.
     pub(super) fn file_cell(&self, t: &I18n, cell: Option<Cell>) -> FileCell {

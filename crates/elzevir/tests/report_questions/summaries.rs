@@ -104,6 +104,125 @@ fn percentages_add_up_and_the_total_is_of_the_whole_report() {
     );
 }
 
+/// What is written between the start of `part` and the next tag, each time it is there.
+fn between<'a>(page: &'a str, part: &str) -> Vec<&'a str> {
+    (page.split(part).skip(1))
+        .map(|rest| rest.split('<').next().unwrap())
+        .collect()
+}
+
+#[test]
+fn a_chart_has_the_names_and_the_values_of_the_table_and_of_the_files() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    stacks(&db);
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let chart = |draw: &str, measure: usize, limit: Option<u32>| {
+        let mut body = json!({
+            "version": 2, "entity": "item",
+            "show": {"summary": {
+                "groups": [{"field": "home_branch.name"}],
+                "measures": [{"of": {"sum": "price"}}, {"of": {"count": "id"}, "share": true}],
+                "totals": true, "chart": {"draw": draw, "measure": measure}
+            }}
+        });
+        if let Some(limit) = limit {
+            body["limit"] = json!(limit);
+        }
+        body
+    };
+    let lines = [("East", "9450.00", "75.00"), ("West", "3150.00", "25.00")];
+    let reports = [
+        ("bars", 1, None),
+        ("lines", 1, None),
+        ("shares", 2, None),
+        ("shares", 2, Some(1)),
+    ];
+    for (at, (draw, measure, limit)) in reports.into_iter().enumerate() {
+        let name = format!("Chart {at}");
+        assert_status(
+            &keep(addr, &sender, &name, &chart(draw, measure, limit)),
+            303,
+        );
+        let path = format!("{STUDIO}/{}/rodar", at + 1);
+        let page = run(addr, &sender, &path, "");
+        assert!(!page.contains("style="), "{page}");
+        let (_, figure) = page
+            .split_once(r#"<figure class="report-chart">"#)
+            .expect(&page);
+        let (figure, _) = figure.split_once("</figure>").unwrap();
+        let csv = run(addr, &sender, &path, "size=50&format=csv");
+        let json = run(addr, &sender, &path, "size=50&format=json");
+        let shown = &lines[..limit.map_or(2, |limit| limit as usize)];
+        let mut drawn: Vec<_> = (shown.iter())
+            .map(|(branch, sum, share)| {
+                assert!(
+                    page.contains(&format!(
+                        "<tr><td>{branch}</td><td>{sum}</td><td>{share}</td></tr>"
+                    )),
+                    "{page}"
+                );
+                assert!(
+                    csv.contains(&format!("{branch},{sum},{share}\r\n")),
+                    "{csv}"
+                );
+                assert!(
+                    json.contains(&format!("[\"{branch}\",{sum},{share}]")),
+                    "{json}"
+                );
+                (*branch, if measure == 1 { *sum } else { *share })
+            })
+            .collect();
+        if limit.is_some() {
+            drawn.push(("The rest", "25.00"));
+        }
+        let texts: Vec<_> = if draw == "lines" {
+            (between(figure, "<title>").into_iter())
+                .map(|title| title.split_once(": ").unwrap())
+                .collect()
+        } else {
+            let spans = between(figure, "<span>");
+            spans.chunks(2).map(|pair| (pair[0], pair[1])).collect()
+        };
+        assert_eq!(texts, drawn, "{draw}: {figure}");
+    }
+}
+
+#[test]
+fn a_chart_of_more_lines_than_it_draws_says_so_on_every_page() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 60);
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    let each = json!({
+        "version": 2, "entity": "item",
+        "show": {"summary": {
+            "groups": [{"field": "barcode"}], "measures": [{"of": {"count": "id"}}],
+            "chart": {"draw": "bars", "measure": 1}
+        }}
+    });
+    assert_status(&keep(addr, &sender, "Each", &each), 303);
+    let path = format!("{STUDIO}/1/rodar");
+    let chart = |answers: &str| {
+        let page = run(addr, &sender, &path, answers);
+        let (_, figure) = page.split_once("<figure").expect(&page);
+        figure.split_once("</figure>").unwrap().0.to_owned()
+    };
+    let first = chart("");
+    assert!(
+        first.contains("The chart draws the first 40 lines of 60"),
+        "{first}"
+    );
+    assert_eq!(between(&first, "<span>").len(), 80);
+    // Whatever the page, and however few its lines, the chart is the same.
+    assert_eq!(chart("size=20&page=3"), first);
+    // It follows the order of the table.
+    let turned = chart("sorted=-1&size=20");
+    assert_eq!(between(&turned, "<span>")[0], "C0060", "{turned}");
+}
+
 #[test]
 fn a_summary_by_parts_of_a_day_names_them_and_asks_for_one() {
     let data = sharing_accounts();
