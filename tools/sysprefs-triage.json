@@ -2170,9 +2170,8 @@
       "nota": "A blocked patron cannot use a book on site through the desk (checkout.md, item 21). Reading in the library is often allowed to a patron who may not take books home, so it becomes a choice."
     },
     "OPACAcquisitionDetails": {
-      "destino": "planejada",
-      "item": "W3-24",
-      "nota": "The public does not see that a copy is on order. The card tells who asked for a title where its purchase is, and the same reading serves the page of the record."
+      "destino": "escolha",
+      "nota": "`catalog.portal.opac_on_order` of data/elzevir/policy-choices.json (docs/specs/acquisitions/orders.md, item 24a), set under Administration > What the public does not see; the switch saves the value Koha had."
     },
     "OpacAdditionalStylesheet": {
       "destino": "interface",
