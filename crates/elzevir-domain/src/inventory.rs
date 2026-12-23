@@ -18,6 +18,8 @@ pub enum InventoryProblem {
     CheckedOut,
     /// Read, but outside the part of the collection being counted.
     WrongPlace,
+    /// Read on a shelf, but set aside for a hold, so it belongs on the hold shelf.
+    SetAside,
     /// Read, and it was lost: it is lost no more.
     WasLost,
     /// Read between two Items whose call numbers it does not sort between.

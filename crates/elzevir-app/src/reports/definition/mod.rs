@@ -159,7 +159,17 @@ pub struct Summary<F = Path> {
     /// What lines are sorted by. Lines that tie, or all of them, follow the groups.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub order: Vec<Rank<F>>,
+    /// Which lines stay, by what they measure, shown or not. Absent for all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keep: Option<Keep<F>>,
 }
+
+/// A filter of the lines of a summary: its tests are of measurements.
+pub type Keep<F = Path> = Filter<Measurement<F>, NoList>;
+
+/// The link to many rows of a line of a summary, which has none.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum NoList {}
 
 /// One level of sorting of a summary.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -194,7 +204,7 @@ pub struct Measure<F = Path> {
 }
 
 /// A measurement over the rows of a line that have a value in one field.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Measurement<F = Path> {
     /// How many rows have a value.

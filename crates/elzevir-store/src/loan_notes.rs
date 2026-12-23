@@ -273,7 +273,7 @@ fn page(connection: &Connection, ask: NotesAsk) -> rusqlite::Result<NotesPage> {
     let page = ask.page.clamp(1, total.div_ceil(PAGE).max(1));
     let mut statement = connection.prepare_cached(&format!(
         "SELECT o.loan_id, o.item_id, coalesce(i.barcode, ''), n.title, coalesce(b.name, ''),
-                p.id, p.first_name, p.surname, o.note, o.noted_at, o.seen
+                p.id, coalesce(p.preferred_name, p.first_name), p.surname, o.note, o.noted_at, o.seen
          FROM loan_notes o
          JOIN items i ON i.id = o.item_id
          JOIN instances n ON n.id = i.instance_id
