@@ -96,6 +96,7 @@ fn the_closed_days_choices_end_suspensions_as_koha_ends_them() {
                 at: RuleScopeKey::default(),
                 due: &due,
                 returned: &returned,
+                late_until: &returned,
                 calendar: &calendar,
                 suspended_until: suspended_until.parse::<Date>().ok(),
             },
