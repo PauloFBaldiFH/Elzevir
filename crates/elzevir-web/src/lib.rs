@@ -270,6 +270,7 @@ mod shelf_place;
 mod shelf_rules;
 mod shipments;
 mod short_notices;
+mod source_servers;
 mod sru;
 mod staff;
 mod staff_account;
@@ -282,10 +283,12 @@ mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
 mod system_map;
+mod titles_to_catalog;
 mod title_holds;
 mod trail_lines;
 mod transfer_limits;
 mod transfers;
+mod undo_checkout;
 mod undoing;
 mod vendor_contracts;
 mod vendor_purchasing;
@@ -543,6 +546,7 @@ pub struct AppState {
     /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
+    source_servers: Option<Arc<dyn elzevir_app::source_servers::SourceServers>>,
     quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
@@ -752,6 +756,7 @@ impl AppState {
             appearance: None,
             catalog_settings: None,
             opac_rules: None,
+            source_servers: None,
             quality_rules: None,
             circulation_settings: None,
             serials: None,
@@ -1268,6 +1273,17 @@ impl AppState {
         self
     }
 
+    /// Connects the list of servers records are copied from (docs/specs/catalog/
+    /// copy-cataloging.md, items 6b to 6h). Without it, its pages answer 404.
+    #[must_use]
+    pub fn with_source_servers(
+        mut self,
+        servers: Arc<dyn elzevir_app::source_servers::SourceServers>,
+    ) -> Self {
+        self.source_servers = Some(servers);
+        self
+    }
+
     /// Connects what the library expects of a record (docs/specs/catalog/quality-rules.md,
     /// item 12). Without it, its page answers 404.
     #[must_use]
@@ -1681,7 +1697,7 @@ pub fn router(state: AppState) -> Router {
         .merge(suggestion_routes().merge(invoice_routes()))
         .merge(appearance_routes())
         .merge(patron_routes().merge(account_pages()))
-        .merge(admin_routes())
+        .merge(admin_routes().merge(source_servers::routes()))
         .merge(authority_routes())
         .merge(importing::routes())
         .merge(circulation::routes())
@@ -2426,6 +2442,7 @@ fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
         .merge(bin_pages::routes())
+        .merge(titles_to_catalog::routes())
         .merge(undoing::routes())
         .merge(family_deletion::routes())
         .route(

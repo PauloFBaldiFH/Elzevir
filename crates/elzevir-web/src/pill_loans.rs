@@ -10,7 +10,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_rules::{
-    CirculationCommand, CirculationDeskError, CirculationRefusal,
+    CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
 use elzevir_app::listing::ItemPill;
 use elzevir_app::loans::CheckoutRequest;
@@ -26,6 +26,7 @@ use crate::circulation::{now, open};
 use crate::icons::item_icon;
 use crate::loan_refusals::explained;
 use crate::security::tokens_match;
+use crate::undo_checkout::LentNow;
 use crate::{AppState, render};
 
 /// A checkout asked for in an Item's pill.
@@ -39,7 +40,8 @@ pub(crate) struct LendForm {
 
 /// What a checkout from the pill did.
 enum Lent {
-    Done,
+    /// Lent to this patron; without what it found when the answer is not a checkout's.
+    Done(PatronId, Option<LentNow>),
     /// Refused before the rules, with the message key.
     Refused(&'static str),
     /// Refused by the circulation rules.
@@ -91,7 +93,7 @@ pub(crate) async fn lend(
                     (Some(barcode), Some(desk)) => {
                         let command = CirculationCommand::Checkout(CheckoutRequest {
                             patron,
-                            barcode,
+                            barcode: barcode.clone(),
                             desk,
                             on_site: false,
                             confirmed: false,
@@ -99,10 +101,13 @@ pub(crate) async fn lend(
                             keep_loan_period: false,
                             chosen_due: None,
                             automatic_renewal: false,
-                            at,
+                            at: at.clone(),
                         });
                         match loans.circulate(actor, command) {
-                            Ok(_) => Lent::Done,
+                            Ok(CirculationOutput::CheckedOut(lent)) => {
+                                Lent::Done(patron, Some(LentNow::of(&barcode, (desk, at), &lent)))
+                            }
+                            Ok(_) => Lent::Done(patron, None),
                             Err(CirculationDeskError::Refused(refusal)) => Lent::Rules(refusal),
                             Err(error) => return Err(error),
                         }
@@ -136,7 +141,13 @@ pub(crate) async fn lend(
     };
     let mut line = pill_line(&pill, &codes, t);
     line.refused = match lent {
-        Lent::Done => Vec::new(),
+        // Lent to the patron being served, it is part of that service (checkout.md, item 44).
+        Lent::Done(patron, kept) => {
+            if let Some(kept) = kept.filter(|_| session.serving == Some(patron)) {
+                crate::undo_checkout::note(&state, &session, &headers, patron, [kept]).await;
+            }
+            Vec::new()
+        }
         Lent::Refused(key) => vec![t.get(key)],
         Lent::Rules(refusal) => explained(&state, &session, &refusal)
             .await
