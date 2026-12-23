@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The responses about items: information, checkout, checkin, renewal, and the end of
+//! The responses about items: information, checkout, checkin, renewal of one loan or of all, and the end of
 //! a patron's session.
 
 use jiff::civil::{Date, DateTime};
@@ -10,7 +10,7 @@ use crate::codes::{
     ALERT_TYPE, CALL_NUMBER, COLLECTION_CODE, CURRENCY, CURRENT_LOCATION, DESTINATION_LOCATION,
     DUE_DATE, FEE_AMOUNT, HOLD_PATRON_ID, HOLD_PATRON_NAME, HOLD_PICKUP_DATE, HOLD_QUEUE_LENGTH,
     INSTITUTION_ID, ITEM_ID, ITEM_PROPERTIES, MEDIA_TYPE, OWNER, PATRON_ID, PERMANENT_LOCATION,
-    PRINT_LINE, SCREEN_MESSAGE, SORT_BIN, TITLE_ID, VALID_PATRON,
+    PRINT_LINE, RENEWED_ITEMS, SCREEN_MESSAGE, SORT_BIN, TITLE_ID, UNRENEWED_ITEMS, VALID_PATRON,
 };
 use crate::text::{Writer, day, timestamp};
 
@@ -406,6 +406,49 @@ impl RenewResponse {
         }
         writer
             .field(INSTITUTION_ID, &self.institution)
+            .maybe(SCREEN_MESSAGE, self.screen_message.as_deref())
+            .maybe(PRINT_LINE, self.print_line.as_deref())
+            .finish()
+    }
+}
+
+/// `66`: what "renew all" did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenewAllResponse {
+    /// Now, in the library's time zone.
+    pub now: DateTime,
+    /// The institution of the terminal.
+    pub institution: String,
+    /// What was done with each loan; `None` when the patron may not renew.
+    pub outcome: Option<RenewedAll>,
+    /// `AF`.
+    pub screen_message: Option<String>,
+    /// `AG`.
+    pub print_line: Option<String>,
+}
+
+/// The loans "renew all" went through, by barcode, in the order it took them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RenewedAll {
+    /// `BM`: renewed.
+    pub renewed: Vec<String>,
+    /// `BN`: not renewed.
+    pub unrenewed: Vec<String>,
+}
+
+impl RenewAllResponse {
+    /// Koha: `C4::SIP::Sip::MsgType::handle_renew_all`.
+    pub(super) fn encode(&self) -> String {
+        let none = RenewedAll::default();
+        let loans = self.outcome.as_ref().unwrap_or(&none);
+        Writer::new("66")
+            .fixed(if self.outcome.is_some() { "1" } else { "0" })
+            .count(loans.renewed.len())
+            .count(loans.unrenewed.len())
+            .timestamp(self.now)
+            .field(INSTITUTION_ID, &self.institution)
+            .each(RENEWED_ITEMS, &loans.renewed)
+            .each(UNRENEWED_ITEMS, &loans.unrenewed)
             .maybe(SCREEN_MESSAGE, self.screen_message.as_deref())
             .maybe(PRINT_LINE, self.print_line.as_deref())
             .finish()

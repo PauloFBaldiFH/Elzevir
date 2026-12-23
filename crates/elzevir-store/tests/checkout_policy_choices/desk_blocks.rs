@@ -6,6 +6,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_app::circulation_settings::OptionName;
 use elzevir_app::commands::StaffCommand;
 use elzevir_app::desk_exceptions::{
     DeskException, DeskExceptionRefusal, ExceptionReasonChange, ExceptionReasonId, GivenReason,
@@ -214,7 +215,8 @@ fn one_exception_covers_every_situation_of_the_checkout() {
     let library = owing(&dir);
     library.item("0003", ItemStatus::default());
     turn(&library, ALLOW, true);
-    // The patron's loan of 0001 reaches the limit of one: 0003 also passes it.
+    // The patron's loan of 0001 reaches the limit of one: 0003 also passes it, and both
+    // the debt and the limit need the exception.
     lend_as(&library, None, "0001", Some(written("first loan"))).unwrap();
     library.rules(&[("maxissueqty", "1")]);
     let refused = library.lend("0003", "2026-11-11T10:00:00-03:00", false);
@@ -224,7 +226,7 @@ fn one_exception_covers_every_situation_of_the_checkout() {
     assert_eq!(confirms.len(), 2, "{confirms:?}");
     assert_eq!(
         confirms.iter().filter(|c| c.needs_exception()).count(),
-        1,
+        2,
         "{confirms:?}"
     );
     assert_eq!(
@@ -286,6 +288,94 @@ fn a_debt_under_the_limit_asks_to_confirm_or_only_warns() {
         "{:?}",
         lent.alerts
     );
+}
+
+/// The loan limit and an Item not for loan pass through an exception while the library
+/// lets them, and block when it does not (items 21 and 22).
+#[test]
+fn the_loan_limit_and_not_for_loan_pass_or_block_as_the_library_chose() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", ItemStatus::default());
+    library.item("0002", ItemStatus::default());
+    library.item(
+        "0003",
+        ItemStatus {
+            not_for_loan: 1,
+            ..ItemStatus::default()
+        },
+    );
+    library.rules(&[("maxissueqty", "1"), ("issuelength", "7")]);
+    let head = account(&library, "chefe", &[Permission::DeskException]);
+    // Not for loan blocks by default, exception or not.
+    assert!(matches!(
+        lend_as(&library, Some(head), "0003", Some(written("course"))),
+        Err(CheckoutRefusal::Impossible(reasons)) if reasons == [Impossible::NotForLoan(1)]
+    ));
+    turn(&library, Choice(ChoiceKey::AllowNotForLoanOverride), true);
+    assert_eq!(
+        lend_as(&library, Some(head), "0003", None),
+        Err(CheckoutRefusal::NeedsException(vec![Confirm::NotForLoan(
+            1
+        )]))
+    );
+    lend_as(&library, Some(head), "0003", Some(written("course"))).unwrap();
+
+    // One loan of one allowed: the limit needs an exception by default.
+    assert!(matches!(
+        lend_as(&library, Some(head), "0001", None),
+        Err(CheckoutRefusal::NeedsException(reasons)) if matches!(reasons[..], [Confirm::TooMany(_)])
+    ));
+    lend_as(&library, Some(head), "0001", Some(written("exam"))).unwrap();
+    turn(&library, Choice(ChoiceKey::AllowTooManyOverride), false);
+    assert!(matches!(
+        lend_as(&library, Some(head), "0002", Some(written("exam"))),
+        Err(CheckoutRefusal::Impossible(reasons)) if matches!(reasons[..], [Impossible::TooMany(_)])
+    ));
+}
+
+/// Each answer to a lost Item, as the library chose it (item 23).
+#[test]
+fn a_lost_item_asks_warns_or_says_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.rules(&[("maxissueqty", "5"), ("issuelength", "7")]);
+    for (barcode, answer) in [("0001", "alert"), ("0002", "nothing"), ("0003", "confirm")] {
+        library.item(
+            barcode,
+            ItemStatus {
+                lost: 1,
+                ..ItemStatus::default()
+            },
+        );
+        save_money(
+            &library,
+            Choice(ChoiceKey::LostItemCheckout),
+            ChoiceValue::Option(OptionName(answer)),
+            Some("matrix test"),
+        )
+        .unwrap();
+        let at = "2026-11-19T10:00:00-03:00";
+        if answer == "confirm" {
+            let Err(CheckoutRefusal::NeedsConfirmation(asked)) = library.lend(barcode, at, false)
+            else {
+                panic!("no confirmation asked");
+            };
+            assert!(
+                matches!(asked[..], [Confirm::Lost { lost: 1, .. }]),
+                "{asked:?}"
+            );
+            // Anyone at the desk confirms: no exception.
+            library.lend(barcode, at, true).unwrap();
+        } else {
+            let alerts = library.lend(barcode, at, false).unwrap().alerts;
+            assert_eq!(
+                alerts.contains(&Alert::Lost(1)),
+                answer == "alert",
+                "{alerts:?}"
+            );
+        }
+    }
 }
 
 /// Both choices are patron blocks: a change without a reason writes nothing.
