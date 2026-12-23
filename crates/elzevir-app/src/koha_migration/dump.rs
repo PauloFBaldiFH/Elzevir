@@ -366,6 +366,10 @@ pub(super) enum Table {
     Suggestions,
     /// `search_filters`, the saved search filters (advanced-search.md, item 57).
     SearchFilters,
+    /// `z3950servers` (copy-cataloging.md, item 9).
+    RecordServers,
+    /// `z3950servers_branches`, only for whether a server has rows there.
+    RecordServerBranches,
     /// `aqbudgetperiods`, the budgets (budgets.md, item 22).
     Budgets,
     /// `aqbudgets`, the funds.
@@ -740,6 +744,29 @@ const SERIAL_PATTERNS: &[&str] = &[
     "numbering3",
 ];
 
+/// The columns of `z3950servers` read, which are all of them. `userid` and `password` only
+/// say that the server needs them (copy-cataloging.md, item 9g).
+const RECORD_SERVERS: &[&str] = &[
+    "id",
+    "host",
+    "port",
+    "db",
+    "userid",
+    "password",
+    "servername",
+    "checked",
+    "rank",
+    "syntax",
+    "timeout",
+    "servertype",
+    "encoding",
+    "recordtype",
+    "sru_options",
+    "sru_fields",
+    "add_xslt",
+    "attributes",
+];
+
 /// The columns of `branchtransfers` kept (transfers.md, item 17).
 const TRANSFERS: &[&str] = &[
     "branchtransfer_id",
@@ -908,6 +935,8 @@ impl Table {
             Self::RoutingLists => &["routingid", "borrowernumber", "ranking", "subscriptionid"],
             Self::Suggestions => SUGGESTIONS,
             Self::SearchFilters => SEARCH_FILTERS,
+            Self::RecordServers => RECORD_SERVERS,
+            Self::RecordServerBranches => &["server_id"],
             Self::Budgets => BUDGETS,
             Self::Funds => FUNDS,
             Self::FundUsers => &["budget_id", "borrowernumber"],
@@ -1014,6 +1043,8 @@ impl Table {
                 | Self::SerialPatterns
                 | Self::Subscriptions
                 | Self::SearchFilters
+                | Self::RecordServers
+                | Self::RecordServerBranches
                 | Self::Budgets
                 | Self::Funds
                 | Self::Vendors
@@ -1063,6 +1094,8 @@ impl Table {
             Self::SerialAlerts => "alertid",
             Self::RoutingLists => "routingid",
             Self::SearchFilters => "search_filter_id",
+            Self::RecordServers => "servername",
+            Self::RecordServerBranches => "server_id",
             Self::Budgets => "budget_period_id",
             Self::LibraryHours => "library_id",
             Self::Funds | Self::FundUsers => "budget_id",
@@ -1246,6 +1279,8 @@ impl Target for KohaTables {
             "subscriptionroutinglist" => Some(Table::RoutingLists),
             "suggestions" => Some(Table::Suggestions),
             "search_filters" => Some(Table::SearchFilters),
+            "z3950servers" => Some(Table::RecordServers),
+            "z3950servers_branches" => Some(Table::RecordServerBranches),
             "aqbudgetperiods" => Some(Table::Budgets),
             "aqbudgets" => Some(Table::Funds),
             "aqbudgetborrowers" => Some(Table::FundUsers),

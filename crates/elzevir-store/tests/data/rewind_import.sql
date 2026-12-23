@@ -1,38 +1,38 @@
--- Undo migration 300 (the pickup branch a hold starts with).
+-- Undo migration 301 (the pickup branch a hold starts with).
 ALTER TABLE circulation_settings DROP COLUMN default_pickup;
--- Undo migration 299 (the status an Item gets at the desk).
+-- Undo migration 300 (the status an Item gets at the desk).
 DROP TABLE desk_status_rules;
--- Undo migration 298 (what a circulation policy says of its lost Items).
+-- Undo migration 299 (what a circulation policy says of its lost Items).
 DROP TABLE policy_loss_charges;
--- Undo migration 297 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
+-- Undo migration 298 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
 ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
 ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;
 ALTER TABLE staff_settings DROP COLUMN session_minutes;
 ALTER TABLE staff_settings DROP COLUMN wrong_passwords_before_wait;
 ALTER TABLE circulation_settings DROP COLUMN allow_held_item_checkout;
--- Undo migration 296 (the choices about closed days, overdue restrictions, renewals and withdrawing).
+-- Undo migration 297 (the choices about closed days, overdue restrictions, renewals and withdrawing).
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
 ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
 ALTER TABLE circulation_settings DROP COLUMN overdue_restriction_end;
 ALTER TABLE circulation_settings DROP COLUMN debt_blocks_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN expire_holds_on_closed_days;
 ALTER TABLE circulation_settings DROP COLUMN pickup_skips_closed_days;
--- Undo migration 295 (the choices about staff accounts).
+-- Undo migration 296 (the choices about staff accounts).
 DROP TABLE staff_settings;
--- Undo migration 294 (the second copy of a title, holds filled at check-in and what may be held).
+-- Undo migration 295 (the second copy of a title, holds filled at check-in and what may be held).
 ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
 ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
 ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
--- Undo migration 293 (the choices about the money of a lost Item and about credits).
+-- Undo migration 294 (the choices about the money of a lost Item and about credits).
 ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
 ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;
 ALTER TABLE circulation_settings DROP COLUMN forgive_lost_item_fine;
 ALTER TABLE circulation_settings DROP COLUMN charge_lost_items;
--- Undo migration 292 (the choices about the patron's account in the OPAC).
+-- Undo migration 293 (the choices about the patron's account in the OPAC).
 DROP TABLE opac_account_settings;
--- Undo migration 291 (the rows of the block matrix).
+-- Undo migration 292 (the rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
 ALTER TABLE circulation_settings DROP COLUMN overdues_block_checkout;
@@ -41,6 +41,7 @@ ALTER TABLE circulation_settings DROP COLUMN block_withdrawn_returns;
 ALTER TABLE circulation_settings DROP COLUMN lost_item_checkout;
 ALTER TABLE circulation_settings DROP COLUMN allow_not_for_loan_override;
 ALTER TABLE circulation_settings DROP COLUMN allow_too_many_override;
+-- Undo migration 291 (its column goes with `catalog_settings` below).
 -- Undo migration 290 (the loan, enrolment and hold choices that elzevir.toml could already set).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;
