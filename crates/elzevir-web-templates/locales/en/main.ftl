@@ -1543,6 +1543,10 @@ call-trial-none = The book has no call number today.
 call-trial-classes = The record has more than one classification number ({ $numbers }). This example uses { $used }. When you generate the number of a book, Elzevir asks which one to use.
 call-trial-no-data = Not shown, because the record or the book does not have it: { $parts }.
 call-trial-rule = Left out by the rules of this profile: { $parts }.
+call-trial-label = The label with this number, in the library's usual design
+call-trial-label-lines = Lines of the label: { $lines }
+call-trial-label-cut = Some text does not fit the label and is cut. Use fewer parts in the number, or a label design with smaller letters.
+call-trial-label-failed = The label could not be drawn now. The number above is right. Try again later.
 call-starters = Start from a ready profile
 call-starters-hint = Choose the one closest to your library. It fills the fields below, and nothing is saved until you save. The number beside each one is a fictional example.
 call-starter-school = School or small library, with the first three letters of the author
@@ -2754,11 +2758,29 @@ choice-hold-debt-limit = Above what debt can a patron not place holds in the OPA
 choice-hold-debt-limit-search = debt, hold, limit, ceiling, owes, balance, OPAC, maxoutstanding
 choice-overdue-fine-cap = What is the most a patron may owe in overdue fines at one time?
 choice-overdue-fine-cap-search = fine, overdue, cap, ceiling, maximum, most, MaxFine
+choice-group-patron-account = Patron's account in the OPAC
+choice-patron-details = May patrons ask to change their details in the OPAC?
+choice-patron-details-search = patron, account, details, address, phone, email, change, opac, OPACPatronDetails
+choice-approve-details = Do the changes patrons make to their details apply at once, without the staff?
+choice-approve-details-search = patron, account, details, approve, automatic, staff, opac, AutoApprovePatronProfileSettings
+choice-password-change = May signed-in patrons change their own password in the OPAC?
+choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
+
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
 choice-allow-fine-override-search = debt, limit, exception, override, block, desk, confirm, matrix, AllowFineOverride
 choice-require-payment-method = Must the desk state the method when it receives a payment? With "Yes" and no method in the register, no payment is received.
 choice-require-payment-method-search = payment, method, type, cash, card, Pix, receive, require, RequirePaymentType
+choice-charge-lost-items = Is the patron charged when they lose an item? With "Yes", the replacement price and the processing fee go to their account.
+choice-charge-lost-items-search = lost, item, charge, replacement, price, processing, fee, WhenLostChargeReplacementFee
+choice-forgive-lost-item-fine = When an item is declared lost, is the overdue fine still owed for it forgiven?
+choice-forgive-lost-item-fine-search = lost, item, fine, overdue, forgive, WhenLostForgiveFine
+choice-lost-refund-days = From how many days after the loss does a returned item give no money back? Zero is no limit.
+choice-lost-refund-days-search = lost, found, returned, refund, days, limit, NoRefundOnLostReturnedItemsAge
+choice-paid-lost-refund-days = After how many days is a paid replacement charge no longer given back when the item returns? Zero is no limit.
+choice-paid-lost-refund-days-search = lost, found, returned, refund, paid, payment, days, limit, NoRefundOnLostFinesPaidAge
+choice-auto-use-credits = When a credit is posted, a charge is added or a lost item is refunded, do the patron's credits pay what they owe by themselves? With "No", the desk uses them from the account.
+choice-auto-use-credits-search = credit, balance, refund, pay, automatic, debt, AccountAutoReconcile
 choice-all-fines-need-override = Below the checkout debt limit, must the desk confirm before lending to a patron who owes anything? With "No", the desk is only warned.
 choice-all-fines-need-override-search = debt, confirm, warn, owes, desk, block, matrix, AllFinesNeedOverride
 choice-allow-too-many-override = When the patron already has as many loans as the rules allow, may an account with the Desk exceptions permission lend anyway, giving a reason?
@@ -3241,6 +3263,10 @@ pull-branch = Shelves of
 pull-every-branch = Every branch
 pull-show = Show
 pull-hint = Items on the shelves that fill a hold in the queue. Bring each one to the return desk, which sets it aside for the hold. Print this page with the browser.
+pull-range = Titles { $first } to { $last } of { $total }.
+pull-by-shelf = In shelf order
+pull-whole = Show the whole list, to print
+pull-in-pages = Show it in pages
 pull-swapped = The first day comes after the last day. Swap the dates to see the list.
 pull-empty = No Item on the shelves fills a hold placed in these days.
 pull-to-pull = to pull
@@ -5350,6 +5376,7 @@ trail-patrons-update-category = Category saved: { $name }
 trail-patrons-delete-category = Category deleted
 trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-patrons-set-category-expiry-notice = Whether everyone is told that the enrolment is about to end changed
+trail-patrons-set-category-ages = Ages of the category changed
 trail-patrons-set-category-self-renewal = Renewal by the patron changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
@@ -6552,7 +6579,7 @@ reports-no-content = Not described
 ## Item statuses at the desk (docs/specs/circulation/lost-items.md)
 item-status-title = Item status
 item-status-find = Find
-item-status-hint = Mark an item lost, damaged or withdrawn. Marking lost an item on loan charges the patron and ends the loan.
+item-status-hint = Mark an item lost, damaged or withdrawn. Marking lost an item on loan ends the loan and charges the patron, if the library chose to charge.
 item-status-call-number = Call number
 item-status-where = At
 item-status-loan = Loan
@@ -6561,6 +6588,7 @@ item-status-since = since { $date }
 item-status-not-found = No item has the barcode { $barcode }.
 item-status-saved = Saved.
 item-status-charged = The patron was charged { $amount }.
+item-status-forgiven = The overdue fine still owed was forgiven: { $amount }.
 item-status-loan-ended = The loan ended.
 item-status-transfer-cancelled = Its transfer was cancelled.
 return-claim-error-loan = This patron no longer has this loan. Open the record again to see it as it is now.
@@ -6582,6 +6610,9 @@ status-names-remove = Remove name
 checkin-lost-refunded = The replacement charge was refunded: { $amount }.
 checkin-processing-refunded = The processing fee was refunded: { $amount }.
 checkin-lost-fine-restored = The overdue fine stopped by the loss counts again.
+found-item-came-back-late = No money was given back: the item was lost for { $days } days, and the library gives nothing back from { $limit } days on (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
+found-item-paid-long-ago = No money was given back: the replacement was paid { $days } days ago, and the library gives it back only up to { $limit } days after the payment (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
+credits-paid-by-themselves = Credits paid { $amount } of what the patron owed.
 checkin-lost-fine-charged = The overdue fine up to today was charged: { $amount }.
 
 import-postgres-file = PostgreSQL text dump
@@ -7378,6 +7409,8 @@ studio-field-issued-at = Checked out on, with the time
 studio-field-issued-hour = Hour of the checkout
 studio-field-due-on = Due on
 studio-field-due-at = Due on, with the time
+studio-field-overdue = Overdue
+studio-field-days-overdue = Days overdue
 studio-field-returned-on = Returned on
 studio-field-returned-at = Returned on, with the time
 studio-field-returned-hour = Hour of the return
@@ -8559,6 +8592,40 @@ guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
 patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
+category-ages-title = Ages
+category-ages-intro = From which age to which this category goes. Registering someone of another age in it is refused, and the record of who grew past it says so. Growing older never stops a loan or an edit.
+category-ages-field-from = From this age
+category-ages-field-to = To this age
+category-ages-hint = In whole years, both included. Empty: no limit on that side. Who has no date of birth on file is not checked.
+category-ages-field-next = Who grows past it goes to
+category-ages-next-none = Nobody is proposed another category
+category-ages-next-hint = The category the patron should have after the greatest age.
+category-ages-from-only = { $from ->
+    [one] from 1 year old
+   *[other] from { $from } years old
+}
+category-ages-to-only = { $to ->
+    [0] under 1 year old
+    [one] up to 1 year old
+   *[other] up to { $to } years old
+}
+category-ages-both = { $to ->
+    [one] 1 year old
+   *[other] from { $from } to { $to } years old
+}
+category-ages-age = { $years ->
+    [0] Under 1 year old
+    [one] 1 year old
+   *[other] { $years } years old
+}
+category-ages-warning = { $age }: the category { $category } is for people { $ages }.
+category-ages-warning-edit = Change the category
+category-ages-error-outside = The age of this person is not one of the category's, which are beside its name. Choose another category or correct the date of birth.
+opac-category-ages-error-outside = The age this date of birth gives is not one the library takes here. Please talk to the library.
+category-ages-error-age = The ages go from 0 to 150, in whole years.
+category-ages-error-order = The first age is above the second. Correct one of them.
+category-ages-error-no-limit = To say where patrons go next, fill in the greatest age of this category.
+category-ages-error-next = This category cannot come next. Choose another one.
 self-renewal-title = Renewal by the patron
 self-renewal-intro = Patrons of this category may renew their own enrolment from their account, without coming to the desk. A restriction stops it, and so does a debt that stops a checkout.
 self-renewal-offered = Patrons of this category may renew their own enrolment

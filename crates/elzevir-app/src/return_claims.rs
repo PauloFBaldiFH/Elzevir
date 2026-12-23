@@ -139,6 +139,8 @@ pub struct ClaimDone {
     pub claim: ReturnClaimId,
     /// What the patron was charged.
     pub charged: Vec<(DebitType, Money)>,
+    /// What was forgiven of the overdue fine, when the library forgives it at a loss.
+    pub forgiven: Option<Money>,
     /// What was given back.
     pub given_back: LostFound,
 }
