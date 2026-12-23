@@ -1698,7 +1698,7 @@ function joinLines(station, slot) {
     station.dataset.search = joined.dataset.search;
   }
   const points = (line) => Number(line.dataset.points);
-  for (const line of [...joined.content.querySelectorAll(":scope > [data-line]")]) {
+  for (const line of [...joined.content.children]) {
     const old = [...list.children].find((other) => other.dataset.line === line.dataset.line);
     const held = old?.contains(document.activeElement);
     const open = old?.querySelector(".draft-others")?.open;
