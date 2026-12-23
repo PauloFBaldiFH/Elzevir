@@ -10,7 +10,9 @@
 <a href="/equipe/relatorios/estudio/{{ id }}/historico">{{ t.get("studio-history") }}</a>{% endif %}</nav>
 <h1>{{ name }}</h1>
 {% if let Some(refusal) = refusal %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ refusal }}</p>{% endif %}
-<form method="post" action="{{ action }}" class="report-questions">
+{% block asked %}{% if part %}{% if let Some(refusal) = refusal %}<p class="codes-alert codes-refused" tabindex="-1" autofocus>{{ refusal }}</p>{% endif %}
+{% if result.is_none() && refusal.is_none() && !questions.is_empty() %}<p>{{ t.get("studio-try-answer") }}</p>{% endif %}{% endif %}
+{% if !part || !questions.is_empty() %}<form method="post" action="{{ action }}" class="report-questions">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 {% for q in questions %}
 {% match q.input %}
@@ -35,9 +37,9 @@
 {% endmatch %}
 {% endfor %}
 <button>{{ t.get("studio-run-report") }}</button>
-</form>
+</form>{% endif %}
 {% if let Some(result) = result %}
 {% call shared::lines(result, csrf, action, t) %}{% endcall %}
-{% endif %}
+{% endif %}{% endblock %}
 </div>
 {% endblock %}

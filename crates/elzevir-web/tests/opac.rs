@@ -73,6 +73,8 @@ fn view(id: i64, title: &str) -> InstanceView {
         chain_titles: Vec::new(),
         series: None,
         series_titles: Vec::new(),
+        edition: None,
+        extent: None,
         place: None,
         typed_notes: Vec::new(),
         publisher: Some("Editora".to_owned()),

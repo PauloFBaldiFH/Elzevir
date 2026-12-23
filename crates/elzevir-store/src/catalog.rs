@@ -9,6 +9,7 @@ use crate::authority_merge::merge_authorities;
 use crate::authority_search_terms as search_terms;
 use crate::authority_unlink::unlink_authority;
 use crate::authority_unused::delete_authorities;
+use crate::record_bin::restore_deletion;
 use elzevir_app::carousel::CoverOrigin;
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal,
@@ -40,6 +41,17 @@ use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
+/// Creates a circulation policy with only a name.
+fn new_policy(connection: &Connection, name: &str) -> Result<CatalogOutput, StoreError> {
+    connection.execute_cached(
+        "INSERT INTO circulation_policies (name) VALUES (?1)",
+        params![name],
+    )?;
+    Ok(CatalogOutput::Policy(PolicyId(
+        connection.last_insert_rowid(),
+    )))
+}
+
 /// Applies one catalog command inside the writer's savepoint.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     let connection = tx.connection();
@@ -52,15 +64,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
                 .map_err(StoreError::from)?;
             CatalogOutput::Branch(BranchId(connection.last_insert_rowid()))
         }
-        CatalogCommand::CreatePolicy { name } => {
-            connection
-                .execute_cached(
-                    "INSERT INTO circulation_policies (name) VALUES (?1)",
-                    params![name],
-                )
-                .map_err(StoreError::from)?;
-            CatalogOutput::Policy(PolicyId(connection.last_insert_rowid()))
-        }
+        CatalogCommand::CreatePolicy { name } => new_policy(connection, name)?,
         CatalogCommand::CreateHub { title } => {
             CatalogOutput::Hub(new_hub(connection, title, None)?)
         }
@@ -98,9 +102,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::DeleteItems(deletion) => crate::item_deletion::delete_items(tx, deletion)?,
         CatalogCommand::DeleteBlock(deletion) => crate::block_deletion::delete(tx, deletion)?,
         CatalogCommand::Restore(restore) => crate::record_bin::restore(tx, restore)?,
-        CatalogCommand::RestoreDeletion(restore) => {
-            crate::record_bin::restore_deletion(tx, *restore)?
-        }
+        CatalogCommand::RestoreDeletion(restore) => restore_deletion(tx, *restore)?,
         CatalogCommand::FinishCataloging(instance) => {
             crate::titles_to_catalog::finish(tx, *instance)?
         }
@@ -112,6 +114,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::MergeWorks(merge) => crate::record_merge::merge_works(tx, merge)?,
         CatalogCommand::MergeHubs(merge) => crate::record_merge::merge_hubs(tx, merge)?,
         CatalogCommand::UndoMerge(undo) => crate::record_merge::undo_merge(tx, *undo)?,
+        CatalogCommand::Batch(command) => crate::record_batches::apply(tx, command)?,
+        CatalogCommand::TellApart(told) => crate::record_duplicates::tell_apart(tx, told)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
@@ -1946,7 +1950,8 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
                          ELSE (SELECT source FROM cover_links
                                WHERE cover_links.instance_id = instances.id) END,
                     works.sort_key,
-                    EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
+                    EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id),
+                    instances.edition, instances.extent
              FROM instances JOIN works ON works.id = instances.work_id
              WHERE instances.id = ?1",
         params![id.0],
@@ -1972,6 +1977,8 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
                     .and_then(CoverOrigin::from_code),
                 title_key: row.get(15)?,
                 hidden: row.get(16)?,
+                edition: row.get(17)?,
+                extent: row.get(18)?,
             })
         },
     )
@@ -2078,6 +2085,8 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         chain_titles: described.chain_titles,
         series: row.series,
         series_titles: described.series_titles,
+        edition: row.edition,
+        extent: row.extent,
         place: row.place,
         publisher: row.publisher,
         date: row.date,
@@ -2167,6 +2176,8 @@ pub(crate) fn material(c: &Connection, work: i64, instance: i64) -> Result<Mater
 
 /// The columns of one Instance and its Work.
 struct InstanceRow {
+    edition: Option<String>,
+    extent: Option<String>,
     work: i64,
     work_title: String,
     title_key: String,

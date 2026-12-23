@@ -240,8 +240,11 @@ fn layouts_report(text: &mut String, read: &LayoutsRead) {
 /// How the layouts that split the call number split it (item 77).
 fn split_report(text: &mut String, split: &SplitRead) {
     let method = match split.split {
-        Some(CallNumberSplit::Dewey) => "Dewey",
-        Some(CallNumberSplit::LibraryOfCongress) => "Library of Congress",
+        // The switch reads Koha's own routines, which never join two words.
+        Some(CallNumberSplit::Dewey | CallNumberSplit::DeweyTogether) => "Dewey",
+        Some(CallNumberSplit::LibraryOfCongress | CallNumberSplit::LibraryOfCongressTogether) => {
+            "Library of Congress"
+        }
         None => "none: the call number prints whole, as in Koha",
     };
     let source = split.source.as_deref().unwrap_or("ddc, Koha's default");

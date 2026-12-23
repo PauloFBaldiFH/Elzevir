@@ -139,6 +139,7 @@ mod staff_print_settings;
 mod staff_profiles;
 mod staff_quality_rules;
 mod staff_record_defaults;
+mod staff_record_duplicates;
 mod staff_record_fields;
 mod staff_record_form;
 mod staff_record_merge;
@@ -413,6 +414,9 @@ pub use staff_quality_rules::{
     QualityRulesPage, QualitySuggestion,
 };
 pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
+pub use staff_record_duplicates::{
+    ApartPairView, RecordDuplicateView, RecordDuplicatesPage, RecordGroupView,
+};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,

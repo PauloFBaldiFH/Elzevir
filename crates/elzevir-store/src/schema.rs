@@ -1266,7 +1266,11 @@ const MIGRATIONS: &[&str] = &[
     // 295: how the patrons of a category renew their own enrolment (self-renewal.md, item
     // 1), columns added by `self_renewal::add_columns` when missing.
     "SELECT 1;",
-    // 296: the ages of the patron categories (category-ages.md, item 1), columns and index
+    // 296: records with a number in common that are not one (record-merge.md, item 46).
+    include_str!("records_apart.sql"),
+    // 297: the batches that change one property in many records (record-batches.md).
+    include_str!("record_batches.sql"),
+    // 300: the ages of the patron categories (category-ages.md, item 1), columns and index
     // added by `category_ages::add_columns` when missing.
     "SELECT 1;",
 ];
@@ -1449,7 +1453,7 @@ const SUGGESTER_HOLD_VERSION: i64 = 293;
 /// The version that adds how a category's patrons renew their own enrolment.
 const SELF_RENEWAL_VERSION: i64 = 295;
 /// The version that adds the ages of the patron categories.
-const CATEGORY_AGES_VERSION: i64 = 296;
+const CATEGORY_AGES_VERSION: i64 = 300;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.

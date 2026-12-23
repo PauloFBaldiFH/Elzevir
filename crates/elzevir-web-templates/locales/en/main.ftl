@@ -260,6 +260,10 @@ hub-pending-desk-records = { $count ->
         [one] 1 minimal record to review
        *[other] { $count } minimal records to review
     }
+hub-pending-duplicate-records = { $count ->
+    [one] 1 group of records that may be one
+   *[other] { $count } groups of records that may be one
+}
 hub-pending-past-bin = { $count ->
     [one] Bin: 1 deletion past its period
    *[other] Bin: { $count } deletions past their period
@@ -1280,6 +1284,9 @@ history-deletion-restored = Everything deleted together restored from the bin
 history-undone = Undid a change
 history-merged = Merged: { $absorbed } into { $kept }
 history-merge-undone = Undid a merge of records
+history-in-batch = Changed in batch { $batch }
+history-told-apart = Marked as not the same record
+history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
 history-cataloging-finished = Cataloging said to be done
@@ -1524,6 +1531,18 @@ call-all = Always
 call-later = From the second
 call-never = Never
 call-separator = Separator between parts
+call-trial = Try with a book of the library
+call-trial-hint = Scan the barcode of a book to see the number this profile would give it. Nothing is saved, and the book keeps its number.
+call-trial-barcode = Barcode of a book
+call-trial-see = See its number
+call-trial-empty = Scan or type the barcode of a book.
+call-trial-unknown = No book has the barcode “{ $barcode }”. Check it and try again.
+call-trial-number = With this profile: { $number }
+call-trial-today = On the book today: { $number }
+call-trial-none = The book has no call number today.
+call-trial-classes = The record has more than one classification number ({ $numbers }). This example uses { $used }. When you generate the number of a book, Elzevir asks which one to use.
+call-trial-no-data = Not shown, because the record or the book does not have it: { $parts }.
+call-trial-rule = Left out by the rules of this profile: { $parts }.
 call-starters = Start from a ready profile
 call-starters-hint = Choose the one closest to your library. It fills the fields below, and nothing is saved until you save. The number beside each one is a fictional example.
 call-starter-school = School or small library, with the first three letters of the author
@@ -4254,7 +4273,9 @@ label-design-ellipsis = End a cut line with "…"
 label-design-split = Split the call number for the spine
 label-design-split-method = Split as
 label-design-split-dewey = Dewey
+label-design-split-dewey-together = Dewey, with “v. 3” and “2. ed.” on one line
 label-design-split-lc = Library of Congress (also NLM)
+label-design-split-lc-together = Library of Congress, with “v. 3” and “2. ed.” on one line
 label-design-move-up = Move up
 label-design-move-down = Move down
 label-design-remove = Remove
@@ -5067,6 +5088,9 @@ trail-catalog-purge-deletion = Deleted for good from the bin
 trail-catalog-undo-save = Undid a change
 trail-catalog-merge-instances = Merged with another record
 trail-catalog-undo-merge = Undid a merge of records
+trail-catalog-open-batch = Opened a batch of records
+trail-catalog-change-batch = Changed in a batch
+trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
 trail-line-about = Account line number { $number } of { $patron }
@@ -5165,6 +5189,11 @@ trail-reports-category = Report category updated
 trail-reports-share = Report sharing updated
 trail-reports-favorite = Report favorite updated
 trail-reports-run = Report response prepared
+trail-reports-run-patrons = Opened { $report } with patron data: { $fields }
+trail-reports-run-patrons-file = Downloaded { $report } with patron data: { $fields }
+trail-reports-run-own = report { $number }
+trail-reports-run-received = a report shared by a colleague
+trail-reports-run-unsaved = a report not saved yet
 trail-reports-save = Report saved
 trail-catalog-create-branch = Branch added: { $name }
 trail-catalog-create-policy = Circulation policy added: { $name }
@@ -7223,6 +7252,7 @@ studio-field-bibframe-property = BIBFRAME property
 studio-field-bibframe-class = BIBFRAME class
 studio-entity-loan = Loan
 studio-many-loans = Loans
+studio-entity-patron = Patron
 studio-field-on-loan = On loan
 studio-field-loan-count = Times lent
 studio-field-loan-id = Loan number
@@ -7241,6 +7271,11 @@ studio-field-renewed-at = Last renewed on, with the time
 studio-field-auto-renew = Renewed automatically
 studio-field-on-site = For use on site
 studio-field-loan-category = Patron category
+studio-field-patron-id = Patron number
+studio-field-patron-name = Name (surname, preferred or first name)
+studio-field-last-issued-on = Last checkout on
+studio-field-open-loan-count = Items on loan now
+studio-field-anonymized = Anonymized
 studio-relation-loan-branch = Checkout branch
 studio-relation-return-branch = Return branch
 studio-export = Download preview
@@ -7356,13 +7391,23 @@ studio-editor-edit = Change the blocks
 studio-editor-start = Open the first group of blocks and take the one that lists or the one that sums up. The others fit inside it.
 studio-editor-noscript = Building a report with blocks needs JavaScript, which is off in this browser. A saved report runs without it.
 studio-editor-failed = The blocks could not be opened. Load the page again. The saved report has not changed.
-studio-editor-gaps = Not saved: a block has an empty place, or is outside the report. The first one is selected.
+studio-editor-gaps = Not ready: the blocks marked below are not finished. Choose one to go to it.
 studio-editor-saved = Saved as revision { $revision }.
+studio-editor-sound = Every place is filled now.
+studio-editor-undo = Undo
+studio-editor-redo = Redo
+studio-editor-newer-open = See revision { $revision } in another tab
+studio-editor-newer-over = Save mine over it
+studio-try-title = Result of the blocks
+studio-try-none = Run the report to see its first lines here. It does not have to be saved.
+studio-try-answer = This report asks something. Answer and run it.
+studio-try-refused = The server did not accept this report, so it did not run. Look for a block that says something another one does not allow.
+studio-try-failed = The report did not run. Check the connection and that you are still signed in, and try again. Your blocks have not changed.
 studio-editor-source = These are the blocks of revision { $revision }. Saving makes them the latest one.
 studio-editor-refused-name = Not saved: the report needs a name of up to { $limit } characters.
 studio-editor-refused-long = Not saved: the report is too long. Written out it takes { $size } characters, and the limit is { $limit }. Take out columns, conditions, or values.
 studio-editor-refused-invalid = Not saved: the server did not accept this report. Look for a block that says something another one does not allow.
-studio-editor-refused-newer = Not saved: revision { $revision } was saved after you opened this report. Your blocks are still here. Open the report again in another tab to see what changed.
+studio-editor-refused-newer = Not saved: revision { $revision } was saved after you opened this report. Your blocks are still here. See what changed, and save yours over it if they are the right ones.
 studio-editor-refused-same-name = Not saved: you already have a report with this name. Choose another name.
 studio-editor-refused-revisions = Not saved: this report has reached the limit of revisions. Build it as a new report.
 studio-editor-refused-reports = Not saved: you have { $limit } reports, which is the limit for each person.
@@ -7376,6 +7421,23 @@ studio-block-where = only where
 studio-block-groups = one line for each
 studio-block-measures = measuring
 studio-block-limit = first lines only: { $limit }
+studio-block-gap-in = { $gap } In “{ $block }”.
+studio-block-gap-report = The report has no block yet. Start with the one that lists or the one that sums up.
+studio-block-gap-second = There is one report already. Take this block out, or the other one.
+studio-block-gap-loose = This block is outside the report. Fit it in its place, or delete it.
+studio-block-gap-entity = Choose what the report is about.
+studio-block-gap-column = Add at least one column under “showing”.
+studio-block-gap-measure = Add at least one measure under “measuring”.
+studio-block-gap-field = Choose a field.
+studio-block-gap-shown = Choose one of the groups or measures of this summary to sort by.
+studio-block-gap-instead = Choose another field to read when the first one has no value.
+studio-block-gap-list = Choose what the report looks for.
+studio-block-gap-test = Choose what the field is compared by.
+studio-block-gap-value = Give the value to compare with.
+studio-block-gap-question = Choose the question whose answer is used here.
+studio-block-gap-unused = No condition uses the answer to this question. Use it, or delete the question.
+studio-block-gap-condition = Put a condition in here.
+studio-block-gap-limit = Write how many lines, from 1 to 4,294,967,295.
 studio-block-column = { $field } headed { $title }
 studio-block-sort = { $field } { $direction }
 studio-block-ascending = in ascending order
@@ -7645,6 +7707,11 @@ studio-template-search-hint = Type words from the title in any order. Enter move
 studio-template-clear = Clear template search
 studio-template-count = Matching templates:
 studio-template-empty = No matching templates. Try fewer words or clear the search.
+studio-ready = Ready reports
+studio-ready-hint = Each opens as a copy saved in My reports, ready to run.
+studio-ready-authors = Titles by author
+studio-ready-publishers = Publishers with the most titles
+studio-ready-not-saved = The report was not saved. My reports already has one with this title, which you can open there, or already has 100 reports, the most it holds.
 studio-templates = Report templates
 studio-patrons = Registered and active patrons
 studio-fund-editor = Edit fund balances
@@ -9011,6 +9078,44 @@ merge-record-done-emptied = Went to the bin, left with nothing in it: { $block }
 merge-record-open-kept = Open the block that stayed
 
 ## Likely duplicate authorities (docs/specs/catalog/authority-merge.md, items 17 and 18)
+record-duplicates-title = Possible duplicates
+record-duplicates-hint = Records with the same ISBN or ISSN. Merge the ones that are the same, or mark the ones that are not: the volumes of a set, for example, may all carry the ISBN of the set.
+record-duplicates-apart-hint = Records with the same number that somebody marked as not the same. “List again” takes that back.
+record-duplicates-view-groups = To review
+record-duplicates-view-apart = Marked as not the same
+record-duplicates-none = No two records share an ISBN or an ISSN.
+record-duplicates-apart-none = Nothing was marked as not the same.
+record-duplicates-total = { $count ->
+    [one] { $count } group
+   *[other] { $count } groups
+}
+record-duplicates-pairs = { $count ->
+    [one] { $count } pair
+   *[other] { $count } pairs
+}
+record-duplicates-same-isbn = Same ISBN { $value }
+record-duplicates-same-issn = Same ISSN { $value }
+record-duplicates-items = { $count ->
+    [0] no Items
+    [one] 1 Item
+   *[other] { $count } Items
+}
+record-duplicates-more = { $count ->
+    [one] And 1 more record with the same number.
+   *[other] And { $count } more records with the same number.
+}
+record-duplicates-wrong-number = So many records with one number usually means that the number is wrong. Correct it in the records instead of merging them.
+record-duplicates-merge = Merge…
+record-duplicates-merge-label = Merge “{ $title }” into the first record of the group
+record-duplicates-first = Most Items
+record-duplicates-apart = Not the same
+record-duplicates-apart-label = Keep this record apart from the others of the group
+record-duplicates-join = List again
+record-duplicates-told-apart = Marked. It is in “Marked as not the same”, where it can be taken back.
+record-duplicates-listed-again = Taken back. The two are possible duplicates again.
+record-duplicates-gone = Nothing was marked: { $record } is no longer in the catalog. The list below is up to date.
+record-duplicates-too-many = Nothing was marked: at most { $limit } records at a time.
+record-duplicates-pages = Pages of possible duplicates
 tool-authority-duplicates = Duplicate authorities
 authority-duplicates-title = Likely duplicate authorities
 authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier. Merge them into the most used one, or mark the ones that are not the same.
@@ -9329,6 +9434,10 @@ sources-version = SRU version
 sources-schema = Record schema
 sources-indexes = Search indexes
 sources-indexes-hint = How this server names each field of a search, such as “bath.isbn”. A field left blank is searched in the index of any field.
+sources-attributes = Search attributes
+sources-attributes-hint = Only for a server whose library asks for it. They are pairs of numbers of the Bib-1 list, separated by spaces, such as “1=4 5=100”. A field left blank uses the pairs shown in it.
+sources-attributes-every = In every search
+sources-attributes-every-hint = The pairs of “In every search” join those of each field. When both have a pair with the same first number, the one of the field counts.
 sources-index-any = Any field
 sources-index-isbn = ISBN
 sources-index-issn = ISSN
@@ -9349,6 +9458,8 @@ sources-error-timeout = the time limit “{ $value }” is not a whole number fr
 sources-error-country = “{ $value }” is not a country of two letters. Write the two letters, such as BR, or leave it blank.
 sources-error-url = “{ $value }” is not an SRU address. It starts with http:// or https:// and goes without the part after the question mark.
 sources-error-schema = the record schema needs 1 to { $limit } characters. Write the one the server offers, such as marcxml.
+sources-error-attributes = “{ $value }” is not a list of attributes. Write up to { $limit } pairs of numbers separated by spaces, such as “1=4 5=100”, or leave it blank for the usual ones.
+sources-error-attributes-use = the attributes of a field need a pair that starts with 1, which says where to search, such as “1=4” for title. Add it, or leave the field blank for the usual ones.
 sources-error-index = this search index does not fit the server or is longer than { $limit } characters. Check it with the library that runs the server.
 sources-error-host = “{ $value }” is not the address of a Z39.50 server. Write only the name, such as z3950.example.org; the port has its own field.
 sources-error-port = the port “{ $value }” is not a number from 1 to 65535. Most Z39.50 servers use 210.
@@ -9437,7 +9548,7 @@ sources-import-broken = Nothing was read: line { $line } of the file is incomple
 sources-import-no-servers = Nothing was read: the file has no list of servers. Next step: export a list and use that file as a model. In CSV, the first line has the names of the columns.
 sources-koha-password = In Koha it had a login or a password, which were not kept. Without them the server may refuse the search.
 sources-koha-transformation = In Koha its records went through a transformation (XSLT), which does not come.
-sources-koha-attributes = In Koha its searches had attributes of their own, which do not come.
+sources-koha-attributes = In Koha its searches had attributes that Elzevir does not read. Test it with a title you know.
 sources-koha-libraries = In Koha only some libraries used it. Here it is for all of them.
 sources-koha-options = In Koha it had an SRU option Elzevir does not have.
 sources-koha-fields = In Koha it had a search index Elzevir does not use.
@@ -12762,6 +12873,10 @@ capture-gaps-failed = Suggestions are unavailable. You can continue manually.
 capture-choose = Choose a value
 capture-replace = Enter a replacement
 capture-omit = Omit this list
+capture-leave-out = Leave out
+capture-take-agreeing = Use what does not differ
+capture-remaining = Choose the value of each property still open.
+capture-all-chosen = Every property has a choice. Check them and prepare the preview.
 capture-prepare = Prepare preview
 capture-fields-invalid = Check the title, contributor names and ISBNs. Each list needs a value or an explicit omission.
 capture-prepare-failed = Could not retrieve the preview. Reopen the photo station before trying again.
