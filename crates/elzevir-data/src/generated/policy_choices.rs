@@ -576,6 +576,39 @@ const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.enrolment.notice_email`.
+const NOTICE_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.notice_email",
+    domain: ChoiceDomain::Circulation,
+    column: "notice_email",
+    value: ChoiceType::Options {
+        values: &[
+            "first_then_second",
+            "second_then_first",
+            "first",
+            "second",
+            "both",
+        ],
+        koha_default: "first_then_second",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "EmailFieldPrimary",
+        "EmailFieldPrecedence",
+        "EmailFieldSelection",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-notice-email",
+    search_words: "choice-notice-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::PeriodicRun],
+};
+
 /// `circulation.enrolment.notify_borrower_departure`.
 const NOTIFY_BORROWER_DEPARTURE: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.notify_borrower_departure",
@@ -596,6 +629,26 @@ const NOTIFY_BORROWER_DEPARTURE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Sip2],
 };
 
+/// `circulation.enrolment.patron_age_restriction`.
+const PATRON_AGE_RESTRICTION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_age_restriction",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_age_restriction",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronAgeRestriction"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-age-restriction",
+    search_words: "choice-patron-age-restriction-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
 /// `circulation.enrolment.patron_hidden_fields`.
 const PATRON_HIDDEN_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.patron_hidden_fields",
@@ -604,10 +657,12 @@ const PATRON_HIDDEN_FIELDS: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::OptionSet {
         values: &[
             "first_name",
+            "preferred_name",
             "cpf",
             "external_id",
             "date_of_birth",
             "email",
+            "second_email",
             "phone",
             "address",
             "staff_note",
@@ -640,6 +695,7 @@ const PATRON_REQUIRED_FIELDS: ChoiceInfo = ChoiceInfo {
             "external_id",
             "date_of_birth",
             "email",
+            "second_email",
             "phone",
             "address",
             "staff_note",
@@ -658,6 +714,48 @@ const PATRON_REQUIRED_FIELDS: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.patron_self_registration_age_restriction`.
+const PATRON_SELF_REGISTRATION_AGE_RESTRICTION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_self_registration_age_restriction",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_self_registration_age_restriction",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronSelfRegistrationAgeRestriction"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-self-registration-age-restriction",
+    search_words: "choice-patron-self-registration-age-restriction-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `circulation.enrolment.show_patron_first_name`.
+const SHOW_PATRON_FIRST_NAME: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.show_patron_first_name",
+    domain: ChoiceDomain::Circulation,
+    column: "show_patron_first_name",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ShowPatronFirstnameIfDifferentThanPreferredname"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-show-patron-first-name",
+    search_words: "choice-show-patron-first-name-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.enrolment.update_expiry_date_on_category_change`.
@@ -1069,12 +1167,20 @@ pub enum ChoiceKey {
     DependentPrefillFields,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
+    /// `circulation.enrolment.notice_email`.
+    NoticeEmail,
     /// `circulation.enrolment.notify_borrower_departure`.
     NotifyBorrowerDeparture,
+    /// `circulation.enrolment.patron_age_restriction`.
+    PatronAgeRestriction,
     /// `circulation.enrolment.patron_hidden_fields`.
     PatronHiddenFields,
     /// `circulation.enrolment.patron_required_fields`.
     PatronRequiredFields,
+    /// `circulation.enrolment.patron_self_registration_age_restriction`.
+    PatronSelfRegistrationAgeRestriction,
+    /// `circulation.enrolment.show_patron_first_name`.
+    ShowPatronFirstName,
     /// `circulation.enrolment.update_expiry_date_on_category_change`.
     UpdateExpiryDateOnCategoryChange,
     /// `circulation.enrolment.update_messaging_prefs_on_category_change`.
@@ -1111,7 +1217,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 42] = [
+    pub const ALL: [Self; 46] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1135,9 +1241,13 @@ impl ChoiceKey {
         Self::CardnumberShortest,
         Self::DependentPrefillFields,
         Self::MembershipExpiryDaysNotice,
+        Self::NoticeEmail,
         Self::NotifyBorrowerDeparture,
+        Self::PatronAgeRestriction,
         Self::PatronHiddenFields,
         Self::PatronRequiredFields,
+        Self::PatronSelfRegistrationAgeRestriction,
+        Self::ShowPatronFirstName,
         Self::UpdateExpiryDateOnCategoryChange,
         Self::UpdateMessagingPrefsOnCategoryChange,
         Self::DecreaseLoanHighHolds,
@@ -1183,9 +1293,13 @@ impl ChoiceKey {
             Self::CardnumberShortest => &CARDNUMBER_SHORTEST,
             Self::DependentPrefillFields => &DEPENDENT_PREFILL_FIELDS,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
+            Self::NoticeEmail => &NOTICE_EMAIL,
             Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
+            Self::PatronAgeRestriction => &PATRON_AGE_RESTRICTION,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
             Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
+            Self::PatronSelfRegistrationAgeRestriction => &PATRON_SELF_REGISTRATION_AGE_RESTRICTION,
+            Self::ShowPatronFirstName => &SHOW_PATRON_FIRST_NAME,
             Self::UpdateExpiryDateOnCategoryChange => &UPDATE_EXPIRY_DATE_ON_CATEGORY_CHANGE,
             Self::UpdateMessagingPrefsOnCategoryChange => {
                 &UPDATE_MESSAGING_PREFS_ON_CATEGORY_CHANGE
@@ -1244,11 +1358,17 @@ impl ChoiceKey {
             "circulation.enrolment.membership_expiry_days_notice" => {
                 Some(Self::MembershipExpiryDaysNotice)
             }
+            "circulation.enrolment.notice_email" => Some(Self::NoticeEmail),
             "circulation.enrolment.notify_borrower_departure" => {
                 Some(Self::NotifyBorrowerDeparture)
             }
+            "circulation.enrolment.patron_age_restriction" => Some(Self::PatronAgeRestriction),
             "circulation.enrolment.patron_hidden_fields" => Some(Self::PatronHiddenFields),
             "circulation.enrolment.patron_required_fields" => Some(Self::PatronRequiredFields),
+            "circulation.enrolment.patron_self_registration_age_restriction" => {
+                Some(Self::PatronSelfRegistrationAgeRestriction)
+            }
+            "circulation.enrolment.show_patron_first_name" => Some(Self::ShowPatronFirstName),
             "circulation.enrolment.update_expiry_date_on_category_change" => {
                 Some(Self::UpdateExpiryDateOnCategoryChange)
             }

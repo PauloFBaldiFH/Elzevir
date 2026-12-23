@@ -255,6 +255,7 @@ mod see_references;
 mod serials;
 mod service;
 mod session;
+mod shelf_inventory;
 mod shelf_place;
 mod shipments;
 mod short_notices;
@@ -517,6 +518,8 @@ pub struct AppState {
     print_settings: Option<Arc<dyn elzevir_app::print_settings::PrintSettings>>,
     /// Label batches (docs/specs/catalog/labels.md, section 4).
     label_batches: Option<Arc<dyn elzevir_app::label_batches::LabelBatches>>,
+    /// The inventory sessions at the shelf (docs/specs/catalog/inventory.md, section 6).
+    shelf_inventories: Option<Arc<dyn elzevir_app::shelf_inventory::ShelfInventories>>,
     /// Card batches (docs/specs/circulation/patron-cards.md, section 3).
     card_batches: Option<Arc<dyn elzevir_app::card_batches::CardBatches>>,
     /// What labels print, read from the catalog (docs/specs/catalog/labels.md, item 60).
@@ -742,6 +745,7 @@ impl AppState {
             patron_lists: None,
             print_settings: None,
             label_batches: None,
+            shelf_inventories: None,
             card_batches: None,
             label_reader: None,
             serial_claims: None,
@@ -1003,6 +1007,17 @@ impl AppState {
         batches: Arc<dyn elzevir_app::label_batches::LabelBatches>,
     ) -> Self {
         self.label_batches = Some(batches);
+        self
+    }
+
+    /// Connects the inventory sessions at the shelf (docs/specs/catalog/inventory.md,
+    /// section 6). Without them their pages answer 404.
+    #[must_use]
+    pub fn with_shelf_inventories(
+        mut self,
+        sessions: Arc<dyn elzevir_app::shelf_inventory::ShelfInventories>,
+    ) -> Self {
+        self.shelf_inventories = Some(sessions);
         self
     }
 
@@ -1609,10 +1624,7 @@ pub fn router(state: AppState) -> Router {
         .merge(suggesting::routes())
         .merge(detail_lines::routes())
         .merge(editing::identifier_routes())
-        .route(
-            "/equipe/acervo/inventario",
-            get(inventory::form).post(inventory::read),
-        )
+        .merge(shelf_routes())
         .merge(item_batches::routes())
         .merge(capture_station::routes())
         .route(
@@ -1670,6 +1682,16 @@ pub fn router(state: AppState) -> Router {
         .merge(circulation::routes())
         .merge(api::routes());
     layered(routes, state)
+}
+
+/// The inventory, by lists of barcodes and at the shelf.
+fn shelf_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/acervo/inventario",
+            get(inventory::form).post(inventory::read),
+        )
+        .merge(shelf_inventory::routes())
 }
 
 fn item_grid_routes() -> Router<AppState> {
@@ -2446,6 +2468,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-pile.js", get(assets::pile_script))
+        .route("/static/elzevir-shelf.js", get(assets::shelf_script))
         .route("/static/elzevir-covers.js", get(assets::covers_script))
         .route(
             "/static/elzevir-relations.js",
