@@ -398,47 +398,53 @@ fn change_category(
         CategoryChange::SetSelfRenewal { category, rule } => {
             crate::self_renewal::set_category(connection, category, &rule)
         }
-        CategoryChange::Delete(category) => {
-            let users: i64 = connection
-                .query_row(
-                    "SELECT (SELECT count(*) FROM patrons WHERE category_id = ?1)
-                          + (SELECT count(*) FROM circulation_rules WHERE category_id = ?1)
-                          + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
-                          + (SELECT count(*) FROM due_notice_preferences
-                             WHERE category_id = ?1 AND kind NOT IN ('SUGGESTION', 'SERIAL'))
-                          + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)",
-                    [category.0],
-                    |row| row.get(0),
-                )
-                .map_err(StoreError::from)?;
-            if users > 0 {
-                return Err(refused(PatronRefusal::CategoryInUse));
-            }
-            // Ended loans count under no category from now on (relatorios.md, item 2).
-            connection
-                .execute(
-                    "UPDATE returned_loans SET category_id = NULL WHERE category_id = ?1",
-                    [category.0],
-                )
-                .map_err(StoreError::from)?;
-            // Every category starts with the suggestion and serial messages (suggestions.md,
-            // item 24, and history-and-alerts.md, item 28), so those alone do not keep it;
-            // they go with the category.
-            connection
-                .execute(
-                    "DELETE FROM due_notice_preferences WHERE category_id = ?1",
-                    [category.0],
-                )
-                .map_err(StoreError::from)?;
-            let deleted = connection
-                .execute("DELETE FROM patron_categories WHERE id = ?1", [category.0])
-                .map_err(StoreError::from)?;
-            if deleted == 0 {
-                return Err(refused(PatronRefusal::UnknownCategory));
-            }
-            Ok(PatronOutput::CategoryChanged(None))
-        }
+        CategoryChange::Delete(category) => delete_category(connection, category),
     }
+}
+
+/// Deletes a category nothing uses.
+fn delete_category(
+    connection: &Connection,
+    category: PatronCategoryId,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let users: i64 = connection
+        .query_row(
+            "SELECT (SELECT count(*) FROM patrons WHERE category_id = ?1)
+                  + (SELECT count(*) FROM circulation_rules WHERE category_id = ?1)
+                  + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
+                  + (SELECT count(*) FROM due_notice_preferences
+                     WHERE category_id = ?1 AND kind NOT IN ('SUGGESTION', 'SERIAL'))
+                  + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)",
+            [category.0],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if users > 0 {
+        return Err(refused(PatronRefusal::CategoryInUse));
+    }
+    // Ended loans count under no category from now on (relatorios.md, item 2).
+    connection
+        .execute(
+            "UPDATE returned_loans SET category_id = NULL WHERE category_id = ?1",
+            [category.0],
+        )
+        .map_err(StoreError::from)?;
+    // Every category starts with the suggestion and serial messages (suggestions.md,
+    // item 24, and history-and-alerts.md, item 28), so those alone do not keep it;
+    // they go with the category.
+    connection
+        .execute(
+            "DELETE FROM due_notice_preferences WHERE category_id = ?1",
+            [category.0],
+        )
+        .map_err(StoreError::from)?;
+    let deleted = connection
+        .execute("DELETE FROM patron_categories WHERE id = ?1", [category.0])
+        .map_err(StoreError::from)?;
+    if deleted == 0 {
+        return Err(refused(PatronRefusal::UnknownCategory));
+    }
+    Ok(PatronOutput::CategoryChanged(None))
 }
 
 pub(crate) fn enrolment_columns(enrolment: Enrolment) -> (Option<u16>, Option<String>) {
