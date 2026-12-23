@@ -5,6 +5,7 @@
 
 use elzevir_app::reports;
 use elzevir_app::reports::definition::Definition;
+use elzevir_app::reports::model::DayPart;
 use serde_json::{Value, json};
 
 #[path = "../../../elzevir-app/src/reports/compiler/any_report.rs"]
@@ -156,6 +157,11 @@ fn odd() -> Value {
 /// Whether the editor has a block for every part of what the report shows. It refuses the
 /// others, and a part it gains is added here.
 fn held(definition: &Value) -> bool {
+    // It says that a part of a day (`acquired_on.month`) is a field missing there.
+    let text = definition.to_string();
+    if (DayPart::ALL.iter()).any(|part| text.contains(&format!(".{}", part.name()))) {
+        return false;
+    }
     let only = |part: &Value, names: &[&str]| {
         let part = part.as_object().unwrap();
         part.keys().all(|name| names.contains(&name.as_str()))

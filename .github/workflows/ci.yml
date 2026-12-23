@@ -138,6 +138,9 @@ jobs:
       - name: Check that a subscription's relation map is drawn, listed and walked by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run relation-map -- ../target/debug/elzevir chromium firefox
+      - name: Check that a subscription's page says its situation, actions and cost in Chromium and Firefox
+        working-directory: e2e
+        run: npm run subscription-panel -- ../target/debug/elzevir chromium firefox
       - name: Check that the catalog's blocks are walked by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run catalog-block-keys -- ../target/debug/elzevir chromium firefox
@@ -210,6 +213,9 @@ jobs:
       - name: Check that the mark of an incomplete record leads to the field to fill in Chromium and Firefox
         working-directory: e2e
         run: npm run quality-marks -- ../target/debug/elzevir chromium firefox
+      - name: Check that default values start a new record in Chromium and Firefox
+        working-directory: e2e
+        run: npm run record-defaults -- ../target/debug/elzevir chromium firefox
       - name: Check that AI goes on and off from the AI Center, with the key on no page, in Chromium and Firefox
         working-directory: e2e
         run: npm run ai-center -- ../target/debug/elzevir chromium firefox

@@ -1,0 +1,3 @@
+{# The choice as kept now, and the servers it asks (docs/specs/catalog/copy-cataloging.md, item 4d). #}
+{% if let Some(choice) = sources.choice %}<div class="draft-choice-box">{% include "staff_source_choice.html" %}</div>{% endif %}
+{% let slots = &sources.slots %}<ol class="draft-sources">{% include "staff_source_slots.html" %}</ol>
