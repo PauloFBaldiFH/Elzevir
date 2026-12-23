@@ -30,7 +30,7 @@ pub use property::{
 pub const MAX_RECORDS: usize = 5_000;
 
 /// Most records of one slice, which is one transaction of the writer (item 3).
-pub const SLICE: usize = 100;
+pub const SLICE: usize = 50;
 
 /// A record as it was read (item 19).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

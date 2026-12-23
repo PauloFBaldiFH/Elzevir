@@ -37,7 +37,7 @@ fn clear(library: &Library, property: BatchProperty, block: EntityRef) -> Option
             asked: 1,
             change: RecordChange::Property {
                 property,
-                action: Action::Set(Vec::new()),
+                action: Box::new(Action::Set(Vec::new())),
             },
             at: Timestamp::UNIX_EPOCH,
         },

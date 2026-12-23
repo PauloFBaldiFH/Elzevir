@@ -41,11 +41,11 @@ fn at(second: i64) -> Timestamp {
 fn publisher(from: &str, to: &str) -> RecordChange {
     RecordChange::Property {
         property: BatchProperty::new(EntityKind::Instance, "provisionActivity.agent").unwrap(),
-        action: Action::ReplaceText {
+        action: Box::new(Action::ReplaceText {
             find: from.to_owned(),
             with: to.to_owned(),
             whole: false,
-        },
+        }),
     }
 }
 
@@ -65,7 +65,7 @@ fn topic(heading: &str) -> PropertyValue {
 fn add_subject(heading: &str) -> RecordChange {
     RecordChange::Property {
         property: BatchProperty::new(EntityKind::Work, "subject").unwrap(),
-        action: Action::Add(topic(heading)),
+        action: Box::new(Action::Add(topic(heading))),
     }
 }
 
@@ -341,7 +341,7 @@ fn a_record_deleted_meanwhile_and_one_with_another_value_are_listed() {
     let place = BatchProperty::new(EntityKind::Instance, "provisionActivity.place").unwrap();
     let fill = |place_name: &str| RecordChange::Property {
         property: place,
-        action: Action::Add(PropertyValue::Text(place_name.to_owned())),
+        action: Box::new(Action::Add(PropertyValue::Text(place_name.to_owned()))),
     };
     let done = library.change(&seen, fill("São Paulo"));
     assert_eq!(done.changed, 3);
@@ -502,7 +502,7 @@ fn a_batch_stopped_midway_keeps_the_slices_that_ended() {
     let seen = library.seen("works");
     let part_of = |work| RecordChange::Property {
         property: BatchProperty::new(EntityKind::Work, "partOf").unwrap(),
-        action: Action::Add(PropertyValue::Work(WorkId(work))),
+        action: Box::new(Action::Add(PropertyValue::Work(WorkId(work)))),
     };
     let Ok(CatalogOutput::Batch(opened)) = library.command(RecordBatchCommand::Open {
         asked: 4,
@@ -551,11 +551,11 @@ fn a_title_corrected_in_a_batch_is_put_in_order_again() {
     let library = Library::with(3);
     let title = RecordChange::Property {
         property: BatchProperty::new(EntityKind::Work, "title").unwrap(),
-        action: Action::ReplaceText {
+        action: Box::new(Action::ReplaceText {
             find: "Título fictício".to_owned(),
             with: "Zebra".to_owned(),
             whole: false,
-        },
+        }),
     };
     let before = library.count("SELECT count(*) FROM works WHERE sort_key LIKE 'zebra%'");
     library.change(&library.seen("works"), title);

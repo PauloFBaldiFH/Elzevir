@@ -458,6 +458,15 @@ fn saved_items(output: &CatalogOutput) -> Vec<i64> {
     }
 }
 
+/// The Items that a merge, or its undoing, took to another record.
+fn items_moved(output: &CatalogOutput) -> Vec<i64> {
+    as_variant!(output, CatalogOutput::Merged)
+        .map(|merged| &merged.moved)
+        .or_else(|| as_variant!(output, CatalogOutput::Unmerged).map(|unmerged| &unmerged.moved))
+        .map(|moved| items(moved))
+        .unwrap_or_default()
+}
+
 fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
     use AuditEntity as E;
     let records = Touches::default().catalog(crate::history::touched(command, output));
@@ -519,18 +528,9 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
             }
         }
         // Each Item that changed record is in its own History too (record-merge.md, item 19).
-        CatalogCommand::MergeInstances(_) => records.ids(
-            E::Item,
-            as_variant!(output, CatalogOutput::Merged)
-                .map(|merged| items(&merged.moved))
-                .unwrap_or_default(),
-        ),
-        CatalogCommand::UndoMerge(_) => records.ids(
-            E::Item,
-            as_variant!(output, CatalogOutput::Unmerged)
-                .map(|unmerged| items(&unmerged.moved))
-                .unwrap_or_default(),
-        ),
+        CatalogCommand::MergeInstances(_) | CatalogCommand::UndoMerge(_) => {
+            records.ids(E::Item, items_moved(output))
+        }
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
         CatalogCommand::UnlinkAuthority(unlink) => records.authority(&unlink.authority),
         CatalogCommand::NameInWork(change) => records

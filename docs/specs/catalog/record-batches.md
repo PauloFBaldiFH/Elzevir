@@ -72,9 +72,9 @@ Not an area of required parity. Exit class N2.
 - Koha's templates work on MARC fields; here a batch works on the properties of the ontology (doc 04, MARC only at the boundary). Templates of Koha are counted by the migration and do not come ([ADR 0026](../../adr/0026-undoing-catalog-changes-and-merging-records.md), `W3-01`).
 - **Several actions in one batch**: one here (item 2), so that the preview and the reversal say one thing. A template with three actions is three batches.
 - **The condition on another field** is the choice of the records: the search and its filters find the records with or without a value, and the batch takes what they find.
-- **Regular expressions** and **copying or moving a value to another property** are left out, waiting for a decision of the project owner. The reason to leave them out: a regular expression is written by a technician, and an error in it damages hundreds of records in a way the preview shows only in part; and between two properties of the ontology most values are not of the same kind.
+- **Regular expressions** and **copying or moving a value to another property** are left out (Paulo, 2026-12-23). A regular expression is written by a technician, and an error in it damages hundreds of records in a way the preview shows only in part; and between two properties of the ontology most values are not of the same kind. They may come later without changing what is here.
 - Koha has no count beforehand, no number and no undoing.
 
 ## 6. Limits
 
-At most 5,000 records in a batch. The size of a slice is fixed, chosen by the measurement ([T-MED-01](../../performance/t-med-01-writer-queue.md), "The change of many records"). The text to be replaced has at most 1,000 characters.
+At most 5,000 records in a batch. A slice has 50, chosen by the measurement ([T-MED-01](../../performance/t-med-01-writer-queue.md), "The change of many records"). The text to be replaced has at most 1,000 characters.

@@ -177,7 +177,7 @@ fn replace(find: &str, with: &str, whole: bool) -> Action {
 fn change(entity: EntityKind, property: &str, action: Action) -> RecordChange {
     RecordChange::Property {
         property: BatchProperty::new(entity, property).unwrap(),
-        action,
+        action: Box::new(action),
     }
     .checked()
     .unwrap()
@@ -186,7 +186,7 @@ fn change(entity: EntityKind, property: &str, action: Action) -> RecordChange {
 fn refused(entity: EntityKind, property: &str, action: Action) -> ChangeRefusal {
     RecordChange::Property {
         property: BatchProperty::new(entity, property).unwrap(),
-        action,
+        action: Box::new(action),
     }
     .checked()
     .unwrap_err()
@@ -564,7 +564,7 @@ fn what_is_kept_is_the_property_alone_and_reads_back_with_the_same_values() {
         let kept = only(
             &RecordChange::Property {
                 property,
-                action: Action::Set(Vec::new()),
+                action: Box::new(Action::Set(Vec::new())),
             },
             block.clone(),
         );

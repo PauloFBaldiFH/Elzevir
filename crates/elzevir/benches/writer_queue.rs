@@ -381,11 +381,15 @@ fn record_changes(
             &library.store,
             library.clerk,
             &records,
-            RecordChange::Property { property, action },
+            RecordChange::Property {
+                property,
+                action: Box::new(action),
+            },
             jiff::Timestamp::UNIX_EPOCH,
         )
         .unwrap();
-        assert_eq!(done.changed, count);
+        // The load before this one left some records at one of the two values.
+        assert_eq!(done.changed + done.right, count);
         batches.lock().unwrap().push(started.elapsed());
     }
 }

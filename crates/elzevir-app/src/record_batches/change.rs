@@ -53,7 +53,7 @@ pub enum RecordChange {
         /// Which.
         property: BatchProperty,
         /// What becomes of it.
-        action: Action,
+        action: Box<Action>,
     },
     /// Whether the public sees the Instances (item 9).
     ShownToPublic(bool),
@@ -173,7 +173,7 @@ impl RecordChange {
         match self {
             Self::Property { property, action } => Ok(Self::Property {
                 property,
-                action: checked_action(property, action)?,
+                action: Box::new(checked_action(property, *action)?),
             }),
             shown @ Self::ShownToPublic(_) => Ok(shown),
         }
