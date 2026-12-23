@@ -152,13 +152,14 @@ async function walk(browser, base) {
     page.getByRole("link", { name: "Export for a spreadsheet (CSV)" }).press("Enter"),
   ]);
   const exported = readFileSync(await download.path(), "utf8");
-  const [columns, first] = exported.split("\r\n");
+  const [columns, ...lines] = exported.split("\r\n");
+  const alfa = lines.find((line) => line.startsWith("Alfa,"));
   await press(page, page.getByRole("link", { name: "Import a list" }));
   assert.equal((await focus(page)).name, "arquivo");
   await page.setInputFiles('[name="arquivo"]', {
     name: "servers.csv",
     mimeType: "text/csv",
-    buffer: Buffer.from([columns, first, first.replace("Alfa", "Zeta").replace("210", "211")].join("\r\n")),
+    buffer: Buffer.from([columns, alfa, alfa.replace("Alfa", "Zeta").replace("210", "211")].join("\r\n")),
   });
   await press(page, page.getByRole("button", { name: "Read the file" }));
   at = await focus(page);
