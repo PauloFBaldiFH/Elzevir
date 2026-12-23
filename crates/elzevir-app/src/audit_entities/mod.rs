@@ -485,6 +485,8 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::Restore(_)
         | CatalogCommand::RestoreDeletion(_)
         | CatalogCommand::FinishCataloging(_)
+        | CatalogCommand::AddDeskRecord(_)
+        | CatalogCommand::ReviewDeskRecord(_)
         | CatalogCommand::PurgeDeletion(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
