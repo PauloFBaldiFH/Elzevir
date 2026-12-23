@@ -381,11 +381,7 @@ mod tests {
                         // the code generator checks (`koha_empty`).
                         let one = choice.info().koha_origin.len() == 1;
                         if one && (!preference.default.is_empty() || values.contains(&"")) {
-                            // Koha leaves a list that is off empty until someone chooses.
-                            let installed = Some(preference.default)
-                                .filter(|text| !text.is_empty())
-                                .unwrap_or("OFF");
-                            assert_eq!(installed, koha_default, "{}", choice.key());
+                            assert_eq!(preference.default, koha_default, "{}", choice.key());
                         }
                         assert!(values.contains(&koha_default), "{}", choice.key());
                     }
