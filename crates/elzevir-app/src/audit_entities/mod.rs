@@ -392,7 +392,9 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 .found
                 .as_ref()
                 .map_or(Touched::Nothing(Untouched::Run), |found| one(E::Item, found.item.0)),
-            _ => Touched::Nothing(Untouched::NoHistory),
+            Some(ShelfInventoryOutput::Opened(_) | ShelfInventoryOutput::Closed(_)) | None => {
+                Touched::Nothing(Untouched::NoHistory)
+            }
         },
         WriteCommand::PatronLists(_) => Touched::Nothing(Untouched::PatronPrivate),
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
