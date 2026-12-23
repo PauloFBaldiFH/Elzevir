@@ -1237,6 +1237,21 @@
       "consumers": ["catalog", "periodic_run"]
     },
     {
+      "key": "catalog.portal.opac_on_order",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["OPACAcquisitionDetails"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "opac-rules-title",
+      "question": "choice-opac-on-order",
+      "search_words": "choice-opac-on-order-search",
+      "permission": "catalog_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac"]
+    },
+    {
       "key": "circulation.desk_search.item_barcode_fallback_search",
       "type": "boolean",
       "koha_default": false,

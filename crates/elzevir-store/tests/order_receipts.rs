@@ -47,6 +47,9 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use rusqlite::Connection;
 
+#[path = "order_receipts/on_the_way.rs"]
+mod on_the_way;
+
 fn amount(text: &str) -> Amount {
     Amount::parse(text, DecimalMark::Point).unwrap()
 }

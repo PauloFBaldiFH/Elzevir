@@ -1195,7 +1195,6 @@ koha-left-topic-offline-operations = operações feitas sem conexão e ainda nã
 koha-left-topic-patron-changes = alterações de cadastro e inscrições de leitores à espera de aprovação
 koha-left-topic-unsent-notices = avisos escritos e não enviados
 koha-left-topic-open-return-claims = alegações em aberto de que um exemplar foi devolvido
-koha-left-topic-record-servers = servidores Z39.50 e SRU para buscar registros
 koha-left-topic-mail-servers = servidores de e-mail
 koha-left-topic-sip-accounts = contas de terminais SIP2
 koha-left-topic-interlibrary-loans = pedidos de empréstimo entre bibliotecas
@@ -5953,6 +5952,22 @@ studio-part-day-of-month = { $field }: dia do mês
 studio-part-weekday = { $field }: dia da semana
 studio-month = { $month } de { $year }
 studio-measure-greatest = { $field }: maior
+studio-editor-title = Relatório com blocos
+studio-editor-edit = Mudar os blocos
+studio-editor-start = Abra o primeiro grupo de blocos e pegue o que lista ou o que resume. Os outros encaixam dentro dele.
+studio-editor-noscript = Montar um relatório com blocos precisa de JavaScript, que está desligado neste navegador. Um relatório salvo roda sem ele.
+studio-editor-failed = Não foi possível abrir os blocos. Carregue a página de novo. O relatório salvo não mudou.
+studio-editor-gaps = Não foi salvo: um bloco tem um lugar vazio ou está fora do relatório. O primeiro deles está selecionado.
+studio-editor-saved = Salvo como revisão { $revision }.
+studio-editor-source = Estes são os blocos da revisão { $revision }. Salvar faz deles a revisão mais recente.
+studio-editor-refused-name = Não foi salvo: o relatório precisa de um nome de até { $limit } caracteres.
+studio-editor-refused-long = Não foi salvo: o relatório é longo demais. Por extenso ele ocupa { $size } caracteres, e o limite é { $limit }. Tire colunas, condições ou valores.
+studio-editor-refused-invalid = Não foi salvo: o servidor não aceitou este relatório. Procure um bloco que diz algo que outro não permite.
+studio-editor-refused-newer = Não foi salvo: a revisão { $revision } foi salva depois que você abriu este relatório. Seus blocos continuam aqui. Abra o relatório de novo em outra aba para ver o que mudou.
+studio-editor-refused-same-name = Não foi salvo: você já tem um relatório com este nome. Escolha outro nome.
+studio-editor-refused-revisions = Não foi salvo: este relatório chegou ao limite de revisões. Monte-o como um relatório novo.
+studio-editor-refused-reports = Não foi salvo: você tem { $limit } relatórios, que é o limite para cada pessoa.
+studio-editor-refused-other = Não foi salvo: a biblioteca de relatórios recusou. Carregue a página em outra aba e confira o relatório ali.
 studio-block-rows = Listar cada { $entity }
 studio-block-summary = Resumir por grupo cada { $entity }
 studio-block-ask = perguntando
@@ -9229,6 +9244,7 @@ trail-source-server-gone = Servidor número { $number }, apagado
 trail-source-server-back = Voltar ao servidor
 trail-sources-add-server = Servidor cadastrado
 trail-sources-enter-servers-of-file = Servidor lido do arquivo elzevir.toml
+trail-sources-migrate-koha-servers = Servidor trazido do Koha
 trail-sources-edit-server = Servidor alterado:
 trail-sources-edit-server-whole = Servidor alterado (não há versão anterior no Histórico para comparar)
 trail-sources-set-server-state-in-use = Posto em uso
@@ -9724,6 +9740,22 @@ opac-rules-error-too-many = Nada foi salvo: há { $given } regras marcadas e a b
 opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, coleção ou política de circulação que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-category = Nada foi salvo: uma categoria de leitores que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-no-status = Nada foi salvo: o número 0 de “{ $status }” é o exemplar sem problema. Marque outro número.
+opac-on-order-title = Exemplares a caminho
+choice-opac-on-order = Dizer no OPAC quantos exemplares de um título foram encomendados e ainda não chegaram?
+choice-opac-on-order-search = opac, portal, encomendado, encomenda, a caminho, compra, aquisição, pedido, OPACAcquisitionDetails
+opac-on-order-no = Não: o público vê um título só pelos exemplares que a biblioteca tem
+opac-on-order-yes = Sim: “A caminho”, com a quantidade, na busca e no registro. Nunca o fornecedor nem o preço
+opac-on-order-titles = { $count ->
+    [0] Nenhum título do OPAC tem exemplares a caminho agora.
+    [one] 1 título do OPAC tem exemplares a caminho agora.
+   *[other] { $count } títulos do OPAC têm exemplares a caminho agora.
+}
+opac-on-order-saved = Salvo. Já está valendo.
+opac-on-order-error-stale = Nada foi salvo: alguém mudou as configurações do catálogo enquanto isso. A escolha abaixo é a que vale agora; escolha de novo e salve.
+opac-on-the-way = { $count ->
+    [one] A caminho: 1 exemplar encomendado
+   *[other] A caminho: { $count } exemplares encomendados
+}
 
 ## O que espera o catalogador (docs/specs/catalog/quality-rules.md, seção 5).
 to-catalog-title = Títulos recebidos a catalogar
