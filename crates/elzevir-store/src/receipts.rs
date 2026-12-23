@@ -45,7 +45,7 @@ fn paid(connection: &Connection, line: AccountLineId) -> rusqlite::Result<Vec<Pa
          JOIN account_lines d ON d.id = o.debit_id
          LEFT JOIN items i ON i.id = d.item_id
          LEFT JOIN instances n ON n.id = i.instance_id
-         WHERE o.credit_id = ?1 AND o.kind = 'APPLY'
+         WHERE o.credit_id = ?1 AND o.kind = 'APPLY' AND o.amount <> 0
          ORDER BY o.id",
     )?;
     let rows = statement.query_map([line.0], |row| {

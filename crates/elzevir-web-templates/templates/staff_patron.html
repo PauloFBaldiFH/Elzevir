@@ -212,14 +212,15 @@
 </section>
 </div>{% endif %}
 {% if sections.contains(&PatronSection::Account) %}<div class="patron-panel z-full" data-section="conta"{% if section != PatronSection::Account %} hidden{% endif %}>
-{% if !account.is_empty() %}
 <section class="patron-account" aria-labelledby="account-title">
   <h2 id="account-title">{{ t.get("account-title") }}</h2>
+  {% if may_charge %}<p class="account-manual"><a href="/equipe/leitores/{{ id }}/conta/debito">{{ t.get("account-manual-charge-title") }}</a> <a href="/equipe/leitores/{{ id }}/conta/credito">{{ t.get("account-manual-credit-title") }}</a></p>{% endif %}
+  {% if account.is_empty() %}<p class="muted">{{ t.get("account-none") }}</p>{% else %}
   <div class="table-scroll"><table class="account-lines">
     <thead><tr><th scope="col"><span class="visually-hidden">{{ t.get("account-choose") }}</span></th><th scope="col">{{ t.get("account-day") }}</th><th scope="col">{{ t.get("account-description") }}</th><th scope="col">{{ t.get("account-amount") }}</th><th scope="col">{{ t.get("account-outstanding") }}</th><th scope="col"><span class="visually-hidden">{{ t.get("account-void-action") }}</span></th></tr></thead>
     <tbody>
     {% for line in account %}
-      <tr><td>{% if (may_pay || may_write_off) && line.payable %}<input form="patron-account-form" type="checkbox" name="line" value="{{ line.id }}" aria-label="{{ t.get("account-choose") }}">{% endif %}</td><td>{{ line.day }}</td><td>{{ line.description }}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td><td>{% if may_write_off && line.voidable %}<button form="patron-account-form" type="submit" name="void" value="{{ line.id }}" class="account-void">{{ t.get("account-void-action") }}</button>{% endif %}{% if line.receipt %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/recibo" target="_blank" class="account-receipt">{{ t.get("account-receipt-action") }}</a>{% endif %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/historico" class="account-history">{{ t.get("trail-item-link") }}</a></td></tr>
+      <tr><td>{% if (may_pay || may_write_off) && line.payable %}<input form="patron-account-form" type="checkbox" name="line" value="{{ line.id }}" aria-label="{{ t.get("account-choose") }}">{% endif %}</td><td>{{ line.day }}</td><td>{{ line.description }}{% if let Some(reason) = line.reason %} <span class="account-reason">{{ reason }}</span>{% endif %}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td><td>{% if may_write_off && line.voidable %}<button form="patron-account-form" type="submit" name="void" value="{{ line.id }}" class="account-void">{{ t.get("account-void-action") }}</button>{% endif %}{% if may_discount && line.discountable %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/desconto" class="account-discount">{{ t.get("account-discount-action") }}</a>{% endif %}{% if may_refund && line.refundable %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/reembolso" class="account-refund">{{ t.get("account-refund-action") }}</a>{% endif %}{% if line.receipt %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/recibo" target="_blank" class="account-receipt">{{ t.get("account-receipt-action") }}</a>{% endif %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/historico" class="account-history">{{ t.get("trail-item-link") }}</a></td></tr>
     {% endfor %}
     </tbody>
   </table></div>
@@ -234,12 +235,16 @@
   </p>
   <p class="form-hint">{{ t.get("account-hint") }}</p>
   {% endif %}
+  {% if may_pay && credits_wait %}<p class="account-credits">
+    <button form="patron-account-form" type="submit" name="op" value="credits">{{ t.get("account-use-credits") }}</button>
+    <span class="form-hint">{{ t.get("account-use-credits-hint") }}</span>
+  </p>{% endif %}
   {% if may_write_off %}<p class="account-void-note">
     <label for="account-note">{{ t.get("account-void-note") }}</label>
     <input form="patron-account-form" type="text" id="account-note" name="note" maxlength="1000" autocomplete="off">
   </p>{% endif %}
-</section>
 {% endif %}
+</section>
 </div>{% endif %}
 {% if sections.contains(&PatronSection::Notices) %}<div class="patron-panel z-full" data-section="avisos"{% if section != PatronSection::Notices %} hidden{% endif %}>
 {% if !sent_notices.is_empty() %}

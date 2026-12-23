@@ -8,6 +8,19 @@
 //! catch-all arm from hiding one.
 #![deny(clippy::wildcard_enum_match_arm)]
 
+/// The payload of `$value` when it is the one-field variant `$variant`. A command's output
+/// is matched this way, not with a wildcard arm: the output is not what declares.
+macro_rules! as_variant {
+    ($value:expr, $variant:path) => {
+        if let $variant(inner) = $value {
+            Some(inner)
+        } else {
+            None
+        }
+    };
+}
+
+mod accounts;
 mod families;
 
 use elzevir_domain::guarantor::Guarantor;
@@ -292,19 +305,6 @@ impl Touches {
         Touched::Entities(self.0)
     }
 }
-
-/// The payload of `$value` when it is the one-field variant `$variant`. A command's output
-/// is matched this way, not with a wildcard arm: the output is not what declares.
-macro_rules! as_variant {
-    ($value:expr, $variant:path) => {
-        if let $variant(inner) = $value {
-            Some(inner)
-        } else {
-            None
-        }
-    };
-}
-use as_variant;
 
 fn guarantor_patron(guarantor: &Guarantor) -> Option<i64> {
     if let Guarantor::Patron { patron, .. } = guarantor {
@@ -805,22 +805,11 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Patron, patron)
                 .or(Untouched::Run)
         }
-        CirculationCommand::Pay(payment) => {
-            let credit = as_variant!(output, CirculationOutput::Paid).map(|paid| paid.credit.0);
-            Touches::default()
-                .id(E::Patron, payment.patron.0)
-                .ids(E::AccountLine, payment.lines.iter().map(|line| line.0))
-                .maybe(E::AccountLine, credit)
-                .or(Untouched::Run)
-        }
-        CirculationCommand::VoidCredit(void) => {
-            let line = as_variant!(output, CirculationOutput::Voided).map(|voided| voided.void.0);
-            Touches::default()
-                .id(E::Patron, void.patron.0)
-                .id(E::AccountLine, void.line.0)
-                .maybe(E::AccountLine, line)
-                .or(Untouched::Run)
-        }
+        CirculationCommand::Pay(payment) => accounts::paid(payment, output),
+        CirculationCommand::VoidCredit(void) => accounts::voided(void, output),
+        CirculationCommand::PostManual(entry) => accounts::posted(entry, output),
+        CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
+        CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
         CirculationCommand::Transfer(request) => Touches::default()
             .barcode(&request.barcode)
