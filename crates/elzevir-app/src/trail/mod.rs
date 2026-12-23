@@ -11,6 +11,7 @@ use crate::catalog::CatalogReadError;
 use crate::circulation_rules::CirculationCommand;
 use crate::commands::WriteCommand;
 use crate::patrons::{PatronCommand, PatronFields, ReadingHistory};
+use crate::restrictions::StaffRestrictionCommand;
 
 mod records;
 
@@ -258,6 +259,9 @@ pub enum What {
         /// The desk exception a checkout or a renewal went through, with its reason and
         /// note (docs/specs/circulation/desk-exceptions.md, items 14 and 17).
         exception: Option<crate::desk_exceptions::DeskException>,
+        /// The due date the desk asked for in place of the loan period's (checkout.md,
+        /// item 37).
+        chosen_due: Option<jiff::civil::Date>,
     },
     /// An Item was checked in with another return date than the reading's
     /// (docs/specs/circulation/check-in.md, items 21 to 26).
@@ -273,6 +277,14 @@ pub enum What {
         kind: elzevir_domain::account::PaymentKind,
         /// How much.
         amount: elzevir_domain::catalog::Money,
+    },
+    /// The staff restricted the patron, or lifted a restriction they had placed
+    /// (docs/specs/circulation/suspension.md, item 20).
+    Restricted {
+        /// Until when; `None` until lifted. `None` too when it was lifted.
+        until: Option<jiff::civil::Date>,
+        /// Why; empty once the patron is anonymized.
+        reason: String,
     },
     /// A status of an Item changed, from one number to another (0 is none).
     Status {
@@ -356,21 +368,34 @@ pub enum What {
         /// The reason the change gave, if any (item 23).
         reason: Option<String>,
     },
+    /// The rules of what the public does not see were saved (docs/specs/catalog/
+    /// opac-visibility.md, item 21).
+    HidFromPublic {
+        /// How many rules were left.
+        rules: usize,
+        /// Whether a record left without copies leaves the OPAC.
+        hides_emptied_records: bool,
+        /// How many patron categories see what the rules hide.
+        exempt_categories: usize,
+    },
     /// A policy choice of the catalog was saved, or emptied back to Koha's default
     /// (policy-choices.md, item 30).
     ChoseForCatalog(crate::catalog_settings::CatalogChoice),
-    /// An authority's heading was set: to `became`, from `was` when an earlier edit in
-    /// the trail set it.
-    Renamed {
-        /// The heading an earlier edit left, if the trail has one.
-        was: Option<String>,
-        /// The heading it got.
-        became: String,
-        /// The search-only terms the same edit left, when it changed them.
-        terms: Option<Vec<String>>,
-    },
-    /// An authority's search-only terms were set: to these, none when it lost them all.
-    SearchTerms(Vec<String>),
+    /// An authority was edited in its block.
+    Authority(AuthorityEdited),
+}
+
+/// What an edit of an authority left; each part is `None` when the edit did not touch it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AuthorityEdited {
+    /// The heading an earlier edit left, if the trail has one and this edit set another.
+    pub was: Option<String>,
+    /// The heading it got.
+    pub became: Option<String>,
+    /// Its search-only terms, none when it lost them all.
+    pub terms: Option<Vec<String>>,
+    /// Its own identifiers, none when it lost them all.
+    pub identifiers: Option<Vec<String>>,
 }
 
 /// The line of `entry`. `earlier` is the previous command of [`record_kinds`] in the same
@@ -384,6 +409,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         barcode: barcode.cloned(),
         patron,
         exception: None,
+        chosen_due: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
     if let Some(line) = ai_line(entry) {
@@ -404,7 +430,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             kind: entry.kind.clone(),
             on: *on,
         },
-        WriteCommand::Patrons(PatronCommand::Update(update)) => patron_line(update, earlier),
+        WriteCommand::Patrons(PatronCommand::Update(update)) => updated(update, earlier),
         WriteCommand::Patrons(PatronCommand::Batch(batch)) => match batch.batch() {
             Some((number, undone)) => What::Batch {
                 kind: entry.kind.clone(),
@@ -446,14 +472,7 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         },
         WriteCommand::Staff(crate::commands::StaffCommand::Profile(
             crate::staff_profiles::ProfileCommand::SetReach { reach, .. },
-        )) => What::Reach {
-            branches: match reach {
-                crate::staff_profiles::Reach::Everywhere => None,
-                crate::staff_profiles::Reach::Only(branches) => {
-                    Some(branches.iter().map(|branch| branch.0).collect())
-                }
-            },
-        },
+        )) => reach_line(reach),
         WriteCommand::Staff(crate::commands::StaffCommand::SetReportBranch {
             login,
             branch,
@@ -466,6 +485,16 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Staff(crate::commands::StaffCommand::ActiveBranch(change)) => {
             What::ActiveBranch { branch: change.to }
         }
+        WriteCommand::OpacRules(crate::opac_rules::OpacRulesCommand::Save {
+            rules,
+            hide_emptied_records,
+            exempt_categories,
+            ..
+        }) => What::HidFromPublic {
+            rules: rules.len(),
+            hides_emptied_records: hide_emptied_records.unwrap_or(true),
+            exempt_categories: exempt_categories.len(),
+        },
         WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
         WriteCommand::CatalogSettings(
             crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
@@ -474,9 +503,9 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
     }
 }
 
-/// The fields an edit of a patron changed since `earlier`, or that the record changed when no
-/// earlier version of it is known.
-fn patron_line(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) -> What {
+/// The line of an edit of a patron: what changed since `earlier`, and the notices taken from
+/// the new category.
+fn updated(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntry>) -> What {
     let Some(before) = earlier.and_then(|earlier| record_of(&earlier.command)) else {
         return What::ChangedWhole;
     };
@@ -488,6 +517,18 @@ fn patron_line(update: &crate::patrons::PatronUpdate, earlier: Option<&TrailEntr
         });
     }
     What::Changed(parts)
+}
+
+/// The line of a change of the branches an account reaches.
+fn reach_line(reach: &crate::staff_profiles::Reach) -> What {
+    What::Reach {
+        branches: match reach {
+            crate::staff_profiles::Reach::Everywhere => None,
+            crate::staff_profiles::Reach::Only(branches) => {
+                Some(branches.iter().map(|branch| branch.0).collect())
+            }
+        },
+    }
 }
 
 /// The line of a change of the AI Center, which names the provider, the models or the
@@ -535,6 +576,7 @@ fn ai_line(entry: &TrailEntry) -> Option<What> {
                 barcode: None,
                 patron: None,
                 exception: None,
+                chosen_due: None,
             });
         }
         _ => return None,
@@ -551,9 +593,9 @@ fn minute(at: &jiff::Zoned) -> i64 {
     at.timestamp().as_second().div_euclid(60)
 }
 
-/// The line of a command this build cannot read: its kind, and the Item and the desk
-/// exception of a circulation command, which stay when an ended loan or hold loses its
-/// patron (docs/specs/circulation/lgpd.md, item 36).
+/// The line of a command this build cannot read: its kind, and the Item, the desk
+/// exception and the chosen due date of a circulation command, which stay when an ended
+/// loan or hold loses its patron (docs/specs/circulation/lgpd.md, item 36).
 fn without_patron(entry: &TrailEntry) -> What {
     let command = serde_json::from_str::<Value>(&entry.command).unwrap_or_default();
     let request = command
@@ -568,6 +610,10 @@ fn without_patron(entry: &TrailEntry) -> What {
         // One that cannot be read is left out, as any other part of such a command.
         exception: field("exception")
             .and_then(|exception| serde_json::from_value(exception.clone()).ok()),
+        // An on-site loan ends today whatever the field said.
+        chosen_due: field("chosen_due")
+            .filter(|_| field("on_site").and_then(Value::as_bool) != Some(true))
+            .and_then(|day| serde_json::from_value(day.clone()).ok()),
     }
 }
 
@@ -579,6 +625,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
         barcode: barcode.cloned(),
         patron,
         exception: None,
+        chosen_due: None,
     };
     let done = |barcode: Option<&String>| named(barcode, None);
     match circulation {
@@ -587,6 +634,8 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             barcode: Some(request.barcode.clone()),
             patron: Some(request.patron.0),
             exception: request.exception.clone(),
+            // An on-site loan ends today whatever the field said.
+            chosen_due: request.chosen_due.filter(|_| !request.on_site),
         },
         CirculationCommand::Checkin(request) => match &request.returned {
             Some(date) if minute(date.moment()) != minute(&request.at) => What::Returned {
@@ -600,6 +649,7 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             barcode: Some(request.barcode.clone()),
             patron: request.by_patron.map(|p| p.0),
             exception: request.exception.clone(),
+            chosen_due: None,
         },
         CirculationCommand::PlaceHold(request) => {
             named(Some(&request.barcode), Some(request.patron.0))
@@ -614,6 +664,18 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             to: change.to,
             reason: change.reason.trim().to_owned(),
         },
+        CirculationCommand::StaffRestriction(StaffRestrictionCommand::Place(asked)) => {
+            What::Restricted {
+                until: asked.until,
+                reason: asked.reason.clone(),
+            }
+        }
+        CirculationCommand::StaffRestriction(StaffRestrictionCommand::Lift(lift)) => {
+            What::Restricted {
+                until: None,
+                reason: lift.reason.clone(),
+            }
+        }
         CirculationCommand::SetItemStatus(change) => What::Status {
             status: change.kind,
             from: change.from,

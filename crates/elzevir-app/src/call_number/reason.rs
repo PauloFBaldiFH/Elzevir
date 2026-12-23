@@ -13,6 +13,8 @@ pub enum EntrySource {
     Subject,
     /// The title, because the Work has no main entry.
     NoMain,
+    /// The title, because the main entry only organized the collection.
+    Compiled,
     /// The title, because the profile always enters by title.
     ProfileTitle,
     /// The title, chosen for this preview.
@@ -78,6 +80,8 @@ pub struct Reasons {
     pub biography: Option<super::BiographyUsed>,
     /// How criticism was filed, when there is something to say about it.
     pub criticism: Option<super::CriticismUsed>,
+    /// What the rule of events did, when the entry is an event.
+    pub event: Option<super::EventUsed>,
 }
 
 /// Why a heading or title gives no safe entry. Each one needs a person's decision, so a

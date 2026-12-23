@@ -32,6 +32,8 @@ const PERSONAL_KEYS: &[&str] = &[
     "staff_note",
     "extra",
     "password_hash",
+    // The restrictions of a patron who came from Koha, with what the staff wrote.
+    "restrictions",
 ];
 
 /// Item 2: refused while the patron has loans or holds; else every personal field goes,
@@ -61,6 +63,7 @@ pub(crate) fn anonymize(
         return Err(refused(PatronRefusal::HasHolds));
     }
     forget_identity(connection, patron)?;
+    crate::manual_restrictions::scrub_history(connection, patron).map_err(StoreError::from)?;
     // Item 35: their loans and holds in the log, all ended by now.
     crate::patron_loan_log::forget(connection, patron, HistoryPart::All)?;
     // The tables whose treatment the declaration of personal data decides alone (items 22

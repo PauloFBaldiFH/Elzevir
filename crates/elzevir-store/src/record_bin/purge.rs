@@ -46,6 +46,9 @@ const NEEDED: [(EntityKind, EntityKind, &str); 3] = [
          FROM deleted_instances p JOIN deleted_items c ON c.instance_id = p.id
          WHERE p.audit_seq = ?1 AND p.image IS NOT NULL AND p.purged_at IS NULL
            AND c.purged_at IS NULL AND c.audit_seq IS NOT ?1
+           -- An Item of a merged record comes back to the one that stayed.
+           AND NOT EXISTS (SELECT 1 FROM record_merges m
+                           WHERE m.entity_kind = 3 AND m.absorbed_id = p.id AND m.active = 1)
          ORDER BY p.id, c.id",
     ),
 ];
@@ -129,5 +132,5 @@ fn empty(connection: &Connection, deletion: i64) -> rusqlite::Result<()> {
             params![deletion],
         )?;
     }
-    Ok(())
+    crate::record_merge::forget_manifest(connection, deletion)
 }

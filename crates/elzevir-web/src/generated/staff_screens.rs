@@ -296,6 +296,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::catalog_settings::offered,
     },
     Screen {
+        route: "/equipe/admin/visibilidade/historico",
+        name_key: "history-heading",
+        hub: "administration",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::opac_rules::offered,
+    },
+    Screen {
         route: "/equipe/admin/ia/historico",
         name_key: "history-heading",
         hub: "administration",
@@ -692,6 +701,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::imports,
     },
     Screen {
+        route: "/equipe/acervo/desfazer/{save}",
+        name_key: "undo-title",
+        hub: "catalog",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::catalogues,
+    },
+    Screen {
         route: "/equipe/acervo/lixeira",
         name_key: "bin-title",
         hub: "catalog",
@@ -961,6 +979,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::manages_patrons,
     },
     Screen {
+        route: "/equipe/leitores/{id}/restricoes",
+        name_key: "restrictions-title",
+        hub: "patrons",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::restricts,
+    },
+    Screen {
         route: "/equipe/leitores/{id}/historico",
         name_key: "trail-patron-title",
         hub: "patrons",
@@ -1084,6 +1111,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         from: None,
         words: &[],
         allowed: crate::transfer_limits::sets_limits,
+    },
+    Screen {
+        route: "/equipe/circulacao/restricoes",
+        name_key: "restriction-types-title",
+        hub: "administration",
+        kind: "register",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::backs_circulation,
     },
     Screen {
         route: "/equipe/circulacao/motivos",
@@ -1904,6 +1940,27 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::catalog_settings::offered,
     },
     Screen {
+        route: "/equipe/admin/visibilidade",
+        name_key: "opac-rules-title",
+        hub: "administration",
+        kind: "policy",
+        from: None,
+        words: &[
+            "hide",
+            "hidden",
+            "opac",
+            "visibility",
+            "lost",
+            "ocultar",
+            "oculto",
+            "esconder",
+            "visibilidade",
+            "portal",
+            "perdido",
+        ],
+        allowed: crate::opac_rules::offered,
+    },
+    Screen {
         route: "/equipe/admin/escolhas",
         name_key: "choices-title",
         hub: "administration",
@@ -2503,6 +2560,12 @@ pub(crate) const HUBS: &[HubEntry] = &[
 /// The keys of single screens, for the keyboard help of each (§13, §22 item 6).
 pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
     ScreenKeyEntry {
+        screen: "/equipe/periodicos/receber",
+        keys: "F7",
+        label_key: "cover-supplement-key",
+        allowed: crate::serials::receive::receives_issues,
+    },
+    ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
         label_key: "keys-block-rows",
@@ -2566,6 +2629,12 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
         screen: "/equipe/acervo",
         keys: "Ctrl+Enter",
         label_key: "keys-block-save",
+        allowed: crate::staff_bar::catalogues,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/acervo",
+        keys: "Ctrl+Z",
+        label_key: "keys-block-undo",
         allowed: crate::staff_bar::catalogues,
     },
     ScreenKeyEntry {
@@ -2639,6 +2708,12 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
         keys: "F2",
         label_key: "patron-edit",
         allowed: crate::staff_bar::manages_patrons,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/leitores/{id}",
+        keys: "F7",
+        label_key: "keys-record-due",
+        allowed: crate::staff_bar::chooses_due_date,
     },
     ScreenKeyEntry {
         screen: "/equipe/leitores/{id}",
@@ -2805,6 +2880,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/leitores/{id}",
     "/equipe/leitores/{id}/editar",
     "/equipe/leitores/{id}/fiadores",
+    "/equipe/leitores/{id}/restricoes",
     "/equipe/leitores/{id}/historico",
     "/equipe/leitores/{id}/reservas/historico",
     "/equipe/leitores/alteracoes",

@@ -92,8 +92,8 @@ the first word. Check language and heading order in the catalog before generatin
 
 Each token can occur once. Use a space, a slash with spaces or another separator
 (up to eight characters). Edition takes a leading positive number of up to three
-digits. Year requires four decimal digits. The volume input applies to the
-preview, never to the bibliographic description. Copy and inventory come from
+digits. Year requires four decimal digits. The volume comes from each
+Item or is typed for the preview (section 31), and never changes the bibliographic description. Copy and inventory come from
 each draft row. A layout is limited to 256 characters and its result to 255.
 The administrator can test the layout against two fictional examples without
 saving. These demonstrate the layout only, not a particular table.
@@ -836,3 +836,133 @@ Parity: `livre`. Evidence (N2): the terms, the people, the choices and the ways 
 shelf in `shelf_order` (`elzevir-domain`); both languages in `elzevir-web`; two branches with
 opposite rules on the running server in
 `crates/elzevir/tests/catalog_settings_page/biography.rs`.
+
+## 29. Collections under their title (CN-09 part 5)
+
+The catalog rules give no main entry to a collection of works by several people that
+somebody only organized, so its author number comes from the title. UFES, FURG and the
+others read say the same ([open cases](call-number-open-cases.md), case 11). Many records
+still name the organizer as the main entry, and the number then comes from that name.
+
+1. Each profile chooses, for these records: under **the main entry**, as any other book
+   (default, and every profile saved before this rule), or under **the title**. The form of a
+   new profile starts with the title. The record does not change.
+2. **Only the role says so:** every role recorded for the main entry is organizer, editor,
+   compiler or coordinator, by relator code or by its term in Portuguese, English or Spanish.
+   Someone recorded as an author too, or with no role, keeps the entry.
+3. A title entry has no title mark, and the preview says why the title was used.
+4. In "Adjust entry and title mark" a person may choose the organizer for one preview.
+5. When two title entries share a number, the ways out of section 23 are one more digit, also
+   when both books have the same main entry: there is no mark to lengthen.
+
+**Other collection rules of CN-09, which need no new choice:**
+
+| Case | How a library does it |
+| --- | --- |
+| Adaptation | The catalog names the adapter as the main entry, and the number follows it (open cases, case 20) |
+| Collected works of one author | The author's number and the title mark, `A848o` for *Obras completas* (open cases, case 21) |
+| Children's, reference and other local collections | A profile for the branch and collection (section 6), with the prefix written in the layout, such as `R {class}` |
+
+No saved call number changes.
+
+Parity: `livre`. Evidence (N2): the roles and the choice for one preview in
+`call_number::compiled`, and the ways out in `call_number::alternatives` (`elzevir-app`); both
+languages in `elzevir-web`; two branches with opposite rules on the running server in
+`crates/elzevir/tests/catalog_settings_page/biography.rs`.
+
+## 30. The year of an event (CN-10 part 1)
+
+The papers of every edition of a congress have the same main entry name, so they share the
+author number, and the title mark is the same `a` of *Anais* too. The Library of Congress,
+Illinois, INPE and UFES tell them apart by the year of the event, and Illinois and UFES
+leave the title mark out ([open cases](call-number-open-cases.md), case 9).
+
+1. Each profile chooses, for a book whose entry is an event: **nothing of its own** (default,
+   and every profile saved before this rule), or **the year of the event** in place of the
+   title mark: `C749 2013`. The form of a new profile starts with the year.
+2. **Only the name of the event gives the year:** its recorded date, or, in a name typed
+   whole, what stands between colons in the parentheses at the end, as in `Congresso (25. :
+   2013 : Recife)`. The year of publication is never used in its place.
+3. When the name has no year, or more than one (`2013-2014`), nothing is added, the title
+   mark stays and the preview says what to record.
+4. The year goes where the layout has `{year}`, in place of the year of publication. In a
+   layout without it, the year goes after the class, the author portion and the edition,
+   before the volume and the copy.
+5. A title mark chosen in "Adjust entry and title mark" is added to the year.
+6. When two books of one edition of the event share the number, the ways out of section 23
+   add letters of the title: `C749p 2013`.
+7. The rule applies when the event gives the entry, as the main entry or as the contributor
+   chosen for the preview. A title entry or typed text has no event.
+
+The name itself follows the profile's rule for organizations and events (section 8). No
+saved call number changes.
+
+Parity: `livre`. Evidence (N2): the year, names without one, the layouts and the mark in
+`call_number::event`, and the ways out in `call_number::alternatives` (`elzevir-app`); both
+languages in `elzevir-web`; two branches with opposite rules on the running server in
+`crates/elzevir/tests/catalog_settings_page/biography.rs`.
+
+## 31. The volume of each Item (CN-10 part 2)
+
+Every volume of a set has the same class and author portion, so the volume is what tells
+the Items apart. Before this rule the typed volume went to every row of a batch, and a set
+had to be numbered one row at a time.
+
+1. **Where it comes from.** With nothing typed under "Volume", each row takes the volume
+   saved with its Item: the enumeration, or else the designation as written (Koha
+   `952$h`), as imported or received with a serial issue. A new row, or an Item without
+   either, has none, and the part leaves no prefix behind. The preview says when the volume
+   is the saved one.
+2. **Typed.** A typed volume takes the place of the saved ones in every row of the preview.
+   It is not saved anywhere but in the call number.
+3. **One volume per row.** With this option the typed volume is the first and the next rows
+   count from it, in the order of the grid: `1`, `2`, `3`, or `I`, `II`, `III`. A number
+   keeps its leading zeroes. `C`, `D`, `L` and `M` alone are taken for lettered parts and
+   not for Roman numerals.
+4. A range (`1-3`), a letter or a text is not counted: nothing is generated, and the message
+   says what to type. Without the option they are used as they are, as for two volumes bound
+   together.
+5. **No doubled word.** A volume that already says what it numbers, such as `v. 2`,
+   `vol 2` or `n. 5 (jan. 2020)`, goes in as written, without the text the layout has around
+   `{volume}`. `2`, `1-3`, `II` and `A` take that text.
+6. A typed volume in a profile whose layout has no `{volume}` is left out, and the preview
+   says so.
+
+The grid does not edit the saved volume yet. No saved call number changes.
+
+Parity: `livre`. Evidence (N2): the numbers and the texts in `call_number::volume`
+(`elzevir-app`); saved, typed and counted volumes on the running server in
+`crates/elzevir/tests/catalog_settings_page/volumes.rs`; a set numbered and applied in
+`e2e/call-number-apply.mjs`, Chromium and Firefox.
+
+## 32. The date of an issue (CN-10 part 3)
+
+A bound volume of a serial is often marked with its volume and its year: `v. 12 1998`. The
+year of publication of the record is the year the serial began, so it does not serve.
+
+1. The layout has a part for it, `{chronology}`, as in
+   `{class};{notation};v. {volume};{chronology}`. No starting layout has it, and no saved
+   profile changes.
+2. The date comes only from the Item: the chronology saved with it, as recorded (`1998`,
+   `jan. 2020`, `1998-2000`). It is never made from the year of the record. An Item without
+   one leaves nothing behind.
+3. When the designation used as the volume already has the same date, as `n. 5 (jan. 2020)`,
+   the date is not repeated.
+4. A typed volume does not replace the date.
+5. A supplement or an index has its own word in the volume, as `Suplemento 1`, and goes in
+   as written (section 31, item 5).
+
+**What each part of a layout means, and where it comes from:**
+
+| Part | From | Saved |
+| --- | --- | --- |
+| `{class}`, `{notation}` | The Work and the profile | In the record |
+| `{edition}` | The first number of the edition statement, up to three digits | In the record |
+| `{year}` | The year of publication, or of the event (section 30) | In the record |
+| `{volume}` | The Item, or typed for the preview (section 31) | With the Item; a typed one only in the call number |
+| `{chronology}` | The Item | With the Item |
+| `{copy}`, `{inventory}` | The row of the grid | With the Item |
+
+Parity: `livre`. Evidence (N2): the date and the designation in `call_number::volume`
+(`elzevir-app`); an Item with a date, without one and with a typed volume on the running
+server in `crates/elzevir/tests/catalog_settings_page/volumes.rs`.

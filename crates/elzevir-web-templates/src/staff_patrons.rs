@@ -158,6 +158,8 @@ pub struct StaffPatron<'a> {
     /// Whether the merge box shows: only to whom may merge patrons
     /// (docs/specs/operations/staff-profiles.md, item 43b).
     pub may_merge: bool,
+    /// Whether the operator restricts patrons (docs/specs/circulation/suspension.md, item 23).
+    pub may_restrict: bool,
     /// The patron's alert requests, for staff with the patrons permission
     /// (docs/specs/serials/history-and-alerts.md, item 22).
     pub serial_alerts: Vec<crate::PatronAlertRow>,
@@ -178,6 +180,8 @@ pub struct StaffPatron<'a> {
     pub due_preview: Option<String>,
     /// The due date of the Item that waits for confirmation (checkout.md, item 31).
     pub due_awaiting: Option<String>,
+    /// The "Return by" field, for who may choose the due date (checkout.md, item 33).
+    pub chosen_due: Option<ChosenDueField>,
     /// The barcode to keep in the box, when a checkout asks for confirmation.
     pub barcode: String,
     /// What the last circulation action did.
@@ -203,6 +207,42 @@ pub struct StaffPatron<'a> {
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
+    /// Whether the box takes words too, because the library looks in the catalog for a code
+    /// no Item has (docs/specs/circulation/desk-search.md, item 7).
+    pub takes_words: bool,
+    /// What the catalog has for the code of the last checkout, which no Item has.
+    pub found: Option<DeskFound>,
+}
+
+/// What the catalog has for a text typed in the barcode box
+/// (docs/specs/circulation/desk-search.md).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DeskFound {
+    /// What was found, or that nothing was.
+    pub title: String,
+    /// How much of what matches the list shows, when it is not all.
+    pub cut: Option<String>,
+    /// The catalog with the same words, when it has more than the list.
+    pub catalog: Option<String>,
+    /// The Items to lend.
+    pub items: Vec<DeskFoundItem>,
+}
+
+/// An Item of that list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeskFoundItem {
+    /// The record's title.
+    pub title: String,
+    /// The record's first contributor.
+    pub author: Option<String>,
+    /// Its barcode.
+    pub barcode: String,
+    /// Call number, inventory number and branch, as one line.
+    pub facts: String,
+    /// What keeps it from being on the shelf.
+    pub state: Option<String>,
+    /// The button's whole name, for who does not see the line.
+    pub lend: String,
 }
 
 /// Loans shown as cards with a cord; the Loans section lists the rest (interface §24.3,
@@ -425,13 +465,91 @@ pub enum SituationAction {
     Pay,
 }
 
-/// One restriction of the patron, with its lift button.
+/// The due date chosen at the desk, in its field.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ChosenDueField {
+    /// The date in force, as the field posts it; empty for the loan period.
+    pub day: String,
+    /// Whether it stays for the next readings of the service.
+    pub keep: bool,
+}
+
+/// One restriction of the patron, with the way to lift it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RestrictionRow {
-    /// The kind as posted by the lift button.
-    pub kind: &'static str,
-    /// What it says.
+    /// How it is lifted.
+    pub lift: RestrictionLift,
+    /// Until when it holds.
     pub text: String,
+    /// The type, the reason, who placed it and when, of one the staff placed.
+    pub detail: Option<String>,
+}
+
+/// How a restriction is lifted.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RestrictionLift {
+    /// One a rule made: at once, by its kind (docs/specs/circulation/suspension.md, item 12).
+    Kind(&'static str),
+    /// One the staff placed: with a reason, on the page of the restrictions (item 22).
+    Placed(i64),
+}
+
+/// The restrictions of a patron: the ones that hold, and the form that places one
+/// (docs/specs/circulation/suspension.md, item 22).
+#[derive(Template)]
+#[template(path = "staff_patron_restrictions.html")]
+pub struct StaffPatronRestrictions<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The patron's id.
+    pub id: i64,
+    /// The patron's name.
+    pub name: String,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// The restrictions that hold today.
+    pub restrictions: Vec<RestrictionRow>,
+    /// The restriction whose lifting was refused, with the reason typed for it.
+    pub lifting: Option<(i64, String)>,
+    /// The library's types: id and name.
+    pub types: Vec<(i64, String)>,
+    /// Whether the operator keeps the register of types.
+    pub keeps_types: bool,
+    /// What was typed in a form that was refused.
+    pub typed: RestrictionTyped,
+    /// The first day a restriction may end: tomorrow.
+    pub first_end: String,
+}
+
+/// The form of a new restriction, as typed.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RestrictionTyped {
+    /// The chosen type.
+    pub kind: Option<i64>,
+    /// The reason, for the staff.
+    pub reason: String,
+    /// The day it ends, as the browser sends it.
+    pub until: String,
+    /// The text for the patron.
+    pub patron_text: String,
+}
+
+/// The register of restriction types (docs/specs/circulation/suspension.md, item 24).
+#[derive(Template)]
+#[template(path = "staff_restriction_types.html")]
+pub struct StaffRestrictionTypes<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+    /// How many types there are, in words.
+    pub total: String,
+    /// The types: id and name.
+    pub types: Vec<(i64, String)>,
 }
 
 /// One of the patron's holds.

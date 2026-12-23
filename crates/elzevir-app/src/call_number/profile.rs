@@ -4,9 +4,10 @@
 use super::biography::Life;
 use super::filing::{TitleRule, typed};
 use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
+use super::volume::{ItemParts, says_what_it_numbers};
 use super::{
-    Adjustment, AuthorTable, BiographyRule, Corporate, CriticismRule, LanguageMark, MainEntry,
-    NewRecord, Personal, TranslationIssue, TranslatorMark,
+    Adjustment, AuthorTable, BiographyRule, CompiledRule, Corporate, CriticismRule, EventRule,
+    EventUsed, LanguageMark, MainEntry, NewRecord, Personal, TranslationIssue, TranslatorMark,
 };
 use elzevir_domain::call_number::{NotationError, name_key};
 use elzevir_domain::shelf_order::ShelfScheme;
@@ -109,6 +110,12 @@ pub struct Profile {
     /// Who criticism of an author's work stands under.
     #[serde(default, skip_serializing_if = "CriticismRule::is_default")]
     pub criticism: CriticismRule,
+    /// Where a collection stands when its main entry only organized it.
+    #[serde(default, skip_serializing_if = "CompiledRule::is_default")]
+    pub compiled: CompiledRule,
+    /// What tells apart the papers of the editions of one event.
+    #[serde(default, skip_serializing_if = "EventRule::is_default")]
+    pub event: EventRule,
     /// Comparison area for the shelf warning.
     #[serde(default)]
     pub shelf: super::ShelfArea,
@@ -145,6 +152,8 @@ impl Default for Profile {
             translator: TranslatorMark::Never,
             biography: BiographyRule::Writer,
             criticism: CriticismRule::Critic,
+            compiled: CompiledRule::Organizer,
+            event: EventRule::Usual,
             shelf: super::ShelfArea::Branch,
             scope: String::new(),
             table_name: String::new(),
@@ -182,6 +191,9 @@ pub enum Issue {
     /// The language letters of a translation need a decision.
     #[error("check the language of the translation: {0}")]
     Translation(#[from] TranslationIssue),
+    /// One volume for each row was asked for, and the first one is not a number.
+    #[error("the first volume is not a number to count from")]
+    Volume,
     /// No safe result.
     #[error("empty or invalid call number")]
     Value,
@@ -258,7 +270,14 @@ impl Profile {
                 || !used.insert(key)
                 || !matches!(
                     key,
-                    "class" | "notation" | "edition" | "year" | "volume" | "copy" | "inventory"
+                    "class"
+                        | "notation"
+                        | "edition"
+                        | "year"
+                        | "volume"
+                        | "chronology"
+                        | "copy"
+                        | "inventory"
                 )
             {
                 return Err(Issue::Layout);
@@ -331,7 +350,13 @@ impl Profile {
         } else {
             String::new()
         };
-        Ok([first, base.compose("2", "0002", "3")?])
+        let second = ItemParts {
+            copy: "2",
+            inventory: "0002",
+            volume: "3",
+            chronology: "2026",
+        };
+        Ok([first, base.compose_item(&second)?])
     }
 
     /// Resolve the bibliographic parts once, never changing the Work.
@@ -443,15 +468,20 @@ impl Profile {
         } else {
             String::new()
         };
-        let year = record
+        let event = filed.reasons.as_ref().and_then(|why| why.event.as_ref());
+        let event = event.and_then(|used| match used {
+            EventUsed::Year(year) => Some(year.clone()),
+            EventUsed::NoYear => None,
+        });
+        let published = record
             .instance
             .date
             .as_deref()
             .map(str::trim)
             .filter(|y| y.len() == 4 && y.bytes().all(|c| c.is_ascii_digit()))
-            .unwrap_or_default()
-            .to_owned();
-        Ok(Prepared {
+            .unwrap_or_default();
+        let dated = event.is_some();
+        let mut prepared = Prepared {
             profile: self,
             parts,
             class,
@@ -462,8 +492,22 @@ impl Profile {
             filing: filed.filing,
             reasons: filed.reasons,
             edition,
-            year,
-        })
+            year: event.unwrap_or_else(|| published.to_owned()),
+        };
+        if dated {
+            prepared.show_year();
+        }
+        Ok(prepared)
+    }
+
+    /// The mark when nobody asks for another in the preview: none for an autobiography, nor
+    /// for an event its year tells apart.
+    pub(super) fn usual_mark(&self, life: &Life<'_>, event: Option<&EventUsed>) -> Mark {
+        if life.unmarked() || matches!(event, Some(EventUsed::Year(_))) {
+            Mark::None
+        } else {
+            self.mark
+        }
     }
 
     /// The first `count` letters of the title, or of a biography's writer.
@@ -510,11 +554,8 @@ impl Profile {
         };
         // The mark of a biography is its writer's, and the title's when nobody is.
         let marked = life.marked();
-        let usual = if life.unmarked() {
-            Mark::None
-        } else {
-            self.mark
-        };
+        let event = self.event_used(record, adjustment, source);
+        let usual = self.usual_mark(&life, event.as_ref());
         let mark = adjustment.mark.unwrap_or(usual);
         let count = match (entry, mark) {
             (MainEntry::Title, _) | (_, Mark::None) => 0,
@@ -541,6 +582,7 @@ impl Profile {
             translator: None,
             biography,
             criticism,
+            event,
         });
         if self.method == Method::Letters {
             let letters: String = name_key(name)
@@ -599,6 +641,18 @@ fn display(rule: Frequency, value: &str) -> bool {
 }
 
 impl Prepared<'_> {
+    /// Whether the layout has a place for the chronology.
+    #[must_use]
+    pub fn shows_chronology(&self) -> bool {
+        self.parts.iter().any(|part| part.key == "chronology")
+    }
+
+    /// Whether the layout has a place for the volume.
+    #[must_use]
+    pub fn shows_volume(&self) -> bool {
+        self.parts.iter().any(|part| part.key == "volume")
+    }
+
     /// Adds the year after what identifies the book, or `false` when there is no year to
     /// add or the layout already shows it.
     pub(super) fn show_year(&mut self) -> bool {
@@ -618,11 +672,24 @@ impl Prepared<'_> {
         true
     }
 
+    /// [`Self::compose_item`] for an Item without a chronology.
+    ///
+    /// # Errors
+    /// As [`Self::compose_item`].
+    pub fn compose(&self, copy: &str, inventory: &str, volume: &str) -> Result<String, Issue> {
+        self.compose_item(&ItemParts {
+            copy,
+            inventory,
+            volume,
+            chronology: "",
+        })
+    }
+
     /// Render one draft row, preserving significant punctuation and zeroes.
     ///
     /// # Errors
     /// Refuses empty, oversized or multi-line results.
-    pub fn compose(&self, copy: &str, inventory: &str, volume: &str) -> Result<String, Issue> {
+    pub fn compose_item(&self, item: &ItemParts<'_>) -> Result<String, Issue> {
         let mut pieces = Vec::new();
         for p in &self.parts {
             let value = match p.key {
@@ -630,14 +697,20 @@ impl Prepared<'_> {
                 "notation" => &self.notation,
                 "year" => &self.year,
                 "edition" => &self.edition,
-                "inventory" => inventory,
-                "copy" if display(self.profile.copy, copy) => copy,
-                "volume" => volume,
+                "inventory" => item.inventory,
+                "copy" if display(self.profile.copy, item.copy) => item.copy,
+                "volume" => item.volume,
+                "chronology" => item.chronology,
                 _ => "",
             }
             .trim();
             if !value.is_empty() {
-                pieces.push(format!("{}{value}{}", p.before, p.after));
+                // `v. 2` typed or recorded whole does not become `v. v. 2`.
+                if p.key == "volume" && says_what_it_numbers(value) {
+                    pieces.push(value.to_owned());
+                } else {
+                    pieces.push(format!("{}{value}{}", p.before, p.after));
+                }
             }
         }
         let value = pieces.join(&self.profile.separator);

@@ -448,20 +448,32 @@ pub enum Confirm {
         /// Where `decreaseLoanHighHolds`, which turns the check on, comes from.
         origin: Source,
     },
+    /// The desk chose a due date before the day of the checkout, so the loan starts overdue
+    /// (`INVALID_DATE`; docs/specs/circulation/checkout.md, item 34).
+    DuePast(jiff::Zoned),
+    /// The desk chose a due date after the one the loan period gives; Koha lends for any
+    /// date without asking (docs/specs/circulation/checkout.md, item 35).
+    DueBeyond {
+        /// The date chosen.
+        chosen: jiff::Zoned,
+        /// The due date of the loan period, the latest that needs no exception.
+        period: jiff::Zoned,
+    },
 }
 
 impl Confirm {
     /// Whether only a desk exception goes past this reason, with the permission and a
     /// reason (docs/specs/circulation/desk-exceptions.md): a debt above its limit, which
-    /// asks for confirmation only when `AllowFineOverride` sends it to an exception. Every
-    /// other reason asks any desk account to confirm.
+    /// asks for confirmation only when `AllowFineOverride` sends it to an exception, and a
+    /// chosen due date beyond the loan period. Every other reason asks any desk account to
+    /// confirm.
     #[must_use]
     pub const fn needs_exception(&self) -> bool {
         matches!(
             self,
             Self::Debt(owed) | Self::GuaranteesDebt(owed) | Self::FamilyDebt(owed)
                 if owed.passed.limit().is_some()
-        )
+        ) || matches!(self, Self::DueBeyond { .. })
     }
 
     /// The key Koha's `CanBookBeIssued` gives this reason in `needsconfirmation`.
@@ -481,6 +493,9 @@ impl Confirm {
             Self::Held(HeldFor::InTransit) => "TRANSFERRED",
             Self::Held(HeldFor::Reserved) => "RESERVED",
             Self::HighHolds { .. } => "HIGHHOLDS",
+            Self::DuePast(_) => "INVALID_DATE",
+            // A name of our own: Koha has no such reason.
+            Self::DueBeyond { .. } => "DUE_BEYOND",
         }
     }
 }

@@ -34,8 +34,8 @@ pub(crate) struct Key {
     years: Option<YearRange>,
     /// The acquisition days kept.
     acquired: Option<DayRange>,
-    /// Whether the staff asks: they see every record and their own facets.
-    staff: bool,
+    /// Who asks: each sees other records, and the staff its own facets.
+    scope: SearchScope,
     /// The facet counted alone, or every facet.
     only: Option<Facet>,
 }
@@ -56,7 +56,7 @@ impl Key {
             chosen: chosen.into(),
             years: narrowed.years,
             acquired: narrowed.acquired,
-            staff: scope == SearchScope::Staff,
+            scope,
             only,
         }
     }
@@ -230,7 +230,7 @@ mod tests {
             chosen: Box::default(),
             years: None,
             acquired: None,
-            staff: false,
+            scope: SearchScope::Public,
             only: None,
         }
     }
@@ -260,7 +260,7 @@ mod tests {
         assert_eq!(cache.get(1, &key("a")), Some(counts(7)));
         assert_eq!(cache.get(1, &key("b")), None);
         let mut staff = key("a");
-        staff.staff = true;
+        staff.scope = SearchScope::Staff;
         assert_eq!(cache.get(1, &staff), None);
         let mut alone = key("a");
         alone.only = Some(Facet::Language);
