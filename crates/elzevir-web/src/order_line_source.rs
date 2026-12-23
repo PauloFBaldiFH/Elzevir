@@ -10,6 +10,7 @@ use elzevir_app::catalog::NewRecord;
 use elzevir_app::drafts::{DraftQuery, MAX_DRAFT_PAGE, TypedQuery, approved};
 use elzevir_app::listing::{ScanCode, scanned_isbn};
 use elzevir_app::order_lines::OrderLines;
+use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{BasketFact, I18n, OrderLineDraft, OrderLineSource};
@@ -51,11 +52,12 @@ impl Asked {
     }
 }
 
-/// The library's sources for `words`: the one asked with its answer, and the others as
+/// The sources `staff` asks for `words`: the one asked with its answer, and the others as
 /// links. With `at_once`, an ISBN the catalog does not have, the page asks each of them
 /// by itself.
 pub(crate) async fn sources(
     state: &AppState,
+    staff: StaffId,
     action: &str,
     words: &str,
     asked: Asked,
@@ -75,10 +77,10 @@ pub(crate) async fn sources(
     };
     let page = asked.page.unwrap_or(1).clamp(1, MAX_DRAFT_PAGE);
     let mut sources = Vec::new();
-    for (index, name) in drafts.sources().into_iter().enumerate() {
+    for (index, name) in drafts.of(staff).sources().into_iter().enumerate() {
         let answer = if asked.source == Some(index) {
             let t = &state.inner.i18n;
-            crate::draft_station::ask(&drafts, t, index, query.clone(), page)
+            crate::draft_station::ask(&drafts, t, staff, index, query.clone(), page)
                 .await
                 .ok()
                 .flatten()

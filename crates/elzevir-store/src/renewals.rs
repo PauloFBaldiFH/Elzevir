@@ -316,6 +316,10 @@ pub(crate) fn renew(
     let loan = find_loan(connection, barcode)
         .map_err(storage)?
         .map_err(refused)?;
+    let shown = request.as_shown.as_ref();
+    if shown.is_some_and(|shown| shown.loan != loan.id || shown.before != loan.due) {
+        return Err(refused(RenewRefusal::Changed));
+    }
     if let Some(patron) = request.by_patron {
         // Someone else's loan is answered as no loan, so the OPAC tells nothing about it.
         if loan.patron != patron {
@@ -366,6 +370,10 @@ pub(crate) fn renew(
     )
     .map_err(storage)?
     .ok_or_else(|| refused(RenewRefusal::NoDueDate))?;
+    // The writer takes a refused command back, this renewal with it.
+    if shown.is_some_and(|shown| shown.after != applied.due.date() || shown.fine != applied.fine) {
+        return Err(refused(RenewRefusal::Changed));
+    }
     let from = request.desk.unwrap_or(loan.branch);
     tell(connection, (&loan, from), &applied.due, &request.at, policy).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::Renewed(
