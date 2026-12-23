@@ -1240,11 +1240,14 @@ const MIGRATIONS: &[&str] = &[
      CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
     // 288: what each batch changed in the patrons (patron-batches.md).
     include_str!("patron_batches.sql"),
-    // 289: the loan, enrolment and hold choices that `elzevir.toml` could already set
+    // 289: the fields that split the loan counts of the patron record (loan-counts.md, item
+    // 5), the column `circulation_settings::add_loan_counts_column` adds when missing.
+    "",
+    // 290: the loan, enrolment and hold choices that `elzevir.toml` could already set
     // (policy-choices.md, items 29 and 31), columns added by
     // `circulation_settings::add_loan_columns`, `circulation_settings::add_hold_columns`.
     "",
-    // 290: the rows of the block matrix (desk-exceptions.md, items 21 to 31), columns added by
+    // 291: the rows of the block matrix (desk-exceptions.md, items 21 to 31), columns added by
     // `circulation_settings::add_checkout_block_columns`,
     // `circulation_settings::add_checkin_block_columns`,
     // `circulation_settings::add_patron_block_columns`,
@@ -1417,10 +1420,12 @@ const PAYMENT_METHOD_VERSION: i64 = 284;
 const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
 /// The migration that adds why a rule restricted a patron (W2-32).
 const RESTRICTION_ORIGIN_VERSION: i64 = 286;
+/// The migration of the loan counts of the patron record (W2-26).
+const LOAN_COUNTS_VERSION: i64 = 289;
 /// The migration that adds the loan, enrolment and hold choices that `elzevir.toml` could already set.
-const LIBRARY_CHOICES_VERSION: i64 = 289;
+const LIBRARY_CHOICES_VERSION: i64 = 290;
 /// The migration that adds the rows of the block matrix.
-const BLOCK_ROWS_VERSION: i64 = 290;
+const BLOCK_ROWS_VERSION: i64 = 291;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1697,6 +1702,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_payment_method_column(connection)?;
         }
         RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
+        LOAN_COUNTS_VERSION => crate::circulation_settings::add_loan_counts_column(connection)?,
         LIBRARY_CHOICES_VERSION => {
             crate::circulation_settings::add_loan_columns(connection)?;
             crate::circulation_settings::add_hold_columns(connection)?;

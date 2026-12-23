@@ -19,6 +19,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::circulates,
     },
     Screen {
+        route: "/equipe/circulacao/registro-minimo",
+        name_key: "desk-record-heading",
+        hub: "circulation",
+        kind: "operation",
+        from: None,
+        words: &["fast", "cataloging", "uncataloged", "rápida", "catalogar"],
+        allowed: crate::desk_records::creates,
+    },
+    Screen {
         route: "/equipe/circulacao/renovacao",
         name_key: "renewal-desk-title",
         hub: "circulation",
@@ -458,6 +467,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::shelf_inventory::counts_shelves,
     },
     Screen {
+        route: "/equipe/acervo/exemplares",
+        name_key: "items-found",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &["items", "copies", "exemplares", "tombo"],
+        allowed: crate::items_found::lists_items,
+    },
+    Screen {
         route: "/equipe/acervo/exemplares/lote",
         name_key: "tool-item-batches",
         hub: "catalog",
@@ -771,6 +789,17 @@ pub(crate) static SCREENS: &[Screen] = &[
         from: None,
         words: &[],
         allowed: crate::staff_bar::imports,
+    },
+    Screen {
+        route: "/equipe/acervo/registros-minimos",
+        name_key: "desk-records-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &[
+            "fast", "review", "queue", "desk", "balcão", "fila", "revisar",
+        ],
+        allowed: crate::desk_records::reviews,
     },
     Screen {
         route: "/equipe/acervo/a-catalogar",
@@ -1125,6 +1154,15 @@ pub(crate) static SCREENS: &[Screen] = &[
     Screen {
         route: "/equipe/leitores/{id}/reservas/historico",
         name_key: "hold-history-title",
+        hub: "patrons",
+        kind: "record",
+        from: None,
+        words: &[],
+        allowed: crate::staff_bar::circulates,
+    },
+    Screen {
+        route: "/equipe/leitores/{id}/contagens",
+        name_key: "loan-counts-title",
         hub: "patrons",
         kind: "record",
         from: None,
@@ -3077,6 +3115,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         allowed: crate::titles_to_catalog::catalogs_titles,
     },
     PendingEntry {
+        route: "/equipe/acervo/registros-minimos",
+        text_key: "hub-pending-desk-records",
+        hub: "catalog",
+        count: Count::DeskRecords,
+        allowed: crate::desk_records::reviews,
+    },
+    PendingEntry {
         route: "/equipe/acervo/importar/todos",
         text_key: "hub-pending-staged-batches",
         hub: "catalog",
@@ -3165,6 +3210,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/leitores/{id}/conta/{line}/reembolso",
     "/equipe/leitores/{id}/historico",
     "/equipe/leitores/{id}/reservas/historico",
+    "/equipe/leitores/{id}/contagens",
     "/equipe/leitores/alteracoes",
     "/equipe/leitores/carteirinhas",
     "/equipe/leitores/lotes/novo",

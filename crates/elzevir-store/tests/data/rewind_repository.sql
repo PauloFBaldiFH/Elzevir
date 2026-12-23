@@ -1,4 +1,4 @@
--- Undo migration 290 (the rows of the block matrix).
+-- Undo migration 291 (the rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
 ALTER TABLE circulation_settings DROP COLUMN overdues_block_checkout;
@@ -7,7 +7,7 @@ ALTER TABLE circulation_settings DROP COLUMN block_withdrawn_returns;
 ALTER TABLE circulation_settings DROP COLUMN lost_item_checkout;
 ALTER TABLE circulation_settings DROP COLUMN allow_not_for_loan_override;
 ALTER TABLE circulation_settings DROP COLUMN allow_too_many_override;
--- Undo migration 289 (the loan, enrolment and hold choices that elzevir.toml could already set).
+-- Undo migration 290 (the loan, enrolment and hold choices that elzevir.toml could already set).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;
 ALTER TABLE circulation_settings DROP COLUMN patrons_suspend_holds;
@@ -18,6 +18,7 @@ ALTER TABLE circulation_settings DROP COLUMN patrons_control_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_notices;
 ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_base;
 ALTER TABLE circulation_settings DROP COLUMN renewal_base;
+-- Undo migration 289 (its column goes with `circulation_settings` below).
 -- Undo migration 288 (`patron_batch_rows`).
 DROP TABLE patron_batch_rows;
 -- Undo migration 287 (the loans by the day they were made).

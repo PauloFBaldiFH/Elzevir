@@ -93,6 +93,7 @@ mod currencies;
 mod delivery;
 mod dependents;
 mod described;
+mod desk_records;
 mod desk_registration;
 mod desk_search;
 mod detail_lines;
@@ -146,6 +147,7 @@ mod item_move;
 mod item_status;
 mod item_trail;
 mod items;
+mod items_found;
 mod koha_addresses;
 pub mod koha_switch;
 mod label_batch_entries;
@@ -161,6 +163,7 @@ mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod link_lines;
+mod loan_counts;
 mod loan_notes;
 mod loan_refusals;
 mod manual_entry;
@@ -520,6 +523,8 @@ pub struct AppState {
     label_batches: Option<Arc<dyn elzevir_app::label_batches::LabelBatches>>,
     /// The inventory sessions at the shelf (docs/specs/catalog/inventory.md, section 6).
     shelf_inventories: Option<Arc<dyn elzevir_app::shelf_inventory::ShelfInventories>>,
+    /// The Items of a search, one by one.
+    items_found: Option<Arc<dyn elzevir_app::items_found::ItemsFoundReader>>,
     /// Card batches (docs/specs/circulation/patron-cards.md, section 3).
     card_batches: Option<Arc<dyn elzevir_app::card_batches::CardBatches>>,
     /// What labels print, read from the catalog (docs/specs/catalog/labels.md, item 60).
@@ -752,6 +757,7 @@ impl AppState {
             print_settings: None,
             label_batches: None,
             shelf_inventories: None,
+            items_found: None,
             card_batches: None,
             label_reader: None,
             serial_claims: None,
@@ -1029,6 +1035,17 @@ impl AppState {
         sessions: Arc<dyn elzevir_app::shelf_inventory::ShelfInventories>,
     ) -> Self {
         self.shelf_inventories = Some(sessions);
+        self
+    }
+
+    /// Connects the list of Items (docs/specs/catalog/items-as-a-list.md). Without it the
+    /// page answers 404 and the catalog has no link to it.
+    #[must_use]
+    pub fn with_items_found(
+        mut self,
+        items: Arc<dyn elzevir_app::items_found::ItemsFoundReader>,
+    ) -> Self {
+        self.items_found = Some(items);
         self
     }
 
@@ -1779,7 +1796,7 @@ pub fn router(state: AppState) -> Router {
     layered(routes, state)
 }
 
-/// The inventory, by lists of barcodes and at the shelf.
+/// The inventory, by lists of barcodes and at the shelf, and the Items as a list.
 fn shelf_routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -1787,6 +1804,7 @@ fn shelf_routes() -> Router<AppState> {
             get(inventory::form).post(inventory::read),
         )
         .merge(shelf_inventory::routes())
+        .merge(items_found::routes())
 }
 
 fn item_grid_routes() -> Router<AppState> {
@@ -2517,6 +2535,7 @@ fn block_routes() -> Router<AppState> {
         .merge(block_deletion::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
+        .merge(desk_records::routes())
         .merge(record_defaults::routes())
         .merge(undoing::routes())
         .merge(family_deletion::routes())

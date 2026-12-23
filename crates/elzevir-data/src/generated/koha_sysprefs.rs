@@ -432,7 +432,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Interface,
     },
     KohaSyspref {
         name: "AmazonAssocTag",
@@ -5171,7 +5171,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "location|itype|ccode",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Choice,
     },
     KohaSyspref {
         name: "StockRotation",
