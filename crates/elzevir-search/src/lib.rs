@@ -196,8 +196,18 @@ impl TantivyIndex {
         };
         started
             .searchable
-            .store(started.cursor()?, AtomicOrdering::Release);
+            .store(started.committed()?, AtomicOrdering::Release);
         Ok(started)
+    }
+
+    /// The cursor of the last commit (0 for a new index).
+    fn committed(&self) -> Result<i64, SearchError> {
+        let metas = self.index.load_metas().map_err(error)?;
+        metas.payload.map_or(Ok(0), |payload| {
+            payload
+                .parse()
+                .map_err(|_| SearchError(format!("index cursor `{payload}` is not a number")))
+        })
     }
 
     /// Makes the search box complete each word it is given, or not: `histor` then finds
@@ -747,13 +757,10 @@ fn counted_facets(repository: bool, scope: SearchScope) -> Vec<Facet> {
 }
 
 impl SearchIndex for TantivyIndex {
+    /// The cursor a search now answers from. The one of the last commit is ahead of it until
+    /// the reload, when what a page keeps by the cursor would be from before.
     fn cursor(&self) -> Result<i64, SearchError> {
-        let metas = self.index.load_metas().map_err(error)?;
-        metas.payload.map_or(Ok(0), |payload| {
-            payload
-                .parse()
-                .map_err(|_| SearchError(format!("index cursor `{payload}` is not a number")))
-        })
+        Ok(self.searchable.load(AtomicOrdering::Acquire))
     }
 
     fn apply(&self, batch: IndexBatch) -> Result<(), SearchError> {
@@ -1094,6 +1101,33 @@ mod tests {
             })
             .unwrap();
         index
+    }
+
+    /// Between a commit and the reload after it, a search still answers from before. What
+    /// a page keeps by the cursor would else be the old titles under the new cursor, until
+    /// some other change (docs/specs/opac/cover-carousel.md, item 4).
+    #[test]
+    fn the_cursor_moves_only_when_a_search_sees_the_change() {
+        let index = indexed(vec![document(1, 1, None, &[], &[])]);
+        {
+            let mut writer = index.writer.lock().unwrap();
+            let added = index.document(&document(2, 2, None, &[], &[]));
+            writer.add_document(added).unwrap();
+            let mut commit = writer.prepare_commit().unwrap();
+            commit.set_payload("2");
+            commit.commit().unwrap();
+        }
+        let shown = || index.reader.searcher().num_docs();
+        assert_eq!((shown(), index.cursor().unwrap()), (1, 1));
+
+        index
+            .apply(IndexBatch {
+                upserts: Vec::new(),
+                removals: Vec::new(),
+                cursor: 3,
+            })
+            .unwrap();
+        assert_eq!((shown(), index.cursor().unwrap()), (2, 3));
     }
 
     fn values(counts: &FacetCounts, facet: Facet) -> Vec<(String, usize)> {
