@@ -135,9 +135,11 @@ mod staff_reports;
 mod staff_routing_list;
 mod staff_serials;
 mod staff_shelf_inventory;
+mod staff_source_servers;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
+mod staff_titles_to_catalog;
 mod staff_trail;
 mod staff_transfers;
 mod staff_undo;
@@ -406,12 +408,17 @@ pub use staff_serials::{
 pub use staff_shelf_inventory::{
     ShelfAnswer, ShelfLineView, ShelfSessionRow, StaffShelfSession, StaffShelfSessions,
 };
+pub use staff_source_servers::{
+    ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink, ServerRow,
+    ServerTab, SourceServerPage, SourceServersPage,
+};
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
 };
 pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
+pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 pub use staff_undo::{UndoPage, UndonePage};
