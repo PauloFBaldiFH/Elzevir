@@ -262,6 +262,8 @@ mod tests {
             (Method::Title, "1984", "", no_letter("1984")),
             (Method::Table, "1984", "", no_mark("1984")),
             (Method::Table, "Война и мир", "", no_mark("Война и мир")),
+            // The first word is what files, not the letters after it.
+            (Method::Table, "Война e paz", "", no_mark("Война e paz")),
             (Method::Table, "Dom", "Толстой", no_letter("Толстой")),
             (Method::Letters, "Dom", "Толстой", no_letter("Толстой")),
             // The sample table has no entry in Q.
