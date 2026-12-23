@@ -694,8 +694,7 @@
         under("where", "WHERE", "condition"),
         under("keep", "KEEP", "condition"),
         under("order", "ORDER", "order"),
-        // On a line of its own: the library puts two such lines side by side.
-        [`${word("last-line")} %2`, { type: "field_checkbox", name: "TOTALS", checked: false }, { type: "input_end_row" }],
+        [word("last-line"), { type: "field_checkbox", name: "TOTALS", checked: false }],
         [word("limit"), { type: "report_count", name: "LIMIT" }],
       ],
     },
