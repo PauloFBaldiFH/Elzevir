@@ -189,6 +189,7 @@ mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
 mod opac_rules;
+mod opac_self_renewal;
 mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
@@ -271,6 +272,7 @@ mod saved_searches;
 mod screens;
 mod security;
 mod see_references;
+mod self_renewal;
 mod serials;
 mod service;
 mod session;
@@ -602,6 +604,7 @@ pub struct AppState {
     loan_notes: Option<Arc<dyn elzevir_app::loan_notes::LoanNotes>>,
     /// The patrons' answers to the privacy policy (privacy-policy-consent.md).
     policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
+    own_enrolments: Option<Arc<dyn elzevir_app::self_renewal::OwnEnrolments>>,
     erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
     patron_batches: Option<Arc<dyn elzevir_app::patron_batches::PatronBatches>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
@@ -806,6 +809,7 @@ impl AppState {
             erasures: None,
             loan_notes: None,
             policy_answers: None,
+            own_enrolments: None,
             patron_batches: None,
             own_passwords: None,
             account_messages: None,
@@ -1514,6 +1518,17 @@ impl AppState {
         self
     }
 
+    /// Connects the renewal of the enrolment by the patron
+    /// (docs/specs/circulation/self-renewal.md). Without it the account offers none.
+    #[must_use]
+    pub fn with_own_enrolments(
+        mut self,
+        enrolments: Arc<dyn elzevir_app::self_renewal::OwnEnrolments>,
+    ) -> Self {
+        self.own_enrolments = Some(enrolments);
+        self
+    }
+
     /// Connects the notes patrons write about their loans
     /// (docs/specs/circulation/loan-notes.md). Without them the account offers none and the
     /// staff list answers 404.
@@ -1688,6 +1703,7 @@ impl AppState {
 /// The patron pages kept outside `patron_routes`, which is at its length limit.
 fn account_pages() -> Router<AppState> {
     opac_password_change::routes()
+        .merge(opac_self_renewal::routes())
         .merge(opac_privacy::routes())
         .merge(policy_consent::routes())
         .route(
@@ -1934,6 +1950,7 @@ fn patron_routes() -> Router<AppState> {
             get(patron_details::own_details).post(patron_details::ask_details),
         )
         .merge(patron_details::staff_routes())
+        .merge(self_renewal::routes())
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),

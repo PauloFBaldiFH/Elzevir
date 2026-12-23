@@ -385,7 +385,8 @@ pub(super) fn category(change: &CategoryChange, output: &PatronOutput) -> Touche
         CategoryChange::Update { category, .. }
         | CategoryChange::Delete(category)
         | CategoryChange::SetGuarantee { category, .. }
-        | CategoryChange::SetExpiryNotice { category, .. } => one(E::PatronCategory, category.0),
+        | CategoryChange::SetExpiryNotice { category, .. }
+        | CategoryChange::SetSelfRenewal { category, .. } => one(E::PatronCategory, category.0),
     }
 }
 
@@ -411,6 +412,7 @@ pub(super) fn recovery(command: &RecoveryCommand, output: &PatronOutput) -> Touc
 pub(super) fn enrolment(command: &EnrolmentCommand, output: &PatronOutput) -> Touched {
     match command {
         EnrolmentCommand::Renew { patron, .. }
+        | EnrolmentCommand::RenewOwn { patron, .. }
         | EnrolmentCommand::ReplaceCard { patron, .. }
         | EnrolmentCommand::AcceptRegistration { patron, .. } => one(E::Patron, patron.0),
         EnrolmentCommand::Merge { keeper, .. } => {

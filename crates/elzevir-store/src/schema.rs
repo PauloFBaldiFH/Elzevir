@@ -1263,7 +1263,10 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 294: what arrived of what a staff member ordered (noticeboard.md, item 10).
     include_str!("order_arrivals.sql"),
-    // 295: the batches that change one property in many records (record-batches.md).
+    // 295: how the patrons of a category renew their own enrolment (self-renewal.md, item
+    // 1), columns added by `self_renewal::add_columns` when missing.
+    "SELECT 1;",
+    // 296: the batches that change one property in many records (record-batches.md).
     include_str!("record_batches.sql"),
 ];
 
@@ -1442,6 +1445,8 @@ const ON_THE_WAY_VERSION: i64 = 291;
 const BLOCK_ROWS_VERSION: i64 = 292;
 /// The migration of the hold for who suggested a purchase (W3-24).
 const SUGGESTER_HOLD_VERSION: i64 = 293;
+/// The version that adds how a category's patrons renew their own enrolment.
+const SELF_RENEWAL_VERSION: i64 = 295;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1734,6 +1739,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_suggester_hold_column(connection)?;
             crate::suggestion_decisions::add_hold_column(connection)?;
         }
+        SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
         _ => {}
     }
     Ok(())
