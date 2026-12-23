@@ -74,6 +74,10 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
 23. `elzevir draft-search --data-dir <dir> [--isbn] [--issn] [--title] [--author] [--any] [--page]` queries enabled servers in `elzevir.toml` and prints, per server, the total and one line per draft (title, author, edition, publication, ISBNs), how many records were unreadable or not sent, "no response," or "refused" with the message. This lets the library check its servers before cataloging. If no server is configured, the command exits with an error and says so.
 24. The HTTP transport uses system certificates and accepts `http` only because the library configured it. It follows up to 3 redirects and reads at most 8 MiB.
 
+### Places that use the port
+
+25. The capture station ([capture station](capture-station.md)) and the record search of a new order line ([orders](../acquisitions/orders.md), item 12a). Both ask one source at a time, keep the drafts in the same place on the server and make the record in the same way.
+
 ## 2. Origin in Koha
 
 - Source search: `C4::Breeding::Z3950Search` (both Z39.50 and SRU through ZOOM), with `_bib_build_query`, `_build_query`, `_translate_query`, and `_create_connection`.
