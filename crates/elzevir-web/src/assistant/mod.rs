@@ -26,8 +26,10 @@ use crate::staff::{SESSION_COOKIE, cookie, current_session};
 use crate::{AppState, own_key, render};
 
 mod answering;
+mod deposit;
 mod edit;
 mod guide;
+mod name;
 mod patron;
 mod proposal;
 mod renewal;

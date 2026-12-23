@@ -140,7 +140,7 @@ pub(crate) fn cancel(
     mark(connection, id, &asked.at, reason.as_deref())?;
     let items = crate::order_line_items::of_line(connection, id)?;
     let items = crate::item_deletion::delete_each(tx, &items)?;
-    crate::order_line_suggestions::unorder(connection, tx.actor(), id, &asked.at)?;
+    crate::order_line_suggestions::unorder(tx, id, &asked.at)?;
     let record = match line.instance {
         Some(instance) if asked.delete_record => record_fate(tx, instance)?,
         Some(_) | None => CancelledRecord::Untouched,

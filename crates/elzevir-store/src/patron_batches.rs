@@ -11,7 +11,7 @@ use elzevir_app::patrons::{PatronDeskError, PatronOutput, PatronRefusal};
 use elzevir_domain::category_ages::{AgeRange, AgeSide};
 use elzevir_domain::patron::{PatronCategoryId, PatronFieldId, PatronId};
 use jiff::Timestamp;
-use jiff::civil::Date;
+use jiff::civil::{Date, DateTime};
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, ToSql, params};
 
@@ -613,7 +613,7 @@ fn candidate(row: &Row<'_>, change: &PatronChange) -> rusqlite::Result<Candidate
         born: born
             .map(|day| crate::pending::civil(&day, 4))
             .transpose()?
-            .map(|at| at.date()),
+            .map(DateTime::date),
         decision: decided(row, change, 5)?,
     })
 }

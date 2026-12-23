@@ -5,7 +5,8 @@
 // not have: a local stand-in source describes it, the line is ordered and the basket
 // closed. On the vendor's invoice the same reading opens the line with its copies filled
 // in, Enter receives them and the focus is back in the empty field; read once more,
-// nothing waits and nothing is received twice. Then the same receipt with scripts off.
+// nothing waits and nothing is received twice. The title received waits for the cataloger
+// (docs/specs/catalog/quality-rules.md, item 25). Then the same receipt with scripts off.
 //
 // Usage: node receive-by-book.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -174,8 +175,14 @@ for (const name of browsers) {
     assert.deepEqual(receipts(dir), [3], "nothing was received twice");
     await page.click("text=Order it in the basket Cesta de abril");
     await page.waitForURL(/\/cestas\/2\/linhas\/nova\?registro=\d+$/);
+
+    // The cataloger finds it among the titles received, and opens its record from there.
+    await page.goto(`${base}/equipe/acervo/a-catalogar`);
+    await page.click('main a:has-text("O rio das águas claras")');
+    await page.waitForSelector('main :text("O rio das águas claras")');
+    assert.ok(!page.url().includes("a-catalogar"), "the title leads to its record");
     assert.deepEqual(errors, [], "no script failed");
-    console.log(`ok ${name}: ordered from the source, received by the book`);
+    console.log(`ok ${name}: ordered from the source, received by the book, waiting for the cataloger`);
 
     // The same receipt with scripts off.
     change(

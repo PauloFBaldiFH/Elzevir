@@ -1338,6 +1338,28 @@ choice-require-payment-method = O balcão precisa informar a forma ao receber um
 choice-require-payment-method-search = pagamento, forma, tipo, dinheiro, cartão, Pix, receber, exigir, RequirePaymentType
 choice-all-fines-need-override = Abaixo do teto de dívida para empréstimo, o balcão precisa confirmar antes de emprestar a um leitor que deve algo? Com "Não", o balcão só é avisado.
 choice-all-fines-need-override-search = dívida, confirmar, avisar, deve, balcão, impedimento, matriz, AllFinesNeedOverride
+choice-allow-too-many-override = Quando o leitor já tem todos os empréstimos que as regras permitem, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
+choice-allow-too-many-override-search = empréstimo, limite, máximo, exceção, passar por cima, impedimento, balcão, matriz, AllowTooManyOverride
+choice-allow-not-for-loan-override = Quem tem a permissão de exceção no balcão pode emprestar um exemplar não emprestável, dando um motivo?
+choice-allow-not-for-loan-override-search = não emprestável, consulta local, exemplar, exceção, passar por cima, impedimento, balcão, matriz, AllowNotForLoanOverride
+choice-lost-item-checkout = O que o balcão faz ao emprestar um exemplar marcado como perdido?
+choice-lost-item-checkout-search = perdido, exemplar, encontrado, confirmar, avisar, balcão, matriz, IssueLostItem
+choice-lost-item-checkout-confirm = Pede confirmação antes de emprestar
+choice-lost-item-checkout-alert = Empresta e avisa
+choice-lost-item-checkout-nothing = Empresta e não diz nada
+choice-auto-return-checked-out = Quando se empresta um exemplar que ainda está com outro leitor, o balcão devolve e empresta sem perguntar? Com "Não", o balcão pede confirmação antes.
+choice-auto-return-checked-out-search = emprestado, outro, devolver, devolução, emprestar, exemplar, confirmar, balcão, matriz, AutoReturnCheckedOutItems
+choice-overdues-block-checkout = O que o balcão faz quando o leitor tem empréstimo atrasado e quer levar mais um? Um leitor suspenso é recusado antes desta pergunta.
+choice-overdues-block-checkout-search = atraso, atrasado, empréstimo, leitor, impedimento, confirmar, balcão, matriz, OverduesBlockCirc
+choice-overdues-block-checkout-noblock = Empresta
+choice-overdues-block-checkout-confirmation = Pede confirmação antes de emprestar
+choice-overdues-block-checkout-block = Recusa o empréstimo
+choice-restriction-blocks-renewing = O leitor suspenso é impedido de renovar o que já está com ele? Vale também para a renovação automática e o autoatendimento. Na própria conta, o leitor suspenso sempre é enviado ao balcão.
+choice-restriction-blocks-renewing-search = suspenso, suspensão, restrição, renovar, renovação, leitor, impedimento, balcão, matriz, RestrictionBlockRenewing
+choice-block-withdrawn-returns = O balcão recusa a devolução de um exemplar retirado do acervo? Recusar deixa o empréstimo aberto para o leitor, com a multa correndo. Com "Não", o exemplar é devolvido e o balcão é avisado.
+choice-block-withdrawn-returns-search = retirado, baixa, devolução, exemplar, impedimento, balcão, matriz, BlockReturnOfWithdrawnItems
+choice-block-lost-returns = O balcão recusa a devolução de um exemplar marcado como perdido, que continua perdido e emprestado? Com "Não", ele é devolvido e encontrado, e vale a regra de reembolso.
+choice-block-lost-returns-search = perdido, encontrado, devolução, reembolso, exemplar, impedimento, balcão, matriz, BlockReturnOfLostItems
 choice-overdues-block-renewing = Quando um leitor tem empréstimos em atraso, quais renovações são recusadas? Uma conta com a permissão Exceções no balcão ainda pode renovar, dando um motivo.
 choice-overdues-block-renewing-search = atraso, atrasado, renovação, renovar, impedimento, matriz, OverduesBlockRenewing
 choice-overdues-block-renewing-allow = Nenhuma: empréstimos em atraso não impedem a renovação
@@ -1398,6 +1420,8 @@ choice-preview-holds-that-may-move = { $holds ->
 }
 choice-hold-reminder-days = Quantos dias antes do último dia para retirada o leitor recebe um lembrete da reserva que ainda espera? Zero não envia lembrete.
 choice-hold-reminder-days-search = reserva, reservas, lembrete, retirada, espera, último dia, aviso, dias, HOLD_REMINDER
+choice-hold-for-suggester = O leitor que sugeriu uma compra ganha a reserva do título quando ele é encomendado, ou quando chega, se antes não havia exemplar para reservar?
+choice-hold-for-suggester-search = reserva, reservas, sugestão de aquisição, sugestão de compra, sugeriu, encomenda, automática, PlaceHoldsOnOrdersFromSuggestions
 choice-group-event-notices = Avisos de renovação e de reserva nova
 choice-renewal-notice = A renovação envia um aviso ao leitor que pediu a mensagem de empréstimo?
 choice-renewal-notice-search = renovação, renovar, empréstimo, aviso, mensagem, e-mail, RenewalSendNotice
@@ -1667,7 +1691,15 @@ block-matrix-change = Mudar
 block-matrix-change-label = Mudar a resposta de: { $situation }
 block-matrix-debt-over = O leitor deve mais que o teto de dívida para empréstimo
 block-matrix-debt-under = O leitor deve algo, dentro do teto de dívida para empréstimo
+block-matrix-loan-limit = O leitor tem todos os empréstimos que as regras permitem
+block-matrix-not-for-loan = O exemplar não é emprestável
+block-matrix-lost-item = Emprestar um exemplar marcado como perdido
 block-matrix-overdue-renewal = Renovar quando o leitor tem empréstimos atrasados
+block-matrix-on-loan-to-another = Emprestar um exemplar que ainda está com outro leitor
+block-matrix-overdue-checkout = Emprestar a um leitor com empréstimos atrasados
+block-matrix-restricted-renewal = Renovar para um leitor suspenso
+block-matrix-withdrawn-return = Devolver um exemplar retirado do acervo
+block-matrix-lost-return = Devolver um exemplar marcado como perdido
 block-matrix-answer-blocks = Impede
 block-matrix-answer-needs-exception = Exige exceção
 block-matrix-answer-asks-to-confirm = Pede confirmação
@@ -2175,10 +2207,17 @@ checkout-error-due-not-permitted = Esta conta não tem a permissão Escolher a d
 # O mesmo exemplar lido de novo para o mesmo leitor pouco depois do empréstimo.
 checkout-already-done = { $barcode } já tinha sido emprestado a este leitor às { $time }, com devolução até { $date }. Nada foi registrado de novo.
 checkout-error-no-due-date = Não há data de devolução: o calendário não tem dia aberto.
-checkin-error-withdrawn = Este exemplar foi retirado do acervo e não pode ser devolvido.
+checkin-error-withdrawn = Este exemplar foi retirado do acervo, e a biblioteca escolheu recusar a devolução dele. Próximo passo: separá-lo, ou tirar a situação de retirado do exemplar.
 renew-error-not-on-loan = Este exemplar não está emprestado.
 renew-error-on-site = Empréstimo para uso local não é renovado.
 renew-error-too-many = Este empréstimo não tem mais renovações.
+renew-error-suspended = O leitor está suspenso, e a biblioteca não renova para leitor suspenso.
+checkout-why-overdue = { $count ->
+    [1] O leitor tem 1 empréstimo atrasado.
+   *[other] O leitor tem { $count } empréstimos atrasados.
+}
+loan-next-return-overdue = Próximo passo: devolver os empréstimos atrasados e depois emprestar.
+loan-next-return-overdue-or-confirm = Próximo passo: devolver os empréstimos atrasados, ou confirmar para emprestar mesmo assim.
 renew-error-overdue = Um empréstimo atrasado impede a renovação.
 renew-error-exception-not-permitted = Esta conta não tem a permissão Exceções no balcão, então a renovação não foi forçada e nada mudou.
 renew-error-too-soon = Ainda é cedo para renovar este empréstimo.
@@ -3048,7 +3087,6 @@ checkout-confirm-due-beyond = A data escolhida, { $chosen }, passa do prazo do e
 loan-source-rule = Origem: a regra de circulação “{ $rule }”, { $value }, definida para { $branch } · { $category } · { $policy }.
 loan-source-no-rule = Origem: nenhuma regra de circulação “{ $rule }” cobre esta unidade, categoria de leitor e política, então o valor é 0.
 loan-setting-choice = a escolha de política “{ $question }”
-loan-setting-lost-item = o tratamento de exemplar perdido no empréstimo
 loan-source-koha-default = Origem: { $setting }, no padrão do Koha; a biblioteca não salvou outro valor.
 loan-source-file = Origem: { $setting }, com o valor que o elzevir.toml dá em { $key }.
 loan-source-institution = Origem: { $setting }, com o valor que a biblioteca salvou (versão { $version } das escolhas).
@@ -3068,7 +3106,8 @@ loan-next-lift = Próximo passo: retirar a suspensão no cadastro do leitor.
 loan-next-renew-enrolment = Próximo passo: renovar a inscrição no cadastro do leitor.
 loan-next-pay = Próximo passo: receber um pagamento na conta do leitor.
 loan-next-return-loan = Próximo passo: devolver um empréstimo antes.
-loan-next-confirm-limit = Próximo passo: confirmar para emprestar acima do limite, ou devolver um empréstimo antes.
+loan-next-open-exception-or-return = Próximo passo: abrir uma exceção no balcão, com o motivo, para emprestar acima do limite, ou devolver um empréstimo antes.
+loan-next-ask-exception-or-return = Próximo passo: devolver um empréstimo antes, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
 loan-next-change-rule = A regra é alterada em Administração › Regras de circulação.
 loan-next-ask-rule = Só uma conta com a permissão Política de circulação altera esta regra.
 loan-next-change-choice = A escolha é alterada em Administração › Escolhas de política.
@@ -3082,7 +3121,8 @@ loan-next-open-exception-or-sooner = Abra uma exceção no balcão, ou escolha u
 loan-next-ask-exception-or-pay = Próximo passo: receber um pagamento antes, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
 loan-next-ask-exception-or-sooner = Uma conta com a permissão Exceções no balcão pode abri-la; ou escolha uma data mais próxima.
 loan-next-confirm = Próximo passo: confirmar para emprestar mesmo assim.
-loan-next-confirm-or-status = Próximo passo: confirmar para emprestar mesmo assim, ou mudar a situação do exemplar no catálogo.
+loan-next-open-exception-or-status = Próximo passo: abrir uma exceção no balcão, com o motivo, para emprestar mesmo assim, ou mudar a situação do exemplar no catálogo.
+loan-next-ask-exception-or-status = Próximo passo: mudar a situação do exemplar no catálogo, ou pedir a quem tem a permissão Exceções no balcão que abra uma exceção.
 loan-next-confirm-past-date = Próximo passo: confirmar para emprestar até essa data, como num empréstimo anotado antes no papel, ou escolher outra data.
 loan-next-confirm-found = Próximo passo: confirmar para emprestar; o empréstimo o marca como encontrado.
 loan-next-confirm-shortened = Próximo passo: confirmar para emprestar pelo prazo reduzido, ou marcar “Manter o prazo” antes de confirmar.
@@ -3438,7 +3478,9 @@ receipt-total = Total
 receipt-owed = Ainda deve
 receipt-void = Estornado
 checkin-found = Estava perdido; agora foi encontrado.
-checkin-kept-lost = Continua perdido e emprestado.
+checkin-not-returned = Não devolvido: { $barcode }.
+checkin-withdrawn = Este exemplar foi retirado do acervo.
+checkin-kept-lost = Continua perdido, e emprestado se estava: a biblioteca escolheu recusar a devolução de exemplares perdidos.
 checkin-send = Envie para { $branch }.
 checkin-needs = Ele é de { $branch }: envie para lá.
 checkin-arrived = A transferência de { $branch } chegou.
@@ -3447,7 +3489,7 @@ checkin-wrong-branch = Está em trânsito para { $branch }: envie para lá.
 checkin-next = Próximo passo:
 checkin-next-shelve = Devolva à estante, em { $branch }.
 checkin-next-look = Confira o exemplar antes de voltar à estante; a situação dele é “{ $status }”.
-checkin-next-stays-lost = Deixe no balcão até resolver a perda na situação do exemplar.
+checkin-next-stays-lost = Deixe no balcão, tire a situação de perdido do exemplar e depois devolva-o.
 checkin-next-set-aside = Separe para a reserva.
 checkin-next-keep-for-hold = Deixe à parte para a reserva, para quem separa as reservas.
 checkin-next-hold-shelf = Coloque na estante de reservas.
@@ -3581,6 +3623,7 @@ trail-desk-exception-note = por exceção no balcão: { $reason } ({ $note }).
 trail-circ-undo-checkout = Empréstimo de { $barcode } desfeito
 trail-undo-reason = pelo motivo: { $reason }.
 trail-undo-reason-note = pelo motivo: { $reason } ({ $note }).
+trail-circ-returned-at-checkout = Devolvido { $barcode }, ao ser emprestado a outra pessoa
 trail-circ-checkin = Devolvido { $barcode }
 trail-return-date-box = com a data da caixa de devolução, { $date }.
 trail-return-date-given = com a data de devolução informada no balcão, { $date }.
@@ -4104,6 +4147,7 @@ notice-renewal-on-site = é um empréstimo para uso local.
 notice-renewal-too-late = passou do prazo permitido para a renovação automática.
 notice-renewal-too-soon = ainda é cedo para renová-lo.
 notice-renewal-too-many = você atingiu o número máximo de renovações.
+notice-renewal-restricted = o seu cadastro está suspenso.
 notice-renewal-overdue = você tem empréstimos em atraso.
 notice-renewal-owing = você deve mais do que a biblioteca permite.
 notice-renewal-on-hold = outro leitor tem uma reserva para ele.
@@ -4138,11 +4182,13 @@ notice-suggestion-rejected-body =
 
     Motivo: { $reason }
 notice-suggestion-ordered-subject = Sua sugestão de aquisição foi encomendada
-notice-suggestion-ordered-body = A biblioteca fez a encomenda. Avisaremos de novo quando estiver disponível para empréstimo.
+notice-suggestion-ordered-body = A biblioteca fez a encomenda. Avisaremos de novo quando estiver disponível para empréstimo. { $hold }
 notice-suggestion-available-subject = Sua sugestão de aquisição está disponível
-notice-suggestion-available-body = Agora ela faz parte do acervo e está disponível para empréstimo.
+notice-suggestion-available-body = Agora ela faz parte do acervo e está disponível para empréstimo. { $hold }
 notice-suggestion-no-author = não informado
 notice-suggestion-no-reason = não informado
+notice-suggestion-hold-offered = Para guardá-la para você, faça a reserva em sua conta, em Sugestões de aquisição.
+notice-suggestion-hold-placed = Você já tem uma reserva, e avisaremos quando puder retirar.
 notice-claim-subject = Reclamação de fascículos não recebidos
 notice-claim-body =
     À { $vendor },
@@ -4177,8 +4223,8 @@ notice-order-claim-line-isbn = { $title } (ISBN { $isbn }): cesta { $basket }, f
 notice-order-claim-price = { $price } { $currency }
 notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
 notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
-notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
-notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo.
+notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada. { $hold }
+notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo. { $hold }
 notice-mobile-serial-alert = { $library }: chegou o fascículo { $issue } de { $title }, em { $branch }.
 notice-serial-alert-subject = Novo fascículo disponível: { $title }
 notice-serial-alert-body =
@@ -4238,6 +4284,16 @@ board-cancel = Cancelar
 board-remove = Apagar recado
 board-edit = Editar
 board-opac-badge = OPAC
+board-arrivals = Chegou o que você pediu
+board-arrival = { $count ->
+    [one] 1 exemplar, { $day }
+   *[other] { $count } exemplares, { $day }
+}
+board-arrivals-more = { $count ->
+    [one] E mais 1.
+   *[other] E mais { $count }.
+}
+board-arrivals-seen = Já vi
 board-error-empty = O recado não pode ficar vazio.
 board-error-long = O recado passa de 1.400 caracteres.
 board-error-full = O mural já guarda 50 recados. Apague um antigo antes.
@@ -5944,7 +6000,10 @@ studio-measure-mean = { $field }: média
 studio-measure-least = { $field }: menor
 studio-field-or = { $first } ou { $second }
 studio-measure-share = { $measure } (%)
+studio-run-no-value = Sem valor
+studio-run-too-wide = O relatório tem uma coluna para cada valor de um campo, e aqui cabem { $most }. Há mais do que isso. Filtre o relatório para ter menos valores ou agrupe as linhas por esse campo.
 studio-run-totals = Total do relatório
+studio-field-main-class = Classe principal (Dewey)
 studio-part-year = { $field }: ano
 studio-part-month = { $field }: mês
 studio-part-week = { $field }: semana de
@@ -7446,6 +7505,14 @@ call-all = Sempre
 call-later = A partir do segundo número
 call-never = Nunca
 call-separator = Separador entre partes
+call-starters = Começar de um perfil pronto
+call-starters-hint = Escolha o mais parecido com a sua biblioteca. Ele preenche os campos abaixo, e nada é salvo antes de você salvar. O número ao lado de cada um é um exemplo fictício.
+call-starter-school = Escola ou biblioteca pequena, com as três primeiras letras do autor
+call-starter-public = Biblioteca pública, com tabela de autor
+call-starter-academic = Biblioteca universitária, com tabela de autor e o ano
+call-starter-special = Biblioteca especializada, com a CDU, tabela de autor e o ano
+call-starter-congress = Classificação da Biblioteca do Congresso, com o Cutter dela
+call-starter-personal = Acervo pessoal, com as três primeiras letras do autor
 call-builder = Partes do número de chamada
 call-builder-hint = Marque as partes que quer usar e ponha-as na ordem da estante. O texto antes e depois de uma parte só aparece quando a parte tem valor, como “v. ” antes do volume.
 call-builder-unread = A composição escrita abaixo não pôde ser lida em partes. Corrija-a ali ou marque as partes de novo aqui.
@@ -7572,6 +7639,13 @@ items-found-total = { $count ->
 }
 items-found-none = Nenhum exemplar atende a esta busca. Tire um filtro ou mude as palavras.
 items-found-shelf-limit = A ordem da estante vale para até { $limit } exemplares, por isso estes vieram pelo código de barras. Escolha uma unidade, uma localização ou uma classe para usá-la.
+items-found-replacement-price = Preço de reposição
+items-found-actions = O que fazer com os exemplares marcados
+items-found-picked = {"{"}count{"}"} marcados
+items-found-picked-full = Um lote leva até 1.000 exemplares; desmarque alguns para marcar outros.
+items-found-pick = Marcar { $item }
+items-found-pick-page = Marcar os exemplares desta página
+items-found-whole = A lista inteira:
 items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha. Ctrl+V cola um bloco de células copiado de uma planilha.
 items-error-price = Digite o preço como 12,50 ou 12.50.
 items-error-branch = Nenhuma unidade tem esse ID.
@@ -9344,12 +9418,71 @@ sources-choice-hint = Escolha quais servidores as suas buscas consultam. A escol
 sources-choice-reset = Voltar à escolha da biblioteca
 sources-choice-none = Nenhum servidor é consultado. Próximo passo: marque pelo menos um acima.
 sources-choice-failed = A escolha não foi guardada, porque o sistema não respondeu. Próximo passo: marque de novo.
+sources-import = Importar uma lista
+sources-export-json = Exportar a lista (JSON)
+sources-export-csv = Exportar para planilha (CSV)
+sources-import-title = Importar uma lista de servidores
+sources-import-file = O arquivo
+sources-import-other = Ler outro arquivo
+sources-import-hint = Serve a lista exportada de outro Elzevir, uma planilha salva como CSV, um arquivo JSON ou YAML, ou a tabela “z3950servers” do Koha em SQL. O arquivo é lido e mostrado antes, e nada entra sem a sua confirmação. Uma senha que esteja no arquivo não é guardada.
+sources-import-choose-file = Arquivo com a lista
+sources-import-read = Ler o arquivo
+sources-import-summary = { $total ->
+        [one] 1 servidor no arquivo
+       *[other] { $total } servidores no arquivo
+    }: { $new ->
+        [one] 1 novo
+       *[other] { $new } novos
+    }, { $listed ->
+        [one] 1 que não entra por ser repetido
+       *[other] { $listed } que não entram por serem repetidos
+    } e { $problems } com problema. Nada entrou ainda.
+sources-import-unread = O arquivo tem campos que o Elzevir não usa, e o conteúdo deles não foi lido: { $fields }.
+sources-import-new = Servidores novos
+sources-import-new-hint = Os marcados entram como listados: ficam guardados, e a busca não os consulta até alguém da equipe pedir.
+sources-import-enters = Entra
+sources-import-choose = Importar “{ $name }”
+sources-import-renamed = No arquivo ele se chama “{ $name }”. A lista já tem um servidor com esse nome.
+sources-import-confirm = Importar os marcados
+sources-import-none-chosen = Nada entrou, porque nenhum servidor novo está marcado. Próximo passo: marque pelo menos um.
+sources-import-done = { $count ->
+        [0] Nenhum servidor entrou, porque a lista já tinha todos.
+        [one] 1 servidor entrou, e a busca ainda não o consulta. Próximo passo: teste o servidor e aperte “Consultar” se quiser usá-lo.
+       *[other] { $count } servidores entraram, e a busca ainda não os consulta. Próximo passo: teste os que interessam e aperte “Consultar” em cada um.
+    }
+sources-import-problems = Servidores com problema
+sources-import-here = Servidores repetidos
+sources-import-number = Nº no arquivo
+sources-import-why = Por que não entra
+sources-import-listed = Já está na lista, com o nome “{ $name }”.
+sources-import-repeated = É igual ao nº { $number } deste arquivo.
+sources-import-no-kind = Falta o protocolo. Escreva z3950 ou sru no campo “kind”.
+sources-import-choice = O campo “{ $field }” diz “{ $value }”. Escreva um destes: { $takes }.
+sources-import-other-protocol = O campo “{ $field }” não existe em um servidor { $protocol }. Apague o valor dele ou corrija o protocolo.
+sources-import-too-big = Nada foi lido: o arquivo passa de { $limit } MiB. Próximo passo: divida a lista em arquivos menores.
+sources-import-too-many = Nada foi lido: o arquivo tem mais de { $limit } servidores. Próximo passo: divida a lista em arquivos menores.
+sources-import-not-text = Nada foi lido: o arquivo não é um texto em UTF-8. Próximo passo: em uma planilha, salve como “CSV UTF-8”.
+sources-import-broken = Nada foi lido: a linha { $line } do arquivo está incompleta ou fora do formato. Próximo passo: corrija a linha, ou exporte a lista de novo.
+sources-import-no-servers = Nada foi lido: o arquivo não tem uma lista de servidores. Próximo passo: exporte uma lista e use o arquivo como modelo. Em CSV, a primeira linha traz os nomes das colunas.
+sources-koha-password = No Koha ele tinha um login ou uma senha, que não foram guardados. Sem isso, o servidor pode recusar a busca.
+sources-koha-transformation = No Koha os registros dele passavam por uma transformação (XSLT), que não vem.
+sources-koha-attributes = No Koha as buscas dele tinham atributos próprios, que não vêm.
+sources-koha-libraries = No Koha só algumas bibliotecas o usavam. Aqui ele vale para todas.
+sources-koha-options = No Koha ele tinha uma opção de SRU que o Elzevir não tem.
+sources-koha-fields = No Koha ele tinha um índice de busca que o Elzevir não usa.
+sources-koha-charset = O conjunto de caracteres do Koha não vem. O Elzevir lê o que o registro disser.
+sources-koha-time-limit = O tempo limite era maior que o permitido e foi reduzido.
+sources-koha-name = O nome faltava ou era longo demais. Confira como ficou.
+sources-koha-no-address = O endereço está vazio ou não é o de um servidor. Corrija o endereço no arquivo.
+sources-koha-no-database = A base de dados tem um nome que a busca não aceita. Corrija o nome no arquivo.
+sources-koha-no-format = O Elzevir não lê o formato de registro que ele pede. Ele lê MARC 21, e UNIMARC só em registros bibliográficos.
 trail-source-server-about = Servidor { $name }
 trail-source-server-gone = Servidor número { $number }, apagado
 trail-source-server-back = Voltar ao servidor
 trail-sources-add-server = Servidor cadastrado
 trail-sources-enter-servers-of-file = Servidor lido do arquivo elzevir.toml
 trail-sources-migrate-koha-servers = Servidor trazido do Koha
+trail-sources-import-servers = Servidor importado de um arquivo
 trail-sources-edit-server = Servidor alterado:
 trail-sources-edit-server-whole = Servidor alterado (não há versão anterior no Histórico para comparar)
 trail-sources-set-server-state-in-use = Posto em uso
@@ -9459,6 +9592,44 @@ assistant-edit-changed = O registro ou o assunto mudou depois de mostrado, entã
 assistant-edit-refused = O acervo não aceitou esta mudança, e nada foi mudado. Abra o registro e mude pelo formulário, que mostra o que cada campo precisa.
 assistant-edit-busy = O sistema está ocupado, e nada foi mudado. Peça de novo daqui a pouco.
 assistant-edit-unsure = A mudança não terminou como esperado. Abra o registro para ver se ele mudou antes de tentar de novo.
+assistant-name-title = Correção de um nome:
+assistant-name-reach = { $works ->
+    [0] Nenhuma obra tem este nome agora, então nenhum registro muda.
+    [one] Muda 1 obra e { $instances ->
+        [one] 1 registro
+       *[other] { $instances } registros
+    }.
+   *[other] Muda { $works } obras e { $instances ->
+        [one] 1 registro
+       *[other] { $instances } registros
+    }.
+}
+assistant-name-old-form = A forma antiga fica como variante, e quem buscar por ela continua achando os registros.
+assistant-name-one-work = Se o nome está errado em uma obra só, não confirme: abra o nome no acervo e use “Corrigir só em uma obra…”.
+assistant-name-confirm = { $works ->
+    [0] Corrigir o nome
+    [one] Corrigir em 1 obra
+   *[other] Corrigir em { $works } obras
+}
+assistant-name-saved = O nome foi corrigido.
+assistant-name-changed = O nome, ou o número de obras que o têm, mudou depois de mostrado, então nada foi mudado. Peça de novo para ver como está agora.
+assistant-name-refused = O acervo não aceitou esta correção, e nada foi mudado. Abra o nome no acervo e corrija por lá.
+assistant-name-unsure = A correção não terminou como esperado. Abra o nome no acervo para ver se ele mudou antes de tentar de novo.
+assistant-deposit-title-start = Começar um depósito digital:
+assistant-deposit-title-publish = Publicar arquivos digitais:
+assistant-deposit-start = Ele começa como rascunho, que só a equipe vê. Depois você envia os arquivos na tela do depósito.
+assistant-deposit-publish = Qualquer pessoa vai poder achar no catálogo público. O endereço fica para sempre: se o depósito for retirado depois, um aviso fica no lugar dele.
+assistant-deposit-again = Este depósito já foi público e foi retirado.
+assistant-deposit-file-public = Qualquer pessoa vai poder abrir.
+assistant-deposit-file-staff = Só a equipe pode abrir.
+assistant-deposit-file-empty = Ainda não tem conteúdo, então não aparece.
+assistant-deposit-confirm-start = Começar o depósito
+assistant-deposit-confirm-publish = Publicar o depósito
+assistant-deposit-running = Está sendo feito agora. A tela do depósito mostra o resultado.
+assistant-deposit-started = O depósito foi começado como rascunho. Abra para enviar os arquivos.
+assistant-deposit-published = O depósito está público. Para voltar atrás, abra e retire o depósito.
+assistant-deposit-changed = O depósito ou o registro mudou depois de mostrado, então nada foi feito. Peça de novo para ver como está agora.
+assistant-deposit-unsure = Isto não terminou como esperado. Abra o depósito para ver como está antes de tentar de novo.
 assistant-key-own = Quem responde aqui é a sua própria chave. Só você a usa, e o gasto vai para a sua conta.
 assistant-key-library = Quem responde aqui é a chave da biblioteca. O gasto vai para a conta da biblioteca.
 assistant-key-use-own = Usar uma chave só minha
@@ -9643,7 +9814,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo ou mais assuntos para uma ficha, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens das páginas que o catalogador escolher.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
@@ -9872,6 +10043,22 @@ opac-rules-error-too-many = Nada foi salvo: há { $given } regras marcadas e a b
 opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, coleção ou política de circulação que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-category = Nada foi salvo: uma categoria de leitores que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-no-status = Nada foi salvo: o número 0 de “{ $status }” é o exemplar sem problema. Marque outro número.
+opac-on-order-title = Exemplares a caminho
+choice-opac-on-order = Dizer no OPAC quantos exemplares de um título foram encomendados e ainda não chegaram?
+choice-opac-on-order-search = opac, portal, encomendado, encomenda, a caminho, compra, aquisição, pedido, OPACAcquisitionDetails
+opac-on-order-no = Não: o público vê um título só pelos exemplares que a biblioteca tem
+opac-on-order-yes = Sim: “A caminho”, com a quantidade, na busca e no registro. Nunca o fornecedor nem o preço
+opac-on-order-titles = { $count ->
+    [0] Nenhum título do OPAC tem exemplares a caminho agora.
+    [one] 1 título do OPAC tem exemplares a caminho agora.
+   *[other] { $count } títulos do OPAC têm exemplares a caminho agora.
+}
+opac-on-order-saved = Salvo. Já está valendo.
+opac-on-order-error-stale = Nada foi salvo: alguém mudou as configurações do catálogo enquanto isso. A escolha abaixo é a que vale agora; escolha de novo e salve.
+opac-on-the-way = { $count ->
+    [one] A caminho: 1 exemplar encomendado
+   *[other] A caminho: { $count } exemplares encomendados
+}
 
 ## O que espera o catalogador (docs/specs/catalog/quality-rules.md, seção 5).
 to-catalog-title = Títulos recebidos a catalogar
@@ -9908,7 +10095,13 @@ desk-record-found-alike = O acervo já tem o código de barras { $barcode }, em 
 desk-record-found-same-isbn = “{ $title }” já tem este ISBN. Este pode ser mais um exemplar dele, que quem cataloga acrescenta àquele registro.
 desk-record-taken = Nada foi criado: o código de barras { $barcode } já está em “{ $title }”.
 desk-record-created = Criado: “{ $title }”, código de barras { $barcode }. Já pode ser emprestado.
+desk-record-created-patron = “{ $title }” agora tem um registro mínimo, com o código de barras { $barcode }. O público não o vê, e ele espera o catalogador.
 desk-record-list = Ver os que esperam revisão
+desk-record-offer = O livro é da biblioteca e ninguém catalogou?
+desk-record-offer-hint = Escreva um registro mínimo e empreste agora. Ele nasce oculto do público e espera o catalogador.
+desk-record-offer-ask = Se o livro é da biblioteca e ninguém catalogou, alguém com a permissão “Criar registro mínimo no balcão” o registra, e então ele pode ser emprestado.
+desk-record-create-lend = Criar e emprestar
+desk-record-create-anyway-lend = Criar mesmo assim e emprestar
 desk-record-error-barcode-empty = Leia ou digite o código de barras da etiqueta.
 desk-record-error-barcode = Um código de barras tem no máximo 64 caracteres e nenhum espaço no meio.
 desk-record-error-policy = Escolha a política de circulação.
@@ -11146,6 +11339,8 @@ opac-suggestion-reason = Motivo da biblioteca: { $reason }
 opac-suggestion-delete = Apagar
 opac-suggestion-sent = Sua sugestão foi enviada.
 opac-suggestion-deleted = Sua sugestão foi apagada.
+opac-suggestion-hold = Reservar, para retirar em { $branch }
+opac-suggestion-waiting = Você tem uma reserva
 staff-suggestion-title = Sugerir uma aquisição
 staff-suggestion-hint = Para um leitor, digite o número da carteirinha; deixe vazio para uma sugestão da própria biblioteca. Os limites do leitor não valem aqui.
 staff-suggestion-card = Carteirinha do leitor
