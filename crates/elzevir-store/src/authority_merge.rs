@@ -123,6 +123,9 @@ pub(crate) fn merge_authorities(
     }
     add_variants(connection, class, from, into, &removed, &kept)?;
     crate::authority_search_terms::merge(connection, merge.pair.from(), merge.pair.into())?;
+    let identifiers =
+        crate::authority_own_identifiers::of_both(connection, merge.pair.into(), merge.pair.from())
+            .map_err(StoreError::from)?;
     let version: i64 = connection
         .query_row(class.bump, params![into], |row| row.get(0))
         .map_err(StoreError::from)?;
@@ -131,6 +134,9 @@ pub(crate) fn merge_authorities(
             .execute(class.move_record, params![from, into, version])
             .map_err(StoreError::from)?;
     }
+    // After the record moved, which is where the identifiers of an authority with one are.
+    crate::authority_own_identifiers::write(connection, merge.pair.into(), &identifiers)
+        .map_err(StoreError::from)?;
     // Earlier merges into the removed authority now lead to the one kept (edge case 4).
     connection
         .execute(
@@ -626,7 +632,8 @@ fn identifiers(connection: &Connection) -> Result<Vec<(String, LinkedAuthority)>
              UNION SELECT i.value, n.agent_id FROM authority_identifiers i
              JOIN authority_nodes n ON n.id = i.node_id WHERE n.agent_id IS NOT NULL
              UNION SELECT '(' || agency || ')' || external_id, agent_id FROM authority_nodes
-             WHERE agent_id IS NOT NULL",
+             WHERE agent_id IS NOT NULL
+             UNION SELECT value, agent_id FROM agent_own_identifiers",
             true,
         ),
         (
@@ -635,7 +642,8 @@ fn identifiers(connection: &Connection) -> Result<Vec<(String, LinkedAuthority)>
              UNION SELECT i.value, n.subject_id FROM authority_identifiers i
              JOIN authority_nodes n ON n.id = i.node_id WHERE n.agent_id IS NULL
              UNION SELECT '(' || agency || ')' || external_id, subject_id FROM authority_nodes
-             WHERE agent_id IS NULL",
+             WHERE agent_id IS NULL
+             UNION SELECT value, subject_id FROM subject_own_identifiers",
             false,
         ),
     ] {
