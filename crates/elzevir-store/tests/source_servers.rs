@@ -368,6 +368,51 @@ fn the_servers_of_the_file_enter_once() {
 }
 
 #[test]
+fn the_servers_of_koha_enter_after_the_listed_and_never_twice() {
+    let (_dir, store) = institution();
+    let at = |mut entry: ServerEntry, host: &str| {
+        match &mut entry.access {
+            ServerAccess::Sru(access) => access.url = format!("https://{host}/catalog"),
+            ServerAccess::Z3950(access) => host.clone_into(&mut access.host),
+        }
+        entry
+    };
+    add(&store, sru("Kept"));
+    let koha = || {
+        ServerCommand::MigrateKoha(vec![
+            at(z3950("Kept"), "a.example.org"),
+            at(sru("Kept"), "b.example.org"),
+            at(sru("Kept"), "c.example.org"),
+            // The one already listed, by another name.
+            sru("Another name"),
+        ])
+    };
+    let bring = |store: &ElzevirStore| match store.change_server(None, koha()) {
+        Ok(ServerOutput::Brought(brought)) => brought,
+        other => panic!("{other:?}"),
+    };
+    let brought = bring(&store);
+    assert_eq!(names(&store), ["Kept", "Kept", "Kept (2)", "Kept (3)"]);
+    assert_eq!(brought.listed, ["Another name"]);
+    let kept = || "Kept".to_owned();
+    assert_eq!(
+        brought.renamed,
+        [
+            (kept(), "Kept (2)".to_owned()),
+            (kept(), "Kept (3)".to_owned())
+        ]
+    );
+    for id in &brought.entered {
+        assert_eq!(kinds(&store, *id), ["sources.migrate_koha_servers"]);
+    }
+    let again = bring(&store);
+    assert_eq!((again.entered.len(), again.listed.len()), (0, 4));
+    assert_eq!(names(&store).len(), 4);
+    // Only the installation brings them.
+    assert_eq!(change(&store, koha()), Err(ServerError::Denied));
+}
+
+#[test]
 fn whoever_kept_the_catalog_policy_keeps_the_list_after_the_migration() {
     let (dir, store) = institution();
     store.shutdown().unwrap();

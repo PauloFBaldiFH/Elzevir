@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import * as playwright from "playwright";
+import { find, focused, press, put, reach } from "./block-keys.mjs";
 import { LIBRARY, messages } from "./blockly-style.mjs";
 
 const [binary, ...names] = process.argv.slice(2);
@@ -126,13 +127,46 @@ async function thereAndBack(page, name) {
   for (const [at, sample] of samples.entries()) {
     assert.deepEqual(read[at], { definition: sample.definition, gaps: [] }, `${name}: ${sample.name}`);
   }
+  // A summary is sorted by what it shows. The order follows a measure that becomes another,
+  // as one step to undo, and is not finished once the measure is gone.
+  const followed = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const measures = [{ of: { count: "id" } }];
+    const order = [{ by: { measure: { count: "id" } }, descending: true }, { by: { group: "publisher" } }];
+    window.editor.show({ version: 2, entity: "instance", show: { summary: { groups: [{ field: "publisher" }], measures, order } } });
+    const settled = () => new Promise((next) => setTimeout(next, 50));
+    const by = () => {
+      const { definition, gaps } = window.editor.read();
+      return definition ? definition.show.summary.order.map((level) => level.by) : gaps.map(({ what }) => what);
+    };
+    await settled();
+    workspace.clearUndo();
+    const [measure] = workspace.getBlocksByType("measure");
+    const seen = [];
+    measure.setFieldValue("distinct", "MEASURE");
+    await settled();
+    seen.push(by());
+    const level = workspace.getBlocksByType("order").find((block) => block.getFieldValue("FIELD0") === "distinct id");
+    const offered = level.getField("FIELD0").getOptions(false).length;
+    workspace.undo(false);
+    await settled();
+    seen.push(by());
+    measure.dispose(true);
+    await settled();
+    seen.push(by());
+    return { seen, offered };
+  });
+  const group = { group: "publisher" };
+  assert.deepEqual(
+    followed,
+    { seen: [[{ measure: { distinct: "id" } }, group], [{ measure: { count: "id" } }, group], ["measure", "shown"]], offered: 2 },
+    name,
+  );
   // Unsaid by the test above: what the blocks do not hold is refused, not lost, and the report
   // that was there stays.
   const rows = { columns: [{ field: "id" }] };
-  const summary = { groups: [{ field: "policy" }], measures: [{ of: { count: "id" } }] };
   const refused = {
     "a number over 2^53": { show: { rows }, filter: { where: { field: "id", is: { equal: { number: 2 ** 53 } } } } },
-    "the order of a summary": { show: { summary: { ...summary, order: [{ by: { measure: summary.measures[0].of } }] } } },
     "a column over a list": { show: { rows: { columns: [{ list: { of: "instance.identifiers" }, read: { joined: "value" } }] } } },
   };
   for (const [what, part] of Object.entries(refused)) {
@@ -148,17 +182,6 @@ async function thereAndBack(page, name) {
     assert.equal(stays, true, `${name}: ${what}`);
   }
 }
-
-/** Presses the keys one at a time, each after the editor has drawn and noted the last one. */
-const press = async (page, ...keys) => {
-  for (const key of keys) {
-    await page.keyboard.press(key);
-    await page.evaluate(async () => {
-      await window.Blockly.renderManagement.finishQueuedRenders();
-      await new Promise((done) => requestAnimationFrame(() => setTimeout(() => setTimeout(done))));
-    });
-  }
-};
 
 /** What fits where, and what is said of a report not finished. */
 async function rules(page, name) {
@@ -210,51 +233,6 @@ async function rules(page, name) {
   await page.evaluate(() => window.editor.workspace.getBlocksByType("rows")[0].setFieldValue("item", "ENTITY"));
   const { definition } = await page.evaluate(() => window.editor.read());
   assert.deepEqual(definition, samples.find((one) => one.name === "C-07").definition, name);
-}
-
-/** What has the focus: a part of the toolbox, a block, a field, or the end of a stack. */
-const focused = (page) =>
-  page.evaluate(() => {
-    const node = window.Blockly.getFocusManager().getFocusedNode();
-    if (node instanceof window.Blockly.Field) return `field ${node.name}`;
-    if (node instanceof window.Blockly.Block) return `block ${node.type}`;
-    if (node instanceof window.Blockly.Connection) return `stack ${node.getParentInput()?.name ?? "next"}`;
-    return document.activeElement.textContent.trim();
-  });
-
-/** Presses a key until the focus is there. */
-async function reach(page, key, there) {
-  const seen = [];
-  for (let steps = 0; steps < 12; steps += 1) {
-    await press(page, key);
-    seen.push(await focused(page));
-    if (seen.at(-1) === there) return;
-  }
-  assert.fail(`${key} never reached "${there}": ${seen.join(", ")}`);
-}
-
-/** Puts a block of the toolbox where the focus is. */
-async function put(page, part, block) {
-  await press(page, "t");
-  if ((await focused(page)) !== part) {
-    await press(page, "Home");
-    if ((await focused(page)) !== part) await reach(page, "ArrowDown", part);
-  }
-  await press(page, "ArrowRight");
-  if ((await focused(page)) !== `block ${block}`) await reach(page, "ArrowDown", `block ${block}`);
-  await press(page, "Enter", "Enter");
-  assert.equal(await focused(page), `block ${block}`);
-}
-
-/** Opens a choice with many offers and takes the first one left by what is typed. */
-async function find(page, field, typed, taken) {
-  if ((await focused(page)) !== `field ${field}`) await reach(page, "ArrowRight", `field ${field}`);
-  await press(page, "Enter");
-  await page.keyboard.type(typed);
-  const active = await page.evaluate(() => document.getElementById(document.activeElement.getAttribute("aria-activedescendant"))?.textContent);
-  assert.equal(active, taken);
-  await press(page, "Enter");
-  assert.equal(await focused(page), `field ${field}`);
 }
 
 /** Builds a report with keys alone: withdrawn or not, Items whose call number, or else the

@@ -202,6 +202,14 @@ async fn enrolment(
     Some(ending.text(t, ending_key))
 }
 
+/// The patron's automatic renewal, on or off, when the library lets patrons change it.
+fn own_auto_renewal(policy: &elzevir_domain::policy::CirculationPolicy, on: bool) -> Option<bool> {
+    policy
+        .patrons_control_automatic_renewal()
+        .value
+        .then_some(on)
+}
+
 /// `GET /conta`: the patron's own account (spec, items 12 to 16).
 pub(crate) async fn account(
     State(state): State<AppState>,
@@ -228,16 +236,19 @@ pub(crate) async fn account(
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    let Ok(policy) = crate::policy_in_force::read(&state).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
-    let policy = crate::policy_consent::on_account(&state, patron).await;
+    let privacy = crate::policy_consent::on_account(&state, patron).await;
     let t = &state.inner.i18n;
     let own_renewal = crate::opac_self_renewal::offer(&state, patron).await;
     let renewable = matches!(own_renewal, Some(OwnRenewalOffer::Open(_)));
     let enrolment = enrolment(&state, account.expires, today, renewable).await;
     no_store(render(&OpacAccount {
         t,
-        policy: policy.link,
-        policy_reminder: policy.link.filter(|_| policy.reminds),
+        policy: privacy.link,
+        policy_reminder: privacy.link.filter(|_| privacy.reminds),
         csrf: &session.csrf,
         name: account.name,
         cardnumber: account.cardnumber,
@@ -273,7 +284,7 @@ pub(crate) async fn account(
         holds: crate::opac_holds::hold_rows(
             t,
             &circulation.holds,
-            state.inner.config.patrons_suspend_holds,
+            policy.patrons_suspend_holds().value,
         ),
         keeps_history: account.reading_history == ReadingHistory::Kept,
         due: crate::due_notices::form_of(
@@ -282,11 +293,7 @@ pub(crate) async fn account(
             crate::due_notices::Boxes::of(&state).await,
         ),
         has_email: account.has_email,
-        auto_renew: state
-            .inner
-            .config
-            .patrons_control_auto_renewal
-            .then_some(account.auto_renew),
+        auto_renew: own_auto_renewal(&policy, account.auto_renew),
         guarantor_view: account.guarantor_view.map(|view| OpacGuarantorView {
             checkouts: view.checkouts,
             fines: view.fines,
@@ -513,10 +520,12 @@ pub(crate) const fn refusal_code(refusal: &RenewRefusal) -> &'static str {
         RenewRefusal::Refused(RenewalRefusal::TooSoon { .. }) => "too_soon",
         RenewRefusal::NoDueDate => "no_due_date",
         // The OPAC never sends an override or an exception (desk-exceptions.md, item 3),
-        // so the last two do not come; if they did, the patron is sent to the desk.
+        // so the next two do not come, nor does a renewal confirmed as it was shown; if
+        // they did, the patron is sent to the desk.
         RenewRefusal::Restricted
         | RenewRefusal::ExceptionNotPermitted
-        | RenewRefusal::ExceptionReason(_) => "restricted",
+        | RenewRefusal::ExceptionReason(_)
+        | RenewRefusal::Changed => "restricted",
     }
 }
 
@@ -566,6 +575,7 @@ pub(crate) async fn renew(
         desk: None,
         at: now(&state),
         by_patron: Some(patron),
+        as_shown: None,
     };
     let done = tokio::task::spawn_blocking(move || desk.renew_own(patron, request)).await;
     match done {

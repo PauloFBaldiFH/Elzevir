@@ -59,6 +59,7 @@ mod restrictions;
 mod rules;
 mod search_filters;
 mod serials;
+mod source_servers;
 mod staff;
 mod suggestions;
 mod transfer_limits;
@@ -176,6 +177,7 @@ pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
 };
+pub use source_servers::{ServerLeftOut, ServerNote, SourceServersRead};
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
 pub use suggestions::{
     KohaMark, KohaSuggestion, KohaSuggestionCost, KohaSuggestionRow, KohaSuggestionsBatch,
@@ -731,6 +733,8 @@ pub struct KohaPlan {
     pub uploads: Vec<KohaUpload>,
     /// The search filters (advanced-search.md, item 57).
     pub search_filters: Vec<KohaSearchFilter>,
+    /// The servers records are copied from (copy-cataloging.md, item 9).
+    pub source_servers: SourceServersRead,
     /// The acquisitions modules' letters (koha-cutover.md, item 9d).
     pub letters: Vec<KohaLetter>,
 }
@@ -862,13 +866,7 @@ pub fn plan_with(
     serials::subscriptions::routing::read(&tables.rows, &mut plan);
     serials::issues::read(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
-    currencies::read(&tables.rows, &mut plan);
-    budgets::read(&tables.rows, &mut plan);
-    vendors::read(&tables.rows, &mut plan);
-    invoices::read(&tables.rows, &mut plan);
-    baskets::read(&tables.rows, &mut plan);
-    order_lines::read(&tables.rows, &mut plan);
-    order_claims::read(&tables.rows, &mut plan);
+    acquisitions(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
     print_settings::read(&tables.rows, &mut plan);
     label_layouts::read(&tables.rows, &mut plan);
@@ -876,6 +874,7 @@ pub fn plan_with(
     label_batches::read(&tables.rows, &mut plan);
     card_batches::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
+    source_servers::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
@@ -887,6 +886,17 @@ pub fn plan_with(
     place_names::read(&tables.rows, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
     Ok(plan)
+}
+
+/// The tables of the acquisitions module. The orders name the vendors and the funds.
+fn acquisitions(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    currencies::read(rows, plan);
+    budgets::read(rows, plan);
+    vendors::read(rows, plan);
+    invoices::read(rows, plan);
+    baskets::read(rows, plan);
+    order_lines::read(rows, plan);
+    order_claims::read(rows, plan);
 }
 
 /// The cell `column` as trimmed text; `None` when NULL, empty or not UTF-8.

@@ -1240,10 +1240,17 @@ const MIGRATIONS: &[&str] = &[
      CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
     // 288: what each batch changed in the patrons (patron-batches.md).
     include_str!("patron_batches.sql"),
-    // 289: how the patrons of a category renew their own enrolment (self-renewal.md, item
+    // 289: the fields that split the loan counts of the patron record (loan-counts.md, item
+    // 5), the column `circulation_settings::add_loan_counts_column` adds when missing.
+    "",
+    // 290: the loan, enrolment and hold choices that `elzevir.toml` could already set
+    // (policy-choices.md, items 29 and 31), columns added by
+    // `circulation_settings::add_loan_columns`, `circulation_settings::add_hold_columns`.
+    "",
+    // 291: how the patrons of a category renew their own enrolment (self-renewal.md, item
     // 1), columns added by `self_renewal::add_columns` when missing.
     "SELECT 1;",
-    // 290: the ages of the patron categories (category-ages.md, item 1), columns added by
+    // 292: the ages of the patron categories (category-ages.md, item 1), columns added by
     // `category_ages::add_columns` when missing.
     "SELECT 1;",
 ];
@@ -1413,10 +1420,14 @@ const PAYMENT_METHOD_VERSION: i64 = 284;
 const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
 /// The migration that adds why a rule restricted a patron (W2-32).
 const RESTRICTION_ORIGIN_VERSION: i64 = 286;
+/// The migration of the loan counts of the patron record (W2-26).
+const LOAN_COUNTS_VERSION: i64 = 289;
+/// The migration that adds the loan, enrolment and hold choices that `elzevir.toml` could already set.
+const LIBRARY_CHOICES_VERSION: i64 = 290;
 /// The version that adds how a category's patrons renew their own enrolment.
-const SELF_RENEWAL_VERSION: i64 = 289;
+const SELF_RENEWAL_VERSION: i64 = 291;
 /// The version that adds the ages of the patron categories.
-const CATEGORY_AGES_VERSION: i64 = 290;
+const CATEGORY_AGES_VERSION: i64 = 292;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1693,6 +1704,11 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_payment_method_column(connection)?;
         }
         RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
+        LOAN_COUNTS_VERSION => crate::circulation_settings::add_loan_counts_column(connection)?,
+        LIBRARY_CHOICES_VERSION => {
+            crate::circulation_settings::add_loan_columns(connection)?;
+            crate::circulation_settings::add_hold_columns(connection)?;
+        }
         SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
         CATEGORY_AGES_VERSION => crate::category_ages::add_columns(connection)?,
         _ => {}

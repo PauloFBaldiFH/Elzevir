@@ -503,7 +503,11 @@ async fn change_suspension(
     let Some(desk) = state.loans.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    if !state.inner.config.patrons_suspend_holds {
+    let policy = match crate::policy_in_force::read(state).await {
+        Ok(policy) => policy,
+        Err(status) => return status.into_response(),
+    };
+    if !policy.patrons_suspend_holds().value {
         return StatusCode::NOT_FOUND.into_response();
     }
     let Some(session) = current_patron(state, headers) else {
