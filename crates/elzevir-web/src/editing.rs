@@ -802,7 +802,9 @@ fn field_message(
 
 /// The field a refusal belongs to and its message, for the refusals shown beside a field
 /// of the form or the dialog.
-const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'static str)> {
+pub(crate) const fn field_refusal(
+    refusal: &CatalogRefusal,
+) -> Option<(&'static str, &'static str)> {
     Some(match refusal {
         CatalogRefusal::SubdivisionsChanged(_) => ("heading", "edit-error-subdivisions"),
         CatalogRefusal::NotAWordOfTheTitle(_) => ("title-order", "edit-error-title-order"),
