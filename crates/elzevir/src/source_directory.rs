@@ -214,6 +214,7 @@ impl Watch for Directory {
             .map(|one| {
                 let health = known.entry(one.server).or_default();
                 health.note(one.sign, one.took, now, chance);
+                health.moved_to = one.moved_to;
                 Heard {
                     server: one.server,
                     health: health.clone(),
@@ -548,6 +549,7 @@ mod tests {
             server,
             sign: Sign::Silent(NoAnswer::NotListening),
             took: Duration::from_millis(20),
+            moved_to: None,
         };
 
         // A search that reaches nobody blames the network, and counts none of them.

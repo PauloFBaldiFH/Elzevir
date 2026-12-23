@@ -21,8 +21,8 @@ use elzevir_app::source_servers::{
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
-    Dialer, DraftServer, DraftSources, HttpAnswer, MAX_RESPONSE_BYTES, MAX_TIMEOUT, Transport,
-    TransportError, test_server,
+    Dialer, DraftServer, DraftSources, HttpAnswer, MAX_RESPONSE_BYTES, MAX_TIMEOUT, Pace,
+    Transport, TransportError, test_server,
 };
 
 use elzevir_web::AppState;
@@ -238,7 +238,7 @@ impl HttpTransport {
     /// The transport, or why TLS cannot be set up.
     pub(crate) fn new() -> Result<Self, String> {
         Ok(Self {
-            agent: agent(3, MAX_TIMEOUT, false)?,
+            agent: agent(0, MAX_TIMEOUT, false)?,
             _open: None,
         })
     }
@@ -262,7 +262,61 @@ impl Transport for HttpTransport {
         authorization: Option<&str>,
         timeout: Duration,
     ) -> Result<HttpAnswer, TransportError> {
-        // Each redirect starts its steps again, all of them within `timeout`.
+        let started = Instant::now();
+        let mut at = url.to_owned();
+        // Whether every step so far was for good.
+        let mut for_good = true;
+        for _ in 0..=MAX_REDIRECTS {
+            let left = timeout.saturating_sub(started.elapsed());
+            let allowed = authorization.filter(|_| keeps_login(url, &at));
+            let mut answer = self.get_one(&at, allowed, left)?;
+            let Some(next) = answer.leads_to.take() else {
+                answer.read.moved_to = (for_good && at != url).then_some(at);
+                return Ok(answer.read);
+            };
+            for_good &= matches!(answer.read.status, 301 | 308);
+            at = next;
+        }
+        Err(TransportError::NoResponse)
+    }
+
+    fn direct(&self) -> bool {
+        self.agent.config().proxy().is_none()
+    }
+}
+
+/// Most times one request follows a server that says the answer is elsewhere.
+const MAX_REDIRECTS: u8 = 3;
+
+/// The answer of one address.
+struct Answered {
+    read: HttpAnswer,
+    /// Where it says that the answer is.
+    leads_to: Option<String>,
+}
+
+/// Whether a login sent to `first` may go to `next`: the same host, and never out of `https`.
+fn keeps_login(first: &str, next: &str) -> bool {
+    let read = |url: &str| url::Url::parse(url).ok();
+    match (read(first), read(next)) {
+        (Some(first), Some(next)) => {
+            let same_port = first.port_or_known_default() == next.port_or_known_default();
+            let secured = first.scheme() == "http" && next.scheme() == "https";
+            first.host() == next.host()
+                && (secured || (same_port && first.scheme() == next.scheme()))
+        }
+        _ => false,
+    }
+}
+
+impl HttpTransport {
+    /// Asks one address, following nothing.
+    fn get_one(
+        &self,
+        url: &str,
+        authorization: Option<&str>,
+        timeout: Duration,
+    ) -> Result<Answered, TransportError> {
         let within = |step| limit_of(step, url.starts_with("https://"), timeout);
         let mut request = self.agent.get(url);
         if let Some(authorization) = authorization {
@@ -270,6 +324,8 @@ impl Transport for HttpTransport {
         }
         let mut response = request
             .config()
+            .max_redirects(0)
+            .max_redirects_will_error(false)
             .timeout_global(Some(timeout))
             .timeout_resolve(Some(within(TestStep::Name)))
             .timeout_connect(Some(within(TestStep::Connection)))
@@ -277,6 +333,10 @@ impl Transport for HttpTransport {
             .call()
             .map_err(|error| unanswered(&error))?;
         let status = response.status().as_u16();
+        let leads_to = matches!(status, 301 | 302 | 303 | 307 | 308)
+            .then(|| response.headers().get("location")?.to_str().ok())
+            .flatten()
+            .and_then(|next| Some(url::Url::parse(url).ok()?.join(next).ok()?.into()));
         let retry_after = response
             .headers()
             .get("retry-after")
@@ -287,15 +347,15 @@ impl Transport for HttpTransport {
             .limit(u64::try_from(MAX_RESPONSE_BYTES).unwrap_or(u64::MAX))
             .read_to_vec()
             .map_err(|error| unanswered(&error))?;
-        Ok(HttpAnswer {
-            status,
-            body,
-            retry_after,
+        Ok(Answered {
+            read: HttpAnswer {
+                status,
+                body,
+                retry_after,
+                moved_to: None,
+            },
+            leads_to,
         })
-    }
-
-    fn direct(&self) -> bool {
-        self.agent.config().proxy().is_none()
     }
 }
 
@@ -487,6 +547,7 @@ struct LoggedSources {
     staff: StaffId,
     records: ServerRecords,
     transport: Arc<HttpTransport>,
+    pace: Arc<Pace>,
     instance: Arc<str>,
 }
 
@@ -508,6 +569,7 @@ const AUTHORITY: Logged = |position, outcome, millis| Event::AuthoritySourceAnsw
 struct OperatorSources {
     list: Arc<Directory>,
     transport: Arc<HttpTransport>,
+    pace: Arc<Pace>,
     instance: Arc<str>,
 }
 
@@ -533,6 +595,7 @@ impl OperatorSources {
         Ok(Self {
             list,
             transport: Arc::new(HttpTransport::new()?),
+            pace: Arc::default(),
             instance: instance.into(),
         })
     }
@@ -544,6 +607,7 @@ impl OperatorSources {
             staff,
             records,
             transport: Arc::clone(&self.transport),
+            pace: Arc::clone(&self.pace),
             instance: Arc::clone(&self.instance),
         })
     }
@@ -555,6 +619,7 @@ impl LoggedSources {
         let servers = self.list.asked(self.staff, self.records);
         DraftSources::new(servers, &*self.transport, TcpDialer::default())
             .watched_by(Arc::clone(&self.list) as _)
+            .paced_by(Arc::clone(&self.pace))
     }
 
     /// The same servers for a search that `stop` may end, each connection its own.
@@ -563,6 +628,7 @@ impl LoggedSources {
         let dialer = TcpDialer { stop: stop.clone() };
         DraftSources::new(servers, self.transport.for_search(stop), dialer)
             .watched_by(Arc::clone(&self.list) as _)
+            .paced_by(Arc::clone(&self.pace))
     }
 
     /// Tells `hear` what `search` says, each answer logged as `event` on its way.
@@ -701,6 +767,83 @@ mod tests {
         assert_eq!(addresses(later, move || Ok(vec![found])).unwrap(), [found]);
         let failed = addresses(later, || Err(io::ErrorKind::NotFound.into()));
         assert_eq!(failed.unwrap_err().kind(), io::ErrorKind::NotFound);
+    }
+
+    /// A server that answers each request, in order, with one of `answers`, and says what
+    /// each one asked.
+    fn answering(answers: Vec<String>) -> (SocketAddr, mpsc::Receiver<String>) {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let (heard, requests) = mpsc::channel();
+        std::thread::spawn(move || {
+            for answer in answers {
+                let (mut stream, _) = listener.accept().unwrap();
+                let mut request = Vec::new();
+                let mut part = [0_u8; 1024];
+                while !request.ends_with(b"\r\n\r\n") {
+                    let read = stream.read(&mut part).unwrap();
+                    request.extend(part.iter().take(read));
+                }
+                heard.send(String::from_utf8(request).unwrap()).unwrap();
+                stream.write_all(answer.as_bytes()).unwrap();
+            }
+        });
+        (address, requests)
+    }
+
+    /// docs/specs/catalog/copy-cataloging.md, item 19a.
+    #[test]
+    fn a_move_for_good_is_told_and_no_login_goes_to_another_server() {
+        let leads = |status, place: &str| {
+            format!(
+                "HTTP/1.1 {status} X\r\nLocation: {place}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            )
+        };
+        let found =
+            || "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nrows".to_owned();
+        let direct = HttpTransport {
+            agent: ureq::Agent::config_builder()
+                .proxy(None)
+                .http_status_as_error(false)
+                .build()
+                .into(),
+            _open: None,
+        };
+        let get = |address: SocketAddr| {
+            let url = format!("http://{address}/old?q=1");
+            direct.get(&url, Some("Basic c2VjcmV0"), Duration::from_secs(20))
+        };
+        let has_login = |request: &str| request.to_lowercase().contains("authorization: basic");
+
+        // Within the server the login goes along; to another one it does not.
+        let (new, asked_new) = answering(vec![found()]);
+        let there = format!("http://{new}/new?q=1");
+        let (old, asked_old) = answering(vec![leads(301, "/middle?q=1"), leads(308, &there)]);
+        let answer = get(old).unwrap();
+        assert_eq!((answer.status, &answer.body[..]), (200, &b"rows"[..]));
+        assert_eq!(answer.moved_to, Some(there));
+        let requests: Vec<String> = asked_old.iter().chain(asked_new.iter()).collect();
+        let starts = ["GET /old?q=1 ", "GET /middle?q=1 ", "GET /new?q=1 "];
+        for (request, start) in requests.iter().zip(starts) {
+            assert!(request.starts_with(start), "{request}");
+        }
+        let logins: Vec<bool> = requests.iter().map(|request| has_login(request)).collect();
+        assert_eq!(logins, [true, true, false]);
+
+        for (first, next, expected) in [
+            ("http://a.example/x", "https://a.example/x", true),
+            ("https://a.example/x", "http://a.example/x", false),
+            ("https://a.example/x", "https://a.example:8443/x", false),
+            ("https://a.example/x", "https://b.example/x", false),
+        ] {
+            assert_eq!(keeps_login(first, next), expected, "{first} {next}");
+        }
+
+        // One step that is not for good suggests nothing, and nobody is followed for ever.
+        let (old, _asked) = answering(vec![leads(301, "/a"), leads(302, "/b"), found()]);
+        assert_eq!(get(old).unwrap().moved_to, None);
+        let (old, _asked) = answering(vec![leads(301, "/round"); 4]);
+        assert!(get(old).is_err());
     }
 
     /// docs/specs/catalog/copy-cataloging.md, item 15a.
