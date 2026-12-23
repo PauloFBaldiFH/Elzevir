@@ -8,14 +8,16 @@ use elzevir_app::entity_image::SourceImage;
 use elzevir_app::gifts::{
     Acceptance, Accepted, AcceptedAs, CopyCounts, Decision, EntryLine, EntryPage, EntryQuery,
     GiftChangeRefusal, GiftCommand, GiftEntry, GiftEntryId, GiftOutput, GiftTitleId, Gifts,
-    GiftsError, PAGE_SIZE, StoredEntry, StoredTitle,
+    GiftsError, ItemPlace, PAGE_SIZE, StoredEntry, StoredTitle,
 };
 use elzevir_app::order_lines::LineChangeRefusal;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::acquisitions::gift::{
     Destination, GiftKind, GiftTitle, ItemSource, MAX_TITLES, check_entry, left_waiting,
 };
-use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
+use elzevir_domain::catalog::{
+    BranchId, CollectionId, InstanceId, ItemId, PolicyId, SublocationId,
+};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -640,6 +642,26 @@ fn list(connection: &Connection, query: &EntryQuery) -> rusqlite::Result<EntryPa
     })
 }
 
+/// The place of the Item made last from the entry (item 31).
+fn last_place(connection: &Connection, id: GiftEntryId) -> rusqlite::Result<Option<ItemPlace>> {
+    connection
+        .prepare_cached(
+            "SELECT i.home_branch, i.policy_id, i.sublocation_id, i.collection_id
+             FROM gift_titles t JOIN item_sources s ON s.title_id = t.id
+                  JOIN items i ON i.id = s.item_id
+             WHERE t.entry_id = ?1 ORDER BY i.id DESC LIMIT 1",
+        )?
+        .query_row([id.0], |row| {
+            Ok(ItemPlace {
+                branch: BranchId(row.get(0)?),
+                policy: row.get::<_, Option<i64>>(1)?.map(PolicyId),
+                location: row.get::<_, Option<i64>>(2)?.map(SublocationId),
+                collection: row.get::<_, Option<i64>>(3)?.map(CollectionId),
+            })
+        })
+        .optional()
+}
+
 fn unavailable(error: &impl std::fmt::Display) -> GiftsError {
     GiftsError::Unavailable(error.to_string())
 }
@@ -658,6 +680,12 @@ impl Gifts for ElzevirStore {
     ) -> Result<Option<StoredEntry>, GiftsError> {
         self.readers()
             .read(|connection| read(connection, id, sees_patrons))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn last_place(&self, id: GiftEntryId) -> Result<Option<ItemPlace>, GiftsError> {
+        self.readers()
+            .read(|connection| last_place(connection, id))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

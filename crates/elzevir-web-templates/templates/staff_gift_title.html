@@ -8,6 +8,7 @@
 <h1>{{ heading }}</h1>
 <p class="gift-decision">{{ t.get("gift-decision") }}: <strong>{{ decision }}</strong>{% if let Some(url) = record %} <a class="currency-link" href="{{ url }}">{{ t.get("gift-title-items") }}</a>{% endif %}</p>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if let Some(accept) = accept %}{% include "staff_gift_accept.html" %}{% endif %}
 {% if state == GiftTitleState::Waiting || state == GiftTitleState::Refused %}
 {% if state == GiftTitleState::Waiting %}
 <form class="currency-form gift-refuse" method="post" action="{{ action }}/recusar" aria-labelledby="gift-refuse-title">

@@ -7,7 +7,7 @@ Many libraries, above all public and school ones, get most of their new books as
 It is delivered in three parts:
 
 - **Part 1**: the donor, with its own data protection rules (items 1 to 14), in two pull requests: **1a** the rules, the storage, the commands, the permission and what protects the data; **1b** the pages.
-- **Part 2**: the entry, its titles, accepted or refused, and the Items made from them, in three pull requests: **2a** the rules, the storage and the commands (items 17 to 26); **2b** the pages; **2c** how an Item came as a filter of the staff search and in the RDF export.
+- **Part 2**: the entry, its titles, accepted or refused, and the Items made from them, in four pull requests: **2a** the rules, the storage and the commands (items 17 to 26); **2b** the pages (items 27 to 30); **2c** accepting a title on its page (item 31); **2d** how an Item came as a filter of the staff search and in the RDF export.
 - **Part 3**: the gift agreement, the letter of thanks and the report of entries.
 
 ## 1. Behavior
@@ -59,6 +59,10 @@ It is delivered in three parts:
 28. **Registering.** `/equipe/aquisicao/doacoes/nova` asks how it came, the donor, the branch and the day, which starts as today. The donor is typed by name or by number. A name that is one donor's alone is taken, even when other names contain it; one of several donors is asked again with up to 20 of them to choose from; one of nobody is refused, with the way to register a donor. Staff who may not see patrons find a donor who is a patron only by number, so that the search does not say who is a patron. A refused save keeps what was typed.
 29. **The entry's page.** `/equipe/aquisicao/doacoes/{id}` shows the titles with what became of each and a form that writes down one more, whose ISBN has the focus and is empty again after each one. An ISBN sent alone, as a scanner does, brings the title, author and year of the record that has it; when the catalog has none, or the number is not a valid ISBN, it stays typed and the title is asked for. After a title is decided the focus goes to the next one that waits. What the entry holds is changed below, and it is deleted from its own section (item 23).
 30. **A title's page.** `/equipe/aquisicao/doacoes/{id}/titulos/{title}` says what became of the title. While it was not accepted, it is refused there with where it goes, which is always asked, corrected, or taken out; a refused one is put back to wait. An accepted one leads to its Items, and is put back to wait once none is left.
+
+### Accepting on the page (part 2c)
+
+31. **The record, then the place.** The page of a title still to decide offers to accept it. An ISBN that one record of the catalog has brings that record at once. Otherwise the page searches the catalog by the ISBN, or by the title when there is none, and offers the library's draft sources and a new record to type, as for an order line ([orders](orders.md), items 12, 12a and 13): the ISBN of a waiting title that the catalog does not have is asked of every source by the page itself. A stored record shows how many Items the library already has, the holds that wait and the copies on order, so that whoever decides knows whether another copy is needed; the page always leads to the search for another record. The form then asks how many copies stay, when more than one came, and the place of the Items: the branch starts as the one that received the entry, and once an Item was made from the entry the branch, policy, sublocation and collection start as those of the last one, with the focus in the barcode. A new record that may repeat a stored one is made only after "Create anyway" ([record creation](../catalog/record-creation.md), items 29 to 33). A refused form keeps what was typed; a draft that expired gives place to a record typed from what was written down. After it, the entry's page opens with the focus on the next title that waits.
 
 ## 2. Origin in Koha
 

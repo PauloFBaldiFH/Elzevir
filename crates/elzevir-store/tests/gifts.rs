@@ -323,6 +323,13 @@ fn of_twenty_books_given_fifteen_stay_and_five_go_on() {
         ..query
     };
     assert_eq!(library.store.gift_entries(&other).unwrap().total, 0);
+
+    // The next title starts where the last Item went; another entry starts empty.
+    let place = library.store.last_place(entry).unwrap().unwrap();
+    assert_eq!(place.branch, BranchId(1));
+    assert!(place.policy.is_some());
+    let empty = library.create(gift(None));
+    assert_eq!(library.store.last_place(empty).unwrap(), None);
 }
 
 #[test]
