@@ -1303,6 +1303,10 @@ function offerMerge(form, merge) {
 // Creating (criacao.md, items 13 to 20). The blank form comes from the server, with what
 // carries over from the record created before in this tab.
 const PREVIOUS = "elzevir.catalog.previous";
+// Whether the last draft brought opened its Items next, and the Instance to open them for
+// (copy-cataloging.md, item 27d).
+const ITEMS_NEXT = "elzevir.catalog.items-next";
+const ITEMS_OF = "elzevir.catalog.items-of";
 
 function remember(key, value) {
   try {
@@ -1363,6 +1367,10 @@ async function openNew(url, place) {
   const form = panel.querySelector(".record-form");
   if (!form) return;
   form.dataset.initial = JSON.stringify(snapshot(form));
+  const items = form.querySelector('[name="draft-items"]');
+  // The pile opens the Items of every book by itself.
+  if (inPile()) items?.closest("label").remove();
+  else if (items) items.checked = recalled(ITEMS_NEXT) === "yes";
   panel.scrollIntoView({ block: "nearest" });
   // The cursor goes to the first empty field (item 13).
   const empty = [...form.querySelectorAll(".form-field input[type=text], .form-field textarea")].find((input) => !input.value);
@@ -1624,6 +1632,11 @@ async function submitNew(form, options = {}) {
     // Nothing is pending any more: the panel goes before the page moves.
     form.dataset.initial = JSON.stringify(snapshot(form));
     expectItems(answer.instance);
+    const items = form.querySelector('[name="draft-items"]');
+    if (items) {
+      remember(ITEMS_NEXT, items.checked ? "yes" : "no");
+      if (items.checked && answer.instance) remember(ITEMS_OF, String(answer.instance));
+    }
     const family = options.family ?? form.dataset.family;
     if (family) {
       goTo(family);
@@ -4036,10 +4049,13 @@ async function openScanned() {
 }
 
 // What a page of the catalog opens by itself: the grid of the Instance just created in a
-// pile (pile-cataloging.md, item 9), or what was scanned.
+// pile (pile-cataloging.md, item 9) or brought with its Items (copy-cataloging.md, item
+// 27d), or what was scanned.
 async function openWaiting() {
   drawPile();
-  const created = expected();
+  const asked = recalled(ITEMS_OF);
+  if (asked) remember(ITEMS_OF, "");
+  const created = expected() ?? asked;
   const button = created ? document.querySelector(`.card-instance [data-action="edit-items"][data-from="${CSS.escape(created)}"]`) : null;
   if (button) {
     const details = button.closest(".family-focus");

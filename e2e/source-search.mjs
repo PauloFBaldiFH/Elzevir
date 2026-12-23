@@ -194,7 +194,7 @@ async function oneLine(page, base, silent) {
 // another edition into it (items 26a to 27c; roadmap card CC4-02).
 async function intoTheCatalog(page, base) {
   const line = page.locator(".draft-line").first();
-  const bring = async (isbn, key) => {
+  const bring = async (isbn, key, items) => {
     await page.goto(`${base}/equipe/acervo`);
     await page.locator('[data-action="new-family"]').first().focus();
     await page.keyboard.press("Enter");
@@ -210,15 +210,22 @@ async function intoTheCatalog(page, base) {
     await page.locator(".draft-note").waitFor();
     const note = await page.locator(".draft-note").textContent();
     await page.waitForFunction(() => document.activeElement.closest(".record-form"));
+    const box = page.locator('[name="draft-items"]');
+    assert.equal(await box.isChecked(), false);
+    if (items) {
+      await box.focus();
+      await page.keyboard.press("Space");
+    }
     const stored = page.waitForResponse((answer) => answer.request().method() === "POST");
     await page.keyboard.press("Control+Enter");
     assert.equal((await stored).status(), 201);
     await page.locator(".draft-note").waitFor({ state: "detached" });
+    if (items) await page.waitForFunction(() => document.activeElement.closest("elz-item-grid"));
     return { library: library.join(" "), note };
   };
   const first = await bring("9780000000019", "1");
   assert.equal(first.library, "", "the catalog has nothing of it");
-  const second = await bring("9780000000026", "2");
+  const second = await bring("9780000000026", "2", true);
   assert.match(second.library, /Same title, author and language:\s*A ponte de pedra/);
   assert.match(second.note, /New Instance of the Work “A ponte de pedra”, which does not change\./);
   await page.goto(`${base}/equipe/acervo?q=ponte`);

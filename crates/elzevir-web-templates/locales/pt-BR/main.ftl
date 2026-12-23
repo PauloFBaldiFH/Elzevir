@@ -4967,6 +4967,7 @@ draft-complete-nothing = As partes marcadas não têm nada a acrescentar. Próxi
 draft-complete-stale = Alguém mudou este registro nesse meio tempo, e nada foi acrescentado. A tabela já mostra como ele está. Próximo passo: marque as partes de novo.
 draft-complete-failed = O sistema não respondeu, e nada foi acrescentado. Próximo passo: tente de novo.
 draft-complete-unsaved = Há partes marcadas que ainda não foram acrescentadas. Aperte Esc de novo para fechar sem acrescentar.
+draft-items = Abrir os exemplares em seguida, prontos para ler o código de barras
 draft-from = Rascunho de
 authority-class-unknown = Escolha uma classe.
 authority-see-from = Variantes:

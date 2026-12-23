@@ -1845,6 +1845,7 @@ draft-complete-nothing = The marked parts have nothing to add. Next step: compar
 draft-complete-stale = Someone changed this record in the meantime, and nothing was added. The table now shows it as it is. Next step: mark the parts again.
 draft-complete-failed = The system did not answer, and nothing was added. Next step: try again.
 draft-complete-unsaved = Some marked parts were not added yet. Press Esc again to close without adding them.
+draft-items = Open its Items next, ready to read a barcode
 draft-from = Draft from
 draft-duplicate = This catalog already has ISBN
 draft-duplicate-open = Open its items
