@@ -1234,7 +1234,13 @@ const MIGRATIONS: &[&str] = &[
     // 286: why a rule restricted a patron (suspension.md, items 25 to 27), a column added by
     // `restrictions::add_origin` when missing.
     "",
-    // 287: the login of the servers records are copied from (copy-cataloging.md, item 10).
+    // 287: the loans by the day they were made, for reports of a period (reports.md, "Loans in
+    // a report", item 7).
+    "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
+     CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
+    // 288: what each batch changed in the patrons (patron-batches.md).
+    include_str!("patron_batches.sql"),
+    // 289: the login of the servers records are copied from (copy-cataloging.md, item 10).
     include_str!("source_server_logins.sql"),
 ];
 

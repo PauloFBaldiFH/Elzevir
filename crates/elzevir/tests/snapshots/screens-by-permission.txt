@@ -7,6 +7,7 @@
 /equipe/acervo/autoridades/ligar: cataloguing
 /equipe/acervo/autoridades/sem-registro: cataloguing
 /equipe/acervo/autoridades/sem-uso: cataloguing
+/equipe/acervo/exemplares: cataloguing
 /equipe/acervo/exemplares/lote: cataloguing delete_items
 /equipe/acervo/importar: cataloguing
 /equipe/acervo/importar/todos: cataloguing
@@ -14,6 +15,7 @@
 /equipe/acervo/lixeira: delete_items delete_records purge_bin
 /equipe/acervo/lixeira/fora-do-prazo: purge_bin
 /equipe/acervo/nova: cataloguing
+/equipe/acervo/registros-minimos: cataloguing
 /equipe/admin: system circulation_policy money_policy privacy_policy notices_policy catalog_policy catalog_servers staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office edit_patrons serial_settings
 /equipe/admin/aparencia: opac_appearance
 /equipe/admin/aparencia/historico: opac_appearance
@@ -71,6 +73,7 @@
 /equipe/circulacao/limites: circulation_policy
 /equipe/circulacao/motivos: circulation_back_office
 /equipe/circulacao/notas: circulation_back_office
+/equipe/circulacao/registro-minimo: cataloguing fast_cataloging
 /equipe/circulacao/renovacao: operate_desk
 /equipe/circulacao/restricoes: circulation_back_office
 /equipe/circulacao/separar: circulation_back_office
@@ -104,6 +107,8 @@
 /equipe/leitores/alteracoes: edit_patrons anonymize_patrons
 /equipe/leitores/campos: edit_patrons
 /equipe/leitores/categorias: edit_patrons
+/equipe/leitores/lotes: edit_patrons
+/equipe/leitores/lotes/novo: edit_patrons
 /equipe/leitores/novo: edit_patrons
 /equipe/leitores/planilha: edit_patrons
 /equipe/listas: public_lists
@@ -111,7 +116,7 @@
 /equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups
 /equipe/modulo/autoridades: everyone
 /equipe/modulo/catalogo: everyone
-/equipe/modulo/circulacao: cataloguing operate_desk circulation_back_office holds
+/equipe/modulo/circulacao: cataloguing fast_cataloging operate_desk circulation_back_office holds
 /equipe/modulo/leitores: operate_desk see_patrons edit_patrons anonymize_patrons
 /equipe/modulo/periodicos: create_subscriptions edit_subscriptions delete_subscriptions receive_issues claim_issues renew_subscriptions check_expiry routing_lists
 /equipe/modulo/portal: opac_appearance news_and_pages
