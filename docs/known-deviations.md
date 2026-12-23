@@ -350,7 +350,7 @@ With `PlaceHoldsOnOrdersFromSuggestions`, Koha calls `AddReserve` when a suggest
 ## DEV-0025: The `T-prefix` filter leaves alone what is not a number
 
 ```deviation
-id: DEV-0023
+id: DEV-0025
 area: circulacao
 koha: C4::Circulation::barcodedecode
 scenarios: crates/elzevir-domain/tests/data/koha-barcode-filter-oracle.tsv
