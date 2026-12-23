@@ -1096,9 +1096,64 @@ code. Under Catalog settings, each profile now also shows its layout as a list o
    before the person saves the profile, and the server checks the layout as before.
 6. Without JavaScript, only the written layout shows, as before.
 
-Out of this part: starter profiles for kinds of library, and an example with a record of the
-library.
-
 Parity: `livre`. Evidence (N2): opening without a change, moving by keyboard, the usual place,
 a refused text and a layout written by hand, in Chromium and Firefox, in
 `e2e/call-number-apply.mjs`.
+
+## 37. Ready profiles by kind of library (CN-14 part 2)
+
+A new profile has some twenty choices. The form of a new profile now offers six kinds of
+library to start from, each with a fictional example of what it gives.
+
+| Kind | Starts with | Example |
+| --- | --- | --- |
+| School or small library | The first three letters of the author, volume and copy | `005.1 SAM v. 3 ex. 2` |
+| Public library | Author table, title mark, edition, volume and copy | `005.1 S123p 2. ed. v. 3 ex. 2` |
+| University library | The same and the year | `005.1 S123p 2. ed. v. 3 2026 ex. 2` |
+| Specialized library | The same as a university, with the UDC | `004.4 S123p 2. ed. v. 3 2026 ex. 2` |
+| Library of Congress Classification | Its Cutter (section 33), year, volume and copy | `QA76.73 .S26 2026 v. 3 c. 2` |
+| Personal collection | The first three letters of the author | `005.1 SAM` |
+
+1. A kind only fills the form. Every field can be changed, and nothing is saved before the
+   person names the profile and saves it. No saved profile changes.
+2. The kinds with an author table use the table installed. Without one, the page already says
+   so, and those kinds give no call number until there is one.
+3. The kinds are addresses of the same page (`?modelo=school`), so they work without
+   JavaScript. Another name shows the usual form.
+4. The order edition, volume and copy, and where the year goes, are cases 22 and 23 of the
+   [open cases](call-number-open-cases.md). No cataloger has reviewed the kinds.
+
+Parity: `livre`. Evidence (N2): each kind and its two examples in `call_number::starters`
+(`elzevir-app`); the chosen kind, another name and nothing saved on the running server in
+`crates/elzevir/tests/catalog_settings_page/starters.rs`; the parts of a ready profile in
+Chromium and Firefox in `e2e/call-number-apply.mjs`.
+
+## 38. Trying a profile with a book of the library (CN-14 part 3)
+
+The two examples of section 4 are fictional. Each profile form now also takes the barcode of
+a book of the library and shows the number the profile in the form would give it.
+
+1. The answer has the title, the proposed number, the number on the book today, and why the
+   entry was chosen, with the same text as the grid's preview. It uses the author table
+   installed, the volume, the date of the issue, the copy and the inventory number of that Item.
+2. **A part of the layout that does not show is explained.** Either the record or the book does
+   not have it, such as a year nobody recorded, or a rule of the profile leaves it out, such as
+   the first edition.
+3. A record with several classification numbers uses the first, and the answer says so. The
+   grid still asks (section 4).
+4. A refusal is the same as in the grid: no number of the chosen classification, no author
+   table, no safe entry. An unknown barcode is quoted.
+5. **Nothing is saved:** not the profile, not the Item, not the barcode typed. The form asks for
+   the permission of the catalog settings, as the rest of it.
+6. The field works with a barcode reader. The Enter it sends never saves the profile, the field
+   is empty and ready after each book, and the last book stays: a change of the profile
+   shows its new number.
+7. Without JavaScript the field does not show, as with the fictional examples.
+
+It does not compare the number with the shelf: that depends on where a new book will go, and
+the grid does it before the number is applied.
+
+Parity: `livre`. Evidence (N2): why a part does not show in `call_number` (`elzevir-app`); the
+answers, the refusals, the permission and nothing written on the running server in
+`crates/elzevir/tests/catalog_settings_page/trial.rs`; a reader's Enter, the field and a change
+of the profile in Chromium and Firefox in `e2e/call-number-apply.mjs`.

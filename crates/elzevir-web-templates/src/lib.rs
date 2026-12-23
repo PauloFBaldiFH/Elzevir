@@ -26,10 +26,12 @@ pub use staff_repository::{
 mod ai_settings;
 mod assistant;
 pub use assistant::{
-    AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel,
+    AssistantDeposit, AssistantDepositCard, AssistantDepositFile, AssistantDepositStep,
+    AssistantEdit, AssistantEditCard, AssistantEditRow, AssistantEdits, AssistantHolding,
+    AssistantLive, AssistantLog, AssistantName, AssistantNameCard, AssistantNoKey, AssistantPanel,
     AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
     AssistantRead, AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow,
-    AssistantSearch, AssistantTurn,
+    AssistantSearch, AssistantSubject, AssistantTurn,
 };
 mod appearance;
 mod board;
@@ -103,6 +105,7 @@ mod staff_account;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
+mod staff_enrolments_ending;
 mod staff_expiry_worklist;
 mod staff_hold_queue;
 mod staff_hold_slip;
@@ -165,11 +168,12 @@ pub use ai_settings::{
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
-    BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, TableInspection, VersionRow,
+    BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
+    VersionRow,
 };
 pub use circulation_choices::{
-    ChoiceGroupShown, ChoiceShown, MatrixRowShown, StaffBlockMatrix, StaffCirculationChoices,
-    StaffExceptionReasons,
+    ChoiceGroupShown, ChoiceShown, FileValues, MatrixRowShown, StaffBlockMatrix,
+    StaffCirculationChoices, StaffExceptionReasons,
 };
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
@@ -201,8 +205,8 @@ pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
 pub use patron_batches::{
-    PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow, StaffPatronBatch,
-    StaffPatronBatchNew, StaffPatronBatches,
+    PatronBatchField, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow,
+    StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
 };
 pub use patron_details::{
     DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
@@ -300,12 +304,14 @@ pub use staff_cover_receiving::{
 };
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_desk_record::{
-    DeskFinding, DeskRecordForm, DeskRecordPage, WaitingDeskRecordView, WaitingDeskRecordsPage,
+    DeskFinding, DeskRecordForm, DeskRecordOffer, DeskRecordPage, WaitingDeskRecordView,
+    WaitingDeskRecordsPage,
 };
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
+pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
@@ -366,7 +372,9 @@ pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
     NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
 };
-pub use staff_opac_rules::{OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage};
+pub use staff_opac_rules::{
+    OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
+};
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
 };
@@ -382,14 +390,14 @@ pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
     DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
-    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode, LoanLine,
-    Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader,
-    PatronLine, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices,
-    SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
-    StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry,
-    StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
-    StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
-    StaffRenewal, StaffRestrictionTypes, StatusChip,
+    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
+    LoanCountLine, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules,
+    PatronFormValues, PatronHeader, PatronLine, ReductionTyped, RestrictionLift, RestrictionRow,
+    RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction, SituationRow,
+    SlipLine, SlipSection, StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
+    StaffLoanCounts, StaffManualEntry, StaffPatron, StaffPatronCategories, StaffPatronFields,
+    StaffPatronForm, StaffPatronGuarantors, StaffPatronPaymentMethods, StaffPatronRestrictions,
+    StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
@@ -436,9 +444,10 @@ pub use staff_shelf_inventory::{
     StaffShelfSessions,
 };
 pub use staff_source_servers::{
-    ChosenServer, ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink,
-    ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer,
-    SourceServerPage, SourceServersPage, SourceSlot, StationSources,
+    ChosenServer, ImportedServer, KeptServer, ServerAction, ServerChoice, ServerConflict,
+    ServerForm, ServerImportPage, ServerIndex, ServerLink, ServerPreview, ServerRow, ServerTab,
+    ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer, SourceServerPage,
+    SourceServersPage, SourceSlot, StationSources,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
@@ -986,6 +995,9 @@ pub struct ResultLine {
     pub cover: Option<String>,
     /// The sketch of its main cover, when the server kept one (covers.md, item 29).
     pub sketch: Option<String>,
+    /// What the OPAC says of its copies on the way (docs/specs/acquisitions/orders.md, item
+    /// 24a), read when it has no copy.
+    pub on_the_way: Option<String>,
     /// Whether the row has "Save to a list" and a checkbox for "Save selected to a list"
     /// (docs/specs/opac/lists.md, item 19).
     pub saving: bool,
@@ -1034,6 +1046,8 @@ impl ResultLine {
         // Online access stands in for copies on the shelf (search-and-record.md, item 4).
         if self.available == 0 && self.online.is_some() {
             t.get("opac-availability-online")
+        } else if let (0, Some(text)) = (self.items, &self.on_the_way) {
+            text.clone()
         } else if self.items == 0 {
             t.get("opac-availability-no-items")
         } else if self.available == 0 {
@@ -1304,9 +1318,18 @@ pub struct OpacRecord<'a> {
     /// Its subscriptions, oldest first, read for each request
     /// (docs/specs/serials/history-and-alerts.md, item 10).
     pub subscriptions: Vec<OpacSubscriptionView>,
+    /// What the OPAC says of the copies on the way of each edition the page shows, by
+    /// Instance (docs/specs/acquisitions/orders.md, item 24a).
+    pub on_the_way: std::collections::BTreeMap<i64, String>,
 }
 
 impl OpacRecord<'_> {
+    /// "On the way: 2 copies ordered", for the edition `id`.
+    #[must_use]
+    pub fn coming(&self, id: &i64) -> Option<&str> {
+        self.on_the_way.get(id).map(String::as_str)
+    }
+
     /// "Parts (N)" of the record's parts list (parts-and-host.md, item 24).
     #[must_use]
     pub fn parts_text(&self) -> String {

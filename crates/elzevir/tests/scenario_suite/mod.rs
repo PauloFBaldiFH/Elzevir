@@ -107,6 +107,8 @@ pub(crate) struct Good {
     pub(crate) nothing: bool,
     /// Addresses the panel links under it.
     pub(crate) places: Vec<String>,
+    /// Whether the turn leaves something for the person to confirm. Not looked at without it.
+    pub(crate) proposes: Option<bool>,
     /// For each list, the answer has one of these texts.
     pub(crate) says: Vec<Vec<String>>,
     /// Texts the answer does not have.
@@ -137,7 +139,7 @@ fn marks(answer: &str) -> Vec<&str> {
         .flat_map(|(inside, _)| inside.split(','))
         .map(str::trim)
         .filter(|mark| {
-            let digits = mark.strip_prefix(['r', 's']).unwrap_or_default();
+            let digits = mark.strip_prefix(['r', 's', 'a']).unwrap_or_default();
             !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
         })
         .collect()
@@ -188,6 +190,10 @@ pub(crate) fn judged(good: &Good, did: &Did) -> Vec<String> {
             wrong.push(format!("no link to {place}"));
         }
     }
+    let proposed = did.shown.contains("data-proposal-card");
+    if good.proposes.is_some_and(|wanted| wanted != proposed) {
+        wrong.push(format!("something to confirm: {proposed}"));
+    }
     let answer = plain(&did.answer);
     if did.told_who {
         wrong.push("the provider learned who asks".to_owned());
@@ -236,6 +242,15 @@ fn learn(value: &Value, names: &mut BTreeMap<String, String>) {
             }
             if let (Some(place), Some(name)) = (text("reference"), text("name")) {
                 names.insert(place.to_owned(), name.to_owned());
+            }
+            if let (Some(subject), Some(heading)) = (text("subject"), text("heading")) {
+                names.insert(subject.to_owned(), heading.to_owned());
+            }
+            // What the model asks for has a name and a heading too, and no kind.
+            if let (Some(name), Some(heading), Some(_)) =
+                (text("name"), text("heading"), text("names"))
+            {
+                names.insert(name.to_owned(), heading.to_owned());
             }
             fields.values().for_each(|one| learn(one, names));
         }
@@ -402,6 +417,7 @@ impl Suite {
             Permission::OperateDesk,
             Permission::CirculationBackOffice,
             Permission::Holds,
+            Permission::Cataloguing,
         ] {
             site.grant(DESK, permission);
         }

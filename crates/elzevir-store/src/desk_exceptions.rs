@@ -99,7 +99,7 @@ pub(crate) fn take_back(connection: &Connection, loan: i64) -> rusqlite::Result<
     Ok(())
 }
 
-/// Migration 291, after its table: the exceptions from before, which the audit log has whole.
+/// The migration of the table, after it is there: the exceptions from before, which the audit log has whole.
 /// A renewal that does not say its desk was made where the row of the renewal says, and a
 /// checkout undone afterwards has no row. Running it
 /// again changes nothing.

@@ -31,15 +31,19 @@ use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
 
+/// Where the page of the editor runs its blocks.
+pub(super) const TRY: &str = "/equipe/relatorios/estudio/montar/rodar";
+
 /// Room for a list at its limit of values, as a form writes them.
 pub(super) const MAX_FORM: usize = 512 * 1024;
 
-/// Which report of the library: one of the operator's own or of the institution, or a revision
-/// shared with them.
+/// Which report: one of the operator's own or of the institution, a revision shared with them,
+/// or the blocks as they are on the page of the editor, saved or not.
 #[derive(Clone, Copy)]
 pub(super) enum Saved {
     Own(i64),
     Received(i64, i64),
+    Unsaved,
 }
 
 impl Saved {
@@ -49,6 +53,7 @@ impl Saved {
             Self::Received(id, revision) => {
                 format!("/equipe/relatorios/estudio/recebido/{id}/{revision}")
             }
+            Self::Unsaved => TRY.to_owned(),
         }
     }
 
@@ -69,6 +74,7 @@ impl Saved {
                 .map(|history| history.selected)),
             Self::Received(..) if !writes => Ok(None),
             Self::Received(id, revision) => reader.received_draft(by, id, revision),
+            Self::Unsaved => Ok(None),
         }
     }
 }
@@ -121,6 +127,15 @@ pub(super) async fn run_received(
     answer(state, headers, Saved::Received(id, revision), form).await
 }
 
+/// Runs the blocks as they are, and answers with the part of the page that goes beside them.
+pub(super) async fn run_unsaved(
+    state: State<AppState>,
+    headers: HeaderMap,
+    form: Result<Form<Typed>, FormRejection>,
+) -> Response {
+    answer(state, headers, Saved::Unsaved, form).await
+}
+
 /// A report, and who runs it.
 pub(super) struct Running {
     pub(super) operator: StaffId,
@@ -169,10 +184,14 @@ async fn open(
     state: &AppState,
     headers: &HeaderMap,
     saved: Saved,
+    unsaved: Option<Draft>,
 ) -> Result<Opened, Box<Response>> {
     let refuse = |status: StatusCode| Box::new(status.into_response());
     let (session, account) = run_access(state, headers).await?;
     let writes = account.permissions.contains(&Permission::ReportStudio);
+    if matches!(saved, Saved::Unsaved) && !writes {
+        return Err(Box::new(lacks(&[Permission::ReportStudio])));
+    }
     let reader = (state.reports.clone()).ok_or_else(|| refuse(StatusCode::NOT_FOUND))?;
     let from = Arc::clone(&reader);
     let operator = account.id;
@@ -184,7 +203,11 @@ async fn open(
     let listed = named.clone();
     let today = crate::patrons::today(state);
     let loaded = tokio::task::spawn_blocking(move || {
-        let Some(draft) = saved.load(from.as_ref(), operator, writes)? else {
+        let draft = match unsaved {
+            Some(draft) => Some(draft),
+            None => saved.load(from.as_ref(), operator, writes)?,
+        };
+        let Some(draft) = draft else {
             return Ok(None);
         };
         let Ok(report) = definition::open_in(&draft.body, &|named| {
@@ -213,6 +236,7 @@ async fn open(
             Saved::Own(_) if !writes => Box::new(lacks(&[Permission::ReportStudio])),
             Saved::Own(_) => Box::new(Redirect::to(&editor).into_response()),
             Saved::Received(..) => refuse(StatusCode::NOT_FOUND),
+            Saved::Unsaved => refuse(StatusCode::UNPROCESSABLE_ENTITY),
         });
     };
     let t = &state.inner.i18n;
@@ -300,7 +324,7 @@ pub(super) async fn ask(
     headers: HeaderMap,
     saved: Saved,
 ) -> Response {
-    match open(&state, &headers, saved).await {
+    match open(&state, &headers, saved, None).await {
         Ok(opened) => opened.page(&state, StatusCode::OK, &Vec::new(), Outcome::NotAsked),
         Err(response) => *response,
     }
@@ -321,7 +345,13 @@ async fn answer(
     saved: Saved,
     form: Result<Form<Typed>, FormRejection>,
 ) -> Response {
-    let opened = match open(&state, &headers, saved).await {
+    let unsaved = match (saved, &form) {
+        (Saved::Unsaved, Ok(Form(typed))) => Some(written(&state.inner.i18n, typed)),
+        // The definition is in the form that could not be read.
+        (Saved::Unsaved, Err(rejection)) => return rejection.status().into_response(),
+        _ => None,
+    };
+    let opened = match open(&state, &headers, saved, unsaved).await {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -338,6 +368,13 @@ async fn answer(
     if !tokens_match(&opened.session.csrf, token) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    // The page of the editor asks for the questions the first time, with nothing to answer yet.
+    if matches!(saved, Saved::Unsaved)
+        && !opened.offered.is_empty()
+        && values(&typed, "asked").next().is_none()
+    {
+        return opened.page(&state, StatusCode::OK, &typed, Outcome::NotAsked);
+    }
     let answers = match opened.read(t, &typed) {
         Ok(answers) => answers,
         Err(mistakes) => {
@@ -348,7 +385,7 @@ async fn answer(
     let field = |name| values(&typed, name).next();
     let view = View::read(field);
     let refuse = |(status, why)| opened.page(&state, status, &typed, Outcome::Refused(why));
-    if let Some(format) = field("format") {
+    if let Some(format) = field("format").filter(|_| !matches!(saved, Saved::Unsaved)) {
         let Some(format) = files::Format::named(format, &files::csv_options(t, &typed)) else {
             return StatusCode::BAD_REQUEST.into_response();
         };
@@ -368,6 +405,22 @@ async fn answer(
         }
         Ok((view, page)) => opened.page(&state, StatusCode::OK, &typed, Outcome::Ran(view, page)),
         Err(refused) => refuse(refused),
+    }
+}
+
+/// The report the page of the editor sends with the form.
+fn written(t: &I18n, typed: &Typed) -> Draft {
+    let field = |name| values(typed, name).next().unwrap_or_default().trim();
+    let name = match field("name") {
+        "" => t.get("studio-editor-title"),
+        name => name.to_owned(),
+    };
+    Draft {
+        id: 0,
+        revision: 0,
+        name,
+        mode: "blocks".into(),
+        body: field("definition").to_owned(),
     }
 }
 
@@ -408,8 +461,9 @@ impl Opened {
                     report_id,
                     revision: self.revision,
                 }),
-                Saved::Received(..) => None,
+                Saved::Received(..) | Saved::Unsaved => None,
             },
+            unsaved: matches!(self.saved, Saved::Unsaved),
             patron_fields: personal.iter().map(|&name| name.to_owned()).collect(),
         };
         let recorded: Result<Result<(), PreviewError>, _> =
@@ -425,12 +479,14 @@ impl Opened {
         outcome: Outcome,
     ) -> Response {
         let t = &state.inner.i18n;
+        let part = matches!(self.saved, Saved::Unsaved);
         let (mistakes, refusal, result) = match outcome {
             Outcome::NotAsked => (Vec::new(), None, None),
             Outcome::Mistaken(mistakes) => (mistakes, None, None),
             Outcome::Refused(why) => (Vec::new(), Some(why), None),
             Outcome::Ran(view, page) => {
-                let file = (self.running.can_export).then(|| files::csv_options(t, typed));
+                // A file is of a report that is saved.
+                let file = (self.running.can_export && !part).then(|| files::csv_options(t, typed));
                 let answers = typed
                     .iter()
                     .filter(|(name, _)| name.starts_with("q."))
@@ -473,6 +529,7 @@ impl Opened {
                 Saved::Own(id) if self.writes => Some(id),
                 _ => None,
             },
+            part,
             questions,
             refusal,
             result,
@@ -484,7 +541,12 @@ impl Opened {
                 Saved::Received(..) => None,
             },
         };
-        (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+        let head = [(header::CACHE_CONTROL, "no-store")];
+        if part {
+            (status, head, render(&page.as_asked())).into_response()
+        } else {
+            (status, head, render(&page)).into_response()
+        }
     }
 }
 

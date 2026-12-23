@@ -11,6 +11,11 @@ in place of objects, trailing data and fields at the wrong entity level.
 | `Work.title` | One nonblank title string | Preferred Work title, corresponding to the main title of a BIBFRAME Title |
 | `Work.contribution` | Ordered array of single-key objects, each mapping Person or Organization to a nonblank heading | Work contributions with the corresponding native agent kind and heading. Position preserves evidence order and implies no role, authority ID or primary entry. |
 | `Instance.identifiedBy` | Ordered array of single-key Isbn objects | Instance ISBN identifiers, normalized with the domain ISBN check and deduplicated by refusing repeated canonical values |
+| `Work.language` | Ordered array of three lower-case letters, such as `por` | Work languages, by their MARC code list value. See [the wider reading](#the-wider-reading-e7) |
+| `Instance.editionStatement` | One string | Edition statement |
+| `Instance.provisionActivity` | One object with `place`, `agent` and `date`, each optional | Place, publisher and date of publication |
+| `Instance.extent` | One string | Extent |
+| `Instance.seriesStatement` | One string | Series statement |
 
 A fictional example is in the [contract test fixture](../../../crates/elzevir-ai/tests/title-page.json).
 The byte limit is 16 KiB inclusive before JSON decoding. The schema has at most
@@ -26,6 +31,49 @@ to individual values from a known capture or lookup. The input cannot assign its
 own provenance, create an authority, supply Item operational data or execute a catalog
 command. This parser requires no institution configuration or external provider.
 See the [integration plan](../../architecture/ai-assistant-roadmap.md).
+
+## The wider reading (E7)
+
+The first reading had the title, the contributors and the ISBNs. It now has every
+property that a title page or a cataloging-in-publication page states about the
+edition, so that the cataloger types less.
+
+1. **What is read.** The edition statement, the place, publisher and date of
+   publication, the extent and the series statement are transcribed as printed, each
+   as one text of up to 512 bytes, under the same text checks as a title. A text
+   that is not printed is left out. A blank one refuses the whole proposal.
+2. **What is judged.** The language is the only value that the page does not state:
+   the model judges it by the text it reads. The screen says "suggested" beside it,
+   and not "photograph", in the transcription, the comparison and the preview. A code
+   that is not three lower-case letters, or that repeats, refuses the whole proposal.
+   The staff see the language by its name.
+3. **Comparison.** Each new property is compared like the title, trimmed and with its
+   spelling, and the languages as an ordered list. The edition supplies its own
+   values: of the local Instance and its Work, or of the source's record by the
+   ordinary mapping.
+4. **Choice.** Every property still has one decision, and the request that leaves one
+   out is refused. A new property that neither side has starts as "leave out", for
+   there is nothing to decide. The others start open.
+5. **The values that agree.** One button takes, in the choices still open, what does
+   not diverge: the value of the photograph, or of the edition where only the edition
+   has one. A property whose two sides differ stays open, and so does a language that
+   only the model gives, for no edition confirms it. The focus goes to the first
+   property still open, or to "Prepare preview" when none is left. It writes nothing:
+   the preview still shows every value with its origin, and only its approval creates
+   the record.
+6. **Preview and approval.** The preview lists the new properties that have a value.
+   Their origins go to the audit beside the first three, and their values enter the
+   identity of a retry. A confirmation with none of them keeps the identity it had.
+7. **Suggestions for gaps stay as they were:** only the title and the contributors,
+   asked by the ISBN after the comparison with the library's sources. A suggestion
+   with any other property is refused as a whole, because a model that has only an
+   ISBN guesses a publisher or a date.
+8. **At the boundary.** The new properties are those of the record form, and their
+   MARC21 mapping is the existing one: edition `250`, publication `264`, extent `300`,
+   series `490`, language `008` and `041`.
+
+Out: approval without review, classification, dimensions and illustrations, and a
+reading that creates a record with no edition to compare with.
 
 ## Safe review text and diagnostics (IA13c)
 

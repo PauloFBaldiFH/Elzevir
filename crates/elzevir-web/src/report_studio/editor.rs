@@ -15,7 +15,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{I18n, ReportEditor};
 use serde::Deserialize;
 
-use super::questions::runs_here;
+use super::questions::{self, runs_here};
 use super::{access, institution};
 use crate::security::tokens_match;
 use crate::{AppState, render};
@@ -37,6 +37,11 @@ pub(super) fn routes() -> Router<AppState> {
             get(open).post(change),
         )
         .layer(DefaultBodyLimit::max(MAX_FORM))
+        .route(
+            questions::TRY,
+            axum::routing::post(questions::run_unsaved)
+                .layer(DefaultBodyLimit::max(questions::MAX_FORM)),
+        )
 }
 
 /// Where the blocks of a saved report are.
@@ -60,6 +65,8 @@ struct Blocks {
     revision: i64,
     name: String,
     definition: String,
+    /// A newer revision the person saw and saves over.
+    over: Option<i64>,
 }
 
 /// What the page shows.
@@ -74,6 +81,8 @@ struct Shown {
     definition: String,
     saved: bool,
     refusal: Option<String>,
+    /// The revision that came in between, when that is the refusal.
+    newer: Option<i64>,
 }
 
 impl Shown {
@@ -95,6 +104,7 @@ impl Shown {
             source: self.source.map(|n| number("studio-editor-source", n)),
             saved: (self.saved).then(|| number("studio-editor-saved", self.revision)),
             refusal: self.refusal.as_deref(),
+            newer: self.newer,
         };
         (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
     }
@@ -146,7 +156,7 @@ async fn open(
         name: draft.name,
         definition: draft.body,
         saved: opening.saved && draft.revision == latest,
-        refusal: None,
+        ..Shown::default()
     };
     shown.answer(StatusCode::OK, &state.inner.i18n, &session.csrf)
 }
@@ -191,7 +201,7 @@ async fn save(
     }
     let draft = Draft {
         id,
-        revision: blocks.revision,
+        revision: blocks.over.unwrap_or(blocks.revision),
         name: blocks.name.trim().to_owned(),
         mode: "blocks".into(),
         body: blocks.definition,
@@ -230,6 +240,10 @@ async fn save(
         name: sent.name,
         definition: sent.body,
         refusal: Some(refusal.text(t)),
+        newer: match refusal {
+            Refusal::Newer(revision) => Some(revision),
+            _ => None,
+        },
         ..Shown::default()
     };
     shown.answer(refusal.status(), t, &session.csrf)

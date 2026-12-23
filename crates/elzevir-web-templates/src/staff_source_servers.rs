@@ -122,14 +122,16 @@ pub struct SourceServersPage<'a> {
     pub page: Option<String>,
 }
 
-/// The search index of one field of an SRU server.
+/// What a server uses for one search field: its index in SRU, its attributes in Z39.50.
 pub struct ServerIndex {
     /// The name of the field sent.
     pub name: String,
     /// The search field, in words.
     pub label: String,
-    /// The server's index.
+    /// The server's index or attributes.
     pub value: String,
+    /// What holds when it is left blank; empty when the page says it in words.
+    pub usual: String,
     /// The kind of records it belongs to: `bibliographic`, `authority` or `both`.
     pub records: &'static str,
 }
@@ -165,6 +167,10 @@ pub struct ServerForm {
     pub schema: String,
     /// The SRU indexes.
     pub indexes: Vec<ServerIndex>,
+    /// The Bib-1 attributes of every term of a Z39.50 search.
+    pub attributes: String,
+    /// The Bib-1 attributes of each search field.
+    pub field_attributes: Vec<ServerIndex>,
     /// The time limit.
     pub timeout: String,
     /// The country.
@@ -182,6 +188,20 @@ impl ServerForm {
     #[must_use]
     pub fn wrong(&self, field: &str) -> bool {
         self.refused.as_deref() == Some(field)
+    }
+
+    /// Whether the Z39.50 attributes start in view: some are set, or one is refused.
+    #[must_use]
+    pub fn shows_attributes(&self) -> bool {
+        !self.attributes.is_empty()
+            || self
+                .field_attributes
+                .iter()
+                .any(|own| !own.value.is_empty())
+            || self
+                .refused
+                .as_deref()
+                .is_some_and(|field| field.starts_with("atributos"))
     }
 }
 
@@ -308,4 +328,64 @@ pub struct SourceChoiceAnswer<'a> {
     pub t: &'a I18n,
     /// What is kept now.
     pub sources: StationSources,
+}
+
+/// A server of a file that can enter the list.
+pub struct ImportedServer {
+    /// Its place in the list the confirmation carries.
+    pub place: usize,
+    /// The words of its box.
+    pub label: String,
+    /// The name it gets.
+    pub name: String,
+    /// What it answers with, in words.
+    pub records: String,
+    /// The protocol and the record format asked for.
+    pub format: String,
+    /// Its address, with the databases.
+    pub address: String,
+    /// Its country, or empty.
+    pub country: String,
+    /// What changes or gets lost.
+    pub notes: Vec<String>,
+}
+
+/// A server of a file that does not enter.
+pub struct KeptServer {
+    /// Its place in the file.
+    pub number: usize,
+    /// Its name in the file.
+    pub name: String,
+    /// Why.
+    pub why: String,
+}
+
+/// What a file would bring.
+pub struct ServerPreview {
+    /// How many of each.
+    pub summary: String,
+    /// The fields of the file that were not read.
+    pub unread: Option<String>,
+    /// The servers that can enter.
+    pub new: Vec<ImportedServer>,
+    /// The servers already in the list, or twice in the file.
+    pub here: Vec<KeptServer>,
+    /// The servers with a problem.
+    pub problems: Vec<KeptServer>,
+    /// The servers that can enter, as the confirmation sends them.
+    pub list: String,
+}
+
+/// `GET /equipe/admin/servidores/importar`.
+#[derive(Template)]
+#[template(path = "staff_source_import.html")]
+pub struct ServerImportPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Why nothing was read or entered.
+    pub refused: Option<String>,
+    /// What the file sent would bring.
+    pub preview: Option<ServerPreview>,
 }

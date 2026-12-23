@@ -127,7 +127,7 @@ impl SourceServers for Directory {
 #[cfg(test)]
 mod tests {
     use elzevir_app::source_servers::{
-        RecordCharset, RecordSyntax, ServerAccess, ServerState, Z3950Access,
+        QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerState, Z3950Access,
     };
     use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -143,6 +143,7 @@ mod tests {
                 databases: vec!["books".to_owned()],
                 syntax: RecordSyntax::Usmarc,
                 charset: RecordCharset::Auto,
+                query: QuerySettings::default(),
             }),
             timeout_seconds: 10,
             country: None,

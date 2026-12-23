@@ -260,6 +260,17 @@ pub enum ReadHow {
     Kept,
 }
 
+/// Whose report was opened with personal data of patrons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenedReport {
+    /// One of the account's own, by its number.
+    Own(i64),
+    /// One that a colleague shared.
+    Received,
+    /// Blocks in their editor, not saved yet.
+    Unsaved,
+}
+
 /// What a logged command did, in the words of the screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum What {
@@ -379,8 +390,8 @@ pub enum What {
     },
     /// Personal data of patrons in a report was read.
     ReadPatrons {
-        /// The number of the report, for one of the account's own.
-        report: Option<i64>,
+        /// Whose report it was.
+        report: OpenedReport,
         /// The personal fields it read, by their names in the report model.
         fields: Vec<String>,
         /// What was done with it.
@@ -633,7 +644,7 @@ fn report_line(entry: &TrailEntry) -> Option<What> {
             }
         } else {
             What::ReadPatrons {
-                report: Some(report),
+                report: OpenedReport::Own(report),
                 fields,
                 how: ReadHow::Kept,
             }
@@ -644,7 +655,11 @@ fn report_line(entry: &TrailEntry) -> Option<What> {
     }
     let run = serde_json::from_str::<crate::reports::studio::Run>(&entry.command).ok()?;
     (!run.patron_fields.is_empty()).then(|| What::ReadPatrons {
-        report: run.saved.map(|saved| saved.report_id),
+        report: match run.saved {
+            Some(saved) => OpenedReport::Own(saved.report_id),
+            None if run.unsaved => OpenedReport::Unsaved,
+            None => OpenedReport::Received,
+        },
         fields: run.patron_fields,
         how: if run.download.is_some() {
             ReadHow::Downloaded
@@ -871,7 +886,7 @@ fn chosen(
             choice: Choice(key),
             ..
         } => vec![(*key, None)],
-        C::MigrateKoha { values } => values
+        C::MigrateKoha { values } | C::TakeFile { values, .. } => values
             .iter()
             .map(|(Choice(key), value)| (*key, Some(*value)))
             .collect(),

@@ -659,6 +659,24 @@
               }
             }
           },
+          "301": {
+            "description": "The record was merged into another one, at the address in Location.",
+            "headers": {
+              "Location": {
+                "description": "The address of the record that stayed.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "404": {
             "description": "No such Instance, or hidden from the OPAC.",
             "content": {
@@ -1850,6 +1868,7 @@
             "enum": [
               "not_found",
               "gone",
+              "merged",
               "bad_request",
               "unauthorized",
               "locked",

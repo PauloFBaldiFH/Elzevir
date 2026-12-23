@@ -10,8 +10,8 @@ use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{
-    AuthorityEdited, Part, PartChange, PatronPart, ReadHow, ServerPart, TrailEntry, TrailReader,
-    VendorPart, What, describe,
+    AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ReadHow, ServerPart, TrailEntry,
+    TrailReader, VendorPart, What, describe,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
@@ -54,7 +54,7 @@ pub(crate) struct Words<'a> {
     /// The hold whose History this is, if it is one's.
     hold: Option<i64>,
     /// What each batch changed in the patron of the page, by its number.
-    batches: BTreeMap<i64, PartChange>,
+    batches: BTreeMap<i64, Vec<PartChange>>,
 }
 
 /// A line about what the library chose for its catalog; empty for any other line.
@@ -93,7 +93,7 @@ impl<'a> Words<'a> {
     }
 
     /// The same words, with what each batch changed in the patron.
-    pub(crate) fn with_batches(self, batches: BTreeMap<i64, PartChange>) -> Self {
+    pub(crate) fn with_batches(self, batches: BTreeMap<i64, Vec<PartChange>>) -> Self {
         Self { batches, ..self }
     }
 
@@ -227,7 +227,7 @@ impl<'a> Words<'a> {
             | What::RecordDefaults { .. }) => (catalog_choice(t, &what), Vec::new()),
             What::Batch { number, undone, .. } => (
                 said(&[("batch", &number.to_string())]),
-                self.of_batch(number, undone).into_iter().collect(),
+                self.of_batch(number, undone),
             ),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
@@ -272,12 +272,20 @@ impl<'a> Words<'a> {
     }
 
     /// What a batch changed in the patron; its undoing goes the other way.
-    fn of_batch(&self, number: i64, undone: bool) -> Option<TrailChange> {
-        let mut done = self.batches.get(&number)?.clone();
-        if undone {
-            done.values = done.values.map(|(before, after)| (after, before));
-        }
-        Some(change(self.t, &done))
+    fn of_batch(&self, number: i64, undone: bool) -> Vec<TrailChange> {
+        let said = |done: &PartChange| {
+            let mut done = done.clone();
+            if undone {
+                done.values = done.values.map(|(before, after)| (after, before));
+            }
+            change(self.t, &done)
+        };
+        let parts = self.batches.get(&number).into_iter().flatten();
+        // The notices a batch copied from the category: undoing gives back the patron's own.
+        parts
+            .filter(|done| !undone || done.part != Part::Patron(PatronPart::CategoryNotices))
+            .map(said)
+            .collect()
     }
 
     /// A branch by its name, or by its number once it is gone.
@@ -344,7 +352,7 @@ impl<'a> Words<'a> {
 }
 
 /// Personal data of patrons read in a report, by the labels of the fields.
-fn read_patrons(t: &I18n, report: Option<i64>, fields: &[String], how: ReadHow) -> String {
+fn read_patrons(t: &I18n, report: OpenedReport, fields: &[String], how: ReadHow) -> String {
     let patron = elzevir_app::reports::model::EntityId::Patron.entity();
     let fields: Vec<_> = (fields.iter())
         .map(|name| match patron.field(name) {
@@ -353,10 +361,13 @@ fn read_patrons(t: &I18n, report: Option<i64>, fields: &[String], how: ReadHow) 
             None => name.clone(),
         })
         .collect();
-    let report = report.map_or_else(
-        || t.get("trail-reports-run-received"),
-        |number| t.get_with("trail-reports-run-own", "number", &number.to_string()),
-    );
+    let report = match report {
+        OpenedReport::Own(number) => {
+            t.get_with("trail-reports-run-own", "number", &number.to_string())
+        }
+        OpenedReport::Received => t.get("trail-reports-run-received"),
+        OpenedReport::Unsaved => t.get("trail-reports-run-unsaved"),
+    };
     t.get_texts(
         match how {
             ReadHow::Opened => "trail-reports-run-patrons",
@@ -413,6 +424,7 @@ fn part_label(part: Part) -> &'static str {
             ServerPart::Format => "sources-format",
             ServerPart::Charset => "sources-charset",
             ServerPart::Indexes => "sources-indexes",
+            ServerPart::Attributes => "sources-attributes",
             ServerPart::TimeLimit => "sources-timeout-short",
             ServerPart::Country => "sources-country",
         },
