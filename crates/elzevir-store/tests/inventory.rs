@@ -19,6 +19,7 @@ use elzevir_domain::inventory::InventoryProblem;
 use elzevir_domain::inventory::InventoryProblem::{
     NoBarcode, NotScanned, OutOfOrder, UnknownBarcode, WasLost, Withdrawn, WrongPlace,
 };
+use elzevir_domain::shelf_order::ShelfScheme;
 use elzevir_marc::Limits;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -181,6 +182,7 @@ fn a_reading_marks_the_items_seen_and_reports_what_is_wrong() {
             .unwrap(),
         area: area.clone(),
         filters,
+        scheme: ShelfScheme::Dewey,
         compare: true,
         out_of_order: true,
     };

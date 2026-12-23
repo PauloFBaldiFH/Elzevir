@@ -4,6 +4,7 @@
 
 mod blocks;
 mod files;
+mod loans;
 mod pressed;
 mod summaries;
 
