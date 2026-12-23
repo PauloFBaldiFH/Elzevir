@@ -165,6 +165,7 @@
     { "route": "/equipe/relatorios/estudio/{id}/instituicao", "hub": "reports", "kind": "operation", "access": "report_studio::uses_studio", "name": "report-give-title", "from": "/equipe/relatorios/estudio" },
     { "route": "/equipe/relatorios/instituicao", "hub": "reports", "kind": "worklist", "access": "report_studio::runs_reports", "name": "report-all-title" },
     { "route": "/equipe/relatorios/instituicao/grupos", "hub": "reports", "kind": "register", "access": "report_studio::uses_studio", "name": "report-groups-title", "from": "/equipe/relatorios/instituicao" },
+    { "route": "/equipe/relatorios/chaves", "hub": "reports", "kind": "register", "access": "report_studio::runs_reports", "name": "report-keys-title", "from": "/equipe/relatorios/instituicao" },
     { "route": "/equipe/relatorios/instituicao/{id}", "hub": "reports", "kind": "record", "access": "report_studio::uses_studio", "name": "report-all-title" },
     { "route": "/equipe/relatorios/estudio/recebido/{id}/{revision}", "patron_data": true, "hub": "reports", "kind": "operation", "access": "report_studio::uses_studio", "name": "studio-received", "from": "/equipe/relatorios/estudio" },
     { "route": "/equipe/aquisicao/fornecedores/novo", "hub": "acquisitions", "kind": "operation", "access": "vendors::keeps_vendors", "name": "vendors-new" },

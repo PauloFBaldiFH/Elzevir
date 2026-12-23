@@ -365,7 +365,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
             use crate::reports::address::AddressChange as C;
             match change {
                 C::Mark { report_id, .. } | C::Publish { report_id, .. } => of_report(*staff, *report_id),
-                C::NewKey(_) | C::DeleteKey(_) => one(E::StaffAccount, staff.0),
+                C::NewKey(_) | C::DeleteKey { .. } => one(E::StaffAccount, staff.0),
             }
         }
         WriteCommand::DeleteReportResult { by: staff, report_id, .. } => of_report(*staff, *report_id),

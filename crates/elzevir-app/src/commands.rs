@@ -105,7 +105,7 @@ pub enum WriteCommand {
     },
     /// A change to what answers by address, and the keys (reports.md, "Reports by address").
     #[serde(skip)]
-    ChangeReportAddress(StaffId, crate::reports::address::AddressChange),
+    ChangeReportAddress(StaffId, AddressChange),
     /// `reports.bring_groups`: the groups of reports the switch from Koha found, by name. One
     /// already here stays as it is (reports.md, "Reports of the institution", item 8).
     #[serde(skip)]
@@ -319,10 +319,7 @@ enum AuditPayload<'a> {
         minutes: Option<i64>,
     },
     ReportKey {
-        #[serde(skip_serializing_if = "Option::is_none")]
-        name: Option<&'a str>,
-        #[serde(skip_serializing_if = "Option::is_none")]
-        key: Option<i64>,
+        name: &'a str,
     },
     ReportShare {
         report_id: i64,
@@ -1078,14 +1075,8 @@ impl WriteCommand {
                     report_id: *report_id,
                     minutes: None,
                 },
-                AddressChange::NewKey(key) => AuditPayload::ReportKey {
-                    name: Some(&key.name),
-                    key: None,
-                },
-                AddressChange::DeleteKey(key) => AuditPayload::ReportKey {
-                    name: None,
-                    key: Some(key.0),
-                },
+                AddressChange::NewKey(key) => AuditPayload::ReportKey { name: &key.name },
+                AddressChange::DeleteKey { name, .. } => AuditPayload::ReportKey { name },
             },
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
@@ -1308,7 +1299,7 @@ impl WriteCommand {
             | Self::DeleteReportResult { .. }
             | Self::ChangeReportAddress(
                 _,
-                AddressChange::NewKey(_) | AddressChange::DeleteKey(_),
+                AddressChange::NewKey(_) | AddressChange::DeleteKey { .. },
             ) => Permission::RunReports,
             Self::ChangeReportAddress(_, AddressChange::Publish { public: true, .. }) => {
                 Permission::System
@@ -1557,7 +1548,7 @@ impl WriteCommand {
             | Self::DeleteReportResult { .. }
             | Self::ChangeReportAddress(
                 _,
-                AddressChange::NewKey(_) | AddressChange::DeleteKey(_),
+                AddressChange::NewKey(_) | AddressChange::DeleteKey { .. },
             )
             | Self::ChangeReportLibrary {
                 change: LibraryChange::Favorite(_),

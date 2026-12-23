@@ -2,6 +2,8 @@
 //! Reports that answer at an address of the API, and the keys that ask them
 //! (docs/specs/operations/reports.md, "Reports by address").
 
+use std::collections::BTreeSet;
+
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::reports::ReportError;
 use elzevir_app::reports::address::{
@@ -82,9 +84,9 @@ pub(crate) fn change(
             new_key(db, by, key)?;
             Ok(1)
         }
-        AddressChange::DeleteKey(key) => db.execute(
-            "DELETE FROM report_keys WHERE id = ?1 AND staff_id = ?2",
-            [key.0, by.0],
+        AddressChange::DeleteKey { key, name } => db.execute(
+            "DELETE FROM report_keys WHERE id = ?1 AND staff_id = ?2 AND name = ?3",
+            params![key.0, by.0, name],
         ),
     };
     if changed.map_err(StoreError::from)? == 1 {
@@ -120,8 +122,11 @@ fn has(
 
 fn runs(db: &Connection, account: StaffId) -> Result<bool, StoreError> {
     let standing = standing(db, account.0)?;
-    Ok(matches!(standing, Standing::Active(granted)
-        if granted.contains(&Permission::StaffInterface) && may_run(&granted)))
+    Ok(matches!(standing, Standing::Active(granted) if runs_with(&granted)))
+}
+
+fn runs_with(granted: &BTreeSet<Permission>) -> bool {
+    granted.contains(&Permission::StaffInterface) && may_run(granted)
 }
 
 fn new_key(db: &Connection, by: StaffId, key: &NewKey) -> Result<(), CommandFailed<WriteRefusal>> {
@@ -212,24 +217,25 @@ fn addressed(
         (None, Some(administrator)) => StaffId(administrator),
         (None, None) => return Ok(None),
     };
-    if !runs(db, operator)? {
+    let Standing::Active(permissions) = standing(db, operator.0)? else {
+        return Ok(None);
+    };
+    if !runs_with(&permissions) {
         return Ok(None);
     }
     let Some(draft) = body_of(db, report)? else {
         return Ok(None);
     };
     if caller.is_none() {
-        let standing = standing(db, operator.0)?;
-        let administrates = matches!(standing, Standing::Active(granted)
-            if granted.contains(&Permission::System));
         // The last revision may read what the marked one did not.
         let public = opened(&draft).is_some_and(|report| not_public(&report).is_none());
-        if !administrates || !public {
+        if !permissions.contains(&Permission::System) || !public {
             return Ok(None);
         }
     }
     Ok(Some(Addressed {
         operator,
+        permissions,
         draft,
         validity,
     }))
@@ -292,13 +298,18 @@ impl ReportAddresses for ElzevirStore {
     fn key_of(&self, key_hash: &str, today: Date) -> Result<Option<(KeyId, StaffId)>, ReportError> {
         self.readers()
             .read(|db| {
-                db.prepare_cached(
-                    "SELECT id, staff_id FROM report_keys WHERE key_hash = ?1 AND until > ?2",
-                )?
-                .query_row(params![key_hash, today.to_string()], |row| {
-                    Ok((KeyId(row.get(0)?), StaffId(row.get(1)?)))
-                })
-                .optional()
+                let key = db
+                    .prepare_cached(
+                        "SELECT id, staff_id FROM report_keys WHERE key_hash = ?1 AND until > ?2",
+                    )?
+                    .query_row(params![key_hash, today.to_string()], |row| {
+                        Ok((KeyId(row.get(0)?), StaffId(row.get(1)?)))
+                    })
+                    .optional()?;
+                match key {
+                    Some((key, account)) if runs(db, account)? => Ok(Some((key, account))),
+                    _ => Ok::<_, StoreError>(None),
+                }
             })
             .map_err(failed)
     }

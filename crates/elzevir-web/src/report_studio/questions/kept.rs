@@ -23,7 +23,9 @@ use elzevir_web_templates::{I18n, KeptRow, ReportKept, ReportRunLines};
 
 use super::super::lines::{self, View};
 use super::super::{institution, run_access};
-use super::{Opened, Outcome, Refused, Saved, Typed, field_of, files, open, refusal, values, word};
+use super::{
+    Offered, Opened, Outcome, Refused, Saved, Typed, field_of, files, open, refusal, values, word,
+};
 use crate::label_batches::moment;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -70,7 +72,12 @@ pub(super) fn rows(state: &AppState, report: i64, kept: &[KeptResult]) -> Vec<Ke
 }
 
 fn who(t: &I18n, kept: &KeptResult) -> String {
-    (kept.ran_by.clone()).unwrap_or_else(|| t.get("trail-no-account"))
+    let who = (kept.ran_by.clone()).unwrap_or_else(|| t.get("trail-no-account"));
+    if kept.by_address {
+        t.get_with("report-kept-by-address", "who", &who)
+    } else {
+        who
+    }
 }
 
 fn until(t: &I18n, kept: &KeptResult) -> String {
@@ -137,8 +144,9 @@ impl Opened {
             name: self.running.name.clone(),
             body: self.body.clone(),
             ran_on: today,
-            answered: self.answered(t, typed),
+            answered: answered(t, &self.running.report, &self.offered, typed),
             whole: Whole::default(),
+            by_address: None,
         };
         let kept = tokio::task::spawn_blocking(move || {
             let _slot = slot;
@@ -166,31 +174,31 @@ impl Opened {
             Ok(Ok(Err(PreviewError::Unavailable))) | Err(_) => Err(failed()),
         }
     }
+}
 
-    /// The questions with their answers in the words of the page, and the form as it was sent.
-    fn answered(&self, t: &I18n, typed: &Typed) -> Answered {
-        let shown = (self.running.report.questions().zip(&self.offered))
-            .map(|((question, asked), offered)| {
-                let field = field_of(question);
-                let label = (question.title.clone()).unwrap_or_else(|| super::label(t, asked));
-                let answers = values(typed, &field)
-                    .map(|value| {
-                        let picked = offered.as_ref().and_then(|offered| {
-                            let mut offered = offered.iter();
-                            offered.find(|(number, _)| number.to_string() == value)
-                        });
-                        picked.map_or_else(|| value.trim().to_owned(), |(_, name)| name.clone())
-                    })
-                    .collect();
-                (label, answers)
-            })
-            .collect();
-        let typed = (typed.iter())
-            .filter(|(name, _)| name.starts_with("q."))
-            .cloned()
-            .collect();
-        Answered { shown, typed }
-    }
+/// The questions with their answers in the words of the page, and the form as it was sent.
+pub(super) fn answered(t: &I18n, report: &Checked, offered: &[Offered], typed: &Typed) -> Answered {
+    let shown = (report.questions().zip(offered))
+        .map(|((question, asked), offered)| {
+            let field = field_of(question);
+            let label = (question.title.clone()).unwrap_or_else(|| super::label(t, asked));
+            let answers = values(typed, &field)
+                .map(|value| {
+                    let picked = offered.as_ref().and_then(|offered| {
+                        let mut offered = offered.iter();
+                        offered.find(|(number, _)| number.to_string() == value)
+                    });
+                    picked.map_or_else(|| value.trim().to_owned(), |(_, name)| name.clone())
+                })
+                .collect();
+            (label, answers)
+        })
+        .collect();
+    let typed = (typed.iter())
+        .filter(|(name, _)| name.starts_with("q."))
+        .cloned()
+        .collect();
+    Answered { shown, typed }
 }
 
 /// Why a result was not kept, with the limit and what to do.

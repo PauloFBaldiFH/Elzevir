@@ -3,6 +3,8 @@
 //! writer. Two changes that start from the same revision never overwrite one another.
 
 pub(crate) mod address;
+#[cfg(test)]
+mod address_tests;
 pub(crate) mod institution;
 #[cfg(test)]
 mod institution_tests;

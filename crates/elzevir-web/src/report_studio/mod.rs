@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of bounded analytical projections.
 
+mod address;
 mod blocks;
 mod circulation;
 mod editor;
@@ -12,6 +13,7 @@ mod lines;
 #[cfg(test)]
 mod model_tests;
 mod questions;
+pub(crate) use questions::address::report as by_address;
 mod runs;
 #[cfg(test)]
 mod samples;
@@ -1223,6 +1225,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .layer(axum::extract::DefaultBodyLimit::max(2048))
     };
     axum::Router::new()
+        .merge(address::routes())
         .merge(institution::routes())
         .merge(questions::kept::routes())
         .route(

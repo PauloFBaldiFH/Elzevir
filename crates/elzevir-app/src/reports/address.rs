@@ -152,7 +152,12 @@ pub enum AddressChange {
     /// Makes a key for the account that asks.
     NewKey(NewKey),
     /// Deletes a key of the account that asks.
-    DeleteKey(KeyId),
+    DeleteKey {
+        /// The key.
+        key: KeyId,
+        /// Its name, which the History keeps.
+        name: String,
+    },
 }
 
 impl AddressChange {
@@ -167,7 +172,7 @@ impl AddressChange {
             Self::Publish { public: true, .. } => "reports.public",
             Self::Publish { .. } => "reports.public_off",
             Self::NewKey(_) => "reports.new_key",
-            Self::DeleteKey(_) => "reports.delete_key",
+            Self::DeleteKey { .. } => "reports.delete_key",
         }
     }
 }
@@ -186,6 +191,8 @@ pub struct Marked {
 pub struct Addressed {
     /// The account it is read as.
     pub operator: StaffId,
+    /// What that account is permitted.
+    pub permissions: BTreeSet<Permission>,
     /// The report.
     pub draft: Draft,
     /// For how long an answer is given again.

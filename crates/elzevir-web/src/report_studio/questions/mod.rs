@@ -2,6 +2,7 @@
 //! Asks the questions of a saved report and runs it on the report engine
 //! (docs/specs/operations/reports.md, "Report questions" and "Report run").
 
+pub(crate) mod address;
 pub(super) mod files;
 pub(super) mod kept;
 
@@ -19,6 +20,7 @@ use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
 use elzevir_app::reports::studio::{Download, Draft, Operation, PreviewError, Run, RunRevision};
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::acquisitions::amount::DecimalMark;
 use elzevir_web_templates::{I18n, KeptList, ReportAnswer, ReportQuestion, ReportRun};
 
 use super::lines::View;
@@ -147,11 +149,14 @@ struct Opened {
     /// Whether the account writes reports, and does not only run them.
     writes: bool,
     /// For each question, the values to pick from, when it has a list.
-    offered: Vec<Option<Vec<(i64, String)>>>,
+    offered: Vec<Offered>,
 }
 
+/// The values a question offers, when it has a list.
+type Offered = Option<Vec<(i64, String)>>;
+
 /// The key of what a report of version 1 calls something the names of its lists do not say.
-const fn word(named: Named) -> &'static str {
+pub(super) const fn word(named: Named) -> &'static str {
     match named {
         Named::Column(field) => field.dictionary_entry().1,
         Named::From => "studio-ready-from",
@@ -187,13 +192,7 @@ async fn open(
         }) else {
             return Ok(Some((draft, None)));
         };
-        let lists = (report.questions())
-            .filter_map(|(_, asked)| match asked.choice {
-                Some(Choice::Named(list)) if listed(&asked) => Some(list),
-                _ => None,
-            })
-            .collect();
-        let lists = from.list_choices(lists)?;
+        let lists = lists_of(from.as_ref(), &report, &listed)?;
         let kept = match saved {
             Saved::Own(id) => from.kept_results(operator, id, today)?,
             // A copy of one's own keeps its results.
@@ -217,16 +216,7 @@ async fn open(
         });
     };
     let t = &state.inner.i18n;
-    let mut lists = lists.into_iter();
-    let offered = report
-        .questions()
-        .map(|(_, asked)| match asked.choice? {
-            Choice::Named(_) if named(&asked) => lists.next(),
-            Choice::Named(_) => None,
-            Choice::Fixed(list) => Some(lines::fixed(t, list)),
-            Choice::YesNo => Some(lines::yes_or_no(t)),
-        })
-        .collect();
+    let offered = offered(t, &report, lists, &named);
     Ok(Opened {
         session,
         running: Running {
@@ -244,6 +234,64 @@ async fn open(
         writes,
         offered,
     })
+}
+
+/// The lists of the library that the questions of a report offer to an account.
+fn lists_of(
+    reader: &dyn ReportReader,
+    report: &Checked,
+    open_to: &impl Fn(&Asked) -> bool,
+) -> Result<Vec<Vec<(i64, String)>>, ReportError> {
+    let lists = (report.questions())
+        .filter_map(|(_, asked)| match asked.choice {
+            Some(Choice::Named(list)) if open_to(&asked) => Some(list),
+            _ => None,
+        })
+        .collect();
+    reader.list_choices(lists)
+}
+
+/// What each question offers, with those lists.
+fn offered(
+    t: &I18n,
+    report: &Checked,
+    lists: Vec<Vec<(i64, String)>>,
+    open_to: &impl Fn(&Asked) -> bool,
+) -> Vec<Offered> {
+    let mut lists = lists.into_iter();
+    (report.questions())
+        .map(|(_, asked)| match asked.choice? {
+            Choice::Named(_) if open_to(&asked) => lists.next(),
+            Choice::Named(_) => None,
+            Choice::Fixed(list) => Some(lines::fixed(t, list)),
+            Choice::YesNo => Some(lines::yes_or_no(t)),
+        })
+        .collect()
+}
+
+/// Every answer, or what is wrong with each one that is.
+fn given(
+    report: &Checked,
+    offered: &[Offered],
+    typed: &Typed,
+    mark: DecimalMark,
+) -> Result<Vec<Vec<Given>>, Vec<Option<Mistake>>> {
+    let read: Vec<_> = (report.questions().zip(offered))
+        .map(|((question, asked), offered)| {
+            let field = field_of(question);
+            let typed: Vec<_> = values(typed, &field).collect();
+            let numbers = offered.as_ref().map(|offered| {
+                let numbers = offered.iter().map(|(number, _)| *number);
+                numbers.collect::<Vec<_>>()
+            });
+            read(asked, &typed, numbers.as_deref(), mark)
+        })
+        .collect();
+    if read.iter().all(Result::is_ok) {
+        Ok(read.into_iter().flatten().collect())
+    } else {
+        Err(read.into_iter().map(Result::err).collect())
+    }
 }
 
 /// The page before anything is answered.
@@ -331,33 +379,14 @@ fn values<'a>(typed: &'a Typed, field: &'a str) -> impl Iterator<Item = &'a str>
         .map(|(_, value)| value.as_str())
 }
 
-fn field_of(question: &Question) -> String {
+pub(super) fn field_of(question: &Question) -> String {
     format!("q.{}", question.name)
 }
 
 impl Opened {
     /// Every answer, or what is wrong with each one that is.
     fn read(&self, t: &I18n, typed: &Typed) -> Result<Vec<Vec<Given>>, Vec<Option<Mistake>>> {
-        let read: Vec<_> = self
-            .running
-            .report
-            .questions()
-            .zip(&self.offered)
-            .map(|((question, asked), offered)| {
-                let field = field_of(question);
-                let typed: Vec<_> = values(typed, &field).collect();
-                let numbers = offered.as_ref().map(|offered| {
-                    let numbers = offered.iter().map(|(number, _)| *number);
-                    numbers.collect::<Vec<_>>()
-                });
-                read(asked, &typed, numbers.as_deref(), decimal_mark(t))
-            })
-            .collect();
-        if read.iter().all(Result::is_ok) {
-            Ok(read.into_iter().flatten().collect())
-        } else {
-            Err(read.into_iter().map(Result::err).collect())
-        }
+        given(&self.running.report, &self.offered, typed, decimal_mark(t))
     }
 
     /// Notes that the report ran, with the personal fields it read and without its answers. Its
@@ -513,7 +542,7 @@ impl Running {
 }
 
 /// The words of a question whose author gave none.
-fn label(t: &I18n, asked: Asked) -> String {
+pub(super) fn label(t: &I18n, asked: Asked) -> String {
     match (asked.choice, asked.through) {
         // A branch is asked for by what it is to the Item, not by its number.
         (Some(Choice::Named(_)), Some(relation)) if asked.field.name == "id" => {

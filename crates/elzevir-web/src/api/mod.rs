@@ -26,7 +26,7 @@ use crate::AppState;
 
 mod hosts;
 mod patron;
-pub(crate) use patron::bearer;
+pub(crate) use patron::{bearer, bearer_text, unauthorized};
 
 /// The `OpenAPI` document, written by hand and checked against the routes by the tests.
 pub(crate) const OPENAPI: &str = include_str!("openapi.json");
@@ -47,6 +47,8 @@ const ACCOUNT_PATH: &str = "/api/v1/patron/account";
 const LOANS_PATH: &str = "/api/v1/patron/loans";
 /// Path of the note about a loan.
 const NOTE_PATH: &str = "/api/v1/patron/loans/{item}/note";
+/// Path of the result of a report.
+const REPORT_PATH: &str = "/api/v1/reports/{id}";
 /// Path of a loan's renewal.
 const RENEWAL_PATH: &str = "/api/v1/patron/loans/{item}/renewal";
 /// Path of the patron's account lines.
@@ -66,7 +68,8 @@ const MAX_BODY: usize = 4 * 1024;
 /// Every operation the router answers under `/api/v1`, as path and method, each of which
 /// the document describes (spec, item 2).
 #[cfg(test)]
-const OPERATIONS: [(&str, &str); 16] = [
+const OPERATIONS: [(&str, &str); 17] = [
+    (REPORT_PATH, "get"),
     (NOTE_PATH, "put"),
     (OPENAPI_PATH, "get"),
     (SEARCH_PATH, "get"),
@@ -91,6 +94,7 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(OPENAPI_PATH, get(openapi))
         .route(SEARCH_PATH, get(search))
         .route(INSTANCE_PATH, get(instance))
+        .route(REPORT_PATH, get(crate::report_studio::by_address))
         .route(TOKENS_PATH, post(patron::issue))
         .route(CURRENT_TOKEN_PATH, delete(patron::revoke))
         .route(ACCOUNT_PATH, get(patron::account))
