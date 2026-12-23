@@ -1,6 +1,6 @@
 # Return claims: "I already returned it" (v0)
 
-> Status: v0, evolution roadmap item `W3-19` ([doc 03](../../architecture/03-reconstruction-strategy.md)). Based on Koha 26.05.06. Base: [lost Items](lost-items.md), [account](account.md), [check-in](check-in.md), [checkout](checkout.md), [inventory](../catalog/inventory.md). Part 1: the recording on the oracle and the decisions, in the domain. Part 2: the record of a claim, and the commands. Part 3: the screens. Part 4: the switch from Koha. Criterion: **the whole cycle in both outcomes, with the right account in each, against a recorded scenario; the inventory settles the claim when it sees the Item**.
+> Status: v0, evolution roadmap item `W3-19` ([doc 03](../../architecture/03-reconstruction-strategy.md)). Based on Koha 26.05.06. Base: [lost Items](lost-items.md), [account](account.md), [check-in](check-in.md), [checkout](checkout.md), [inventory](../catalog/inventory.md). Part 1: the recording on the oracle and the decisions, in the domain. Part 2: the record of a claim, and the commands. Part 3: the screens. Part 4: the term, the warning and the keeping of claims. Part 5: the books to look for. Part 6: the switch from Koha. Criterion: **the whole cycle in both outcomes, with the right account in each, against a recorded scenario; the inventory settles the claim when it sees the Item**.
 
 A patron says a book on loan was already returned, and it is not on the shelf. Either the library made a mistake at the desk and the book is somewhere in the building, or the book is lost. Until that is known, going on charging the patron is unfair, and forgetting the book loses it. A **claim** keeps the question open, with who said it and when, until the book is found or given up.
 
@@ -22,14 +22,14 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 9. **An inventory that sees the Item** settles the claim even when it was told not to check in what is on loan: a claimed book standing on the shelf is the proof the patron was right.
 10. **Brought by the patron.** The same check-in happens when the patron finds the book at home. The staff can then say so on the claim, which changes only its outcome, for the count of item 15; the account is the same (Koha ships two resolutions, "Returned by patron" and "Found in library").
 11. **Lost.** The staff give the book up, on the claim, where they choose the lost status the Item gets, or at the Item's page or in a batch, by giving it another one. The claim becomes lost, the loan ends, and the patron is charged as in lost-items.md, item 4, unless the claim had already charged them, or the library chose not to charge for a claimed book. A fine posted before becomes `LOST`.
-12. **The term.** The library may choose a number of days after which an open claim becomes lost by itself, in the hourly run, as in item 11. With none, a claim stays open until somebody settles it. Koha has no such term.
+12. **The term.** The library may choose a number of days after which an open claim becomes lost by itself, in the hourly run, as in item 11. With none, a claim stays open until somebody settles it. Koha has no such term. The Item gets the lost status 1, and each claim is given up by its own command, so the History of the patron and of the Item tell it. A claim settled between the run's reading and the command is left as it is, and one about an Item deleted since waits for the staff.
 13. A book found after its claim became lost is found as any lost Item, and the charges are given back. The claim keeps its outcome, and gets the day the Item was found.
 14. **Withdrawn.** A claim recorded by mistake is withdrawn: the lost status the claim gave goes back to 0, a charge it made is given back whole, whatever the rules of a finding say, and the loan goes on, with its fine counted from the due date as if there had been no claim (Koha: deleting the claim, which leaves the status and the charge behind).
 
-### Counting (parts 2 and 3)
+### Counting (parts 3 and 4)
 
-15. The patron record says how many claims the patron has made, and warns above a number the library chooses (Koha: `ClaimReturnedWarningThreshold`, every claim counted whatever its outcome; blank warns at the first). Claims withdrawn do not count. The warning stops nothing.
-16. Settled claims may be erased after a number of days the library chooses (Koha: `CleanUpDatabaseReturnClaims`; blank keeps them).
+15. The patron record says how many claims the patron has made, and warns above a number the library chooses (Koha: `ClaimReturnedWarningThreshold`, every claim counted whatever its outcome; blank warns at the first). Claims withdrawn do not count. The warning stops nothing. It stands with the patron's situation, at the top of the record, and leads to the claims.
+16. Settled claims may be erased after a number of days the library chooses, by the hourly run (Koha: `CleanUpDatabaseReturnClaims`, which waits for `cleanup_database.pl --return-claims`; blank keeps them). An erased claim no longer counts for the warning, as in Koha.
 
 ### Koha's account in both outcomes (part 1)
 
@@ -38,7 +38,7 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 
 ### Choices, privacy and permission (part 2)
 
-19. Two choices of the library, in the group "Returns the patron claims" of the [policy choices](../operations/policy-choices.md): `circulation.return_claims.claim_returned_charge_fee` (Koha: `ClaimReturnedChargeFee`; `ask`, `charge` or `no_charge`, item 5) and `claim_returned_lost_value` (Koha: `ClaimReturnedLostValue`, item 3).
+19. Five choices of the library, in the group "Returns the patron claims" of the [policy choices](../operations/policy-choices.md): `circulation.return_claims.claim_returned_charge_fee` (Koha: `ClaimReturnedChargeFee`; `ask`, `charge` or `no_charge`, item 5) and `claim_returned_lost_value` (Koha: `ClaimReturnedLostValue`, item 3), and, since part 4, `claim_returned_term_days` (no Koha origin, item 12), `claim_returned_warning_threshold` (Koha: `ClaimReturnedWarningThreshold`, item 15) and `clean_up_return_claims_days` (Koha: `CleanUpDatabaseReturnClaims`, item 16). The term and the days kept say, before they are saved, how many claims the next run gives up or erases.
 20. Making and settling a claim need the permission to operate the desk (Koha: `circulate_remaining_permissions`). Both show in the History of the patron and of the Item, without the note.
 21. A claim is personal data of the patron: it is in the copy of their data, it moves with the record kept by a merge, and a record with claims is not deleted as one made by mistake. Anonymizing the patron erases the notes, here and in the audit log, and leaves the claims without a name ([lgpd](lgpd.md)).
 

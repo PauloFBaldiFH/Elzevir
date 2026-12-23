@@ -158,6 +158,12 @@ async fn page(state: &AppState, desk: Desk, patron: PatronId, said: Said) -> Res
         name: full_name(&stored.fields.surname, stored.fields.called()),
         notices: said.notices,
         total: total(t, &made),
+        term: (choices.term_days > 0).then(|| {
+            t.get_numbers(
+                "return-claims-term",
+                &[("days", u64::from(choices.term_days))],
+            )
+        }),
         claims: made.iter().map(|claim| row(t, claim)).collect(),
         statuses: lost_statuses(t, &names, choices),
         asks_charge: choices.charge == ClaimCharge::Ask,
@@ -172,20 +178,22 @@ async fn page(state: &AppState, desk: Desk, patron: PatronId, said: Said) -> Res
     response
 }
 
-/// How many claims count (item 15): all but the withdrawn ones, and how many are open.
-fn total(t: &I18n, claims: &[ReturnClaim]) -> Option<String> {
+/// How many claims count (item 15): all but the withdrawn ones.
+fn counted(claims: &[ReturnClaim]) -> u64 {
     let counted = claims.iter().filter(|claim| !is_withdrawn(claim)).count();
+    u64::try_from(counted).unwrap_or(u64::MAX)
+}
+
+/// How many claims count, and how many are open.
+fn total(t: &I18n, claims: &[ReturnClaim]) -> Option<String> {
+    let counted = counted(claims);
     let open = claims
         .iter()
         .filter(|claim| claim.settled.is_none())
         .count();
-    let number = |count| u64::try_from(count).unwrap_or(u64::MAX);
-    (counted > 0).then(|| {
-        t.get_numbers(
-            "return-claims-total",
-            &[("count", number(counted)), ("open", number(open))],
-        )
-    })
+    let open = u64::try_from(open).unwrap_or(u64::MAX);
+    (counted > 0)
+        .then(|| t.get_numbers("return-claims-total", &[("count", counted), ("open", open)]))
 }
 
 fn is_withdrawn(claim: &ReturnClaim) -> bool {
@@ -515,8 +523,11 @@ pub(crate) async fn on_record(
     let Some(reader) = state.return_claims.clone() else {
         return (loans, PatronClaims::default());
     };
-    let read = tokio::task::spawn_blocking(move || reader.return_claims(patron)).await;
-    let Ok(Ok(claims)) = read else {
+    let read = tokio::task::spawn_blocking(move || {
+        Ok::<_, CirculationDeskError>((reader.return_claims(patron)?, reader.claim_choices()?))
+    })
+    .await;
+    let Ok(Ok((claims, choices))) = read else {
         return (loans, PatronClaims::default());
     };
     for loan in &mut loans {
@@ -524,8 +535,12 @@ pub(crate) async fn on_record(
             .iter()
             .any(|claim| claim.on_loan && claim.settled.is_none() && claim.item.0 == loan.item);
     }
+    let t = &state.inner.i18n;
+    let counted = counted(&claims);
     let said = PatronClaims {
-        total: total(&state.inner.i18n, &claims),
+        warning: (counted > u64::from(choices.warning_threshold))
+            .then(|| t.get_numbers("return-claims-warning", &[("count", counted)])),
+        total: total(t, &claims),
     };
     (loans, said)
 }

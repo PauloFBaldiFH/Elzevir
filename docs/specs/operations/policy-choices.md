@@ -505,6 +505,14 @@
     the lost status a claimed Item gets; zero, the default, uses
     number 1, Lost. Neither has a preview: what patrons will claim is not known,
     and no open claim changes. Its migration adds the two columns.
+    Part 4 adds three: `claim_returned_term_days`, with no Koha origin, the
+    days an open claim waits before the Item is given up as lost;
+    `claim_returned_warning_threshold`, from
+    `ClaimReturnedWarningThreshold`, above which the patron record warns;
+    and `clean_up_return_claims_days`, from `CleanUpDatabaseReturnClaims`,
+    the days a settled claim is kept. Zero is the default of each: no term,
+    a warning at the first claim, and claims kept always. The first and the
+    last have a preview of the claims the next run gives up or erases.
 
 ## 2. Koha origins
 

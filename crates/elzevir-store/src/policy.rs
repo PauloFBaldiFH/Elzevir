@@ -110,7 +110,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patron_age_restriction, patron_self_registration_age_restriction,
                     show_patron_first_name, notice_email, policy_consent,
                     unsubscribe_reflection_days, claim_returned_charge_fee,
-                    claim_returned_lost_value
+                    claim_returned_lost_value, claim_returned_term_days,
+                    claim_returned_warning_threshold, clean_up_return_claims_days
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -182,6 +183,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .as_deref()
                         .and_then(ClaimCharge::from_koha),
                     claim_returned_lost_value: whole(row, 50)?,
+                    claim_returned_term_days: whole(row, 51)?,
+                    claim_returned_warning_threshold: whole(row, 52)?,
+                    clean_up_return_claims_days: whole(row, 53)?,
                 })
             },
         )

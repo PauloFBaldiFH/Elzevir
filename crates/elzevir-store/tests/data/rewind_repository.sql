@@ -1,3 +1,4 @@
+-- Undo migration 283 (its columns go with `circulation_settings` below).
 -- Undo migration 282 (the claims; its choices go with `circulation_settings` below).
 DROP TABLE return_claims;
 -- Undo migration 281 (the permissions to discount and to refund a charge).

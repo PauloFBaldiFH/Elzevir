@@ -1525,6 +1525,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }
+        | CirculationCommand::ForgetReturnClaims { .. }
         | CirculationCommand::AutoRenew { .. } => Permission::CirculationPolicy,
         // Koha: `tools.edit_notices` and `edit_notice_status_triggers`.
         CirculationCommand::SetOverdueNoticeRule(_)

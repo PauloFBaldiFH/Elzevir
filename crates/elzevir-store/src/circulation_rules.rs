@@ -95,6 +95,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::CollectWaitingHold(read) => waiting_holds::collect(connection, read),
         CirculationCommand::ChargeOverdues { at } => charge_overdues(connection, at, &policy),
         CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at),
+        CirculationCommand::ForgetReturnClaims { at } => return_claims::forget(tx, at),
         CirculationCommand::SuspendHold(request) => suspend_hold(connection, request),
         CirculationCommand::ChangeHoldPickup(change) => {
             hold_pickup::change(connection, change, &policy)

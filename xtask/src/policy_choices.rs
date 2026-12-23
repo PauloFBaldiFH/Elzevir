@@ -667,12 +667,8 @@ fn enumeration(
          /// Looks a choice up by its stable key.\n\
          #[must_use]\n\
          pub fn from_key(key: &str) -> Option<Self> {\n\
-         match key {\n",
+         Self::ALL.into_iter().find(|choice| choice.info().key == key)\n}\n}\n",
     );
-    for choice in choices {
-        writeln!(out, "{:?} => Some(Self::{}),", choice.key, choice.variant)?;
-    }
-    out.push_str("_ => None,\n}\n}\n}\n");
     Ok(())
 }
 

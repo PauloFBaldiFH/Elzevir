@@ -6,7 +6,7 @@
 /// The registry's key of a choice, for the stores that write a column per choice.
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
-use elzevir_domain::guarantor::SharedField;
+use elzevir_domain::guarantor::{SharedField, SharedFields};
 use elzevir_domain::high_holds::{IgnoredStatus, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::patron_form::{FormField, FormFields};
@@ -489,6 +489,17 @@ pub enum Impact {
         /// How many accounts.
         accounts: u64,
     },
+    /// The term of a claim of a returned Item: the open claims the next run gives up
+    /// (docs/specs/circulation/return-claims.md, item 12).
+    ClaimsToGiveUp {
+        /// How many claims.
+        claims: u64,
+    },
+    /// The days a settled claim is kept: those the next run erases (item 16).
+    ClaimsToForget {
+        /// How many claims.
+        claims: u64,
+    },
     /// A patron moving their hold to another pickup branch: how many of the holds there are
     /// now their patrons may move, now and with the value previewed
     /// (docs/specs/opac/patron-account.md, item 25b).
@@ -641,6 +652,11 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
         ChoiceKey::ClaimReturnedChargeFee => claim_charge(policy.return_claim_charge()),
         ChoiceKey::ClaimReturnedLostValue => whole(policy.claim_returned_lost_value()),
+        ChoiceKey::ClaimReturnedTermDays => whole(policy.claim_returned_term_days()),
+        ChoiceKey::ClaimReturnedWarningThreshold => {
+            whole(policy.claim_returned_warning_threshold())
+        }
+        ChoiceKey::CleanUpReturnClaimsDays => whole(policy.clean_up_return_claims_days()),
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {
@@ -651,14 +667,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             let resolved = policy.update_messaging_prefs_on_category_change();
             named(resolved.value.koha_name(), resolved.source)
         }
-        ChoiceKey::DependentPrefillFields => {
-            let resolved = policy.dependent_prefill_fields();
-            let set = OptionSet::of(resolved.value.iter().map(SharedField::name));
-            Resolved {
-                value: ChoiceValue::OptionSet(set.unwrap_or(OptionSet::EMPTY)),
-                source: resolved.source,
-            }
-        }
+        ChoiceKey::DependentPrefillFields => shared_fields(policy.dependent_prefill_fields()),
         ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
         ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
         ChoiceKey::PolicyConsent => {
@@ -695,6 +704,14 @@ fn set_of(names: impl Iterator<Item = &'static str>, source: Source) -> Resolved
 fn ignored_statuses(resolved: Resolved<IgnoredStatuses>) -> Resolved<ChoiceValue> {
     set_of(
         resolved.value.iter().map(IgnoredStatus::koha_name),
+        resolved.source,
+    )
+}
+
+/// The fields a dependent takes from the guarantor as a set choice, with its source.
+fn shared_fields(resolved: Resolved<SharedFields>) -> Resolved<ChoiceValue> {
+    set_of(
+        resolved.value.iter().map(SharedField::name),
         resolved.source,
     )
 }

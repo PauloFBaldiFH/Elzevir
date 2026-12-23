@@ -22,6 +22,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::content_images::unused_before;
 use elzevir_app::contents::{ContentCommand, ContentOutput};
 use elzevir_app::patrons::{PatronCommand, PatronOutput, Retention};
+use elzevir_app::return_claims::ReturnClaimCommand;
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_store::ElzevirStore;
 use jiff::tz::TimeZone;
@@ -147,6 +148,45 @@ async fn close_accounts(
     }
 }
 
+/// Gives up the Items whose claim reached the library's term, each by its own command so
+/// that every History tells it, and erases the settled claims past the days they are kept
+/// (docs/specs/circulation/return-claims.md, items 12 and 16).
+async fn settle_claims(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &str) {
+    let (store, at) = (Arc::clone(store), at.clone());
+    let done = tokio::task::spawn_blocking(move || {
+        let due = store.claims_due(&at).ok()?;
+        let mut lost = 0_u64;
+        for claim in due.lost {
+            let command = CirculationCommand::ReturnClaim(ReturnClaimCommand::Settle(claim));
+            match store
+                .submit(WriteCommand::Circulation(command))
+                .ok()?
+                .wait()
+            {
+                Ok(_) => lost += 1,
+                // Somebody settled it, or the book turned up, in the meantime.
+                Err(elzevir_store::CommandFailed::Rejected(_)) => {}
+                Err(_) => return None,
+            }
+        }
+        if due.old > 0 {
+            let command = CirculationCommand::ForgetReturnClaims { at };
+            store
+                .submit(WriteCommand::Circulation(command))
+                .ok()?
+                .wait()
+                .ok()?;
+        }
+        Some((lost, count(due.old)))
+    })
+    .await;
+    let done = done.ok().flatten();
+    // A run with nothing to do is the usual case and stays out of the log.
+    if done != Some((0, 0)) {
+        logging::emit(instance, Event::ReturnClaims(done));
+    }
+}
+
 fn count(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
 }
@@ -268,6 +308,7 @@ pub(crate) async fn run(
         auto_renew(&store, &at, &instance).await;
         queue_notices(&store, &at, phone, &instance).await;
         forget_images(&store, &instance).await;
+        settle_claims(&store, &at, &instance).await;
         close_accounts(&store, &at, policy_published, &instance).await;
         retain(&store, at.date(), retention, &instance).await;
         if let Some(settings) = long_overdue {

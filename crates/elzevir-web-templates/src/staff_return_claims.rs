@@ -22,6 +22,8 @@ pub struct StaffReturnClaims<'a> {
     pub notices: Vec<Notice>,
     /// How many claims count, when any.
     pub total: Option<String>,
+    /// After how many days a claim is given up by itself, when the library chose a term.
+    pub term: Option<String>,
     /// The claims, newest first.
     pub claims: Vec<ReturnClaimRow>,
     /// The lost statuses an Item given up may get: number and name.

@@ -1175,6 +1175,66 @@ const CLAIM_RETURNED_LOST_VALUE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.return_claims.claim_returned_term_days`.
+const CLAIM_RETURNED_TERM_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_term_days",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_term_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-claim-returned-term-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-term-days",
+    search_words: "choice-claim-returned-term-days-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.return_claims.claim_returned_warning_threshold`.
+const CLAIM_RETURNED_WARNING_THRESHOLD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_warning_threshold",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_warning_threshold",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ClaimReturnedWarningThreshold"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-warning-threshold",
+    search_words: "choice-claim-returned-warning-threshold-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.return_claims.clean_up_return_claims_days`.
+const CLEAN_UP_RETURN_CLAIMS_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.clean_up_return_claims_days",
+    domain: ChoiceDomain::Circulation,
+    column: "clean_up_return_claims_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CleanUpDatabaseReturnClaims"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-clean-up-return-claims-days",
+    search_words: "choice-clean-up-return-claims-days-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.service.service_idle`.
 const SERVICE_IDLE: ChoiceInfo = ChoiceInfo {
     key: "circulation.service.service_idle",
@@ -1305,13 +1365,19 @@ pub enum ChoiceKey {
     ClaimReturnedChargeFee,
     /// `circulation.return_claims.claim_returned_lost_value`.
     ClaimReturnedLostValue,
+    /// `circulation.return_claims.claim_returned_term_days`.
+    ClaimReturnedTermDays,
+    /// `circulation.return_claims.claim_returned_warning_threshold`.
+    ClaimReturnedWarningThreshold,
+    /// `circulation.return_claims.clean_up_return_claims_days`.
+    CleanUpReturnClaimsDays,
     /// `circulation.service.service_idle`.
     ServiceIdle,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 50] = [
+    pub const ALL: [Self; 53] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1361,6 +1427,9 @@ impl ChoiceKey {
         Self::RenewalNotice,
         Self::ClaimReturnedChargeFee,
         Self::ClaimReturnedLostValue,
+        Self::ClaimReturnedTermDays,
+        Self::ClaimReturnedWarningThreshold,
+        Self::CleanUpReturnClaimsDays,
         Self::ServiceIdle,
     ];
 
@@ -1419,6 +1488,9 @@ impl ChoiceKey {
             Self::RenewalNotice => &RENEWAL_NOTICE,
             Self::ClaimReturnedChargeFee => &CLAIM_RETURNED_CHARGE_FEE,
             Self::ClaimReturnedLostValue => &CLAIM_RETURNED_LOST_VALUE,
+            Self::ClaimReturnedTermDays => &CLAIM_RETURNED_TERM_DAYS,
+            Self::ClaimReturnedWarningThreshold => &CLAIM_RETURNED_WARNING_THRESHOLD,
+            Self::CleanUpReturnClaimsDays => &CLEAN_UP_RETURN_CLAIMS_DAYS,
             Self::ServiceIdle => &SERVICE_IDLE,
         }
     }
@@ -1426,99 +1498,9 @@ impl ChoiceKey {
     /// Looks a choice up by its stable key.
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
-        match key {
-            "circulation.account_messages.password_change_email" => Some(Self::PasswordChangeEmail),
-            "circulation.account_messages.payment_receipt_email" => Some(Self::PaymentReceiptEmail),
-            "circulation.account_messages.welcome_email" => Some(Self::WelcomeEmail),
-            "circulation.closed_days.charge_fines_on_closed_days" => {
-                Some(Self::ChargeFinesOnClosedDays)
-            }
-            "circulation.closed_days.cumulative_restriction_periods" => {
-                Some(Self::CumulativeRestrictionPeriods)
-            }
-            "circulation.closed_days.fines_calendar" => Some(Self::FinesCalendar),
-            "circulation.closed_days.fines_include_grace_period" => {
-                Some(Self::FinesIncludeGracePeriod)
-            }
-            "circulation.closed_days.overdue_notice_calendar" => Some(Self::OverdueNoticeCalendar),
-            "circulation.closed_days.suspensions_calendar" => Some(Self::SuspensionsCalendar),
-            "circulation.debt.checkout_debt_limit" => Some(Self::CheckoutDebtLimit),
-            "circulation.debt.hold_debt_limit" => Some(Self::HoldDebtLimit),
-            "circulation.debt.overdue_fine_cap" => Some(Self::OverdueFineCap),
-            "circulation.debt.renewal_debt_limit" => Some(Self::RenewalDebtLimit),
-            "circulation.desk_blocks.all_fines_need_override" => Some(Self::AllFinesNeedOverride),
-            "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
-            "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
-            "circulation.desk_blocks.restrict_failed_notices" => Some(Self::RestrictFailedNotices),
-            "circulation.desk_search.item_barcode_fallback_search" => {
-                Some(Self::ItemBarcodeFallbackSearch)
-            }
-            "circulation.due_date.return_before_expiry" => Some(Self::ReturnBeforeExpiry),
-            "circulation.enrolment.cardnumber_longest" => Some(Self::CardnumberLongest),
-            "circulation.enrolment.cardnumber_shortest" => Some(Self::CardnumberShortest),
-            "circulation.enrolment.dependent_prefill_fields" => Some(Self::DependentPrefillFields),
-            "circulation.enrolment.membership_expiry_days_notice" => {
-                Some(Self::MembershipExpiryDaysNotice)
-            }
-            "circulation.enrolment.notice_email" => Some(Self::NoticeEmail),
-            "circulation.enrolment.notify_borrower_departure" => {
-                Some(Self::NotifyBorrowerDeparture)
-            }
-            "circulation.enrolment.patron_age_restriction" => Some(Self::PatronAgeRestriction),
-            "circulation.enrolment.patron_hidden_fields" => Some(Self::PatronHiddenFields),
-            "circulation.enrolment.patron_required_fields" => Some(Self::PatronRequiredFields),
-            "circulation.enrolment.patron_self_registration_age_restriction" => {
-                Some(Self::PatronSelfRegistrationAgeRestriction)
-            }
-            "circulation.enrolment.show_patron_first_name" => Some(Self::ShowPatronFirstName),
-            "circulation.enrolment.update_expiry_date_on_category_change" => {
-                Some(Self::UpdateExpiryDateOnCategoryChange)
-            }
-            "circulation.enrolment.update_messaging_prefs_on_category_change" => {
-                Some(Self::UpdateMessagingPrefsOnCategoryChange)
-            }
-            "circulation.high_holds.decrease_loan_high_holds" => Some(Self::DecreaseLoanHighHolds),
-            "circulation.high_holds.decrease_loan_high_holds_control" => {
-                Some(Self::DecreaseLoanHighHoldsControl)
-            }
-            "circulation.high_holds.decrease_loan_high_holds_duration" => {
-                Some(Self::DecreaseLoanHighHoldsDuration)
-            }
-            "circulation.high_holds.decrease_loan_high_holds_ignore_statuses" => {
-                Some(Self::DecreaseLoanHighHoldsIgnoreStatuses)
-            }
-            "circulation.high_holds.decrease_loan_high_holds_value" => {
-                Some(Self::DecreaseLoanHighHoldsValue)
-            }
-            "circulation.hold_notices.hold_placed_library_email" => {
-                Some(Self::HoldPlacedLibraryEmail)
-            }
-            "circulation.hold_notices.hold_placed_patron_email" => {
-                Some(Self::HoldPlacedPatronEmail)
-            }
-            "circulation.hold_notices.hold_reminder_days" => Some(Self::HoldReminderDays),
-            "circulation.holds.patron_changes_pickup" => Some(Self::PatronChangesPickup),
-            "circulation.loans.patron_loan_notes" => Some(Self::PatronLoanNotes),
-            "circulation.printed_notices.email_overdues_no_email" => {
-                Some(Self::EmailOverduesNoEmail)
-            }
-            "circulation.printed_notices.print_notices_max_lines" => {
-                Some(Self::PrintNoticesMaxLines)
-            }
-            "circulation.privacy.policy_consent" => Some(Self::PolicyConsent),
-            "circulation.privacy.unsubscribe_reflection_days" => {
-                Some(Self::UnsubscribeReflectionDays)
-            }
-            "circulation.renewal_notices.renewal_notice" => Some(Self::RenewalNotice),
-            "circulation.return_claims.claim_returned_charge_fee" => {
-                Some(Self::ClaimReturnedChargeFee)
-            }
-            "circulation.return_claims.claim_returned_lost_value" => {
-                Some(Self::ClaimReturnedLostValue)
-            }
-            "circulation.service.service_idle" => Some(Self::ServiceIdle),
-            _ => None,
-        }
+        Self::ALL
+            .into_iter()
+            .find(|choice| choice.info().key == key)
     }
 }
 
@@ -1547,10 +1529,8 @@ impl CatalogChoiceKey {
     /// Looks a choice up by its stable key.
     #[must_use]
     pub fn from_key(key: &str) -> Option<Self> {
-        match key {
-            "catalog.bin.bin_auto_purge" => Some(Self::BinAutoPurge),
-            "catalog.bin.bin_days" => Some(Self::BinDays),
-            _ => None,
-        }
+        Self::ALL
+            .into_iter()
+            .find(|choice| choice.info().key == key)
     }
 }

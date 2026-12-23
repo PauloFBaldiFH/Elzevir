@@ -1221,6 +1221,9 @@ const MIGRATIONS: &[&str] = &[
     // 282: what patrons say they already returned (return-claims.md), and its two choices,
     // columns added by `circulation_settings::add_return_claim_columns` when missing.
     include_str!("return_claims.sql"),
+    // 283: the term, the warning and the keeping of claims (return-claims.md), columns added
+    // by `circulation_settings::add_return_claim_days_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1380,6 +1383,8 @@ const SECOND_EMAIL_VERSION: i64 = 278;
 const POLICY_ANSWERS_VERSION: i64 = 279;
 /// The migration of the claims of returned Items and of their choices (W3-19).
 const RETURN_CLAIMS_VERSION: i64 = 282;
+/// The migration of the term, the warning and the keeping of those claims (W3-19).
+const RETURN_CLAIM_DAYS_VERSION: i64 = 283;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1631,6 +1636,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         RETURN_CLAIMS_VERSION => {
             crate::circulation_settings::add_return_claim_columns(connection)?;
+        }
+        RETURN_CLAIM_DAYS_VERSION => {
+            crate::circulation_settings::add_return_claim_days_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
