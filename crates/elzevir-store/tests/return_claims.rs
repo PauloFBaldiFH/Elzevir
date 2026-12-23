@@ -835,6 +835,43 @@ fn an_inventory_that_sees_the_item_settles_the_claim_and_ends_the_loan() {
     assert_eq!(open, 0, "the loan ended");
 }
 
+/// The loan of a claim ends by itself in two ways, and each looks at the restriction of an
+/// overdue notice as a return does (docs/specs/circulation/notices.md, item 17a).
+#[test]
+fn a_loan_a_claim_ends_ends_the_overdue_restriction_as_the_library_chose() {
+    for (chosen, left) in [("NULL", 1), ("'when_no_overdue'", 0)] {
+        for paid in [true, false] {
+            let library = library();
+            library.sql(&format!(
+                "UPDATE circulation_settings SET overdue_restriction_end = {chosen}"
+            ));
+            let lent = library.lent();
+            library.sql(&format!(
+                "INSERT INTO patron_restrictions (patron_id, kind, created_at)
+                 VALUES ({}, 'OVERDUES', '2026-12-18')",
+                lent.patron.0
+            ));
+            let claimed = date(2026, 12, 18);
+            library
+                .make(MakeClaim {
+                    charge: true,
+                    ..make(&library, &lent, claimed)
+                })
+                .unwrap();
+            if paid {
+                library.pay(lent.patron, PaymentKind::Payment, date(2026, 12, 19));
+            } else {
+                library.checkin(&lent.barcode, date(2026, 12, 19));
+            }
+            let kept: i64 = library.read(
+                "SELECT count(*) FROM patron_restrictions WHERE patron_id = ?1",
+                lent.patron.0,
+            );
+            assert_eq!(kept, left, "{chosen}, paid: {paid}");
+        }
+    }
+}
+
 #[test]
 fn the_record_lists_the_claims_and_the_history_shows_them_on_the_patron_and_the_item() {
     let library = library();
