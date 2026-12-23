@@ -2,7 +2,7 @@
 //! The declarations of the smaller command families: covers, serials, acquisitions, staff
 //! profiles, patron categories, password recovery, enrolment and detail requests.
 
-use super::{AuditEntity as E, Touched, Touches, Untouched, as_variant, one};
+use super::{AuditEntity as E, Touched, Touches, Untouched, one};
 use crate::basket_groups::GroupCommand;
 use crate::baskets::{BasketCommand, BasketOutput};
 use crate::budgets::{BudgetCommand, BudgetOutput};

@@ -1,0 +1,35 @@
+{# A discount on a charge, or a refund of what was paid of it (docs/specs/circulation/account.md, items 45 to 49). #}
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{% if refund %}{{ t.get("account-refund-title") }}{% else %}{{ t.get("account-discount-title") }}{% endif %}{% endblock %}
+{% block content %}
+<div class="patron-form manual-entry">
+<p class="back-link"><a href="/equipe/leitores/{{ id }}?secao=conta">{{ name }}</a></p>
+<h1>{% if refund %}{{ t.get("account-refund-title") }}{% else %}{{ t.get("account-discount-title") }}{% endif %}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% for row in charge %}<table class="account-lines">
+  <thead><tr><th scope="col">{{ t.get("account-day") }}</th><th scope="col">{{ t.get("account-description") }}</th><th scope="col">{{ t.get("account-amount") }}</th><th scope="col">{{ t.get("account-outstanding") }}</th></tr></thead>
+  <tbody><tr><td>{{ row.day }}</td><td>{{ row.description }}{% if let Some(reason) = row.reason %} <span class="account-reason">{{ reason }}</span>{% endif %}</td><td class="account-money">{{ row.amount }}</td><td class="account-money">{{ row.outstanding }}</td></tr></tbody>
+</table>{% endfor %}
+{% if let Some(most) = most %}
+<p class="form-hint" id="reduction-most">{% if refund %}{{ t.get_with("account-refund-most", "most", most) }}{% else %}{{ t.get_with("account-discount-most", "most", most) }}{% endif %}</p>
+<form method="post" action="/equipe/leitores/{{ id }}/conta/{{ line }}/{% if refund %}reembolso{% else %}desconto{% endif %}" class="registry-contact" data-warn-unsaved{% if warns %}="typed"{% endif %}>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="send" value="{{ send }}">
+  {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}"><p class="desk-branch">{{ t.get("account-manual-desk") }} <strong>{{ desk.name }}</strong></p>{% endif %}{% endfor %}
+  <p><label for="reduction-amount">{{ t.get("account-amount-to-pay") }}</label>
+  <input type="text" id="reduction-amount" name="amount" inputmode="decimal" maxlength="12" required autofocus autocomplete="off" aria-describedby="reduction-most" value="{{ typed.amount }}"></p>
+  {% if refund %}<fieldset><legend>{{ t.get("account-refund-to") }}</legend>
+    <label><input type="radio" name="to" value="patron"{% if !typed.credit %} checked{% endif %}> {{ t.get("account-refund-to-patron") }}</label>
+    <label><input type="radio" name="to" value="credit"{% if typed.credit %} checked{% endif %}> {{ t.get("account-refund-to-credit") }}</label>
+  </fieldset>{% endif %}
+  <p><label for="reduction-reason">{{ t.get("account-manual-reason") }}</label>
+  <textarea id="reduction-reason" name="reason" rows="2" maxlength="500" required aria-describedby="reduction-reason-hint">{{ typed.reason }}</textarea></p>
+  <p class="form-hint" id="reduction-reason-hint">{{ t.get("account-manual-reason-hint") }}</p>
+  <button type="submit">{% if refund %}{{ t.get("account-refund-post") }}{% else %}{{ t.get("account-discount-post") }}{% endif %}</button>
+</form>
+{% else %}
+<p>{% if refund %}{{ t.get("account-refund-none") }}{% else %}{{ t.get("account-discount-none") }}{% endif %}</p>
+{% endif %}
+</div>
+{% endblock %}

@@ -932,6 +932,184 @@ fn the_invoice_lists_the_lines_received_on_it() {
     assert!(!shown.contains("No line was received on this invoice."));
 }
 
+/// The block `id` of the relation map of `page`.
+fn map_block<'p>(page: &'p str, id: &str) -> Option<&'p str> {
+    page.split("<article ")
+        .skip(1)
+        .find(|block| block.contains(&format!("id=\"{id}\"")))
+        .map(|block| block.split_once("</article>").unwrap().0)
+}
+
+/// Two buyers, one of whom also answers the suggestions, and a line that a patron suggested
+/// and of which a part came.
+fn bought_in_part(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for (login, more) in [
+        ("compras", None),
+        ("sugestoes", Some(Permission::PurchaseSuggestions)),
+    ] {
+        store
+            .submit(WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: [Permission::Orders, Permission::StaffInterface]
+                    .into_iter()
+                    .chain(more)
+                    .collect(),
+            }))
+            .unwrap()
+            .wait()
+            .unwrap();
+    }
+    store.shutdown().unwrap();
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT OR IGNORE INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO circulation_policies (id, name) VALUES (40, 'Livro');
+             INSERT INTO patron_categories (id, name, enrolment_months)
+                 VALUES (90, 'Leitores fictícios', 12);
+             INSERT INTO patrons (id, cardnumber, surname, first_name, branch_id, category_id,
+                 enrolled, expires)
+                 VALUES (7, 'FIC0007', 'Sobrenomefictício', 'Lia', 1, 90, '2026-01-01',
+                         '2028-01-01');
+             INSERT INTO suggestions (id, patron_id, title, status, suggested_on)
+                 VALUES (3, 7, 'O romance que pedi', 'ordered', '2027-01-01');
+             INSERT INTO order_line_suggestions (line_id, suggestion_id) VALUES (1, 3);
+             INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
+                 VALUES (21, 10, 'R0021', 1, 1, 40);
+             INSERT INTO order_line_items (item_id, line_id)
+                 SELECT 21, line_id FROM order_line_receipts WHERE parent_id = 1;",
+        )
+        .unwrap();
+}
+
+/// Seven more parts of line 1, received as line 2 was.
+fn more_parts(data: &Path) {
+    let database = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    for id in 3..=9 {
+        database
+            .execute_batch(&format!(
+                "CREATE TEMP TABLE part AS SELECT * FROM order_lines WHERE id = 2;
+                 UPDATE part SET id = {id};
+                 INSERT INTO order_lines SELECT * FROM part;
+                 INSERT INTO order_line_receipts (line_id, parent_id) VALUES ({id}, 1);
+                 DROP TABLE part;"
+            ))
+            .unwrap();
+    }
+}
+
+/// docs/specs/interface/relation-map.md, items 15 to 19.
+#[test]
+fn an_order_line_is_joined_to_where_it_comes_from_and_to_what_came_of_it() {
+    let data = tempfile::tempdir().unwrap();
+    let vendor = library(data.path());
+    received_line(data.path(), vendor);
+    bought_in_part(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let page = get(address, &buyer, "/equipe/aquisicao/linhas/1");
+    assert_status(&page, 200);
+    let shown = body(&page);
+
+    let own = map_block(shown, "linha-1").unwrap();
+    assert!(
+        own.contains("data-parent=\"sugestao-3 cesta-1 fundo-1\""),
+        "{own}"
+    );
+    assert!(
+        own.contains("data-cord-label=\"order of|in the basket|paid by\""),
+        "{own}"
+    );
+    assert!(!own.contains("data-cord-missing"), "{own}");
+    let suggestion = map_block(shown, "sugestao-3").unwrap();
+    assert!(suggestion.contains("O romance que pedi"), "{suggestion}");
+    assert!(!suggestion.contains("href="), "no permission: {suggestion}");
+    let basket = map_block(shown, "cesta-1").unwrap();
+    assert!(
+        basket.contains("href=\"/equipe/aquisicao/cestas/1\""),
+        "{basket}"
+    );
+    let record = map_block(shown, "instancia-10").unwrap();
+    assert!(record.contains("href=\"/equipe/acervo?at="), "{record}");
+    let part = map_block(shown, "linha-2").unwrap();
+    for said in [
+        "data-parent=\"linha-1\" data-cord-label=\"received in part\"",
+        "href=\"/equipe/aquisicao/linhas/2\"",
+        "2 copies",
+        "on invoice NF 9",
+    ] {
+        assert!(part.contains(said), "{said}: {part}");
+    }
+    // The Item went with the part that came.
+    assert_eq!(map_block(shown, "exemplar-21"), None);
+    assert!(!shown.contains("Sobrenomefictício"), "{shown}");
+    assert!(!shown.contains("FIC0007"), "{shown}");
+
+    let page = get(address, &buyer, "/equipe/aquisicao/linhas/2");
+    let shown = body(&page);
+    let own = map_block(shown, "linha-2").unwrap();
+    assert!(
+        own.contains("data-parent=\"linha-1 cesta-1 fundo-1\""),
+        "{own}"
+    );
+    let invoice = map_block(shown, "nota-1").unwrap();
+    assert!(
+        invoice.contains("href=\"/equipe/aquisicao/notas-fiscais/1\""),
+        "{invoice}"
+    );
+    assert!(
+        invoice.contains("data-cord-label=\"received on\""),
+        "{invoice}"
+    );
+    let item = map_block(shown, "exemplar-21").unwrap();
+    assert!(
+        item.contains("data-parent=\"linha-2\" data-cord-label=\"became the item\""),
+        "{item}"
+    );
+
+    // Whoever answers the suggestions has the way to this one.
+    let answers = sign_in(address, "sugestoes");
+    let page = get(address, &answers, "/equipe/aquisicao/linhas/1");
+    let suggestion = map_block(body(&page), "sugestao-3").unwrap();
+    assert!(
+        suggestion.contains("href=\"/equipe/aquisicao/sugestoes/3\""),
+        "{suggestion}"
+    );
+
+    // Six parts are shown, the newest first, and the others are counted.
+    more_parts(data.path());
+    let page = get(address, &buyer, "/equipe/aquisicao/linhas/1");
+    let shown = body(&page);
+    assert!(shown.contains("2 other parts received"), "{shown}");
+    assert!(map_block(shown, "linha-9").is_some());
+    assert_eq!(map_block(shown, "linha-3"), None);
+
+    // Cancelled, the line breaks its cords with what it promised, not with its basket.
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch("UPDATE order_lines SET status = 'cancelled' WHERE id = 1")
+        .unwrap();
+    let page = get(address, &buyer, "/equipe/aquisicao/linhas/1");
+    let shown = body(&page);
+    let own = map_block(shown, "linha-1").unwrap();
+    assert!(
+        own.contains("data-cord-missing=\"sugestao-3 fundo-1\""),
+        "{own}"
+    );
+    let record = map_block(shown, "instancia-10").unwrap();
+    assert!(
+        record.contains("data-cord-label=\"cancelled\" data-cord-missing=\"linha-1\""),
+        "{record}"
+    );
+}
+
 #[test]
 fn a_shipment_from_the_vendor_starts_an_invoice() {
     let data = tempfile::tempdir().unwrap();
