@@ -1931,6 +1931,13 @@ document.addEventListener("submit", async (event) => {
   });
 })();
 
+// A field the browser refuses inside a folded part opens it, or the form would not send and
+// nothing would say why (docs/specs/circulation/patron-form.md, item 13).
+document.addEventListener("invalid", (event) => {
+  const part = event.target.closest("details:not([open])");
+  if (part) part.open = true;
+}, true);
+
 // A form marked data-warn-unsaved asks before the page is left with what was typed in it
 // (interaction patterns, "form with unsaved changes"). The value "typed" says the server gave
 // back a form it refused, whose fields hold what was typed already.

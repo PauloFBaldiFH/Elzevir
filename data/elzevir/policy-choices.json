@@ -447,6 +447,37 @@
       "consumers": ["desk", "opac"]
     },
     {
+      "key": "circulation.enrolment.change_staff_password",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["ForcePasswordResetWhenSetByStaff"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-change-staff-password",
+      "search_words": "choice-change-staff-password-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["opac", "api"]
+    },
+    {
+      "key": "circulation.enrolment.patron_folded_fields",
+      "type": "option_set",
+      "options": ["first_name", "preferred_name", "cpf", "external_id", "date_of_birth", "email", "second_email", "phone", "address", "staff_note"],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["CollapseFieldsPatronAddForm", "PatronQuickAddFields"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-patron-folded-fields",
+      "search_words": "choice-patron-folded-fields-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.enrolment.dependent_prefill_fields",
       "type": "option_set",
       "options": ["surname", "email", "phone", "address"],

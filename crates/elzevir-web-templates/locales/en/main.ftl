@@ -2262,6 +2262,11 @@ patron-new = New patron
 patron-edit = Edit patron
 patron-surname = Surname
 patron-first-name = First name
+patron-more-fields = More fields
+patron-more-fields-filled = { $count ->
+    [one] 1 field filled in
+   *[other] { $count } fields filled in
+ }
 patron-preferred-name = Preferred name
 patron-preferred-name-hint = The name the person uses, such as a chosen name, when it is not the first name. The library calls the person by it everywhere.
 patron-registered-name = first name: { $name }
@@ -2737,6 +2742,12 @@ choice-patron-required-fields-second_email = Second e-mail
 choice-patron-required-fields-phone = Phone
 choice-patron-required-fields-address = Address
 choice-patron-required-fields-staff_note = Staff note
+choice-change-staff-password = When the staff set a patron's password, does the patron have to choose another one the first time they sign in?
+choice-change-staff-password-search = password, first sign-in, change, reset, force, staff, OPAC, patron, ForcePasswordResetWhenSetByStaff
+choice-preview-staff-passwords = { $patrons ->
+    [one] One patron uses a password the staff set, and would be asked for another the next time they use the account.
+   *[other] { $patrons } patrons use a password the staff set, and would be asked for another the next time they use the account.
+}
 choice-patron-hidden-fields = Which fields does the library leave out of the patron form? What is already on file stays, and a field left out is never required.
 choice-patron-hidden-fields-search = patron form, registration, fields, hidden, leave out, unwanted, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = First name
@@ -2749,6 +2760,18 @@ choice-patron-hidden-fields-second_email = Second e-mail
 choice-patron-hidden-fields-phone = Phone
 choice-patron-hidden-fields-address = Address
 choice-patron-hidden-fields-staff_note = Staff note
+choice-patron-folded-fields = Which fields does the desk form keep folded under "More fields"? A required field is never folded.
+choice-patron-folded-fields-search = patron form, registration, fields, fold, collapse, short, quick add, CollapseFieldsPatronAddForm, PatronQuickAddFields
+choice-patron-folded-fields-first_name = First name
+choice-patron-folded-fields-preferred_name = Preferred name
+choice-patron-folded-fields-cpf = ID number
+choice-patron-folded-fields-external_id = External identifier
+choice-patron-folded-fields-date_of_birth = Date of birth
+choice-patron-folded-fields-email = E-mail
+choice-patron-folded-fields-second_email = Second e-mail
+choice-patron-folded-fields-phone = Phone
+choice-patron-folded-fields-address = Address
+choice-patron-folded-fields-staff_note = Staff note
 choice-dependent-prefill-fields = When a dependent is registered, which fields come filled in from the guarantor's record? The staff may change them before saving.
 choice-dependent-prefill-fields-search = dependent, guarantor, guarantee, family, child, minor, fill in, copy, PrefillGuaranteeField
 choice-dependent-prefill-fields-surname = Surname
@@ -5484,6 +5507,8 @@ opac-password-done = Your password changed. You can sign in with it now.
 opac-password-change = Change password
 opac-password-current = Current password
 opac-password-wrong-current = The current password is not right.
+opac-password-staff-set = The library set this password for you. Choose one that only you know to go on to your account.
+opac-password-unchanged = The new password is the one you already have. Choose another one.
 opac-password-changed = Your password changed. Other places where you were signed in were signed out.
 opac-policy = Privacy policy
 opac-policy-read = Read the library's privacy policy (opens in another tab)
@@ -5867,6 +5892,7 @@ patron-password-none = This patron has no password and cannot sign in to the OPA
 patron-password-set = This patron can sign in to the OPAC with the card number and a password.
 patron-password-new = New password
 patron-password-hint = At least 8 characters, and not the card number or the ID number. Tell the patron in person; it is never shown again.
+patron-password-first = The first time they sign in, the patron has to choose another one.
 patron-password-save = Set password
 patron-password-remove = Remove OPAC access
 patron-password-saved = The OPAC password was saved.

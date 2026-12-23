@@ -108,7 +108,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     restrict_failed_notices, patron_changes_pickup, patron_loan_notes,
                     patron_age_restriction, patron_self_registration_age_restriction,
                     show_patron_first_name, notice_email, policy_consent,
-                    unsubscribe_reflection_days
+                    unsubscribe_reflection_days, change_staff_password, patron_folded_fields
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -133,7 +133,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .as_deref()
                         .and_then(SuspensionsCalendar::from_koha),
                     cumulative_restriction_periods: row.get(13)?,
-                    overdue_notice_calendar: row.get::<_, Option<i64>>(14)?.map(|saved| saved != 0),
+                    overdue_notice_calendar: row.get(14)?,
                     decrease_loan_high_holds: row.get(15)?,
                     decrease_loan_high_holds_control: text(row, 16)?
                         .as_deref()
@@ -176,6 +176,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     notice_email: text(row, 46)?.as_deref().and_then(NoticeEmail::from_name),
                     policy_consent: text(row, 47)?.as_deref().and_then(PolicyConsent::from_name),
                     unsubscribe_reflection_days: whole(row, 48)?,
+                    change_staff_password: row.get(49)?,
+                    patron_folded_fields: form_fields(row, 50)?,
                 })
             },
         )
