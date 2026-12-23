@@ -1,8 +1,11 @@
--- Undo migration 300 (the ages of the patron categories).
+-- Undo migration 301 (the ages of the patron categories).
 DROP INDEX patrons_by_category_and_birth;
 ALTER TABLE patron_categories DROP COLUMN next_category_id;
 ALTER TABLE patron_categories DROP COLUMN age_from;
 ALTER TABLE patron_categories DROP COLUMN age_to;
+-- Undo migration 300 (what undoes a merge of authorities).
+DROP TABLE authority_merge_works;
+DROP TABLE authority_merge_undo;
 -- Undo migration 299 (the login of the servers records are copied from).
 DROP TABLE source_server_logins;
 -- Undo migration 298 (the claims; its choices go with `circulation_settings` below).

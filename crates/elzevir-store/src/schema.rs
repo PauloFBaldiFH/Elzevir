@@ -1275,7 +1275,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("return_claims.sql"),
     // 299: the login of the servers records are copied from (copy-cataloging.md, item 10).
     include_str!("source_server_logins.sql"),
-    // 300: the ages of the patron categories (category-ages.md, item 1), columns and index
+    // 300: what undoes a merge of authorities (authority-merge.md, item 56).
+    include_str!("authority_merge_undo.sql"),
+    // 301: the ages of the patron categories (category-ages.md, item 1), columns and index
     // added by `category_ages::add_columns` when missing.
     "SELECT 1;",
 ];
@@ -1460,7 +1462,7 @@ const SELF_RENEWAL_VERSION: i64 = 295;
 /// The migration of the claims of returned Items and of their choices (W3-19).
 const RETURN_CLAIMS_VERSION: i64 = 298;
 /// The version that adds the ages of the patron categories.
-const CATEGORY_AGES_VERSION: i64 = 300;
+const CATEGORY_AGES_VERSION: i64 = 301;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
