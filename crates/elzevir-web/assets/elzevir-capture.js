@@ -136,8 +136,9 @@ function appendText(parent, tag, text = "") {
 function leaveChoices(station) {
   const picks = station.querySelector("[data-picks]");
   // Changing the choice hides replacement rows without deleting their text.
-  const edits = picks.querySelectorAll("fieldset > select, fieldset input");
-  return ![...edits].some(control => control.value) || window.confirm(picks.dataset.discard);
+  const edits = picks.querySelectorAll("fieldset > select, fieldset input, [data-property=languages] select");
+  // A property that neither side has starts as left out: that is no choice of anybody's.
+  return ![...edits].some(control => control.value !== (control.dataset.start ?? "")) || window.confirm(picks.dataset.discard);
 }
 
 const pendingSuggestions = new WeakMap();
@@ -167,6 +168,7 @@ function showComparison(station, page, opener, data) {
     for (const values of [field.photo, field.edition]) {
       const cell = appendText(row, "td", values.length ? "" : "—");
       for (const value of values) appendText(cell, "div", value);
+      if (field.suggested && values.length && values === field.photo) appendText(cell, "small", panel.querySelector("[data-picks]").dataset.suggestion);
     }
     appendText(row, "td", field.status);
   }
@@ -284,11 +286,13 @@ function propertyChoice(parent, field, data, labels, invalidate) {
   const choice = appendText(group, "select");
   choice.setAttribute("aria-label", field.name);
   choice.add(new Option(labels.choose, ""));
-  if (field.photo.length) choice.add(new Option(labels.photo, "photograph"));
+  if (field.photo.length) choice.add(new Option(field.suggested ? labels.suggestion : labels.photo, "photograph"));
   if (field.edition.length) choice.add(new Option(data.origin, "edition"));
   choice.add(new Option(labels.replace, "replace"));
-  const list = field.property !== "title";
-  if (list) choice.add(new Option(labels.omit, "omit"));
+  const list = ["contributions", "isbns", "languages"].includes(field.property);
+  if (field.optional) choice.add(new Option(labels.leave, "omit"));
+  else if (list) choice.add(new Option(labels.omit, "omit"));
+  if (field.optional && !field.photo.length && !field.edition.length) choice.value = choice.dataset.start = "omit";
   const edit = appendText(group, "div");
   edit.hidden = true;
   const rows = appendText(edit, "div");
@@ -301,13 +305,16 @@ function propertyChoice(parent, field, data, labels, invalidate) {
       kind.setAttribute("aria-label", labels.kind);
       for (const [value, name] of data.kinds) kind.add(new Option(name, value));
     }
-    const input = appendText(row, "input");
-    input.type = "text";
+    const input = appendText(row, field.property === "languages" ? "select" : "input");
+    if (field.property === "languages") {
+      input.add(new Option(labels.choose, ""));
+      for (const [value, name] of data.languages) input.add(new Option(name, value));
+    } else input.type = "text";
     input.setAttribute("aria-label", field.name);
     if (list) actionButton(row, labels.remove, () => {
       invalidate();
       row.remove();
-      (rows.querySelector("input") ?? edit.querySelector("button")).focus();
+      (rows.querySelector("input, select") ?? edit.querySelector("button")).focus();
     });
     input.focus();
   }
@@ -320,9 +327,8 @@ function propertyChoice(parent, field, data, labels, invalidate) {
     if (!choice.value) { choice.focus(); return null; }
     if (choice.value !== "replace") return choice.value;
     const values = [...rows.children].map(row => {
-      const value = row.querySelector("input").value;
-      const kind = row.querySelector("select");
-      return kind ? [kind.value, value] : value;
+      const controls = [...row.querySelectorAll("select, input")].map(control => control.value);
+      return controls.length > 1 ? controls : controls[0];
     });
     return { replace: list ? values : values[0] };
   };
@@ -389,6 +395,23 @@ function offerSuggestions(station, picks, data, prepare, invalidate) {
 function fieldChoices(station, picks, data) {
   const labels = picks.dataset;
   const selectors = data.fields.map(field => [field.property, propertyChoice(picks, field, data, labels, invalidate)]);
+  // Takes only what nobody has to judge. A property that differs stays open, and so does a
+  // value that the model judged and no edition confirms.
+  if (data.fields.some(field => field.optional)) actionButton(picks, labels.agreeing, () => {
+    invalidate();
+    let open = null;
+    for (const field of data.fields) {
+      const choice = picks.querySelector(`[data-property="${field.property}"] > select`);
+      if (choice.value) continue;
+      const judged = field.suggested && !field.edition.length;
+      if (field.differs || judged) open ??= choice;
+      else if (field.photo.length) choice.value = "photograph";
+      else if (field.edition.length) choice.value = "edition";
+      else open ??= choice;
+    }
+    status.textContent = open ? labels.remaining : labels.ready;
+    (open ?? prepare).focus();
+  });
   const prepare = actionButton(picks, labels.prepare, () => {
     const choose = {};
     for (const [key, read] of selectors) {
