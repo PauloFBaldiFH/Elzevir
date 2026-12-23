@@ -135,6 +135,8 @@ pub(crate) enum Count {
     /// Catalog: deletions past the period the bin keeps them; the line opens the bin with
     /// only them.
     PastBin,
+    /// Catalog: groups of records that share a number.
+    DuplicateRecords,
     /// Catalog: every operator's staged import batches.
     StagedBatches,
     /// Authorities: the operator's own authority import batches.

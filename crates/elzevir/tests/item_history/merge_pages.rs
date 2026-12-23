@@ -6,11 +6,12 @@
 use std::path::Path;
 
 use elzevir_app::catalog::{
-    CatalogCommand, CatalogOutput, ItemData, NewInstance, NewItem, NewRecord, RecordItems,
+    CatalogCommand, CatalogOutput, ItemData, NewIdentifier, NewInstance, NewItem, NewRecord,
+    RecordItems,
 };
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::staff::{Permission, hash_password};
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 use elzevir_domain::statement::Description;
 
 use super::bin_pages::{number, restore};
@@ -19,6 +20,11 @@ use crate::{assert_status, library, open, request, sign_in, start, stock, submit
 
 /// Another record of the same book, with this Item.
 pub(super) fn repeated(data: &Path, barcode: &str) -> InstanceId {
+    numbered(data, barcode, &[])
+}
+
+/// Another record of the same book, with this Item and these ISBNs.
+pub(super) fn numbered(data: &Path, barcode: &str, isbns: &[&str]) -> InstanceId {
     let store = open(data);
     let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = submit(
         &store,
@@ -39,6 +45,14 @@ pub(super) fn repeated(data: &Path, barcode: &str) -> InstanceId {
             instance: NewInstance {
                 title: "Dom Casmurro".to_owned(),
                 publisher: Some("Garnier".to_owned()),
+                identifiers: isbns
+                    .iter()
+                    .map(|isbn| NewIdentifier {
+                        kind: IdentifierKind::Isbn,
+                        value: (*isbn).to_owned(),
+                        qualifier: None,
+                    })
+                    .collect(),
                 ..NewInstance::default()
             },
         }))),
@@ -60,7 +74,7 @@ pub(super) fn repeated(data: &Path, barcode: &str) -> InstanceId {
 }
 
 /// Who may merge records, and see what else the catalog shows.
-fn merger(data: &Path) {
+pub(super) fn merger(data: &Path) {
     let store = open(data);
     submit(
         &store,
