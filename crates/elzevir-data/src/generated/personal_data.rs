@@ -604,6 +604,20 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         ),
     },
     PersonalTable {
+        table: "donors",
+        links: &["patron_id"],
+        through: None,
+        personal: &["name", "address", "email", "phone", "notes"],
+        other: &["id", "row_version", "kind", "created_on"],
+        export: &["donor"],
+        anonymized: Anonymized::Unlinked,
+        movement: &[("patron_id", Movement::Donor)],
+        why: None,
+        statement: Some(
+            "UPDATE donors SET patron_id = NULL, name = NULL, address = NULL, email = NULL, phone = NULL, notes = NULL WHERE patron_id = ?1",
+        ),
+    },
+    PersonalTable {
         table: "serial_alerts",
         links: &["patron_id"],
         through: None,

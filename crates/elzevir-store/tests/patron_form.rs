@@ -244,6 +244,7 @@ fn a_required_field_is_refused_when_empty() {
         patron: before,
         row_version,
         category_notices: false,
+        checked_on: None,
         fields: bare("1"),
     };
     assert_eq!(
@@ -368,6 +369,7 @@ fn a_card_number_has_the_length_of_the_library() {
             patron: old,
             row_version,
             category_notices: false,
+            checked_on: None,
             fields,
         })))
     };
@@ -456,6 +458,7 @@ fn an_age_limit_refuses_a_registration() {
             patron: grown,
             row_version,
             category_notices: false,
+            checked_on: None,
             fields: PatronFields {
                 surname: surname.to_owned(),
                 ..born("1", date_of_birth)

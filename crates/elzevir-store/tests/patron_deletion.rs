@@ -282,6 +282,7 @@ fn a_record_without_movement_goes_completely() {
     library
         .run(PatronCommand::Update(Box::new(PatronUpdate {
             category_notices: false,
+            checked_on: None,
             patron,
             row_version: 1,
             fields: corrected,
