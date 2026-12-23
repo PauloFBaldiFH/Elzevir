@@ -167,7 +167,7 @@ mod tests {
                 "{fields:?}"
             );
             if period == "0" && asked.is_none() {
-                // DEV-0025: a time of zero is no time here, not a hold for its own day.
+                // DEV-0027: a time of zero is no time here, not a hold for its own day.
                 assert_eq!((day(queued), day(back)), (Some(placed), Some(placed)));
                 assert_eq!(queue_end(placed, asked, default), None);
                 same_day += 1;
