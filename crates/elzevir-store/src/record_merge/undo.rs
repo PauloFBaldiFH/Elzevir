@@ -1,72 +1,136 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `catalog.undo_merge`: a merge is undone whole, or refused with everything that stands in
-//! the way (docs/specs/catalog/record-merge.md, items 15 to 17; ADR 0026, decision 9).
+//! the way (docs/specs/catalog/record-merge.md, items 15 to 17; ADR 0026, decision 9). The merges
+//! of Works and Hubs are undone in `undo_titles`.
 
 use std::collections::HashSet;
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
-use elzevir_app::record_bin::Unfit;
+use elzevir_app::commands::WriteRefusal;
+use elzevir_app::record_bin::{Restored, Unfit};
 use elzevir_app::record_merge::{
-    FORMAT, Manifest, NamedBy, Side, Standing, UndoMerge, UnmergeRefusal, Unmerged,
+    FORMAT, Manifest, Moved, NamedBy, Side, Standing, UndoMerge, UnmergeRefusal, Unmerged,
 };
 use elzevir_app::undo::{InstancePart, instance_parts};
-use elzevir_domain::catalog::{BatchId, InstanceId, ItemId};
-use elzevir_domain::statement::EntityKind;
+use elzevir_domain::catalog::{BatchId, InstanceId};
+use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
 
-use super::{Checked, DOMAIN, changed_since, moving, record, show};
+use super::{Checked, DOMAIN, changed_since, each, moving, show, undo_titles};
 use crate::cached::CachedStatements;
 use crate::catalog::{record_changed, refused};
 use crate::editing::refresh_identifier_keys;
-use crate::record_bin::{bring_back, instance_now, write_instance};
+use crate::record_bin::{bring_back, entity, instance_now, write_instance};
 use crate::statements::{
-    changed, current_version, kind_number, read_description, store_description,
+    changed, current_version, kind_number, kind_of, read_description, store_description,
 };
-use crate::{StoreError, WriteTx, host_links};
+use crate::{CommandFailed, StoreError, WriteTx, host_links};
 
 /// A merge that stands, as its rows say.
-struct Merge {
-    batch: BatchId,
+pub(super) struct Merge {
+    pub(super) batch: BatchId,
     /// The audit entry of the merge.
-    deletion: i64,
-    kept: InstanceId,
-    absorbed: InstanceId,
-    manifest: Manifest,
+    pub(super) deletion: i64,
+    pub(super) kept: EntityRef,
+    pub(super) absorbed: EntityRef,
+    manifest: String,
+}
+
+impl Merge {
+    /// What the merge kept, in the shape of its level.
+    pub(super) fn manifest<Kept: DeserializeOwned>(&self) -> Result<Kept, StoreError> {
+        #[derive(Deserialize)]
+        struct Format {
+            format: u32,
+        }
+        let Format { format } = serde_json::from_str(&self.manifest)?;
+        if format > FORMAT {
+            return Err(StoreError::Serialize(format!(
+                "the manifest of batch {} has the newer format {format}",
+                self.batch.0
+            )));
+        }
+        Ok(serde_json::from_str(&self.manifest)?)
+    }
+}
+
+pub(super) fn stopped(refusal: UnmergeRefusal) -> CommandFailed<WriteRefusal> {
+    refused(CatalogRefusal::Unmerge(refusal))
+}
+
+/// Refuses when something stands in the way.
+pub(super) fn free(standing: Vec<Standing>) -> Checked<()> {
+    if standing.is_empty() {
+        Ok(())
+    } else {
+        Err(stopped(UnmergeRefusal::Kept(standing)))
+    }
 }
 
 /// `catalog.undo_merge`.
 pub(crate) fn undo_merge(tx: &WriteTx<'_>, command: UndoMerge) -> Checked<CatalogOutput> {
     let connection = tx.connection();
-    let stopped = |refusal| refused(CatalogRefusal::Unmerge(refusal));
     let merge = read(connection, command.batch)?.map_err(stopped)?;
-    let standing = standing(connection, &merge)?;
-    if !standing.is_empty() {
-        return Err(stopped(UnmergeRefusal::Kept(standing)));
+    if let Some(gone) = kept_gone(connection, merge.kept)? {
+        // What is with the record it went into would all be named as elsewhere.
+        return Err(stopped(UnmergeRefusal::Kept(vec![gone])));
     }
-    let Merge {
-        batch,
-        deletion,
-        kept,
-        absorbed,
-        manifest,
-    } = merge;
-    // From here on what named the absorbed record leads to it again.
+    match merge.kept.entity {
+        EntityKind::Hub => undo_titles::hubs(tx, &merge),
+        EntityKind::Work => undo_titles::works(tx, &merge),
+        _ => instances(tx, &merge),
+    }
+}
+
+/// Why the kept record is not there, when it is not.
+fn kept_gone(connection: &Connection, kept: EntityRef) -> Result<Option<Standing>, StoreError> {
+    if current_version(connection, kept)?.is_some() {
+        return Ok(None);
+    }
+    let into: Option<i64> = connection
+        .query_row_cached(
+            "SELECT batch_id FROM record_merges
+             WHERE entity_kind = ?1 AND absorbed_id = ?2 AND active = 1",
+            params![kind_number(kept.entity), kept.id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(Some(into.map_or(Standing::KeptGone(kept), |batch| {
+        Standing::KeptAbsorbed(BatchId(batch))
+    })))
+}
+
+/// Closes the batch: from here on what named the absorbed record leads to it again.
+pub(super) fn close(tx: &WriteTx<'_>, batch: BatchId) -> Result<(), StoreError> {
+    let connection = tx.connection();
+    connection.execute_cached(
+        "UPDATE record_merges SET active = 0 WHERE batch_id = ?1",
+        params![batch.0],
+    )?;
+    connection.execute_cached(
+        "UPDATE operation_batches
+         SET undone_at = unixepoch(), undone_by = (SELECT id FROM staff_accounts WHERE id = ?2)
+         WHERE id = ?1",
+        params![batch.0, tx.actor()],
+    )?;
+    Ok(())
+}
+
+/// The undoing of a merge of Instances.
+fn instances(tx: &WriteTx<'_>, merge: &Merge) -> Checked<CatalogOutput> {
+    let connection = tx.connection();
+    let manifest: Manifest = merge.manifest()?;
+    let (batch, kept, absorbed) = (
+        merge.batch,
+        InstanceId(merge.kept.id),
+        InstanceId(merge.absorbed.id),
+    );
+    free(standing(connection, kept, &manifest)?)?;
     let owners = host_links::owners(connection, kept.0, None)?;
-    connection
-        .execute_cached(
-            "UPDATE record_merges SET active = 0 WHERE batch_id = ?1",
-            params![batch.0],
-        )
-        .map_err(StoreError::from)?;
-    connection
-        .execute_cached(
-            "UPDATE operation_batches
-             SET undone_at = unixepoch(), undone_by = (SELECT id FROM staff_accounts WHERE id = ?2)
-             WHERE id = ?1",
-            params![batch.0, tx.actor()],
-        )
-        .map_err(StoreError::from)?;
-    let restored = bring_back(tx, deletion)?;
+    close(tx, batch)?;
+    let restored = bring_back(tx, merge.deletion)?;
     let mut unfit = restored.unfit.clone();
 
     moving::to_absorbed(connection, kept, absorbed, &manifest.moved)?;
@@ -89,25 +153,30 @@ pub(crate) fn undo_merge(tx: &WriteTx<'_>, command: UndoMerge) -> Checked<Catalo
     }
     record_changed(tx, absorbed)?;
 
-    let above = restored
-        .entities()
-        .into_iter()
-        .filter(|back| matches!(back.entity, EntityKind::Hub | EntityKind::Work))
-        .collect();
     let now = instance_now(connection, absorbed)?;
     Ok(CatalogOutput::Unmerged(Unmerged {
         batch,
-        kept,
-        absorbed,
-        work: now.work,
-        items: items_of(connection, absorbed)?,
-        above,
+        kept: merge.kept,
+        absorbed: merge.absorbed,
+        above: Some(entity(EntityKind::Work, now.work.0)),
+        moved: each(EntityKind::Item, items_of(connection, absorbed)?),
+        restored: above(&restored, merge.absorbed),
         named,
         unfit,
     }))
 }
 
-fn add(unfits: &mut Vec<Unfit>, more: Vec<Unfit>) {
+/// The Hubs and Works that came back with `absorbed`.
+pub(super) fn above(restored: &Restored, absorbed: EntityRef) -> Vec<EntityRef> {
+    restored
+        .entities()
+        .into_iter()
+        .filter(|back| matches!(back.entity, EntityKind::Hub | EntityKind::Work))
+        .filter(|back| *back != absorbed)
+        .collect()
+}
+
+pub(super) fn add(unfits: &mut Vec<Unfit>, more: Vec<Unfit>) {
     for unfit in more {
         if !unfits.contains(&unfit) {
             unfits.push(unfit);
@@ -115,10 +184,10 @@ fn add(unfits: &mut Vec<Unfit>, more: Vec<Unfit>) {
     }
 }
 
-fn items_of(connection: &Connection, instance: InstanceId) -> Result<Vec<ItemId>, StoreError> {
+fn items_of(connection: &Connection, instance: InstanceId) -> Result<Vec<i64>, StoreError> {
     Ok(connection
         .prepare_cached("SELECT id FROM items WHERE instance_id = ?1 ORDER BY id")?
-        .query_map(params![instance.0], |row| row.get(0).map(ItemId))?
+        .query_map(params![instance.0], |row| row.get(0))?
         .collect::<rusqlite::Result<_>>()?)
 }
 
@@ -129,70 +198,62 @@ fn read(
 ) -> Result<Result<Merge, UnmergeRefusal>, StoreError> {
     let found = connection
         .query_row_cached(
-            "SELECT m.audit_seq, b.undone_at, m.kept_id, m.absorbed_id, m.manifest
+            "SELECT m.entity_kind, m.kept_id, m.absorbed_id, m.audit_seq, b.undone_at, m.manifest
              FROM operation_batches b JOIN record_merges m ON m.batch_id = b.id
-             WHERE b.id = ?1 AND b.domain = ?2 AND m.entity_kind = ?3",
-            params![batch.0, DOMAIN, kind_number(EntityKind::Instance)],
+             WHERE b.id = ?1 AND b.domain = ?2",
+            params![batch.0, DOMAIN],
             |row| {
-                let undone: Option<i64> = row.get(1)?;
-                let manifest: Option<String> = row.get(4)?;
+                let undone: Option<i64> = row.get(4)?;
+                let manifest: Option<String> = row.get(5)?;
+                let blocks: (i64, i64, i64, i64) =
+                    (row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?);
                 Ok(match (undone, manifest) {
                     (Some(_), _) => Err(UnmergeRefusal::Undone(batch)),
                     (None, None) => Err(UnmergeRefusal::Purged(batch)),
-                    (None, Some(manifest)) => {
-                        let instance = |at| row.get(at).map(InstanceId);
-                        Ok((row.get(0)?, instance(2)?, instance(3)?, manifest))
-                    }
+                    (None, Some(manifest)) => Ok((blocks, manifest)),
                 })
             },
         )
         .optional()?;
-    let (deletion, kept, absorbed, manifest) = match found {
+    let ((kind, kept, absorbed, deletion), manifest) = match found {
         None => return Ok(Err(UnmergeRefusal::Unknown(batch))),
         Some(Err(refusal)) => return Ok(Err(refusal)),
         Some(Ok(found)) => found,
     };
-    let manifest: Manifest = serde_json::from_str(&manifest)?;
-    if manifest.format > FORMAT {
-        return Err(StoreError::Serialize(format!(
-            "the manifest of batch {} has the newer format {}",
-            batch.0, manifest.format
-        )));
-    }
+    let kind = kind_of(kind)?;
     Ok(Ok(Merge {
         batch,
         deletion,
-        kept,
-        absorbed,
+        kept: entity(kind, kept),
+        absorbed: entity(kind, absorbed),
         manifest,
     }))
 }
 
-/// Everything that stands in the way (item 17).
-fn standing(connection: &Connection, merge: &Merge) -> Result<Vec<Standing>, StoreError> {
-    let kept = merge.kept;
-    if current_version(connection, record(kept))?.is_none() {
-        // What is with the record it went into would all be named as elsewhere.
-        let into: Option<i64> = connection
-            .query_row_cached(
-                "SELECT batch_id FROM record_merges
-                 WHERE entity_kind = ?1 AND absorbed_id = ?2 AND active = 1",
-                params![kind_number(EntityKind::Instance), kept.0],
-                |row| row.get(0),
-            )
-            .optional()?;
-        return Ok(vec![into.map_or(Standing::KeptGone(kept), |batch| {
-            Standing::KeptAbsorbed(BatchId(batch))
-        })]);
-    }
+/// Everything that stands in the way of undoing a merge of Instances (item 17).
+fn standing(
+    connection: &Connection,
+    kept: InstanceId,
+    manifest: &Manifest,
+) -> Result<Vec<Standing>, StoreError> {
     let mut found = Vec::new();
-    let parts = changed_since(&merge.manifest, &instance_now(connection, kept)?);
+    let parts = changed_since(manifest, &instance_now(connection, kept)?);
     if !parts.is_empty() {
         found.push(Standing::Changed(parts));
     }
-    rows(connection, merge, &mut found)?;
-    holds(connection, merge, &mut found)?;
-    for named in &merge.manifest.named {
+    rows(connection, kept, &manifest.moved, &mut found)?;
+    holds(connection, manifest, &mut found)?;
+    renamed_since(connection, &manifest.named, &mut found)?;
+    Ok(found)
+}
+
+/// The entities whose statements the merge changed and that changed since.
+pub(super) fn renamed_since(
+    connection: &Connection,
+    named: &[NamedBy],
+    found: &mut Vec<Standing>,
+) -> Result<(), StoreError> {
+    for named in named {
         // One that went since has nothing to go back.
         if current_version(connection, named.subject)?.is_some()
             && read_description(connection, named.subject)? != named.after
@@ -200,16 +261,56 @@ fn standing(connection: &Connection, merge: &Merge) -> Result<Vec<Standing>, Sto
             found.push(Standing::Named(named.subject));
         }
     }
-    Ok(found)
+    Ok(())
+}
+
+/// Where a block that moved with a merge is now.
+pub(super) fn whereabouts(
+    connection: &Connection,
+    block: EntityRef,
+    kept: i64,
+) -> Result<Option<Standing>, StoreError> {
+    let (sql, bin) = match block.entity {
+        EntityKind::Item => (
+            "SELECT instance_id FROM items WHERE id = ?1",
+            "SELECT 1 FROM deleted_items WHERE id = ?1 AND purged_at IS NULL",
+        ),
+        EntityKind::Instance => (
+            "SELECT work_id FROM instances WHERE id = ?1",
+            "SELECT 1 FROM deleted_instances WHERE id = ?1 AND purged_at IS NULL",
+        ),
+        _ => (
+            "SELECT hub_id FROM works WHERE id = ?1",
+            "SELECT 1 FROM deleted_works WHERE id = ?1 AND purged_at IS NULL",
+        ),
+    };
+    let at: Option<Option<i64>> = connection
+        .query_row_cached(sql, params![block.id], |row| row.get(0))
+        .optional()?;
+    Ok(match at {
+        Some(at) if at == Some(kept) => None,
+        Some(_) => Some(Standing::Elsewhere(block)),
+        None => connection
+            .prepare_cached(bin)?
+            .exists(params![block.id])?
+            .then_some(Standing::InBin(block)),
+    })
 }
 
 /// The rows that moved and are with a third record now.
 fn rows(
     connection: &Connection,
-    merge: &Merge,
+    kept: InstanceId,
+    moved: &Moved,
     found: &mut Vec<Standing>,
 ) -> Result<(), StoreError> {
-    let moved = &merge.manifest.moved;
+    for &item in &moved.items {
+        found.extend(whereabouts(
+            connection,
+            entity(EntityKind::Item, item),
+            kept.0,
+        )?);
+    }
     let at = |sql: &str, id: i64| -> rusqlite::Result<Option<InstanceId>> {
         connection
             .query_row_cached(sql, params![id], |row| {
@@ -218,24 +319,8 @@ fn rows(
             .optional()
             .map(Option::flatten)
     };
-    for &item in &moved.items {
-        match at("SELECT instance_id FROM items WHERE id = ?1", item)? {
-            Some(instance) if instance == merge.kept => {}
-            Some(_) => found.push(Standing::ItemElsewhere(item)),
-            None => {
-                let in_bin = connection
-                    .prepare_cached(
-                        "SELECT 1 FROM deleted_items WHERE id = ?1 AND purged_at IS NULL",
-                    )?
-                    .exists(params![item])?;
-                if in_bin {
-                    found.push(Standing::ItemDeleted(item));
-                }
-            }
-        }
-    }
     let elsewhere = |sql: &str, row: i64| -> rusqlite::Result<bool> {
-        Ok(at(sql, row)?.is_some_and(|instance| instance != merge.kept))
+        Ok(at(sql, row)?.is_some_and(|instance| instance != kept))
     };
     for &row in &moved.subscriptions {
         if elsewhere("SELECT instance_id FROM subscriptions WHERE id = ?1", row)? {
@@ -255,7 +340,7 @@ fn rows(
     if let Some(deposit) = &moved.deposit {
         let elsewhere = connection
             .prepare_cached("SELECT 1 FROM repo_deposits WHERE hex(id) = ?1 AND instance_id <> ?2")?
-            .exists(params![deposit, merge.kept.0])?;
+            .exists(params![deposit, kept.0])?;
         if elsewhere {
             found.push(Standing::Deposit);
         }
@@ -266,11 +351,11 @@ fn rows(
 /// The holds waiting, or in transit, with an Item that goes to the other side.
 fn holds(
     connection: &Connection,
-    merge: &Merge,
+    manifest: &Manifest,
     found: &mut Vec<Standing>,
 ) -> Result<(), StoreError> {
-    let moved: HashSet<i64> = merge.manifest.moved.items.iter().copied().collect();
-    for hold in &merge.manifest.queue {
+    let moved: HashSet<i64> = manifest.moved.items.iter().copied().collect();
+    for hold in &manifest.queue {
         let item: Option<i64> = connection
             .query_row_cached(
                 "SELECT item_id FROM holds WHERE id = ?1 AND found IS NOT NULL",
@@ -287,10 +372,7 @@ fn holds(
 }
 
 /// Each entity whose statements the merge changed says again what it said.
-fn name_absorbed(
-    tx: &WriteTx<'_>,
-    named: &[NamedBy],
-) -> Checked<Vec<elzevir_domain::statement::EntityRef>> {
+pub(super) fn name_absorbed(tx: &WriteTx<'_>, named: &[NamedBy]) -> Checked<Vec<EntityRef>> {
     let connection = tx.connection();
     let mut done = Vec::with_capacity(named.len());
     for NamedBy {

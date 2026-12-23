@@ -312,6 +312,12 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .chosen-due[data-in-force] summary { color: inherit; }
 .chosen-due[data-in-force] .chosen-due-note { display: inline; }
 .checkout-box:has(+ .chosen-due[data-in-force]) .due-preview { display: none; }
+.lent-now { margin: 12px 0 0; padding: 8px 12px; border-inline-start: 3px solid var(--elzevir-color-circulation); }
+.lent-now h2 { margin: 0 0 4px; font-size: 13px; }
+.lent-now ul { list-style: none; margin: 0; padding: 0; }
+.lent-now li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 0; font-size: 13px; }
+.lent-now-title { font-weight: 700; }
+.lent-now button { margin-inline-start: auto; }
 .avatar { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--elzevir-tone-catalog); color: #ffffff; font-size: 10px; }
 .search-row { display: flex; align-items: center; gap: 13px; min-width: 0; margin: 0; padding: 10px clamp(14px, 1.75vw, 38px); }
 .search-field { display: flex; flex: 1 1 auto; align-items: center; min-width: 230px; height: 42px; border: 1.5px solid var(--elzevir-color-border-strong); border-radius: 11px; background: var(--elzevir-color-surface); }
@@ -1851,6 +1857,8 @@ main:has(.import-workspace) { max-width: 90rem; }
 .account-lines .account-money { text-align: right; font-variant-numeric: tabular-nums; }
 .account-pay { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .account-pay input { width: 8rem; }
+.account-manual { display: flex; flex-wrap: wrap; gap: 1rem; }
+.account-reason { display: block; color: var(--elzevir-color-muted); }
 .hold-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .5rem; }
 .hold { display: grid; gap: .25rem; padding: .5rem .75rem; border: 1px solid var(--elzevir-color-border); border-radius: var(--elzevir-radius); }
 .hold-title { font-weight: 600; }
@@ -3539,6 +3547,27 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .vendor-methods legend { padding: 0 6px; font-weight: 700; font-size: 0.92rem; }
 .vendor-methods .vendor-contact-flags { margin-top: 2px; }
 .vendor-methods[aria-invalid="true"], .vendor-form [aria-invalid="true"], .contract-form [aria-invalid="true"] { border-color: var(--elzevir-color-error); }
+.servers-warning { margin-top: 14px; }
+.servers-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.servers-scroll { overflow-x: auto; }
+.servers .vendors-filter .currency-field { flex: 1 1 10rem; }
+.servers-table { font-size: 0.92rem; }
+.servers-table td, .servers-table th { padding: 7px 10px; }
+.servers-place { font-variant-numeric: tabular-nums; }
+.servers-left-out { display: block; font-size: 0.8rem; color: var(--elzevir-color-error); }
+.servers-address { overflow-wrap: anywhere; min-width: 13rem; }
+.servers-actions form { display: inline-flex; flex-wrap: wrap; gap: 6px; margin: 2px 6px 2px 0; }
+.servers-pages { display: flex; gap: 14px; margin-top: 14px; }
+.servers-choice { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; min-width: 0; }
+.servers-choice legend { padding: 0 6px; font-weight: 700; font-size: 0.92rem; }
+.server-form .currency-check { margin-top: 14px; padding-bottom: 0; }
+.server-form h3 { margin: 18px 0 0; font-size: 1rem; }
+.server-form:has([name="protocolo"][value="z3950"]:checked) .of-sru,
+.server-form:has([name="protocolo"][value="sru"]:checked) .of-z3950,
+.server-form:has([name="tipo"][value="bibliographic"]:checked) .for-authority,
+.server-form:has([name="tipo"][value="authority"]:checked) .for-bibliographic { display: none; }
+.servers-conflict table { margin: 8px 0; border-collapse: collapse; }
+.servers-conflict th, .servers-conflict td { padding: 4px 12px 4px 0; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
 .vendor-contracts .vendors-head h2 { margin: 0; }
 .contract-list { margin-top: 12px; }
 .contract-form { margin-top: 16px; }
@@ -3706,7 +3735,7 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .relation-map .card-top { margin-bottom: 4px; padding-bottom: 4px; }
 .relation-instance, .relation-item { --card-border: var(--inst-border); --card-tint: var(--inst-bg); --pill-bg: var(--inst-pill); --pill-text: var(--inst-accent); }
 .relation-subscription { --card-border: var(--work-border); --card-tint: var(--work-bg); --pill-bg: var(--work-pill); --pill-text: var(--work-accent); }
-.relation-issue { --card-border: var(--hub-border); --card-tint: var(--hub-bg); --pill-bg: var(--hub-pill); --pill-text: var(--hub-accent); }
+.relation-issue, .relation-origin { --card-border: var(--hub-border); --card-tint: var(--hub-bg); --pill-bg: var(--hub-pill); --pill-text: var(--hub-accent); }
 .relation-detail, .relation-more { color: var(--text-muted); font-size: 0.78rem; }
 .relation-more { margin: 0; }
 .relation-map .cord-path.missing { stroke: var(--elzevir-color-out-text); opacity: 1; }
