@@ -88,6 +88,7 @@ mod desk_day;
 mod desk_notices;
 mod desk_records;
 mod digest;
+mod donors;
 mod due_notices;
 mod due_preview;
 mod editing;

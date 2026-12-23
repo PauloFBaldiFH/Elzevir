@@ -1,7 +1,11 @@
--- Undo migration 301 (the channel of a hold).
+-- Undo migration 302 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
 ALTER TABLE holds DROP COLUMN channel;
+-- Undo migration 301 (the donors and the permission `gifts`).
+DROP TABLE donors;
+DELETE FROM staff_permissions WHERE permission = 'gifts';
+DELETE FROM staff_profile_permissions WHERE permission = 'gifts';
 -- Undo migration 300 (what undoes a merge of authorities).
 DROP TABLE authority_merge_works;
 DROP TABLE authority_merge_undo;

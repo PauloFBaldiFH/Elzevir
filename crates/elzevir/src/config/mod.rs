@@ -763,6 +763,9 @@ struct Privacy {
     /// The public page with the library's privacy policy
     /// (docs/specs/opac/privacy-policy-consent.md, item 1; Koha: `PrivacyPolicyURL`).
     policy_url: Option<String>,
+    /// Days after which a person who is a donor and not a patron loses their data; never
+    /// when absent (docs/specs/acquisitions/gifts.md, item 11).
+    donor_days: Option<u32>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1281,6 +1284,7 @@ fn retention(config: &Config, path: &Path) -> Result<elzevir_app::patrons::Reten
     Ok(elzevir_app::patrons::Retention {
         reading_history_days: config.privacy.reading_history_days,
         anonymize_expired_days: config.privacy.anonymize_expired_days,
+        donor_days: config.privacy.donor_days,
         suggestions_days: config
             .suggestions
             .keep_days()
@@ -1596,12 +1600,14 @@ mod tests {
         let config = dir.path().join("elzevir.toml");
         std::fs::write(
             &config,
-            "[privacy]\nreading_history_days = 730\nanonymize_expired_days = 1095\n",
+            "[privacy]\nreading_history_days = 730\nanonymize_expired_days = 1095\n\
+             donor_days = 1825\n",
         )
         .unwrap();
         let retention = load(dir.path()).unwrap().retention;
         assert_eq!(retention.reading_history_days, Some(730));
         assert_eq!(retention.anonymize_expired_days, Some(1095));
+        assert_eq!(retention.donor_days, Some(1825));
         std::fs::write(
             &config,
             "[privacy]\npolicy_url = \" https://biblioteca.example.org/privacidade \"\n",
