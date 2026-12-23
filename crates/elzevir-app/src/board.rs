@@ -4,6 +4,7 @@
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::order_lines::LineId;
 use crate::staff::StaffId;
 
 /// Most notes the board keeps (spec, item 2).
@@ -14,6 +15,9 @@ pub const MAX_TEXT_CHARS: usize = 1400;
 
 /// Most public notes the OPAC home shows (spec, item 6).
 pub const OPAC_NOTES: usize = 6;
+
+/// Most arrivals the staff home shows at a time (spec, item 10).
+pub const ARRIVALS_SHOWN: usize = 5;
 
 /// `board_notes.id`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -167,6 +171,9 @@ pub enum BoardCommand {
         /// Who saw it; checked against the stored note.
         was: Audience,
     },
+    /// The staff member saw that these lines arrived (spec, item 10); at most
+    /// [`ARRIVALS_SHOWN`], only from their own home.
+    ArrivalsSeen(Vec<LineId>),
 }
 
 impl BoardCommand {
@@ -179,6 +186,7 @@ impl BoardCommand {
                 matches!(was, Audience::Public) || matches!(content.audience, Audience::Public)
             }
             Self::Remove { was, .. } => matches!(was, Audience::Public),
+            Self::ArrivalsSeen(_) => false,
         }
     }
 }
@@ -225,6 +233,28 @@ pub struct BoardNote {
     pub row_version: i64,
 }
 
+/// An order line that arrived, as the home of whoever created it tells it (spec, item 10).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Arrival {
+    /// The line that holds the copies received.
+    pub line: LineId,
+    /// Its record's title; empty when the record is gone with no title kept.
+    pub title: String,
+    /// The copies received.
+    pub copies: u16,
+    /// The day they were received.
+    pub on: Date,
+}
+
+/// What arrived of what a staff member ordered and they have not said they saw.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Arrivals {
+    /// The newest ones, by day received.
+    pub newest: Vec<Arrival>,
+    /// How many there are in all.
+    pub total: usize,
+}
+
 /// The board failed or refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum BoardError {
@@ -253,6 +283,12 @@ pub trait NoticeBoard: Send + Sync {
     /// # Errors
     /// [`BoardError::Unavailable`] when storage fails.
     fn note(&self, id: BoardNoteId) -> Result<Option<BoardNote>, BoardError>;
+
+    /// The newest `limit` arrivals told to `staff`, and how many there are (spec, item 10).
+    ///
+    /// # Errors
+    /// [`BoardError::Unavailable`] when storage fails.
+    fn arrivals(&self, staff: StaffId, limit: usize) -> Result<Arrivals, BoardError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

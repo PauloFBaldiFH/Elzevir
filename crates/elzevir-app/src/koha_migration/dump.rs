@@ -744,7 +744,7 @@ const SERIAL_PATTERNS: &[&str] = &[
 
 /// The columns of `z3950servers` read, which are all of them. `userid` and `password` only
 /// say that the server needs them (copy-cataloging.md, item 9g).
-const RECORD_SERVERS: &[&str] = &[
+pub(super) const RECORD_SERVERS: &[&str] = &[
     "id",
     "host",
     "port",
@@ -800,7 +800,7 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
 impl Table {
     /// The columns kept, lowercase as the grammar reads them.
     #[expect(clippy::too_many_lines, reason = "one arm for each Koha table read")]
-    const fn columns(self) -> &'static [&'static str] {
+    pub(super) const fn columns(self) -> &'static [&'static str] {
         match self {
             Self::Branches => BRANCHES,
             Self::Categories => &[
@@ -814,6 +814,12 @@ impl Table {
                 "noissueschargeguarantees",
                 "noissueschargeguarantorswithguarantees",
                 "enforce_expiry_notice",
+                "self_renewal_enabled",
+                "self_renewal_availability_start",
+                "self_renewal_if_expired",
+                "self_renewal_fines_block",
+                "self_renewal_information_message",
+                "self_renewal_failure_message",
                 "password_expiry_days",
             ],
             Self::Borrowers => BORROWER_COLUMNS,
