@@ -169,7 +169,7 @@ const DESK_SEARCH_COLUMNS: [(&str, &str); 1] = [(
          CHECK (item_barcode_fallback_search IN (0, 1))",
 )];
 
-/// The group "Returns the patron claims" (migration 282; return-claims.md): whether a claim
+/// The group "Returns the patron claims" (migration 287; return-claims.md): whether a claim
 /// charges the patron, and the lost status of the Item; empty means Koha's value.
 const RETURN_CLAIM_COLUMNS: [(&str, &str); 2] = [
     (
@@ -184,7 +184,7 @@ const RETURN_CLAIM_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 282: adds the columns of the group "Returns the patron claims" that the row
+/// Migration 287: adds the columns of the group "Returns the patron claims" that the row
 /// lacks.
 pub(crate) fn add_return_claim_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RETURN_CLAIM_COLUMNS)
@@ -266,6 +266,18 @@ const PATRON_FORM_COLUMNS: [(&str, &str); 2] = [
              CHECK (length(patron_hidden_fields) <= 200)",
     ),
 ];
+
+/// The fields the desk form folds (patron-form.md, item 11), kept as the two above.
+const FOLDED_COLUMN: [(&str, &str); 1] = [(
+    "patron_folded_fields",
+    "ALTER TABLE circulation_settings ADD COLUMN patron_folded_fields TEXT
+         CHECK (length(patron_folded_fields) <= 200)",
+)];
+
+/// Migration 283: adds the column of the folded fields when the row lacks it.
+pub(crate) fn add_folded_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &FOLDED_COLUMN)
+}
 
 /// Migration 252: adds each column of the patron form that the row lacks.
 pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -491,6 +503,32 @@ pub(crate) fn add_privacy_choice_columns(connection: &Connection) -> rusqlite::R
     add_missing(connection, &PRIVACY_CHOICE_COLUMNS)
 }
 
+/// Adds whether a password the staff set has to be changed (patron-account.md, item 84) when
+/// the row lacks it (schema.rs, `STAFF_PASSWORDS_VERSION`).
+pub(crate) fn add_staff_password_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(
+        connection,
+        &[(
+            "change_staff_password",
+            "ALTER TABLE circulation_settings ADD COLUMN change_staff_password INTEGER
+             CHECK (change_staff_password IN (0, 1))",
+        )],
+    )
+}
+
+/// Whether a payment states its method (migration 285; account.md, item 54); empty means
+/// Koha's default, no.
+const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
+    "require_payment_method",
+    "ALTER TABLE circulation_settings ADD COLUMN require_payment_method INTEGER
+         CHECK (require_payment_method IN (0, 1))",
+)];
+
+/// Migration 285: adds the column of the choice to require a payment method.
+pub(crate) fn add_payment_method_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PAYMENT_METHOD_COLUMN)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -544,6 +582,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RenewalDebtLimit => "renewal_debt_limit",
         ChoiceKey::HoldDebtLimit => "hold_debt_limit",
         ChoiceKey::OverdueFineCap => "overdue_fine_cap",
+        ChoiceKey::RequirePaymentMethod => "require_payment_method",
         ChoiceKey::AllowFineOverride => "allow_fine_override",
         ChoiceKey::AllFinesNeedOverride => "all_fines_need_override",
         ChoiceKey::OverduesBlockRenewing => "overdues_block_renewing",
@@ -580,6 +619,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",
         ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
         ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
+        ChoiceKey::PatronFoldedFields => "patron_folded_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
         ChoiceKey::UpdateExpiryDateOnCategoryChange => "update_expiry_date_on_category_change",
         ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {
@@ -592,6 +632,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ClaimReturnedLostValue => "claim_returned_lost_value",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
+        ChoiceKey::ChangeStaffPassword => "change_staff_password",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -843,6 +884,9 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let asks = policy.policy_consent().value.asks();
                 crate::account_closing::impact(connection, at, days, asks)
+            }
+            (ChoiceKey::ChangeStaffPassword, ChoiceValue::Boolean(true)) => {
+                crate::staff_set_passwords::impact(connection).map(Some)
             }
             _ => notice_impact(connection, choice, value, at.date()),
         }

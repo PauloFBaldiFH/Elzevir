@@ -20,6 +20,7 @@ use jiff::tz::TimeZone;
 
 const DUMP: &[u8] = include_bytes!("data/koha-patrons.sql");
 const ENDED_HOLDS: &[u8] = include_bytes!("data/koha-ended-holds.sql");
+const PAYMENT_TYPES: &[u8] = include_bytes!("data/koha-payment-types.sql");
 
 fn read(dump: &[u8]) -> KohaPlan {
     plan(
@@ -437,7 +438,7 @@ fn circulation_goes_in_batches_of_its_own() {
 
 #[test]
 fn accounts_come_whole_by_patron() {
-    let plan = read(DUMP);
+    let plan = read(&[DUMP, PAYMENT_TYPES].concat());
     let owners: Vec<(u64, usize, usize)> = plan
         .accounts
         .iter()
@@ -466,6 +467,10 @@ fn accounts_come_whole_by_patron() {
         (payment.amount, payment.outstanding),
         (Money(-100), Money(0))
     );
+    // The method comes by its name, and the register with every one the library had.
+    assert_eq!(payment.method.as_deref(), Some("Pix"));
+    assert_eq!(fine.method, None);
+    assert_eq!(plan.payment_methods, ["Pix", "Dinheiro"]);
     let apply = &plan.accounts[0].offsets[2];
     assert_eq!(
         (apply.credit, apply.debit, apply.kind.as_str(), apply.amount),
@@ -597,6 +602,42 @@ fn ended_holds_come_with_how_they_ended() {
     assert_eq!(batches[0].reasons.len(), 3);
     plan.ended_holds.clear();
     assert_eq!(plan.history_batches().len(), 1);
+}
+
+/// Item 12b: a password that expired the day the staff made it has the mark; one that expires
+/// by the rule of its category, later, or never, has not.
+#[test]
+fn a_password_the_staff_set_is_the_one_that_expired_the_day_it_was_made() {
+    let dump = "
+CREATE TABLE `branches` (`branchcode` varchar(10), `branchname` longtext);
+INSERT INTO `branches` VALUES ('CTR','Biblioteca Central');
+CREATE TABLE `categories` (`categorycode` varchar(10), `description` longtext,
+  `enrolmentperiod` smallint(6), `password_expiry_days` smallint(6));
+INSERT INTO `categories` VALUES ('ADU','Adulto',12,NULL),('EST','Estudante',12,90);
+CREATE TABLE `borrowers` (`borrowernumber` int(11), `cardnumber` varchar(32),
+  `surname` longtext, `branchcode` varchar(10), `categorycode` varchar(10),
+  `dateenrolled` date, `dateexpiry` date, `password` varchar(60),
+  `password_expiration_date` date);
+INSERT INTO `borrowers` VALUES
+ (1,'B0001','Silva','CTR','ADU','2026-11-20','2027-11-20','$2a$08$x','2026-11-20'),
+ (2,'B0002','Souza','CTR','ADU','2026-11-20','2027-11-20','$2a$08$x',NULL),
+ (3,'B0003','Lima','CTR','ADU','2026-11-20','2027-11-20','$2a$08$x','2026-12-20'),
+ (4,'B0004','Reis','CTR','EST','2026-08-01','2027-08-01','$2a$08$x','2026-10-30');
+";
+    let marks: Vec<_> = read(dump.as_bytes())
+        .patrons
+        .iter()
+        .map(|patron| (patron.cardnumber.clone(), patron.password_set_by_staff))
+        .collect();
+    assert_eq!(
+        marks,
+        [
+            ("B0001".to_owned(), true),
+            ("B0002".to_owned(), false),
+            ("B0003".to_owned(), false),
+            ("B0004".to_owned(), false),
+        ]
+    );
 }
 
 /// docs/specs/circulation/patrons.md, item 81: each address goes to its own field, and a

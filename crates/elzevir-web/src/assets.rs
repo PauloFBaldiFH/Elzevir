@@ -280,6 +280,17 @@ pub(crate) async fn pile_script() -> impl IntoResponse {
     )
 }
 
+/// What is picked in the list of Items (items-as-a-list.md, item 10).
+pub(crate) async fn items_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-items.js"),
+    )
+}
+
 /// The readings of a live inventory (inventory.md, section 6).
 pub(crate) async fn shelf_script() -> impl IntoResponse {
     (

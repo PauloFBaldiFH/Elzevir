@@ -305,6 +305,7 @@ fn a_koha_dump_brings_its_patrons_once() {
         "staff profiles: 1 created, 0 existing used",
         "restrictions: 6 migrated, 1 already ended",
         "restriction types: 1 added to the register; 0 comments cut to 500 characters",
+        "payment methods: 0 added to the register",
         "OPAC passwords: 1 migrated, 1 in a format older than bcrypt left out",
         "  email: 1",
         "  userid: 2",

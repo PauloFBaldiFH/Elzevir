@@ -142,7 +142,7 @@ pub(super) fn of_kind(records: ServerRecords) -> String {
 }
 
 /// The address of a server as the list shows it: `z.example.org:210/books`.
-fn address(access: &ServerAccess) -> String {
+pub(super) fn address(access: &ServerAccess) -> String {
     match access {
         ServerAccess::Sru(sru) => sru.url.clone(),
         ServerAccess::Z3950(z3950) => format!(
@@ -266,6 +266,8 @@ struct Shown<'a> {
     asked: Vec<ServerId>,
     /// The servers shown without filters, in the order they move in.
     order: Vec<ServerId>,
+    /// Whether a server can be tested.
+    can_test: bool,
 }
 
 impl Shown<'_> {
@@ -343,6 +345,10 @@ impl Shown<'_> {
                 "sources-seconds",
                 &[("count", u64::from(entry.timeout_seconds))],
             ),
+            test: self.can_test.then(|| {
+                self.t
+                    .get_with("sources-test-do-named", "name", &entry.name)
+            }),
             row_version: server.row_version,
             actions: self.actions(server, changed),
             moves: self.moves(server),
@@ -489,6 +495,7 @@ fn page(
     let shown = Shown {
         t,
         params,
+        can_test: state.server_tester.is_some(),
         asked: within(|state| state == ServerState::InUse),
         order: within(|state| state != ServerState::Hidden),
     };
