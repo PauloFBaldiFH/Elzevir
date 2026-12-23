@@ -13,8 +13,8 @@ mod staff_repository;
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
-    ReceiptSuggestion, ReceivedLineRow, StaffAdjustmentReasons, StaffInvoice, StaffInvoiceMerge,
-    StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
+    ReadingAnswer, ReadingLink, ReceiptSuggestion, ReceivedLineRow, StaffAdjustmentReasons,
+    StaffInvoice, StaffInvoiceMerge, StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
 };
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
@@ -342,10 +342,10 @@ pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
 };
 pub use staff_order_lines::{
-    BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDuplicate,
-    OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval, OrderLineRow,
-    OrderLineSubscriptionChoice, StaffOrderLine, StaffOrderLinePick, StaffOrderLineTransfer,
-    TransferBasket, TransferVendor,
+    BasketSumsRow, BasketTotalsView, OrderLineCancelling, OrderLineChoice, OrderLineDraft,
+    OrderLineDuplicate, OrderLineForm, OrderLineItems, OrderLineMove, OrderLineRemoval,
+    OrderLineRow, OrderLineSource, OrderLineSubscriptionChoice, StaffOrderLine, StaffOrderLinePick,
+    StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
