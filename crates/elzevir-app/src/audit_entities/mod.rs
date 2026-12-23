@@ -34,6 +34,7 @@ use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
 use crate::holds::HoldId;
 use crate::patrons::{PatronCommand, PatronOutput};
 use crate::quality_rules::QualityRulesCommand;
+use crate::record_merge::items;
 use crate::restrictions::StaffRestrictionCommand;
 use crate::shelf_inventory::ShelfInventoryOutput;
 
@@ -106,6 +107,8 @@ pub const AI_CENTER: i64 = 4;
 pub const OPAC_SETTINGS: i64 = 5;
 /// The id of the quality settings row as an [`AuditEntity::Settings`] entity.
 pub const QUALITY_SETTINGS: i64 = 6;
+/// The id of the default values of a new record as an [`AuditEntity::Settings`] entity.
+pub const RECORD_DEFAULTS: i64 = 7;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -401,6 +404,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
+        WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
         WriteCommand::Cover(command) => families::cover(command),
         WriteCommand::Subscriptions(command) => families::subscription(command, output),
@@ -487,6 +491,8 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::MoveInstance(_)
         | CatalogCommand::SetStatements(_)
         | CatalogCommand::EditStatements(_)
+        | CatalogCommand::MergeWorks(_)
+        | CatalogCommand::MergeHubs(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
         CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
@@ -513,13 +519,13 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::MergeInstances(_) => records.ids(
             E::Item,
             as_variant!(output, CatalogOutput::Merged)
-                .map(|merged| merged.items.iter().map(|item| item.0).collect::<Vec<_>>())
+                .map(|merged| items(&merged.moved))
                 .unwrap_or_default(),
         ),
         CatalogCommand::UndoMerge(_) => records.ids(
             E::Item,
             as_variant!(output, CatalogOutput::Unmerged)
-                .map(|unmerged| unmerged.items.iter().map(|item| item.0).collect::<Vec<_>>())
+                .map(|unmerged| items(&unmerged.moved))
                 .unwrap_or_default(),
         ),
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
@@ -869,6 +875,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::QueueAccountMessage { .. }
         | CirculationCommand::AutoRenew { .. } => Touched::Nothing(Untouched::Run),
         CirculationCommand::ChangeStatusName(_)
+        | CirculationCommand::ChangePaymentMethod(_)
         | CirculationCommand::ChangeCancellationReason(_)
         | CirculationCommand::SetNoticeText { .. }
         | CirculationCommand::MigrateKohaNoticeTexts(_)

@@ -329,6 +329,79 @@ fn the_desk_form_follows_the_library() {
     drop(server);
 }
 
+/// Items 11 to 13: the desk form draws the folded fields once, closed under "More fields",
+/// with how many are filled in; a required field stays out of it, a refused form opens it,
+/// and saving with it closed keeps what the fields hold.
+#[test]
+fn the_desk_form_folds_the_fields_the_library_chose() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let new = "/equipe/leitores/novo";
+    let page = |path: &str| request(address, "GET", path, &staff, "");
+    let folded = |page: &str| {
+        page.split_once("<details class=\"patron-more\"")
+            .map(|(before, rest)| {
+                let (inside, after) = rest.split_once("</details>").unwrap();
+                (inside.to_owned(), format!("{before}{after}"))
+            })
+    };
+    assert_eq!(folded(&page(new)), None);
+
+    let choose = |key: &str, fields: &[&str]| choose(address, (&staff, &csrf), key, fields);
+    let every = [
+        "first_name",
+        "preferred_name",
+        "cpf",
+        "external_id",
+        "date_of_birth",
+        "email",
+        "second_email",
+        "phone",
+        "address",
+        "staff_note",
+    ];
+    choose("patron_folded_fields", &every);
+    choose("patron_required_fields", &["email"]);
+    let (inside, outside) = folded(&page(new)).unwrap();
+    assert!(inside.starts_with('>'), "it starts closed: {inside}");
+    assert!(inside.contains("More fields</summary>"), "{inside}");
+    for name in every {
+        let kept = name != "email";
+        assert_eq!(field(&inside, name).is_some(), kept, "{name}: {inside}");
+        assert_eq!(field(&outside, name).is_some(), !kept, "{name}: {outside}");
+    }
+    assert!(field(&outside, "surname").is_some() && required(&outside, "email"));
+
+    // A patron on file: the heading counts the first name, the phone and the note.
+    let edit = format!("/equipe/leitores/{}/editar", library.patron.0);
+    let (inside, _) = folded(&page(&edit)).unwrap();
+    assert!(inside.contains("(3 fields filled in)</span>"), "{inside}");
+
+    let body = format!(
+        "csrf={csrf}&row_version=0&op=save&branch={}&category={}&cardnumber=2&surname=Lima\
+         &address=Rua+Um&email=",
+        library.branch, library.category
+    );
+    let refused = request(address, "POST", new, &format!("{staff}{FORM}"), &body);
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    let (inside, _) = folded(&refused).unwrap();
+    assert!(inside.starts_with(" open>"), "{inside}");
+    assert!(inside.contains("(1 field filled in)</span>"), "{inside}");
+    assert!(inside.contains("Rua Um"), "{inside}");
+
+    // The portal asks its fields as before.
+    choose("patron_hidden_fields", &every);
+    choose("patron_required_fields", &[]);
+    assert_eq!(
+        folded(&page(new)),
+        None,
+        "a field left out is not folded either"
+    );
+    drop(server);
+}
+
 /// patrons.md, items 53 and 54: the forms say the length of the card numbers once the
 /// library chose one, and a scan cut short is refused with what was typed.
 #[test]

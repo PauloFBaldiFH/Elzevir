@@ -941,6 +941,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_catalog_settings(Arc::clone(store) as _)
         .with_opac_rules(Arc::clone(store) as _)
         .with_quality_rules(Arc::clone(store) as _)
+        .with_record_defaults(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
 }
 
@@ -1058,6 +1059,7 @@ fn web_app(
     .with_print_settings(Arc::clone(store) as _)
     .with_label_batches(Arc::clone(store) as _)
     .with_shelf_inventories(Arc::clone(store) as _)
+    .with_items_found(Arc::clone(store) as _)
     .with_card_batches(Arc::clone(store) as _)
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
@@ -1092,7 +1094,8 @@ fn web_app(
     let state = state
         .with_draft_sources(Arc::new(sources(ServerRecords::Bibliographic)?))
         .with_authority_sources(Arc::new(sources(ServerRecords::Authority)?))
-        .with_source_servers(servers);
+        .with_source_servers(servers)
+        .with_server_tester(Arc::new(draft_search::Tester::new()?));
     let state = match oai {
         Some(repository) => state.with_oai(repository),
         None => state,

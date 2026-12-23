@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_app::drafts::DraftField;
+use elzevir_app::server_test::MAX_WORD_CHARS;
 use elzevir_app::source_servers::{
     DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, MAX_ADDRESS_CHARS, MAX_DATABASE_CHARS,
     MAX_NAME_CHARS, MAX_TIMEOUT_SECONDS, RecordCharset, RecordSyntax, ServerAccess, ServerEntry,
@@ -52,6 +53,10 @@ pub(crate) struct Typed {
     url: String,
     versao: String,
     esquema: String,
+    /// The button pressed, when it is **Test**: of the form, or `guardado` for what the list keeps.
+    pub(super) testar: String,
+    /// The word a test looks for.
+    pub(super) palavra: String,
     /// The search indexes, by the name of their field in the form.
     #[serde(flatten)]
     others: BTreeMap<String, String>,
@@ -70,6 +75,8 @@ pub(super) enum Problem {
     Choice,
     /// The entry breaks a rule of the list.
     Entry(ServerProblem),
+    /// The word of the test is too long.
+    Word,
     /// Another server of this protocol has the name.
     Taken(&'static str),
 }
@@ -154,6 +161,16 @@ impl Typed {
     /// The version the edit started from; zero, which no server has, when it says none.
     pub(super) fn version(&self) -> i64 {
         self.row_version.parse().unwrap_or_default()
+    }
+
+    /// The state the server has: the one of the list, or the one the form of a new server
+    /// asks for.
+    pub(super) fn state(&self, stored: Option<&SourceServer>) -> ServerState {
+        match stored {
+            Some(server) => server.entry.state,
+            None if self.em_uso.is_some() => ServerState::InUse,
+            None => ServerState::Listed,
+        }
     }
 
     /// The same fields over the version kept now (item 6g).
@@ -245,6 +262,7 @@ impl Typed {
                 given("porta", "sources-error-port", &self.porta)
             }
             Problem::Choice => ("tipo".to_owned(), t.get("sources-error-choice")),
+            Problem::Word => limit("palavra", "sources-error-word", MAX_WORD_CHARS),
             Problem::Taken(kind) => (
                 "nome".to_owned(),
                 t.get_texts(
@@ -358,6 +376,7 @@ impl Typed {
                 .collect(),
             timeout: self.limite.clone(),
             country: self.pais.clone(),
+            word: self.palavra.clone(),
             in_use: self.em_uso.is_some(),
             refused: self.refused.clone(),
         }

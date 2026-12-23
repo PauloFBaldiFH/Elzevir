@@ -118,6 +118,9 @@ pub enum Flaw {
     /// Sorting by the place of a column that is not over a list.
     #[error("no column over a list at {0}")]
     NoListAt(usize),
+    /// A total of a column that is not there, is not an amount or a number, or has one.
+    #[error("no total for the column {0}")]
+    NoTotal(usize),
     /// "Yes" or "no" on a field that is neither.
     #[error("{0} is not a yes or no")]
     NotYesNo(String),
@@ -159,7 +162,7 @@ impl Kind {
     pub const fn answer(self) -> Answer {
         match self {
             Self::Text | Self::CallNumber => Answer::Text,
-            Self::Date => Answer::Day,
+            Self::Date | Self::Moment => Answer::Day,
             Self::Money => Answer::Amount,
             Self::Identifier | Self::Number | Self::YesNo | Self::Coded(_) | Self::Fixed(_) => {
                 Answer::Number
@@ -211,6 +214,7 @@ impl Choice {
             | Kind::Text
             | Kind::CallNumber
             | Kind::Date
+            | Kind::Moment
             | Kind::Money => None,
         }
     }
@@ -447,7 +451,7 @@ fn measurement(entity: EntityId, of: Measurement) -> Result<Measurement<Reach>, 
         let field = reach(entity, &path)?;
         match field.field.kind {
             Kind::Number | Kind::Money => Ok(field),
-            Kind::Date if days => Ok(field),
+            Kind::Date | Kind::Moment if days => Ok(field),
             _ => Err(Flaw::NotMeasured(path.0)),
         }
     };
@@ -490,6 +494,26 @@ fn levels_of(
             Ok(Order { by, descending })
         })
         .collect()
+}
+
+/// Each total is of a column of numbers or amounts, or of how many a list has or their sum.
+fn totalled(totals: &[usize], columns: &[Shown<Reach, ReachMany>]) -> Result<(), Flaw> {
+    for (at, place) in totals.iter().enumerate() {
+        let adds = match place.checked_sub(1).and_then(|at| columns.get(at)) {
+            Some(Shown::Field(column)) => {
+                matches!(column.field.field.kind, Kind::Number | Kind::Money)
+            }
+            Some(Shown::List(column)) => matches!(
+                column.read,
+                Read::Measure(Measurement::Count(_) | Measurement::Sum(_))
+            ),
+            None => false,
+        };
+        if !adds || totals.iter().take(at).any(|earlier| earlier == place) {
+            return Err(Flaw::NoTotal(*place));
+        }
+    }
+    Ok(())
 }
 
 struct Check {
@@ -538,7 +562,11 @@ impl Check {
     }
 
     fn rows(&mut self, entity: EntityId, rows: Rows) -> Result<Rows<Reach, ReachMany>, Flaw> {
-        let Rows { columns, order } = rows;
+        let Rows {
+            columns,
+            order,
+            totals,
+        } = rows;
         within(Part::Columns, columns.len(), MAX_COLUMNS)?;
         if columns.is_empty() {
             return Err(Flaw::NothingShown);
@@ -556,8 +584,13 @@ impl Check {
                     Shown::List(column) => Shown::List(self.list_column(entity, column)?),
                 })
             })
-            .collect::<Result<_, Flaw>>()?;
-        Ok(Rows { columns, order })
+            .collect::<Result<Vec<_>, Flaw>>()?;
+        totalled(&totals, &columns)?;
+        Ok(Rows {
+            columns,
+            order,
+            totals,
+        })
     }
 
     fn summary(&mut self, entity: EntityId, summary: Summary) -> Result<Summary<Reach>, Flaw> {
@@ -566,6 +599,7 @@ impl Check {
             measures,
             order,
             keep,
+            totals,
         } = summary;
         within(Part::Columns, groups.len() + measures.len(), MAX_COLUMNS)?;
         within(Part::Order, order.len(), MAX_ORDER)?;
@@ -575,16 +609,22 @@ impl Check {
         let order = order_of(entity, order, &groups, &measures)?;
         let groups = columns_of(entity, groups)?;
         for (at, measure) in measures.iter().enumerate() {
-            if (measures.iter().take(at)).any(|earlier| earlier.of == measure.of) {
+            if (measures.iter().take(at))
+                .any(|earlier| (&earlier.of, earlier.share) == (&measure.of, measure.share))
+            {
                 return Err(Flaw::Repeated(measure.of.field().0.clone()));
             }
         }
         let measures = measures
             .into_iter()
-            .map(|Measure { of, title }| {
+            .map(|Measure { of, share, title }| {
                 titled(title.as_deref())?;
+                // The parts of the others do not come to their whole.
+                if share && !matches!(of, Measurement::Count(_) | Measurement::Sum(_)) {
+                    return Err(Flaw::NotMeasured(of.field().0.clone()));
+                }
                 let of = measurement(entity, of)?;
-                Ok(Measure { of, title })
+                Ok(Measure { of, share, title })
             })
             .collect::<Result<_, Flaw>>()?;
         let keep = keep.map(|keep| self.keep(entity, keep, 1)).transpose()?;
@@ -593,6 +633,7 @@ impl Check {
             measures,
             order,
             keep,
+            totals,
         })
     }
 
@@ -648,7 +689,7 @@ impl Check {
                     | Kind::Coded(_)
                     | Kind::Number
                     | Kind::Identifier => Read::Joined(field),
-                    Kind::Date | Kind::Money | Kind::YesNo | Kind::Fixed(_) => {
+                    Kind::Date | Kind::Moment | Kind::Money | Kind::YesNo | Kind::Fixed(_) => {
                         return Err(Flaw::NotJoined(path.0));
                     }
                 }

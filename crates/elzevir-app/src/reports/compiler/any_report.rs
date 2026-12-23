@@ -144,7 +144,14 @@ impl Draw<'_> {
                 order.insert(0, json!({"by": by, "descending": self.below(2) == 1}));
             }
         }
-        json!({"rows": {"columns": columns, "order": order}})
+        let last = &columns[columns.len() - 1];
+        let adds = last["read"]["measure"]["count"].is_string()
+            || last["read"]["measure"]["sum"].is_string();
+        let totals: Vec<_> = (adds && self.below(2) == 1)
+            .then_some(columns.len())
+            .into_iter()
+            .collect();
+        json!({"rows": {"columns": columns, "order": order, "totals": totals}})
     }
 
     fn summary(&mut self, entity: EntityId) -> Value {
@@ -152,7 +159,10 @@ impl Draw<'_> {
         let mut measures = Vec::<Value>::new();
         for _ in 0..=self.below(4) {
             let (path, field, _) = self.field(entity);
-            let measure = json!({"of": self.measure(&path, field), "title": self.heading()});
+            let of = self.measure(&path, field);
+            let adds = of["count"].is_string() || of["sum"].is_string();
+            let share = adds && self.below(3) == 1;
+            let measure = json!({"of": of, "share": share, "title": self.heading()});
             if !measures.contains(&measure) {
                 measures.push(measure);
             }
@@ -161,11 +171,15 @@ impl Draw<'_> {
         for (kind, by) in (measures.iter().map(|measure| ("measure", &measure["of"])))
             .chain(groups.iter().map(|group| ("group", &group["field"])))
         {
-            if order.len() < 8 && self.below(3) == 1 {
-                order.push(json!({"by": {kind: by}, "descending": self.below(2) == 1}));
+            // A measure and its percentage are one level.
+            let level = json!({kind: by});
+            let again = order.iter().any(|one: &Value| one["by"] == level);
+            if order.len() < 8 && !again && self.below(3) == 1 {
+                order.push(json!({"by": level, "descending": self.below(2) == 1}));
             }
         }
         let mut summary = json!({"groups": groups, "measures": measures, "order": order});
+        summary["totals"] = json!(self.below(2) == 1);
         if self.below(3) == 1 {
             summary["keep"] = self.keep(entity, 1);
         }
@@ -203,7 +217,7 @@ impl Draw<'_> {
             Kind::Number | Kind::Money => {
                 &["count", "distinct", "sum", "average", "least", "greatest"]
             }
-            Kind::Date => &["count", "distinct", "least", "greatest"],
+            Kind::Date | Kind::Moment => &["count", "distinct", "least", "greatest"],
             _ => &["count", "distinct"],
         };
         json!({self.one_of(of): path})

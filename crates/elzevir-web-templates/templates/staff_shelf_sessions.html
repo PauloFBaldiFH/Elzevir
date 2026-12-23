@@ -18,12 +18,6 @@
 <form method="post" action="/equipe/acervo/inventario/estante" class="inventory-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% include "inventory_area.html" %}
-  <fieldset>
-    <legend>{{ t.get("shelf-order") }}</legend>
-    <label>{{ t.get("shelf-order-by") }}
-      <select name="ordem">{% for choice in schemes %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}</select></label>
-    <p class="form-hint">{{ t.get("shelf-order-hint") }}</p>
-  </fieldset>
   <button type="submit">{{ t.get("shelf-start") }}</button>
 </form>
 </section>

@@ -146,6 +146,7 @@ mod item_move;
 mod item_status;
 mod item_trail;
 mod items;
+mod items_found;
 mod koha_addresses;
 pub mod koha_switch;
 mod label_batch_entries;
@@ -219,6 +220,7 @@ mod patron_login;
 mod patron_messages;
 mod patron_part_trail;
 mod patron_password;
+mod patron_payment_methods;
 mod patron_privacy;
 mod patron_recovery;
 mod patron_registration;
@@ -239,6 +241,7 @@ mod print_sheets;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
+mod record_defaults;
 mod record_fields;
 mod record_form;
 mod record_order_lines;
@@ -532,6 +535,8 @@ pub struct AppState {
     label_batches: Option<Arc<dyn elzevir_app::label_batches::LabelBatches>>,
     /// The inventory sessions at the shelf (docs/specs/catalog/inventory.md, section 6).
     shelf_inventories: Option<Arc<dyn elzevir_app::shelf_inventory::ShelfInventories>>,
+    /// The Items of a search, one by one.
+    items_found: Option<Arc<dyn elzevir_app::items_found::ItemsFoundReader>>,
     /// Card batches (docs/specs/circulation/patron-cards.md, section 3).
     card_batches: Option<Arc<dyn elzevir_app::card_batches::CardBatches>>,
     /// What labels print, read from the catalog (docs/specs/catalog/labels.md, item 60).
@@ -570,7 +575,9 @@ pub struct AppState {
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
     source_servers: Option<Arc<dyn elzevir_app::source_servers::SourceServers>>,
+    server_tester: Option<Arc<dyn elzevir_app::server_test::ServerTester>>,
     quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
+    record_defaults: Option<Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -761,6 +768,7 @@ impl AppState {
             print_settings: None,
             label_batches: None,
             shelf_inventories: None,
+            items_found: None,
             card_batches: None,
             label_reader: None,
             serial_claims: None,
@@ -780,7 +788,9 @@ impl AppState {
             catalog_settings: None,
             opac_rules: None,
             source_servers: None,
+            server_tester: None,
             quality_rules: None,
+            record_defaults: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1035,6 +1045,17 @@ impl AppState {
         sessions: Arc<dyn elzevir_app::shelf_inventory::ShelfInventories>,
     ) -> Self {
         self.shelf_inventories = Some(sessions);
+        self
+    }
+
+    /// Connects the list of Items (docs/specs/catalog/items-as-a-list.md). Without it the
+    /// page answers 404 and the catalog has no link to it.
+    #[must_use]
+    pub fn with_items_found(
+        mut self,
+        items: Arc<dyn elzevir_app::items_found::ItemsFoundReader>,
+    ) -> Self {
+        self.items_found = Some(items);
         self
     }
 
@@ -1307,6 +1328,17 @@ impl AppState {
         self
     }
 
+    /// Connects the test of a server (docs/specs/catalog/copy-cataloging.md, item 5).
+    /// Without it, the pages of the servers offer no test.
+    #[must_use]
+    pub fn with_server_tester(
+        mut self,
+        tester: Arc<dyn elzevir_app::server_test::ServerTester>,
+    ) -> Self {
+        self.server_tester = Some(tester);
+        self
+    }
+
     /// Connects what the library expects of a record (docs/specs/catalog/quality-rules.md,
     /// item 12). Without it, its page answers 404.
     #[must_use]
@@ -1315,6 +1347,17 @@ impl AppState {
         rules: Arc<dyn elzevir_app::quality_rules::QualityRulesStore>,
     ) -> Self {
         self.quality_rules = Some(rules);
+        self
+    }
+
+    /// Connects the default values of a new record (docs/specs/catalog/record-creation.md,
+    /// items 37 to 46). Without them, a new family starts as a printed book.
+    #[must_use]
+    pub fn with_record_defaults(
+        mut self,
+        defaults: Arc<dyn elzevir_app::record_defaults::RecordDefaultsStore>,
+    ) -> Self {
+        self.record_defaults = Some(defaults);
         self
     }
 
@@ -1724,7 +1767,7 @@ pub fn router(state: AppState) -> Router {
     layered(routes, state)
 }
 
-/// The inventory, by lists of barcodes and at the shelf.
+/// The inventory, by lists of barcodes and at the shelf, and the Items as a list.
 fn shelf_routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -1732,6 +1775,7 @@ fn shelf_routes() -> Router<AppState> {
             get(inventory::form).post(inventory::read),
         )
         .merge(shelf_inventory::routes())
+        .merge(items_found::routes())
 }
 
 fn item_grid_routes() -> Router<AppState> {
@@ -1757,6 +1801,11 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             policy_consent::gate,
+        ))
+        // Before the policy: whoever set the password must not answer for the patron.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            opac_password_change::gate,
         ))
         // Inside the header's layer, so the pages it writes get the header too.
         .layer(axum::middleware::from_fn_with_state(
@@ -2452,6 +2501,7 @@ fn block_routes() -> Router<AppState> {
         .merge(block_deletion::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
+        .merge(record_defaults::routes())
         .merge(undoing::routes())
         .merge(family_deletion::routes())
         .route(
@@ -2514,6 +2564,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-pile.js", get(assets::pile_script))
         .route("/static/elzevir-shelf.js", get(assets::shelf_script))
+        .route("/static/elzevir-items.js", get(assets::items_script))
         .route("/static/elzevir-covers.js", get(assets::covers_script))
         .route(
             "/static/elzevir-relations.js",

@@ -13,7 +13,7 @@ mod renaming;
 mod restore;
 mod undo;
 
-use elzevir_app::entity_image::{EntityImage, InstanceImage};
+use elzevir_app::entity_image::{EntityImage, HubImage, InstanceImage, WorkImage};
 use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, params};
@@ -23,7 +23,7 @@ pub(crate) use kept_saves::{kept_save, last_save};
 pub(crate) use listing::{deletion, deletions, past_deletions};
 pub(crate) use purge::purge_deletion;
 pub(crate) use restore::{bring_back, restore, restore_deletion};
-pub(crate) use undo::{before, keep, undo_save, write_instance};
+pub(crate) use undo::{before, keep, undo_save, write_instance, write_work};
 
 use crate::cached::CachedStatements;
 use crate::catalog::ReadFailure;
@@ -150,6 +150,16 @@ pub(crate) fn instance_now(
     image::instance(connection, instance).map_err(unread)
 }
 
+/// The image of `work`, which is in the catalog.
+pub(crate) fn work_now(connection: &Connection, work: WorkId) -> Result<WorkImage, StoreError> {
+    image::work(connection, work).map_err(unread)
+}
+
+/// The image of `hub`, which is in the catalog.
+pub(crate) fn hub_now(connection: &Connection, hub: HubId) -> Result<HubImage, StoreError> {
+    image::hub(connection, hub)
+}
+
 /// Puts `hub` in the bin, still in the catalog, with its image.
 pub(crate) fn keep_hub(tx: &WriteTx<'_>, hub: HubId) -> Result<(), StoreError> {
     let image = EntityImage::Hub(image::hub(tx.connection(), hub)?).encode()?;
@@ -163,7 +173,7 @@ pub(crate) fn keep_hub_number(tx: &WriteTx<'_>, hub: HubId) -> Result<(), StoreE
 
 /// Puts `work` in the bin, still in the catalog, with its image.
 pub(crate) fn keep_work(tx: &WriteTx<'_>, work: WorkId) -> Result<(), StoreError> {
-    let image = image::work(tx.connection(), work).map_err(unread)?;
+    let image = work_now(tx.connection(), work)?;
     let image = EntityImage::Work(Box::new(image)).encode()?;
     keep_titled(tx, EntityKind::Work, work.0, Some(&image))
 }
