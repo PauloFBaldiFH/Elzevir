@@ -940,6 +940,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_opac_rules(Arc::clone(store) as _)
         .with_quality_rules(Arc::clone(store) as _)
         .with_record_defaults(Arc::clone(store) as _)
+        .with_record_duplicates(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
 }
 
@@ -972,6 +973,7 @@ fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_loan_notes(Arc::clone(store) as _)
         .with_return_claims(Arc::clone(store) as _)
         .with_policy_answers(Arc::clone(store) as _)
+        .with_own_enrolments(Arc::clone(store) as _)
         .with_patron_batches(Arc::clone(store) as _)
         .with_own_passwords(Arc::clone(store) as _)
         .with_account_messages(Arc::clone(store) as _)

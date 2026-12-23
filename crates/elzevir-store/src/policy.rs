@@ -9,6 +9,8 @@ use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::category_move::OnCategoryChange;
+use elzevir_domain::checkout::LostItemCheckout;
+use elzevir_domain::checkout::OverduesBlockCheckout;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
@@ -131,7 +133,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     automatic_renewal_base, automatic_renewal_notices,
                     patrons_control_automatic_renewal, on_site_checkouts, record_local_use,
                     enrolment_renewal_base, patrons_suspend_holds, expire_waiting_holds,
-                    total_holds_limit, claim_returned_charge_fee, claim_returned_lost_value,
+                    total_holds_limit, allow_too_many_override, allow_not_for_loan_override,
+                    lost_item_checkout, block_withdrawn_returns, block_lost_returns,
+                    overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out,
+                    hold_for_suggester, claim_returned_charge_fee, claim_returned_lost_value,
                     claim_returned_term_days, claim_returned_warning_threshold,
                     clean_up_return_claims_days,
                     update_item_lost_status_when_paid, update_item_lost_status_when_writeoff,
@@ -211,15 +216,24 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patrons_suspend_holds: flag(row, 60)?,
                     expire_waiting_holds: flag(row, 61)?,
                     total_holds_limit: whole(row, 62)?,
-                    claim_returned_charge_fee: named(row, 63, ClaimCharge::from_koha)?,
-                    claim_returned_lost_value: whole(row, 64)?,
-                    claim_returned_term_days: whole(row, 65)?,
-                    claim_returned_warning_threshold: whole(row, 66)?,
-                    clean_up_return_claims_days: whole(row, 67)?,
-                    update_item_lost_status_when_paid: whole(row, 68)?,
-                    update_item_lost_status_when_writeoff: whole(row, 69)?,
-                    can_mark_holds_to_pull_as_lost: named(row, 70, PullLoss::from_koha)?,
-                    update_item_when_lost_from_hold_list: whole(row, 71)?,
+                    allow_too_many_override: flag(row, 63)?,
+                    allow_not_for_loan_override: flag(row, 64)?,
+                    lost_item_checkout: named(row, 65, LostItemCheckout::from_koha)?,
+                    block_withdrawn_returns: flag(row, 66)?,
+                    block_lost_returns: flag(row, 67)?,
+                    overdues_block_checkout: named(row, 68, OverduesBlockCheckout::from_koha)?,
+                    restriction_blocks_renewing: flag(row, 69)?,
+                    auto_return_checked_out: flag(row, 70)?,
+                    hold_for_suggester: flag(row, 71)?,
+                    claim_returned_charge_fee: named(row, 72, ClaimCharge::from_koha)?,
+                    claim_returned_lost_value: whole(row, 73)?,
+                    claim_returned_term_days: whole(row, 74)?,
+                    claim_returned_warning_threshold: whole(row, 75)?,
+                    clean_up_return_claims_days: whole(row, 76)?,
+                    update_item_lost_status_when_paid: whole(row, 77)?,
+                    update_item_lost_status_when_writeoff: whole(row, 78)?,
+                    can_mark_holds_to_pull_as_lost: named(row, 79, PullLoss::from_koha)?,
+                    update_item_when_lost_from_hold_list: whole(row, 80)?,
                 })
             },
         )
