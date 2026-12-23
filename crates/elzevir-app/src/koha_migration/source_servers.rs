@@ -13,8 +13,8 @@ use crate::drafts::DraftField;
 use crate::import::koha_sql::{self, DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
 use crate::source_servers::{
     DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, MAX_ADDRESS_CHARS, MAX_NAME_CHARS,
-    MAX_TIMEOUT_SECONDS, RecordCharset, RecordSyntax, ServerAccess, ServerEntry, ServerProblem,
-    ServerRecords, ServerState, SruAccess, SruVersion, Z3950Access,
+    MAX_TIMEOUT_SECONDS, QueryAttributes, QuerySettings, RecordCharset, RecordSyntax, ServerAccess,
+    ServerEntry, ServerProblem, ServerRecords, ServerState, SruAccess, SruVersion, Z3950Access,
 };
 
 /// Koha's database name when `db` is empty, which its ZOOM library fills in.
@@ -40,7 +40,7 @@ pub enum ServerNote {
     Password,
     /// `add_xslt`: its records were transformed in Koha.
     Transformation,
-    /// `attributes`: its Z39.50 queries had attributes of their own.
+    /// `attributes` with something other than numeric Bib-1 attributes.
     Attributes,
     /// `z3950servers_branches`: only some libraries used it.
     Libraries,
@@ -304,7 +304,9 @@ fn z3950(
     if text(row, "userid").is_some() || text(row, "password").is_some() {
         notes.insert(ServerNote::Password);
     }
-    if text(row, "attributes").is_some() {
+    // Koha writes the column before the query, so whatever its library reads may be there.
+    let every = QueryAttributes::parse(&text(row, "attributes").unwrap_or_default());
+    if every.is_none() {
         notes.insert(ServerNote::Attributes);
     }
     let database = text(row, "db").unwrap_or_else(|| DEFAULT_DATABASE.to_owned());
@@ -319,6 +321,10 @@ fn z3950(
             .collect(),
         syntax,
         charset: charset(row, syntax, notes),
+        query: QuerySettings {
+            every: every.unwrap_or_default(),
+            fields: BTreeMap::new(),
+        },
     })
 }
 
@@ -612,13 +618,20 @@ mod tests {
     }
 
     #[test]
+    fn the_attributes_of_every_term_come() {
+        let (entry, notes) = one(&[("attributes", "@attr 2=3 @attr 4=6")]);
+        assert_eq!(of_z3950(&entry).query.every.to_string(), "2=3 4=6");
+        assert!(notes.is_empty());
+    }
+
+    #[test]
     fn what_does_not_come_is_noted_and_the_secret_is_nowhere() {
         let read = read_rows(
             vec![row(&[
                 ("userid", "biblioteca"),
                 ("password", "segredo"),
                 ("add_xslt", "Fix.xsl"),
-                ("attributes", "@attr 4=1"),
+                ("attributes", "@attr 1=title"),
                 ("timeout", "90"),
             ])],
             &["1"],

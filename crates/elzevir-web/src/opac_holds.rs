@@ -264,6 +264,39 @@ fn read_record(
     }))
 }
 
+/// Where the patron stands with a record they suggested, once it arrives
+/// (docs/specs/acquisitions/suggestions.md, item 6).
+pub(crate) enum SuggestedRecord {
+    /// The patron already waits for it.
+    Waiting,
+    /// One press holds the next Item available, for pickup at the patron's own branch.
+    MayHold(PickupChoice),
+    /// It is in the catalog, and the form would offer no hold of the next Item available.
+    InCatalog,
+}
+
+/// Where `patron`, with `holds`, stands with the record `id`; `None` when the OPAC does not
+/// show it. What may be held is what the hold form offers, so the two never disagree.
+pub(crate) fn suggested_record(
+    state: &AppState,
+    patron: &PatronIdentity,
+    holds: &[PatronHold],
+    id: InstanceId,
+) -> Result<Option<SuggestedRecord>, ()> {
+    let Some(record) = read_record(state, patron, id)? else {
+        return Ok(None);
+    };
+    if holds.iter().any(|hold| hold.instance == id) {
+        return Ok(Some(SuggestedRecord::Waiting));
+    }
+    let open = state.loans.is_some() && record.any_item && record.barcode.is_some();
+    let own = record.pickups.into_iter().find(|pickup| pickup.selected);
+    Ok(Some(match own.filter(|_| open) {
+        Some(pickup) => SuggestedRecord::MayHold(pickup),
+        None => SuggestedRecord::InCatalog,
+    }))
+}
+
 /// How the patron tells an Item apart on the hold form, as Koha's form lists it: its
 /// policy, home branch, call number, barcode and, while lent, the day it is due.
 pub(crate) fn item_label(t: &I18n, codes: &CodeLists, item: &ItemView) -> String {

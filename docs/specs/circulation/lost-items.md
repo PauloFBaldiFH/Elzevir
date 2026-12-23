@@ -94,6 +94,6 @@ None so far.
 
 ## 6. Out of this version
 
-- Claims of returned Items (`ClaimReturnedLostValue`, `return_claims`): not used by the library.
+- A patron who says the Item was already returned has a specification of their own: [return claims](return-claims.md).
 - Marking many Items at once (Koha's batch item modification): Phase 9, with the batch of Items.
 - Bundles (`Missing from bundle`): Koha's item bundles are not in the Elzevir.

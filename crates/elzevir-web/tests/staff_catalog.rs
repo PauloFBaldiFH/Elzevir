@@ -257,6 +257,8 @@ fn catalog_with_record() -> common::Catalog {
         chain_titles: Vec::new(),
         series: None,
         series_titles: Vec::new(),
+        edition: None,
+        extent: None,
         place: None,
         typed_notes: Vec::new(),
         publisher: None,

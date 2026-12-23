@@ -801,6 +801,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ItemBarcodeFallbackSearch => boolean(policy.item_barcode_fallback_search()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),
         ChoiceKey::HoldReminderDays => whole(policy.hold_reminder_days()),
+        ChoiceKey::HoldForSuggester => boolean(policy.hold_for_suggester()),
         ChoiceKey::WelcomeEmail => boolean(policy.welcome_email()),
         ChoiceKey::PasswordChangeEmail => boolean(policy.password_change_email()),
         ChoiceKey::PaymentReceiptEmail => boolean(policy.payment_receipt_email()),
