@@ -50,8 +50,63 @@ pub struct PatronBatchForm {
     pub from: String,
     /// The enrolment ends on this day or earlier.
     pub to: String,
+    /// The option marked: `expires`, `category`, `branch`, or `field-` and a number.
+    pub what: String,
     /// The new end of the enrolment.
     pub expires: String,
+    /// The new category.
+    pub new_category: Option<i64>,
+    /// The new branch.
+    pub new_branch: Option<i64>,
+    /// The additional fields a batch may change.
+    pub fields: Vec<PatronBatchField>,
+    /// What the new category asks, once for every patron.
+    pub questions: Option<crate::CategoryMoveView>,
+    /// What the button of the preview sends again: name and value.
+    pub again: Vec<(String, String)>,
+}
+
+/// One additional field a batch may change.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PatronBatchField {
+    /// Its number.
+    pub id: i64,
+    /// Its name.
+    pub name: String,
+    /// "Only for the category Teacher", when it is not for every patron.
+    pub only: Option<String>,
+    /// Whether it holds a date.
+    pub date: bool,
+    /// The options of a list, by number and label.
+    pub options: Option<Vec<(i64, String)>>,
+    /// The value typed or chosen.
+    pub value: String,
+    /// Whether it may be left empty.
+    pub may_clear: bool,
+    /// Whether it was marked to be left empty.
+    pub cleared: bool,
+}
+
+impl PatronBatchForm {
+    /// Whether `what` is the option marked.
+    #[must_use]
+    pub fn marks(&self, what: &str) -> bool {
+        self.what == what
+    }
+
+    /// Whether the additional field is the option marked.
+    #[must_use]
+    pub fn marks_field(&self, field: &PatronBatchField) -> bool {
+        self.what == format!("field-{}", field.id)
+    }
+}
+
+impl PatronBatchField {
+    /// Whether `option` is the one chosen.
+    #[must_use]
+    pub fn chose(&self, option: &i64) -> bool {
+        self.value == option.to_string()
+    }
 }
 
 /// `GET` and `POST /equipe/leitores/lotes/novo`: the form and its preview.
@@ -66,6 +121,8 @@ pub struct StaffPatronBatchNew<'a> {
     pub form: PatronBatchForm,
     /// The categories, by number and name.
     pub categories: Vec<(i64, String)>,
+    /// The categories a batch may give, by number and name.
+    pub offered: Vec<(i64, String)>,
     /// The branches, by number and name.
     pub branches: Vec<(i64, String)>,
     /// The day 12 months from today, in words.
@@ -104,7 +161,7 @@ pub struct PatronBatchRow {
     pub before: String,
     /// The value after.
     pub after: String,
-    /// The value the patron has now, when it changed since the batch.
+    /// The value the patron has now, when the undoing leaves it.
     pub since: Option<String>,
 }
 

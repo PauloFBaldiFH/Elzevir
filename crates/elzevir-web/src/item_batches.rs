@@ -24,6 +24,7 @@ use elzevir_web_templates::{
 };
 
 use crate::content_media::{MAX_TOKEN_FIELD, bytes};
+use crate::items_found::BatchUnread;
 use crate::opac::status_key;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -97,7 +98,20 @@ async fn form(
         list: String::new(),
     };
     if heads.is_empty() {
-        return page(&state, &session, &posted, Shown::default(), StatusCode::OK);
+        // The Items picked in the list of Items, or a whole search of it
+        // (docs/specs/catalog/items-as-a-list.md, items 10 and 11).
+        match crate::items_found::batch(&state, pairs).await {
+            Some(Ok((kind, list))) => (posted.kind, posted.list) = (kind, list),
+            Some(Err(BatchUnread::Refused(refusal))) => {
+                let text = refusal_text(&state.inner.i18n, refusal);
+                return refused_page(&state, &session, &posted, text);
+            }
+            Some(Err(BatchUnread::Unavailable)) => {
+                return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
+            }
+            None => return page(&state, &session, &posted, Shown::default(), StatusCode::OK),
+        }
+        return shown_list(&state, &session, &posted).await;
     }
     let listing = Arc::clone(&state.inner.staff_ports.listing);
     let read = tokio::task::spawn_blocking(move || selection_list(&*listing, &heads)).await;

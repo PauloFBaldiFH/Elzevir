@@ -26,6 +26,7 @@ use elzevir_app::search::{
     Facet, FacetCounts, Filter, SearchIndex, SearchQuery, Sort, YearRange, file_format,
 };
 use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
+use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
     IconText, ItemLine, OnlineLink, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
@@ -346,7 +347,6 @@ pub(crate) async fn search(
         .repository
         .as_ref()
         .map(|access| Arc::clone(&access.port));
-    let covers = state.covers.clone();
     let patron = crate::opac_rules::signed_in(&state, &headers);
     let worker_state = state.clone();
     let authorities = state.authority_lookup.clone();
@@ -412,9 +412,7 @@ pub(crate) async fn search(
         };
         // Covers that cannot be read leave the placeholders (covers.md, item 9).
         let instances: Vec<InstanceId> = results.rows.iter().map(|row| row.hit.instance).collect();
-        let covers = covers
-            .and_then(|covers| covers.main_covers(&instances).ok())
-            .unwrap_or_default();
+        let beside = BesideRows::of(&worker_state, &instances);
         let library_pages = library_pages
             .map(LibraryPagesLookup::find)
             .unwrap_or_default();
@@ -424,16 +422,16 @@ pub(crate) async fn search(
             .map(|lookup| crate::see_references::seen(&*lookup, &*ports.index, &params.rows))
             .unwrap_or_default();
         let shown = (headings, suggestion, library_pages, seen);
-        Ok::<_, opac::OpacError>((results, covers, panel, params, (shown, sight)))
+        Ok::<_, opac::OpacError>((results, beside, panel, params, (shown, sight)))
     })
     .await;
-    let Ok(Ok((results, covers, panel, params, (shown, sight)))) = found else {
+    let Ok(Ok((results, beside, panel, params, (shown, sight)))) = found else {
         return unavailable();
     };
     let (headings, suggestion, library_pages, seen) = shown;
     let (counts, codes) = &panel;
     let refined = Some(refinement(&state, &params, counts.as_ref(), codes));
-    let mut page = results_page(&state, &results, &covers, refined, headings);
+    let mut page = results_page(&state, &results, &beside, refined, headings);
     page.suggestion = suggestion;
     page.library_pages = library_pages;
     page.see = crate::see_references::lines(&state.inner.i18n, &params.rows.first.text, &seen);
@@ -554,12 +552,31 @@ fn refinement(
     }
 }
 
+/// What the OPAC shows of the Instances of a page beside what the index and the Items say.
+/// What cannot be read is left out, as the rows stay readable (covers.md, item 9).
+#[derive(Default)]
+pub(crate) struct BesideRows {
+    covers: BTreeMap<InstanceId, ShownCover>,
+    /// What it says of the copies on the way.
+    on_the_way: BTreeMap<i64, String>,
+}
+
+impl BesideRows {
+    /// Of `instances`; it reads the database, so it is called where blocking is allowed.
+    pub(crate) fn of(state: &AppState, instances: &[InstanceId]) -> Self {
+        Self {
+            covers: (state.covers.as_ref())
+                .and_then(|covers| covers.main_covers(instances).ok())
+                .unwrap_or_default(),
+            on_the_way: crate::opac_on_order::texts(state, instances),
+        }
+    }
+}
+
 /// One result as the OPAC shows it, with its cover when it has one; also a list's entry
 /// (docs/specs/opac/lists.md, item 6).
-pub(crate) fn result_line(
-    row: &ResultRow,
-    covers: &BTreeMap<InstanceId, ShownCover>,
-) -> ResultLine {
+pub(crate) fn result_line(row: &ResultRow, beside: &BesideRows) -> ResultLine {
+    let covers = &beside.covers;
     ResultLine {
         instance: row.hit.instance.0,
         title: row.hit.title.clone(),
@@ -576,6 +593,7 @@ pub(crate) fn result_line(
             .get(&row.hit.instance)
             .and_then(ShownCover::sketch)
             .map(|sketch| sketch.as_str().to_owned()),
+        on_the_way: beside.on_the_way.get(&row.hit.instance.0).cloned(),
         saving: false,
     }
 }
@@ -583,7 +601,7 @@ pub(crate) fn result_line(
 fn results_page<'a>(
     state: &'a AppState,
     results: &'a ResultsPage,
-    covers: &BTreeMap<InstanceId, ShownCover>,
+    beside: &BesideRows,
     refinement: Option<Refinement>,
     headings: Option<HeadingsView>,
 ) -> OpacResults<'a> {
@@ -595,7 +613,7 @@ fn results_page<'a>(
         .iter()
         .map(|row| ResultLine {
             saving,
-            ..result_line(row, covers)
+            ..result_line(row, beside)
         })
         .collect();
     let t = &state.inner.i18n;
@@ -697,19 +715,26 @@ pub(crate) async fn record_page(
             crate::serials::opac_subscriptions::record_subscriptions(&worker_state, id, reader);
         let family = family
             .map(|(line, more)| (crate::catalog::with_main_covers(&worker_state, line), more));
+        let shown: Vec<InstanceId> = (family.iter())
+            .flat_map(|(line, _)| &line.works)
+            .flat_map(|work| &work.instances)
+            .map(|instance| InstanceId(instance.id))
+            .chain([id])
+            .collect();
+        let on_the_way = crate::opac_on_order::texts(&worker_state, &shown);
         Ok::<_, ()>(Some((
             record,
             items,
             family,
             deposit,
-            (covers, hosts, links, subscriptions),
+            (covers, hosts, links, subscriptions, on_the_way),
             sight,
         )))
     })
     .await;
     match rendered {
         Ok(Ok(Some((record, items, family, deposit, blocks, sight)))) => {
-            let (covers, hosts, links, subscriptions) = blocks;
+            let (covers, hosts, links, subscriptions, on_the_way) = blocks;
             let t = &state.inner.i18n;
             let page = render(&OpacRecord {
                 t,
@@ -743,6 +768,7 @@ pub(crate) async fn record_page(
                 work_links: links.work,
                 edition_links: links.instance,
                 subscriptions,
+                on_the_way,
             });
             // A patron's own alert buttons are never kept by a cache.
             if signed_in {
@@ -751,7 +777,7 @@ pub(crate) async fn record_page(
                 kept_by_no_cache(page, sight)
             }
         }
-        Ok(Ok(None)) => missing(&state, id).await,
+        Ok(Ok(None)) => missing(&state, id, patron, |kept| format!("/record/{kept}")).await,
         _ => unavailable(),
     }
 }
@@ -1085,10 +1111,20 @@ pub(crate) fn not_found(state: &AppState) -> Response {
 
 /// The answer for record `id`, which the OPAC does not show: that it was withdrawn, when it
 /// was public and left the catalog, else that there is none (docs/specs/catalog/
-/// record-bin.md, item 57). Nothing says what the record was.
-pub(crate) async fn missing(state: &AppState, id: InstanceId) -> Response {
-    match withdrawn(state, id).await {
-        Some(true) => {
+/// record-bin.md, item 57). Nothing says what the record was. One merged into another leads
+/// to `address` of the one that stayed (docs/specs/catalog/record-merge.md, item 39).
+pub(crate) async fn missing(
+    state: &AppState,
+    id: InstanceId,
+    patron: Option<PatronId>,
+    address: impl FnOnce(i64) -> String,
+) -> Response {
+    match why_missing(state, id, patron).await {
+        Some(opac::Missing::Merged(kept)) => merged(
+            &address(kept.0),
+            StatusCode::MOVED_PERMANENTLY.into_response(),
+        ),
+        Some(opac::Missing::Withdrawn) => {
             let page = OpacWithdrawn {
                 t: &state.inner.i18n,
             };
@@ -1097,18 +1133,37 @@ pub(crate) async fn missing(state: &AppState, id: InstanceId) -> Response {
                 Err(_) => unavailable(),
             }
         }
-        Some(false) => not_found(state),
+        Some(opac::Missing::Unknown) => not_found(state),
         None => unavailable(),
     }
 }
 
-/// Whether `id` was withdrawn; `None` when the catalog cannot be read.
-pub(crate) async fn withdrawn(state: &AppState, id: InstanceId) -> Option<bool> {
-    let catalog = Arc::clone(&state.inner.opac.catalog);
-    tokio::task::spawn_blocking(move || catalog.withdrawn(id))
-        .await
-        .ok()?
-        .ok()
+/// Why the OPAC has no page for `id`; `None` when the catalog cannot be read.
+pub(crate) async fn why_missing(
+    state: &AppState,
+    id: InstanceId,
+    patron: Option<PatronId>,
+) -> Option<opac::Missing> {
+    let worker_state = state.clone();
+    let read = move || {
+        let sight = crate::opac_rules::sight_of(&worker_state, patron);
+        opac::missing(&*worker_state.inner.opac.catalog, id, sight)
+    };
+    tokio::task::spawn_blocking(read).await.ok()?.ok()
+}
+
+/// `answer` as 301 to `address`, of the record another was merged into. A browser keeps a
+/// 301 for good, and the merge may be undone or the record be one that only some patrons
+/// see, so nothing stores the answer.
+pub(crate) fn merged(address: &str, mut answer: Response) -> Response {
+    let Ok(address) = HeaderValue::from_str(address) else {
+        return unavailable();
+    };
+    *answer.status_mut() = StatusCode::MOVED_PERMANENTLY;
+    let headers = answer.headers_mut();
+    headers.insert(header::LOCATION, address);
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    answer
 }
 
 /// `answer` as 410. A cache may keep a 410 by itself, and the record may come back, so it

@@ -151,10 +151,10 @@ mod tests {
                 .windows(2)
                 .all(|pair| matches!(pair, [a, b] if a.name < b.name))
         );
-        let delay = koha_syspref("ExpireReservesMaxPickUpDelay").unwrap();
-        assert_eq!(delay.default, "0");
-        assert_eq!(delay.field, Some("[circulation.holds] expire_waiting"));
-        assert_eq!(koha_syspref("expirereservesmaxpickupdelay"), None);
+        let words = koha_syspref("QueryAutoTruncate").unwrap();
+        assert_eq!(words.default, "1");
+        assert_eq!(words.field, Some("[search] complete_words"));
+        assert_eq!(koha_syspref("queryautotruncate"), None);
         // The SQL escape `\n` of sysprefs.sql is a line break in the database.
         assert!(
             koha_syspref("1PageOrderPDFText")

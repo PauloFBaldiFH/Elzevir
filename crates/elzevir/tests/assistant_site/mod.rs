@@ -2,6 +2,9 @@
 //! A whole server with the assistant in service, over a fictional catalog and a provider
 //! of the test's choice.
 
+#[path = "../files_desk/mod.rs"]
+pub(crate) mod files_desk;
+
 use std::sync::Arc;
 
 use axum::Router;
@@ -130,6 +133,7 @@ pub(crate) fn open<P: Provider + Clone + 'static>(
     .with_staff_profiles(Arc::clone(&store) as _)
     .with_patrons(Arc::clone(&store) as _)
     .with_loans(Arc::clone(&store) as _)
+    .with_repository_desk(files_desk::files_desk(&store))
     .with_trail(Arc::clone(&store) as _)
     .with_pending(Arc::clone(&store) as _)
     .with_calendar(Arc::clone(&store) as _)

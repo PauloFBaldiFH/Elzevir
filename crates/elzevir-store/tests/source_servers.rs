@@ -12,9 +12,9 @@ use std::collections::BTreeMap;
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::drafts::DraftField;
 use elzevir_app::source_servers::{
-    RecordCharset, RecordSyntax, ServerAccess, ServerCommand, ServerEntry, ServerError, ServerId,
-    ServerOutput, ServerProblem, ServerRecords, ServerRefusal, ServerState, SourceServers as _,
-    SruAccess, SruVersion, Step, Z3950Access,
+    QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerCommand, ServerEntry,
+    ServerError, ServerId, ServerOutput, ServerProblem, ServerRecords, ServerRefusal, ServerState,
+    SourceServers as _, SruAccess, SruVersion, Step, Z3950Access,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::trail::TrailReader as _;
@@ -85,6 +85,7 @@ fn z3950(name: &str) -> ServerEntry {
             databases: vec!["books".to_owned(), "serials".to_owned()],
             syntax: RecordSyntax::Unimarc,
             charset: RecordCharset::Iso5426,
+            query: QuerySettings::read("4=1 2=3", [(DraftField::Title, "1=4 5=100")]).unwrap(),
         }),
         country: None,
         state: ServerState::Listed,
@@ -310,6 +311,7 @@ fn a_server_moves_among_those_shown_with_it() {
             databases: vec!["names".to_owned()],
             syntax: RecordSyntax::Usmarc,
             charset: RecordCharset::Marc8,
+            query: QuerySettings::default(),
         }),
         ..authority
     };
@@ -452,4 +454,39 @@ fn whoever_kept_the_catalog_policy_keeps_the_list_after_the_migration() {
         ),
         [9]
     );
+}
+
+#[test]
+fn an_imported_server_is_never_in_use_and_needs_who_keeps_the_list() {
+    let (_dir, store) = institution();
+    let kept = add(&store, sru("Kept"));
+    let mut asked = z3950("Asked");
+    asked.state = ServerState::InUse;
+    let import = ServerCommand::Import(vec![sru("The same by another name"), asked]);
+    let Ok(ServerOutput::Brought(brought)) = change(&store, import.clone()) else {
+        panic!("the import is refused");
+    };
+    assert_eq!((brought.entered.len(), brought.in_use), (1, 0));
+    let servers = store.servers().unwrap();
+    let entered = servers.iter().find(|server| server.id != kept).unwrap();
+    assert_eq!(entered.entry.state, ServerState::Listed);
+    assert_eq!(kinds(&store, entered.id), ["sources.import_servers"]);
+    // A file that breaks a rule brings nothing at all.
+    let mut nameless = z3950("");
+    if let ServerAccess::Z3950(access) = &mut nameless.access {
+        "other.example.org".clone_into(&mut access.host);
+    }
+    let mut other = z3950("Other");
+    if let ServerAccess::Z3950(access) = &mut other.access {
+        "another.example.org".clone_into(&mut access.host);
+    }
+    let broken = ServerCommand::Import(vec![other, nameless]);
+    refusal(change(&store, broken));
+    assert_eq!(store.servers().unwrap().len(), 2);
+    for actor in [None, Some(CATALOGER)] {
+        assert_eq!(
+            store.change_server(actor, import.clone()),
+            Err(ServerError::Denied)
+        );
+    }
 }

@@ -1555,6 +1555,14 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn standing(&self, id: InstanceId) -> Result<InstanceId, CatalogReadError> {
+        let named = crate::record_bin::entity(EntityKind::Instance, id.0);
+        self.readers()
+            .read(|c| crate::record_merge::standing(c, named))
+            .map(|stands| InstanceId(stands.id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn items(&self, instance: InstanceId) -> Result<Vec<ItemView>, CatalogReadError> {
         self.readers()
             .read(|c| {
@@ -1938,7 +1946,8 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
                          ELSE (SELECT source FROM cover_links
                                WHERE cover_links.instance_id = instances.id) END,
                     works.sort_key,
-                    EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id)
+                    EXISTS (SELECT 1 FROM opac_hidden_instances h WHERE h.id = instances.id),
+                    instances.edition, instances.extent
              FROM instances JOIN works ON works.id = instances.work_id
              WHERE instances.id = ?1",
         params![id.0],
@@ -1964,6 +1973,8 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
                     .and_then(CoverOrigin::from_code),
                 title_key: row.get(15)?,
                 hidden: row.get(16)?,
+                edition: row.get(17)?,
+                extent: row.get(18)?,
             })
         },
     )
@@ -2070,6 +2081,8 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         chain_titles: described.chain_titles,
         series: row.series,
         series_titles: described.series_titles,
+        edition: row.edition,
+        extent: row.extent,
         place: row.place,
         publisher: row.publisher,
         date: row.date,
@@ -2159,6 +2172,8 @@ pub(crate) fn material(c: &Connection, work: i64, instance: i64) -> Result<Mater
 
 /// The columns of one Instance and its Work.
 struct InstanceRow {
+    edition: Option<String>,
+    extent: Option<String>,
     work: i64,
     work_title: String,
     title_key: String,

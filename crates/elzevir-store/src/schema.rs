@@ -1240,7 +1240,17 @@ const MIGRATIONS: &[&str] = &[
      CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
     // 288: what each batch changed in the patrons (patron-batches.md).
     include_str!("patron_batches.sql"),
-    // 289: the channel each hold was placed through (holds.md, item 7), two columns and an
+    // 289: the fields that split the loan counts of the patron record (loan-counts.md, item
+    // 5), the column `circulation_settings::add_loan_counts_column` adds when missing.
+    "",
+    // 290: the loan, enrolment and hold choices that `elzevir.toml` could already set
+    // (policy-choices.md, items 29 and 31), columns added by
+    // `circulation_settings::add_loan_columns`, `circulation_settings::add_hold_columns`.
+    "",
+    // 291: whether the OPAC says how many copies of a title are on the way (orders.md, item
+    // 24a), a column added by `on_the_way::add_choice` when missing.
+    "SELECT 1;",
+    // 292: the channel each hold was placed through (holds.md, item 7), two columns and an
     // index that `hold_channel::migrate` adds when missing.
     "SELECT 1;",
 ];
@@ -1367,7 +1377,7 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
-const HOLD_CHANNEL_VERSION: i64 = 289;
+const HOLD_CHANNEL_VERSION: i64 = 292;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1412,6 +1422,12 @@ const PAYMENT_METHOD_VERSION: i64 = 284;
 const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
 /// The migration that adds why a rule restricted a patron (W2-32).
 const RESTRICTION_ORIGIN_VERSION: i64 = 286;
+/// The migration of the loan counts of the patron record (W2-26).
+const LOAN_COUNTS_VERSION: i64 = 289;
+/// The migration that adds the loan, enrolment and hold choices that `elzevir.toml` could already set.
+const LIBRARY_CHOICES_VERSION: i64 = 290;
+/// The migration that adds the choice of showing the copies on the way.
+const ON_THE_WAY_VERSION: i64 = 291;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1689,6 +1705,12 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_payment_method_column(connection)?;
         }
         RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
+        LOAN_COUNTS_VERSION => crate::circulation_settings::add_loan_counts_column(connection)?,
+        LIBRARY_CHOICES_VERSION => {
+            crate::circulation_settings::add_loan_columns(connection)?;
+            crate::circulation_settings::add_hold_columns(connection)?;
+        }
+        ON_THE_WAY_VERSION => crate::on_the_way::add_choice(connection)?,
         _ => {}
     }
     Ok(())

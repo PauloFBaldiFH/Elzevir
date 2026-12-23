@@ -4,15 +4,17 @@
 //! the library's list, and what has no place there is named, never a user or a password.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::BufRead;
 
-use super::dump::{Row, Table};
+use super::dump::{RECORD_SERVERS, Row, Table};
 use super::{KohaPlan, number, text};
 use crate::authority_duplicates::folded;
 use crate::drafts::DraftField;
+use crate::import::koha_sql::{self, DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
 use crate::source_servers::{
     DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, MAX_ADDRESS_CHARS, MAX_NAME_CHARS,
-    MAX_TIMEOUT_SECONDS, RecordCharset, RecordSyntax, ServerAccess, ServerEntry, ServerProblem,
-    ServerRecords, ServerState, SruAccess, SruVersion, Z3950Access,
+    MAX_TIMEOUT_SECONDS, QueryAttributes, QuerySettings, RecordCharset, RecordSyntax, ServerAccess,
+    ServerEntry, ServerProblem, ServerRecords, ServerState, SruAccess, SruVersion, Z3950Access,
 };
 
 /// Koha's database name when `db` is empty, which its ZOOM library fills in.
@@ -38,7 +40,7 @@ pub enum ServerNote {
     Password,
     /// `add_xslt`: its records were transformed in Koha.
     Transformation,
-    /// `attributes`: its Z39.50 queries had attributes of their own.
+    /// `attributes` with something other than numeric Bib-1 attributes.
     Attributes,
     /// `z3950servers_branches`: only some libraries used it.
     Libraries,
@@ -65,16 +67,45 @@ pub struct SourceServersRead {
     pub notes: BTreeMap<ServerNote, Vec<String>>,
 }
 
+/// One row of `z3950servers`, by the rules of the switch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KohaServer {
+    /// Its name.
+    pub name: String,
+    /// The server with what it loses, or why it does not come.
+    pub read: Result<(ServerEntry, BTreeSet<ServerNote>), ServerLeftOut>,
+}
+
 /// Reads the servers into the plan.
-///
-/// Koha: `cataloguing/z3950_search.pl` offers them by `rank`, then `servername`.
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
     let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
-    let limited: BTreeSet<String> = rows(Table::RecordServerBranches)
+    let read = &mut plan.source_servers;
+    let servers = in_order(
+        rows(Table::RecordServers),
+        rows(Table::RecordServerBranches),
+    );
+    for KohaServer { name, read: server } in servers {
+        match server {
+            Ok((entry, notes)) => {
+                for note in notes {
+                    read.notes.entry(note).or_default().push(name.clone());
+                }
+                read.servers.push(entry);
+            }
+            Err(why) => read.left.push((name, why)),
+        }
+    }
+}
+
+/// The servers in the order of Koha's search page, with the libraries each is limited to.
+///
+/// Koha: `cataloguing/z3950_search.pl` offers them by `rank`, then `servername`.
+fn in_order(servers: &[Row], branches: &[Row]) -> Vec<KohaServer> {
+    let limited: BTreeSet<String> = branches
         .iter()
         .filter_map(|row| text(row, "server_id"))
         .collect();
-    let mut servers: Vec<&Row> = rows(Table::RecordServers).iter().collect();
+    let mut servers: Vec<&Row> = servers.iter().collect();
     // MySQL gives the rows without a rank first.
     servers.sort_by_cached_key(|row| {
         (
@@ -83,24 +114,100 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             number(text(row, "id").as_deref()),
         )
     });
-    let read = &mut plan.source_servers;
-    for row in servers {
-        let (name, whole) = name(row);
-        match server(row, name.clone()) {
-            Ok((entry, mut notes)) => {
-                if text(row, "id").is_some_and(|id| limited.contains(&id)) {
-                    notes.insert(ServerNote::Libraries);
-                }
-                if !whole {
-                    notes.insert(ServerNote::Name);
-                }
-                for note in notes {
-                    read.notes.entry(note).or_default().push(name.clone());
-                }
-                read.servers.push(entry);
+    servers
+        .into_iter()
+        .map(|row| {
+            let mut server = of_row(row);
+            if let Ok((_, notes)) = &mut server.read
+                && text(row, "id").is_some_and(|id| limited.contains(&id))
+            {
+                notes.insert(ServerNote::Libraries);
             }
-            Err(why) => read.left.push((name, why)),
+            server
+        })
+        .collect()
+}
+
+fn of_row(row: &Row) -> KohaServer {
+    let (name, whole) = name(row);
+    let mut read = server(row, name.clone());
+    if let Ok((_, notes)) = &mut read
+        && !whole
+    {
+        notes.insert(ServerNote::Name);
+    }
+    KohaServer { name, read }
+}
+
+/// The server of a row whose columns have the names of `z3950servers`, as in Koha's
+/// sample file (item 7).
+#[must_use]
+pub fn koha_server(cells: &BTreeMap<String, String>) -> KohaServer {
+    let row: Row = RECORD_SERVERS
+        .iter()
+        .map(|column| {
+            let value = cells.get(*column).map(|value| value.clone().into_bytes());
+            (*column, value)
+        })
+        .collect();
+    of_row(&row)
+}
+
+/// The servers of a dump that has `z3950servers`, alone or among other tables, whose rows
+/// are not read (item 7).
+///
+/// # Errors
+///
+/// Where the dump breaks the grammar or a limit, without its values.
+pub fn koha_servers(input: impl BufRead) -> Result<Vec<KohaServer>, DumpError> {
+    let read = koha_sql::read(input, ServerTables::default())?;
+    Ok(in_order(&read.servers, &read.branches))
+}
+
+/// The two tables of the servers, out of any dump.
+#[derive(Default)]
+struct ServerTables {
+    servers: Vec<Row>,
+    branches: Vec<Row>,
+}
+
+impl Target for ServerTables {
+    type Table = Table;
+    type Column = &'static str;
+    const WHOLE_DATABASE: bool = true;
+    const MAX_BYTES: u64 = MAX_DATABASE_DUMP_BYTES;
+
+    fn table(&mut self, name: &str, _declared: bool) -> Result<Option<Table>, DumpProblem> {
+        Ok(match name {
+            "z3950servers" => Some(Table::RecordServers),
+            "z3950servers_branches" => Some(Table::RecordServerBranches),
+            _ => None,
+        })
+    }
+
+    fn column(&self, table: Table, name: &str) -> Option<&'static str> {
+        table
+            .columns()
+            .iter()
+            .find(|column| **column == name)
+            .copied()
+    }
+
+    /// An older Koha may lack a column, which then reads as empty.
+    fn has_keys(&self, _table: Table, _layout: &[Option<&'static str>]) -> bool {
+        true
+    }
+
+    fn push(&mut self, table: Table, _offset: u64, cells: Row) -> Result<(), DumpError> {
+        match table {
+            Table::RecordServers => self.servers.push(cells),
+            _ => self.branches.push(cells),
         }
+        Ok(())
+    }
+
+    fn finish(&self, _any: bool) -> Result<(), DumpProblem> {
+        Ok(())
     }
 }
 
@@ -197,7 +304,9 @@ fn z3950(
     if text(row, "userid").is_some() || text(row, "password").is_some() {
         notes.insert(ServerNote::Password);
     }
-    if text(row, "attributes").is_some() {
+    // Koha writes the column before the query, so whatever its library reads may be there.
+    let every = QueryAttributes::parse(&text(row, "attributes").unwrap_or_default());
+    if every.is_none() {
         notes.insert(ServerNote::Attributes);
     }
     let database = text(row, "db").unwrap_or_else(|| DEFAULT_DATABASE.to_owned());
@@ -212,6 +321,10 @@ fn z3950(
             .collect(),
         syntax,
         charset: charset(row, syntax, notes),
+        query: QuerySettings {
+            every: every.unwrap_or_default(),
+            fields: BTreeMap::new(),
+        },
     })
 }
 
@@ -505,13 +618,20 @@ mod tests {
     }
 
     #[test]
+    fn the_attributes_of_every_term_come() {
+        let (entry, notes) = one(&[("attributes", "@attr 2=3 @attr 4=6")]);
+        assert_eq!(of_z3950(&entry).query.every.to_string(), "2=3 4=6");
+        assert!(notes.is_empty());
+    }
+
+    #[test]
     fn what_does_not_come_is_noted_and_the_secret_is_nowhere() {
         let read = read_rows(
             vec![row(&[
                 ("userid", "biblioteca"),
                 ("password", "segredo"),
                 ("add_xslt", "Fix.xsl"),
-                ("attributes", "@attr 4=1"),
+                ("attributes", "@attr 1=title"),
                 ("timeout", "90"),
             ])],
             &["1"],
