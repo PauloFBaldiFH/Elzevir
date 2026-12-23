@@ -29,6 +29,7 @@ use elzevir_domain::notice::{
 };
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, checked_short_text, checked_text};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use elzevir_domain::suspension::RestrictingNotice;
 use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -276,9 +277,16 @@ pub(crate) fn set_short_text(
 /// Koha: `overdue_notices.pl` falls back on the default rules only when the branch has no
 /// rule at all.
 pub(crate) fn levels_for(rules: &Rules, branch: i64, category: i64) -> Option<&Vec<OverdueLevel>> {
-    let branch_has_rules = rules.keys().any(|(id, _)| *id == Some(branch));
-    let scope = if branch_has_rules { Some(branch) } else { None };
-    rules.get(&(scope, category))
+    rules.get(&(deciding_branch(rules, branch), category))
+}
+
+/// Whose overdue rules count at `branch`: its own when it has any, otherwise those of any
+/// branch.
+fn deciding_branch(rules: &Rules, branch: i64) -> Option<i64> {
+    rules
+        .keys()
+        .any(|(id, _)| *id == Some(branch))
+        .then_some(branch)
 }
 
 /// A loan out whose Item is not lost.
@@ -415,7 +423,16 @@ pub(crate) fn queue_overdue_notices(
             continue;
         };
         if wanted.restrict {
-            restrict_for_overdues(connection, PatronId(*patron), &created_at).map_err(storage)?;
+            let by = RestrictingNotice {
+                level: *level,
+                rule: RuleScopeKey {
+                    branch: deciding_branch(&rules, *branch).map(BranchId),
+                    category: Some(PatronCategoryId(*category)),
+                    policy: None,
+                },
+            };
+            restrict_for_overdues(connection, PatronId(*patron), by, &created_at)
+                .map_err(storage)?;
         }
         for transport in transports(wanted.transports, email.is_some()) {
             let notice = Notice {
