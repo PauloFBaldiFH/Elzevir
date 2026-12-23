@@ -45,6 +45,8 @@
     { "route": "/equipe/acervo/nova", "hub": "catalog", "kind": "operation", "access": "staff_bar::catalogues", "name": "bar-new-record" },
     { "route": "/equipe/acervo/importar", "hub": "catalog", "kind": "operation", "access": "staff_bar::imports", "name": "tool-import", "words": ["import", "marc", "importar"] },
     { "route": "/equipe/acervo/inventario", "hub": "catalog", "kind": "operation", "access": "staff_bar::catalogues", "name": "tool-inventory", "words": ["inventory", "stocktaking", "inventário"] },
+    { "route": "/equipe/acervo/inventario/estante", "hub": "catalog", "kind": "worklist", "access": "shelf_inventory::counts_shelves", "name": "shelf-title", "from": "/equipe/acervo/inventario" },
+    { "route": "/equipe/acervo/inventario/estante/{id}", "hub": "catalog", "kind": "operation", "access": "shelf_inventory::counts_shelves", "name": "shelf-title" },
     { "route": "/equipe/acervo/exemplares/lote", "hub": "catalog", "kind": "operation", "access": "staff_bar::catalogues", "name": "tool-item-batches" },
     { "route": "/equipe/listas", "hub": "catalog", "kind": "worklist", "access": "library_lists::keeps_library_lists", "name": "tool-library-lists" },
     { "route": "/equipe/etiquetas", "hub": "catalog", "kind": "print", "access": "print_adjustments::keeps_print_settings", "name": "tool-labels-cards", "words": ["label", "labels", "spine", "card", "etiqueta", "etiquetas", "lombada", "carteirinha"] },

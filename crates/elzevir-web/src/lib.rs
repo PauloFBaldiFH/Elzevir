@@ -229,6 +229,7 @@ mod patrons;
 mod payment_methods;
 mod personal_nav;
 mod pill_loans;
+mod policy_consent;
 mod print_adjustments;
 mod print_images;
 mod print_notices;
@@ -259,6 +260,7 @@ mod see_references;
 mod serials;
 mod service;
 mod session;
+mod shelf_inventory;
 mod shelf_place;
 mod shipments;
 mod short_notices;
@@ -348,6 +350,9 @@ pub struct WebConfig {
     /// Days after their last change after which purchase suggestions no longer pending are
     /// deleted; the Privacy page says so (item 66).
     pub suggestions_days: Option<u32>,
+    /// The address of the library's privacy policy (docs/specs/opac/privacy-policy-consent.md,
+    /// item 1); without one no patron is asked to accept it.
+    pub policy_url: Option<String>,
     /// The server sends the e-mail notices: `[notices.email]` is set
     /// (docs/specs/circulation/notices.md, item 47).
     pub notices_by_email: bool,
@@ -440,6 +445,7 @@ impl Default for WebConfig {
             reading_history_days: None,
             anonymize_expired_days: None,
             suggestions_days: None,
+            policy_url: None,
             notices_by_email: false,
             expires_waiting_holds: false,
             patrons_control_auto_renewal: false,
@@ -522,6 +528,8 @@ pub struct AppState {
     print_settings: Option<Arc<dyn elzevir_app::print_settings::PrintSettings>>,
     /// Label batches (docs/specs/catalog/labels.md, section 4).
     label_batches: Option<Arc<dyn elzevir_app::label_batches::LabelBatches>>,
+    /// The inventory sessions at the shelf (docs/specs/catalog/inventory.md, section 6).
+    shelf_inventories: Option<Arc<dyn elzevir_app::shelf_inventory::ShelfInventories>>,
     /// Card batches (docs/specs/circulation/patron-cards.md, section 3).
     card_batches: Option<Arc<dyn elzevir_app::card_batches::CardBatches>>,
     /// What labels print, read from the catalog (docs/specs/catalog/labels.md, item 60).
@@ -588,6 +596,8 @@ pub struct AppState {
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
     loan_notes: Option<Arc<dyn elzevir_app::loan_notes::LoanNotes>>,
+    /// The patrons' answers to the privacy policy (privacy-policy-consent.md).
+    policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
     erasures: Option<Arc<dyn elzevir_app::patron_erasure::ErasureRequests>>,
     own_passwords: Option<Arc<dyn elzevir_app::own_password::OwnPasswords>>,
     account_messages: Option<Arc<dyn elzevir_app::account_messages::AccountMessages>>,
@@ -748,6 +758,7 @@ impl AppState {
             patron_lists: None,
             print_settings: None,
             label_batches: None,
+            shelf_inventories: None,
             card_batches: None,
             label_reader: None,
             serial_claims: None,
@@ -786,6 +797,7 @@ impl AppState {
             messages: None,
             erasures: None,
             loan_notes: None,
+            policy_answers: None,
             own_passwords: None,
             account_messages: None,
             drafts: None,
@@ -1010,6 +1022,17 @@ impl AppState {
         batches: Arc<dyn elzevir_app::label_batches::LabelBatches>,
     ) -> Self {
         self.label_batches = Some(batches);
+        self
+    }
+
+    /// Connects the inventory sessions at the shelf (docs/specs/catalog/inventory.md,
+    /// section 6). Without them their pages answer 404.
+    #[must_use]
+    pub fn with_shelf_inventories(
+        mut self,
+        sessions: Arc<dyn elzevir_app::shelf_inventory::ShelfInventories>,
+    ) -> Self {
+        self.shelf_inventories = Some(sessions);
         self
     }
 
@@ -1438,6 +1461,17 @@ impl AppState {
         self
     }
 
+    /// Connects the patrons' answers to the library's privacy policy
+    /// (docs/specs/opac/privacy-policy-consent.md).
+    #[must_use]
+    pub fn with_policy_answers(
+        mut self,
+        answers: Arc<dyn elzevir_app::policy_answers::PolicyAnswers>,
+    ) -> Self {
+        self.policy_answers = Some(answers);
+        self
+    }
+
     /// Connects the notes patrons write about their loans
     /// (docs/specs/circulation/loan-notes.md). Without them the account offers none and the
     /// staff list answers 404.
@@ -1574,6 +1608,7 @@ impl AppState {
 fn account_pages() -> Router<AppState> {
     opac_password_change::routes()
         .merge(opac_privacy::routes())
+        .merge(policy_consent::routes())
         .route(
             "/conta/historico/exportar",
             get(opac_reading_history::export),
@@ -1627,10 +1662,7 @@ pub fn router(state: AppState) -> Router {
         .merge(suggesting::routes())
         .merge(detail_lines::routes())
         .merge(editing::identifier_routes())
-        .route(
-            "/equipe/acervo/inventario",
-            get(inventory::form).post(inventory::read),
-        )
+        .merge(shelf_routes())
         .merge(item_batches::routes())
         .merge(capture_station::routes())
         .route(
@@ -1690,6 +1722,16 @@ pub fn router(state: AppState) -> Router {
     layered(routes, state)
 }
 
+/// The inventory, by lists of barcodes and at the shelf.
+fn shelf_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/acervo/inventario",
+            get(inventory::form).post(inventory::read),
+        )
+        .merge(shelf_inventory::routes())
+}
+
 fn item_grid_routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -1710,6 +1752,10 @@ fn item_grid_routes() -> Router<AppState> {
 /// gets its header, and every answer gets the page headers.
 fn layered(routes: Router<AppState>, state: AppState) -> Router {
     routes
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            policy_consent::gate,
+        ))
         // Inside the header's layer, so the pages it writes get the header too.
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
@@ -2467,6 +2513,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-pile.js", get(assets::pile_script))
+        .route("/static/elzevir-shelf.js", get(assets::shelf_script))
         .route("/static/elzevir-covers.js", get(assets::covers_script))
         .route(
             "/static/elzevir-relations.js",
