@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 
 use elzevir_app::catalog::{CatalogCommand, CatalogReader};
+use elzevir_app::history::HistoryReader;
 use elzevir_app::record_merge::{
     Hindrance, HubManifest, Manifest, MergePreview, Merged, Moves, Pair, Side, WorkManifest,
 };
@@ -30,6 +31,24 @@ impl Library {
             )
             .unwrap();
         serde_json::from_str(&kept).unwrap()
+    }
+
+    /// The merge, found by its entry in the log, says that what moved goes back, and the
+    /// History of both blocks leads to it.
+    fn says_what_goes_back(&self, merged: &Merged, preview: &MergePreview) {
+        let kept = self.store.save(merged.entry).unwrap().unwrap();
+        assert_eq!(kept.kept, []);
+        let merge = kept.merge.unwrap();
+        assert_eq!(merge.moves, preview.moves);
+        let (stays, goes) = preview.pair.titles();
+        assert_eq!(merge.absorbed, (merged.absorbed, goes.to_owned()));
+        assert_eq!(merge.kept, (merged.kept, stays.to_owned()));
+        let moved: Vec<EntityRef> = merge.moved.iter().map(|(block, _)| *block).collect();
+        assert_eq!(moved, merged.moved);
+        assert!(merge.moved.iter().all(|(_, name)| !name.is_empty()));
+        for block in [merged.kept, merged.absorbed] {
+            assert_eq!(self.store.merges_of(block).unwrap(), [merged.entry]);
+        }
     }
 }
 
@@ -58,6 +77,7 @@ fn an_instance_s_preview_counts_what_the_merge_moves() {
     let merged = library.merge(staff, library.merging(full.other, full.instance));
     let manifest: Manifest = library.manifest(merged.batch);
     let moved = &manifest.moved;
+    library.says_what_goes_back(&merged, &preview);
     assert_eq!(
         preview.moves,
         Moves {
@@ -151,6 +171,7 @@ fn the_preview_of_two_works_counts_what_moves_and_names_each_hub_that_may_be_lef
     let merge = library.merging_works(full.work, full.other_work);
     let merged = library.merge_titles(staff, CatalogCommand::MergeWorks(merge));
     let manifest: WorkManifest = library.manifest(merged.batch);
+    library.says_what_goes_back(&merged, &preview);
     assert_eq!(
         preview.moves,
         Moves {
@@ -167,6 +188,11 @@ fn the_preview_of_two_works_counts_what_moves_and_names_each_hub_that_may_be_lef
     let parts = elzevir_app::undo::work_parts(pair.merged.as_ref().unwrap(), &manifest.after);
     assert_eq!(parts, []);
     library.unmerge(staff, merged.batch);
+    assert_eq!(
+        library.store.save(merged.entry).unwrap().unwrap().merge,
+        None
+    );
+    assert!(library.store.merges_of(kept).unwrap().is_empty());
 
     another_hub(&library);
     let preview = library.compared(kept, absorbed).unwrap();
@@ -196,6 +222,7 @@ fn the_preview_of_two_hubs_counts_their_works() {
     let merge = library.merging_hubs(full.hub, 71);
     let merged = library.merge_titles(staff, CatalogCommand::MergeHubs(merge));
     let manifest: HubManifest = library.manifest(merged.batch);
+    library.says_what_goes_back(&merged, &preview);
     assert_eq!(
         preview.moves,
         Moves {
