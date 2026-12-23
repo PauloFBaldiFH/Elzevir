@@ -297,13 +297,31 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
     let odd = page("size=7&page=x&sort=9");
     assert!(odd.contains("Page 1 of 6.") && !odd.contains("aria-sort"));
 
+    // A summary is sorted by its measure, and by its group where lines tie.
+    let mut copied = west.clone();
+    copied["show"] = json!({"summary": {
+        "groups": [{"field": "barcode"}], "measures": [{"of": {"count": "id"}, "title": "Copies"}]
+    }});
+    assert_status(&import(addr, &sender, "Copies by code", &copied), 303);
+    let ranking = |view: &str| {
+        let path = format!("{STUDIO}/2/rodar");
+        run(addr, &sender, &path, &format!("q.branch=72&{view}"))
+    };
+    let ranked = ranking("sort=-2");
+    assert!(
+        ranked.contains(r#"aria-sort="descending"><button name="sort" value="2">Copies"#),
+        "{ranked}"
+    );
+    assert_eq!(barcodes(&ranked)[..2], ["C0004", "C0008"]);
+    assert_eq!(barcodes(&ranking("sort=-1"))[..2], ["C1200", "C1196"]);
+
     let mut first = west;
     first["limit"] = 5.into();
     assert_status(&import(addr, &sender, "First five", &first), 303);
     let five = run(
         addr,
         &sender,
-        &format!("{STUDIO}/2/rodar"),
+        &format!("{STUDIO}/3/rodar"),
         "q.branch=72&sort=-1",
     );
     assert_eq!(barcodes(&five)[..2], ["C0004", "C0008"]);
@@ -352,4 +370,53 @@ fn a_shelf_list_finds_and_sorts_texts_as_the_library_reads_them() {
     assert!(lines.contains("3 lines in the whole report."));
     let none = run(addr, &sender, &path, "q.title=mar");
     assert!(none.contains("No line passes the filter"));
+}
+
+#[test]
+fn the_block_editor_gets_the_model_with_the_lists_of_this_library() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    stacks(&db);
+    let (_server, addr) = start(data.path());
+    let path = format!("{STUDIO}/blocos");
+    let sender = sign_in(addr, "sender");
+    let answer = request(addr, "GET", &path, &sender, "");
+    assert_status(&answer, 200);
+    let head = answer.to_lowercase();
+    assert!(head.contains("cache-control: no-store") && head.contains("application/json"));
+    let (_, body) = answer.split_once("\r\n\r\n").unwrap();
+    let model: Value = serde_json::from_str(body).unwrap();
+
+    assert_eq!(model["order"][0], "item");
+    assert_eq!(model["words"]["rows"], "List each %1");
+    let field = |entity: &str, name: &str| {
+        let fields = model["entities"][entity]["fields"].as_array().unwrap();
+        fields.iter().find(|field| field["name"] == name).unwrap()
+    };
+    let names = |field: &Value| {
+        let list = usize::try_from(field["list"].as_u64().unwrap()).unwrap();
+        model["lists"][list].clone()
+    };
+    // The names are those of the library, and one list serves every field that uses it.
+    let branches = names(field("branch", "id"));
+    assert!(branches.as_array().unwrap().contains(&json!([72, "West"])));
+    let policies = names(field("item", "policy"));
+    assert!(policies.as_array().unwrap().contains(&json!([71, "Shelf"])));
+    assert_eq!(names(field("item", "lost")), json!([[1, "Yes"], [0, "No"]]));
+    assert_eq!(
+        field("item", "lost")["list"],
+        field("contribution", "is_primary")["list"]
+    );
+    assert_eq!(field("item", "barcode")["list"], Value::Null);
+    assert_eq!(field("item", "call_number")["kind"], "call_number");
+
+    // Only for an account of the Studio.
+    assert_status(&request(addr, "GET", &path, "", ""), 303);
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_studio'",
+        [],
+    )
+    .unwrap();
+    let refused = request(addr, "GET", &path, &sender, "");
+    assert_status(&refused, 403);
 }

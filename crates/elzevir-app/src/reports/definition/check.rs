@@ -3,7 +3,7 @@
 
 use super::{
     Column, Condition, Definition, Filter, MAX_TEXT, Measure, Measurement, Operand, Order, Path,
-    Question, Reach, ReachMany, Related, Rows, Show, Summary, Test,
+    Question, Rank, Ranked, Reach, ReachMany, Related, Rows, Show, Summary, Test,
 };
 use crate::reports::model::{BRANCHES, CodeList, EntityId, Field, FixedList, Kind, Relation};
 use crate::reports::search_text;
@@ -61,6 +61,9 @@ pub enum Flaw {
     /// Two columns, two levels of sorting, or two equal measures on one field.
     #[error("{0} is repeated")]
     Repeated(String),
+    /// A summary sorted by a group or a measure it does not show.
+    #[error("the summary does not show {0}, so it cannot follow it")]
+    NotShown(String),
     /// A heading or a question that is blank, too long, or has control characters.
     #[error("not a title: {0:?}")]
     BadTitle(String),
@@ -185,6 +188,26 @@ pub enum Choice {
     YesNo,
 }
 
+impl Choice {
+    /// What a value of a field is picked from: a field of this type, of this entity.
+    #[must_use]
+    pub fn of(entity: EntityId, kind: Kind) -> Option<Self> {
+        match kind {
+            Kind::Coded(list) => Some(Self::Named(list)),
+            Kind::Fixed(list) => Some(Self::Fixed(list)),
+            Kind::YesNo => Some(Self::YesNo),
+            Kind::Identifier if entity == EntityId::Branch => Some(Self::Named(BRANCHES)),
+            Kind::Identifier
+            | Kind::Number
+            | Kind::Text
+            | Kind::CallNumber
+            | Kind::Date
+            | Kind::Moment
+            | Kind::Money => None,
+        }
+    }
+}
+
 impl Asked {
     fn of(entity: EntityId, reach: &Reach, several: bool) -> Self {
         let field = reach.field;
@@ -195,19 +218,7 @@ impl Asked {
             several,
             field,
             through,
-            choice: match field.kind {
-                Kind::Coded(list) => Some(Choice::Named(list)),
-                Kind::Fixed(list) => Some(Choice::Fixed(list)),
-                Kind::YesNo => Some(Choice::YesNo),
-                Kind::Identifier if entity == EntityId::Branch => Some(Choice::Named(BRANCHES)),
-                Kind::Identifier
-                | Kind::Number
-                | Kind::Text
-                | Kind::CallNumber
-                | Kind::Date
-                | Kind::Moment
-                | Kind::Money => None,
-            },
+            choice: Choice::of(entity, field.kind),
         }
     }
 }
@@ -228,26 +239,45 @@ impl Checked {
     }
 
     /// Whether [`Checked::sorted`] gives the same lines in another order. A report that keeps
-    /// its first lines would keep others, and a summary follows its groups.
+    /// its first lines would keep others, and a summary without groups has one line.
     #[must_use]
     pub const fn sorts(&self) -> bool {
-        matches!(self.definition.show, Show::Rows(_)) && self.definition.limit.is_none()
+        let several = match &self.definition.show {
+            Show::Rows(_) => true,
+            Show::Summary(summary) => !summary.groups.is_empty(),
+        };
+        several && self.definition.limit.is_none()
     }
 
     /// The same report sorted by one of its columns, from 0, and then as its author sorted
-    /// it. Nothing when it does not sort or has no such column.
+    /// it. The columns of a summary are its groups and then its measures. Nothing when it does not sort or has no such column.
     #[must_use]
     pub fn sorted(&self, column: usize, descending: bool) -> Option<Self> {
         if !self.sorts() {
             return None;
         }
         let mut report = self.clone();
-        let Show::Rows(rows) = &mut report.definition.show else {
-            return None;
-        };
-        let by = rows.columns.get(column)?.field.clone();
-        rows.order.retain(|level| level.by != by);
-        rows.order.insert(0, Order { by, descending });
+        match &mut report.definition.show {
+            Show::Rows(rows) => {
+                let by = rows.columns.get(column)?.field.clone();
+                rows.order.retain(|level| level.by != by);
+                rows.order.insert(0, Order { by, descending });
+            }
+            Show::Summary(summary) => {
+                let groups = summary.groups.iter();
+                let by = groups
+                    .map(|group| Ranked::Group(group.field.clone()))
+                    .chain(
+                        summary
+                            .measures
+                            .iter()
+                            .map(|of| Ranked::Measure(of.of.clone())),
+                    )
+                    .nth(column)?;
+                summary.order.retain(|level| level.by != by);
+                summary.order.insert(0, Rank { by, descending });
+            }
+        }
         Some(report)
     }
 
@@ -338,11 +368,17 @@ fn rows_of(entity: EntityId, rows: Rows) -> Result<Rows<Reach>, Flaw> {
 }
 
 fn summary_of(entity: EntityId, summary: Summary) -> Result<Summary<Reach>, Flaw> {
-    let Summary { groups, measures } = summary;
+    let Summary {
+        groups,
+        measures,
+        order,
+    } = summary;
     within(Part::Columns, groups.len() + measures.len(), MAX_COLUMNS)?;
+    within(Part::Order, order.len(), MAX_ORDER)?;
     if measures.is_empty() {
         return Err(Flaw::NothingShown);
     }
+    let order = order_of(entity, order, &groups, &measures)?;
     let groups = columns_of(entity, groups)?;
     for (at, measure) in measures.iter().enumerate() {
         if (measures.iter().take(at)).any(|earlier| earlier.of == measure.of) {
@@ -357,7 +393,42 @@ fn summary_of(entity: EntityId, summary: Summary) -> Result<Summary<Reach>, Flaw
             Ok(Measure { of, title })
         })
         .collect::<Result<_, Flaw>>()?;
-    Ok(Summary { groups, measures })
+    Ok(Summary {
+        groups,
+        measures,
+        order,
+    })
+}
+
+/// The levels of a summary, each of which must be one of its groups or measures.
+fn order_of(
+    entity: EntityId,
+    order: Vec<Rank>,
+    groups: &[Column],
+    measures: &[Measure],
+) -> Result<Vec<Rank<Reach>>, Flaw> {
+    for (at, Rank { by, .. }) in order.iter().enumerate() {
+        let (shown, path) = match by {
+            Ranked::Group(path) => (groups.iter().any(|group| group.field == *path), path),
+            Ranked::Measure(of) => (measures.iter().any(|one| one.of == *of), of.field()),
+        };
+        if !shown {
+            return Err(Flaw::NotShown(path.0.clone()));
+        }
+        if order.iter().take(at).any(|earlier| earlier.by == *by) {
+            return Err(Flaw::Repeated(path.0.clone()));
+        }
+    }
+    order
+        .into_iter()
+        .map(|Rank { by, descending }| {
+            let by = match by {
+                Ranked::Group(path) => Ranked::Group(reach(entity, &path)?),
+                Ranked::Measure(of) => Ranked::Measure(measurement(entity, of)?),
+            };
+            Ok(Rank { by, descending })
+        })
+        .collect()
 }
 
 fn columns_of(entity: EntityId, columns: Vec<Column>) -> Result<Vec<Column<Reach>>, Flaw> {

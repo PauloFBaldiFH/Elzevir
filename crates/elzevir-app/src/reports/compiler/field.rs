@@ -5,7 +5,7 @@ use elzevir_domain::catalog::{IdentifierKind, WorkRelationKind};
 
 use super::joins::{Builder, From, Reached, rows};
 use super::text::{TextOrder, YEAR};
-use super::{Bound, Statement, described};
+use super::{Statement, described};
 use crate::reports::definition::Reach;
 use crate::reports::model::{
     CodeList, EntryOf, Exposure, FixedList, Kind, Pick, Rows, Source, Stored,
@@ -235,7 +235,7 @@ impl Builder<'_> {
     /// Whether a loan is overdue on the day of the run, or by how many days it is or was.
     fn overdue(&mut self, row: &Reached, kind: Kind) -> String {
         let alias = &row.alias;
-        let today = self.bind(Bound::Text(self.today.to_string()));
+        let today = self.day_of_run();
         let due = format!("substr({alias}.due, 1, 10)");
         if kind == Kind::YesNo {
             // First whether it is out, so that the history is not read for what it cannot have.

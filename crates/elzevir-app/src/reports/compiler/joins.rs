@@ -18,6 +18,8 @@ pub(super) struct Builder<'a> {
     rules: Rules,
     /// The parameter with the branches of the account, once something is limited by them.
     branches: Option<String>,
+    /// The parameter with the day of the run, once a field counts from it.
+    day_of_run: Option<String>,
     /// The personal fields used, by name.
     personal: Vec<&'static str>,
     refused: Option<CompileError>,
@@ -86,6 +88,7 @@ impl<'a> Builder<'a> {
             access,
             rules,
             branches: None,
+            day_of_run: None,
             personal: Vec::new(),
             refused: None,
         }
@@ -167,6 +170,15 @@ impl<'a> Builder<'a> {
     pub(super) fn bind(&mut self, value: Bound) -> String {
         self.values.push(value);
         format!("?{}", self.values.len())
+    }
+
+    /// The parameter with the day of the run. A field read twice has it once.
+    pub(super) fn day_of_run(&mut self) -> String {
+        if let Some(bound) = &self.day_of_run {
+            return bound.clone();
+        }
+        let bound = self.bind(Bound::Text(self.today.to_string()));
+        self.day_of_run.insert(bound).clone()
     }
 
     /// The answers to a question. The check that made the report declared every question, and
