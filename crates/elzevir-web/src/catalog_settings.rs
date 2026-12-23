@@ -475,6 +475,7 @@ fn profile_form(t: &I18n, name: &str, p: &Profile) -> ProfileForm {
             Method::Table => "table",
             Method::Title => "title",
             Method::Letters => "letters",
+            Method::Lc => "lc",
             Method::None => "none",
         },
         mark: match p.mark {

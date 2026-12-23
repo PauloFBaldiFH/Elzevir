@@ -11,6 +11,8 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::baskets::{BasketId, StoredBasket};
+use elzevir_app::catalog::NewRecord;
+use elzevir_app::listing::scanned_isbn;
 use elzevir_app::order_line_items::{OrderItems, made_on_ordering};
 use elzevir_app::order_lines::{
     FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
@@ -45,6 +47,7 @@ use crate::circulation::{now, ok, refused};
 use crate::currencies::shown_rate;
 use crate::order_line_items::{self, ItemsTyped};
 use crate::order_line_record::{TypedRecord, duplicates, field_of};
+use crate::order_line_source::{self, Asked};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::serials::patterns::today;
@@ -277,6 +280,11 @@ struct Posted {
     delivery_on: String,
     /// The record typed for a line with a new record (item 12).
     typed: TypedRecord,
+    /// The key of the draft that describes the new record, instead of the typed fields
+    /// (item 12a).
+    draft: Option<String>,
+    /// Where the suggestion's record is looked for in the sources; never posted.
+    source_search: Option<String>,
     /// Whether the line brings a new record.
     new_record: bool,
     /// Whether the staff member chose "Create anyway" over the records it may repeat.
@@ -335,6 +343,11 @@ impl Posted {
                 }
                 "novo" => {
                     posted.new_record = true;
+                    continue;
+                }
+                "rascunho" => {
+                    posted.new_record = true;
+                    posted.draft = Some(value);
                     continue;
                 }
                 "confirmed" => {
@@ -558,7 +571,10 @@ fn form(t: &I18n, action: String, posted: &Posted, choices: &CostChoices) -> Ord
         vendor_note: posted.vendor_note.clone(),
         delivery_on: posted.delivery_on.clone(),
         refused_field: String::new(),
-        record_inputs: posted.new_record.then(|| posted.typed.inputs(t)),
+        record_inputs: (posted.new_record && posted.draft.is_none())
+            .then(|| posted.typed.inputs(t)),
+        record_draft: None,
+        source_search: posted.source_search.clone(),
         duplicates: Vec::new(),
         confirmed: posted.confirmed,
         fund_warnings: Vec::new(),
@@ -718,6 +734,7 @@ async fn line_page(
         Err(response) => return *response,
     };
     let staff = opened.session.identity.id;
+    let reader = Arc::clone(&lines);
     let kept = line.map(|line| (line.fund, line.currency));
     let choices = match blocking(move || {
         lines.line_choices(
@@ -735,6 +752,10 @@ async fn line_page(
         may_change(opened, basket) && line.is_none_or(|line| line.status == LineStatus::New);
     let mut form = changes.then(|| line_form(t, &shown, posted.as_ref(), &choices));
     if let Some(form) = form.as_mut() {
+        form.record_draft = posted
+            .as_ref()
+            .and_then(|posted| posted.draft.as_deref())
+            .and_then(|key| order_line_source::shown(state, key));
         match items_part(state, basket, line, posted.as_ref()).await {
             Ok(items) => form.items = items,
             Err(response) => return *response,
@@ -753,8 +774,12 @@ async fn line_page(
     }
     read_only(t, changes, &mut notices);
     let claimed = crate::late_orders::claim_facts(state, line.map(|line| line.id)).await;
+    let held = match &shown {
+        Shown::New { record, .. } => order_line_source::held(state, &reader, *record).await,
+        Shown::NewRecord { .. } | Shown::Stored { .. } => Vec::new(),
+    };
     let (heading, facts, remove) = match &shown {
-        Shown::New { title, .. } => (title.clone(), Vec::new(), None),
+        Shown::New { title, .. } => (title.clone(), held, None),
         Shown::NewRecord { .. } => (t.get("order-record-heading"), Vec::new(), None),
         Shown::Stored { line, .. } => (
             line.title.clone(),
@@ -905,6 +930,36 @@ pub(crate) struct NewLineParams {
     sugestao: Option<String>,
     #[serde(default)]
     assinatura: Option<String>,
+    /// The key of the draft that describes the record (item 12a).
+    #[serde(default)]
+    rascunho: Option<String>,
+    /// The source whose answer is asked for, and its page.
+    #[serde(default)]
+    fonte: Option<usize>,
+    #[serde(default)]
+    pagina: Option<u32>,
+}
+
+impl NewLineParams {
+    /// The record or the draft chosen for the line; `Err` when it is not a number.
+    fn chosen(&self) -> Result<Option<ChosenRecord>, ()> {
+        if let Some(key) = &self.rascunho {
+            return Ok(Some(ChosenRecord::Draft(key.clone())));
+        }
+        self.registro
+            .as_deref()
+            .map(|id| id.trim().parse().map(InstanceId).map(ChosenRecord::Stored))
+            .transpose()
+            .map_err(drop)
+    }
+}
+
+/// What a new line is for.
+enum ChosenRecord {
+    /// A stored record.
+    Stored(InstanceId),
+    /// The draft of a source, by its key (item 12a).
+    Draft(String),
 }
 
 /// The record `id` and its title; the answer that ends the request when it is unknown.
@@ -948,13 +1003,25 @@ pub(crate) async fn new(
         Err(response) => return *response,
     };
     if params.novo.is_some() {
-        return new_record_form(&state, &opened, lines, basket).await;
+        return new_record_form(&state, &opened, lines, basket, None).await;
     }
-    if let Some(chosen) = params.sugestao {
-        let Ok(id) = chosen.trim().parse::<i64>() else {
+    let Ok(chosen) = params.chosen() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let mut asked = Asked {
+        source: params.fonte,
+        page: params.pagina,
+        suggestion: None,
+    };
+    if let Some(suggestion) = params.sugestao {
+        let Ok(id) = suggestion.trim().parse::<i64>() else {
             return StatusCode::NOT_FOUND.into_response();
         };
-        return suggestion_form(&state, &opened, lines, basket, SuggestionId(id)).await;
+        if chosen.is_some() || params.busca.is_none() {
+            let id = SuggestionId(id);
+            return suggestion_form(&state, &opened, lines, basket, id, chosen).await;
+        }
+        asked.suggestion = Some(id);
     }
     if let Some(chosen) = params.assinatura {
         let Ok(id) = chosen.trim().parse::<i64>() else {
@@ -962,14 +1029,16 @@ pub(crate) async fn new(
         };
         return subscription_form(&state, &opened, lines, basket, SubscriptionId(id)).await;
     }
-    let Some(chosen) = params.registro else {
-        let search = params.busca.as_deref().unwrap_or("");
-        return pick(&state, &lines, &basket, search).await;
+    let record_id = match chosen {
+        None => {
+            let search = params.busca.as_deref().unwrap_or("");
+            return pick(&state, &opened, &lines, &basket, search, asked).await;
+        }
+        Some(ChosenRecord::Draft(key)) => {
+            return new_record_form(&state, &opened, lines, basket, Some(key)).await;
+        }
+        Some(ChosenRecord::Stored(id)) => id,
     };
-    let Ok(record_id) = chosen.trim().parse::<i64>() else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let record_id = InstanceId(record_id);
     let title = match record(&lines, record_id).await {
         Ok(title) => title,
         Err(response) => return *response,
@@ -999,27 +1068,42 @@ pub(crate) async fn new(
     .await
 }
 
-/// The form of a line with a record typed for it, starting from the vendor's terms
-/// (item 12).
+/// Leaves out of `posted` a draft that expired, and says so: its record is typed, or
+/// searched again (item 12a).
+fn drop_expired(state: &AppState, posted: &mut Posted) -> Option<Refusal> {
+    let key = posted.draft.as_deref()?;
+    if order_line_source::shown(state, key).is_some() {
+        return None;
+    }
+    posted.draft = None;
+    Some(Refusal::new("", "draft-expired"))
+}
+
+/// The form of a line with a record typed for it, or described by the draft kept under
+/// `draft`, starting from the vendor's terms (items 12 and 12a).
 async fn new_record_form(
     state: &AppState,
     opened: &Opened,
     lines: Arc<dyn OrderLines>,
     basket: StoredBasket,
+    draft: Option<String>,
 ) -> Response {
     let vendor = match crate::baskets::vendor_of(&opened.vendors, basket.vendor).await {
         Ok(vendor) => vendor,
         Err(response) => return *response,
     };
-    let posted = Posted {
+    let mut posted = Posted {
         new_record: true,
+        draft,
         ..Posted::fresh(&state.inner.i18n, &vendor.vendor.purchasing)
     };
+    let expired = drop_expired(state, &mut posted);
     let shown = Shown::NewRecord {
         basket,
         duplicates: Vec::new(),
     };
-    line_page(state, opened, lines, shown, Some(posted), Vec::new(), None).await
+    let posted = Some(posted);
+    line_page(state, opened, lines, shown, posted, Vec::new(), expired).await
 }
 
 /// The accepted suggestion `posted` names, as the writer takes it.
@@ -1032,13 +1116,15 @@ fn from_suggestion(state: &AppState, suggestion: Option<i64>) -> Option<FromSugg
 
 /// The form of a line for an accepted suggestion (item 14): its record, or the record
 /// typed from its fields when it has none, and its fund, price, currency and copies over
-/// the vendor's terms. A suggestion no longer accepted leads back to the search.
+/// the vendor's terms. For one without a record, `chosen` is the stored record or the
+/// draft found for it (item 12a). A suggestion no longer accepted leads back to the search.
 async fn suggestion_form(
     state: &AppState,
     opened: &Opened,
     lines: Arc<dyn OrderLines>,
     basket: StoredBasket,
     id: SuggestionId,
+    chosen: Option<ChosenRecord>,
 ) -> Response {
     let reader = Arc::clone(&lines);
     let found = match blocking(move || reader.suggestion_to_order(id)).await {
@@ -1057,10 +1143,16 @@ async fn suggestion_form(
     let fresh = Posted::fresh(t, &vendor.vendor.purchasing);
     let fields = &found.suggestion.fields;
     let price = found.cost.price;
-    let posted = Posted {
+    let (record, draft) = match (found.suggestion.instance, chosen) {
+        (Some(record), _) | (None, Some(ChosenRecord::Stored(record))) => (Some(record), None),
+        (None, Some(ChosenRecord::Draft(key))) => (None, Some(key)),
+        (None, None) => (None, None),
+    };
+    let mut posted = Posted {
         suggestion: Some(id.0),
-        record: found.suggestion.instance.map(|instance| instance.0),
-        new_record: found.suggestion.instance.is_none(),
+        record: record.map(|instance| instance.0),
+        new_record: record.is_none(),
+        draft,
         typed: TypedRecord::of_suggestion(fields),
         quantity: fields
             .quantity
@@ -1082,7 +1174,15 @@ async fn suggestion_form(
         text: t.get_with("order-line-from-suggestion", "title", &fields.title),
         refused: false,
     }];
-    let shown = match found.suggestion.instance {
+    let expired = drop_expired(state, &mut posted);
+    let source_search = record.is_none().then(|| {
+        let text = |value: &Option<String>| value.clone().unwrap_or_default();
+        let (isbn, author) = (text(&fields.isbn), text(&fields.author));
+        let action = new_line_of(basket.id);
+        order_line_source::suggestion_search(state, &action, id.0, [&isbn, &fields.title, &author])
+    });
+    posted.source_search = source_search.flatten();
+    let shown = match record {
         Some(record) => {
             let title = match self::record(&lines, record).await {
                 Ok(title) => title,
@@ -1099,7 +1199,8 @@ async fn suggestion_form(
             duplicates: Vec::new(),
         },
     };
-    line_page(state, opened, lines, shown, Some(posted), notices, None).await
+    let posted = Some(posted);
+    line_page(state, opened, lines, shown, posted, notices, expired).await
 }
 
 /// The form of a line for a serial subscription (item 25; Koha: `neworderempty.pl` with
@@ -1160,6 +1261,20 @@ async fn subscription_form(
     line_page(state, opened, lines, shown, Some(posted), notices, None).await
 }
 
+/// The record of a line that brings one: the draft of a source as the source sent it, never
+/// as the browser did (item 12a), or the typed fields.
+fn new_record_of(state: &AppState, posted: &Posted) -> Result<NewRecord, Refusal> {
+    if let Some(key) = posted.draft.as_deref() {
+        return order_line_source::record(state, key).ok_or(Refusal::new("", "draft-expired"));
+    }
+    posted.typed.short().record().map_err(|errors| {
+        errors.first().map_or(
+            Refusal::new("", "order-line-error-record-refused"),
+            |error| Refusal::new(field_of(error), error.message_key),
+        )
+    })
+}
+
 /// Adds a line with the record typed for it, unless the record may repeat stored ones
 /// and the staff member did not choose "Create anyway" (item 12; record-creation.md,
 /// items 29 to 33).
@@ -1168,21 +1283,24 @@ async fn add_with_record(
     opened: &Opened,
     lines: Arc<dyn OrderLines>,
     basket: StoredBasket,
-    posted: Posted,
+    mut posted: Posted,
 ) -> Response {
     let new_line = new_line_of(basket.id);
     let mut found = Vec::new();
-    let refusal = match (
-        posted.typed.short().record(),
-        posted_order(state, &posted).await,
-    ) {
-        (Err(errors), _) => errors
-            .first()
-            .map(|error| Refusal::new(field_of(error), error.message_key)),
-        (Ok(_), Err(refusal)) => Some(refusal),
+    let record = new_record_of(state, &posted);
+    if posted.draft.is_some() && record.is_err() {
+        posted.draft = None;
+    }
+    let refusal = match (record, posted_order(state, &posted).await) {
+        (Err(refusal), _) | (Ok(_), Err(refusal)) => Some(refusal),
         (Ok(record), Ok(order)) => {
             if !posted.confirmed {
-                found = duplicates(state, record.clone(), &new_line).await;
+                let asked = Asked {
+                    suggestion: posted.suggestion,
+                    ..Asked::default()
+                };
+                let form = asked.form(&new_line, "registro");
+                found = duplicates(state, record.clone(), &form).await;
             }
             if found.is_empty() {
                 let command = LineCommand::AddWithRecord {
@@ -1235,9 +1353,11 @@ async fn add_with_record(
 /// The records the search finds, each leading to its line's form (item 13).
 async fn pick(
     state: &AppState,
+    opened: &Opened,
     lines: &Arc<dyn OrderLines>,
     basket: &StoredBasket,
     search: &str,
+    asked: Asked,
 ) -> Response {
     let search: String = search.trim().chars().take(MAX_SEARCH_CHARS).collect();
     let index = Arc::clone(&state.inner.opac.index);
@@ -1254,13 +1374,17 @@ async fn pick(
         return unavailable();
     };
     let action = new_line_of(basket.id);
+    let Ok(known) = order_line_source::known_isbn(state, &search).await else {
+        return unavailable();
+    };
+    let registro = asked.form(&action, "registro");
     let mut seen = BTreeSet::new();
-    let choices = hits
+    let choices: Vec<OrderLineChoice> = hits
         .into_iter()
         .filter(|hit| seen.insert(hit.instance))
         .take(CHOICES)
         .map(|hit| OrderLineChoice {
-            url: format!("{action}?registro={}", hit.instance.0),
+            url: format!("{registro}{}", hit.instance.0),
             detail: [hit.main_contributor, hit.date]
                 .into_iter()
                 .flatten()
@@ -1269,6 +1393,22 @@ async fn pick(
             title: hit.title,
         })
         .collect();
+    // An ISBN of one record is that record: its form comes at once (item 13a).
+    if let Some(known) = known
+        && choices.len() < 2
+    {
+        return Redirect::to(&format!("{registro}{}", known.0)).into_response();
+    }
+    let at_once = choices.is_empty() && scanned_isbn(&search).is_some();
+    let sources = order_line_source::sources(
+        state,
+        opened.session.identity.id,
+        &action,
+        &search,
+        asked,
+        at_once,
+    )
+    .await;
     let reader = Arc::clone(lines);
     let accepted = match blocking(move || reader.accepted_suggestions(SUGGESTIONS)).await {
         Ok(accepted) => accepted,
@@ -1304,6 +1444,8 @@ async fn pick(
         action,
         search,
         choices,
+        sources,
+        for_suggestion: asked.suggestion,
         suggestions,
         subscriptions,
     })
