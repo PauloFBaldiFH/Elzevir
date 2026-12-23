@@ -60,7 +60,14 @@ pub(crate) fn kept_save(
     };
     let mut kept = blocks(connection, save)?;
     kept.extend(names(connection, save)?);
-    Ok(Some(KeptSave { save, at, by, kept }))
+    let merge = crate::record_merge::kept_merge(connection, save)?;
+    Ok(Some(KeptSave {
+        save,
+        at,
+        by,
+        kept,
+        merge,
+    }))
 }
 
 fn blocks(connection: &Connection, save: i64) -> Result<Vec<(Saved, String)>, StoreError> {

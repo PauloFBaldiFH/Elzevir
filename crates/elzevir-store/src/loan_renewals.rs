@@ -29,7 +29,7 @@ pub(crate) fn note(
     Ok(())
 }
 
-/// Migration 289, after its table: the renewals from before that something still tells. The log
+/// The migration of the table, after it is there: the renewals from before that something still tells. The log
 /// has each one asked for at a desk or by the patron, with its Item and its moment, which is
 /// within the loan of that Item then. The automatic run only left the latest renewal of each
 /// loan, as did what came from another system; it is placed at the branch that lent, and who

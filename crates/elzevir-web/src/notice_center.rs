@@ -293,10 +293,15 @@ async fn show(
     if read.ask.page != asked && !after_action {
         return Redirect::to(&url(&read.ask)).into_response();
     }
+    // The hourly run cancels the holds past their last pickup day (holds.md, item 18).
+    let expires_holds = match crate::policy_in_force::read(state).await {
+        Ok(policy) => policy.expire_waiting_holds().value,
+        Err(status) => return status.into_response(),
+    };
     let (tells_expiry, reminds_of_holds, _) = crate::due_notices::messages_chosen(state).await;
     let on = Running {
         mails: state.inner.config.notices_by_email,
-        expires_holds: state.inner.config.expires_waiting_holds,
+        expires_holds,
         tells_expiry,
         reminds_of_holds,
     };

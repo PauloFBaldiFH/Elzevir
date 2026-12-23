@@ -16,8 +16,8 @@ use elzevir_app::instance_move;
 use elzevir_app::item_move;
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::record_merge::{
-    Decision, Hindrance, HubMerge, InstanceMerge, MergePreview, MergeRefusal, Merged, Read, Side,
-    WorkConflict, WorkMerge,
+    Decision, Hindrance, HubMerge, InstanceMerge, MergePreview, MergeRefusal, Merged, Moves, Read,
+    Side, WorkConflict, WorkMerge,
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::undo::InstancePart;
@@ -262,7 +262,10 @@ async fn merge_pair(
     .await;
     let t = &state.inner.i18n;
     match outcome {
-        Ok((Ok(CatalogOutput::Merged(merged)), page)) => render(&done(t, &merged, page)),
+        Ok((Ok(CatalogOutput::Merged(merged)), page)) => {
+            let answer = render(&done(t, &merged, page));
+            crate::undoing::offering(answer, Some(merged.entry))
+        }
         Ok((Err(EditFailed::Refused(refusal)), _)) => {
             let status = match refusal {
                 CatalogRefusal::Stale { .. } => StatusCode::CONFLICT,
@@ -525,7 +528,7 @@ fn view<'a>(
         .iter()
         .map(|(part, side)| (part.clone(), *side == Side::Absorbed))
         .collect();
-    dialog.moves = moves(t, &preview);
+    dialog.moves = moves(t, &preview.moves);
     dialog.queue = queue(t, &preview.queue);
     dialog.hindrances = preview
         .hindrances
@@ -547,8 +550,7 @@ fn view<'a>(
 }
 
 /// What moves, one line for each kind that has some.
-fn moves(t: &I18n, preview: &MergePreview) -> Vec<String> {
-    let moves = &preview.moves;
+pub(crate) fn moves(t: &I18n, moves: &Moves) -> Vec<String> {
     let mut lines = counts(t, |kind| match kind {
         EntityKind::Hub => 0,
         EntityKind::Work => moves.works,

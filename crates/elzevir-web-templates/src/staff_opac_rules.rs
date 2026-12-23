@@ -40,6 +40,20 @@ pub struct OpacExemptCategory {
     pub checked: bool,
 }
 
+/// The choice of saying in the OPAC how many copies of a title are on the way
+/// (docs/specs/acquisitions/orders.md, item 24a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OnOrderView {
+    /// The version of the catalog settings the form edits.
+    pub row_version: i64,
+    /// Whether the OPAC says it now.
+    pub on: bool,
+    /// How many titles it is about now.
+    pub titles: String,
+    /// The last change, which can be undone.
+    pub last: Option<String>,
+}
+
 /// `GET /equipe/admin/visibilidade`.
 #[derive(Template)]
 #[template(path = "staff_opac_rules.html")]
@@ -68,4 +82,6 @@ pub struct OpacRulesPage<'a> {
     pub notice: Option<String>,
     /// Why it was refused.
     pub refused: Option<String>,
+    /// The choice of showing the copies on the way, when orders are kept.
+    pub on_order: Option<OnOrderView>,
 }

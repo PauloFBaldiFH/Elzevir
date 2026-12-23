@@ -190,9 +190,9 @@ same text the privacy policy carries.
 | --- | --- | --- |
 | Reading photographs | The page images the cataloger chose | on `main` |
 | Cataloging suggestions | The chosen ISBN and the names of the missing fields | on `main` |
-| Conversation about the catalog and the system | The question, and catalog and help data the tools return, with the status of an Item and the counters of the desk (items 5.7 and 5.8) | E4, E5 |
+| Conversation about the catalog and the system | The question, and catalog and help data the tools return, with the status of an Item and the counters of the desk (items 5.7 and 5.8), and the subjects and contributors of the library (items 5.10 and 5.13) | E4, E5, E6 |
 | Questions about a patron | The question, an opaque reference, counts and dates (item 2.12) | E5 |
-| Proposals | The same as the conversation; the values of a proposal stay on the server | E6 |
+| Proposals | The same as the conversation. Of a record, the fields that would change, before and after (item 5.11), and how many digital files it has (item 5.15); of an authority, its name and how many works show it (item 5.14); of a patron, counts and dates (item 5.9) | E6 |
 | Reports | The question and the names of reports and of their fields | E8 |
 
 ### 2.7 Limits and consumption
@@ -515,7 +515,12 @@ without both knowing it.
 | Item situation | Status, place, due date and number of holds of one Item | E5, second part |
 | Desk counters | The fixed counters of the desk, such as holds to pull | E5, second part |
 | Prepare a renewal | What the renewal of a patron's loans would give, as a proposal (sections 5.9 and 7) | E6, first part |
-| Prepare an edit of a record or of an authority | The current state of what would change (section 7) | E6 |
+| Find subjects | The subject headings the library has, by their words (section 5.10) | E6, second part |
+| Prepare an edit | What an edit of some fields of one record would change, as a proposal (sections 5.11 and 7) | E6, second part |
+| Prepare subjects | What more subjects of a Work would change, as a proposal (sections 5.12 and 7) | E6, second part |
+| Find names | The contributors the library has, by their words (section 5.13) | E6, third part |
+| Prepare the correction of a name | The current name of an authority and the reach of correcting it, as a proposal (sections 5.14 and 7) | E6, third part |
+| Prepare a publication | Whether the digital files of a record can go public, as a proposal (sections 5.15 and 7) | E6, third part |
 | Find, open or prepare a report | The Report Studio's own contracts | E8 |
 
 The stage that delivers a tool writes its arguments and its outcome here
@@ -728,6 +733,152 @@ confirm. The privacy class is patron.
 6. When no loan would be renewed there is no proposal to confirm. The
    card shows the reasons alone.
 
+### 5.10 Find subjects (`find_subjects`)
+
+Finds the subjects the library already has, so that a new subject of a
+record is one of them and never a heading the model wrote. The privacy
+class is bibliographic, and every account of the staff interface may use
+it, as it may use the suggestions of the forms.
+
+1. The only argument is `words`, from 2 to 200 characters. The search is
+   the one of the suggestions of the Work's form
+   ([editing.md](../catalog/editing.md), items 33 to 37 and 61 to 63): by
+   the start of each word, case and accents ignored, also in the variant
+   forms.
+2. To the model, at most 10 subjects: a reference (`a1`), the heading,
+   what it names (topic, place, period, person and so on), the thesaurus,
+   how many Works have it, and the sources that tell it from a homonym.
+   With none, that the library has none with these words.
+3. Nothing goes to the screen: the answer names the headings in text, and
+   its marks (`[a1]`) are taken out.
+
+### 5.11 Prepare an edit (`prepare_edit`)
+
+Prepares the change of some fields of one record. It changes nothing: it
+leaves a proposal (section 7). The privacy class is bibliographic, and
+the permission is `cataloguing`, as for the form.
+
+1. The arguments are `record`, a reference such as `r1`, and `changes`,
+   from 1 to 5 of `field` and `value`. An empty `value` empties the
+   field.
+2. The fields are the ones that hold one text. **Of the edition** (the
+   Instance): `title`, `edition`, `place`, `publisher`, `date`, `extent`
+   and `series`. **Of the work** (the Work): `work_title`, `summary`,
+   `audience` and `classification`, whose scheme stays as it is. Lists
+   (contributors, subjects, languages, identifiers, notes), the material
+   type and the visibility in the OPAC are edited in the form. A subject
+   has its own tool (section 5.12).
+3. One proposal is one command, so the fields of one call are all of the
+   edition or all of the work. A call with both is refused, and the model
+   prepares two. A field named twice is refused.
+4. The values pass the validation of the form
+   ([editing.md](../catalog/editing.md), item 19). A value has at most 500
+   characters, and the summary at most 4,000. Outside the summary, breaks
+   of line become spaces. A field that already has the value leaves the
+   call, and a call where nothing would change is refused.
+5. To the model: each field with its value now and after, how many
+   editions a change of the work reaches, and that nothing was changed so
+   far.
+6. To the screen, the card of the proposal: the record, each field with
+   its value before and after, that a field would be emptied, and, for a
+   change of the work, how many editions show it.
+
+### 5.12 Prepare subjects (`prepare_subjects`)
+
+Prepares more subjects for the Work of a record. The class, the
+permission and what "prepare" means are those of section 5.11.
+
+1. The arguments are `record` and `subjects`, from 1 to 5 references that
+   "Find subjects" gave in this conversation. There is no argument for a
+   heading in text, so **the role is validated by the type**: only a
+   subject the library has, controlled and still there, can be proposed.
+   They go in one proposal, because each one changes the list that the
+   next would be compared with.
+2. A new heading is not created by conversation. The model says that the
+   library has none and points to "+ Authority" and to the form of the
+   Work, which validate it and search the authority sources
+   ([authorities.md](../catalog/authorities.md), items 6 to 10).
+3. A subject the Work already has leaves the call, and a call where none
+   is new is refused.
+4. The new subjects go after the others, which stay as they are, by the
+   same command as the form of the Work with a suggestion chosen
+   ([editing.md](../catalog/editing.md), item 43): the link is to that
+   very authority, not to its text.
+5. To the model: the headings, how many subjects the Work has, how many
+   editions show them, and that nothing was changed so far. To the
+   screen, the card: the record, each new heading with what it names and
+   its thesaurus, the subjects the Work has now, and how many editions
+   show them.
+
+### 5.13 Find names (`find_names`)
+
+Finds the contributors the library has: people, families, organizations
+and meetings. It exists so that a correction names a stored authority and
+not a text. The class is bibliographic, and any staff account may use it,
+as in the forms.
+
+1. The argument is `words`, with the limits and the search of "Find
+   subjects" (section 5.10).
+2. To the model, at most 10 names: a reference (`a1`), the name, what it
+   is, to how many Works it contributes, and the sources that tell it
+   from a homonym. The references are of the same series as the
+   subjects, so section 5.14 takes either.
+
+### 5.14 Prepare the correction of a name (`prepare_name_correction`)
+
+Prepares a new heading for one authority. The permission is
+`cataloguing`, as for the block of the authority, and "prepare" means
+what it means in section 5.11.
+
+1. The arguments are `name`, a reference that "Find names" or "Find
+   subjects" gave, and `heading`, the whole new heading as the person
+   wrote it. It passes the validation of the block
+   ([authorities.md](../catalog/authorities.md), item 3).
+2. A heading equal to the present one is refused. So is one that another
+   authority of the same class already has: joining two is a merge, which
+   is not prepared by conversation, and the model points to the
+   Authorities.
+3. The card shows the heading before and after, and the reach as the
+   block says it (authorities.md, items 42 to 44): how many Works and
+   records change, in which roles, what else shows the name, and a sample
+   of the Works. It says that the old form stays as a variant, so whoever
+   searches for it still finds the records, and that a name that is wrong
+   in one Work only is corrected in the block of the authority.
+4. The button says the reach: "Correct in 19 works".
+5. To the model: the heading now and after, how many Works and records it
+   changes, and that nothing was changed so far. No title of the sample.
+6. Confirm compares the heading and the reach with what the card showed,
+   and sends the ordinary command with that number of Works, which refuses
+   when they became more or fewer (authorities.md, item 47).
+
+### 5.15 Prepare a publication (`prepare_publication`)
+
+Looks at the deposit of one record in the
+[repository](../repository/deposit.md) and prepares its next step. The
+permission is `cataloguing`, as for the deposit.
+
+1. The argument is `record`. In a library that does not use the
+   repository the call is refused.
+2. **Without a deposit**, the proposal is to start one, as a draft that
+   only the staff see. The files are sent by the person, on the screen of
+   the deposit: the assistant neither receives nor chooses files.
+3. **A draft that can go public**, or a deposit that was withdrawn, gives
+   the proposal to publish. The card names each file with its role and
+   says which ones anybody will be able to open and which stay with the
+   staff, and that a published address stays for good: a deposit
+   withdrawn later leaves a notice in its place.
+4. **A draft that cannot go public yet** gives no proposal. The model
+   learns what is missing: a main file that the public may open, its
+   content, or a record that shows in the public catalog. A deposit
+   already published says so. In both cases the screen of the deposit
+   comes as a place (`s1`).
+5. To the model: the state of the deposit and how many files it has, how
+   many of them public. Never the name of a file, which may be the name of
+   a person.
+6. Confirm compares the state, the files with their versions, and the
+   visibility of the record with what the card showed. The command then
+   verifies the main file again before it publishes.
+
 ## 6. Privacy classes
 
 | Class | Examples | Returns to the model |
@@ -786,16 +937,33 @@ confirm. The privacy class is patron.
      proposal can run twice even if the answer to the first is lost.
    - The card has its own route, as the patron card (item 5.6), because it
      says who the patron is and what they have.
+   - An edit of a record compares what the card showed: each field it
+     changes, or the list of subjects and the heading of the authority. A
+     change of another field in the meantime does not stop it. It then
+     names the version it has just read, which the command compares again.
+   - The correction of a name compares the heading and its reach, and a
+     publication compares the whole deposit (sections 5.14 and 5.15).
+   - A second proposal for the same fields of the same record takes the
+     place of the first only in the same turn. In a later one the first
+     still waits, and the state tells which of them may still be done.
+   - The card asks for the permission of what it proposes: to operate the
+     desk for a renewal, `cataloguing` for the others. Without the choice of
+     item 2.12, only a proposal about a patron is out of reach.
 5. A refusal by a rule is the refusal of the existing command, stated
    with the fact, the value, the source and the next step
    ([refuse by rule](interaction-patterns.md#18-refuse-by-rule)).
 6. What a proposal did shows in the History of each entity it touched,
-   and can be undone where the operation already has an undo.
+   and can be undone where the operation already has an undo. The card of
+   an edit that was done leads to the record and to the page that undoes
+   the change ([undo.md](../catalog/undo.md), item 27). A form of the same
+   record left open in the meantime is refused when it is saved, as after
+   any other edit, and keeps what was typed.
 
-First operations: renew the loans of a patron; edit a field of the open
-record; add a subject, with the authority validated by role. Second
-group: correct the name of an authority, with the warning of its scope,
-and prepare a publication in the repository.
+The operations: renew the loans of a patron; edit fields of a record; add
+subjects, with the authority validated by role; correct the name of an
+authority, with the warning of its scope; start or publish the deposit of
+a record in the repository. A publication has no undo: the deposit is
+withdrawn on its screen, to which the card leads.
 
 Not prepared by conversation: a patron's personal data by value, such as
 a telephone (the assistant opens the form at the right field); loan

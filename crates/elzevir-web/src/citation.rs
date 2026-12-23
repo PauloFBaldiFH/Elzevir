@@ -211,11 +211,14 @@ pub(crate) async fn opac(
     let Some(format) = params.format.as_deref().and_then(CitationFormat::of) else {
         return (StatusCode::BAD_REQUEST, "unknown format").into_response();
     };
-    let reader = Reader::Opac(crate::opac_rules::signed_in(&state, &headers));
+    let patron = crate::opac_rules::signed_in(&state, &headers);
+    let reader = Reader::Opac(patron);
     match written(&state, &headers, InstanceId(id), format, reader).await {
         Ok(text) => attachment(id, format, text),
         Err(Refusal::Missing | Refusal::Unwritable(_)) => {
-            crate::opac::missing(&state, InstanceId(id)).await
+            let name = params.format.unwrap_or_default();
+            let address = |kept| format!("/record/{kept}/export?format={name}");
+            crate::opac::missing(&state, InstanceId(id), patron, address).await
         }
         Err(Refusal::Unavailable) => crate::opac::unavailable(),
     }

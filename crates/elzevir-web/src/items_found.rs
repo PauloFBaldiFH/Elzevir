@@ -8,10 +8,14 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use elzevir_app::catalog::CodeLists;
-use elzevir_app::items_found::{FoundItem, ItemOrder, ItemsFound, SHELF_ORDER_LIMIT, items_of};
+use elzevir_app::item_list::{ListKind, ListRefusal, MAX_LIST};
+use elzevir_app::items_found::{
+    FoundItem, ItemOrder, ItemsAsked, ItemsFound, SHELF_ORDER_LIMIT, batch_of, items_of,
+};
 use elzevir_app::quality_rules::QualityRules;
 use elzevir_app::search::{Facet, FacetCounts, SearchScope};
 use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::ItemId;
 use elzevir_web_templates::{
     FacetStrip, FoundItemLine, I18n, ItemColumn, StaffItemsFound, url_encode,
 };
@@ -23,9 +27,28 @@ use crate::{AppState, render};
 
 /// How many Items a page has (item 9).
 const PAGE: usize = 50;
+const BATCH: &str = "/equipe/acervo/exemplares/lote";
 const ORDER_PARAM: &str = "ordem";
 const WAY_PARAM: &str = "sentido";
 const PAGE_PARAM: &str = "pagina";
+const FORMAT_PARAM: &str = "formato";
+/// Says to the item batches that the address is a whole search (item 11).
+const SEARCH_PARAM: &str = "busca";
+
+/// The columns of the file (item 12).
+const FILE_COLUMNS: [&str; 11] = [
+    "items-column-barcode",
+    "items-column-inventory",
+    "items-found-title",
+    "items-column-call-number",
+    "items-column-home-branch",
+    "items-column-location",
+    "items-column-collection",
+    "facet-item-status",
+    "items-found-acquired",
+    "items-column-price",
+    "items-found-replacement-price",
+];
 
 /// The columns, each with its message key and the order it gives, if any.
 const COLUMNS: [(&str, Option<ItemOrder>); 8] = [
@@ -94,14 +117,23 @@ async fn list(
     headers: HeaderMap,
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    if let Err(response) = crate::inventory::session_of(&state, &headers) {
-        return *response;
-    }
+    let session = match crate::inventory::session_of(&state, &headers) {
+        Ok(session) => session,
+        Err(response) => return *response,
+    };
     let Some(items) = state.items_found.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let params = CatalogParams::from_pairs(&pairs);
     let view = View::from_pairs(&pairs);
+    let is_file = pairs
+        .iter()
+        .any(|(name, value)| name == FORMAT_PARAM && value == "csv");
+    let part = if is_file {
+        (0, usize::MAX)
+    } else {
+        ((view.page - 1).saturating_mul(PAGE), PAGE)
+    };
     let reading = state.clone();
     let slot = state.search_slot().await;
     let read = tokio::task::spawn_blocking(move || {
@@ -109,7 +141,6 @@ async fn list(
         let index = &*reading.inner.opac.index;
         let params = params.narrowed(&reading).ok()?;
         let query = params.asked();
-        let part = ((view.page - 1).saturating_mul(PAGE), PAGE);
         let order = (view.order, view.descending);
         let found = items_of(index, &*items, &query, order, part).ok()?;
         let counts = index.facets(&query, SearchScope::Staff).ok()?;
@@ -120,13 +151,97 @@ async fn list(
     let Ok(Some((params, found, counts, codes, rules))) = read.await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    render(&shown(
-        &state.inner.i18n,
-        &params,
-        view,
-        &found,
-        (counts, &codes, &rules),
-    ))
+    let t = &state.inner.i18n;
+    if is_file {
+        return file(t, &codes, &found);
+    }
+    let mut page = shown(t, &params, view, &found, (counts, &codes, &rules));
+    page.labels = crate::label_batches::keeps_batches(&state, &session);
+    render(&page)
+}
+
+/// Every Item of the list as a file (item 12).
+fn file(t: &I18n, codes: &CodeLists, found: &ItemsFound) -> Response {
+    let rows: Vec<Vec<String>> = found
+        .items
+        .iter()
+        .map(|item| {
+            let view = &item.view;
+            let shown = line(t, codes, item);
+            let place = |name: Option<&str>| name.unwrap_or_default().to_owned();
+            vec![
+                shown.barcode,
+                shown.accession,
+                shown.title,
+                shown.call_number,
+                codes.branch(view.home_branch).to_owned(),
+                place(view.location.map(|id| codes.location(id))),
+                place(view.collection.map(|id| codes.collection(id))),
+                shown.status,
+                shown.acquired,
+                shown.price,
+                item.replacement_price
+                    .map(|price| crate::circulation::money(t, price))
+                    .unwrap_or_default(),
+            ]
+        })
+        .collect();
+    crate::inventory::csv_file("exemplares.csv", &FILE_COLUMNS.map(|key| t.get(key)), &rows)
+}
+
+/// The Items an address of the item batches names, as the text of its box: the ones
+/// picked (`item`), or every one of a search (`busca=1` with the search). `None` when it
+/// names none (items 10 and 11).
+pub(crate) async fn batch(
+    state: &AppState,
+    pairs: Vec<(String, String)>,
+) -> Option<Result<(ListKind, String), BatchUnread>> {
+    let items = state.items_found.clone()?;
+    let picked: Vec<ItemId> = pairs
+        .iter()
+        .filter(|(name, _)| name == "item")
+        .filter_map(|(_, value)| value.parse().ok().map(ItemId))
+        .collect();
+    let whole = pairs
+        .iter()
+        .any(|(name, value)| name == SEARCH_PARAM && value == "1");
+    if picked.is_empty() && !whole {
+        return None;
+    }
+    let reading = state.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let view = View::from_pairs(&pairs);
+        // A longer list is refused by its total, so no more than this is read.
+        let part = (0, MAX_LIST);
+        if picked.is_empty() {
+            // A filter the database decides holds here too, or the batch would be wider
+            // than the list it was asked from.
+            let params = CatalogParams::from_pairs(&pairs).narrowed(&reading).ok()?;
+            let index = &*reading.inner.opac.index;
+            let order = (view.order, view.descending);
+            items_of(index, &*items, &params.asked(), order, part).ok()
+        } else {
+            let asked = ItemsAsked {
+                items: Some(picked),
+                order: view.order,
+                descending: view.descending,
+                ..ItemsAsked::default()
+            };
+            items.items_found(&asked, part.0, part.1).ok()
+        }
+    });
+    let Ok(Some(found)) = read.await else {
+        return Some(Err(BatchUnread::Unavailable));
+    };
+    Some(batch_of(&found).map_err(BatchUnread::Refused))
+}
+
+/// Why the Items of an address do not fill the box.
+pub(crate) enum BatchUnread {
+    /// The list was refused.
+    Refused(ListRefusal),
+    /// The index or the catalog could not be read.
+    Unavailable,
 }
 
 fn shown<'a>(
@@ -173,6 +288,16 @@ fn shown<'a>(
         acquired_from: day(ACQUIRED_FROM_PARAM),
         acquired_to: day(ACQUIRED_TO_PARAM),
         titles_url: titles.url(),
+        csv_url: format!("{address}{suffix}&{FORMAT_PARAM}=csv"),
+        batch_url: (1..=MAX_LIST).contains(&found.total).then(|| {
+            let batch = Asked {
+                path: BATCH,
+                ..titles
+            };
+            format!("{}{suffix}&{SEARCH_PARAM}=1", batch.url())
+        }),
+        labels: false,
+        search: address.clone(),
         strip,
         status,
         notice: (found.order != view.order).then(|| {
@@ -249,6 +374,7 @@ fn line(t: &I18n, codes: &CodeLists, item: &FoundItem) -> FoundItemLine {
         view.collection.map(|id| codes.collection(id)),
     ];
     FoundItemLine {
+        item: view.id.0,
         url: match view.barcode.as_deref() {
             Some(barcode) => format!("{}?q={}", facets::STAFF_LISTING, url_encode(barcode)),
             None => format!("{}?at={}", facets::STAFF_LISTING, item.family.name()),
