@@ -12,6 +12,7 @@ mod compiled;
 mod criticism;
 mod event;
 mod filing;
+mod lc;
 pub mod preview;
 pub mod versions;
 pub use alternatives::{Alternative, Request, Way, first_free};
@@ -37,7 +38,7 @@ pub use tables::{Managed, Origin, Tables, Unverified};
 pub use translation::{
     LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue, TranslatorMark, TranslatorUsed,
 };
-pub use volume::count_volumes;
+pub use volume::{ItemParts, SavedVolume, count_volumes};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]
