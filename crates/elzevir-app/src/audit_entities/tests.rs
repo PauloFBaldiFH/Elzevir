@@ -105,6 +105,7 @@ fn a_checkout_that_returns_the_item_first_is_in_the_history_of_who_had_it() {
         keep_loan_period: false,
         chosen_due: None,
         at: now(),
+        automatic_renewal: false,
     }));
     let output = WriteOutput::Circulation(CirculationOutput::CheckedOut(CheckedOut {
         loan: LoanId(9),

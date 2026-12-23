@@ -61,6 +61,22 @@ fn checkout(patron: PatronId, desk: BranchId, barcode: &str, at: Zoned) -> Write
         keep_loan_period: false,
         chosen_due: None,
         at,
+        automatic_renewal: false,
+    }))
+}
+
+fn hold(patron: PatronId, pickup: BranchId, at: Zoned) -> WriteCommand {
+    WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+        patron,
+        barcode: "FIC10".to_owned(),
+        level: HoldLevel::Record,
+        pickup,
+        at,
+        by_patron: false,
+        from: None,
+        until: None,
+        note: None,
+        exception: None,
     }))
 }
 
@@ -128,15 +144,7 @@ fn enrol(site: &assistant_site::Site<Simulated>) -> PatronId {
     let long_ago = now.checked_sub(60.days()).unwrap();
     sent(site, checkout(patron, branch, "FIC00", long_ago));
     sent(site, checkout(patron, branch, "FIC01", now.clone()));
-    let hold = CirculationCommand::PlaceHold(HoldRequest {
-        patron,
-        barcode: "FIC10".to_owned(),
-        level: HoldLevel::Record,
-        pickup: branch,
-        at: now,
-        by_patron: false,
-    });
-    sent(site, WriteCommand::Circulation(hold));
+    sent(site, hold(patron, branch, now));
     db.execute(
         "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, branch_id,
                                     created_at, updated_at)

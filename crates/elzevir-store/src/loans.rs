@@ -9,7 +9,6 @@ use elzevir_app::loans::{
     checked_barcode,
 };
 use elzevir_app::staff::Permission;
-use elzevir_app::staff::Permission;
 use elzevir_app::undo_checkout::BeforeCheckout;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};

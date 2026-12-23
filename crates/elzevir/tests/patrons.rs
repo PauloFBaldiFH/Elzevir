@@ -1871,15 +1871,10 @@ fn lend_now(store: &elzevir_store::ElzevirStore, patron: i64) {
     );
 }
 
-#[test]
-fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
-    let data = tempfile::tempdir().unwrap();
-    let ana = library(data.path());
-    stock(data.path());
-    late_return(data.path(), ana);
-    let store = open(data.path());
+/// Every loan may be renewed once, for seven days.
+fn allow_one_renewal(store: &elzevir_store::ElzevirStore) {
     submit(
-        &store,
+        store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
             scope: RuleScopeKey::default(),
             values: vec![
@@ -1888,6 +1883,16 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
             ],
         })),
     );
+}
+
+#[test]
+fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    late_return(data.path(), ana);
+    let store = open(data.path());
+    allow_one_renewal(&store);
     lend_now(&store, ana);
     store.shutdown().unwrap();
     let (_server, address) = start_with_password(data.path(), ana);

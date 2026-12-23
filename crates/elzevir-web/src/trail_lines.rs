@@ -10,8 +10,8 @@ use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::StatusName;
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{
-    AuthorityEdited, Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What,
-    describe,
+    AuthorityEdited, Part, PartChange, PatronPart, ServerPart, TrailEntry, TrailReader, VendorPart,
+    What, describe,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
@@ -303,7 +303,7 @@ impl<'a> Words<'a> {
     }
 }
 
-fn change(t: &I18n, change: &PartChange) -> TrailChange {
+pub(crate) fn change(t: &I18n, change: &PartChange) -> TrailChange {
     let blank = |text: &str| {
         if text.is_empty() {
             t.get("trail-blank")
@@ -315,6 +315,9 @@ fn change(t: &I18n, change: &PartChange) -> TrailChange {
     let said = |text: &str| match (change.part, text) {
         (Part::Vendor(VendorPart::Active), "on") => t.get("trail-yes"),
         (Part::Vendor(VendorPart::Active), "off") => t.get("trail-no"),
+        (Part::Server(part), text) => {
+            crate::source_servers::part_value(t, part, text).unwrap_or_else(|| blank(text))
+        }
         _ => blank(text),
     };
     TrailChange {
@@ -336,6 +339,18 @@ fn part_label(part: Part) -> &'static str {
             VendorPart::Notes => "trail-part-vendor-notes",
             VendorPart::Contacts => "trail-part-vendor-contacts",
             VendorPart::Purchasing => "trail-part-vendor-purchasing",
+        },
+        Part::Server(part) => match part {
+            ServerPart::Name => "sources-name",
+            ServerPart::Protocol => "sources-protocol",
+            ServerPart::Records => "sources-records",
+            ServerPart::Address => "sources-address",
+            ServerPart::Databases => "sources-databases",
+            ServerPart::Format => "sources-format",
+            ServerPart::Charset => "sources-charset",
+            ServerPart::Indexes => "sources-indexes",
+            ServerPart::TimeLimit => "sources-timeout-short",
+            ServerPart::Country => "sources-country",
         },
     }
 }
