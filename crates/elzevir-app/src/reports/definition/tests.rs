@@ -364,6 +364,74 @@ fn sorting_by_a_column_keeps_the_order_of_the_author_for_ties() {
 }
 
 #[test]
+fn a_summary_is_sorted_by_what_it_shows() {
+    let mut body = json!({
+        "version": 2, "entity": "item",
+        "show": {"summary": {
+            "groups": [{"field": "home_branch.name"}, {"field": "lost"}],
+            "measures": [{"of": {"count": "id"}}, {"of": {"sum": "price"}}],
+            "order": [
+                {"by": {"measure": {"count": "id"}}, "descending": true},
+                {"by": {"group": "lost"}}
+            ]
+        }}
+    });
+    let read = |body: &Value| Definition::read(&body.to_string());
+    let flaw = |body: &Value| match read(body) {
+        Err(ReadError::Flawed(flaw)) => flaw,
+        other => panic!("{other:?}"),
+    };
+    let report = read(&body).unwrap();
+    let order = |report: &Checked| -> Vec<_> {
+        let Show::Summary(summary) = &report.definition().show else {
+            panic!("rows");
+        };
+        let named = |by: &Ranked<Reach>| match by {
+            Ranked::Group(field) => field.field.name,
+            Ranked::Measure(of) => of.field().field.name,
+        };
+        (summary.order.iter())
+            .map(|level| (named(&level.by), level.descending))
+            .collect()
+    };
+    assert_eq!(order(&report), [("id", true), ("lost", false)]);
+    // The columns are the groups and then the measures.
+    let by_price = report.sorted(3, true).unwrap();
+    assert_eq!(
+        order(&by_price),
+        [("price", true), ("id", true), ("lost", false)]
+    );
+    let by_loss = report.sorted(1, true).unwrap();
+    assert_eq!(order(&by_loss), [("lost", true), ("id", true)]);
+    assert!(report.sorted(4, false).is_none());
+
+    // A ranking keeps its first lines, and in another order they would be others.
+    body["limit"] = json!(10);
+    assert!(!read(&body).unwrap().sorts());
+
+    for (level, refused) in [
+        (
+            json!({"group": "barcode"}),
+            Flaw::NotShown("barcode".into()),
+        ),
+        (
+            json!({"measure": {"distinct": "id"}}),
+            Flaw::NotShown("id".into()),
+        ),
+        (json!({"group": "lost"}), Flaw::Repeated("lost".into())),
+    ] {
+        body["show"]["summary"]["order"][0] = json!({ "by": level });
+        assert_eq!(flaw(&body), refused);
+    }
+    body["show"]["summary"]["order"] = json!(vec![json!({"by": {"group": "lost"}}); 9]);
+    let limit = Flaw::TooMany {
+        part: Part::Order,
+        limit: 8,
+    };
+    assert_eq!(flaw(&body), limit);
+}
+
+#[test]
 fn a_question_offers_the_list_of_its_fields() {
     let asks =
         |field: &str| json!({"where": {"field": field, "is": {"equal": {"question": "it"}}}});

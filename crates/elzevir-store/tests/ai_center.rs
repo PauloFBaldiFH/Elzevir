@@ -86,6 +86,7 @@ fn every_choice() -> Vec<AiChange> {
             institution: Some(u32::MAX),
             operator: Some(0),
         }),
+        AiChange::Patrons(true),
         AiChange::KeySaved { replaced: false },
         AiChange::TurnOn,
     ]
@@ -125,10 +126,43 @@ fn every_choice_survives_a_restart_and_is_in_the_audit() {
             "ai.tested",
             "ai.functions",
             "ai.limits",
+            "ai.patrons",
             "ai.key_saved",
             "ai.turn_on"
         ]
     );
+}
+
+#[test]
+fn questions_about_patrons_stop_when_the_provider_is_another() {
+    let (dir, store) = institution();
+    let connect = |endpoint: &str| {
+        AiChange::Connect(AiConnection {
+            provider: "Example".into(),
+            protocol: AiProtocol::AnthropicMessages,
+            endpoint: endpoint.into(),
+        })
+    };
+    let address = "https://api.example.org/v1/messages";
+    change(&store, connect(address)).unwrap();
+    assert!(!store.ai_settings().unwrap().patrons, "off until chosen");
+    change(&store, AiChange::Patrons(true)).unwrap();
+    // The same address, as when only the key is replaced, keeps the choice.
+    assert!(change(&store, connect(address)).unwrap().patrons);
+    assert!(change(&store, AiChange::TurnOff).unwrap().patrons);
+    store.shutdown().unwrap();
+
+    // The step that brought the column runs again and changes nothing.
+    let db = rusqlite::Connection::open(dir.path().join("library.db")).unwrap();
+    db.execute_batch("PRAGMA user_version = 272;").unwrap();
+    drop(db);
+    let store = open(&dir);
+    assert!(store.ai_settings().unwrap().patrons);
+
+    // What the library accepted was about the other provider.
+    let elsewhere = connect("https://elsewhere.example.org/v1/messages");
+    assert!(!change(&store, elsewhere).unwrap().patrons);
+    assert!(!store.ai_settings().unwrap().patrons);
 }
 
 #[test]

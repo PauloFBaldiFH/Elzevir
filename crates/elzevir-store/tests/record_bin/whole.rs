@@ -238,6 +238,10 @@ const FATES: &[(&str, Fate)] = &[
         "holds",
         Elsewhere("an Item with holds is not deleted, and a record's are cancelled for good"),
     ),
+    (
+        "loan_notes",
+        Elsewhere("what a patron said of an ended loan, which goes with the Item"),
+    ),
     ("ended_holds", Elsewhere("history, which keeps the number")),
     (
         "returned_loans",
@@ -297,6 +301,10 @@ const FATES: &[(&str, Fate)] = &[
     ("deleted_items", Elsewhere("the bin itself")),
     ("deleted_instance_files", Elsewhere("the bin itself")),
     (
+        "record_merges",
+        Elsewhere("which record went into which, by number (record-merge.md, item 13)"),
+    ),
+    (
         "last_saves",
         Elsewhere("the last save, which a deleted block no longer has (undo.md, item 4)"),
     ),
@@ -335,7 +343,7 @@ const VARIES: &[(&str, &str, &str)] = &[
     ),
 ];
 
-fn strings(connection: &Connection, sql: &str) -> Vec<String> {
+pub(crate) fn strings(connection: &Connection, sql: &str) -> Vec<String> {
     connection
         .prepare(sql)
         .unwrap()
@@ -358,7 +366,8 @@ fn referring(connection: &Connection) -> BTreeSet<String> {
              OR EXISTS (SELECT 1 FROM pragma_table_info(t.name) c
                         WHERE c.name IN ('subject_id', 'entity_id', 'head')
                            OR c.name GLOB '*hub_id' OR c.name GLOB '*work_id'
-                           OR c.name GLOB '*instance_id' OR c.name GLOB '*item_id'))",
+                           OR c.name GLOB '*instance_id' OR c.name GLOB '*item_id'
+                           OR c.name IN ('kept_id', 'absorbed_id')))",
     )
     .into_iter()
     .collect()
@@ -383,10 +392,10 @@ fn every_table_that_refers_to_an_entity_has_a_fate() {
     }
 }
 
-type Rows = Vec<BTreeMap<String, Value>>;
+pub(crate) type Rows = Vec<BTreeMap<String, Value>>;
 
 /// The rows of every table that comes back, without the columns of [`VARIES`].
-fn snapshot(library: &Library) -> BTreeMap<&'static str, Rows> {
+pub(crate) fn snapshot(library: &Library) -> BTreeMap<&'static str, Rows> {
     let connection = library.connection();
     FATES
         .iter()
@@ -498,7 +507,10 @@ fn assert_newer(
     }
 }
 
-fn assert_same(after: &BTreeMap<&'static str, Rows>, before: &BTreeMap<&'static str, Rows>) {
+pub(crate) fn assert_same(
+    after: &BTreeMap<&'static str, Rows>,
+    before: &BTreeMap<&'static str, Rows>,
+) {
     for (table, rows) in before {
         assert_eq!(&after[table], rows, "{table}");
     }

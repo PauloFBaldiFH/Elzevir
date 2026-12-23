@@ -15,7 +15,7 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
 2. A draft is a MARC21 record, or the MARC21 projection of a UNIMARC one (items 14a and 14b), read by Elzevir's MARCXML reader (with its limits), along with its origin, `sru:<nome do servidor>`. This task does not save the draft anywhere. It exists only in the response.
 3. For the results list, each draft includes a summary extracted from MARC using the same mapping as import, without the originating library's local `9XX` fields (an incomplete `952` would cause the mapping to reject the record): title, responsibility, edition, publication (place, publisher, date), and ISBNs.
 4. The servers are queried **in parallel**, each with its own timeout. A slow server does not hold up the others. The port returns when all have responded or timed out.
-5. Results follow server configuration order.
+5. Results follow the order of the library's list of servers.
 
 ### Query
 
@@ -31,7 +31,7 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
 ### SRU request and response
 
 11. The request is `GET <url>?operation=searchRetrieve&version=<versão>&query=<CQL>&startRecord=<n>&maximumRecords=20&recordSchema=<esquema>`, with URL-encoded values. Default version `1.2` (`2.0` is also accepted), default schema `marcxml`. The record arrives as XML rather than escaped text: `recordPacking=xml` in 1.2 and `recordXMLEscaping=xml` in 2.0.
-12. Only `http` and `https`. The server URL comes from configuration, never from the browser.
+12. Only `http` and `https`. The server URL comes from the library's list, never from what a search sends.
 12a. A server may cap a response below the 20 records asked for. Elzevir then asks for the rest of the page (`startRecord` after the last record received, `maximumRecords` with what is missing) until the page is whole, all within the server's time limit. It stops when a response brings no record, fails, or repeats the page from its start. What already came is kept, and the rest is counted as not sent.
 13. Response reads are bounded: a body of at most 8 MiB, no more than 20 accepted records per response, and each record goes through the MARCXML reader with its limits.
 14. Extract `numberOfRecords`, the `recordData` elements containing the MARC record (`marc:record` or unprefixed `record`), and `diagnostics` from the response. A diagnostic becomes **refused** with the server message (up to 300 characters). Invalid MARC records are skipped and counted, and other records continue.
@@ -41,7 +41,7 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
 
 ### Configuration
 
-16. Servers are listed in `elzevir.toml` under `[[draft_sources]]`, in priority order:
+16. The list of servers is in the database ([copy cataloging](copy-cataloging.md), section 1). Servers under `[[draft_sources]]` in `elzevir.toml` enter it once, in their order (item 3 there), and are ignored afterwards:
 
     ```toml
     [[draft_sources]]
@@ -60,7 +60,7 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
     ```
 
 17. `name` is required, unique, and at most 80 characters. It is what appears in the origin (`sru:<name>`). `kind` accepts `sru` and `z3950` ([Z39.50 client](z3950-client.md), items 15 and 16). A key specific to one kind is an error on a server of the other kind. Invalid configuration prevents startup and gives a message about the invalid field, as for the rest of `elzevir.toml`.
-18. With no servers configured (or all with `enabled = false`), the port is absent and the screen does not offer the station.
+18. With no bibliographic server in use, the screen does not offer the search, and it returns as soon as one is in use.
 19. The configuration comes with no sample servers from any institution. Each library adds its own. [ADR 0032](../../adr/0032-copying-records-from-other-catalogs.md) changes this once card `CC6-01` is on `main`: a starting list of public servers comes as a separate data file, with every server unmarked.
 
 ### Privacy and logging
@@ -71,7 +71,7 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
 
 ### Command-line diagnostics
 
-23. `elzevir draft-search --data-dir <dir> [--isbn] [--issn] [--title] [--author] [--any] [--page]` queries enabled servers in `elzevir.toml` and prints, per server, the total and one line per draft (title, author, edition, publication, ISBNs), how many records were unreadable or not sent, "no response," or "refused" with the message. This lets the library check its servers before cataloging. If no server is configured, the command exits with an error and says so.
+23. `elzevir draft-search --data-dir <dir> [--isbn] [--issn] [--title] [--author] [--any] [--page]` queries the servers in use in the library's list and prints, per server, the total and one line per draft (title, author, edition, publication, ISBNs), how many records were unreadable or not sent, "no response," or "refused" with the message. This lets the library check its servers before cataloging. It reads the list while the server runs, without changing it. Before the first start with the list, it reads the servers of `elzevir.toml`. If no server is in use, the command exits with an error and says so.
 24. The HTTP transport uses system certificates and accepts `http` only because the library configured it. It follows up to 3 redirects and reads at most 8 MiB.
 
 ### Places that use the port
@@ -82,7 +82,7 @@ When cataloging a book the library does not have yet, the cataloger wants to sta
 
 - Source search: `C4::Breeding::Z3950Search` (both Z39.50 and SRU through ZOOM), with `_bib_build_query`, `_build_query`, `_translate_query`, and `_create_connection`.
 - Server registry: table `z3950servers` (`servername`, `host`, `port`, `db`, `servertype` `zed`/`sru`, `sru_fields`, `sru_options`, `syntax`, `encoding`, `timeout`, `rank`, `checked`) and `admin/z3950servers.pl`.
-- Intentional differences: configuration in `elzevir.toml` instead of a table (doc 04 decision on typed configuration), escaping CQL values (item 9), and no per-server XSLT transformation (`add_xslt`), since the draft goes through the same mapping as import.
+- Intentional differences: what the library does with a server is one state (in use, listed or hidden) where Koha has only `checked`, changes are audited, escaping CQL values (item 9), and no per-server XSLT transformation (`add_xslt`), since the draft goes through the same mapping as import.
 
 ## 3. Parity
 
@@ -93,4 +93,4 @@ This is outside the parity areas (the Z39.50 parity requirement in CLAUDE.md app
 - Capture station, preview, and approval: task 4.2.
 - Z39.50: task 4.3.
 - Authority sources: task 4.4.
-- Server registration through the screen.
+- Server registration through the screen: `CC2-02` ([copy cataloging](copy-cataloging.md), section 1).
