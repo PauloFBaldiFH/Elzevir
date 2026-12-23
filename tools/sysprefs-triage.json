@@ -3212,9 +3212,8 @@
       "nota": "Any cataloger may create an authority today. Limiting it to authorities that exist, for libraries with a closed vocabulary, becomes one of the quality rules the library defines."
     },
     "RequirePaymentType": {
-      "destino": "planejada",
-      "item": "W2-13",
-      "nota": "The card creates the types of payment (cash, card, Pix and others) and the choice to require one."
+      "destino": "escolha",
+      "nota": "`circulation.debt.require_payment_method` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/account.md, item 54), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "RequireStrongPassword": {
       "destino": "fixo",

@@ -64,6 +64,7 @@
 /equipe/circulacao/devolucao: operate_desk
 /equipe/circulacao/exemplar: circulation_back_office
 /equipe/circulacao/filas: holds
+/equipe/circulacao/formas-de-pagamento: money_policy
 /equipe/circulacao/limites: circulation_policy
 /equipe/circulacao/motivos: circulation_back_office
 /equipe/circulacao/notas: circulation_back_office

@@ -9,13 +9,15 @@ use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Se
 use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedField;
-use elzevir_domain::high_holds::IgnoredStatus;
+use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus};
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
 use elzevir_domain::policy_consent::PolicyConsent;
+use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::suspension::SuspensionsCalendar;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::staff::Permission;
@@ -594,30 +596,31 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
 pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<ChoiceValue> {
     match choice {
         ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),
+        ChoiceKey::RequirePaymentMethod => boolean(policy.require_payment_method()),
         ChoiceKey::AllowFineOverride => boolean(policy.allow_fine_override()),
         ChoiceKey::AllFinesNeedOverride => boolean(policy.all_fines_need_override()),
         ChoiceKey::CheckoutDebtLimit => money(policy.checkout_debt_limit()),
         ChoiceKey::RenewalDebtLimit => money(policy.renewal_debt_limit()),
         ChoiceKey::HoldDebtLimit => money(policy.hold_debt_limit()),
         ChoiceKey::OverdueFineCap => money(policy.overdue_fine_cap()),
-        ChoiceKey::OverduesBlockRenewing => {
-            let resolved = policy.overdues_block_renewing();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::OverduesBlockRenewing => named_by(
+            policy.overdues_block_renewing(),
+            OverduesBlockRenewing::koha_name,
+        ),
         ChoiceKey::FinesCalendar => named_by(policy.fines_calendar(), FinesCalendar::koha_name),
         ChoiceKey::FinesIncludeGracePeriod => boolean(policy.fines_include_grace_period()),
         ChoiceKey::ChargeFinesOnClosedDays => boolean(policy.charge_fines_on_closed_days()),
-        ChoiceKey::SuspensionsCalendar => {
-            let resolved = policy.suspensions_calendar();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::SuspensionsCalendar => named_by(
+            policy.suspensions_calendar(),
+            SuspensionsCalendar::koha_name,
+        ),
         ChoiceKey::CumulativeRestrictionPeriods => boolean(policy.cumulative_restriction_periods()),
         ChoiceKey::OverdueNoticeCalendar => boolean(policy.overdue_notice_calendar()),
         ChoiceKey::DecreaseLoanHighHolds => boolean(policy.decrease_loan_high_holds()),
-        ChoiceKey::DecreaseLoanHighHoldsControl => {
-            let resolved = policy.decrease_loan_high_holds_control();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::DecreaseLoanHighHoldsControl => named_by(
+            policy.decrease_loan_high_holds_control(),
+            HighHoldsControl::koha_name,
+        ),
         ChoiceKey::DecreaseLoanHighHoldsValue => whole(policy.decrease_loan_high_holds_value()),
         ChoiceKey::ItemBarcodeFallbackSearch => boolean(policy.item_barcode_fallback_search()),
         ChoiceKey::MembershipExpiryDaysNotice => whole(policy.membership_expiry_days_notice()),

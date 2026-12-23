@@ -62,7 +62,7 @@ pub(crate) fn set_key(
     Ok(())
 }
 
-/// Applies one write: branches, categories, the types of restriction, then patrons and
+/// Applies one write: branches, categories, the types of restriction, the payment methods, then patrons and
 /// their restrictions.
 pub(crate) fn apply(
     connection: &Connection,
@@ -80,6 +80,14 @@ pub(crate) fn apply(
         done.restriction_types += connection
             .execute(
                 "INSERT OR IGNORE INTO restriction_types (name) VALUES (?1)",
+                [name],
+            )
+            .map_err(StoreError::from)?;
+    }
+    for name in &batch.payment_methods {
+        done.payment_methods += connection
+            .execute(
+                "INSERT OR IGNORE INTO patron_payment_methods (name) VALUES (?1)",
                 [name],
             )
             .map_err(StoreError::from)?;

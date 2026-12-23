@@ -51,6 +51,7 @@ mod part_history;
 mod patron_deletion;
 mod patron_history;
 mod patron_restrictions_page;
+mod payment_methods_page;
 mod payment_sent_again;
 mod refusal_pages;
 mod report_favorites;
