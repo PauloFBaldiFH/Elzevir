@@ -403,7 +403,8 @@ pub(crate) fn plain_letters(text: &str) -> impl Iterator<Item = char> + '_ {
 
 /// Lower case without accents, only letters, digits and single spaces. A text that starts in
 /// another alphabet keeps its first letter, so that nobody takes a later one for it.
-fn folded(text: &str) -> String {
+#[must_use]
+pub fn folded(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in plain_letters(text) {
         if c == '\'' || c == '’' {

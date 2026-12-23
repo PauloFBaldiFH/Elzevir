@@ -104,7 +104,8 @@ pub struct MonthOpenings {
     pub year: i16,
     /// The month, 1 to 12.
     pub month: i8,
-    /// Openings of the record, its History included (`patrons.view`).
+    /// Openings of the record, its History included (`patrons.view`), and questions to the
+    /// assistant about the patron (`patrons.consult`).
     pub opened: usize,
     /// Times the full ID number was shown (`patrons.reveal_cpf`).
     pub id_number_shown: usize,
@@ -145,7 +146,7 @@ pub fn openings(document: &Value, zone: &TimeZone) -> Vec<MonthOpenings> {
             continue;
         };
         match entry.get("kind").and_then(Value::as_str) {
-            Some("patrons.view") => month.opened += 1,
+            Some("patrons.view" | "patrons.consult") => month.opened += 1,
             Some("patrons.reveal_cpf") => month.id_number_shown += 1,
             Some("patrons.export") => month.copied += 1,
             _ => {}
