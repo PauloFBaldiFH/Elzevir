@@ -803,9 +803,8 @@ pub fn plan_with(
                 patron.messages = messages.remove(&patron.borrowernumber).unwrap_or_default();
                 patron.policy_answer = policy_answers.remove(&patron.borrowernumber);
                 patron.password_hash = bcrypt;
-                patron.password_set_by_staff = !expiring.contains(&patron.category)
-                    && date(text(row, "password_expiration_date").as_deref())
-                        .is_some_and(|day| day <= today);
+                patron.password_set_by_staff =
+                    !expiring.contains(&patron.category) && password_ended(row, today);
                 patron.mobile_number = text(row, "smsalertnumber")
                     .and_then(|raw| plan.mobile_numbers.read(&raw, numbers));
                 plan.old_passwords += usize::from(old.is_some());
@@ -939,6 +938,11 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
         },
         default,
     ))
+}
+
+/// Whether the patron has to choose another password from `today` on.
+fn password_ended(row: &Row, today: Date) -> bool {
+    date(text(row, "password_expiration_date").as_deref()).is_some_and(|day| day <= today)
 }
 
 /// The categories where passwords expire by themselves, so that the day of one says nothing
