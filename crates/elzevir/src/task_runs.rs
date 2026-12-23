@@ -131,10 +131,17 @@ mod tests {
         text.parse().unwrap()
     }
 
-    #[tokio::test]
-    async fn a_daily_task_done_today_does_not_do_its_work_again() {
+    #[test]
+    fn a_daily_task_done_today_does_not_do_its_work_again() {
         let dir = tempfile::tempdir().unwrap();
+        // Opened before the runtime, as the server does: it waits for the writer.
         let tasks = tasks(&dir);
+        tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(tried_twice(&tasks));
+    }
+
+    async fn tried_twice(tasks: &Tasks) {
         let worked = std::cell::Cell::new(0);
         let work = |end| {
             let worked = &worked;
