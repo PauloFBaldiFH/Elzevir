@@ -144,7 +144,7 @@ fn diagnostics_keep_credentials_out_of_reports_exports_and_parse_errors() {
         .env_remove("ELZEVIR_AI_TEST_KEY")
         .output()
         .unwrap();
-    assert!(String::from_utf8_lossy(&draft.stderr).contains("no draft source is configured"));
+    assert!(String::from_utf8_lossy(&draft.stderr).contains("no draft source is in use"));
     let ordinary = diagnose(root)
         .env("ELZEVIR_AI_TEST_KEY", "synthetic-sentinel")
         .arg("--output")
