@@ -259,6 +259,34 @@
       "anonymize": "delete"
     },
     {
+      "table": "report_result_patrons",
+      "links": ["patron_id"],
+      "personal": [],
+      "other": ["result_id"],
+      "export": ["report_results"],
+      "movement": {},
+      "anonymize": "custom",
+      "why": "It says whose data a kept result has: that result is emptied, and goes from the list of every patron in it (reports.md, Kept results, item 6)."
+    },
+    {
+      "table": "report_results",
+      "through": "report_result_patrons",
+      "personal": ["content"],
+      "other": ["id", "report_id", "revision", "ran_on", "ran_at", "ran_by", "lines", "personal", "anyone", "branches", "funds", "emptied_at"],
+      "export": ["report_results"],
+      "anonymize": "custom",
+      "why": "A kept result that shows the patron, or was found by something personal of theirs, loses its answers, its columns, and its totals (reports.md, Kept results, item 6)."
+    },
+    {
+      "table": "report_result_lines",
+      "through": "report_results",
+      "personal": ["cells"],
+      "other": ["result_id", "place"],
+      "export": ["report_results"],
+      "anonymize": "custom",
+      "why": "The lines of an emptied result are deleted (reports.md, Kept results, item 6)."
+    },
+    {
       "table": "patron_guarantors",
       "links": ["guarantee_id", "guarantor_id"],
       "personal": ["name"],

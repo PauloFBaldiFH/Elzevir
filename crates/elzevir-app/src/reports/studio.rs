@@ -420,6 +420,8 @@ pub enum Operation {
     Summary,
     /// All matching detail rows.
     Full,
+    /// A result that was kept, without a new run.
+    Kept,
 }
 
 /// File types available for prepared Studio results.

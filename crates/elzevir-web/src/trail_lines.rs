@@ -10,8 +10,8 @@ use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
 use elzevir_app::trail::{
-    AuthorityEdited, Part, PartChange, PatronPart, ServerPart, TrailEntry, TrailReader, VendorPart,
-    What, describe,
+    AuthorityEdited, Part, PartChange, PatronPart, ReadHow, ServerPart, TrailEntry, TrailReader,
+    VendorPart, What, describe,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
@@ -246,11 +246,11 @@ impl<'a> Words<'a> {
                 said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),
             ),
-            What::OpenedPatrons {
+            What::ReadPatrons {
                 report,
                 fields,
-                file,
-            } => (opened_patrons(t, report, &fields, file), Vec::new()),
+                how,
+            } => (read_patrons(t, report, &fields, how), Vec::new()),
             What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
     }
@@ -343,8 +343,8 @@ impl<'a> Words<'a> {
     }
 }
 
-/// A report opened with personal data of patrons, by the labels of the fields.
-fn opened_patrons(t: &I18n, report: Option<i64>, fields: &[String], file: bool) -> String {
+/// Personal data of patrons read in a report, by the labels of the fields.
+fn read_patrons(t: &I18n, report: Option<i64>, fields: &[String], how: ReadHow) -> String {
     let patron = elzevir_app::reports::model::EntityId::Patron.entity();
     let fields: Vec<_> = (fields.iter())
         .map(|name| match patron.field(name) {
@@ -358,10 +358,10 @@ fn opened_patrons(t: &I18n, report: Option<i64>, fields: &[String], file: bool) 
         |number| t.get_with("trail-reports-run-own", "number", &number.to_string()),
     );
     t.get_texts(
-        if file {
-            "trail-reports-run-patrons-file"
-        } else {
-            "trail-reports-run-patrons"
+        match how {
+            ReadHow::Opened => "trail-reports-run-patrons",
+            ReadHow::Downloaded => "trail-reports-run-patrons-file",
+            ReadHow::Kept => "trail-reports-keep-patrons",
         },
         &[("report", &report), ("fields", &fields.join(", "))],
     )

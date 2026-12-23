@@ -135,13 +135,13 @@ fn a_field_with_a_permission_is_refused_without_it_even_in_a_filter() {
         ..NOBODY
     };
     assert_eq!(
-        compile_under(filled(&report, &[]), NOBODY, rules, &[]).unwrap_err(),
+        compile_under(filled(&report, &[]), NOBODY, rules, &[], false).unwrap_err(),
         CompileError::Forbidden {
             field: "edit-column-heading",
             permission: Permission::OperateDesk
         }
     );
-    assert!(compile_under(filled(&report, &[]), desk, rules, &[]).is_ok());
+    assert!(compile_under(filled(&report, &[]), desk, rules, &[], false).is_ok());
 }
 
 /// Entities read here as if each row belonged to a branch, as a loan does.
@@ -180,7 +180,7 @@ fn a_row_out_of_reach_leaves_the_row_that_points_to_it() {
         ..NOBODY
     };
     let report = open(&body.to_string()).unwrap();
-    let query = compile_under(filled(&report, &[]), access, rules, &[]).unwrap();
+    let query = compile_under(filled(&report, &[]), access, rules, &[], false).unwrap();
     assert_eq!(
         query.lines.sql,
         "SELECT CASE WHEN t2.title <> '' THEN t2.title END, t3.id\n\
@@ -252,9 +252,9 @@ proptest! {
         let rules = Rules { scope: scoped, ..DECLARED };
         let access = Access { permissions: &everything(), ..NOBODY };
         let filled = filled(&report, &drawn.answers);
-        let query = compile_under(filled, access, rules, &[]).unwrap();
+        let query = compile_under(filled, access, rules, &[], false).unwrap();
         let heads = [None, Some(Bound::Integer(1))];
-        let wide = compile_under(filled, access, rules, &heads).unwrap();
+        let wide = compile_under(filled, access, rules, &heads, false).unwrap();
         let across = query.across().map(|across| &across.heads);
         let every = [&query.lines, &query.total, &wide.lines, &wide.total];
         for Statement { sql, values } in every.into_iter().chain(across) {
@@ -535,4 +535,67 @@ fn a_patron_is_closed_to_the_desk_alone_wherever_the_report_uses_one() {
         };
         assert_eq!(permission, Permission::SeePatrons);
     }
+}
+
+/// Whose data a kept result has: the lines of a list name the patron, a summary all of them, and
+/// a test on a list nobody.
+#[test]
+fn a_traced_report_says_whose_personal_fields_each_line_read() {
+    let all = everything();
+    let access = Access {
+        permissions: &all,
+        ..NOBODY
+    };
+    let of = |body: Value| {
+        let report = open(&body.to_string()).unwrap();
+        let answers = [];
+        let plain = compile(filled(&report, &answers), access).unwrap();
+        let traced = compile_traced(filled(&report, &answers), access, &[]).unwrap();
+        assert_eq!(plain.patrons().columns, 0);
+        assert_eq!(plain.patrons().anyone, traced.patrons().anyone);
+        assert_eq!(plain.total(), traced.total());
+        let line = |query: &Query| {
+            let sql = query.lines(0, 1).sql;
+            sql.split_once("\nFROM").unwrap().0.to_owned()
+        };
+        let more = line(&traced)
+            .strip_prefix(&line(&plain))
+            .unwrap()
+            .to_owned();
+        (more, traced.patrons())
+    };
+    let named = |columns| Patrons {
+        columns,
+        anyone: false,
+    };
+    // The surname and a test on the same patron are of one person, noted once.
+    let (more, patrons) = of(json!({
+        "version": 2, "entity": "loan",
+        "show": {"rows": {"columns": [{"field": "item.barcode"}, {"field": "patron.surname"}]}},
+        "filter": {"where": {"field": "patron.email", "is": "missing"}}
+    }));
+    assert_eq!((more.as_str(), patrons), (", t3.id", named(1)));
+    // Found by the person, although the line does not name them.
+    let (more, patrons) = of(json!({
+        "version": 2, "entity": "loan",
+        "show": {"summary": {"groups": [{"field": "branch.id"}], "measures": [{"count": "id"}]}},
+        "filter": {"where": {"field": "patron.surname", "is": {"equal": {"text": "Reis"}}}}
+    }));
+    assert!(more.starts_with(", json_group_array(DISTINCT t"), "{more}");
+    assert_eq!(patrons, named(1));
+    // Nothing personal, although it counts patrons.
+    let (more, patrons) = of(json!({
+        "version": 2, "entity": "patron",
+        "show": {"summary": {"groups": [{"field": "category"}], "measures": [{"count": "id"}]}}
+    }));
+    assert_eq!((more.as_str(), patrons), ("", Patrons::default()));
+    // Of a list, the line does not say whom the test met.
+    let (more, patrons) = of(json!({
+        "version": 2, "entity": "item",
+        "show": {"rows": {"columns": [{"field": "barcode"}]}},
+        "filter": {"some": {"of": "loans", "where":
+            {"where": {"field": "patron.surname", "is": {"equal": {"text": "Reis"}}}}}}
+    }));
+    assert_eq!(more, "");
+    assert!(patrons.anyone);
 }

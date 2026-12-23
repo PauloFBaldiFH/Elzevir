@@ -13,6 +13,7 @@ use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatuses;
+use elzevir_domain::kept_for::KeptFor;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -109,7 +110,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patron_age_restriction, patron_self_registration_age_restriction,
                     show_patron_first_name, notice_email, policy_consent,
                     unsubscribe_reflection_days, change_staff_password, patron_folded_fields,
-                    require_payment_method
+                    require_payment_method, kept_patron_reports, kept_reports
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -180,6 +181,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     change_staff_password: row.get(49)?,
                     patron_folded_fields: form_fields(row, 50)?,
                     require_payment_method: row.get(51)?,
+                    kept_patron_reports: text(row, 52)?.as_deref().and_then(KeptFor::from_name),
+                    kept_reports: text(row, 53)?.as_deref().and_then(KeptFor::from_name),
                 })
             },
         )

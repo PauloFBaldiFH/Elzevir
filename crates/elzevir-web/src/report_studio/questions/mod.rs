@@ -3,21 +3,23 @@
 //! (docs/specs/operations/reports.md, "Report questions" and "Report run").
 
 pub(super) mod files;
+pub(super) mod kept;
 
 use std::sync::Arc;
 
 use axum::extract::rejection::FormRejection;
-use axum::extract::{Form, Path, State};
+use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::{self, Answer, Asked, Checked, Choice, Named, Question};
+use elzevir_app::reports::kept::KeptResult;
 use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
 use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
 use elzevir_app::reports::studio::{Download, Draft, Operation, PreviewError, Run, RunRevision};
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_web_templates::{I18n, ReportAnswer, ReportQuestion, ReportRun};
+use elzevir_web_templates::{I18n, KeptList, ReportAnswer, ReportQuestion, ReportRun};
 
 use super::lines::View;
 use super::{lines, run_access};
@@ -77,12 +79,26 @@ pub(super) fn runs_here(draft: &Draft) -> bool {
 /// What was answered: the values of each field of the form.
 type Typed = Vec<(String, String)>;
 
+/// What was just done to a report, on the page it leads back to.
+#[derive(serde::Deserialize)]
+pub(super) struct Told {
+    /// One of its kept results was deleted.
+    apagado: Option<String>,
+}
+
 pub(super) async fn own(
     state: State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
+    Query(told): Query<Told>,
 ) -> Response {
-    ask(state, headers, Saved::Own(id)).await
+    match open(&state, &headers, Saved::Own(id)).await {
+        Ok(mut opened) => {
+            opened.deleted = told.apagado.is_some();
+            opened.page(&state, StatusCode::OK, &Vec::new(), Outcome::NotAsked)
+        }
+        Err(response) => *response,
+    }
 }
 
 pub(super) async fn run_own(
@@ -122,6 +138,12 @@ struct Opened {
     running: Running,
     saved: Saved,
     revision: i64,
+    /// Its text.
+    body: String,
+    /// What is kept of it today.
+    kept: Vec<KeptResult>,
+    /// Whether one of those was just deleted.
+    deleted: bool,
     /// Whether the account writes reports, and does not only run them.
     writes: bool,
     /// For each question, the values to pick from, when it has a list.
@@ -155,6 +177,7 @@ async fn open(
     let permissions = account.permissions.clone();
     let named = move |asked: &Asked| asked.field.exposure.open_to(&permissions);
     let listed = named.clone();
+    let today = crate::patrons::today(state);
     let loaded = tokio::task::spawn_blocking(move || {
         let Some(draft) = saved.load(from.as_ref(), operator, writes)? else {
             return Ok(None);
@@ -171,7 +194,12 @@ async fn open(
             })
             .collect();
         let lists = from.list_choices(lists)?;
-        Ok::<_, ReportError>(Some((draft, Some((report, lists)))))
+        let kept = match saved {
+            Saved::Own(id) => from.kept_results(operator, id, today)?,
+            // A copy of one's own keeps its results.
+            Saved::Received(..) => Vec::new(),
+        };
+        Ok::<_, ReportError>(Some((draft, Some((report, lists, kept)))))
     })
     .await;
     let (draft, report) = match loaded {
@@ -179,7 +207,7 @@ async fn open(
         Ok(Ok(None)) => return Err(refuse(StatusCode::NOT_FOUND)),
         _ => return Err(refuse(StatusCode::SERVICE_UNAVAILABLE)),
     };
-    let Some((report, lists)) = report else {
+    let Some((report, lists, kept)) = report else {
         // It adds up loans, patrons, or funds, and still runs in the editor.
         let editor = format!("/equipe/relatorios/estudio?id={}", draft.id);
         return Err(match saved {
@@ -210,6 +238,9 @@ async fn open(
         },
         saved,
         revision: draft.revision,
+        body: draft.body,
+        kept,
+        deleted: false,
         writes,
         offered,
     })
@@ -376,13 +407,17 @@ impl Opened {
                     .filter(|(name, _)| name.starts_with("q."))
                     .cloned()
                     .collect();
-                let shown = lines::shown(t, &self.running.report, view, page, answers, file);
+                let mut shown = lines::shown(t, &self.running.report, view, page, answers, file);
+                shown.keep = match self.saved {
+                    Saved::Own(id) => Some(kept::list_of(id)),
+                    Saved::Received(..) => None,
+                };
                 (Vec::new(), None, Some(shown))
             }
         };
         let first_wrong = mistakes.iter().position(Option::is_some);
         let focused = match (&refusal, &result) {
-            (None, None) => Some(first_wrong.unwrap_or(0)),
+            (None, None) if !self.deleted => Some(first_wrong.unwrap_or(0)),
             _ => None,
         };
         let questions = self
@@ -412,6 +447,13 @@ impl Opened {
             questions,
             refusal,
             result,
+            kept: match self.saved {
+                Saved::Own(id) => Some(KeptList {
+                    rows: kept::rows(state, id, &self.kept),
+                    deleted: self.deleted,
+                }),
+                Saved::Received(..) => None,
+            },
         };
         (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
     }

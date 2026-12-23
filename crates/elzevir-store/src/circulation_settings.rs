@@ -482,6 +482,28 @@ pub(crate) fn add_privacy_choice_columns(connection: &Connection) -> rusqlite::R
     add_missing(connection, &PRIVACY_CHOICE_COLUMNS)
 }
 
+/// For how long the results of reports are kept (reports.md, "Kept results", item 5), by the
+/// choices' own names; empty means the default.
+const KEPT_REPORT_COLUMNS: [(&str, &str); 2] = [
+    (
+        "kept_patron_reports",
+        "ALTER TABLE circulation_settings ADD COLUMN kept_patron_reports TEXT
+         CHECK (kept_patron_reports IN ('days_7', 'days_15', 'days_30', 'days_60', 'days_90',
+                                        'days_180', 'days_365'))",
+    ),
+    (
+        "kept_reports",
+        "ALTER TABLE circulation_settings ADD COLUMN kept_reports TEXT
+         CHECK (kept_reports IN ('no_limit', 'days_30', 'days_90', 'days_365', 'years_2',
+                                 'years_5'))",
+    ),
+];
+
+/// Adds the columns of those choices that the row lacks.
+pub(crate) fn add_kept_report_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &KEPT_REPORT_COLUMNS)
+}
+
 /// Adds whether a password the staff set has to be changed (patron-account.md, item 84) when
 /// the row lacks it (schema.rs, `STAFF_PASSWORDS_VERSION`).
 pub(crate) fn add_staff_password_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -608,6 +630,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
         ChoiceKey::PolicyConsent => "policy_consent",
+        ChoiceKey::KeptPatronReports => "kept_patron_reports",
+        ChoiceKey::KeptReports => "kept_reports",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
@@ -861,6 +885,12 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let asks = policy.policy_consent().value.asks();
                 crate::account_closing::impact(connection, at, days, asks)
+            }
+            (ChoiceKey::KeptPatronReports | ChoiceKey::KeptReports, ChoiceValue::Option(name)) => {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                let personal = choice == ChoiceKey::KeptPatronReports;
+                let today = at.date();
+                crate::reports::library::kept::impact(connection, &policy, personal, name.0, today)
             }
             (ChoiceKey::ChangeStaffPassword, ChoiceValue::Boolean(true)) => {
                 crate::staff_set_passwords::impact(connection).map(Some)

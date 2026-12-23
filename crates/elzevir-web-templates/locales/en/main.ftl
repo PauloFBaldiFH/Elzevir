@@ -2869,6 +2869,29 @@ choice-preview-accounts-to-close = { $accounts ->
     [one] One account would be closed on the next run, within the hour.
    *[other] { $accounts } accounts would be closed on the next run, within the hour.
 }
+choice-kept-patron-reports = For how long is the result of a report that shows patrons kept? Then it is deleted. It is also emptied when a patron in it is anonymized.
+choice-kept-patron-reports-search = privacy, report, result, kept, keep, days, validity, patron, delete, LGPD, GDPR
+choice-kept-patron-reports-no-origin = Koha has no preference for this: it does not know which results show patrons.
+choice-kept-patron-reports-days_7 = 7 days
+choice-kept-patron-reports-days_15 = 15 days
+choice-kept-patron-reports-days_30 = 30 days
+choice-kept-patron-reports-days_60 = 60 days
+choice-kept-patron-reports-days_90 = 90 days
+choice-kept-patron-reports-days_180 = 180 days
+choice-kept-patron-reports-days_365 = 1 year
+choice-kept-reports = For how long is any other result of a report kept?
+choice-kept-reports-search = report, result, kept, keep, statistics, days, years, validity, delete
+choice-kept-reports-no_limit = Until somebody deletes it
+choice-kept-reports-days_30 = 30 days
+choice-kept-reports-days_90 = 90 days
+choice-kept-reports-days_365 = 1 year
+choice-kept-reports-years_2 = 2 years
+choice-kept-reports-years_5 = 5 years
+choice-preview-kept-reports = { $over ->
+    [0] Of the results kept today ({ $now }), none would be over.
+    [one] Of the results kept today ({ $now }), one would be over: it would no longer open, and would be deleted on the next day.
+   *[other] Of the results kept today ({ $now }), { $over } would be over: they would no longer open, and would be deleted on the next day.
+}
 choice-service-idle = How long does a service in progress at the desk last without activity? After that, the way back to the patron is gone and the card is read again.
 choice-service-idle-search = privacy, service, desk, time, idle, inactivity, minutes, patron, screen, session
 choice-service-idle-no-origin = Koha has no preference for this: it keeps no service in progress.
@@ -5045,6 +5068,9 @@ trail-reports-give = Given to the institution as "{ $name }"
 trail-reports-shelve = Put in another group
 trail-reports-remove = Deleted for everyone: "{ $name }"
 trail-reports-group = Group of reports changed
+trail-reports-keep = Kept a result of report { $name }
+trail-reports-keep-patrons = Kept a result of { $report } with patron data: { $fields }
+trail-reports-delete-result = Deleted a kept result of report { $name }
 trail-report-about = History of the report "{ $name }"
 trail-report-gone = History of report { $number }, which was deleted
 trail-report-back = Back to the report
@@ -7276,6 +7302,40 @@ report-all-saved = Revision { $number }, saved at { $when } (UTC).
 report-all-delete = Delete this report
 report-all-delete-about = It stops existing for everyone, with all its revisions. Copies already made stay with whoever made them. The History keeps its title.
 report-all-delete-now = Delete for everyone
+report-kept-title = Kept result
+report-kept-list = Kept results
+report-kept-none = Nothing is kept of this report. Run it, then choose "Keep this result".
+report-kept-keep = Keep this result
+report-kept-keep-about = Runs the whole report again with the same answers and keeps what it gives, as a record of today.
+report-kept-when = Run at
+report-kept-who = Run by
+report-kept-size = Lines
+report-kept-until = Kept until
+report-kept-no-limit = Somebody deletes it
+report-kept-is-emptied = Emptied: a patron in it was anonymized
+report-kept-about = Run at { $when } by { $who }. It does not change, and it is kept until { $until }.
+report-kept-about-no-limit = Run at { $when } by { $who }. It does not change, and it is kept until somebody deletes it.
+report-kept-emptied = Run at { $when } by { $who }. A patron in it was anonymized, merged into another, or deleted, so its lines, totals, and answers are gone. Run the report again to have a result of today.
+report-kept-open-report = Open the report
+report-kept-answers = Answers it ran with
+report-kept-run-again = Run again with these answers
+report-kept-delete = Delete this kept result
+report-kept-delete-about = It stops existing for everyone who runs this report. The report stays, and so does the note in the History that it was kept.
+report-kept-delete-now = Delete the kept result
+report-kept-deleted = The kept result was deleted.
+report-kept-gone = This kept result is not here: it was deleted, its time ended, or this report is not among those your account runs. The page of the report lists what is kept.
+report-kept-branches = This result was read with branches that are not granted to your account: { $branches }. It cannot be shown in part, because its totals add them up. Run the report to have a result of your branches, or ask an administrator to grant them.
+report-kept-funds = This result was read with funds your account may not use. It cannot be shown in part, because its totals add them up. Run the report to have a result of your funds.
+report-kept-lines = Nothing was kept: a kept result has up to { $most } lines, and this one has more. Add a filter to the report, or take the result as a file.
+report-kept-bytes = Nothing was kept: the text of a kept result has up to { $most } MB, and this one has more. Take out a column, add a filter, or take the result as a file.
+report-kept-patrons = Nothing was kept: a kept result reads personal data of up to { $most } patrons, and this one reads of more. Add a filter to the report.
+report-kept-many = Nothing was kept: this report has { $most } kept results already, the most it can have. Delete one of them first.
+report-kept-changed = Nothing was kept: the report changed, or a patron in the result was anonymized, while it ran. Run it again.
+report-kept-failed = Nothing was kept, because the library database did not answer. Try again.
+report-all-delete-kept = { $kept ->
+    [one] 1 kept result of it goes too.
+   *[other] { $kept } kept results of it go too.
+}
 report-all-refused = Nothing was changed: the report or the group is not there any more, or your account may not change it. Open the page again to see how it stands.
 report-all-behind = Nothing was saved: { $who } saved a newer revision at { $when } (UTC). Open the current revision and make your change there.
 report-all-taken = Nothing was saved: another report has this title. Choose another one.
@@ -7323,6 +7383,7 @@ studio-run-preview = Preview
 studio-run-page = Live page
 studio-run-count = Full count
 studio-run-full = All matching rows
+studio-run-kept = Kept result
 studio-run-report = Run report
 studio-run-result = Result
 studio-run-none = No line passes the filter of this report with these answers.

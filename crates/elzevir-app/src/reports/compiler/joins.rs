@@ -29,6 +29,10 @@ pub(super) struct Builder<'a> {
     day_of_run: Option<String>,
     /// The personal fields used, by name.
     personal: Vec<&'static str>,
+    /// Whether each line also says which patrons are behind its personal fields.
+    pub(super) traces: bool,
+    /// Whether a personal field was read where a line cannot say of whom.
+    untraced: bool,
     refused: Option<CompileError>,
 }
 
@@ -42,6 +46,8 @@ pub(super) struct From {
     /// Each relation followed so far, by the names that lead to it. It is joined once,
     /// however many fields use it.
     reached: Vec<(Vec<&'static str>, Reached)>,
+    /// The number of the patron behind each personal field read of these rows.
+    patrons: Vec<String>,
 }
 
 /// One row of an entity under its alias.
@@ -68,6 +74,25 @@ impl From {
             .key
             .iter()
             .map(move |column| format!("{alias}.{column}"))
+    }
+
+    /// Notes that something personal was read of this row.
+    fn read_of(&mut self, patron: String) {
+        if !self.patrons.contains(&patron) {
+            self.patrons.push(patron);
+        }
+    }
+
+    /// The patrons noted so far.
+    pub(super) fn patrons(&self) -> &[String] {
+        &self.patrons
+    }
+
+    /// Those of `rows`, set down as columns of `alias`.
+    pub(super) fn patrons_from(&mut self, rows: &Self, alias: &str) {
+        for at in 1..=rows.patrons.len() {
+            self.read_of(format!("{alias}.p{at}"));
+        }
     }
 
     pub(super) fn within(&self) -> Option<String> {
@@ -111,6 +136,8 @@ impl<'a> Builder<'a> {
             fund_values: funds,
             day_of_run: None,
             personal: Vec::new(),
+            traces: false,
+            untraced: false,
             refused: None,
         }
     }
@@ -146,9 +173,34 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Notes whose personal field was read.
+    pub(super) fn trace(&mut self, from: &mut From, row: &Reached, field: &'static Field) {
+        if matches!((self.rules.exposure)(field), Exposure::Personal(_)) {
+            match row.entity.person() {
+                Some(column) => from.read_of(format!("{}.{column}", row.alias)),
+                None => self.untraced = true,
+            }
+        }
+    }
+
+    /// Notes that nothing will say which patrons were read in the rows of this list.
+    pub(super) fn lose(&mut self, rows: &From) {
+        self.untraced |= !rows.patrons.is_empty();
+    }
+
+    /// Whether there are patrons no line names.
+    pub(super) const fn untraced(&self) -> bool {
+        self.untraced
+    }
+
     /// Whether something read so far is limited by the branches of the account.
     pub(super) const fn limited(&self) -> bool {
         self.branches.is_some()
+    }
+
+    /// Whether something read so far is limited by the funds of the account.
+    pub(super) const fn limited_to_funds(&self) -> bool {
+        self.funds.is_some()
     }
 
     /// The personal fields used so far, in no order that matters.
@@ -300,6 +352,7 @@ impl<'a> Builder<'a> {
                 optional: false,
             },
             reached: Vec::new(),
+            patrons: Vec::new(),
         }
     }
 

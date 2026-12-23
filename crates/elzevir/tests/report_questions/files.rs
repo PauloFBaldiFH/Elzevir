@@ -27,7 +27,7 @@ fn shelf_list() -> Value {
 }
 
 /// Sends the form of a result, and gives the headers and the body.
-fn download(addr: SocketAddr, who: &str, path: &str, form: &str) -> (String, Vec<u8>) {
+pub(super) fn download(addr: SocketAddr, who: &str, path: &str, form: &str) -> (String, Vec<u8>) {
     let token = csrf(&request(addr, "GET", path, who, "")).to_owned();
     let body = format!("csrf={token}&size=50&{form}");
     let mut stream = TcpStream::connect(addr).unwrap();

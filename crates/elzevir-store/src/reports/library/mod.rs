@@ -5,6 +5,9 @@
 pub(crate) mod institution;
 #[cfg(test)]
 mod institution_tests;
+pub(crate) mod kept;
+#[cfg(test)]
+mod kept_tests;
 pub(super) mod sharing;
 
 use crate::{CommandFailed, StoreError, WriteTx};

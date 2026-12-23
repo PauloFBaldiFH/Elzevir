@@ -9,6 +9,7 @@ mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
 mod report_institution;
+mod report_kept;
 mod report_run;
 mod staff_invoices;
 mod staff_repository;
@@ -225,6 +226,7 @@ pub use report_institution::{
     InstitutionReportRow, ReportGive, ReportGroupRow, ReportGroups, ReportOfAll, ReportShelf,
     ReportsOfAll,
 };
+pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{ReportAnswer, ReportHeading, ReportQuestion, ReportRun, ReportRunLines};
 pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{

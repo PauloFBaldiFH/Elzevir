@@ -259,6 +259,20 @@ impl Entity {
         self.key.first().copied().unwrap_or("id")
     }
 
+    /// The column with the number of the patron a row is about, when it is about one: its own
+    /// for the patrons themselves, whose data an anonymization erases, or the one that leads to
+    /// them.
+    #[must_use]
+    pub fn person(&self) -> Option<&'static str> {
+        if self.erased.is_some() {
+            return Some(self.identifier());
+        }
+        (self.relations.iter()).find_map(|relation| match relation.link {
+            Link::Column(column) if relation.target == EntityId::Patron => Some(column),
+            _ => None,
+        })
+    }
+
     /// The field of this name, if the entity declares it.
     #[must_use]
     pub fn field(&self, name: &str) -> Option<&'static Field> {
@@ -942,6 +956,9 @@ fn names_flaws(entity: &Entity) -> Vec<String> {
     });
     if entity.erased.is_none() && !deleted && entity.fields.iter().any(personal) {
         flaws.push(format!("{} never loses its personal data", entity.name));
+    }
+    if entity.person().is_none() && entity.fields.iter().any(personal) {
+        flaws.push(format!("{} does not say whose data it has", entity.name));
     }
     if entity.scope != Scope::Institution && entity.needs.is_empty() {
         flaws.push(format!("{} asks for no permission", entity.name));

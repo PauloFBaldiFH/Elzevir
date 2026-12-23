@@ -188,6 +188,7 @@ impl Builder<'_> {
     fn one(&mut self, from: &mut From, reach: &Reach) -> FieldSql {
         self.expose(reach.field);
         let row = self.follow(from, &reach.steps);
+        self.trace(from, &row, reach.field);
         let kind = reach.field.kind;
         let of = |column: &str| format!("{}.{column}", row.alias);
         let column = match reach.field.source {

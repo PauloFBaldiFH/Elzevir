@@ -458,6 +458,9 @@ pub struct RetentionApplied {
     pub waiting: usize,
     /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
     pub suggestions: usize,
+    /// Results of reports deleted at the end of their validity
+    /// (docs/specs/operations/reports.md, "Kept results", item 5).
+    pub report_results: usize,
 }
 
 /// What a patron command returns.

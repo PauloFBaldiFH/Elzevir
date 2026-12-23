@@ -95,6 +95,8 @@ pub(crate) fn merge(
     for sql in MOVED {
         run(sql, params![keeper.0, merged.0])?;
     }
+    // A kept result still has the card and the name of the record that goes.
+    crate::reports::library::kept::forget_patron(connection, merged).map_err(StoreError::from)?;
     move_notices(connection, keeper, merged)?;
     move_field_values(connection, keeper, merged)?;
     move_restrictions(connection, keeper, merged)?;

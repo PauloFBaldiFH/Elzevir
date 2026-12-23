@@ -29,6 +29,7 @@ use crate::staff::Permission;
 pub use described::{RESOURCE, WordRule};
 pub use field::names;
 use joins::Builder;
+use show::Compiled;
 pub use text::{FUNCTIONS, MAIN_CLASS, NumberRule, Rule, YEAR};
 
 /// Columns the values of one field can make at most, all measures together.
@@ -67,8 +68,21 @@ pub struct Query {
     totals: bool,
     limit: Option<u32>,
     of_branches: bool,
+    of_funds: bool,
     personal: Vec<&'static str>,
+    patrons: Patrons,
     across: Option<Across>,
+}
+
+/// Where the lines of a report say which patrons are behind its personal fields.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Patrons {
+    /// How many columns after those of the report have the number of a patron, a JSON list of
+    /// numbers, or nothing.
+    pub columns: usize,
+    /// Whether it also read something personal of patrons no line can name, as in a test on a
+    /// list.
+    pub anyone: bool,
 }
 
 /// The values a report has a column for, to be read before its lines are.
@@ -112,10 +126,22 @@ impl Query {
         self.of_branches
     }
 
+    /// Whether the funds the account may use decided which rows were read.
+    #[must_use]
+    pub const fn of_funds(&self) -> bool {
+        self.of_funds
+    }
+
     /// The names of the personal fields it reads, to show them or in a test.
     #[must_use]
     pub fn personal(&self) -> &[&'static str] {
         &self.personal
+    }
+
+    /// Which patrons it reads something personal of. Only [`compile_traced`] gives the columns.
+    #[must_use]
+    pub const fn patrons(&self) -> Patrons {
+        self.patrons
     }
 
     /// One line: how many lines there are in all and, when the report has totals, what each
@@ -220,7 +246,20 @@ pub enum CompileError {
 /// # Errors
 /// Returns why this account cannot read the report with these answers.
 pub fn compile(filled: Filled<'_>, access: Access<'_>) -> Result<Query, CompileError> {
-    compile_under(filled, access, DECLARED, &[])
+    compile_under(filled, access, DECLARED, &[], false)
+}
+
+/// As [`compile_across`], with the patrons of each line in columns of their own after the
+/// others ([`Query::patrons`]): for a result that is kept, which goes when one of them does.
+///
+/// # Errors
+/// As [`compile`].
+pub fn compile_traced(
+    filled: Filled<'_>,
+    access: Access<'_>,
+    heads: &[Option<Bound>],
+) -> Result<Query, CompileError> {
+    compile_under(filled, access, DECLARED, heads, true)
 }
 
 /// The query of a report with a column for each of these values, which [`Query::across`] reads.
@@ -233,7 +272,35 @@ pub fn compile_across(
     access: Access<'_>,
     heads: &[Option<Bound>],
 ) -> Result<Query, CompileError> {
-    compile_under(filled, access, DECLARED, heads)
+    compile_under(filled, access, DECLARED, heads, false)
+}
+
+/// Whether an account may read this report, whatever its answers: each entity and each field
+/// of it, shown or only in a test.
+///
+/// # Errors
+/// Returns what the account lacks.
+pub fn may_read(
+    report: &Checked,
+    access: Access<'_>,
+    funds: FundValues,
+) -> Result<(), CompileError> {
+    let any = |(_, asked): (_, Asked)| {
+        vec![match asked.answer {
+            Answer::Text => Given::Text(String::new()),
+            Answer::Number => Given::Number(0),
+            Answer::Day => Given::Day(Date::default()),
+            Answer::Amount => Given::Amount(Money(0)),
+        }]
+    };
+    let answers: Vec<_> = report.questions().map(any).collect();
+    let filled = Filled {
+        report,
+        answers: &answers,
+        today: Date::default(),
+        funds,
+    };
+    compile(filled, access).map(|_| ())
 }
 
 /// Where the compiler learns what an account may read. Always the model, except in the tests
@@ -254,6 +321,7 @@ fn compile_under(
     access: Access<'_>,
     rules: Rules,
     heads: &[Option<Bound>],
+    traces: bool,
 ) -> Result<Query, CompileError> {
     fit(filled.report, filled.answers)?;
     let definition = filled.report.definition();
@@ -264,11 +332,21 @@ fn compile_under(
         // Without groups, its one line is the total.
         Show::Summary(summary) => summary.totals && !summary.groups.is_empty(),
     };
-    let (lines, of_branches, personal) = builder().lines(definition, heads)?;
+    let mut traced = builder();
+    traced.traces = traces;
+    let Compiled {
+        lines,
+        of_branches,
+        of_funds,
+        personal,
+        patrons,
+    } = traced.lines(definition, heads)?;
     Ok(Query {
         lines,
         of_branches,
+        of_funds,
         personal,
+        patrons,
         total: if totals {
             builder().totals(definition, limit, heads)?
         } else {

@@ -1224,6 +1224,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
     };
     axum::Router::new()
         .merge(institution::routes())
+        .merge(questions::kept::routes())
         .route(
             "/equipe/relatorios/estudio/{id}/definicao",
             get(transfer::download),

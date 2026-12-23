@@ -352,6 +352,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 .or(Untouched::Bulk)
         }
         WriteCommand::RecordReportRun(staff, _) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
+        WriteCommand::KeepReportResult(staff, keep) => one(E::StaffAccount, staff.0).id(E::Report, keep.report_id),
+        WriteCommand::DeleteReportResult { by: staff, report_id, .. } => one(E::StaffAccount, staff.0).id(E::Report, *report_id),
         WriteCommand::SaveReport(staff, _) => Touches::default()
             .id(E::StaffAccount, staff.0)
             .maybe(E::Report, as_variant!(output, WriteOutput::ReportSaved).copied())

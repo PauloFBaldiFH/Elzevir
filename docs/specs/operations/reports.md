@@ -949,6 +949,31 @@ In Koha a member of the staff may run the saved reports without being able to wr
 6. **At the address of the editor**, and at every other address of the Studio, an account that only runs gets the refusal page, which names the permission it lacks.
 7. **From Koha.** An account with `execute_reports` gets this permission and the one to export. Until here it got only the second, which opened nothing by itself.
 
+## Kept results
+
+> Status: `RS6-03`. Basis: Koha's stored results (`misc/cronjobs/runreport.pl --store-results`, `C4::Reports::Guided::store_results` and `format_results`, table `saved_reports`) and their deletion (`misc/cronjobs/cleanup_database.pl --reports`). Choice 1 of the [four approved by Paulo on 2026-12-23](../../architecture/03-reconstruction-strategy.md#report-studio-phases-r5-to-r8). Migration @MIGRATION@.
+
+A statistic of last month cannot be read again next year: the loans went on, and the patrons were anonymized. Koha stores a result when a scheduled task asks for it, and deletes it only if the server was told to.
+
+1. **Keeping.** The page of a result has **Keep this result**, when it has a line. The whole report runs again with the same answers and in the same order, and what it gives at that instant is kept: its columns, every line, the totals, and the branches it read. The page of the report lists what is kept, the newest first. A report given by somebody as a copy is kept after it is among one's own.
+2. **Opening.** A kept result opens at its own address without a new run. It says when it was run, by whom, with which answers, and until when it is kept. It pages as a result does, and it leaves as a file with the permission to export. It does not sort: it is a record. One button runs the report again with these answers, and a link opens its questions.
+3. **It does not change.** It keeps the columns and the names of the day it ran, when the report, a category, or an Item was changed since. Deleting the report deletes what was kept of it, and the page of deletion says how many results go.
+4. **Who opens it.** Whoever may run the report: its owner, or for a report of the institution every account that runs reports. The account is asked on every opening for what the run would ask: the permission of each entity and field it reads, in a column or in a test, and every branch and fund the result was read with. An account with fewer branches than whoever kept it does not see it cut, because a total has no parts to take away: it is refused, by name, and can run the report for itself.
+5. **Validity.** Two choices of the library, in the group "Privacy" ([policy choices](policy-choices.md), item 36), each a closed list: for a result that reads a personal field of a patron, 7, 15, **30** (to start with), 60, 90, 180, or 365 days, and never without limit; for the others, **without limit** (to start with), 30, 90, or 365 days, or 2 or 5 years. A result past its validity does not open from that day on and is deleted by the daily run. The validity counts from the day it ran and follows the choice of today: a shorter one also ends the older results, and the preview of the choice counts how many.
+6. **Anonymization.** A result that shows a patron, or was found by something personal of theirs, is emptied in the same transaction that anonymizes, merges away, or deletes them: its lines, totals, and answers go. The place stays listed until its validity, says that a patron in it was anonymized, and offers to run the report again. For this the run notes the number of each patron behind the personal fields of its lines. A test on a list (records with a hold of a patron named so) does not tell which patrons it met, so that result is emptied with the first patron anonymized after it.
+7. **History.** Keeping, opening, taking as a file, and deleting a result are noted as runs are: who, when, which report, and which personal fields, never an answer or a line. All four are in the History of the account, and keeping and deleting also in that of the report. The daily run notes how many it deleted.
+8. **Limits.** Up to 10,000 lines and 4 MB of text a result, and up to 100 results a report. Beyond, nothing is kept and the page says the limit, what it had, and what to do: a filter, or a file; or which result to delete. A result that names more than 100,000 patrons, as a count of the whole library by something personal, is refused in the same way.
+9. **Deleting.** Whoever kept a result, or changes the report, deletes it in a second step.
+10. **From Koha.** Its stored results stay behind: each is the output of SQL that does not come (corpus, item 11), with any personal data and no record of whose.
+11. **Differences from Koha.** A person keeps a result from the page, not only a task of the server. It says the answers, who kept it, and until when. It asks for the permissions of the report, where Koha shows it to whoever runs any. It ends by itself, and with the patron.
+
+| Address | What it is |
+|---|---|
+| `/equipe/relatorios/estudio/{id}/rodar` | The page of the report, with the list of what is kept |
+| `/equipe/relatorios/estudio/{id}/guardados` | `POST` runs the report and keeps its result |
+| `/equipe/relatorios/estudio/{id}/guardados/{result}` | One kept result; `POST` asks for another page or a file |
+| `/equipe/relatorios/estudio/{id}/guardados/{result}/apagar` | `POST` deletes it |
+
 ## Reporting Studio • first analytical surface
 
 The fields and sources below are those of format version 1 and of the SQL

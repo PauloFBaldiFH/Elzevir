@@ -28,6 +28,7 @@ use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::hold_pickup::MovableStatuses;
+use crate::kept_for::KeptFor;
 use crate::notice::NoticeSettings;
 use crate::notice_email::NoticeEmail;
 use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
@@ -251,6 +252,10 @@ pub struct CirculationRow {
     pub notice_email: Option<NoticeEmail>,
     /// `circulation.privacy.policy_consent` (Koha: `PrivacyPolicyConsent`).
     pub policy_consent: Option<PolicyConsent>,
+    /// `circulation.privacy.kept_patron_reports`.
+    pub kept_patron_reports: Option<KeptFor>,
+    /// `circulation.privacy.kept_reports` (Koha: `cleanup_database.pl --reports`).
+    pub kept_reports: Option<KeptFor>,
     /// `circulation.privacy.unsubscribe_reflection_days` (Koha:
     /// `UnsubscribeReflectionDelay`).
     pub unsubscribe_reflection_days: Option<u32>,
@@ -313,6 +318,8 @@ impl CirculationRow {
         show_patron_first_name: None,
         notice_email: None,
         policy_consent: None,
+        kept_patron_reports: None,
+        kept_reports: None,
         unsubscribe_reflection_days: None,
         change_staff_password: None,
         row_version: 0,
@@ -413,6 +420,8 @@ pub struct CirculationPolicy {
     show_patron_first_name: Resolved<bool>,
     notice_email: Resolved<NoticeEmail>,
     policy_consent: Resolved<PolicyConsent>,
+    kept_patron_reports: Resolved<KeptFor>,
+    kept_reports: Resolved<KeptFor>,
     unsubscribe_reflection_days: Resolved<u32>,
     change_staff_password: Resolved<bool>,
     renewal_base: Resolved<RenewalBase>,
@@ -465,6 +474,20 @@ const fn default_service_idle() -> ServiceIdle {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => ServiceIdle::Minutes15,
+    }
+}
+
+/// The registry's own default for how long the result of a report is kept.
+const fn default_kept(choice: ChoiceKey) -> KeptFor {
+    match choice.info().value {
+        ChoiceType::Options { koha_default, .. } => match KeptFor::from_name(koha_default) {
+            Some(value) => value,
+            None => KeptFor::Days30,
+        },
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => KeptFor::Days30,
     }
 }
 
@@ -838,6 +861,14 @@ impl CirculationPolicy {
             ),
             // Koha installs the preference empty: disabled.
             policy_consent: saved_or_koha(row.saved(row.policy_consent), PolicyConsent::NotAsked),
+            kept_patron_reports: saved_or_koha(
+                row.saved(row.kept_patron_reports),
+                default_kept(ChoiceKey::KeptPatronReports),
+            ),
+            kept_reports: saved_or_koha(
+                row.saved(row.kept_reports),
+                default_kept(ChoiceKey::KeptReports),
+            ),
             unsubscribe_reflection_days: saved_or_koha(
                 row.saved(row.unsubscribe_reflection_days),
                 koha_whole_number(ChoiceKey::UnsubscribeReflectionDays),
@@ -1283,6 +1314,19 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn policy_consent(&self) -> Resolved<PolicyConsent> {
         self.policy_consent
+    }
+
+    /// For how long a result with something personal of a patron is kept.
+    #[must_use]
+    pub const fn kept_patron_reports(&self) -> Resolved<KeptFor> {
+        self.kept_patron_reports
+    }
+
+    /// For how long any other result of a report is kept (Koha: `cleanup_database.pl
+    /// --reports`, never deleted).
+    #[must_use]
+    pub const fn kept_reports(&self) -> Resolved<KeptFor> {
+        self.kept_reports
     }
 
     /// How many days after refusing the policy, or asking for their data to be erased, a

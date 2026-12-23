@@ -1252,6 +1252,9 @@ const MIGRATIONS: &[&str] = &[
     // 292: the reports of the institution and their groups (reports.md, "Reports of the
     // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
     include_str!("report_groups.sql"),
+    // 293: the results of reports that are kept (reports.md, "Kept results"); the choices of
+    // their validity are columns `circulation_settings::add_kept_report_columns` adds.
+    include_str!("kept_reports.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1383,6 +1386,8 @@ const LOAN_RENEWALS_VERSION: i64 = 290;
 const DESK_COUNTS_VERSION: i64 = 291;
 /// The migration that gives the institution its reports (RS6-01).
 const INSTITUTION_REPORTS_VERSION: i64 = 292;
+/// The migration of the results of reports that are kept (RS6-03).
+const KEPT_REPORTS_VERSION: i64 = 293;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1675,6 +1680,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
         DESK_COUNTS_VERSION => crate::desk_exceptions::migrate(connection)?,
         INSTITUTION_REPORTS_VERSION => crate::reports::library::institution::migrate(connection)?,
+        KEPT_REPORTS_VERSION => crate::circulation_settings::add_kept_report_columns(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,

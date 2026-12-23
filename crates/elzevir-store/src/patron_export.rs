@@ -123,6 +123,9 @@ const LISTS: &[(&str, &str)] = &[
          FROM patron_batch_rows r JOIN operation_batches b ON b.id = r.batch_id
          WHERE r.patron_id = ?1 ORDER BY r.batch_id",
     ),
+    // The kept results of reports that show them, by report, day and fields (reports.md, "Kept
+    // results").
+    ("report_results", crate::reports::library::kept::EXPORTED),
     // What a decision notice says of the reader's purchase suggestion (suggestions.md,
     // item 24).
     (

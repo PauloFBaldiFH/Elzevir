@@ -10,23 +10,23 @@ use super::{STUDIO, by_barcodes, import, run, stacks};
 
 const LIST: &str = "/equipe/relatorios/instituicao";
 
-struct Who {
-    addr: SocketAddr,
-    cookie: String,
+pub(super) struct Who {
+    pub(super) addr: SocketAddr,
+    pub(super) cookie: String,
 }
 
 impl Who {
-    fn new(addr: SocketAddr, login: &str) -> Self {
+    pub(super) fn new(addr: SocketAddr, login: &str) -> Self {
         let cookie = sign_in(addr, login);
         Self { addr, cookie }
     }
 
-    fn get(&self, path: &str) -> String {
+    pub(super) fn get(&self, path: &str) -> String {
         request(self.addr, "GET", path, &self.cookie, "")
     }
 
     /// Sends a form with the token of the session.
-    fn post(&self, path: &str, fields: &str) -> String {
+    pub(super) fn post(&self, path: &str, fields: &str) -> String {
         let token = csrf(&self.get(STUDIO)).to_owned();
         let headers = format!(
             "{}Content-Type: application/x-www-form-urlencoded\r\n",
@@ -36,19 +36,19 @@ impl Who {
         request(self.addr, "POST", path, &headers, &body)
     }
 
-    fn import(&self, name: &str) {
+    pub(super) fn import(&self, name: &str) {
         let answer = import(self.addr, &self.cookie, name, &by_barcodes());
         assert_status(&answer, 303);
     }
 
     /// Gives one's own report to the institution.
-    fn give(&self, id: i64, name: &str, place: &str) -> String {
+    pub(super) fn give(&self, id: i64, name: &str, place: &str) -> String {
         let path = format!("{STUDIO}/{id}/instituicao");
         self.post(&path, &format!("revision=1&name={name}&{place}"))
     }
 }
 
-fn refuses(page: &str, words: &str) {
+pub(super) fn refuses(page: &str, words: &str) {
     assert_status(page, 422);
     assert!(page.contains("codes-refused"), "{page}");
     assert!(page.contains(words), "{page}");
@@ -276,7 +276,7 @@ fn the_reports_of_the_institution_need_the_studio_and_the_token_of_the_session()
 }
 
 /// Leaves an account with the permission to run in place of the Studio.
-fn only_runs(db: &rusqlite::Connection, login: &str, also: &[&str]) {
+pub(super) fn only_runs(db: &rusqlite::Connection, login: &str, also: &[&str]) {
     db.execute(
         "DELETE FROM staff_permissions WHERE permission LIKE 'report%'
          AND staff_id = (SELECT id FROM staff_accounts WHERE login = ?1)",

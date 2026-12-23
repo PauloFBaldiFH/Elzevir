@@ -4,7 +4,7 @@
 use super::field::FieldSql;
 use super::joins::{Builder, From};
 use super::text::TextOrder;
-use super::{Across, Bound, CompileError, MAX_ACROSS, Statement};
+use super::{Across, Bound, CompileError, MAX_ACROSS, Patrons, Statement};
 use crate::reports::definition::{
     By, Definition, ListColumn, Measure, Measurement, Rank, Ranked, Reach, ReachMany, Read,
     Related, Rows, Show, Shown, Summary,
@@ -13,7 +13,13 @@ use crate::reports::definition::{
 type Report = Definition<Reach, ReachMany>;
 
 /// The statement of the lines, whether the branches limit it, and the personal fields it reads.
-type Compiled = (Statement, bool, Vec<&'static str>);
+pub(super) struct Compiled {
+    pub(super) lines: Statement,
+    pub(super) of_branches: bool,
+    pub(super) of_funds: bool,
+    pub(super) personal: Vec<&'static str>,
+    pub(super) patrons: Patrons,
+}
 
 /// The rows of a report with their value of the field across.
 const ACROSS: &str = "across";
@@ -31,6 +37,8 @@ struct Lines {
     order: Vec<String>,
     /// The sum and the count each mean of a summary is made of, for its total.
     parts: Vec<String>,
+    /// The patrons behind the personal fields of each line, a number or a list of them.
+    patrons: Vec<String>,
 }
 
 impl Lines {
@@ -40,8 +48,10 @@ impl Lines {
             columns,
             rows,
             order,
+            patrons,
             ..
         } = self;
+        let columns: Vec<_> = columns.iter().chain(patrons).map(String::as_str).collect();
         let columns = columns.join(", ");
         if order.is_empty() {
             format!("{with}SELECT {columns}\n{rows}")
@@ -67,8 +77,19 @@ impl Builder<'_> {
             Show::Rows(rows) => self.of_rows(&mut from, rows, report),
             Show::Summary(summary) => self.of_summary(&mut from, summary, report, heads),
         };
-        let (limited, personal) = (self.limited(), self.personal());
-        Ok((self.finish(lines.sql())?, limited, personal))
+        let patrons = Patrons {
+            columns: lines.patrons.len(),
+            anyone: self.untraced(),
+        };
+        let (of_branches, of_funds) = (self.limited(), self.limited_to_funds());
+        let personal = self.personal();
+        Ok(Compiled {
+            lines: self.finish(lines.sql())?,
+            of_branches,
+            of_funds,
+            personal,
+            patrons,
+        })
     }
 
     /// The number of lines and what their columns come to. It reads the very lines of the
@@ -174,12 +195,13 @@ impl Builder<'_> {
         rows: &Rows<Reach, ReachMany>,
         report: &Report,
     ) -> Lines {
+        let mut patrons = Vec::new();
         let columns: Vec<_> = rows
             .columns
             .iter()
             .map(|column| match column {
                 Shown::Field(column) => self.field(from, &column.field).shown(),
-                Shown::List(column) => self.column_of_list(from, column),
+                Shown::List(column) => self.column_of_list(from, column, &mut patrons),
             })
             .collect();
         let mut order = Vec::new();
@@ -205,12 +227,15 @@ impl Builder<'_> {
             order.push(if by.descending { what + " DESC" } else { what });
         }
         order.extend(from.key());
+        let rows = self.passing(from, report);
+        patrons.extend_from_slice(from.patrons());
         Lines {
             with: String::new(),
             columns,
-            rows: self.passing(from, report),
+            rows,
             order,
             parts: Vec::new(),
+            patrons: if self.traces { patrons } else { Vec::new() },
         }
     }
 
@@ -313,12 +338,16 @@ impl Builder<'_> {
             Some(across) if !heads.is_empty() => self.with_across(from, across, report, &set_down),
             _ => (String::new(), self.passing(from, report)),
         };
+        let patrons = (from.patrons().iter())
+            .filter(|_| self.traces)
+            .map(|patron| of_rows(patron));
         Lines {
             with,
             columns: shown,
             rows: format!("{rows}{}{kept}", grouped(&keys)),
             order,
             parts,
+            patrons: patrons.collect(),
         }
     }
 
@@ -333,13 +362,18 @@ impl Builder<'_> {
     ) -> (String, String) {
         let mut rows = self.from(report.entity);
         let value = self.field(&mut rows, across).held();
-        let columns: Vec<_> = std::iter::once(value).chain(rows.key()).collect();
-        let names: Vec<_> = (1..columns.len()).map(|key| format!("k{key}")).collect();
+        let passing = self.passing(&mut rows, report);
+        let mut columns: Vec<_> = std::iter::once(value).chain(rows.key()).collect();
+        let mut names: Vec<_> = (1..columns.len()).map(|key| format!("k{key}")).collect();
+        if self.traces {
+            columns.extend_from_slice(rows.patrons());
+            names.extend((1..=rows.patrons().len()).map(|at| format!("p{at}")));
+            from.patrons_from(&rows, ACROSS);
+        }
         let mut set_down = vec![format!(
-            "{ACROSS}(value, {}) AS MATERIALIZED (SELECT {} {})",
+            "{ACROSS}(value, {}) AS MATERIALIZED (SELECT {} {passing})",
             names.join(", "),
             columns.join(", "),
-            self.passing(&mut rows, report)
         )];
         if !wholes.is_empty() {
             let names: Vec<_> = (1..=wholes.len()).map(|at| format!("w{at}")).collect();
@@ -398,7 +432,12 @@ impl Builder<'_> {
 
     /// What a list of the row comes to. The rows of the list are read apart, so they multiply
     /// nothing.
-    fn column_of_list(&mut self, from: &mut From, column: &ListColumn<Reach, ReachMany>) -> String {
+    fn column_of_list(
+        &mut self,
+        from: &mut From,
+        column: &ListColumn<Reach, ReachMany>,
+        patrons: &mut Vec<String>,
+    ) -> String {
         let ListColumn { list, read, .. } = column;
         let field = match read {
             Read::Measure(measure) => return self.of_list(from, list, measure),
@@ -408,10 +447,11 @@ impl Builder<'_> {
         let mut rows = self.list(list.of.many, &row);
         let text = self.field(&mut rows, field).shown();
         let place = rows.key().last().unwrap_or_default();
-        let values = format!(
-            "SELECT {text} AS value, min({place}) AS place {} GROUP BY 1",
-            self.belonging(&mut rows, list)
-        );
+        let belonging = self.belonging(&mut rows, list);
+        let read = rows.patrons().iter();
+        patrons.extend(read.map(|patron| format!("(SELECT {} {belonging})", of_rows(patron))));
+        let values =
+            format!("SELECT {text} AS value, min({place}) AS place {belonging} GROUP BY 1");
         format!("(SELECT group_concat(value, '; ' ORDER BY place) FROM ({values}))")
     }
 
@@ -426,6 +466,7 @@ impl Builder<'_> {
         let mut rows = self.list(list.of.many, &row);
         let measure = self.measured(&mut rows, measure);
         let value = format!("(SELECT {measure} {})", self.belonging(&mut rows, list));
+        self.lose(&rows);
         // Counting for a row that is not there would answer zero.
         if row.optional {
             format!("(CASE WHEN {} IS NOT NULL THEN {value} END)", row.key())
@@ -490,6 +531,11 @@ fn in_order(field: &FieldSql, at: Option<usize>) -> String {
         Some(at) if field.sorted() == field.shown() => (at + 1).to_string(),
         _ => field.sorted(),
     }
+}
+
+/// The patrons of several rows in one cell.
+fn of_rows(patron: &str) -> String {
+    format!("json_group_array(DISTINCT {patron})")
 }
 
 fn grouped(keys: &[String]) -> String {

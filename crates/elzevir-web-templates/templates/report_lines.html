@@ -11,6 +11,7 @@
 {% if result.page > 1 %}<button name="page" value="{{ result.page - 1 }}">{{ t.get("studio-prev") }}</button>{% endif %}
 {% if result.page < result.pages %}<button name="page" value="{{ result.page + 1 }}">{{ t.get("studio-next") }}</button>{% endif %}
 </div>
+{% if let Some(keep) = result.keep %}<p><button formaction="{{ keep }}">{{ t.get("report-kept-keep") }}</button> {{ t.get("report-kept-keep-about") }}</p>{% endif %}
 {% if let Some(csv) = result.file %}<details><summary>{{ t.get("studio-file-title") }}</summary>
 <p id="report-file">{{ t.get("studio-file-note") }}</p>
 <div class="studio-bar" role="group" aria-labelledby="report-file">{% for (format, name) in [("csv", "CSV"), ("ods", "ODS"), ("xlsx", "XLSX"), ("tsv", "TSV"), ("json", "JSON")] %}<button name="format" value="{{ format }}">{{ name }}</button>

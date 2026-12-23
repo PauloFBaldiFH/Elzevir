@@ -83,6 +83,9 @@ pub(crate) enum Event {
         kept: u64,
         /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
         suggestions: u64,
+        /// Results of reports deleted at the end of their validity
+        /// (docs/specs/operations/reports.md, "Kept results", item 5).
+        report_results: u64,
     },
     RetentionFailed,
     /// The late run of serial issues (docs/specs/serials/late-issues.md, item 7).
@@ -281,12 +284,19 @@ fn import_batches_expired(instance: &str, counts: Option<[u64; 3]>) {
 }
 
 /// The retention run's counts: history entries, patrons anonymized and kept, purchase
-/// suggestions deleted.
+/// suggestions and results of reports deleted.
 fn retention_applied(
     instance: &str,
-    [history, log_lines, anonymized, kept, suggestions]: [u64; 5],
+    [
+        history,
+        log_lines,
+        anonymized,
+        kept,
+        suggestions,
+        report_results,
+    ]: [u64; 6],
 ) {
-    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, "retention periods applied");
+    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, report_results, "retention periods applied");
 }
 
 /// What the late run of serial issues did (docs/specs/serials/late-issues.md, item 7).
@@ -438,9 +448,17 @@ pub(crate) fn emit(instance: &str, event: Event) {
             anonymized,
             kept,
             suggestions,
+            report_results,
         } => retention_applied(
             instance,
-            [history, log_lines, anonymized, kept, suggestions],
+            [
+                history,
+                log_lines,
+                anonymized,
+                kept,
+                suggestions,
+                report_results,
+            ],
         ),
         Event::RetentionFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");

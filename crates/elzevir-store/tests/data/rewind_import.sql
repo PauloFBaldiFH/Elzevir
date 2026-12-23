@@ -1,3 +1,9 @@
+-- Undo migration 293 (the results of reports that are kept).
+DROP TABLE report_result_patrons;
+DROP TABLE report_result_lines;
+DROP TABLE report_results;
+ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
+ALTER TABLE circulation_settings DROP COLUMN kept_reports;
 -- Undo migration 292 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;

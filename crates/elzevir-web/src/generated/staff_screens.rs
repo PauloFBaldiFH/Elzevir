@@ -1507,6 +1507,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::report_studio::runs_reports,
     },
     Screen {
+        route: "/equipe/relatorios/estudio/{id}/guardados/{result}",
+        name_key: "report-kept-title",
+        hub: "reports",
+        kind: "record",
+        from: Some("/equipe/relatorios/instituicao"),
+        words: &[],
+        allowed: crate::report_studio::runs_reports,
+    },
+    Screen {
         route: "/equipe/relatorios/estudio/{id}/historico",
         name_key: "history-heading",
         hub: "reports",
@@ -3269,6 +3278,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/leitores/lotes/novo",
     "/equipe/leitores/lotes/{id}",
     "/equipe/relatorios/estudio/{id}/rodar",
+    "/equipe/relatorios/estudio/{id}/guardados/{result}",
     "/equipe/relatorios/estudio/recebido/{id}/{revision}",
     "/equipe/aquisicao/sugestoes/{id}",
     "/equipe/periodicos/assinaturas/{id}/circulacao",
