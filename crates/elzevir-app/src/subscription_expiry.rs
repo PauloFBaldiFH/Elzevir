@@ -109,4 +109,4 @@ pub fn renewal_of_several(
 
 #[cfg(test)]
 #[path = "subscription_expiry_tests.rs"]
-mod tests;
+pub(crate) mod tests;

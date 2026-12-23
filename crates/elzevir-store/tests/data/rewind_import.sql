@@ -1,3 +1,5 @@
+-- Undo migration 286 (why a rule restricted a patron).
+ALTER TABLE patron_restrictions DROP COLUMN origin;
 -- Undo migration 285 (the choice to require a payment method).
 ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
 -- Undo migration 284 (the methods payments are received in).

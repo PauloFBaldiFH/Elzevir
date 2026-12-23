@@ -2,7 +2,7 @@
 use serde_json::{Value, json};
 
 use super::*;
-use crate::reports::model::{BRANCHES, Kind};
+use crate::reports::model::{BRANCHES, FixedList, Kind};
 use crate::reports::studio;
 
 /// Corpus entries C-07 and C-14 in one report: withdrawn Items, or Items not seen since a
@@ -714,6 +714,67 @@ fn a_column_over_a_list_reads_what_can_be_joined_or_measured() {
         ),
     ] {
         assert_eq!(refused(&at, value), flaw, "{at}");
+    }
+}
+
+#[test]
+fn a_day_has_parts_and_nothing_else_does() {
+    let read = |field: &str, is: Value| {
+        let body = json!({
+            "version": 2, "entity": "item", "questions": [{"name": "when"}],
+            "show": {"summary": {"groups": [{"field": field}], "measures": [{"of": {"count": "id"}}]}},
+            "filter": {"where": {"field": field, "is": is}}
+        });
+        Definition::read(&body.to_string())
+    };
+    let asked = |part: &str, answer: Answer, choice: Option<Choice>| {
+        let is = json!({"equal": {"question": "when"}});
+        let report = read(&format!("acquired_on.{part}"), is).unwrap();
+        let (_, asked) = report.questions().next().unwrap();
+        assert_eq!((asked.answer, asked.choice), (answer, choice), "{part}");
+        assert_eq!(asked.field.name, "acquired_on");
+        assert_eq!(asked.part.unwrap().name(), part);
+    };
+    asked("year", Answer::Number, None);
+    asked("month", Answer::Day, None);
+    asked("week", Answer::Day, None);
+    asked("day_of_month", Answer::Number, None);
+    let fixed = |list| Some(Choice::Fixed(list));
+    asked("weekday", Answer::Number, fixed(FixedList::Weekday));
+    asked(
+        "month_of_year",
+        Answer::Number,
+        fixed(FixedList::MonthOfYear),
+    );
+
+    let when = json!({"one_of_answers": "when"});
+    for (field, refused) in [
+        ("barcode.year", Flaw::UnknownField("barcode.year".into())),
+        (
+            "acquired_on.hour",
+            Flaw::UnknownField("acquired_on.hour".into()),
+        ),
+        ("year", Flaw::UnknownField("year".into())),
+        (
+            "acquired_on.year.year",
+            Flaw::UnknownField("acquired_on.year.year".into()),
+        ),
+        // The first day of a month would be taken for a day.
+        (
+            "acquired_on.month|last_seen",
+            Flaw::Unalike("acquired_on.month|last_seen".into()),
+        ),
+    ] {
+        match read(field, when.clone()) {
+            Err(ReadError::Flawed(flaw)) => assert_eq!(flaw, refused),
+            other => panic!("{field}: {other:?}"),
+        }
+    }
+    for field in [
+        "acquired_on.month|last_seen.month",
+        "acquired_on.year|instance.publication_year",
+    ] {
+        assert!(read(field, when.clone()).is_ok(), "{field}");
     }
 }
 
