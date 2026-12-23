@@ -33,6 +33,7 @@ mod opac_account;
 mod overdue_renewals;
 mod patron_blocks;
 mod renewal_fines;
+mod renewal_rehearsal;
 mod several_copies;
 mod situation;
 mod staff_access;

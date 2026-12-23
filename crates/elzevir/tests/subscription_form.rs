@@ -377,7 +377,7 @@ fn staff_choose_a_title_and_create_a_subscription() {
     }
     // The number starts at the pattern's starting value.
     assert!(
-        page.contains("<p class=\"subscription-expected-number\">No. 1</p>"),
+        page.contains("<span class=\"subscription-figure\">No. 1</span>"),
         "{page}"
     );
     assert!(
