@@ -20,19 +20,22 @@ use elzevir_app::circulation_settings::{
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::loans::{CheckoutRefusal, CheckoutRequest};
+use elzevir_app::loans::{CheckoutRefusal, CheckoutRequest, LoanDesk};
 use elzevir_app::notices::{NoticeAbout, NoticeOutcome, NoticeQueue};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::pending::{CirculationPending, PendingCounts, PendingReader};
+use elzevir_app::restrictions::{HeldRestriction, RestrictionCause, RuleRestriction};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::checkout::Impossible;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::notice::{LevelsError, NoticeLevel, OverdueLevel, Transports};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
+use elzevir_domain::suspension::{
+    RestrictingNotice, RestrictionKind, RestrictionOrigin, SuspensionEnd,
+};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
 use jiff::civil::date;
@@ -514,8 +517,27 @@ fn a_restricting_level_blocks_the_patron_until_the_staff_lift_it() {
             CirculationRefusal::NoRestriction
         )))
     ));
-    // No transport: nothing queued, but the patron is restricted.
+    // No transport: nothing queued, but the patron is restricted, and the restriction keeps
+    // which notice made it and by which rule (suspension.md, item 25).
     assert_eq!(library.run("2026-11-19"), 0);
+    assert_eq!(
+        library.store.restrictions(ana, date(2026, 11, 20)).unwrap(),
+        [HeldRestriction {
+            cause: RestrictionCause::Rule(RuleRestriction {
+                kind: RestrictionKind::Overdues,
+                since: date(2026, 11, 19),
+                origin: Some(RestrictionOrigin::OverdueNotice(RestrictingNotice {
+                    level: NoticeLevel::First,
+                    rule: RuleScopeKey {
+                        branch: None,
+                        category: Some(library.adults),
+                        policy: None,
+                    },
+                })),
+            }),
+            end: SuspensionEnd::WhenLifted,
+        }]
+    );
     let checkout = || {
         submit(
             &library.store,
