@@ -150,18 +150,28 @@ fn what_koha_had_and_the_list_does_not_take_is_named() {
     let read = read();
     let named = |note| read.notes.get(&note).cloned().unwrap_or_default();
     assert_eq!(named(ServerNote::Password), ["Alfa"]);
-    assert_eq!(named(ServerNote::Attributes), ["Alfa"]);
     assert_eq!(named(ServerNote::Transformation), ["Seguro"]);
     assert_eq!(named(ServerNote::Libraries), ["Zeta"]);
     assert_eq!(named(ServerNote::TimeLimit), ["beta"]);
     assert_eq!(named(ServerNote::SearchFields), ["Nomes SRU", "Beta SRU"]);
-    assert_eq!(read.notes.len(), 6);
+    assert_eq!(read.notes.len(), 5);
     assert_eq!(
         read.left,
         [("Outro formato".to_owned(), ServerLeftOut::Format)]
     );
     let one = |name: &str| read.servers.iter().find(|s| s.name == name).unwrap();
     assert_eq!(one("beta").timeout_seconds, MAX_TIMEOUT_SECONDS);
+    // Two servers have the name, and only the second had attributes.
+    let every: Vec<String> = read
+        .servers
+        .iter()
+        .filter(|server| server.name == "Alfa")
+        .map(|server| match &server.access {
+            ServerAccess::Z3950(access) => access.query.every.to_string(),
+            ServerAccess::Sru(_) => panic!("{server:?}"),
+        })
+        .collect();
+    assert_eq!(every, ["", "4=1"]);
     let ServerAccess::Z3950(access) = &one("Sem ordem").access else {
         panic!("{read:?}");
     };

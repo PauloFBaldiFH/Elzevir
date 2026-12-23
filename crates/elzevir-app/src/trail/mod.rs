@@ -249,6 +249,17 @@ pub struct PartChange {
     pub values: Option<(String, String)>,
 }
 
+/// Whose report was opened with personal data of patrons.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OpenedReport {
+    /// One of the account's own, by its number.
+    Own(i64),
+    /// One that a colleague shared.
+    Received,
+    /// Blocks in their editor, not saved yet.
+    Unsaved,
+}
+
 /// What a logged command did, in the words of the screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum What {
@@ -368,8 +379,8 @@ pub enum What {
     },
     /// A report with personal data of patrons was opened or downloaded.
     OpenedPatrons {
-        /// The number of the report, for one of the account's own.
-        report: Option<i64>,
+        /// Whose report it was.
+        report: OpenedReport,
         /// The personal fields it read, by their names in the report model.
         fields: Vec<String>,
         /// Whether it left as a file.
@@ -599,7 +610,11 @@ fn report_line(entry: &TrailEntry) -> Option<What> {
     }
     let run = serde_json::from_str::<crate::reports::studio::Run>(&entry.command).ok()?;
     (!run.patron_fields.is_empty()).then(|| What::OpenedPatrons {
-        report: run.saved.map(|saved| saved.report_id),
+        report: match run.saved {
+            Some(saved) => OpenedReport::Own(saved.report_id),
+            None if run.unsaved => OpenedReport::Unsaved,
+            None => OpenedReport::Received,
+        },
         fields: run.patron_fields,
         file: run.download.is_some(),
     })

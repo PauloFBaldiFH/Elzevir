@@ -37,7 +37,9 @@ const fn note(note: ServerNote) -> &'static str {
         ServerNote::Transformation => {
             "had an XSLT over their records, which has no equivalent: check a record of each"
         }
-        ServerNote::Attributes => "had query attributes of their own, which do not come",
+        ServerNote::Attributes => {
+            "had query attributes that Elzevir does not read: check a search of each"
+        }
         ServerNote::Libraries => {
             "were limited to some libraries and come for all: each operator chooses the servers asked"
         }

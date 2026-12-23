@@ -23,3 +23,10 @@
 .report-editor-head { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
 .report-editor-head input { flex: 1 1 18rem; max-width: 40rem; }
 .report-board { height: clamp(24rem, 70vh, 60rem); border: 1px solid var(--elzevir-color-border-strong); }
+/* The result goes beside the blocks where both fit, and under them where they do not. */
+.report-editor-sides { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 90rem) { .report-editor-sides { grid-template-columns: minmax(0, 3fr) minmax(24rem, 2fr); } }
+.report-try { min-width: 0; }
+.report-try[aria-busy="true"] { opacity: 0.6; }
+#report-gaps ul { margin: 4px 0 12px; padding-left: 1.2rem; }
+#report-gaps button { padding: 2px 6px; border: 0; background: none; color: inherit; font: inherit; text-align: left; text-decoration: underline; cursor: pointer; }
