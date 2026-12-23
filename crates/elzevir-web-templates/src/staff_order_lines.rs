@@ -113,6 +113,8 @@ pub struct OrderLineSource {
     pub name: String,
     /// The search with its answer.
     pub url: String,
+    /// The search with its answer from the server itself, not the one kept.
+    pub again_url: String,
     /// The search with the next page of its answer.
     pub next_url: String,
     /// Where a draft becomes a line's form, before the draft's key.

@@ -948,6 +948,8 @@ pub(crate) struct NewLineParams {
     fonte: Option<i64>,
     #[serde(default)]
     pagina: Option<u32>,
+    /// Asks the draft source even when its answer is kept.
+    denovo: Option<String>,
 }
 
 impl NewLineParams {
@@ -1021,6 +1023,7 @@ pub(crate) async fn new(
     let mut asked = Asked {
         source: params.fonte.map(ServerId),
         page: params.pagina,
+        again: params.denovo.is_some(),
         suggestion: None,
     };
     if let Some(suggestion) = params.sugestao {

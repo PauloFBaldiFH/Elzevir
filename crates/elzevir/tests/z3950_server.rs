@@ -306,6 +306,7 @@ fn elzevirs_own_client_finds_the_records() {
         drafts,
         skipped,
         missing,
+        ..
     } = &results[0].outcome
     else {
         panic!("{:?}", results[0].outcome);

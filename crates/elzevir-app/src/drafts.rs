@@ -5,6 +5,7 @@
 
 use elzevir_domain::catalog::IdentifierKind;
 use elzevir_marc::{Field, Record, WriteError};
+use jiff::Timestamp;
 
 use crate::catalog::{NewRecord, OriginalRecord, RecordItems};
 use crate::marc_mapping::{MappingError, marc_to_bibframe};
@@ -274,6 +275,9 @@ pub enum SourceOutcome<D = Draft> {
         skipped: u32,
         /// Records of the page the server announced and did not send.
         missing: u32,
+        /// When the server sent it, for an answer kept from an earlier search
+        /// (docs/specs/catalog/copy-cataloging.md, item 16).
+        kept: Option<Timestamp>,
     },
     /// No answer within the time limit, or the connection failed.
     NoResponse(NoAnswer),
@@ -298,6 +302,17 @@ pub trait DraftSource: Send + Sync {
     /// Asks one server for page `page` (from 1) of `query`. `None` when it is not among
     /// those in use.
     fn search_one(&self, server: ServerId, query: &DraftQuery, page: u32) -> Option<SourceResult>;
+
+    /// As [`Self::search_one`], from the server itself even when its answer is kept. A source
+    /// that keeps none has nothing else to do.
+    fn search_again(
+        &self,
+        server: ServerId,
+        query: &DraftQuery,
+        page: u32,
+    ) -> Option<SourceResult> {
+        self.search_one(server, query, page)
+    }
 
     /// Asks every server in use for page `page` of `query`, and tells `hear` each answer as
     /// it comes, until the last one or `stop` (docs/specs/catalog/copy-cataloging.md, items

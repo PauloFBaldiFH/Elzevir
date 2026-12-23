@@ -26,6 +26,8 @@ pub(crate) struct Asked {
     pub(crate) source: Option<ServerId>,
     /// Its page of results.
     pub(crate) page: Option<u32>,
+    /// Whether the source is asked even when its answer is kept.
+    pub(crate) again: bool,
     /// The accepted suggestion the line is for (item 14).
     pub(crate) suggestion: Option<i64>,
 }
@@ -81,8 +83,8 @@ pub(crate) async fn sources(
     let mut sources = Vec::new();
     for AskedServer { id, name } in drafts.of(staff).sources() {
         let answer = if asked.source == Some(id) {
-            let t = &state.inner.i18n;
-            crate::draft_station::ask(&drafts, t, staff, id, query.clone(), page)
+            let one = (id, asked.again);
+            crate::draft_station::ask(state, &drafts, staff, one, query.clone(), page)
                 .await
                 .ok()
                 .flatten()
@@ -92,6 +94,7 @@ pub(crate) async fn sources(
         sources.push(OrderLineSource {
             server: id.0,
             name,
+            again_url: asked.search(action, words, id, page) + "&denovo=1",
             url: asked.search(action, words, id, 1),
             next_url: asked.search(action, words, id, page.saturating_add(1)),
             use_url: asked.form(action, "rascunho"),

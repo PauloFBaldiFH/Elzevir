@@ -21,8 +21,8 @@ use elzevir_app::source_servers::{
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
-    Dialer, DraftServer, DraftSources, HttpAnswer, MAX_RESPONSE_BYTES, MAX_TIMEOUT, Pace,
-    Transport, TransportError, test_server,
+    Dialer, DraftServer, DraftSources, HttpAnswer, KeptAnswers, MAX_RESPONSE_BYTES, MAX_TIMEOUT,
+    Pace, Transport, TransportError, test_server,
 };
 
 use elzevir_web::AppState;
@@ -112,6 +112,8 @@ pub(crate) fn run(args: &DraftSearchArgs) -> Result<(), String> {
                 drafts,
                 skipped,
                 missing,
+                // The command line keeps no answers.
+                kept: _,
             } => {
                 println!("{}: {total} found", result.source);
                 for draft in drafts {
@@ -196,6 +198,8 @@ pub(crate) fn run_authorities(args: &AuthoritySearchArgs) -> Result<(), String> 
                 drafts,
                 skipped,
                 missing,
+                // The command line keeps no answers.
+                kept: _,
             } => {
                 println!("{}: {total} found", result.source);
                 for draft in drafts {
@@ -624,6 +628,7 @@ struct LoggedSources {
     records: ServerRecords,
     transport: Arc<HttpTransport>,
     pace: Arc<Pace>,
+    kept: Arc<KeptAnswers>,
     instance: Arc<str>,
 }
 
@@ -646,6 +651,7 @@ struct OperatorSources {
     list: Arc<Directory>,
     transport: Arc<HttpTransport>,
     pace: Arc<Pace>,
+    kept: Arc<KeptAnswers>,
     instance: Arc<str>,
 }
 
@@ -672,6 +678,7 @@ impl OperatorSources {
             list,
             transport: Arc::new(HttpTransport::new()?),
             pace: Arc::default(),
+            kept: Arc::default(),
             instance: instance.into(),
         })
     }
@@ -684,6 +691,7 @@ impl OperatorSources {
             records,
             transport: Arc::clone(&self.transport),
             pace: Arc::clone(&self.pace),
+            kept: Arc::clone(&self.kept),
             instance: Arc::clone(&self.instance),
         })
     }
@@ -696,6 +704,7 @@ impl LoggedSources {
         DraftSources::new(servers, &*self.transport, TcpDialer::default())
             .watched_by(Arc::clone(&self.list) as _)
             .paced_by(Arc::clone(&self.pace))
+            .keeping(Arc::clone(&self.kept))
     }
 
     /// The same servers for a search that `stop` may end, each connection its own.
@@ -705,6 +714,7 @@ impl LoggedSources {
         DraftSources::new(servers, self.transport.for_search(stop), dialer)
             .watched_by(Arc::clone(&self.list) as _)
             .paced_by(Arc::clone(&self.pace))
+            .keeping(Arc::clone(&self.kept))
     }
 
     /// Tells `hear` what `search` says, each answer logged as `event` on its way.
@@ -743,7 +753,8 @@ impl LoggedSources {
     fn log<R>(&self, index: usize, outcome: &SourceOutcome<R>, started: Instant, event: Logged) {
         let position = u64::try_from(index).map_or(u64::MAX, |index| index.saturating_add(1));
         let outcome = match outcome {
-            SourceOutcome::Found { .. } => "found",
+            SourceOutcome::Found { kept: Some(_), .. } => "kept",
+            SourceOutcome::Found { kept: None, .. } => "found",
             SourceOutcome::NoResponse(_) => "no_response",
             SourceOutcome::Refused(_) => "refused",
         };
@@ -761,6 +772,19 @@ impl DraftSource for LoggedSources {
         let (sources, started) = (self.now(), Instant::now());
         let index = sources.sources().iter().position(|one| one.id == server)?;
         let result = sources.search_one(server, query, page)?;
+        self.log(index, &result.outcome, started, DRAFT);
+        Some(result)
+    }
+
+    fn search_again(
+        &self,
+        server: ServerId,
+        query: &DraftQuery,
+        page: u32,
+    ) -> Option<SourceResult> {
+        let (sources, started) = (self.now(), Instant::now());
+        let index = sources.sources().iter().position(|one| one.id == server)?;
+        let result = sources.search_again(server, query, page)?;
         self.log(index, &result.outcome, started, DRAFT);
         Some(result)
     }
@@ -787,6 +811,20 @@ impl AuthoritySource for LoggedSources {
         let servers = sources.authority_sources();
         let index = servers.iter().position(|one| one.id == server)?;
         let result = sources.search_one_authority(server, query, page)?;
+        self.log(index, &result.outcome, started, AUTHORITY);
+        Some(result)
+    }
+
+    fn search_authority_again(
+        &self,
+        server: ServerId,
+        query: &AuthorityQuery,
+        page: u32,
+    ) -> Option<SourceResult<AuthorityDraft>> {
+        let (sources, started) = (self.now(), Instant::now());
+        let servers = sources.authority_sources();
+        let index = servers.iter().position(|one| one.id == server)?;
+        let result = sources.search_authority_again(server, query, page)?;
         self.log(index, &result.outcome, started, AUTHORITY);
         Some(result)
     }

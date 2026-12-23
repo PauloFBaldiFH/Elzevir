@@ -1608,7 +1608,7 @@ function toggleStation(form, open) {
 // (pile-cataloging.md, item 7).
 function walkDrafts(form, event) {
   const station = stationOf(form);
-  const stops = [...station.querySelectorAll('[data-action="draft-approve"], [data-action="draft-more"]')];
+  const stops = [...station.querySelectorAll('[data-action="draft-approve"], [data-action="draft-again"], [data-action="draft-more"]')];
   const at = stops.indexOf(event.target);
   if (at < 0 && !(event.key === "ArrowDown" && event.target.closest(".draft-query input"))) return;
   event.preventDefault();
@@ -1732,14 +1732,15 @@ async function askServers(station, params, refine) {
 }
 
 // Asks one server: the next page of its answer, or one just added to the choice.
-async function askSource(station, slot, params) {
+async function askSource(station, slot, params, again = false) {
   const answer = slot.querySelector(".draft-answer");
   const list = station.querySelector(".draft-sources");
   answer.textContent = list.dataset.waiting;
   let response;
   try {
     const endpoint = list.dataset.endpoint ?? "/equipe/acervo/fontes";
-    response = await fetch(`${endpoint}/${encodeURIComponent(slot.dataset.server)}?${params}`, {
+    const anew = again ? "&again=1" : "";
+    response = await fetch(`${endpoint}/${encodeURIComponent(slot.dataset.server)}?${params}${anew}`, {
       credentials: "same-origin",
       headers: { Accept: "text/html" },
     });
@@ -1839,6 +1840,19 @@ function nextPage(form, button) {
   const params = new URLSearchParams(slot.dataset.query ?? "");
   params.set("page", button.dataset.page);
   askSource(station, slot, params);
+}
+
+// Asks the server itself for an answer that was kept (copy-cataloging.md, item 16). The
+// button goes with the old answer, so what takes its place takes the focus.
+async function askAgain(button) {
+  const station = button.closest(".draft-station, .authority-station, .row-sources");
+  const slot = button.closest(".draft-source");
+  if (!station || !slot) return;
+  const answer = slot.querySelector(".draft-answer");
+  answer.tabIndex = -1;
+  answer.focus();
+  await askSource(station, slot, new URLSearchParams(slot.dataset.query ?? ""), true);
+  if (document.activeElement === answer) slot.querySelector('[data-action$="-approve"]')?.focus();
 }
 
 // The search of authority sources under the "+ Authority" row (fontes-de-autoridade.md,
@@ -2033,6 +2047,9 @@ document.addEventListener("click", (event) => {
         break;
       case "draft-more":
         nextPage(form, action);
+        break;
+      case "draft-again":
+        askAgain(action);
         break;
       case "draft-approve":
         if (action.dataset.draft) approveDraft(action.dataset.draft);

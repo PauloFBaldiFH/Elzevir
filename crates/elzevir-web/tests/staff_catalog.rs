@@ -2416,6 +2416,7 @@ impl DraftSource for Sources {
             ServerId(0) => (
                 "Exemplo",
                 SourceOutcome::Found {
+                    kept: None,
                     total: 25,
                     drafts: vec![Draft {
                         origin: "sru:Exemplo".to_owned(),
@@ -2759,6 +2760,7 @@ impl AuthoritySource for Authorities {
         (server == ServerId(0)).then(|| SourceResult {
             source: "Nomes".to_owned(),
             outcome: SourceOutcome::Found {
+                kept: None,
                 total: 1,
                 drafts: vec![AuthorityDraft {
                     origin: "sru:Nomes".to_owned(),
@@ -2930,6 +2932,8 @@ mod duplicates;
 mod edition;
 #[path = "staff_catalog/item_batches.rs"]
 mod item_batches;
+#[path = "staff_catalog/kept.rs"]
+mod kept;
 #[path = "staff_catalog/looking_for_covers.rs"]
 mod looking_for_covers;
 #[path = "staff_catalog/moving.rs"]

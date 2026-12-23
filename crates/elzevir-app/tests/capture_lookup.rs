@@ -105,6 +105,7 @@ impl DraftSource for Sources {
             SourceResult {
                 source: "North".into(),
                 outcome: SourceOutcome::Found {
+                    kept: None,
                     total: 45,
                     skipped: 1,
                     missing: 4,
@@ -141,6 +142,7 @@ fn the_first_page_keeps_each_sources_evidence_and_failures() {
         skipped,
         missing,
         drafts,
+        ..
     } = &north.outcome
     else {
         panic!("missing page")
