@@ -166,8 +166,8 @@ async fn page(state: &AppState, desk: Desk, patron: PatronId, said: Said) -> Res
         }),
         claims: made.iter().map(|claim| row(t, claim)).collect(),
         statuses: lost_statuses(t, &names, choices),
-        asks_charge: choices.charge == ClaimCharge::Ask,
-        charges: choices.charge == ClaimCharge::Charge,
+        asks_charge: choices.charges_losses && choices.charge == ClaimCharge::Ask,
+        charge_chosen: charge_chosen(t, choices),
         gives_back: loans.iter().any(|loan| loan.charged),
         loans: loans.iter().map(|loan| claimable(t, loan)).collect(),
         typed: said.typed,
@@ -176,6 +176,14 @@ async fn page(state: &AppState, desk: Desk, patron: PatronId, said: Said) -> Res
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     }
     response
+}
+
+/// What the library chose about charging, when the form does not ask (item 23).
+fn charge_chosen(t: &I18n, choices: ClaimChoices) -> Option<String> {
+    if !choices.charges_losses {
+        return Some(t.get("return-claims-never-charges"));
+    }
+    (choices.charge == ClaimCharge::Charge).then(|| t.get("return-claims-always-charges"))
 }
 
 /// How many claims count (item 15): all but the withdrawn ones.
@@ -318,6 +326,10 @@ fn done_notices(t: &I18n, key: &str, done: &ClaimDone) -> Vec<Notice> {
             .iter()
             .map(|(_, amount)| ok(t.get_with("item-status-charged", "amount", &money(t, *amount)))),
     );
+    if let Some(amount) = done.forgiven {
+        let forgiven = money(t, amount);
+        notices.push(ok(t.get_with("item-status-forgiven", "amount", &forgiven)));
+    }
     notices.extend(found_notices(t, &done.given_back));
     notices
 }

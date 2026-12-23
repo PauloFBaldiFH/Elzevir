@@ -116,6 +116,12 @@ const LISTS: &[(&str, &str)] = &[
         "suggestions",
         "SELECT * FROM suggestions WHERE patron_id = ?1 ORDER BY id",
     ),
+    // Whether the person is a donor of the library (docs/specs/acquisitions/gifts.md,
+    // item 12).
+    (
+        "donor",
+        "SELECT id, notes, created_on FROM donors WHERE patron_id = ?1",
+    ),
     // Messages about and to the patron, by the name of the branch
     // (docs/specs/circulation/patron-messages.md, item 7).
     (

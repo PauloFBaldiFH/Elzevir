@@ -60,11 +60,12 @@ pub(crate) async fn matrix(State(state): State<AppState>, headers: HeaderMap) ->
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Ok(Ok(policy)) = tokio::task::spawn_blocking(move || store.policy_in_force()).await else {
+    let Ok(Ok(policy)) = tokio::task::spawn_blocking(move || store.policies_in_force()).await
+    else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    let rows: Vec<MatrixRowShown> = block_matrix(&policy)
+    let rows: Vec<MatrixRowShown> = block_matrix(&policy.circulation)
         .iter()
         .map(|row| {
             let held = in_force(&policy, row.choice);

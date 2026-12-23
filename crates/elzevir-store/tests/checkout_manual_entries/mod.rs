@@ -7,6 +7,9 @@ use elzevir_app::accounts::{
     UseCreditsRefusal,
 };
 use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::circulation_settings::{
+    Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsStore,
+};
 use elzevir_app::trail::TrailReader;
 use elzevir_domain::account::ManualKind;
 
@@ -314,4 +317,40 @@ fn the_permission_goes_to_who_held_the_whole_of_fines() {
         )
         .unwrap();
     assert_eq!(holders, "1 / 7");
+}
+
+/// Koha: `mancredit.pl` and `maninvoice.pl` with `AccountAutoReconcile`.
+#[test]
+fn credits_pay_by_themselves_when_the_library_chose_so() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    submit(
+        &library.store,
+        WriteCommand::CirculationSettings(CirculationSettingsCommand::Save {
+            choice: Choice(ChoiceKey::AutoUseCredits),
+            value: ChoiceValue::Boolean(true),
+            row_version: library.store.rows().unwrap().circulation.row_version,
+            reason: Some("Decisão da direção".to_owned()),
+        }),
+    )
+    .unwrap();
+    let credit = post(&library, entry(&library, ManualKind::Credit, 500, 1)).unwrap();
+    assert_eq!((credit.owed, credit.credits), (Money(0), None));
+    let charge = post(&library, entry(&library, ManualKind::Charge, 800, 2)).unwrap();
+    assert_eq!(charge.owed, Money(300));
+    assert_eq!(
+        charge.credits,
+        Some(CreditsUsed {
+            used: Money(500),
+            lines: vec![credit.line, charge.line],
+            owed: Money(300),
+        })
+    );
+    assert_eq!(lines(&library), "CREDIT -500 0, MANUAL 800 300");
+    // The credit's own History shows the charge that used it.
+    let seen = library
+        .store
+        .trail(AuditEntity::AccountLine, credit.line.0, 0, 50)
+        .unwrap();
+    assert_eq!(seen.total, 2);
 }

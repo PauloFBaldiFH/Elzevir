@@ -139,6 +139,8 @@ pub struct ClaimDone {
     pub claim: ReturnClaimId,
     /// What the patron was charged.
     pub charged: Vec<(DebitType, Money)>,
+    /// What was forgiven of the overdue fine, when the library forgives it at a loss.
+    pub forgiven: Option<Money>,
     /// What was given back.
     pub given_back: LostFound,
 }
@@ -220,6 +222,8 @@ pub struct ClaimableLoan {
 pub struct ClaimChoices {
     /// Whether a claim charges for the loss.
     pub charge: ClaimCharge,
+    /// Whether the library charges for a lost Item at all (lost-items.md, item 4).
+    pub charges_losses: bool,
     /// The lost status a claimed Item gets.
     pub status: i64,
     /// The record warns above this many claims (item 15).

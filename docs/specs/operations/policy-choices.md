@@ -100,7 +100,8 @@
     yes-or-no choice). An empty column means the file or Koha's default
     applies. A new installation and an upgraded one start with every column
     empty, so nothing changes until the library saves a choice. A test ties
-    every circulation choice of the registry to a column of the row.
+    every circulation choice of the registry to a column of the row. The
+    domain `opac` has its own row (item 36).
 13. **Changing a choice.** Only the writer thread writes the row, through
     `circulation_settings` commands, each one entry in `audit_log` and in the
     History of the row (entity `Settings`, id 3):
@@ -634,6 +635,51 @@
     needs its reason, and the switch from Koha saves it. Its effect and its
     proof are in [desk exceptions](../circulation/desk-exceptions.md), items
     31 and 32.
+36. **The patron's account in the OPAC, a second row** (evolution roadmap
+    item `W2-28`, seventh group). The domain `opac` has its own row,
+    `opac_account_settings` (migration 303), with one column per choice, empty at
+    first:
+    - `opac.account.patron_details` (Koha: `OPACPatronDetails`, yes):
+      whether patrons ask to change their details;
+    - `opac.account.approve_details` (Koha:
+      `AutoApprovePatronProfileSettings`, no): whether those changes apply
+      without the staff;
+    - `opac.account.password_change` (Koha: `OpacPasswordChange`, yes):
+      whether signed-in patrons change their own password.
+
+    They were keys of `[opac]` in `elzevir.toml`, which still give the value
+    while nothing is saved, as in item 29; "Bring what the file says" (item
+    30) saves them. No value in force changes when Elzevir is updated. The
+    account's pages read the policy at each request, so a change applies
+    without a restart. The permission is "circulation policy": these choices
+    move no money and block no patron.
+    - **One version per row.** Each form and each "bring" button carries the
+      version of the row that keeps its choice, so saving a choice about the
+      account does not make a circulation form stale. Values of two rows are
+      never taken together (`OtherRow`).
+    - **One History.** Both rows are changed by the same commands and show in
+      the History of the choices page.
+    - The other switches of `[opac]` (password recovery, self-registration,
+      list sharing) stay in the file: each needs an address, a mail server or
+      names of registries that the server checks when it starts.
+37. **The money of a lost Item, in the group "Debt and fines"** (evolution
+    roadmap item `W2-28`, eighth group). Migration 304 adds four columns,
+    empty at first: `circulation.debt.charge_lost_items` (Koha:
+    `WhenLostChargeReplacementFee`, yes),
+    `circulation.debt.forgive_lost_item_fine` (Koha: `WhenLostForgiveFine`,
+    no), `circulation.debt.lost_refund_days` (Koha:
+    `NoRefundOnLostReturnedItemsAge`, no term) and
+    `circulation.debt.paid_lost_refund_days` (Koha:
+    `NoRefundOnLostFinesPaidAge`, no term). None has a key in the file, a
+    change needs its reason, and the switch from Koha saves them. Their
+    effect and their proof are in
+    [lost Items](../circulation/lost-items.md), items 4, 12, 16 and 20.
+38. **Credits that pay by themselves** (evolution roadmap item `W2-28`,
+    ninth group). Migration 304 adds one column, empty at first:
+    `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`, no),
+    in the group "Debt and fines". It has no key in the file, a change needs
+    its reason, and the switch from Koha saves it. Its effect is in
+    [account](../circulation/account.md), item 40.
 
 ## 2. Koha origins
 
