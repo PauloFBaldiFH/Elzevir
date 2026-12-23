@@ -1761,6 +1761,7 @@ main:has(.notice-center) { max-width: 72rem; }
 .registry-branch > .code-rows input[type=text] { font-weight: 600; }
 .registry-contact { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 8px; margin: 8px 0; }
 .registry-contact label { display: grid; gap: 2px; font-size: 0.85rem; }
+.registry-contact > .patron-more { grid-column: 1 / -1; }
 .registry-contact input { font: inherit; padding: 4px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; min-width: 0; }
 .registry-contact button { justify-self: start; align-self: end; font: inherit; color: inherit; padding: 4px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; background: transparent; cursor: pointer; }
 .registry-prefix-hint { grid-column: 1 / -1; margin: 0; }
