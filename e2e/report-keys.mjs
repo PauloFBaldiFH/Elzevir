@@ -21,7 +21,7 @@ const password = "synthetic-e2e-password";
 
 const dir = mkdtempSync(join(tmpdir(), "elzevir-report-keys-"));
 writeFileSync(join(dir, "elzevir.lock"), "");
-execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--circulation", "--report-studio"], {
+execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--circulation", "--patrons", "--report-studio"], {
   env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
 });
 const db = new DatabaseSync(join(dir, "elzevir.db"));
@@ -223,15 +223,17 @@ async function publishers(page, name) {
   });
 }
 
-/** C-05: the loans overdue today, those due first at the top. */
+/** C-05: the loans overdue today with who has them, longest overdue first. */
 async function overdue(page, name) {
   await begin(page, `C-05 in ${name}`, "rows");
   await find(page, "ENTITY", "loan", "Loan");
   await reach(page, "ArrowDown", "stack COLUMNS");
   for (const [typed, taken] of [
+    ["patron surname", "Patron · Name (surname, preferred or first name)"],
     ["instance title", "Item · Instance · Title"],
     ["item barcode", "Item · Barcode"],
     ["due on", "Due on"],
+    ["days overdue", "Days overdue"],
   ]) {
     await put(page, "What it shows", "column");
     await find(page, "FIELD0", typed, taken);
@@ -249,16 +251,27 @@ async function overdue(page, name) {
   await put(page, "Values and questions", "today");
   await reach(page, "ArrowDown", "stack ORDER");
   await put(page, "What it shows", "order");
-  await find(page, "FIELD0", "due on", "Due on");
+  await find(page, "FIELD0", "days overdue", "Days overdue");
+  await pick(page, "DIRECTION", "in descending order");
 
-  assert.deepEqual(await runs(page), [
-    ["Rivers", "E-2", "2026-02-16"],
-    ["Tales", "E-1", "2026-03-16"],
+  const lines = await runs(page);
+  assert.deepEqual(lines.map((line) => line.slice(0, -1)), [
+    ["Fictional", "Rivers", "E-2", "2026-02-16"],
+    ["Fictional", "Tales", "E-1", "2026-03-16"],
   ]);
+  // How many days depends on the day this runs; between the two there are always 28.
+  const [longest, other] = lines.map((line) => Number(line.at(-1)));
+  assert.ok(other > 0);
+  assert.equal(longest - other, 28);
   assert.deepEqual(await saves(page), {
     version: 2,
     entity: "loan",
-    show: { rows: { columns: columns("item.instance.title", "item.barcode", "due_on"), order: [{ by: "due_on" }] } },
+    show: {
+      rows: {
+        columns: columns("patron.name", "item.instance.title", "item.barcode", "due_on", "days_overdue"),
+        order: [{ by: "days_overdue", descending: true }],
+      },
+    },
     filter: { all: [{ where: { field: "open", is: "yes" } }, { where: { field: "due_on", is: { less: { today: 0 } } } }] },
   });
 }
