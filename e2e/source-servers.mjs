@@ -145,6 +145,25 @@ async function walk(browser, base) {
   assert.match((await focus(page)).text, /^“Delta” deleted/);
   assert.equal(asked.length, 1, "nothing saved was asked about");
 
+  // Enter in the word of the test runs the test and saves nothing; the focus goes to what
+  // it found, and what was typed stays. Nothing listens on port 1 of this computer.
+  await press(page, page.getByRole("link", { name: "Alfa" }));
+  for (const [field, text] of [["host", "127.0.0.1"], ["porta", "1"], ["palavra", "river"]]) {
+    await page.locator(`[name="${field}"]`).focus();
+    await page.keyboard.press("ControlOrMeta+A");
+    await page.keyboard.type(text);
+  }
+  await Promise.all([page.waitForNavigation(), page.keyboard.press("Enter")]);
+  at = await focus(page);
+  assert.match(at.text, /^The test stopped at “Connect”/);
+  assert.ok(at.seen, "no header over the result of the test");
+  assert.equal(await page.inputValue('[name="host"]'), "127.0.0.1");
+  assert.equal(await page.inputValue('[name="palavra"]'), "river");
+  await page.goto(base + PAGE);
+  assert.equal(asked.length, 2, "what was tested and not saved is asked about");
+  assert.equal(await page.getByRole("button", { name: "Test: Alfa" }).count(), 1);
+  assert.match(await page.locator(".servers-table").textContent(), /z\.example\.org:210/);
+
   // On a telephone the page does not scroll sideways.
   await page.setViewportSize({ width: 390, height: 800 });
   for (const path of [PAGE, `${PAGE}/1`]) {

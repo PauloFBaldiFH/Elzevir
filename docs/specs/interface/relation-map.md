@@ -1,6 +1,6 @@
 # Blocks and cords outside the canvas
 
-> Status: v0, roadmap item `W3-24` of [doc 03](../../architecture/03-reconstruction-strategy.md) (evolution wave 3). Delivered here: the component and its use in Serials (items 1 to 14). Acquisitions is the next step of the same item. Design: v7.5 audit, S-BLK-10.
+> Status: v0, roadmap item `W3-24` of [doc 03](../../architecture/03-reconstruction-strategy.md) (evolution wave 3). Delivered in two steps: the component and its use in Serials (items 1 to 14), and Acquisitions (items 15 to 19). Design: v7.5 audit, S-BLK-10.
 
 The catalog canvas shows a record as blocks joined by cords ([listing](../catalog/listing.md), items 45j to 45l), and the same relations as text ([list of cords](../catalog/cord-list.md)). Serials and Acquisitions have the same kind of question, "what does this belong to, and what came of it?", and answered it with facts spread over several tables. The relation map brings the language of blocks and cords to their pages.
 
@@ -33,24 +33,47 @@ The catalog canvas shows a record as blocks joined by cords ([listing](../catalo
 13. **Items.** At most 6 Items of each issue are shown, in the order they were made, and the issue's block says how many more there are. An Item is named by its barcode, else its inventory number, else its call number, and with a barcode it leads to its place in the catalog. Nothing on it says who has it: the page is outside the Patrons boundary (interaction specification, §18.1).
 14. **Who sees it.** Whoever sees the subscription. The map gives no new permission, and a page that cannot read the Instance's family shows the Instance without a link.
 
-## 3. Origin in Koha
+## 3. Acquisitions: the page of an order line
 
-None. Koha shows a subscription, its issues and the items of each issue on separate pages (`subscription-detail.pl`, `serials-collection.pl`, `catalogue/detail.pl`).
+15. **Columns**, on `/equipe/aquisicao/linhas/{id}`, between the facts and the form: where the order comes from, the line, and what came of it. A line not saved yet has no map. The line is the center because every other entity of a purchase is reached through it: a basket or an invoice has many lines, and the page of each already lists them, each leading here.
+16. **Relations.**
 
-## 4. Parity
+| Cord | From | Read from |
+|---|---|---|
+| "order of" | line to suggestion | the suggestion the line orders ([orders](../acquisitions/orders.md), item 14) |
+| "in the basket" | line to basket | the basket of the line, with its vendor's name |
+| "paid by" | line to fund | the fund the line is charged to |
+| "part of" | line to line | the line it was split from when a part of its copies came ([receiving](../acquisitions/receiving.md)) |
+| "buys" | line to Instance | the record the line names; none once it was deleted |
+| "pays for" | line to subscription | the subscription the line pays for (orders, item 25) |
+| "received on" | line to invoice | the invoice the line's own copies came on, with the day |
+| "received in part" | line to line | the lines split from it, each with its copies, invoice and day |
+| "became the item" | line to Item | the Items the line made, or that were ticked when they came |
+
+17. **The broken cord of a purchase** is one of two. A cancelled line breaks its cords with the suggestion, the fund and the record, with the reason "cancelled". A line that can be claimed ([late orders](../acquisitions/late-orders.md), item 9) and whose expected day (item 3 there) has passed breaks its cord with the record, with the reason "past its date". The basket's cord is always whole: the line is in it either way.
+18. **Limits.** At most 6 parts, the newest first, and 6 Items. The map says how many more there are; the basket's page lists every part. When a part was split off, its Items went with it and are on the map of that part.
+19. **Who sees it.** Whoever opens the line. The suggestion's block has the title suggested and never who suggested it, since that is personal data and stays on the suggestion's own page. The suggestion, the fund, the invoice and the subscription lead to their pages only for staff who may open them.
+
+## 4. Origin in Koha
+
+None. Koha shows a subscription, its issues and the items of each issue on separate pages (`subscription-detail.pl`, `serials-collection.pl`, `catalogue/detail.pl`), and a purchase on its basket, invoice, suggestion and fund pages (`basket.pl`, `invoice.pl`, `suggestion.pl`, `spent.pl`).
+
+## 5. Parity
 
 `free`: this is interface. It changes no data.
 
-## 5. Out of scope
+## 6. Out of scope
 
 - The titles a serial had before and after: the page has its own history of titles ([linking entries](../catalog/linking-entries.md), item 21).
-- The order that pays for a subscription: it enters with the cords of Acquisitions.
+- The order that pays for a subscription, on the subscription's map: its page lists those orders, and the order's map shows the subscription.
 - Editing by the map: receiving, claiming and the rest stay in their own forms.
 
-## 6. Tests
+## 7. Tests
 
 1. Every relation of a declared map is a line at both of its ends, and a broken one has its reason in both; a relation to a block that is not in the map is neither drawn nor listed.
 2. The page of a subscription draws the Instance, the subscription, its issues and the Items made from them, each cord with its words.
 3. A late issue older than the latest ones is in the map with a broken cord, and an expected issue whose day has not come has a whole one.
 4. The page never names a patron.
 5. In the browser (`e2e/relation-map.mjs`): the cords are drawn and the late one is broken; the whole journey of item 7 by keyboard; on a narrow screen and without a script, no cord is drawn and the list says the same relations.
+6. The page of an order line draws the suggestion, basket, fund, Instance, invoice, parts and Items, each cord with its words, and names no patron; without the permission a block has no link.
+7. A line past its expected day, and a cancelled one, have the broken cords of item 17 and no other.
