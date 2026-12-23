@@ -23,8 +23,9 @@ use elzevir_web_templates::{
 use tokio::task::spawn_blocking;
 
 use super::guide::Guide;
+use super::proposal::{Card, Content, lacks};
 use super::talk::{Begun, Talk, paragraphs};
-use super::{patron, renewal};
+use super::{edit, patron, renewal};
 use crate::catalog::count_key;
 use crate::circulation::{desk_at, now};
 use crate::hub_pages::desk_counts;
@@ -156,6 +157,7 @@ impl RunTools for Tools {
                         loans,
                         sees_holds: waits_holds(&state, &session),
                     }),
+                    editing: edit::side(&state.inner.staff_ports),
                 }
                 .run(&mut references, calls)
             })
@@ -292,7 +294,14 @@ pub(super) async fn run(
     let mut proposals = Vec::new();
     for one in renewal::prepared(&turn.shown) {
         let card = renewal::draw(&state, &session, &one).await;
-        proposals.push(talk.propose(card, one));
+        let made = one.read_at.timestamp();
+        proposals.push(talk.propose(Card::Renewal(card), Content::Renewal(Box::new(one)), made));
+    }
+    for one in edit::prepared(&turn.shown) {
+        let made = now(&state);
+        let card = edit::draw(&state.inner.i18n, &one, &made);
+        let content = Content::Edit(Box::new(one));
+        proposals.push(talk.propose(Card::Edit(card), content, made.timestamp()));
     }
     let blank = AssistantTurn {
         patrons: cards,
@@ -340,7 +349,7 @@ fn draw(
             lines.push(record.line.clone());
             lines
         }
-        Shown::Patron(_) | Shown::Renewal(_) => Vec::new(),
+        Shown::Patron(_) | Shown::Renewal(_) | Shown::Edit(_) => Vec::new(),
     });
     let mut records = talk.remember(lines, &cited.records);
     // An answer about the system is not about what a search found on the way.
@@ -351,7 +360,7 @@ fn draw(
     let codes = state.inner.opac.catalog.codes().ok();
     let searches = turn.shown.iter().filter_map(|shown| match shown {
         Shown::Search(search) => Some(searched(search, t, codes.as_ref()?)),
-        Shown::Record(_) | Shown::Patron(_) | Shown::Renewal(_) => None,
+        _ => None,
     });
     AssistantTurn {
         paragraphs: paragraphs(&cited.text),
@@ -380,7 +389,7 @@ fn found(shown: &Shown) -> Option<Vec<RecordLine>> {
     match shown {
         Shown::Search(search) => (!search.records.is_empty()).then(|| search.records.clone()),
         Shown::Record(record) => Some(vec![record.line.clone()]),
-        Shown::Patron(_) | Shown::Renewal(_) => None,
+        Shown::Patron(_) | Shown::Renewal(_) | Shown::Edit(_) => None,
     }
 }
 
@@ -389,10 +398,7 @@ const fn problem(why: &NoAnswer, own_key: bool) -> Option<&'static str> {
     Some(match why {
         NoAnswer::Stopped => return None,
         NoAnswer::Ceiling => "assistant-failed-ceiling",
-        NoAnswer::Tools(ToolsFailure::NotPermitted(Permission::OperateDesk)) => {
-            "assistant-failed-patrons"
-        }
-        NoAnswer::Tools(ToolsFailure::NotPermitted(_)) => "assistant-failed-permission",
+        NoAnswer::Tools(ToolsFailure::NotPermitted(permission)) => lacks(*permission),
         NoAnswer::Tools(ToolsFailure::Unavailable) => "assistant-failed-reading",
         NoAnswer::Model(failure) => match failure.cause {
             AiCause::Network => "assistant-failed-network",
