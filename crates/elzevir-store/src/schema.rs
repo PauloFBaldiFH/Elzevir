@@ -1279,7 +1279,17 @@ const MIGRATIONS: &[&str] = &[
     include_str!("authority_merge_undo.sql"),
     // 301: the donors (gifts.md, items 1 to 14).
     include_str!("donors.sql"),
-    // 302: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
+    // 302: the ages of the patron categories (category-ages.md, item 1), columns and index
+    // added by `category_ages::add_columns` when missing.
+    "SELECT 1;",
+    // 303: the choices about the patron's account in the OPAC (policy-choices.md, item 36).
+    include_str!("opac_account_settings.sql"),
+    // 304: the choices about the money of a lost Item and about credits (lost-items.md, items 4
+    // and 16; account.md, item 40), columns added by
+    // `circulation_settings::add_lost_item_columns`,
+    // `circulation_settings::add_auto_credits_column`.
+    "",
+    // 305: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
     include_str!("task_runs.sql"),
 ];
 
@@ -1462,6 +1472,10 @@ const SUGGESTER_HOLD_VERSION: i64 = 293;
 const SELF_RENEWAL_VERSION: i64 = 295;
 /// The migration of the claims of returned Items and of their choices (W3-19).
 const RETURN_CLAIMS_VERSION: i64 = 298;
+/// The version that adds the ages of the patron categories.
+const CATEGORY_AGES_VERSION: i64 = 302;
+/// The migration that adds the choices about the money of a lost Item and about credits.
+const MONEY_CHOICES_VERSION: i64 = 304;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1758,6 +1772,11 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::suggestion_decisions::add_hold_column(connection)?;
         }
         SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
+        CATEGORY_AGES_VERSION => crate::category_ages::add_columns(connection)?,
+        MONEY_CHOICES_VERSION => {
+            crate::circulation_settings::add_lost_item_columns(connection)?;
+            crate::circulation_settings::add_auto_credits_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

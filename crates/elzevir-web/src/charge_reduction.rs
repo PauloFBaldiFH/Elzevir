@@ -281,7 +281,10 @@ async fn post(
     let desks = (patrons, loans);
     match done {
         Ok(outcome) => {
-            crate::circulation::page(state, &session, headers, desks, patron, outcome).await
+            Box::pin(crate::circulation::page(
+                state, &session, headers, desks, patron, outcome,
+            ))
+            .await
         }
         Err(notices) => {
             let refused = Some((notices, typed, desk));

@@ -82,6 +82,7 @@ fn accept_registration(
         patron,
         row_version,
         category_notices: false,
+        checked_on: None,
         fields: PatronFields {
             category,
             // The category's period, counted from the day they registered.
