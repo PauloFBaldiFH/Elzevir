@@ -268,6 +268,7 @@ fn add_patron(
         done.restrictions += 1;
     }
     done.messages += crate::patron_messages::migrate(connection, id, &patron.messages)?;
+    done.policy_answers += crate::policy_answers::migrate(connection, id, patron.policy_answer)?;
     done.patrons_added += 1;
     Ok(())
 }
@@ -304,8 +305,11 @@ fn set_password(
     };
     // `condition` is one of two constants above, never input.
     Ok(connection.execute(
-        &format!("UPDATE patrons SET password_hash = ?1 WHERE id = ?2 AND {condition}"),
-        params![hash, id],
+        &format!(
+            "UPDATE patrons SET password_hash = ?1, password_set_by_staff = ?3
+              WHERE id = ?2 AND {condition}"
+        ),
+        params![hash, id, patron.password_set_by_staff],
     )?)
 }
 

@@ -20,6 +20,8 @@ pub struct StaffInventory<'a> {
     pub refused: Option<&'static str>,
     /// The report of the reading just made.
     pub report: Option<InventoryView>,
+    /// Whether the live inventory at the shelf is offered (section 6).
+    pub live: bool,
 }
 
 /// One option of a list of the form.
@@ -60,12 +62,30 @@ pub struct InventoryForm {
     pub skip_on_loan: bool,
     /// Leave out the Items waiting for a hold.
     pub skip_waiting_holds: bool,
+    /// The orders a shelf may have (item 9).
+    pub schemes: Vec<InventoryChoice>,
+    /// The circulation policies an Item may have to be expected; `value` is the name of the
+    /// box.
+    pub policies: Vec<InventoryChoice>,
+    /// Each status by name, with a box for each of its numbers.
+    pub statuses: Vec<(String, Vec<InventoryChoice>)>,
     /// List the expected Items not read.
     pub compare: bool,
     /// Check the shelf order.
     pub out_of_order: bool,
     /// The barcodes, as typed.
     pub barcodes: String,
+}
+
+impl InventoryForm {
+    /// Whether a box of a policy or of a status is marked, so that they are not hidden.
+    pub(crate) fn has_marks(&self) -> bool {
+        let of_statuses = self.statuses.iter().flat_map(|(_, boxes)| boxes);
+        self.policies
+            .iter()
+            .chain(of_statuses)
+            .any(|mark| mark.selected)
+    }
 }
 
 /// The report of a reading.

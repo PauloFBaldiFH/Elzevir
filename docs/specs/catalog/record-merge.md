@@ -1,6 +1,6 @@
 # Merging duplicate records (v0)
 
-> Status: v0, evolution roadmap item `W3-04`, in five slices: Instances, the hold queue and the undoing; Works and Hubs; the comparison and the `M` key; the addresses of what was absorbed; possible duplicates and the undoing of an authority merge. This text covers the first slice. Governed by [ADR 0026](../../adr/0026-undoing-catalog-changes-and-merging-records.md), decisions 1 to 3 and 7 to 12. Basis: the [interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §7; [deleting and the bin](record-bin.md); [undoing the last change](undo.md); [moving](moving.md); [holds](../circulation/holds.md). Criterion: **no reference is left to the absorbed record, nothing it said is lost in silence, and the merge is undone whole or refused with what stands in the way.**
+> Status: v0, evolution roadmap item `W3-04`, in five slices: Instances, the hold queue and the undoing; Works and Hubs; the comparison and the `M` key; the addresses of what was absorbed; possible duplicates and the undoing of an authority merge. This text covers the first two slices. Governed by [ADR 0026](../../adr/0026-undoing-catalog-changes-and-merging-records.md), decisions 1 to 3 and 7 to 12. Basis: the [interaction specification](../../UI_BIBFRAME_INTERACTION_SPEC.md), §7; [deleting and the bin](record-bin.md); [undoing the last change](undo.md); [moving](moving.md); [holds](../circulation/holds.md). Criterion: **no reference is left to the absorbed record, nothing it said is lost in silence, and the merge is undone whole or refused with what stands in the way.**
 
 ## 1. The command
 
@@ -67,13 +67,38 @@
 18. `merge_records` is a permission of its own ([staff profiles](../operations/staff-profiles.md), item 43i). The work did not exist, so nobody gets it from a migration. The switch from Koha gives it with `editcatalogue.edit_catalogue`, which is what Koha asks for.
 19. The merge and its undoing are in the History of both records, of the Work of the absorbed one, of each Item that moved, and of each record whose statements changed.
 
-## 7. Source in Koha
+## 7. Works and Hubs
 
-`Koha::Biblio::merge_with`, `Koha::Items::move_to_biblio`, `C4::Reserves::MergeHolds`, `cataloguing/merge.pl`. There the person chooses the MARC of the result field by field, and nothing is undone. The order of the queue is a parity area (item 6). The rest is an improvement.
+20. **`catalog.merge_works`** joins two Works, and follows sections 1 to 6 but for what this section says. The union of the description:
 
-## 8. Out of scope
+    | Part | What it becomes |
+    |---|---|
+    | Title, Hub, classification with its scheme, summary, audience | One value, as in item 2: with two different ones, the person decides |
+    | Who the main entry is | One: with two different agents, the person decides, and the other stays as an added entry. A Work without a main entry takes the other's |
+    | Contributions | The kept one's, then those of the absorbed one that it does not have. A contribution of an agent without a role adds nothing to one of the same agent with a role, which stays |
+    | Languages, subjects, relations to other Works, classes, statements | The kept one's, in their order, then those of the absorbed one that it does not have. The links to an authority file of a subject or a contribution both have are added up |
+
+21. What names the absorbed Work goes to the kept one:
+
+    | What | How |
+    |---|---|
+    | Its Instances | They move, with everything that is theirs. Two Instances of the same edition stay two: merging them is another act |
+    | Relations of other Works, statements of other entities | They name the kept one, each once. Those entities get a new version |
+    | Saved lists | The place goes to the family of the kept one. In a list that has both, the kept one's place stays. A Work that enters a Hub takes its places to the family of the Hub |
+
+22. **The Hub left empty.** The two Works end in one Hub at most. When the other Hub has no Work left, the command says what happens to it, as in item 4: it stays, or it goes to the bin with the merge. A Hub that something else names cannot go.
+23. **`catalog.merge_hubs`** joins two Hubs. With two different titles the person decides; classes and statements add up. The Works move, with their Instances; statements and places in saved lists follow item 21. Every Work and Instance of the Hub gets a new version, because the screens and the OPAC show the Hub with them.
+24. **What refuses**, besides the version, the answers and the permission: the two are the same block, or one relates to the other or names it in a statement.
+25. **The bin.** An Instance that was in the bin and comes back goes to the Work that stayed, a Work goes to the Hub that stayed, and a relation or a statement that named what was absorbed names what stayed. When the merge is undone later, they stay where they came back to.
+26. **Undoing** is `catalog.undo_merge`. The manifest holds the image of the kept block before and after, the number of each Instance or Work that moved, the relations of other Works and the statements of other entities before and after, and the places in saved lists. What stands in the way, besides item 17: the kept Work is in another Hub than the merge left it in; an Instance or a Work that moved is now in a third block or in the bin; the relations of another Work that the merge changed have changed since.
+
+## 8. Source in Koha
+
+`Koha::Biblio::merge_with`, `Koha::Items::move_to_biblio`, `C4::Reserves::MergeHolds`, `cataloguing/merge.pl`. Koha has one level only, the record, so the merge of Works and Hubs has no source there. In its merge the person chooses the MARC of the result field by field, and nothing is undone. The order of the queue is a parity area (item 6). The rest is an improvement.
+
+## 9. Out of scope
 
 - Merging records of different levels, and more than two at a time: a second merge into the same record does it.
-- Merging Works and Hubs, the screen, the public addresses and the list of possible duplicates: the next slices of `W3-04`.
+- The screen, the public addresses and the list of possible duplicates: the next slices of `W3-04`.
 
-Tests: `crates/elzevir-app/src/record_merge.rs`, `crates/elzevir-store/tests/record_bin/merge*.rs` (`merge_whole.rs` declares what happens to every table).
+Tests: `crates/elzevir-app/src/record_merge/mod.rs`, `crates/elzevir-store/tests/record_bin/merge*.rs` (`merge_whole.rs` declares what happens to every table that names an Instance, and `merge_titles.rs` has the Works and the Hubs).

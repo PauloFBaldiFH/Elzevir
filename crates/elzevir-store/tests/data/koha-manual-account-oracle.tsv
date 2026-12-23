@@ -1,0 +1,47 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/manual_account.pl
+# case	step	owed	credit waiting	lines
+charge, discount, pay, refund	charge - 1000	1000	0	MANUAL 1000 1000
+charge, discount, pay, refund	discount 1 200	800	0	MANUAL 1000 800; DISCOUNT -200 0
+charge, discount, pay, refund	pay 1 800	0	0	MANUAL 1000 0; DISCOUNT -200 0; PAYMENT -800 0
+charge, discount, pay, refund	handed 1 800	0	0	MANUAL 1000 0; DISCOUNT -200 0; PAYMENT -800 0; REFUND -800 0; PAYOUT 800 0
+credits wait and are used	charge - 500	500	0	MANUAL 500 500
+credits wait and are used	charge - 300	800	0	MANUAL 500 500; MANUAL 300 300
+credits wait and are used	credit - 200	800	200	MANUAL 500 500; MANUAL 300 300; CREDIT -200 -200
+credits wait and are used	credit - 900	800	1100	MANUAL 500 500; MANUAL 300 300; CREDIT -200 -200; CREDIT -900 -900
+credits wait and are used	use - 0	0	300	MANUAL 500 0; MANUAL 300 0; CREDIT -200 0; CREDIT -900 -300
+credits wait and are used	charge - 100	100	300	MANUAL 500 0; MANUAL 300 0; CREDIT -200 0; CREDIT -900 -300; MANUAL 100 100
+credits wait and are used	use - 0	0	200	MANUAL 500 0; MANUAL 300 0; CREDIT -200 0; CREDIT -900 -200; MANUAL 100 0
+refund kept, charge owing	charge - 1000	1000	0	MANUAL 1000 1000
+refund kept, charge owing	pay 1 400	600	0	MANUAL 1000 600; PAYMENT -400 0
+refund kept, charge owing	kept 1 400	200	0	MANUAL 1000 200; PAYMENT -400 0; REFUND -400 0
+refund kept, charge paid	charge - 500	500	0	MANUAL 500 500
+refund kept, charge paid	pay 1 500	0	0	MANUAL 500 0; PAYMENT -500 0
+refund kept, charge paid	kept 1 300	0	300	MANUAL 500 0; PAYMENT -500 0; REFUND -300 -300
+refund kept, charge paid	kept 1 200	0	500	MANUAL 500 0; PAYMENT -500 0; REFUND -300 -300; REFUND -200 -200
+refund kept, then used	charge - 500	500	0	MANUAL 500 500
+refund kept, then used	pay 1 500	0	0	MANUAL 500 0; PAYMENT -500 0
+refund kept, then used	kept 1 500	0	500	MANUAL 500 0; PAYMENT -500 0; REFUND -500 -500
+refund kept, then used	charge - 200	200	500	MANUAL 500 0; PAYMENT -500 0; REFUND -500 -500; MANUAL 200 200
+refund kept, then used	use - 0	0	300	MANUAL 500 0; PAYMENT -500 0; REFUND -500 -300; MANUAL 200 0
+manual credit voided	charge - 500	500	0	MANUAL 500 500
+manual credit voided	credit - 200	500	200	MANUAL 500 500; CREDIT -200 -200
+manual credit voided	use - 0	300	0	MANUAL 500 300; CREDIT -200 0
+manual credit voided	void 2 0	500	0	MANUAL 500 500; CREDIT -200 0; VOID 200 0
+discount voided	charge - 1000	1000	0	MANUAL 1000 1000
+discount voided	discount 1 300	700	0	MANUAL 1000 700; DISCOUNT -300 0
+discount voided	void 2 0	1000	0	MANUAL 1000 1000; DISCOUNT -300 0; VOID 300 0
+refund handed, then voided	charge - 1000	1000	0	MANUAL 1000 1000
+refund handed, then voided	pay 1 1000	0	0	MANUAL 1000 0; PAYMENT -1000 0
+refund handed, then voided	handed 1 1000	0	0	MANUAL 1000 0; PAYMENT -1000 0; REFUND -1000 0; PAYOUT 1000 0
+refund handed, then voided	void 3 0	1000	0	MANUAL 1000 0; PAYMENT -1000 0; REFUND -1000 0; PAYOUT 1000 1000; VOID 1000 0
+discount of the whole charge	charge - 700	700	0	MANUAL 700 700
+discount of the whole charge	discount 1 700	0	0	MANUAL 700 0; DISCOUNT -700 0
+refund handed, charge owing	charge - 1000	1000	0	MANUAL 1000 1000
+refund handed, charge owing	pay 1 400	600	0	MANUAL 1000 600; PAYMENT -400 0
+refund handed, charge owing	handed 1 400	error		Koha::Exceptions::ParameterTooHigh
+refund of a write-off	charge - 1000	1000	0	MANUAL 1000 1000
+refund of a write-off	writeoff 1 1000	0	0	MANUAL 1000 0; WRITEOFF -1000 0
+refund of a write-off	handed 1 1000	0	0	MANUAL 1000 0; WRITEOFF -1000 0; REFUND -1000 0; PAYOUT 1000 0
+discount on a growing fine	fine - 200	200	0	OVERDUE 200 200
+discount on a growing fine	discount 1 100	100	0	OVERDUE 200 100; DISCOUNT -100 0
+discount on a growing fine	fine - 300	400	0	OVERDUE 200 100; DISCOUNT -100 0; OVERDUE 300 300

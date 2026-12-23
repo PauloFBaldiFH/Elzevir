@@ -1,0 +1,49 @@
+{# What the library expects of a record (docs/specs/catalog/quality-rules.md, items 12 to 14). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("quality-rules-title") }}{% endblock %}
+{% block content %}
+<div class="content-form policy-choices">
+<h1>{{ t.get("quality-rules-title") }}</h1>
+<p class="entity-history-link"><a href="/equipe/admin/qualidade/historico">{{ t.get("trail-item-link") }}</a></p>
+<p class="muted">{{ t.get("quality-rules-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert rules-answer" role="status" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused rules-answer" role="alert" tabindex="-1" autofocus>{{ message }}</p>{% endif %}
+<p id="quality-rules-now">{{ now }}{% if measuring %} {{ t.get("quality-rules-measuring") }}{% endif %}</p>
+{% if let Some(suggested) = suggestion %}
+<section class="rules-suggested" id="quality-rules-suggested" aria-labelledby="quality-rules-suggested-title">
+  <h2 id="quality-rules-suggested-title">{{ t.get("quality-suggested-title") }}</h2>
+  <p>{{ t.get("quality-suggested-koha") }}</p>
+  <ul>
+  {% for group in suggested.groups %}
+    <li>{{ group }}</li>
+  {% endfor %}
+  </ul>
+  {% if let Some(text) = suggested.without_rule %}<p class="muted">{{ text }}</p>{% endif %}
+  {% if let Some(url) = suggested.mark_url %}<p><a href="{{ url }}">{{ t.get("quality-suggested-mark") }}</a></p>{% endif %}
+</section>
+{% endif %}
+<form method="post" action="/equipe/admin/qualidade" class="policy-choice" data-unsaved="{{ unsaved }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  {% if let Some(text) = preview %}<p class="policy-choice-preview rules-answer rules-preview" role="status" id="quality-rules-preview" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+  {% for entity in entities %}
+  <h2>{{ entity.name }}</h2>
+  {% for group in entity.groups %}
+  <details class="rule-group"{% if group.marked.is_some() %} open{% endif %}>
+    <summary>{{ group.name }}{% if let Some(text) = group.marked %} <span class="muted">{{ text }}</span>{% endif %}</summary>
+    <ul aria-label="{{ group.name }}">
+    {% for option in group.options %}
+      <li><label><input type="checkbox" name="regra" value="{{ option.value }}"{% if option.checked %} checked{% endif %}> {{ option.label }}{% if let Some(text) = option.missing %} {% if option.records.is_none() %}<span class="muted">· {{ text }}</span>{% endif %}{% endif %}</label>{% if let Some(url) = option.records %}{% if let Some(text) = option.missing %} · <a href="{{ url }}">{{ text }}</a>{% endif %}{% endif %}</li>
+    {% endfor %}
+    </ul>
+  </details>
+  {% endfor %}
+  {% endfor %}
+  <div class="form-actions">
+    <button type="submit" name="acao" value="previa">{{ t.get("choices-preview") }}</button>
+    <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>
+  </div>
+</form>
+</div>
+{% endblock %}

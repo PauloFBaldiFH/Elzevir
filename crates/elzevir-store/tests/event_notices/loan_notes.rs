@@ -206,6 +206,14 @@ fn the_staff_read_the_oldest_first_and_mark_what_they_read() {
     let first = page.notes.first().unwrap();
     assert_eq!(first.patron, Some((ana, "Ana Silva".to_owned())));
     assert_eq!(first.branch, "Anexo");
+    // The list calls the patron by the preferred name (patrons.md, item 68).
+    let named = library
+        .sql()
+        .execute("UPDATE patrons SET preferred_name = 'Nina'", [])
+        .unwrap();
+    assert_eq!(named, 1);
+    let called = library.listed(NEW).notes.first().unwrap().patron.clone();
+    assert_eq!(called, Some((ana, "Nina Silva".to_owned())));
     let annex = NotesAsk {
         branch: Some(library.annex),
         ..NEW
@@ -339,6 +347,18 @@ fn the_branch_gets_the_note_by_email() {
         "the answer goes to the patron"
     );
     assert_eq!(told[0].about, about("Two pages torn."));
+    // Without the first address the answer goes to the second (patrons.md, item 75).
+    library
+        .sql()
+        .execute(
+            "UPDATE patrons SET email = NULL, second_email = 'ana@work.example'",
+            [],
+        )
+        .unwrap();
+    assert_eq!(
+        library.emails()[0].reply_to.as_deref(),
+        Some("ana@work.example")
+    );
     library.note(ana, "0001", "", DAY).unwrap();
     assert!(library.emails().is_empty(), "removed before it went");
 

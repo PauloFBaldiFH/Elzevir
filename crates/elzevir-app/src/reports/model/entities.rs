@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The entities of the catalog and the branches, one line per field
+//! The entities of the catalog, the branches, and the loans, one line per field
 //! (docs/specs/operations/reports.md, "Report model").
 
 use elzevir_domain::catalog::{IdentifierKind, Vocabulary};
 
 use super::super::projections::Owner;
 use super::{
-    CodeList, Entity, EntityId, EntryOf, Exposure, Field, FirstOf, FixedList, Kind, Link, Many,
-    NoteOf, Pick, Relation, Rows, Scope, Source,
+    Arm, CodeList, Entity, EntityId, EntryOf, Exposure, Field, FirstOf, FixedList, Kind, Link,
+    Many, NoteOf, Pick, Relation, Rows, Scope, Source, Stored,
 };
 use crate::staff::Permission;
 
+const CATEGORIES: Kind = named_rows("patron_categories");
 const POLICIES: Kind = named_rows("circulation_policies");
 const LOCATIONS: Kind = named_rows("sublocations");
 const COLLECTIONS: Kind = named_rows("collections");
@@ -75,6 +76,7 @@ const fn withdrawn_count(through: &'static [&'static str]) -> Field {
         source: Source::Rows(Rows {
             through,
             only: Some("withdrawn"),
+            whole: false,
         }),
         ..Field::new("withdrawn_count", "studio-withdrawn-count", Kind::Number)
     }
@@ -88,6 +90,24 @@ const fn identifier(name: &'static str, label: &'static str, kind: IdentifierKin
         is: kind.code(),
         value: "value",
     }))
+}
+
+/// The loans of an Item. Whoever sees the Item in the catalog sees whether it is on loan, so
+/// this says nothing of them that the Item does not.
+const fn lent(
+    name: &'static str,
+    label: &'static str,
+    kind: Kind,
+    only: Option<&'static str>,
+) -> Field {
+    Field {
+        source: Source::Rows(Rows {
+            through: &["loans"],
+            only,
+            whole: true,
+        }),
+        ..Field::new(name, label, kind)
+    }
 }
 
 const POSITION: Field = Field::new("position", "contents-field-position", Kind::Number);
@@ -111,7 +131,8 @@ pub(super) static ITEM: Entity = Entity {
     label: "studio-entity-item",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    table: "items",
+    needs: None,
+    stored: Stored::Table("items"),
     key: &["id"],
     fields: &[
         Field::new("id", "studio-item", Kind::Identifier),
@@ -182,6 +203,8 @@ pub(super) static ITEM: Entity = Entity {
             ..Field::new("staff_note", "item-batches-field-staff_note", Kind::Text)
         }
         .from(Source::Note(NoteOf::Staff)),
+        lent("on_loan", "studio-field-on-loan", Kind::YesNo, Some("open")),
+        lent("loan_count", "studio-field-loan-count", Kind::Number, None),
     ],
     relations: &[
         Relation {
@@ -206,7 +229,12 @@ pub(super) static ITEM: Entity = Entity {
             optional: false,
         },
     ],
-    many: &[],
+    many: &[Many {
+        name: "loans",
+        label: "studio-many-loans",
+        target: EntityId::Loan,
+        column: "item_id",
+    }],
 };
 
 pub(super) static INSTANCE: Entity = Entity {
@@ -214,7 +242,8 @@ pub(super) static INSTANCE: Entity = Entity {
     label: "studio-entity-instance",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    table: "instances",
+    needs: None,
+    stored: Stored::Table("instances"),
     key: &["id"],
     fields: &[
         Field::new("id", "studio-instance", Kind::Identifier),
@@ -284,7 +313,8 @@ pub(super) static WORK: Entity = Entity {
     label: "studio-entity-work",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    table: "works",
+    needs: None,
+    stored: Stored::Table("works"),
     key: &["id"],
     fields: &[
         Field::new("id", "studio-work", Kind::Identifier),
@@ -370,7 +400,8 @@ pub(super) static HUB: Entity = Entity {
     label: "studio-entity-hub",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    table: "hubs",
+    needs: None,
+    stored: Stored::Table("hubs"),
     key: &["id"],
     fields: &[
         Field::new("id", "studio-hub-id", Kind::Identifier),
@@ -397,7 +428,8 @@ pub(super) static AGENT: Entity = Entity {
     label: "studio-entity-agent",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    table: "agents",
+    needs: None,
+    stored: Stored::Table("agents"),
     key: &["id"],
     fields: &[
         Field::new("id", "studio-agent-id", Kind::Identifier),
@@ -428,7 +460,8 @@ pub(super) static SUBJECT: Entity = Entity {
     label: "studio-entity-subject",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    table: "subjects",
+    needs: None,
+    stored: Stored::Table("subjects"),
     key: &["id"],
     fields: &[
         Field::new("id", "studio-subject-id", Kind::Identifier),
@@ -467,7 +500,8 @@ pub(super) static CONTRIBUTION: Entity = Entity {
     label: "studio-entity-contribution",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    table: "contributions",
+    needs: None,
+    stored: Stored::Table("contributions"),
     key: &["work_id", "position"],
     fields: &[
         POSITION,
@@ -494,7 +528,8 @@ pub(super) static WORK_SUBJECT: Entity = Entity {
     label: "studio-entity-work-subject",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    table: "work_subjects",
+    needs: None,
+    stored: Stored::Table("work_subjects"),
     key: &["work_id", "position"],
     fields: &[POSITION],
     relations: &[
@@ -515,7 +550,8 @@ pub(super) static WORK_LANGUAGE: Entity = Entity {
     label: "studio-entity-work-language",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    table: "work_languages",
+    needs: None,
+    stored: Stored::Table("work_languages"),
     key: &["work_id", "position"],
     fields: &[
         POSITION,
@@ -542,7 +578,8 @@ pub(super) static WORK_RELATION: Entity = Entity {
     label: "studio-entity-work-relation",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    table: "work_relations",
+    needs: None,
+    stored: Stored::Table("work_relations"),
     key: &["work_id", "position"],
     fields: &[
         POSITION,
@@ -577,7 +614,8 @@ pub(super) static IDENTIFIER: Entity = Entity {
     label: "studio-entity-identifier",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    table: "instance_identifiers",
+    needs: None,
+    stored: Stored::Table("instance_identifiers"),
     key: &["instance_id", "position"],
     fields: &[
         POSITION,
@@ -612,7 +650,8 @@ pub(super) static BRANCH: Entity = Entity {
     label: "studio-entity-branch",
     owner: Owner::Institution,
     scope: Scope::Institution,
-    table: "branches",
+    needs: None,
+    stored: Stored::Table("branches"),
     key: &["id"],
     fields: &[
         Field::new("id", "studio-field-branch-id", Kind::Identifier),
@@ -623,5 +662,119 @@ pub(super) static BRANCH: Entity = Entity {
         Field::new("url", "registries-url", Kind::Text).optional(),
     ],
     relations: &[],
+    many: &[],
+};
+
+/// Open loans are in one table and returned ones in another, so a loan is a row of either.
+/// The patron is not here yet (`RS4-02`).
+pub(super) static LOAN: Entity = Entity {
+    name: "loan",
+    label: "studio-entity-loan",
+    owner: Owner::Circulation,
+    // Of the branch that lent it and, once it is back, of the one that received it, as in the
+    // lists of open loans and of daily returns.
+    scope: Scope::GrantedBranch(&["branch_id", "return_branch_id"]),
+    needs: Some(Permission::OperateDesk),
+    stored: Stored::Arms(&[
+        Arm {
+            table: "loans",
+            columns: &[
+                ("id", "id"),
+                ("open", "1"),
+                ("item_id", "item_id"),
+                ("branch_id", "branch_id"),
+                ("issued_at", "issued_at"),
+                ("due", "due"),
+                ("renewals", "renewals"),
+                ("renewed_at", "renewed_at"),
+                ("auto_renew", "auto_renew"),
+                ("on_site", "on_site"),
+                (
+                    "category_id",
+                    "(SELECT p.category_id FROM patrons p WHERE p.id = loans.patron_id)",
+                ),
+                ("returned_at", "NULL"),
+                ("return_branch_id", "NULL"),
+            ],
+        },
+        Arm {
+            table: "returned_loans",
+            columns: &[
+                // It keeps the number it had while open. One brought from another system
+                // already returned never had one, and takes its place in the history, negative
+                // so that it is no other loan's.
+                ("id", "coalesce(loan_id, -id)"),
+                ("open", "0"),
+                ("item_id", "item_id"),
+                ("branch_id", "branch_id"),
+                ("issued_at", "issued_at"),
+                ("due", "due"),
+                ("renewals", "renewals"),
+                ("renewed_at", "renewed_at"),
+                ("auto_renew", "NULL"),
+                ("on_site", "on_site"),
+                ("category_id", "category_id"),
+                ("returned_at", "returned_at"),
+                ("return_branch_id", "return_branch_id"),
+            ],
+        },
+    ]),
+    key: &["id"],
+    fields: &[
+        Field::new("id", "studio-field-loan-id", Kind::Identifier),
+        Field::new("open", "studio-field-loan-open", Kind::YesNo),
+        Field::new("issued_on", "studio-field-issued-on", Kind::Date).clock("issued_at"),
+        Field::new("issued_at", "studio-field-issued-at", Kind::Moment).clock("issued_at"),
+        Field::new("issued_hour", "studio-field-issued-hour", Kind::Number).clock("issued_at"),
+        Field::new("due_on", "studio-field-due-on", Kind::Date).clock("due"),
+        Field::new("due_at", "studio-field-due-at", Kind::Moment).clock("due"),
+        Field::new("returned_on", "studio-field-returned-on", Kind::Date)
+            .clock("returned_at")
+            .optional(),
+        Field::new("returned_at", "studio-field-returned-at", Kind::Moment)
+            .clock("returned_at")
+            .optional(),
+        Field::new("returned_hour", "studio-field-returned-hour", Kind::Number)
+            .clock("returned_at")
+            .optional(),
+        Field::new("renewals", "studio-field-renewals", Kind::Number),
+        Field::new("renewed_on", "studio-field-renewed-on", Kind::Date)
+            .clock("renewed_at")
+            .optional(),
+        Field::new("renewed_at", "studio-field-renewed-at", Kind::Moment)
+            .clock("renewed_at")
+            .optional(),
+        // Only an open loan can still be renewed.
+        Field::new("auto_renew", "studio-field-auto-renew", Kind::YesNo).optional(),
+        Field::new("on_site", "studio-field-on-site", Kind::YesNo),
+        // The one the patron has now, or had when the loan ended (item 2 of the fixed reports).
+        Field::new("category", "studio-field-loan-category", CATEGORIES)
+            .column("category_id")
+            .optional(),
+    ],
+    relations: &[
+        // The Item of a returned loan can be gone from the catalog.
+        Relation {
+            name: "item",
+            label: "studio-entity-item",
+            link: Link::Column("item_id"),
+            target: EntityId::Item,
+            optional: true,
+        },
+        Relation {
+            name: "branch",
+            label: "studio-relation-loan-branch",
+            link: Link::Column("branch_id"),
+            target: EntityId::Branch,
+            optional: false,
+        },
+        Relation {
+            name: "return_branch",
+            label: "studio-relation-return-branch",
+            link: Link::Column("return_branch_id"),
+            target: EntityId::Branch,
+            optional: true,
+        },
+    ],
     many: &[],
 };
