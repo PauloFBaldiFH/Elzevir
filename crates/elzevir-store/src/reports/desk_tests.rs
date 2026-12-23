@@ -80,8 +80,8 @@ fn an_exception_says_what_the_desk_did_and_never_for_whom() {
         desk.lines(BOTH, &shown),
         [
             "1 2024-03-01 2024-03-01T10:00:00 - East -",
-            "1 2024-03-10 2024-03-10T09:05:07 1 East A1",
-            "3 2024-03-12 2024-03-12T23:30:00 2 West A1",
+            "1 2024-03-10 2024-03-10T09:05:07 Course reading East A1",
+            "3 2024-03-12 2024-03-12T23:30:00 Head of the desk West A1",
         ]
     );
     // The branches of the operator, as a loan.
