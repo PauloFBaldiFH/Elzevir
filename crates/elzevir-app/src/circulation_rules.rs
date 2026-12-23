@@ -87,6 +87,9 @@ pub enum CirculationCommand {
     SetItemStatus(crate::item_status::ItemStatusChange),
     /// Names a status number, or removes its name (docs/specs/circulation/lost-items.md).
     ChangeStatusName(crate::item_status::StatusNameChange),
+    /// Records what a patron says they already returned, or how that ended
+    /// (docs/specs/circulation/return-claims.md).
+    ReturnClaim(crate::return_claims::ReturnClaimCommand),
     /// Sends an Item to another branch by hand (docs/specs/circulation/transfers.md).
     Transfer(crate::transfers::TransferRequest),
     /// Cancels an open transfer (docs/specs/circulation/transfers.md, item 7).
@@ -309,6 +312,7 @@ impl CirculationCommand {
             Self::UseCredits(request) => Some(request.desk),
             Self::SetHoldAside(aside) => Some(aside.desk),
             Self::Transfer(request) => Some(request.from),
+            Self::ReturnClaim(command) => Some(command.desk()),
             _ => None,
         }
     }
@@ -351,6 +355,7 @@ impl CirculationCommand {
             Self::UseCredits(_) => "circ.use_credits",
             Self::ChangePaymentMethod(_) => "circ.change_payment_method",
             Self::SetItemStatus(_) => "circ.set_item_status",
+            Self::ReturnClaim(command) => command.kind(),
             Self::Transfer(_) => "circ.transfer",
             Self::CancelTransfer(_) => "circ.cancel_transfer",
             Self::SetTransferLimits(_) => "circ.set_transfer_limits",
@@ -586,6 +591,8 @@ pub enum CirculationOutput {
     },
     /// An Item's status changed.
     ItemStatusChanged(crate::item_status::ItemStatusChanged),
+    /// A claim was made or settled.
+    ReturnClaim(Box<crate::return_claims::ClaimDone>),
     /// A status name was set or removed.
     StatusNameChanged,
     /// A hold was suspended or resumed.
@@ -804,6 +811,9 @@ pub enum CirculationRefusal {
     /// An Item's status or a status name was refused.
     #[error(transparent)]
     ItemStatus(#[from] crate::item_status::ItemStatusRefusal),
+    /// A claim was not made or not settled.
+    #[error(transparent)]
+    ReturnClaim(#[from] crate::return_claims::ReturnClaimRefusal),
     /// The levels of an overdue notice rule do not fit together.
     #[error(transparent)]
     NoticeLevels(#[from] LevelsError),
@@ -878,6 +888,7 @@ impl CirculationRefusal {
             Self::NoRestriction => "restriction-error-none",
             Self::Restriction(refusal) => refusal.message_key(),
             Self::ItemStatus(refusal) => refusal.message_key(),
+            Self::ReturnClaim(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
             Self::LoanNote(refusal) => refusal.message_key(),
         }
