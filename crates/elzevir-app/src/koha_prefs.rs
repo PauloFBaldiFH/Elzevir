@@ -1429,7 +1429,7 @@ mod tests {
         assert_eq!(brought("", ""), Some(Vec::new()));
         assert_eq!(
             brought("952$c 952$x", ""),
-            Some(vec!["location", "staff_note"])
+            Some(vec!["staff_note", "location"])
         );
         assert_eq!(
             brought("952$c 952$x", "952$x  952$7"),
