@@ -1,6 +1,6 @@
 # What the library expects of a record (v1)
 
-> Status: v1. Evolution roadmap item W3-15, parts 1 and 2: the rules, their preview, the marks the database keeps, and where the staff see them. Basis: [complete BIBFRAME](complete-bibframe.md), [editing](editing.md), [bibliographic model](bibliographic-model.md) and [policy choices](../operations/policy-choices.md). Task criterion: **turning a rule on shows how many records miss it before saving; filling the field takes the record off the list with no manual reindexing; no rule hides a field or stops a save.**
+> Status: v1. Evolution roadmap item W3-15, parts 1 to 3: the rules, their preview, the marks the database keeps, where the staff see them, and what waits for the cataloger. Basis: [complete BIBFRAME](complete-bibframe.md), [editing](editing.md), [bibliographic model](bibliographic-model.md) and [policy choices](../operations/policy-choices.md). Task criterion: **turning a rule on shows how many records miss it before saving; filling the field takes the record off the list with no manual reindexing; no rule hides a field or stops a save.**
 
 ## 1. The rules
 
@@ -45,24 +45,43 @@
 21. A rule that is not in force, or a name that is no rule, is ignored, as an unknown filter is. While a rule is still being read (item 8), the strip says that the answer is of what was read so far.
 22. The public search, the API and the protocols never read the filter: what the library still has to do is not the public's business.
 
-## 5. What comes in later parts of the item
+## 5. What waits for the cataloger
 
-- The cataloger's queue under Pending in the Catalog hub (part 3).
+23. **Lines of the Catalog hub.** Under "Pending" ([interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md), section 22, item 19) who catalogs sees two lines about this spec, each only while its list has records:
+    - **incomplete records**, which opens the staff search with "To fill in: any expected property" (item 19);
+    - **titles received that wait for cataloging**, which opens the list of item 25.
+
+    Both counts are read from the database when the page opens, and each is the size of the list its line opens.
+24. **What enters the list of titles received.** A title enters when the library receives its first copy on an order ([receiving](../acquisitions/receiving.md), item 24): no other order line of the same record was received before, and the record has no Item that came another way. An order usually starts from a short description, and this is the moment the book is on the cataloger's desk. One more copy of a title already in the collection does not enter, since its record was cataloged when the first one came. Neither does a line that pays for a subscription, whose record the serials work already uses. What `migrate-koha` brings does not enter either: those receipts are the library's past.
+25. **The list.** `/equipe/acervo/a-catalogar` ("Titles received to catalog", hub Catalog, cataloging permission) shows them fifty to a page, the one that waits longest first: the title, which opens its record in the catalog, the day it was received, and what it misses of what the library expects.
+26. **How a title leaves.**
+    - **By itself**, when the library expects something of a record and the record misses nothing of it: filling the last field is enough, and nobody has to say it. A title that arrives complete never shows.
+    - **By hand**, with "Cataloging done" beside it. This is the only way in a library that has no rule, since nothing else says when a record is good enough there. It is a line of the record's History.
+    - With the record, when it goes to the bin; restoring the record does not bring it back to the list.
+    - When the receipt is undone and no other receipt of the title is left.
+
+    A rule turned on later brings back a title that left by itself and misses the new property, as it brings any other record to the first line. A title dismissed by hand does not come back.
+27. **The order does not write the list.** Receiving writes a fact in the effect queue, "first copy received", and the catalog reacts to it in the same transaction ([decisions](../../architecture/05-implementation-decisions.md), section 6, rule 4). Undoing writes the opposite fact. The list names no vendor, price or patron.
+28. **Pressing the button twice**, or on a title that left meanwhile, writes nothing and says that the title is no longer on the list.
+29. **What the queue does not gather yet.** Records created at the desk enter with W3-18. The imports to review have their own line in the hub already. Possible duplicates, the proposals of the capture station and the errors the public reports have no line: the first is computed over the whole catalog each time its list opens, the second is handled at the station, and the third does not exist yet.
+
+## 6. What comes in the last part of the item
+
 - Default values of a new record, and the fields Koha's framework required, read as **suggested** rules that nobody turns on but the library (part 4).
 
-## 6. Out of scope
+## 7. Out of scope
 
 - A rule by content or carrier type ("sound recordings need a duration"). It needs a condition beside the property; the first version asks the same of every record.
 - A rule about the value: a format, a list, a minimum number of subjects.
 - Required fields that stop a save, as in Koha (item 2).
 
-## 7. Source in Koha
+## 8. Source in Koha
 
 - `marc_subfield_structure.mandatory` and `marc_tag_structure.mandatory`: a field a framework requires. `cataloguing/addbiblio.pl` marks it in the form, and the check runs in the browser before the form is sent, so that a record that comes by import or through the API is never held to it.
 - `marc_subfield_structure.defaultvalue`: part 4.
-- Koha keeps no list of the records that miss a required field.
+- Koha keeps no list of the records that miss a required field, nor of the titles received that wait for cataloging.
 
-## 8. Parity
+## 9. Parity
 
 `livre`: configuration and interface. Intentional differences: the rule cites the ontology and not a MARC tag; there is one set and not one per framework; the rule marks and never blocks; and it holds for every record, whichever way it came in.
 

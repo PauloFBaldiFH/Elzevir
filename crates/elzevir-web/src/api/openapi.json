@@ -2479,7 +2479,8 @@
           "date",
           "kind",
           "amount",
-          "outstanding"
+          "outstanding",
+          "reason"
         ],
         "properties": {
           "date": {
@@ -2515,7 +2516,9 @@
               "processing_found",
               "purchase",
               "refund",
-              "writeoff"
+              "writeoff",
+              "replacement",
+              "compensation"
             ]
           },
           "amount": {
@@ -2524,6 +2527,11 @@
           },
           "outstanding": {
             "type": "integer"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the staff posted a manual charge or credit; null on any other line."
           }
         },
         "additionalProperties": false
