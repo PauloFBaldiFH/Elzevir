@@ -67,7 +67,9 @@ operator can select a larger private volume for restore through `TMPDIR`
 
 The local artifact catalog is separate from the history of 64 jobs. This
 allows retention of up to 365 copies to retain ownership of older files when
-the history screen is truncated. Unregistered files are left alone. Cloud
+the history screen is truncated. `elzevir backup now` registers its copy in
+it also when the server is stopped, so the panel lists that copy and the
+retention counts it. Unregistered files are left alone. Cloud
 plans and their remote ownership catalog travel inside the backup.
 After restore, cloud schedules remain disabled until explicitly reviewed.
 
@@ -115,8 +117,12 @@ audit, finding J3-02).
 4. **Listing.** `elzevir backup previous-copies --data-dir DIR` lists every
    previous copy of the institution, oldest first, with its folder,
    creation time, end of retention, whether it has expired, and size. The
-   panel shows how many copies are past retention and the command that
-   removes them. A folder without a restore journal, such as an update's
+   panel's Restore page shows how many copies are past retention, with
+   "Delete old copies". It asks first, says that the library and its
+   backups stay, and then does what `remove-previous-copy --expired
+   --confirm-removal` does, with the same refusals and the same record.
+   Without administrator rights where they are needed, nothing is deleted
+   and the panel says to reopen it as administrator. A folder without a restore journal, such as an update's
    cold backup, is not a previous copy and is neither listed nor removed.
 5. **Removal is explicit and recorded.** `elzevir backup
    remove-previous-copy --data-dir DIR --id ID --confirm-removal` removes one
@@ -217,6 +223,30 @@ Elzevir never becomes the program of `.zst`.
 points to the executable that registered it, so an Elzevir moved to another
 folder needs `elzevir desktop install` again.
 
+## Choosing the backup in the panel
+
+**Choose backup** opens the list of folders at once. When the operator picks a
+`.elzevir.zst` file there, Elzevir checks it without another question, because
+the check only reads. A `.age` file of an earlier version still asks for its
+key. Leaving the list without a file closes the form. A file that arrives by
+another way (the file manager, a finished download) waits in the form for the
+button Check backup.
+
+The review names what the person can recognize: the library in the backup, when
+the backup was made and the file. The name comes from the settings inside the
+archive, so a backup of the data alone has none. It speaks of cloud
+schedules only when the archive holds cloud connections or schedules. The review also says whether
+the file is in this library's list of backups, what goes back to that day, and
+that the library is offline meanwhile. A damaged file and an altered file are
+refused in plain words, with the advice to try another.
+
+The restore of a personal library needs the server stopped. When it runs, the
+review offers **Stop the server** and stays on the same page: the stop keeps its
+own confirmation, the same backup is checked again by itself, and the review
+returns with the choice between Back and Restore. Nothing is restored by the
+stop. When the restore ends, the page offers **Start the server**. A stop that
+is canceled or that fails, or one asked in Service, checks nothing.
+
 ## Restore on a new installation
 
 A computer without a library can start from a backup. The panel offers it on
@@ -229,8 +259,8 @@ absent or empty. The command line keeps its own path: `elzevir init` and then
    yet. For a backup in the cloud, the screen says to create a library and
    connect the remote folder first
    ([cloud.md](cloud.md#backups-of-another-computer)).
-2. Elzevir checks the whole archive, as every restore does, and shows the file,
-   its date and its scope. Choosing a file never starts a restore: the answer
+2. Elzevir checks the whole archive, as every restore does, and shows the
+   library in it, its date, the file and its scope. Choosing a file never starts a restore: the answer
    starts on Back, and the operator has to choose Restore and confirm.
 3. After the confirmation the archive is checked again. A file that changed
    since the review is refused.

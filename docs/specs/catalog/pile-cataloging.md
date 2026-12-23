@@ -26,9 +26,14 @@ A cataloger with a pile of books in hand repeats one sequence: read the ISBN, fi
 13. A text that is no ISBN and no barcode in the catalog runs the text search, as always. The strip says that it was not recognized, and the text stays selected in the field, so the next reading replaces it.
 14. The counts are of this tab, not of the library: a book is counted once, however many times its grid is saved, and a book with no new Item is not counted. What was done is in the History of each record, as with any other edit.
 
+### Labels
+
+15. Once the pile has a new Item, the strip offers **Print labels** and **Add to label batch** with every new Item saved in the pile, in the order they were saved, whichever book they belong to. They open the print form and the batch chooser of [labels](labels.md), items 56 and 61, which say what each label lacks, such as a call number. The strip says how many Items they take: at most the last 4,000, which is what one address holds, so a longer pile is printed in parts.
+16. Opening them changes nothing in the pile: coming back to the catalog, the mode is on and the Items are still offered. Finishing the pile forgets them; what was added to a label batch stays there.
+
 ## 2. Origin in Koha
 
-Koha has no such mode. The nearest are `cataloguing/additem.pl` with "Add & duplicate", which stays in one record, and `cataloguing/addbooks.pl`, which searches the catalog and the reservoir and leaves each step to a click.
+Koha has no such mode. Its label batches are filled Item by Item or by a list of barcodes, and its quick spine label (`labels/spinelabel-print.pl`) takes one barcode at a time. The nearest are `cataloguing/additem.pl` with "Add & duplicate", which stays in one record, and `cataloguing/addbooks.pl`, which searches the catalog and the reservoir and leaves each step to a click.
 
 ## 3. Parity
 
@@ -38,5 +43,4 @@ Tests: `e2e/pile-cataloging.mjs` (ten books with a simulated source, the keys co
 
 ## 4. Out of scope for this version
 
-- The labels of the books processed: part 3 of W3-10.
 - Order lines and receiving with the book in hand: `W3-22`.

@@ -2,13 +2,14 @@
 //! The entities of the catalog and the branches, one line per field
 //! (docs/specs/operations/reports.md, "Report model").
 
-use elzevir_domain::catalog::Vocabulary;
+use elzevir_domain::catalog::{IdentifierKind, Vocabulary};
 
 use super::super::projections::Owner;
 use super::{
-    CodeList, Entity, EntityId, Field, FirstOf, FixedList, Kind, Link, Many, Pick, Relation, Rows,
-    Scope, Source,
+    CodeList, Entity, EntityId, EntryOf, Exposure, Field, FirstOf, FixedList, Kind, Link, Many,
+    NoteOf, Pick, Relation, Rows, Scope, Source,
 };
+use crate::staff::Permission;
 
 const POLICIES: Kind = named_rows("circulation_policies");
 const LOCATIONS: Kind = named_rows("sublocations");
@@ -79,6 +80,16 @@ const fn withdrawn_count(through: &'static [&'static str]) -> Field {
     }
 }
 
+/// The identifier of one kind that is shown beside a title: the first on the record.
+const fn identifier(name: &'static str, label: &'static str, kind: IdentifierKind) -> Field {
+    Field::new(name, label, Kind::Text).from(Source::Entry(EntryOf {
+        list: "identifiers",
+        kind: "kind",
+        is: kind.code(),
+        value: "value",
+    }))
+}
+
 const POSITION: Field = Field::new("position", "contents-field-position", Kind::Number);
 
 const FIRST: Field = Field {
@@ -106,7 +117,7 @@ pub(super) static ITEM: Entity = Entity {
         Field::new("id", "studio-item", Kind::Identifier),
         Field::new("barcode", "items-column-barcode", Kind::Text).optional(),
         Field::new("inventory_number", "items-column-inventory", Kind::Text).optional(),
-        Field::new("call_number", "items-column-call-number", Kind::Text).optional(),
+        Field::new("call_number", "items-column-call-number", Kind::CallNumber).optional(),
         Field::new("copy_number", "item-batches-field-copy_number", Kind::Text).optional(),
         Field::new("policy", "item-batches-field-policy", POLICIES).column("policy_id"),
         Field::new("location", "item-batches-field-location", LOCATIONS)
@@ -163,6 +174,14 @@ pub(super) static ITEM: Entity = Entity {
         .column("not_for_loan")
         .optional(),
         Field::new("restricted", "item-batches-field-restricted", Kind::YesNo),
+        Field::new("public_note", "item-batches-field-public_note", Kind::Text)
+            .from(Source::Note(NoteOf::Public)),
+        // Staff read it in the form of the Item, which only catalogers open.
+        Field {
+            exposure: Exposure::Restricted(Permission::Cataloguing),
+            ..Field::new("staff_note", "item-batches-field-staff_note", Kind::Text)
+        }
+        .from(Source::Note(NoteOf::Staff)),
     ],
     relations: &[
         Relation {
@@ -207,8 +226,31 @@ pub(super) static INSTANCE: Entity = Entity {
         Field::new("publication_date", "staff-fields-date", Kind::Text)
             .column("date")
             .optional(),
+        Field {
+            source: Source::Year("date"),
+            ..Field::new(
+                "publication_year",
+                "studio-field-publication-year",
+                Kind::Number,
+            )
+        }
+        .optional(),
         Field::new("extent", "staff-fields-extent", Kind::Text).optional(),
         Field::new("series", "staff-fields-series", Kind::Text).optional(),
+        identifier("isbn", "staff-identifier-isbn", IdentifierKind::Isbn),
+        identifier("issn", "staff-identifier-issn", IdentifierKind::Issn),
+        Field::new(
+            "content",
+            "staff-fields-material",
+            Kind::Fixed(FixedList::ContentKind),
+        )
+        .from(Source::Content),
+        Field::new(
+            "carrier",
+            "staff-fields-carrier",
+            Kind::Fixed(FixedList::CarrierKind),
+        )
+        .from(Source::Carrier),
         Field::new("opac_hidden", "staff-fields-opac-hidden", Kind::YesNo),
         item_count(&["items"]),
         withdrawn_count(&["items"]),
@@ -247,7 +289,12 @@ pub(super) static WORK: Entity = Entity {
     fields: &[
         Field::new("id", "studio-work", Kind::Identifier),
         Field::new("title", "staff-fields-preferred-title", Kind::Text),
-        Field::new("classification", "staff-fields-classification", Kind::Text).optional(),
+        Field::new(
+            "classification",
+            "staff-fields-classification",
+            Kind::CallNumber,
+        )
+        .optional(),
         Field::new(
             "classification_scheme",
             "studio-field-classification-scheme",

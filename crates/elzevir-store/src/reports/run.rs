@@ -4,8 +4,9 @@
 use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
-use elzevir_app::reports::compiler::{Access, Bound, Given, Query, Statement, compile, names};
-use elzevir_app::reports::definition::Checked;
+use elzevir_app::reports::compiler::{
+    Access, Bound, FUNCTIONS, Filled, Query, RESOURCE, Statement, YEAR, compile, names,
+};
 use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::projections::STUDIO;
 use elzevir_app::reports::run::{Asked, MAX_PAGE, Narrow, ReportPage, RunError};
@@ -13,6 +14,7 @@ use elzevir_app::reports::search_text;
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::BranchId;
+use rusqlite::functions::FunctionFlags;
 use rusqlite::types::{ToSqlOutput, Value, ValueRef};
 use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
 
@@ -36,10 +38,7 @@ pub(super) fn page_with(
     limit: Duration,
     between: impl FnOnce(),
 ) -> Result<ReportPage, RunError> {
-    let Asked {
-        report, answers, ..
-    } = asked;
-    reading(db, operator, STUDIO, report, answers, limit, |tx, query| {
+    reading(db, operator, STUDIO, asked.filled, limit, |tx, query| {
         let lines = query.lines(asked.skip, asked.most.min(MAX_PAGE));
         let mut page = Vec::new();
         read(tx, &lines, |line| {
@@ -61,21 +60,49 @@ pub(super) fn page_with(
 pub(super) fn visit(
     db: &mut Connection,
     operator: StaffId,
-    report: &Checked,
-    answers: &[Vec<Given>],
+    filled: Filled<'_>,
     limit: Duration,
     visit: &mut dyn FnMut(Vec<Option<Cell>>) -> ControlFlow<()>,
 ) -> Result<(), RunError> {
     let needed = [STUDIO, &[Permission::ReportExport]].concat();
-    reading(
-        db,
-        operator,
-        &needed,
-        report,
-        answers,
-        limit,
-        |tx, query| read(tx, &query.lines(0, u64::MAX), visit),
-    )
+    reading(db, operator, &needed, filled, limit, |tx, query| {
+        read(tx, &query.lines(0, u64::MAX), visit)
+    })
+}
+
+/// Gives this connection the rules a compiled report applies to a text.
+pub(super) fn lend(db: &Connection) -> rusqlite::Result<()> {
+    let pure = FunctionFlags::SQLITE_UTF8 | FunctionFlags::SQLITE_DETERMINISTIC;
+    for (name, rule) in FUNCTIONS {
+        db.create_scalar_function(name, 1, pure, move |given| {
+            Ok(match given.get_raw(0) {
+                ValueRef::Text(text) => Value::Text(rule(&String::from_utf8_lossy(text))),
+                other => other.try_into()?,
+            })
+        })?;
+    }
+    for (name, lists, rule) in RESOURCE {
+        db.create_scalar_function(
+            name,
+            i32::try_from(lists).unwrap_or(-1),
+            pure,
+            move |given| {
+                let mut words = Vec::new();
+                for at in 0..given.len() {
+                    words.push(given.get::<Option<String>>(at)?.unwrap_or_default());
+                }
+                let words: Vec<_> = words.iter().map(String::as_str).collect();
+                Ok(rule(&words))
+            },
+        )?;
+    }
+    let (name, rule) = YEAR;
+    db.create_scalar_function(name, 1, pure, move |given| {
+        Ok(match given.get_raw(0) {
+            ValueRef::Text(text) => rule(&String::from_utf8_lossy(text)),
+            _ => None,
+        })
+    })
 }
 
 /// Reads a report as this account may, all of it at one instant, until the deadline.
@@ -83,8 +110,7 @@ fn reading<T>(
     db: &mut Connection,
     operator: StaffId,
     needed: &[Permission],
-    report: &Checked,
-    answers: &[Vec<Given>],
+    filled: Filled<'_>,
     limit: Duration,
     read: impl FnOnce(&Connection, &Query) -> rusqlite::Result<T>,
 ) -> Result<T, RunError> {
@@ -92,15 +118,19 @@ fn reading<T>(
         if error.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
             RunError::TooSlow {
                 limit,
-                advice: Narrow::of(report),
+                advice: Narrow::of(filled.report),
             }
         } else {
             RunError::Unavailable(error.to_string())
         }
     };
+    lend(db).map_err(failed)?;
     // A sort of many lines goes to a temporary file, not to memory as in the pooled readers.
     db.pragma_update(None, "temp_store", "FILE")
         .map_err(failed)?;
+    // The first statement of a connection reads the whole schema, which grows with each
+    // table: it is read here, before the deadline, which is for the report.
+    drop(db.prepare("SELECT 1 FROM staff_accounts").map_err(failed)?);
     let deadline = Instant::now() + limit;
     db.progress_handler(4096, Some(move || Instant::now() >= deadline))
         .map_err(failed)?;
@@ -123,7 +153,7 @@ fn reading<T>(
         branches: &branches,
         permissions: &permissions,
     };
-    let query = compile(report, answers, access)?;
+    let query = compile(filled, access)?;
     read(&tx, &query).map_err(failed)
 }
 

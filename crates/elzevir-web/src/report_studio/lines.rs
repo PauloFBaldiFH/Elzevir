@@ -3,6 +3,7 @@
 //! questions", item 9). The query already names the coded values of the library; what is left
 //! is the names of the product, amounts, and days.
 
+use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::reports::definition::{Checked, Column, Measure, Measurement, Reach, Show};
 use elzevir_app::reports::file::FileCell;
 use elzevir_app::reports::model::{Field, FixedList, Kind, Relation};
@@ -12,6 +13,7 @@ use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, Wor
 use elzevir_web_templates::{I18n, ReportHeading, ReportRunLines};
 
 use crate::circulation::money;
+use crate::icons::{carrier_badge, content_badge};
 use crate::record_fields::{agent_key, identifier_key, relation_key, subject_key};
 
 /// Every value of a list of the product with its name.
@@ -48,6 +50,12 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
                 kind.bibframe_property().to_owned()
             })
         }
+        FixedList::ContentKind => all(ContentKind::all(), ContentKind::code, |kind| {
+            t.get(content_badge(kind).label_key)
+        }),
+        FixedList::CarrierKind => all(CarrierKind::all(), CarrierKind::code, |kind| {
+            t.get(carrier_badge(kind).label_key)
+        }),
     }
 }
 
@@ -58,6 +66,17 @@ pub(super) fn heading(t: &I18n, through: Option<&Relation>, field: &Field) -> St
         Some(relation) => format!("{} · {name}", t.get(relation.label)),
         None => name,
     }
+}
+
+/// The name of a field, with each one read instead of it.
+fn named(t: &I18n, field: &Reach) -> String {
+    field
+        .each()
+        .map(|field| heading(t, field.steps.last().copied(), field.field))
+        .reduce(|first, second| {
+            t.get_texts("studio-field-or", &[("first", &first), ("second", &second)])
+        })
+        .unwrap_or_default()
 }
 
 /// What a column holds, which decides how its cells are written.
@@ -205,8 +224,7 @@ pub(super) fn shown(
 fn field(t: &I18n, column: &Column<Reach>) -> Heading {
     let Column { field, title } = column;
     Heading {
-        text: (title.clone())
-            .unwrap_or_else(|| heading(t, field.steps.last().copied(), field.field)),
+        text: (title.clone()).unwrap_or_else(|| named(t, field)),
         holds: holds(t, field.field.kind),
     }
 }
@@ -214,7 +232,9 @@ fn field(t: &I18n, column: &Column<Reach>) -> Heading {
 fn holds(t: &I18n, kind: Kind) -> Holds {
     match kind {
         // The query wrote the name of a coded value.
-        Kind::Identifier | Kind::Number | Kind::Text | Kind::Coded(_) => Holds::AsIs,
+        Kind::Identifier | Kind::Number | Kind::Text | Kind::CallNumber | Kind::Coded(_) => {
+            Holds::AsIs
+        }
         Kind::Money => Holds::Money,
         Kind::Date => Holds::Day,
         Kind::YesNo => Holds::YesNo,
@@ -235,7 +255,7 @@ fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
         Measurement::Greatest(_) => ("studio-measure-greatest", holds(t, kind)),
     };
     let text = measure.title.clone().unwrap_or_else(|| {
-        let field = heading(t, of.steps.last().copied(), of.field);
+        let field = named(t, of);
         t.get_with(key, "field", &field)
     });
     Heading { text, holds }

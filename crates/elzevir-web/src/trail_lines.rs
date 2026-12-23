@@ -9,8 +9,11 @@ use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
-use elzevir_app::trail::{Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What};
+use elzevir_app::trail::{
+    AuthorityEdited, Part, PartChange, PatronPart, TrailEntry, TrailReader, VendorPart, What,
+};
 use elzevir_domain::account::PaymentKind;
+use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, TrailChange, TrailLine};
 
 /// The names of the branches where the page's operations were made, by id. A branch that is
@@ -129,6 +132,7 @@ impl<'a> Words<'a> {
             desk: entry.desk().map(|desk| self.branch(desk.0)),
             what,
             changes,
+            undo: None,
         }
     }
 
@@ -156,6 +160,7 @@ impl<'a> Words<'a> {
                 barcode,
                 patron,
                 exception,
+                chosen_due,
                 ..
             } => {
                 let named = patron
@@ -165,11 +170,7 @@ impl<'a> Words<'a> {
                     ("barcode", barcode.as_deref().unwrap_or("")),
                     ("patron", &named),
                 ]);
-                let line = match exception {
-                    Some(exception) => format!("{sentence} {}", exception_text(t, exception)),
-                    None => sentence,
-                };
-                (line, Vec::new())
+                (done_text(t, sentence, chosen_due, exception), Vec::new())
             }
             What::Returned { barcode, date } => {
                 let line = said(&[("barcode", &barcode)]);
@@ -179,17 +180,9 @@ impl<'a> Words<'a> {
                 said(&[("state", if on { "on" } else { "off" })]),
                 Vec::new(),
             ),
-            What::Paid { kind, amount } => {
-                let kind = match kind {
-                    PaymentKind::Payment => "trail-paid-payment",
-                    PaymentKind::Writeoff => "trail-paid-writeoff",
-                    PaymentKind::Replacement => "trail-paid-replacement",
-                    PaymentKind::Compensation => "trail-paid-compensation",
-                };
-                (
-                    t.get_with(kind, "amount", &crate::circulation::money(t, amount)),
-                    Vec::new(),
-                )
+            What::Paid { kind, amount } => (paid_text(t, kind, amount), Vec::new()),
+            What::Restricted { until, reason } => {
+                (restricted_text(t, said(&[]), until, &reason), Vec::new())
             }
             What::Status { status, from, to } => (self.of_status(status, from, to), Vec::new()),
             What::Changed(parts) => (
@@ -203,6 +196,14 @@ impl<'a> Words<'a> {
                     None => (said(&[]), Vec::new()),
                 }
             }
+            What::HidFromPublic {
+                rules,
+                hides_emptied_records,
+                exempt_categories,
+            } => (
+                crate::opac_rules::said(t, rules, hides_emptied_records, exempt_categories),
+                Vec::new(),
+            ),
             What::Batch { number, undone, .. } => (
                 said(&[("batch", &number.to_string())]),
                 self.of_batch(number, undone),
@@ -215,25 +216,15 @@ impl<'a> Words<'a> {
             What::Chose {
                 choices, reason, ..
             } => {
-                let mut line = said(&[(
-                    "choices",
-                    &crate::circulation_choices::said_all(t, &choices),
-                )]);
-                if let Some(reason) = reason {
-                    line.push(' ');
-                    line.push_str(&t.get_with("choice-reason-said", "reason", &reason));
-                }
-                (line, Vec::new())
+                let choices = crate::circulation_choices::said_all(t, &choices);
+                let line = said(&[("choices", &choices)]);
+                (with_reason(t, line, reason.as_deref()), Vec::new())
             }
             What::ChoseForCatalog(choice) => (
                 said(&[("choices", &crate::bin_period::said(t, choice))]),
                 Vec::new(),
             ),
-            What::Renamed { was, became, terms } => (
-                self.renamed(was.as_deref(), &became, terms.as_deref()),
-                Vec::new(),
-            ),
-            What::SearchTerms(terms) => (search_terms(t, &terms), Vec::new()),
+            What::Authority(edited) => (authority_edited(t, &edited), Vec::new()),
         }
     }
 
@@ -268,22 +259,6 @@ impl<'a> Words<'a> {
             .filter(|done| !undone || done.part != Part::Patron(PatronPart::CategoryNotices))
             .map(said)
             .collect()
-    }
-
-    /// A heading and, when the trail knows it, the one it replaced; then the search-only
-    /// terms the same edit left.
-    fn renamed(&self, was: Option<&str>, became: &str, terms: Option<&[String]>) -> String {
-        let mut line = match was {
-            Some(was) => self
-                .t
-                .get_texts("trail-heading-changed", &[("was", was), ("became", became)]),
-            None => self.t.get_with("trail-heading-set", "became", became),
-        };
-        if let Some(terms) = terms {
-            line.push_str(". ");
-            line.push_str(&search_terms(self.t, terms));
-        }
-        line
     }
 
     /// A branch by its name, or by its number once it is gone.
@@ -407,6 +382,66 @@ fn patron_part_label(part: PatronPart) -> &'static str {
     }
 }
 
+/// What was received, forgiven or charged back, and how much.
+fn paid_text(t: &I18n, kind: PaymentKind, amount: Money) -> String {
+    let kind = match kind {
+        PaymentKind::Payment => "trail-paid-payment",
+        PaymentKind::Writeoff => "trail-paid-writeoff",
+        PaymentKind::Replacement => "trail-paid-replacement",
+        PaymentKind::Compensation => "trail-paid-compensation",
+    };
+    t.get_with(kind, "amount", &crate::circulation::money(t, amount))
+}
+
+/// The line of a restriction the staff placed or lifted, `said`: until when it holds, and why
+/// (suspension.md, item 20).
+fn restricted_text(
+    t: &I18n,
+    mut said: String,
+    until: Option<jiff::civil::Date>,
+    reason: &str,
+) -> String {
+    if let Some(until) = until {
+        let day = crate::patrons::shown(t, until);
+        said.push(' ');
+        said.push_str(&t.get_with("trail-restricted-until", "date", &day));
+    }
+    if !reason.is_empty() {
+        said.push(' ');
+        said.push_str(&t.get_with("choice-reason-said", "reason", reason));
+    }
+    said
+}
+
+/// The line of a policy choice, with why when a reason was given.
+fn with_reason(t: &I18n, line: String, reason: Option<&str>) -> String {
+    match reason {
+        Some(reason) => format!(
+            "{line} {}",
+            t.get_with("choice-reason-said", "reason", reason)
+        ),
+        None => line,
+    }
+}
+
+/// A checkout's or a renewal's line, with the due date the desk asked for (checkout.md,
+/// item 37) and the exception it went through.
+fn done_text(
+    t: &I18n,
+    sentence: String,
+    chosen_due: Option<jiff::civil::Date>,
+    exception: Option<DeskException>,
+) -> String {
+    let due = chosen_due
+        .map(|due| t.get_with("trail-chosen-due", "date", &crate::patrons::shown(t, due)));
+    let exception = exception.map(|exception| exception_text(t, exception));
+    [Some(sentence), due, exception]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// The words a line that went through a desk exception ends with (desk-exceptions.md,
 /// item 14): the reason as it was named then, and what the desk wrote.
 fn exception_text(t: &I18n, exception: DeskException) -> String {
@@ -435,11 +470,35 @@ fn return_date_text(t: &I18n, date: &ReturnDate) -> String {
     t.get_with(key, "date", &crate::return_when::moment(t, at))
 }
 
-/// What an edit of an authority says of its search-only terms (authorities.md, item 62).
-fn search_terms(t: &I18n, terms: &[String]) -> String {
-    if terms.is_empty() {
-        t.get("trail-search-terms-none")
-    } else {
-        t.get_with("trail-search-terms", "terms", &terms.join("; "))
+/// What an edit of an authority left: its heading, search-only terms and own identifiers
+/// (authorities.md, items 62 and 72).
+fn authority_edited(t: &I18n, edited: &AuthorityEdited) -> String {
+    let mut said = Vec::new();
+    if let Some(became) = &edited.became {
+        said.push(match &edited.was {
+            Some(was) => t.get_texts("trail-heading-changed", &[("was", was), ("became", became)]),
+            None => t.get_with("trail-heading-set", "became", became),
+        });
     }
+    for (values, key, none) in [
+        (
+            &edited.terms,
+            "trail-search-terms",
+            "trail-search-terms-none",
+        ),
+        (
+            &edited.identifiers,
+            "trail-identifiers",
+            "trail-identifiers-none",
+        ),
+    ] {
+        if let Some(values) = values {
+            said.push(if values.is_empty() {
+                t.get(none)
+            } else {
+                t.get_with(key, "values", &values.join("; "))
+            });
+        }
+    }
+    said.join(". ")
 }

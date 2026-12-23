@@ -36,6 +36,11 @@ pub enum Operation {
         /// Interface language, `en` or `pt-BR`.
         language: String,
     },
+    /// Choose who opens the library on its own network; the server applies it when it restarts.
+    Network {
+        /// `here`, `catalog` or `all`: nobody else, the catalog alone, or the staff area too.
+        reach: String,
+    },
     /// Choose the library's time zone in its data folder; the server applies it when it restarts.
     TimeZone {
         /// IANA name, such as `America/Bahia`.
@@ -48,6 +53,8 @@ pub enum Operation {
     },
     /// Request an operating-system reboot.
     Reboot,
+    /// Delete the copies that earlier restores kept and whose time has passed.
+    RemoveExpiredCopies,
     /// Create an encrypted managed backup.
     BackupNow {
         /// Scope and compression.
@@ -125,8 +132,10 @@ impl Operation {
             Self::Server(action) => action.key(),
             Self::Settings { .. } => "op-settings",
             Self::TimeZone { .. } => "zone-title",
+            Self::Network { .. } => "network-title",
             Self::Restart { .. } => "op-restart",
             Self::Reboot => "op-reboot",
+            Self::RemoveExpiredCopies => "op-previous-remove",
             Self::BackupNow { .. } => "op-backup-now",
             Self::VerifyArtifact(_) => "bc-verify-selected",
             Self::VerifyLatest => "op-backup-verify",
@@ -192,6 +201,10 @@ pub struct Job {
 pub struct RestoreReview {
     /// One-use handle bound to the operator session.
     pub token: String,
+    /// Name of the library in the backup, when the backup holds its settings.
+    pub library: Option<String>,
+    /// The backup holds cloud connections or schedules, which wait after the restore.
+    pub cloud: bool,
     /// Archive identity.
     pub id: String,
     /// Format verified while opening the archive.
@@ -200,8 +213,6 @@ pub struct RestoreReview {
     pub file: String,
     /// Manifest timestamp.
     pub created: String,
-    /// Schema of the snapshot database.
-    pub schema: i64,
     /// Authenticated backup scope.
     pub scope: crate::BackupScope,
     /// The personal installation was stopped and bound to its configuration at validation.
@@ -467,6 +478,8 @@ pub struct Form {
     /// Current restore path check for each input.
     pub(crate) target_page: usize,
     pub(crate) checks: [crate::restore_paths::Checked; 2],
+    /// The backup was picked in the list, so it is checked as soon as it proves readable.
+    pub(crate) check_when_readable: bool,
     /// Localized paste feedback.
     pub(crate) notice: Option<&'static str>,
     /// Translation keys for the fields.
@@ -487,6 +500,7 @@ pub(crate) fn choices(label: &str) -> Option<&'static [(&'static str, &'static s
             ("catalog", "publish-reach-catalog"),
             ("all", "publish-reach-all"),
         ]),
+        crate::network_view::REACH => Some(crate::network_view::CHOICES),
         "restore-decision" => Some(&[("back", "restore-back"), ("apply", "restore-apply")]),
         crate::publication::ROUTE => Some(&[
             ("direct", "publish-route-direct"),
@@ -600,6 +614,7 @@ impl Form {
                 vec![name.clone(), listen.clone(), language.clone()],
             ),
             Operation::TimeZone { name } => (vec!["zone-search"], vec![name.clone()]),
+            Operation::Network { reach } => (vec![crate::network_view::REACH], vec![reach.clone()]),
             Operation::Server(_)
             | Operation::InstallRclone
             | Operation::CheckUpdates
@@ -607,6 +622,7 @@ impl Form {
             | Operation::Update { .. }
             | Operation::Reopen
             | Operation::Reboot
+            | Operation::RemoveExpiredCopies
             | Operation::VerifyArtifact(_)
             | Operation::VerifyLatest => (vec![], vec![]),
             Operation::ExportLatest { output } => {
@@ -658,6 +674,7 @@ impl Form {
             field,
             target_page: 0,
             checks: Default::default(),
+            check_when_readable: false,
             notice: None,
             values,
             labels,
@@ -801,10 +818,14 @@ impl Form {
                 listen: values.next()?,
                 language: values.next()?,
             },
+            Operation::Network { .. } => Operation::Network {
+                reach: values.next()?,
+            },
             Operation::TimeZone { .. } => Operation::TimeZone {
                 name: values.next()?,
             },
             Operation::Reboot => Operation::Reboot,
+            Operation::RemoveExpiredCopies => Operation::RemoveExpiredCopies,
             Operation::BackupNow { .. } => Operation::BackupNow {
                 options: crate::BackupOptions {
                     scope: match values.next()?.as_str() {

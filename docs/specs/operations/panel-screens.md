@@ -78,11 +78,11 @@ section to Home. It never sends, confirms or stops anything. `Q` leaves the pane
 | --- | --- | --- |
 | Home | Is the library running and protected? | Create a backup, restart, stop, test access |
 | Health | Is something wrong, and what do I send to who helps me? | Check now, save the support file |
-| Access | On which address does it open, and for whom? | Test local access, copy and open each address, publish, change, try again, unpublish |
+| Access | On which address does it open, and for whom? | Test local access, copy and open each address, open to the local network, publish, change, try again, unpublish |
 | Backup | Which copies exist and when is the next one? | See [operations-panel.md](operations-panel.md) and, for Cloud, [cloud.md](cloud.md#the-cloud-page) |
 | Updates | Is there a newer version? | Search, install, reopen the panel in the version just installed, recover an installation that stopped halfway, get rclone, update the tunnel's program when it is in use |
 | Service | Is the server running, and who starts it? | Start, stop, restart, restart the computer |
-| Settings | What is this library's name, address, language and time? | Edit, choose the time zone, create another administrator |
+| Settings | What is this library's name, address, language and time? | Edit, choose the time zone, create another administrator; after something is saved, Restart now |
 
 Home also names the next step while the library is not protected: first the [time zone](#3-time), when the computer has
 none, then turn on the automatic backup, then keep a copy outside this computer ([cloud.md](cloud.md#the-cloud-page)). It is one button beside the title, it needs the server
@@ -98,7 +98,9 @@ GitHub was out of reach, the version did not work and the previous one came back
 administrator. An Elzevir installed by the desktop window or by a package manager explains that it is updated there and
 offers no installation ([distribution.md](distribution.md#personal-installation-update)).
 
-The Access section says who can open the current address: only this computer, or also the local network. The
+The Access section says who can open the current address: only this computer, or also the local network. Local network
+changes it with one question and shows the address to type on the other computers
+([access-addresses.md](access-addresses.md#7-the-access-section-of-the-panel)). The
 test runs on this computer and does not prove access from another one.
 
 Its Internet card holds the publication ([publishing.md](publishing.md), [tunnel.md](tunnel.md)). The form asks first how
@@ -120,6 +122,8 @@ the wheel scrolls the cards. A button acts when it is released over the place wh
 the absence of internal terms, the time zone, `Esc` and the dialogs. The scripts in `tools/panel/` drive the real
 binary in a terminal with a fictional library.
 `tests/publication.rs` covers the Internet card, its form and every problem in both languages, and
+`tools/panel/capture_network.py` opens the library to the network and closes it, checking each answer at the network
+address of the computer.
 `tools/panel/capture_publication.py` publishes and unpublishes through the panel against a local test authority.
 
 ## 9. Out of scope

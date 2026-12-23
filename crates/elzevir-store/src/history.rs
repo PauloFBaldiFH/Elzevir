@@ -4,6 +4,7 @@
 
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::history::{HistoryReader, ImportOrigin, LoggedCommand, pairs};
+use elzevir_app::undo::{KeptSave, Saved};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, params};
@@ -35,6 +36,7 @@ impl HistoryReader for ElzevirStore {
                         |row| {
                             Ok((
                                 LoggedCommand {
+                                    seq: row.get(4)?,
                                     at: row.get(0)?,
                                     actor: row.get(1)?,
                                     command: row.get(2)?,
@@ -60,6 +62,18 @@ impl HistoryReader for ElzevirStore {
                     })
                     .collect::<rusqlite::Result<Vec<_>>>()
             })
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn last_save(&self, saved: &[Saved]) -> Result<Option<i64>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::record_bin::last_save(c, saved))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn save(&self, seq: i64) -> Result<Option<KeptSave>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::record_bin::kept_save(c, seq))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

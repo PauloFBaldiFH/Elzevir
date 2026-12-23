@@ -15,6 +15,7 @@ use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::starting_rules::StartingRules;
 use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
+use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::account_messages::AccountMessage;
@@ -128,6 +129,9 @@ pub enum CirculationCommand {
         /// Which restriction.
         kind: RestrictionKind,
     },
+    /// The restrictions the staff place by their own decision, and their types
+    /// (docs/specs/circulation/suspension.md, items 14 to 21).
+    StaffRestriction(crate::restrictions::StaffRestrictionCommand),
     /// Sets the library's text of a notice, or goes back to the built-in one
     /// (docs/specs/circulation/notices.md).
     SetNoticeText {
@@ -206,6 +210,15 @@ pub enum CirculationCommand {
     QueueHoldReminders {
         /// When, in the library's time zone.
         at: Zoned,
+    },
+    /// The branch was told today of its overdue notices that wait on paper, or its mail
+    /// server refused the message for good: not told again today
+    /// (docs/specs/circulation/notices.md, item 33e).
+    MarkOverdueReport {
+        /// The branch.
+        branch: BranchId,
+        /// The day, in the library's time zone.
+        day: Date,
     },
     /// Queues the welcome of a new patron or the warning of a new password
     /// (docs/specs/circulation/account-messages.md). Whether it goes is the policy's.
@@ -294,11 +307,13 @@ impl CirculationCommand {
             Self::SetShortNoticeText { .. } => "circ.set_short_notice_text",
             Self::ReadTelegram { .. } => "circ.read_telegram",
             Self::LiftRestriction { .. } => "circ.lift_restriction",
+            Self::StaffRestriction(command) => command.kind(),
             Self::QueueOverdueNotices { .. } => "circ.queue_overdue_notices",
             Self::SetDueNotices { .. } => "circ.set_due_notices",
             Self::QueueDueNotices { .. } => "circ.queue_due_notices",
             Self::QueueExpiryNotices { .. } => "circ.queue_expiry_notices",
             Self::QueueHoldReminders { .. } => "circ.queue_hold_reminders",
+            Self::MarkOverdueReport { .. } => "circ.mark_overdue_report",
             Self::QueueAccountMessage { .. } => "circ.queue_account_message",
             Self::AutoRenew { .. } => "circ.auto_renew",
         }
@@ -460,6 +475,10 @@ pub enum CirculationOutput {
     HoldMoved(crate::hold_queue::HoldMoved),
     /// A cancellation reason was added, renamed or removed.
     CancellationReasonChanged,
+    /// The staff restricted a patron.
+    Restricted(crate::restrictions::RestrictionId),
+    /// A restriction type was added, renamed or removed.
+    RestrictionTypeChanged,
     /// An Item was set aside for a hold.
     HoldSetAside(SetAside),
     /// How many waiting holds were cancelled for being past their last day.
@@ -524,6 +543,8 @@ pub enum CirculationOutput {
         /// Notices queued.
         queued: usize,
     },
+    /// The branch is not told again today of its overdue notices that wait on paper.
+    OverdueReportMarked,
     /// What the daily run of the hold reminders did.
     HoldRemindersQueued {
         /// Reminders queued.
@@ -635,6 +656,9 @@ pub enum CirculationRefusal {
     /// The patron has no restriction of that kind.
     #[error("the patron has no such restriction")]
     NoRestriction,
+    /// A restriction by the staff, its lifting or a restriction type was refused.
+    #[error(transparent)]
+    Restriction(#[from] crate::restrictions::RestrictionRefusal),
     /// An Item's status or a status name was refused.
     #[error(transparent)]
     ItemStatus(#[from] crate::item_status::ItemStatusRefusal),
@@ -697,6 +721,7 @@ impl CirculationRefusal {
             Self::DueNotices(DueNoticesError::Days) => "due-notices-error-days",
             Self::DueNotices(DueNoticesError::Digest) => "due-notices-error-digest",
             Self::NoRestriction => "restriction-error-none",
+            Self::Restriction(refusal) => refusal.message_key(),
             Self::ItemStatus(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
         }

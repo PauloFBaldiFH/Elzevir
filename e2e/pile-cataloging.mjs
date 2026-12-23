@@ -171,6 +171,13 @@ async function withTheMode(name, browser, base, dir) {
   }
   assert.equal(await page.locator(".pile-count").textContent(), "Books: 10 · Items: 11", name);
   for (let n = 1; n <= 10; n += 1) assert.deepEqual(barcodes(dir, title(n)), n === 3 ? ["P3A", "P3B"] : [`P${n}A`], `${name}: book ${n}`);
+  // The labels of the whole pile, in the order the Items were saved.
+  assert.equal(await page.locator(".pile-labels span").textContent(), "Labels of this pile: 11", name);
+  const address = await page.locator(".pile-labels a").first().getAttribute("href");
+  const labels = await context.newPage();
+  await labels.goto(new URL(address, base).href);
+  assert.match(await labels.locator(".label-print-summary").textContent(), /\b11\b/, `${name}: the print form takes the eleven Items`);
+  await labels.close();
   assert.equal(barcodes(dir, "Another edition of book 6").length, 0, `${name}: the draft not chosen stored nothing`);
   const pressed = keys();
   await failures(name, page, press, scan, dir);

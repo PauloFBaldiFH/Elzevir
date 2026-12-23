@@ -687,6 +687,21 @@ pub(crate) struct Extracted {
     pub manifest: Manifest,
 }
 
+impl Extracted {
+    /// The name of the library in the settings of the archive. A backup of the data alone has none.
+    pub(crate) fn library(&self) -> Option<String> {
+        let file = self.directory.path().join("server.toml");
+        crate::server_config::library_name(&std::fs::read_to_string(file).ok()?)
+    }
+
+    /// Whether the archive holds cloud connections or schedules, which a restore pauses.
+    pub(crate) fn cloud(&self) -> bool {
+        ["cloud.json", "cloud-plans.json"]
+            .iter()
+            .any(|name| self.directory.path().join(name).is_file())
+    }
+}
+
 /// Extracts only declared regular entries, with byte limits and full authentication.
 pub(crate) fn extract_full(input: &Path, key_file: &Path) -> Result<Extracted, String> {
     let extracted = extract(input, key_file)?;

@@ -3,6 +3,7 @@
 //! (docs/specs/catalog/z3950-client.md, items 4 to 13), encoded and read with [`crate::ber`].
 
 use elzevir_app::drafts::{DraftField, DraftQuery};
+pub use elzevir_app::source_servers::RecordSyntax;
 
 use crate::ber::{
     self, BerError, Class, EXTERNAL, Element, INTEGER, OBJECT_IDENTIFIER, OCTET_STRING, context,
@@ -13,6 +14,17 @@ use crate::ber::{
 const BIB1: [u32; 6] = [1, 2, 840, 10003, 3, 1];
 /// The USMARC (MARC21) record syntax.
 pub const USMARC: [u32; 6] = [1, 2, 840, 10003, 5, 10];
+/// The UNIMARC record syntax.
+pub const UNIMARC: [u32; 6] = [1, 2, 840, 10003, 5, 1];
+
+/// The object identifier of a record syntax.
+const fn oid_of(syntax: RecordSyntax) -> [u32; 6] {
+    match syntax {
+        RecordSyntax::Usmarc => USMARC,
+        RecordSyntax::Unimarc => UNIMARC,
+    }
+}
+
 /// Longest diagnostic text kept, as in the SRU client.
 const MAX_DIAGNOSTIC_CHARS: usize = 300;
 /// Message and record size offered in the Init.
@@ -55,6 +67,8 @@ impl Diagnostic {
 pub enum PresentRecord {
     /// A MARC21 record, as the ISO 2709 bytes the server sent.
     Marc(Vec<u8>),
+    /// A UNIMARC record, as the ISO 2709 bytes the server sent.
+    Unimarc(Vec<u8>),
     /// A diagnostic in its place, or a record in another syntax (item 10).
     Unusable,
 }
@@ -209,9 +223,9 @@ fn rpn(fields: &[(DraftField, &str)]) -> Vec<u8> {
     tree
 }
 
-/// The Present of `count` records from position `start`, from 1 (item 9).
+/// The Present of `count` records in `syntax` from position `start`, from 1 (item 9).
 #[must_use]
-pub fn present_request(start: u64, count: u32) -> Vec<u8> {
+pub fn present_request(start: u64, count: u32, syntax: RecordSyntax) -> Vec<u8> {
     context_of(
         PRESENT_REQUEST,
         &[
@@ -220,7 +234,7 @@ pub fn present_request(start: u64, count: u32) -> Vec<u8> {
             context_integer(29, i64::from(count)),
             // simple [19] ElementSetNames, the generic name F (full).
             context_of(19, &[context(0, b"F")]),
-            context(104, &ber::oid_content(&USMARC)),
+            context(104, &ber::oid_content(&oid_of(syntax))),
         ],
     )
 }
@@ -321,7 +335,8 @@ fn default_diagnostic(format: &Element<'_>) -> Result<Diagnostic, BerError> {
 }
 
 /// One `NamePlusRecord`: `record [1] { retrievalRecord [1] EXTERNAL | surrogateDiagnostic
-/// [2] ... }`. Only a USMARC record carried as octets is usable.
+/// [2] ... }`. Only a USMARC or
+/// UNIMARC record carried as octets is usable.
 fn present_record(name_plus_record: &Element<'_>) -> Result<PresentRecord, BerError> {
     let parts = name_plus_record.children()?;
     let Some(record) = field(&parts, 1) else {
@@ -347,6 +362,9 @@ fn present_record(name_plus_record: &Element<'_>) -> Result<PresentRecord, BerEr
     match (syntax.as_deref(), octets) {
         (Some(syntax), Some(octets)) if syntax == USMARC && !octets.constructed => {
             Ok(PresentRecord::Marc(octets.content.to_vec()))
+        }
+        (Some(syntax), Some(octets)) if syntax == UNIMARC && !octets.constructed => {
+            Ok(PresentRecord::Unimarc(octets.content.to_vec()))
         }
         _ => Ok(PresentRecord::Unusable),
     }
@@ -483,7 +501,7 @@ mod tests {
 
     #[test]
     fn the_present_asks_for_full_marc21_records_by_position() {
-        let encoded = present_request(21, 17);
+        let encoded = present_request(21, 17, RecordSyntax::Usmarc);
         let all = ber::read(&encoded).unwrap().0.children().unwrap();
         assert_eq!(field(&all, 30).unwrap().integer().unwrap(), 21);
         assert_eq!(field(&all, 29).unwrap().integer().unwrap(), 17);

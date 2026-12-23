@@ -4,10 +4,18 @@
 mod circulation;
 #[cfg(test)]
 mod compiler_tests;
+#[cfg(test)]
+mod corpus;
+#[cfg(test)]
+mod corpus_tests;
+#[cfg(test)]
+mod described_tests;
 mod fund_orders;
 pub(crate) mod library;
 #[cfg(test)]
 mod model_tests;
+#[cfg(test)]
+mod population_compiled_tests;
 #[cfg(test)]
 mod population_tests;
 #[cfg(test)]
@@ -156,8 +164,7 @@ impl ReportReader for ElzevirStore {
     fn visit_report(
         &self,
         operator: StaffId,
-        report: &elzevir_app::reports::definition::Checked,
-        answers: &[Vec<elzevir_app::reports::compiler::Given>],
+        filled: elzevir_app::reports::compiler::Filled<'_>,
         visit: &mut dyn FnMut(
             Vec<Option<elzevir_app::reports::studio::Cell>>,
         ) -> std::ops::ControlFlow<()>,
@@ -166,14 +173,7 @@ impl ReportReader for ElzevirStore {
             .readers()
             .export_reader()
             .map_err(|error| RunError::Unavailable(error.to_string()))?;
-        run::visit(
-            &mut reader,
-            operator,
-            report,
-            answers,
-            EXPORT_DEADLINE,
-            visit,
-        )
+        run::visit(&mut reader, operator, filled, EXPORT_DEADLINE, visit)
     }
 
     fn list_choices(

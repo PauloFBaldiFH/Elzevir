@@ -97,6 +97,17 @@ pub struct CoverOption {
     pub chosen: bool,
 }
 
+/// Another answer about the cover: the expected issue did not come, or it is a supplement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoverOther {
+    /// What the form sends for it.
+    pub value: String,
+    /// The answer, in words.
+    pub text: String,
+    /// The branch its subscription sends it to.
+    pub branch: String,
+}
+
 /// The choice of the issue a cover is for.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CoverChoice {
@@ -108,6 +119,10 @@ pub struct CoverChoice {
     pub unmatched: bool,
     /// The issues.
     pub options: Vec<CoverOption>,
+    /// The expected issues that may not have come, one per subscription.
+    pub absent: Vec<CoverOther>,
+    /// A supplement or special issue, one answer per subscription.
+    pub supplements: Vec<CoverOther>,
 }
 
 /// The answer to one reading.
@@ -156,4 +171,23 @@ pub struct StaffCoverReceiving<'a> {
     pub csrf: &'a str,
     /// The answer to the reading just made.
     pub answer: CoverAnswer,
+}
+
+impl StaffCoverReceiving<'_> {
+    /// The count of the sequence, with places the script fills.
+    fn count(&self) -> String {
+        self.t.get_texts(
+            "cover-count",
+            &[
+                ("done", "{done}"),
+                ("asking", "{asking}"),
+                ("refused", "{refused}"),
+            ],
+        )
+    }
+
+    /// The line of a reading the server did not answer, with a place for its code.
+    fn failed(&self) -> String {
+        self.t.get_with("bar-strip-failed", "code", "{code}")
+    }
 }

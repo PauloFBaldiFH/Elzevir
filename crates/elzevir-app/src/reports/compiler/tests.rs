@@ -15,12 +15,26 @@ const NOBODY: Access<'static> = Access {
     permissions: &BTreeSet::new(),
 };
 
+/// An account that may see every field of the catalog.
+fn cataloger() -> BTreeSet<Permission> {
+    BTreeSet::from([Permission::Cataloguing])
+}
+
+/// These answers on a Sunday in March.
+fn filled<'a>(report: &'a Checked, answers: &'a [Vec<Given>]) -> Filled<'a> {
+    Filled {
+        report,
+        answers,
+        today: jiff::civil::date(2026, 3, 15),
+    }
+}
+
 fn query(body: &Value, answers: &[Vec<Given>]) -> Query {
-    compile(&open(&body.to_string()).unwrap(), answers, NOBODY).unwrap()
+    compile(filled(&open(&body.to_string()).unwrap(), answers), NOBODY).unwrap()
 }
 
 fn compile_for_nobody(report: &Checked, answers: &[Vec<Given>]) -> Result<(), CompileError> {
-    compile(report, answers, NOBODY).map(|_| ())
+    compile(filled(report, answers), NOBODY).map(|_| ())
 }
 
 #[test]
@@ -83,7 +97,8 @@ fn the_limit_is_the_end_of_the_last_page() {
     let query = query(&body, &[]);
     let page = |skip, most| {
         let page = query.lines(skip, most);
-        let tail = "\nORDER BY 1 DESC, t1.id, t1.id\nLIMIT ?1 OFFSET ?2";
+        let tail = "\nORDER BY CASE WHEN t1.name <> '' THEN filed(t1.name) END DESC, t1.id, t1.id\
+                    \nLIMIT ?1 OFFSET ?2";
         assert!(page.sql.ends_with(tail), "{}", page.sql);
         page.values
     };
@@ -118,13 +133,13 @@ fn a_field_with_a_permission_is_refused_without_it_even_in_a_filter() {
         ..NOBODY
     };
     assert_eq!(
-        compile_under(&report, &[], NOBODY, rules).unwrap_err(),
+        compile_under(filled(&report, &[]), NOBODY, rules).unwrap_err(),
         CompileError::Forbidden {
             field: "heading",
             permission: Permission::OperateDesk
         }
     );
-    assert!(compile_under(&report, &[], desk, rules).is_ok());
+    assert!(compile_under(filled(&report, &[]), desk, rules).is_ok());
 }
 
 /// Entities read here as if each row belonged to a branch, as a loan will.
@@ -163,7 +178,7 @@ fn a_row_out_of_reach_leaves_the_row_that_points_to_it() {
         ..NOBODY
     };
     let report = open(&body.to_string()).unwrap();
-    let query = compile_under(&report, &[], access, rules).unwrap();
+    let query = compile_under(filled(&report, &[]), access, rules).unwrap();
     assert_eq!(
         query.lines.sql,
         "SELECT CASE WHEN t2.title <> '' THEN t2.title END, t3.id\n\
@@ -195,7 +210,8 @@ proptest! {
             let drawn = any_report::draw(&choices, other);
             let report = open(&drawn.body.to_string())
                 .unwrap_or_else(|error| panic!("{error}: {}", drawn.body));
-            compile(&report, &drawn.answers, NOBODY).unwrap()
+            let access = Access { permissions: &cataloger(), ..NOBODY };
+            compile(filled(&report, &drawn.answers), access).unwrap()
         });
         for (one, other) in [
             (one.lines(0, 1), other.lines(9, 9)),
@@ -218,7 +234,8 @@ proptest! {
         let drawn = any_report::draw(&choices, false);
         let report = open(&drawn.body.to_string()).unwrap();
         let rules = Rules { scope: scoped, ..DECLARED };
-        let query = compile_under(&report, &drawn.answers, NOBODY, rules).unwrap();
+        let access = Access { permissions: &cataloger(), ..NOBODY };
+        let query = compile_under(filled(&report, &drawn.answers), access, rules).unwrap();
         for Statement { sql, values } in [&query.lines, &query.total] {
             let granted = "of_branch IN (SELECT value FROM json_each(";
             for (table, alias) in tables(sql) {

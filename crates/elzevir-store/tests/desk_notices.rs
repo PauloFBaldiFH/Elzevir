@@ -26,6 +26,8 @@ use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
 use jiff::civil::date;
 
+mod event_notices;
+
 fn submit(
     store: &ElzevirStore,
     command: WriteCommand,
@@ -241,6 +243,7 @@ impl Library {
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at: at(day),
             })),
         );
@@ -333,7 +336,7 @@ fn a_visit_gives_one_notice_of_each_kind_until_the_sender_runs() {
     // with the new due date.
     library.take_back("0001", library.annex, "2026-12-02");
     library.lend("0001", ana, "2026-12-02");
-    // A renewal at the desk sends nothing (item 12).
+    // A renewal sends nothing until the library turns its notice on (item 12).
     let renewed = submit(
         &library.store,
         WriteCommand::Circulation(CirculationCommand::Renew(RenewRequest {
@@ -421,7 +424,7 @@ fn migration_132_keeps_the_notices_and_their_items() {
     assert_eq!(pending[0].items.len(), before.len());
 }
 
-/// docs/specs/circulation/patrons.md, item 76: the notices of the desk, as the holds, the
+/// docs/specs/circulation/patrons.md, item 77: the notices of the desk, as the holds, the
 /// suggestions and the serial alerts, ask the same place for the address.
 #[test]
 fn the_notice_of_a_checkout_goes_to_the_address_of_the_choice() {

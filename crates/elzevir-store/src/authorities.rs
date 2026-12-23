@@ -17,6 +17,7 @@ use elzevir_domain::catalog::{
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::authority_impact::{AGENT_WORKS, SUBJECT_WORKS};
+use crate::authority_own_identifiers as own_identifiers;
 use crate::authority_search_terms as search_terms;
 use crate::catalog::{
     exists, link_contributions_at, link_subjects_at, name_parts_column, name_parts_of_column,
@@ -91,6 +92,9 @@ pub(crate) fn update_agent(
             }
             AgentChange::SearchTerms(terms) => {
                 search_terms::replace(connection, LinkedAuthority::Agent(agent), terms)?;
+            }
+            AgentChange::Identifiers(values) => {
+                own_identifiers::replace(connection, LinkedAuthority::Agent(agent), values)?;
             }
         }
     }
@@ -187,6 +191,9 @@ pub(crate) fn update_subject(
             }
             AgentChange::SearchTerms(terms) => {
                 search_terms::replace(connection, LinkedAuthority::Subject(subject), terms)?;
+            }
+            AgentChange::Identifiers(values) => {
+                own_identifiers::replace(connection, LinkedAuthority::Subject(subject), values)?;
             }
         }
     }
@@ -297,6 +304,18 @@ fn rename(
         }
     }
     Ok(())
+}
+
+/// What naming `authority` differently changes: every Work that names it, and the
+/// Instances of those Works.
+pub(crate) fn renamed(
+    tx: &WriteTx<'_>,
+    authority: LinkedAuthority,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    match authority {
+        LinkedAuthority::Agent(agent) => records_changed(tx, AGENT_WORKS, agent.0),
+        LinkedAuthority::Subject(subject) => records_changed(tx, SUBJECT_WORKS, subject.0),
+    }
 }
 
 /// Every Work `works` (a constant selecting Work ids by `?1`) names and every Instance of
@@ -509,8 +528,6 @@ fn next_position(connection: &Connection, sql: &str, work: i64) -> Result<i64, S
 }
 
 impl ElzevirStore {
-    /// The distinct identifiers `sql` (a constant taking the authority as `?1` and the
-    /// limit as `?2`) selects, up to [`MAX_IDENTIFIERS`].
     /// The search-only terms of an authority, in order.
     fn search_terms(&self, authority: LinkedAuthority) -> Result<Vec<String>, CatalogReadError> {
         self.readers()
@@ -518,6 +535,15 @@ impl ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    /// The identifiers of an authority that are its own, in order.
+    fn own_identifiers(&self, authority: LinkedAuthority) -> Result<Vec<String>, CatalogReadError> {
+        self.readers()
+            .read(|c| own_identifiers::values(c, authority))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    /// The distinct identifiers `sql` (a constant taking the authority as `?1` and the
+    /// limit as `?2`) selects, up to [`MAX_IDENTIFIERS`].
     fn identifiers(
         &self,
         sql: &'static str,
@@ -584,12 +610,15 @@ impl AuthorityReader for ElzevirStore {
                     works: usize::try_from(works).unwrap_or_default(),
                     instances: usize::try_from(instances).unwrap_or_default(),
                     search_terms: self.search_terms(LinkedAuthority::Agent(id))?,
+                    own_identifiers: self.own_identifiers(LinkedAuthority::Agent(id))?,
                     identifiers: self.identifiers(
                         "SELECT DISTINCT i.kind, i.value FROM contribution_identifiers i
                          JOIN contributions c ON c.work_id = i.work_id
                                              AND c.position = i.contribution
                          WHERE c.agent_id = ?1 UNION SELECT i.kind,i.value FROM authority_identifiers i
-                         JOIN authority_nodes n ON n.id=i.node_id WHERE n.agent_id=?1 ORDER BY 1,2 LIMIT ?2",
+                         JOIN authority_nodes n ON n.id=i.node_id WHERE n.agent_id=?1
+                         UNION SELECT kind, value FROM agent_own_identifiers WHERE agent_id = ?1
+                         ORDER BY 1,2 LIMIT ?2",
                         id.0,
                     )?,
                 })
@@ -639,12 +668,15 @@ impl AuthorityReader for ElzevirStore {
                     works: usize::try_from(works).unwrap_or_default(),
                     instances: usize::try_from(instances).unwrap_or_default(),
                     search_terms: self.search_terms(LinkedAuthority::Subject(id))?,
+                    own_identifiers: self.own_identifiers(LinkedAuthority::Subject(id))?,
                     identifiers: self.identifiers(
                         "SELECT DISTINCT i.kind, i.value FROM subject_identifiers i
                          JOIN work_subjects w ON w.work_id = i.work_id
                                              AND w.position = i.subject
                          WHERE w.subject_id = ?1 UNION SELECT i.kind,i.value FROM authority_identifiers i
-                         JOIN authority_nodes n ON n.id=i.node_id WHERE n.subject_id=?1 ORDER BY 1,2 LIMIT ?2",
+                         JOIN authority_nodes n ON n.id=i.node_id WHERE n.subject_id=?1
+                         UNION SELECT kind, value FROM subject_own_identifiers WHERE subject_id = ?1
+                         ORDER BY 1,2 LIMIT ?2",
                         id.0,
                     )?,
                 })

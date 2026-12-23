@@ -96,8 +96,12 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         // Everything that went for good, and the records its Items had (record-bin.md, item
         // 46).
         CatalogOutput::Purged(purged) => with_records(&purged.blocks, &purged.records),
-        // Every block that went back, and the records of the Items (undo.md, item 16).
+        // Every block that went back, and the records of the Items (undo.md, item 23).
         CatalogOutput::Undone(undone) => with_records(&undone.blocks, &undone.records),
+        // Both records, the Work the absorbed one was of, and each entity that names the
+        // other of the two now (record-merge.md, item 19).
+        CatalogOutput::Merged(merged) => merged.entities(),
+        CatalogOutput::Unmerged(unmerged) => unmerged.entities(),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -150,6 +154,8 @@ fn each_instance(instances: impl Iterator<Item = InstanceId>) -> Vec<EntityRef> 
 /// One entry of the `audit_log` that touched an entity, as the store reads it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LoggedCommand {
+    /// Its place in the log.
+    pub seq: i64,
     /// When it was applied, `YYYY-MM-DDTHH:MM:SSZ` in UTC; `None` before the log kept it.
     pub at: Option<String>,
     /// The login of the staff account it came from; `None` for imports and the command
@@ -192,6 +198,22 @@ pub trait HistoryReader: Send + Sync {
         let _ = (instance, limit);
         Ok(Vec::new())
     }
+
+    /// The newest save that is still the last one of any of `saved`: the one to offer to
+    /// undo (docs/specs/catalog/undo.md, items 24 and 25).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn last_save(&self, saved: &[crate::undo::Saved]) -> Result<Option<i64>, CatalogReadError>;
+
+    /// The entry `seq` of the log, with what it changed that can go back; `None` when the
+    /// log has no such entry.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn save(&self, seq: i64) -> Result<Option<crate::undo::KeptSave>, CatalogReadError>;
 }
 
 /// Most source rows the "Import origin" panel shows for one Instance.
@@ -264,8 +286,18 @@ pub enum Change {
     /// These Items of it, by barcode, else accession number, else number, went for good from
     /// the bin (docs/specs/catalog/record-bin.md, item 46).
     ItemsPurged(Vec<String>),
-    /// The change another entry of the log made was undone (undo.md, item 16).
+    /// The change another entry of the log made was undone (undo.md, item 23).
     Undone,
+    /// It merged one record into another, the entity being one of them or one that named the
+    /// absorbed one (docs/specs/catalog/record-merge.md, item 19).
+    Merged {
+        /// The record that went.
+        absorbed: EntityRef,
+        /// The record that stayed.
+        kept: EntityRef,
+    },
+    /// It undid a merge (docs/specs/catalog/record-merge.md, item 19).
+    MergeUndone,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
     /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
@@ -378,6 +410,11 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::RestoreDeletion(_) => Change::DeletionRestored,
         CatalogCommand::PurgeDeletion(_) => Change::ItemsPurged(Vec::new()),
         CatalogCommand::UndoSave(_) => Change::Undone,
+        CatalogCommand::MergeInstances(merge) => Change::Merged {
+            absorbed: merge.absorbed.entity(),
+            kept: merge.kept.entity(),
+        },
+        CatalogCommand::UndoMerge(_) => Change::MergeUndone,
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
@@ -426,6 +463,7 @@ mod tests {
 
     fn logged(command: &WriteCommand) -> LoggedCommand {
         LoggedCommand {
+            seq: 1,
             at: Some("2026-11-16T15:00:00Z".to_owned()),
             actor: Some("ana".to_owned()),
             command: serde_json::to_string(command).unwrap(),

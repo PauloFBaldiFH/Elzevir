@@ -1303,8 +1303,8 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 | # | Task | Depends on | Before code | Exit class |
 |---|---|---|---|---|
 | `CC1-01`, merged | The Z39.50 and SRU clients bring the whole page, read indefinite lengths, and keep the name lookup inside the deadline | — | — | N2 |
-| `CC1-02` | UNIMARC records from Z39.50 and SRU | `CC1-01` | — | N2 |
-| `CC2-01` | The list of servers in the database, with its commands and the entry of `elzevir.toml` | — | `ADR 0032` | N2 |
+| `CC1-02`, merged | UNIMARC records from Z39.50 and SRU | `CC1-01` | — | N2 |
+| `CC2-01`, merged | The list of servers in the database, with its commands and the entry of `elzevir.toml` | — | `ADR 0032` | N2 |
 | `CC2-02` | The screen of servers: create, edit, test, hide, filter, and mark | `CC2-01` | — | N2, awaiting N4 |
 | `CC2-03` | Import and export of lists, and Koha's `z3950servers` in the switch | `CC2-01` | — | N3 for the migration; N2 for the rest |
 | `CC2-04` | Passwords and settings per server | `CC2-02` | — | N3 for the query; N2 for the rest |

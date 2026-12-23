@@ -145,11 +145,11 @@ id: DEV-0009
 area: circulacao
 koha: C4::Circulation::AddReturn, circ/returns.pl
 scenarios: crates/elzevir-store/tests/backdated_returns.rs, crates/elzevir/tests/sip2_server.rs
-decided_by: Paulo; the part about a SIP2 terminal is proposed with roadmap item W2-14 and awaits his confirmation
+decided_by: Paulo
 date: 2026-12-21
 ```
 
-Koha takes any return date `AddReturn` is given. Its desk's date picker offers only past dates, but the server does not check: a date in the future charges the fine up to that date (17.00 for a return date 22 days late, recorded on the oracle), and a date before the checkout closes the loan before it began, with no fine. Elzevir refuses both, with nothing written: `ReturnedInFuture` with the date given and `ReturnedBeforeCheckout` with the day of the checkout. Every other recorded case gives Koha's fine, check-in date and suspension (`crates/elzevir-store/tests/data/koha-backdated-returns-oracle.tsv`; [check-in](specs/circulation/check-in.md), item 20). The return box is never refused for a loan newer than its date: Koha closes that loan before it began there too, and Elzevir ends it at the check-in and says so (item 23). A return date from a SIP2 terminal is not refused either, because nobody at a kiosk can correct it: one after the check-in or before the checkout counts as the time of the check-in, where Koha charges up to the future date (17.00 recorded) or closes the loan before it began. Koha's server fails on a return date that is no date, with the Item still on loan; Elzevir checks the Item in at the time of the check-in (`crates/elzevir/tests/data/koha-sip2-return-date-oracle.tsv`; [SIP2](specs/circulation/sip2.md), item 27).
+Koha takes any return date `AddReturn` is given. Its desk's date picker offers only past dates, but the server does not check: a date in the future charges the fine up to that date (17.00 for a return date 22 days late, recorded on the oracle), and a date before the checkout closes the loan before it began, with no fine. Elzevir refuses both, with nothing written: `ReturnedInFuture` with the date given and `ReturnedBeforeCheckout` with the day of the checkout. Every other recorded case gives Koha's fine, check-in date and suspension (`crates/elzevir-store/tests/data/koha-backdated-returns-oracle.tsv`; [check-in](specs/circulation/check-in.md), item 20). The return box is never refused for a loan newer than its date: Koha closes that loan before it began there too, and Elzevir ends it at the check-in and says so (item 23). A return date from a SIP2 terminal is not refused either (confirmed by Paulo on 2026-12-22), because nobody at a kiosk can correct it: one after the check-in or before the checkout counts as the time of the check-in, where Koha charges up to the future date (17.00 recorded) or closes the loan before it began. Koha's server fails on a return date that is no date, with the Item still on loan; Elzevir checks the Item in at the time of the check-in (`crates/elzevir/tests/data/koha-sip2-return-date-oracle.tsv`; [SIP2](specs/circulation/sip2.md), item 27).
 
 ## DEV-0010: One request to cancel a waiting hold, and no fixed reason from SIP2
 
@@ -228,3 +228,42 @@ date: 2026-12-19
 ```
 
 With `RecordLocalUseOnReturn` on, Koha counts an in-house use for every reading of an Item that is not on loan, so a book read twice by mistake after its return counts as used in the library. At the staff's desk Elzevir answers that the Item had already been returned and counts nothing when its last loan ended there in the last 5 minutes (item `W2-07` of the evolution roadmap, approved on that date: "a repeated checkout or check-in answers already done"; [operating by code](specs/catalog/barcode-scan.md), item 21). SIP2 terminals keep Koha's count.
+
+## DEV-0016: A chosen due date after the loan period needs a desk exception
+
+```deviation
+id: DEV-0016
+area: circulacao
+koha: circ/circulation.pl, C4::Circulation::CanBookBeIssued, C4::Circulation::AddIssue
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/chosen_due.rs
+decided_by: Paulo (roadmap card W2-16 and decision S-CIR-01 of Pass 3, document 70, approved on 2026-12-19)
+date: 2026-12-22
+```
+
+With `SpecifyDueDate` on, any Koha desk account may type any due date, and a date years after the loan period is accepted without a question. Elzevir takes the same date as Koha in every recorded case (`crates/elzevir-store/tests/data/koha-chosen-due-dates-oracle.tsv`), a day before the checkout included, which both ask to confirm, but after the loan period it asks for a desk exception with its reason. Choosing a date is also a permission of its own ([checkout](specs/circulation/checkout.md), items 33 to 37).
+
+## DEV-0017: Merging two records keeps the place of a patron who had a hold on both
+
+```deviation
+id: DEV-0017
+area: reservas
+koha: C4::Reserves::MergeHolds
+scenarios: crates/elzevir-store/tests/record_bin/koha-merge-holds.tsv
+decided_by: Paulo
+date: 2026-12-22
+```
+
+Koha orders the queue of the record that stays by the date of placing and remembers one hold for each patron and date. When a patron placed holds on both records on the same day, the second one takes the place of the first in that list: the first patron of the queue goes to the end, and two holds end with the same priority (case "one patron on both, same day" of the recording). Elzevir gives each hold its own place, by the date and then by the order of placing, so nobody loses the turn and no two holds share a priority ([merging records](specs/catalog/record-merge.md), item 6).
+
+## DEV-0018: Merging a record without holds leaves the queue of the other as the staff arranged it
+
+```deviation
+id: DEV-0018
+area: reservas
+koha: C4::Reserves::MergeHolds
+scenarios: crates/elzevir-store/tests/record_bin/koha-merge-holds.tsv
+decided_by: Paulo
+date: 2026-12-22
+```
+
+Koha orders the queue of the record that stays again by date even when the absorbed record had no hold, which undoes in silence an order the staff had given to it (case "nothing on the absorbed one" of the recording). In Elzevir a queue that gains no hold does not change ([merging records](specs/catalog/record-merge.md), item 6). When holds do come from the absorbed record, the queue is ordered by date, as in Koha.

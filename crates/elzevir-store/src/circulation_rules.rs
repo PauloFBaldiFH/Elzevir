@@ -13,9 +13,12 @@ use elzevir_domain::patron::PatronCategoryId;
 use rusqlite::{Connection, params};
 
 use crate::catalog::exists;
+use crate::hold_suspension::{resume_suspended_holds, suspend_hold};
+use crate::overdue_fines::charge_overdues;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages, due_notices,
-    hold_reasons, holds, loans, notices, returns, transfers, waiting_holds,
+    hold_reasons, holds, loans, notice_center, notices, renewals, returns, transfers,
+    waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -62,7 +65,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::Checkin(request) => returns::checkin(connection, request, &policy),
         CirculationCommand::Renew(request) => {
-            crate::renewals::renew(connection, (request, tx.actor()), &policy)
+            renewals::renew(connection, (request, tx.actor()), &policy)
         }
         CirculationCommand::Pay(request) => crate::accounts::pay(connection, request, &policy),
         CirculationCommand::VoidCredit(request) => crate::accounts::void(connection, request),
@@ -87,16 +90,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ActOnWaitingHolds(change) => waiting_holds::act(connection, change),
         CirculationCommand::MoveHold(change) => crate::hold_queue::move_hold(connection, change),
         CirculationCommand::CollectWaitingHold(read) => waiting_holds::collect(connection, read),
-        CirculationCommand::ChargeOverdues { at } => {
-            crate::overdue_fines::charge_overdues(connection, at, &policy)
-        }
+        CirculationCommand::ChargeOverdues { at } => charge_overdues(connection, at, &policy),
         CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at),
-        CirculationCommand::SuspendHold(request) => {
-            crate::hold_suspension::suspend_hold(connection, request)
-        }
-        CirculationCommand::ResumeSuspendedHolds { at } => {
-            crate::hold_suspension::resume_suspended_holds(connection, at)
-        }
+        CirculationCommand::SuspendHold(request) => suspend_hold(connection, request),
+        CirculationCommand::ResumeSuspendedHolds { at } => resume_suspended_holds(connection, at),
         CirculationCommand::MarkLongOverdue { at, settings } => {
             crate::long_overdue::mark_long_overdue(connection, at, settings)
         }
@@ -120,11 +117,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             outcome,
             at,
         } => notices::mark(connection, *notice, *outcome, at),
-        CirculationCommand::ResendNotice { notice } => {
-            crate::notice_center::resend(connection, *notice)
-        }
+        CirculationCommand::ResendNotice { notice } => notice_center::resend(connection, *notice),
         CirculationCommand::LiftRestriction { patron, kind } => {
             lift_restriction(connection, *patron, *kind)
+        }
+        CirculationCommand::StaffRestriction(command) => {
+            crate::manual_restrictions::apply(connection, command, tx.actor())
         }
         CirculationCommand::QueueOverdueNotices { at } => {
             notices::queue_overdue_notices(connection, at, &policy)
@@ -146,9 +144,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::QueueHoldReminders { at } => {
             crate::hold_reminders::queue_hold_reminders(connection, at, &policy)
         }
-        CirculationCommand::AutoRenew { at } => {
-            crate::renewals::auto_renew(connection, at, &policy)
+        CirculationCommand::MarkOverdueReport { branch, day } => {
+            crate::overdue_reports::mark(connection, *branch, *day)
         }
+        CirculationCommand::AutoRenew { at } => renewals::auto_renew(connection, at, &policy),
     }
 }
 

@@ -2,9 +2,9 @@
 //! The choices of the group "Enrolment" against the cases recorded on Koha: the warning
 //! that an enrolment is about to end (docs/specs/circulation/expiry-notices.md, items 11 to
 //! 14; recorder: `tools/koha-parity/enrolment_departure.pl`) and the length of the card
-//! numbers (docs/specs/circulation/patrons.md, items 52 to 56; recorder:
-//! `tools/koha-parity/card_number_length.pl`) and the age limit of a registration (items 62
-//! to 66; recorder: `tools/koha-parity/patron_age.pl`).
+//! numbers (docs/specs/circulation/patrons.md, items 53 to 57; recorder:
+//! `tools/koha-parity/card_number_length.pl`) and the age limit of a registration (items 63
+//! to 67; recorder: `tools/koha-parity/patron_age.pl`).
 
 use elzevir_app::koha_prefs::koha_card_length;
 use elzevir_domain::patron::{
@@ -67,7 +67,7 @@ fn a_number_past_the_calendar_warns_of_every_enrolment_not_ended() {
     assert!(!enrolment_ends_soon(date(2026, 12, 21), today, u32::MAX));
 }
 
-/// Item 56: each form of `CardnumberLength` gives the lengths Koha takes, once brought as
+/// Item 57: each form of `CardnumberLength` gives the lengths Koha takes, once brought as
 /// the two choices.
 #[test]
 fn every_recorded_card_length_gives_the_same_range() {
@@ -93,7 +93,7 @@ fn every_recorded_card_length_gives_the_same_range() {
     assert_eq!(cases, 21);
 }
 
-/// Item 55: the zeros take a number the system gives to the shortest length, no further.
+/// Item 56: the zeros take a number the system gives to the shortest length, no further.
 #[test]
 fn a_number_the_system_gives_is_filled() {
     for ((from, to), number, given) in [
@@ -106,7 +106,7 @@ fn a_number_the_system_gives_is_filled() {
     }
 }
 
-/// patrons.md, item 63: the age on every recorded day is Koha's, and so are the limits that
+/// patrons.md, item 64: the age on every recorded day is Koha's, and so are the limits that
 /// refuse it.
 #[test]
 fn every_recorded_age_is_refused_by_the_same_limits() {

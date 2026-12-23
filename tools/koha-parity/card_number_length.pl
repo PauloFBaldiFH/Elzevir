@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Records which lengths Koha takes for a card number under each form of the preference
 # `CardnumberLength` (evolution roadmap item W2-24; docs/specs/circulation/patrons.md,
-# items 52 and 56), in `crates/elzevir/tests/data/koha-card-length-oracle.tsv`:
+# items 53 and 57), in `crates/elzevir/tests/data/koha-card-length-oracle.tsv`:
 # `Koha::Policy::Patrons::Cardnumber->get_valid_length` for no value, one number, two
 # around a comma, with either left out, reversed or past the column, and other text.
 #

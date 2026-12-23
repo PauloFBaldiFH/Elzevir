@@ -3,9 +3,13 @@
 //! items 8 to 17). The database decides which Items and Instances they hide; this module
 //! says what a rule is and how the set is changed.
 
+use std::collections::BTreeMap;
+
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use serde::{Deserialize, Serialize};
 
+use crate::search::SearchScope;
 use crate::staff::StaffId;
 
 /// Most rules a library keeps (item 16).
@@ -25,6 +29,29 @@ pub enum RuleStatus {
     NotForLoan,
     /// Restricted.
     Restricted,
+}
+
+impl RuleStatus {
+    /// Every status, in the order the page lists them.
+    pub const ALL: [Self; 5] = [
+        Self::Lost,
+        Self::Damaged,
+        Self::Withdrawn,
+        Self::NotForLoan,
+        Self::Restricted,
+    ];
+
+    /// The code of a rule about the status.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Lost => "lost",
+            Self::Damaged => "damaged",
+            Self::Withdrawn => "withdrawn",
+            Self::NotForLoan => "not_for_loan",
+            Self::Restricted => "restricted",
+        }
+    }
 }
 
 /// One rule: the Items it hides from the public (item 8).
@@ -53,6 +80,115 @@ pub enum ItemRule {
     Policy(PolicyId),
 }
 
+impl ItemRule {
+    /// The rule as stored and posted: what it reads, and the status number or the row of
+    /// the registry; `None` is any status number but 0.
+    #[must_use]
+    pub const fn parts(self) -> (&'static str, Option<i64>) {
+        match self {
+            Self::Status { status, number } => (status.code(), number),
+            Self::HomeBranch(id) => ("home_branch", Some(id.0)),
+            Self::HoldingBranch(id) => ("holding_branch", Some(id.0)),
+            Self::Sublocation(id) => ("sublocation", Some(id.0)),
+            Self::Collection(id) => ("collection", Some(id.0)),
+            Self::Policy(id) => ("policy", Some(id.0)),
+        }
+    }
+
+    /// The rule [`Self::parts`] wrote; `None` for a criterion this build does not know, or
+    /// for a registry without its row.
+    #[must_use]
+    pub fn from_parts(criterion: &str, value: Option<i64>) -> Option<Self> {
+        if let Some(status) = RuleStatus::ALL
+            .into_iter()
+            .find(|status| status.code() == criterion)
+        {
+            return Some(Self::Status {
+                status,
+                number: value,
+            });
+        }
+        let id = value?;
+        match criterion {
+            "home_branch" => Some(Self::HomeBranch(BranchId(id))),
+            "holding_branch" => Some(Self::HoldingBranch(BranchId(id))),
+            "sublocation" => Some(Self::Sublocation(SublocationId(id))),
+            "collection" => Some(Self::Collection(CollectionId(id))),
+            "policy" => Some(Self::Policy(PolicyId(id))),
+            _ => None,
+        }
+    }
+}
+
+/// Who looks at the OPAC (item 26).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum OpacSight {
+    /// Anyone: the rules hold.
+    #[default]
+    Public,
+    /// A signed-in patron of a category the library lets see what the rules hide. A
+    /// record hidden by its own flag stays hidden from them too.
+    Exempt,
+}
+
+impl OpacSight {
+    /// The search of who looks.
+    #[must_use]
+    pub const fn scope(self) -> SearchScope {
+        match self {
+            Self::Public => SearchScope::Public,
+            Self::Exempt => SearchScope::Exempt,
+        }
+    }
+
+    /// Whether they see an Item, `hidden` by a rule or not.
+    #[must_use]
+    pub const fn sees_item(self, hidden: bool) -> bool {
+        !hidden || matches!(self, Self::Exempt)
+    }
+
+    /// Whether they see an Instance that `hiding` keeps out of the public catalogue.
+    #[must_use]
+    pub const fn sees_instance(self, hiding: Option<Hiding>) -> bool {
+        match hiding {
+            None => true,
+            Some(Hiding::Rule) => matches!(self, Self::Exempt),
+            Some(Hiding::Flag) => false,
+        }
+    }
+}
+
+/// What keeps an Instance out of the public catalogue.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Hiding {
+    /// Its own flag, whatever the rules say.
+    Flag,
+    /// The rules, which hide every Item it has.
+    Rule,
+}
+
+impl Hiding {
+    /// From its own flag and from the database's word on whether it is `hidden` at all.
+    #[must_use]
+    pub const fn of(flagged: bool, hidden: bool) -> Option<Self> {
+        match (flagged, hidden) {
+            (true, _) => Some(Self::Flag),
+            (false, true) => Some(Self::Rule),
+            (false, false) => None,
+        }
+    }
+}
+
+/// What a set of rules hides from the public (item 18), besides the records hidden by
+/// their own flag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct HiddenCount {
+    /// Items hidden.
+    pub copies: u64,
+    /// Instances that leave the OPAC with their Items.
+    pub records: u64,
+}
+
 /// The rules in force.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct OpacRules {
@@ -61,6 +197,8 @@ pub struct OpacRules {
     /// Whether a record whose Items are all hidden is hidden too, as chosen; `None` until
     /// the library chooses (item 10).
     pub hide_emptied_records: Option<bool>,
+    /// The patron categories that see what the rules hide (item 26), in order.
+    pub exempt_categories: Vec<PatronCategoryId>,
     /// The version, for an edit.
     pub row_version: i64,
 }
@@ -84,6 +222,8 @@ pub enum OpacRulesCommand {
         rules: Vec<ItemRule>,
         /// Whether a record left without copies is hidden; `None` leaves the default.
         hide_emptied_records: Option<bool>,
+        /// The patron categories that see what the rules hide.
+        exempt_categories: Vec<PatronCategoryId>,
         /// The version the person read.
         row_version: i64,
     },
@@ -116,6 +256,9 @@ pub enum OpacRulesRefusal {
     /// A rule names a branch, shelving place, collection or policy that does not exist.
     #[error("a rule names a registration that does not exist: {0:?}")]
     Unregistered(ItemRule),
+    /// A patron category that does not exist was named.
+    #[error("no patron category {}", .0.0)]
+    UnknownCategory(PatronCategoryId),
     /// Status 0 is a normal Item: a rule over it would hide what has nothing wrong.
     #[error("status number 0 means no status: {0:?}")]
     NoStatus(RuleStatus),
@@ -147,6 +290,32 @@ pub trait OpacRulesStore: Send + Sync {
     /// [`OpacRulesError::Unavailable`] when storage fails.
     fn opac_rules(&self) -> Result<OpacRules, OpacRulesError>;
 
+    /// What `rules` would hide now, decided as the database decides for the rules in
+    /// force, without saving them.
+    ///
+    /// # Errors
+    ///
+    /// [`OpacRulesError::Unavailable`] when storage fails.
+    fn hidden_by(
+        &self,
+        rules: &[ItemRule],
+        hide_emptied_records: Option<bool>,
+    ) -> Result<HiddenCount, OpacRulesError>;
+
+    /// How many Items each rule that matches one now would hide by itself.
+    ///
+    /// # Errors
+    ///
+    /// [`OpacRulesError::Unavailable`] when storage fails.
+    fn copies_by_rule(&self) -> Result<BTreeMap<ItemRule, u64>, OpacRulesError>;
+
+    /// How the signed-in `patron` sees the OPAC, by their category now (item 26).
+    ///
+    /// # Errors
+    ///
+    /// [`OpacRulesError::Unavailable`] when storage fails.
+    fn sight_of(&self, patron: PatronId) -> Result<OpacSight, OpacRulesError>;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors
@@ -157,4 +326,29 @@ pub trait OpacRulesStore: Send + Sync {
         actor: StaffId,
         command: OpacRulesCommand,
     ) -> Result<(), OpacRulesError>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rule_reads_back_from_its_parts() {
+        let rules = RuleStatus::ALL
+            .into_iter()
+            .flat_map(|status| [None, Some(2)].map(|number| ItemRule::Status { status, number }))
+            .chain([
+                ItemRule::HomeBranch(BranchId(1)),
+                ItemRule::HoldingBranch(BranchId(2)),
+                ItemRule::Sublocation(SublocationId(3)),
+                ItemRule::Collection(CollectionId(4)),
+                ItemRule::Policy(PolicyId(5)),
+            ]);
+        for rule in rules {
+            let (criterion, value) = rule.parts();
+            assert_eq!(ItemRule::from_parts(criterion, value), Some(rule));
+        }
+        assert_eq!(ItemRule::from_parts("policy", None), None);
+        assert_eq!(ItemRule::from_parts("shelf", Some(1)), None);
+    }
 }

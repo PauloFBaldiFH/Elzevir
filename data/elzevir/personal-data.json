@@ -80,12 +80,12 @@
     {
       "table": "patron_restrictions",
       "links": ["patron_id"],
-      "personal": [],
-      "other": ["id", "kind", "expires", "created_at"],
+      "personal": ["reason", "patron_text"],
+      "other": ["id", "kind", "expires", "created_at", "type_name", "staff_id"],
       "export": ["restrictions"],
       "movement": {"patron_id": "restrictions"},
-      "anonymize": "kept",
-      "why": "A suspension or block of the anonymized record, which names no one."
+      "anonymize": "clear",
+      "why": "The restriction stays on the anonymized record, which names no one; what the staff wrote about the person goes, here and in the audit log (item 5)."
     },
     {
       "table": "notices",
@@ -131,6 +131,15 @@
       "export": ["notice_cancelled_holds"],
       "anonymize": "custom",
       "why": "The title and the reason of a hold the library cancelled, only until the notice goes; anonymizing deletes the rows (holds.md, item 24)."
+    },
+    {
+      "table": "notice_placed_holds",
+      "through": "notices",
+      "personal": [],
+      "other": ["notice_id", "title", "pickup"],
+      "export": ["notice_placed_holds"],
+      "anonymize": "custom",
+      "why": "The title of a hold just placed, only until its message goes; anonymizing deletes the rows (renewal-and-hold-placed-notices.md, item 6)."
     },
     {
       "table": "notice_payments",
@@ -220,6 +229,9 @@
       "other": ["asked_at", "answered_at"],
       "export": ["erasure_request"],
       "movement": {"patron_id": "requests"},
+      "anonymize": "delete"
+    },
+    {
       "table": "patron_batch_rows",
       "links": ["patron_id"],
       "personal": ["before", "after"],

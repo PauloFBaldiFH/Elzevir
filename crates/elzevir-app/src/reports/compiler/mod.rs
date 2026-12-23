@@ -6,12 +6,14 @@
 //! definition. Everything a person wrote or answered is a bound value, so no text of theirs
 //! can become part of it. It is pure: the store runs what this makes.
 
+mod described;
 mod field;
 mod filter;
 mod joins;
 mod show;
 #[cfg(test)]
 mod tests;
+mod text;
 
 use std::collections::BTreeSet;
 
@@ -22,8 +24,10 @@ use jiff::civil::Date;
 use super::definition::{Answer, Asked, Checked};
 use super::model::{Entity, Exposure, Field, Scope};
 use crate::staff::Permission;
+pub use described::{RESOURCE, WordRule};
 pub use field::names;
 use joins::Builder;
+pub use text::{FUNCTIONS, Rule, YEAR};
 
 /// The account that runs a report, as the report model sees it.
 #[derive(Debug, Clone, Copy)]
@@ -32,6 +36,18 @@ pub struct Access<'a> {
     pub branches: &'a [BranchId],
     /// What it is permitted.
     pub permissions: &'a BTreeSet<Permission>,
+}
+
+/// A report about to be read: what it asks for, filled in.
+#[derive(Debug, Clone, Copy)]
+pub struct Filled<'a> {
+    /// The report.
+    pub report: &'a Checked,
+    /// One list of values for each question, in their order. A question that takes one answer
+    /// has a list of one.
+    pub answers: &'a [Vec<Given>],
+    /// The day of the library, which its relative days count from.
+    pub today: Date,
 }
 
 /// A compiled report: the statements that read its lines and count them.
@@ -142,17 +158,12 @@ pub enum CompileError {
     },
 }
 
-/// The query of a report, given the answers to its questions in their order. A question that
-/// takes one answer has a list of one.
+/// The query of a report.
 ///
 /// # Errors
 /// Returns why this account cannot read the report with these answers.
-pub fn compile(
-    report: &Checked,
-    answers: &[Vec<Given>],
-    access: Access<'_>,
-) -> Result<Query, CompileError> {
-    compile_under(report, answers, access, DECLARED)
+pub fn compile(filled: Filled<'_>, access: Access<'_>) -> Result<Query, CompileError> {
+    compile_under(filled, access, DECLARED)
 }
 
 /// Where the compiler learns what an account may read. Always the model, except in the tests
@@ -169,14 +180,13 @@ const DECLARED: Rules = Rules {
 };
 
 fn compile_under(
-    report: &Checked,
-    answers: &[Vec<Given>],
+    filled: Filled<'_>,
     access: Access<'_>,
     rules: Rules,
 ) -> Result<Query, CompileError> {
-    fit(report, answers)?;
-    let definition = report.definition();
-    let builder = || Builder::new(definition, answers, access, rules);
+    fit(filled.report, filled.answers)?;
+    let definition = filled.report.definition();
+    let builder = || Builder::new(filled, access, rules);
     let limit = definition.limit.map(std::num::NonZeroU32::get);
     Ok(Query {
         lines: builder().lines(definition)?,

@@ -7,9 +7,12 @@ use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde::{Deserialize, Serialize};
 
-use crate::catalog::{AuthorityRole, CatalogCommand};
+use crate::authority_unlink::LinkedAuthority;
+use crate::catalog::{AuthorityLink, AuthorityRole, CatalogCommand, NamePart};
+use crate::editing::Edit;
 use crate::entity_image::{
-    ContributionImage, EntityImage, HubImage, InstanceImage, ItemImage, SubjectImage, WorkImage,
+    ContributionImage, EntityImage, FORMAT, HubImage, ImageError, InstanceImage, ItemImage,
+    SubjectImage, WorkImage,
 };
 use crate::record_bin::{MissingPlace, Unfit};
 
@@ -20,6 +23,45 @@ pub struct UndoSave {
     pub save: i64,
 }
 
+/// What a save writes: a block of a record, or the name of an authority.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Saved {
+    /// A Hub, a Work, an Instance or an Item.
+    Block(EntityRef),
+    /// An agent or a subject.
+    Authority(LinkedAuthority),
+}
+
+/// What `edit` saves, from which it can go back; empty when it is not a save (item 2).
+#[must_use]
+pub fn saved_by(edit: &Edit) -> Vec<Saved> {
+    let command = CatalogCommand::from(edit.clone());
+    renamed_authority(&command).map_or_else(
+        || {
+            saved_blocks(&command)
+                .unwrap_or_default()
+                .into_iter()
+                .map(Saved::Block)
+                .collect()
+        },
+        |authority| vec![Saved::Authority(authority)],
+    )
+}
+
+/// An entry of the log, as the undoing names it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptSave {
+    /// Its place in the log.
+    pub save: i64,
+    /// When, `YYYY-MM-DDTHH:MM:SSZ` in UTC; `None` before the log kept times.
+    pub at: Option<String>,
+    /// The login of the staff account; `None` without one.
+    pub by: Option<String>,
+    /// What it changed and is still as it left it, with the name each has now: a title, an
+    /// Item's barcode or number, a heading. Empty when nothing can go back.
+    pub kept: Vec<(Saved, String)>,
+}
+
 /// What undoing a save did.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Undone {
@@ -27,6 +69,8 @@ pub struct Undone {
     pub save: i64,
     /// The blocks that went back.
     pub blocks: Vec<EntityRef>,
+    /// The authority that has its earlier heading again (item 17).
+    pub authority: Option<LinkedAuthority>,
     /// The records of the Items that went back.
     pub records: Vec<InstanceId>,
     /// The blocks that stay as they are (item 10).
@@ -58,6 +102,13 @@ pub enum LeftWhy {
     BarcodeTaken(String),
     /// The branch or policy it had is gone.
     PlaceMissing(MissingPlace),
+    /// Another authority of its kind has now the heading it had.
+    HeadingTaken {
+        /// The heading.
+        heading: String,
+        /// The authority that has it.
+        other: LinkedAuthority,
+    },
 }
 
 /// Why nothing was undone (item 15).
@@ -69,6 +120,117 @@ pub enum UndoRefusal {
     /// No block of the save can go back.
     #[error("no block of the save can go back: {0:?}")]
     AllLeft(Vec<Left>),
+    /// The authority the save renamed keeps its heading (item 21).
+    #[error("{authority:?} keeps its heading: {why:?}")]
+    Authority {
+        /// The authority.
+        authority: LinkedAuthority,
+        /// Why.
+        why: LeftWhy,
+    },
+}
+
+/// The authority a command renames (item 17).
+#[must_use]
+pub const fn renamed_authority(command: &CatalogCommand) -> Option<LinkedAuthority> {
+    match command {
+        CatalogCommand::UpdateAgent(update) => Some(LinkedAuthority::Agent(update.agent)),
+        CatalogCommand::UpdateSubject(update) => Some(LinkedAuthority::Subject(update.subject)),
+        _ => None,
+    }
+}
+
+/// The name of an authority: what a renaming changes (item 18).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AuthorityName {
+    /// The authorized heading.
+    pub heading: String,
+    /// Where the parts of the name start in the heading.
+    pub parts: Vec<NamePart>,
+    /// The variant forms, in order.
+    pub variants: Vec<String>,
+    /// The search-only terms, in order (authorities.md, item 56).
+    #[serde(default)]
+    pub search_terms: Vec<String>,
+    /// Its own identifiers, in order (authorities.md, item 65).
+    #[serde(default)]
+    pub identifiers: Vec<AuthorityLink>,
+}
+
+/// The name with the format of the images, as it is kept.
+#[derive(Serialize, Deserialize)]
+struct KeptName<Name> {
+    format: u32,
+    name: Name,
+}
+
+impl AuthorityName {
+    /// The name as it is kept.
+    ///
+    /// # Errors
+    /// When it cannot be written as JSON.
+    pub fn encode(&self) -> Result<String, serde_json::Error> {
+        serde_json::to_string(&KeptName {
+            format: FORMAT,
+            name: self,
+        })
+    }
+
+    /// The name `text` holds.
+    ///
+    /// # Errors
+    /// [`ImageError`].
+    pub fn decode(text: &str) -> Result<Self, ImageError> {
+        let damaged = |error: serde_json::Error| ImageError::Damaged(error.to_string());
+        let KeptName { format, name } =
+            serde_json::from_str::<KeptName<serde_json::Value>>(text).map_err(damaged)?;
+        if format > FORMAT {
+            return Err(ImageError::Newer { found: format });
+        }
+        serde_json::from_value(name).map_err(damaged)
+    }
+}
+
+/// The name an authority has after a renaming is undone: `None` when its heading is no
+/// longer the one the renaming gave it (item 19). Of the variant forms, only what the
+/// renaming did is undone, so a form that came since stays (item 20).
+#[must_use]
+pub fn name_to_undo(
+    before: &AuthorityName,
+    after: &AuthorityName,
+    now: &AuthorityName,
+) -> Option<AuthorityName> {
+    if now.heading != after.heading {
+        return None;
+    }
+    let mut variants = list_to_undo(&before.variants, &after.variants, &now.variants);
+    variants.retain(|form| *form != before.heading);
+    Some(AuthorityName {
+        heading: before.heading.clone(),
+        parts: before.parts.clone(),
+        variants,
+        search_terms: list_to_undo(&before.search_terms, &after.search_terms, &now.search_terms),
+        identifiers: list_to_undo(&before.identifiers, &after.identifiers, &now.identifiers),
+    })
+}
+
+/// `now` without what a save put in a list and with what it took out, in its place. What
+/// came since stays.
+fn list_to_undo<T: Clone + PartialEq>(before: &[T], after: &[T], now: &[T]) -> Vec<T> {
+    if now == after {
+        return before.to_vec();
+    }
+    let mut list: Vec<T> = now
+        .iter()
+        .filter(|entry| before.contains(entry) || !after.contains(entry))
+        .cloned()
+        .collect();
+    for (position, entry) in before.iter().enumerate() {
+        if !after.contains(entry) && !list.contains(entry) {
+            list.insert(position.min(list.len()), entry.clone());
+        }
+    }
+    list
 }
 
 const fn block(entity: EntityKind, id: i64) -> EntityRef {
@@ -139,7 +301,8 @@ pub enum WorkPart {
 }
 
 /// A part of an Instance a save changes whole (item 8).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum InstancePart {
     /// The title.
     Title,
@@ -231,7 +394,7 @@ fn contribution_key(
     &Option<String>,
     &Option<String>,
     bool,
-    &[crate::catalog::AuthorityLink],
+    &[AuthorityLink],
 ) {
     (
         contribution.agent.id.0,
@@ -243,7 +406,7 @@ fn contribution_key(
 }
 
 /// A subject without what a renaming of it changes (item 9).
-fn subject_key(subject: &SubjectImage) -> (i64, &[crate::catalog::AuthorityLink]) {
+fn subject_key(subject: &SubjectImage) -> (i64, &[AuthorityLink]) {
     (subject.id.0, &subject.identifiers)
 }
 
@@ -494,5 +657,96 @@ mod tests {
             title: "Dom Casmurro".to_owned(),
         };
         assert_eq!(saved_blocks(&hub), None);
+    }
+
+    fn name(heading: &str, variants: &[&str]) -> AuthorityName {
+        AuthorityName {
+            heading: heading.to_owned(),
+            parts: Vec::new(),
+            variants: variants.iter().map(|form| (*form).to_owned()).collect(),
+            search_terms: Vec::new(),
+            identifiers: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn undoing_gives_back_the_terms_and_identifiers_the_save_changed_and_no_other() {
+        let terms = |terms: &[&str]| -> Vec<String> {
+            terms.iter().map(|term| (*term).to_owned()).collect()
+        };
+        assert_eq!(
+            list_to_undo(
+                &terms(&["b", "a"]),
+                &terms(&["a", "b"]),
+                &terms(&["a", "b"])
+            ),
+            terms(&["b", "a"]),
+            "the order it had"
+        );
+        assert_eq!(
+            list_to_undo(
+                &terms(&["taken", "a"]),
+                &terms(&["a", "given"]),
+                &terms(&["a", "given", "since"])
+            ),
+            terms(&["taken", "a", "since"])
+        );
+    }
+
+    #[test]
+    fn a_name_kept_before_there_were_terms_and_identifiers_is_read() {
+        let text = format!(
+            r#"{{"format":{FORMAT},"name":{{"heading":"Silva, Ana","parts":[],"variants":[]}}}}"#
+        );
+        assert_eq!(AuthorityName::decode(&text), Ok(name("Silva, Ana", &[])));
+    }
+
+    #[test]
+    fn undoing_a_renaming_takes_back_the_variant_form_it_created_and_no_other() {
+        let before = name("Silva, Ana", &["Silva, A."]);
+        let after = name("Silva, Anna", &["Silva, A.", "Silva, Ana"]);
+        assert_eq!(
+            name_to_undo(&before, &after, &after),
+            Some(before.clone()),
+            "the heading it had is not a variant form of itself"
+        );
+        let now = name("Silva, Anna", &["Silva, A.", "Silva, Ana", "Sylva, Anna"]);
+        assert_eq!(
+            name_to_undo(&before, &after, &now),
+            Some(name("Silva, Ana", &["Silva, A.", "Sylva, Anna"])),
+            "a merge since gave it another form, which stays"
+        );
+    }
+
+    #[test]
+    fn undoing_a_renaming_to_a_variant_form_gives_the_form_back_in_its_place() {
+        let before = name("Silva, Anna", &["Silva, Ana", "Silva, A."]);
+        let after = name("Silva, Ana", &["Silva, A.", "Silva, Anna"]);
+        assert_eq!(name_to_undo(&before, &after, &after), Some(before.clone()));
+        let forgotten = name("Silva, Ana", &["Silva, A."]);
+        assert_eq!(
+            name_to_undo(&before, &forgotten, &forgotten),
+            Some(before),
+            "the correction may forget the old form"
+        );
+    }
+
+    #[test]
+    fn a_heading_that_changed_since_does_not_go_back() {
+        let before = name("Silva, Ana", &[]);
+        let after = name("Silva, Anna", &[]);
+        assert_eq!(name_to_undo(&before, &after, &name("Silva, A.", &[])), None);
+    }
+
+    #[test]
+    fn a_kept_name_of_a_newer_format_is_refused() {
+        let kept = name("Silva, Ana", &["Silva, A."]);
+        let text = kept.encode().unwrap();
+        assert_eq!(AuthorityName::decode(&text), Ok(kept));
+        let newer = text.replace(&format!("\"format\":{FORMAT}"), "\"format\":99");
+        assert_eq!(
+            AuthorityName::decode(&newer),
+            Err(ImageError::Newer { found: 99 })
+        );
     }
 }

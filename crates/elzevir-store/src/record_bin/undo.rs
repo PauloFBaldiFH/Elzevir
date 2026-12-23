@@ -9,9 +9,10 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::commands::{WriteCommand, WriteRefusal};
 use elzevir_app::entity_image::{EntityImage, InstanceImage, ItemImage, WorkImage};
+use elzevir_app::record_bin::Unfit;
 use elzevir_app::undo::{
     InstancePart, ItemPart, Left, LeftWhy, Parts, UndoRefusal, UndoSave, Undone, WorkPart, parts,
-    saved_blocks, to_undo,
+    renamed_authority, saved_blocks, to_undo,
 };
 use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{Description, EntityKind, EntityRef};
@@ -19,7 +20,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use super::fitting::{self, Unfits};
 use super::restore::{Checked, Places, name_contributors, name_subjects, places};
-use super::{entity, image, unread};
+use super::{entity, image, renaming, unread};
 use crate::cached::CachedStatements;
 use crate::catalog::{exists, record_changed, refused};
 use crate::editing::{apply_instance_change, apply_work_change, bump, instances_of};
@@ -27,7 +28,10 @@ use crate::statements::{current_version, kind_number, kind_of, store_description
 use crate::{CommandFailed, StoreError, WriteTx, title_order};
 
 /// The images of the blocks a command is about to save.
-pub(crate) struct Before(Vec<EntityImage>);
+pub(crate) struct Before {
+    blocks: Vec<EntityImage>,
+    names: renaming::Names,
+}
 
 /// Takes the images of the blocks `command` saves, before it runs: none when it is not a
 /// save. A block that does not exist is the command's to refuse.
@@ -44,13 +48,17 @@ pub(crate) fn before(tx: &WriteTx<'_>, command: &CatalogCommand) -> Result<Befor
     for block in blocks {
         images.extend(taken(connection, block)?);
     }
-    Ok(Before(images))
+    Ok(Before {
+        blocks: images,
+        names: renaming::before(connection, command)?,
+    })
 }
 
 /// Keeps what the save changed (item 3).
 pub(crate) fn keep(tx: &WriteTx<'_>, before: Before) -> Result<(), StoreError> {
     let connection = tx.connection();
-    for before in before.0 {
+    renaming::keep(tx, before.names)?;
+    for before in before.blocks {
         let block = before.entity();
         let Some(after) = taken(connection, block)? else {
             continue;
@@ -157,9 +165,12 @@ fn decoded(block: EntityRef, text: &str) -> Result<EntityImage, StoreError> {
     })
 }
 
-/// The blocks `save` could write, by its command in the log; an undoing wrote those of the
-/// save it undid.
-fn blocks_of(connection: &Connection, save: i64) -> Result<Option<Vec<EntityRef>>, StoreError> {
+/// The command of `save` in the log: for an undoing, that of the save it undid, which wrote
+/// the same.
+pub(super) fn saving(
+    connection: &Connection,
+    save: i64,
+) -> Result<Option<CatalogCommand>, StoreError> {
     let mut save = save;
     loop {
         let command: Option<String> = connection
@@ -178,7 +189,7 @@ fn blocks_of(connection: &Connection, save: i64) -> Result<Option<Vec<EntityRef>
         match command {
             // An undoing names an earlier entry, so this ends.
             CatalogCommand::UndoSave(undo) if undo.save < save => save = undo.save,
-            command => return Ok(saved_blocks(&command)),
+            command => return Ok(Some(command)),
         }
     }
 }
@@ -269,7 +280,11 @@ pub(crate) fn undo_save(tx: &WriteTx<'_>, command: UndoSave) -> Checked<CatalogO
     let connection = tx.connection();
     let save = command.save;
     let nothing = || refused(CatalogRefusal::Undo(UndoRefusal::NothingKept(save)));
-    let blocks = blocks_of(connection, save)?.ok_or_else(nothing)?;
+    let saving = saving(connection, save)?.ok_or_else(nothing)?;
+    if let Some(authority) = renamed_authority(&saving) {
+        return Ok(CatalogOutput::Undone(renaming::undo(tx, save, authority)?));
+    }
+    let blocks = saved_blocks(&saving).ok_or_else(nothing)?;
     let known: HashSet<EntityRef> = blocks.iter().copied().collect();
     let Plan { back, mut left } = plan(connection, save, blocks)?;
     let mut unfits = Unfits::default();
@@ -346,6 +361,7 @@ pub(crate) fn undo_save(tx: &WriteTx<'_>, command: UndoSave) -> Checked<CatalogO
     Ok(CatalogOutput::Undone(Undone {
         save,
         blocks: done,
+        authority: None,
         records: of_items,
         left,
         created: created(connection, save, &known)?,
@@ -460,12 +476,22 @@ fn standing_relations(
         )? {
             relations.push(*relation);
         } else {
-            unfits.add(elzevir_app::record_bin::Unfit::RelatedWorkMissing(
-                relation.work,
-            ));
+            unfits.add(Unfit::RelatedWorkMissing(relation.work));
         }
     }
     Ok(relations)
+}
+
+/// Writes `parts` of `image` to its Instance, without touching its version; what no longer
+/// fits.
+pub(crate) fn write_instance(
+    connection: &Connection,
+    image: &InstanceImage,
+    parts: &[InstancePart],
+) -> Checked<Vec<Unfit>> {
+    let mut unfits = Unfits::default();
+    undo_instance(connection, image, parts, &mut unfits)?;
+    Ok(unfits.into_vec())
 }
 
 fn undo_instance(

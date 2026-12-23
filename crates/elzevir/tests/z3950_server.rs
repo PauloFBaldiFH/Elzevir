@@ -33,8 +33,8 @@ use elzevir_sources::ber::{self, context, context_integer, context_of, sequence}
 use elzevir_sources::z3950::{self, Pdu, PresentRecord, USMARC, init_request};
 use elzevir_sources::z3950_server::{MARCXML, Z3950Catalog, Z3950Event, serve};
 use elzevir_sources::{
-    Dialer, DraftServer, DraftSources, HttpAnswer, RecordCharset, Transport, TransportError,
-    Z3950Server,
+    Dialer, DraftServer, DraftSources, HttpAnswer, RecordCharset, RecordSyntax, Transport,
+    TransportError, Z3950Server,
 };
 use elzevir_store::ElzevirStore;
 
@@ -262,6 +262,7 @@ fn elzevirs_own_client_finds_the_records() {
             host: address.ip().to_string(),
             port: address.port(),
             databases: vec![database.to_owned()],
+            syntax: RecordSyntax::Usmarc,
             charset: RecordCharset::Auto,
             timeout: Duration::from_secs(10),
         })
@@ -481,6 +482,7 @@ fn a_copy_a_rule_hides_is_left_out_of_the_record_sent() {
         .submit(WriteCommand::OpacRules(OpacRulesCommand::Save {
             rules: vec![ItemRule::Policy(policy)],
             hide_emptied_records: Some(false),
+            exempt_categories: Vec::new(),
             row_version: 1,
         }))
         .unwrap()

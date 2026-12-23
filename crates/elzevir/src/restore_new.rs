@@ -88,7 +88,8 @@ impl Restorer {
             id: manifest.id,
             created: manifest.created_at,
             scope: manifest.scope,
-            schema: manifest.database_schema,
+            library: extracted.library(),
+            cloud: extracted.cloud(),
             managed: false,
             file: input
                 .file_name()

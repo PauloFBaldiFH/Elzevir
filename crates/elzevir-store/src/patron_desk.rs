@@ -8,7 +8,7 @@ use elzevir_app::patron_account::{
     PatronAccount, PatronAccountError, PatronAccounts, PatronCredentials,
 };
 use elzevir_app::patrons::{
-    MAX_SEARCH_ROWS, Patron, PatronCategory, PatronCommand, PatronDesk, PatronDeskError,
+    MAX_NAME, MAX_SEARCH_ROWS, Patron, PatronCategory, PatronCommand, PatronDesk, PatronDeskError,
     PatronFields, PatronOutput, PatronPage, PatronQuery, PatronRow, ReadingHistory,
 };
 use elzevir_app::staff::StaffId;
@@ -130,8 +130,8 @@ macro_rules! search_row {
 
 /// The first step (docs/specs/circulation/patrons.md, item 10): `?1` the card number, `?2`
 /// the CPF digits. Only the unique indexes of the card number, the former card numbers, the
-/// CPF and the external identifier, one index lookup per branch of the `UNION`, so a card scan costs the same in a
-/// library of any size.
+/// CPF and the external identifier, one index lookup per branch of the `UNION`, so a card
+/// scan costs the same in a library of any size.
 const EXACT_IDS: &str = "SELECT id FROM patrons WHERE cardnumber = ?1
                          UNION SELECT patron_id FROM patron_former_cards WHERE cardnumber = ?1
                          UNION SELECT id FROM patrons WHERE cpf = ?2
@@ -140,39 +140,100 @@ const EXACT_IDS: &str = "SELECT id FROM patrons WHERE cardnumber = ?1
 /// One patron the first step found, by row id; `?1` the id.
 const EXACT_ROW: &str = search_row!("p.id = ?1", "");
 
-/// The second step's filter, when the first found nobody: part of a name, and the values
-/// of searchable additional fields, whole or in part (patron-attributes.md, item 14). They
-/// have no unique index, so this step reads every patron. `?1` the text whole, `?3` a
-/// `LIKE` pattern for names (or `NULL`).
-macro_rules! names_filter {
+/// One page of the second step, when the first found nobody: the patrons whose words begin
+/// with the typed ones (item 52). `?1` the words for the text index, `?2` the most rows,
+/// `?3` the rows skipped. The page is chosen on the names alone, so a name half the library
+/// has does not count the loans and holds of every patron who has it.
+const SEARCH_WORDS: &str = search_row!(
+    "p.id IN (SELECT named.id FROM patron_names JOIN patrons named
+                     ON named.id = patron_names.rowid
+              WHERE patron_names MATCH ?1
+              ORDER BY named.surname, coalesce(named.preferred_name, named.first_name),
+                       named.id LIMIT ?2 OFFSET ?3)",
+    " ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id"
+);
+
+/// How many patrons the second step finds in all; `?1` the words for the text index.
+const COUNT_WORDS: &str = "SELECT count(*) FROM patron_names WHERE patron_names MATCH ?1";
+
+/// The last step's filter, when no word begins with the typed text: the text inside a name
+/// or a searchable additional field. No index holds the middle of a word, so this step
+/// reads every patron. `?1` a `LIKE` pattern.
+macro_rules! inside_filter {
     () => {
-        "((?3 IS NOT NULL
-           AND (p.surname || ' ' || coalesce(p.first_name, '') LIKE ?3 ESCAPE '\\'
-                OR coalesce(p.first_name, '') || ' ' || p.surname LIKE ?3 ESCAPE '\\'
-                OR (p.preferred_name IS NOT NULL
-                    AND (p.surname || ' ' || p.preferred_name LIKE ?3 ESCAPE '\\'
-                         OR p.preferred_name || ' ' || p.surname LIKE ?3 ESCAPE '\\'))))
+        "(p.surname || ' ' || coalesce(p.first_name, '') LIKE ?1 ESCAPE '\\'
+          OR coalesce(p.first_name, '') || ' ' || p.surname LIKE ?1 ESCAPE '\\'
+          OR (p.preferred_name IS NOT NULL
+              AND (p.surname || ' ' || p.preferred_name LIKE ?1 ESCAPE '\\'
+                   OR p.preferred_name || ' ' || p.surname LIKE ?1 ESCAPE '\\'))
           OR EXISTS (SELECT 1 FROM patron_field_values v
                      JOIN patron_fields f ON f.id = v.field_id AND f.searchable = 1
                      LEFT JOIN patron_field_options o ON o.id = v.option_id
                      WHERE v.patron_id = p.id
-                       AND (coalesce(o.label, v.text) = ?1 COLLATE NOCASE
-                            OR (?3 IS NOT NULL
-                                AND coalesce(o.label, v.text) LIKE ?3 ESCAPE '\\'))))"
+                       AND coalesce(o.label, v.text) LIKE ?1 ESCAPE '\\'))"
     };
 }
 
-/// One page of the second step: `?2` unused, `?4` the most rows, `?5` the rows skipped.
-const SEARCH_NAMES: &str = search_row!(
-    names_filter!(),
-    " ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id LIMIT ?4 OFFSET ?5"
+/// One page of the last step: `?2` the most rows, `?3` the rows skipped.
+const SEARCH_INSIDE: &str = search_row!(
+    inside_filter!(),
+    " ORDER BY p.surname, coalesce(p.preferred_name, p.first_name), p.id LIMIT ?2 OFFSET ?3"
 );
 
-/// How many patrons the second step finds in all: `?2` unused.
-const COUNT_NAMES: &str = concat!(
+/// How many patrons the last step finds in all.
+const COUNT_INSIDE: &str = concat!(
     "SELECT count(*) FROM patrons p WHERE p.anonymized_at IS NULL AND ",
-    names_filter!()
+    inside_filter!()
 );
+
+/// The most typed words a search uses: a name has fewer, and each one costs a reading of
+/// the index.
+const MAX_SEARCH_WORDS: usize = 16;
+
+/// The most characters a surname and a given name have together. A longer text is inside no
+/// name and no field, and `LIKE` refuses a pattern of tens of thousands of characters.
+const LONGEST_NAMES: usize = 2 * MAX_NAME + 1;
+
+/// What was typed as a question to the text index: every word, in any order, each one the
+/// beginning of a word of the name or of a searchable field. Quoted, a word is only text,
+/// so the operators of the index's language mean nothing here. Text too short to look for
+/// in names finds only a whole word of a searchable field (patron-attributes.md, item 14).
+fn typed_words(query: &PatronQuery) -> String {
+    let quoted = |word: &str| format!("\"{}\"", word.replace('"', "\"\""));
+    match &query.name {
+        None => format!("fields : {}", quoted(&query.cardnumber)),
+        Some(name) => name
+            // The index reads a zero byte as the end of the question.
+            .split(|c: char| c.is_whitespace() || c.is_control())
+            .filter(|word| !word.is_empty())
+            .take(MAX_SEARCH_WORDS)
+            .map(|word| format!("{}*", quoted(word)))
+            .collect::<Vec<_>>()
+            .join(" "),
+    }
+}
+
+/// One page of a step of the search by name, with the total it finds.
+fn named_page(
+    c: &rusqlite::Connection,
+    (page, count): (&str, &str),
+    text: &str,
+    offset: usize,
+) -> rusqlite::Result<PatronPage> {
+    let limit = i64::try_from(MAX_SEARCH_ROWS).unwrap_or(i64::MAX);
+    let skipped = i64::try_from(offset).unwrap_or(i64::MAX);
+    let rows = search_rows(c, page, params![text, limit, skipped])?;
+    // A first page that is not full holds every match: no count to run.
+    let total = if offset == 0 && rows.len() < MAX_SEARCH_ROWS {
+        rows.len() as u64
+    } else {
+        c.prepare_cached(count)?
+            .query_row([text], |row| row.get::<_, i64>(0))?
+            // A count is never negative.
+            .unsigned_abs()
+    };
+    Ok(PatronPage { rows, total })
+}
 
 /// The due moments a search step joins with the unit separator.
 fn dues(joined: Option<&str>) -> rusqlite::Result<Vec<Zoned>> {
@@ -295,9 +356,12 @@ impl PatronDesk for ElzevirStore {
         offset: usize,
     ) -> Result<PatronPage, PatronDeskError> {
         let cpf = query.cpf.as_ref().map(|cpf| cpf.digits().to_owned());
-        let name = query.name.as_deref().map(contains);
-        let limit = i64::try_from(MAX_SEARCH_ROWS).unwrap_or(i64::MAX);
-        let skipped = i64::try_from(offset).unwrap_or(i64::MAX);
+        let words = typed_words(query);
+        let inside = query
+            .name
+            .as_deref()
+            .filter(|name| name.chars().count() <= LONGEST_NAMES)
+            .map(contains);
         self.readers()
             .read(|c| {
                 let ids = c
@@ -326,23 +390,13 @@ impl PatronDesk for ElzevirStore {
                         .collect();
                     return Ok::<_, rusqlite::Error>(PatronPage { rows, total });
                 }
-                let rows = search_rows(
-                    c,
-                    SEARCH_NAMES,
-                    params![query.cardnumber, cpf, name, limit, skipped],
-                )?;
-                // A first page that is not full holds every match: no count to run.
-                let total = if offset == 0 && rows.len() < MAX_SEARCH_ROWS {
-                    rows.len() as u64
-                } else {
-                    c.prepare_cached(COUNT_NAMES)?
-                        .query_row(params![query.cardnumber, cpf, name], |row| {
-                            row.get::<_, i64>(0)
-                        })?
-                        // A count is never negative.
-                        .unsigned_abs()
-                };
-                Ok(PatronPage { rows, total })
+                let named = named_page(c, (SEARCH_WORDS, COUNT_WORDS), &words, offset)?;
+                match &inside {
+                    Some(inside) if named.total == 0 => {
+                        named_page(c, (SEARCH_INSIDE, COUNT_INSIDE), inside, offset)
+                    }
+                    _ => Ok(named),
+                }
             })
             .map_err(unavailable)
     }

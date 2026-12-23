@@ -243,6 +243,18 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
                 ],
             );
         }
+        Impact::BranchesWithoutEmail { branches, without } => {
+            return t.get_numbers(
+                "choice-preview-branches-without-email",
+                &[("branches", branches), ("without", without)],
+            );
+        }
+        Impact::PrintsShortened { waiting, shortened } => {
+            return t.get_numbers(
+                "choice-preview-prints-shortened",
+                &[("waiting", waiting), ("shortened", shortened)],
+            );
+        }
         Impact::PatronsOverLimit { now, after } => {
             return counts(
                 t,
@@ -429,6 +441,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::DecreaseLoanHighHoldsControl => row.decrease_loan_high_holds_control.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsValue => row.decrease_loan_high_holds_value.is_some(),
         ChoiceKey::DecreaseLoanHighHoldsDuration => row.decrease_loan_high_holds_duration.is_some(),
+        ChoiceKey::ItemBarcodeFallbackSearch => row.item_barcode_fallback_search.is_some(),
         ChoiceKey::MembershipExpiryDaysNotice => row.membership_expiry_days_notice.is_some(),
         ChoiceKey::HoldReminderDays => row.hold_reminder_days.is_some(),
         ChoiceKey::WelcomeEmail => row.welcome_email.is_some(),
@@ -446,6 +459,11 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::ServiceIdle => row.service_idle.is_some(),
+        ChoiceKey::RenewalNotice => row.renewal_notice.is_some(),
+        ChoiceKey::HoldPlacedPatronEmail => row.hold_placed_patron_email.is_some(),
+        ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
+        ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
+        ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
         ChoiceKey::PatronFoldedFields => row.patron_folded_fields.is_some(),
         ChoiceKey::DependentPrefillFields => row.dependent_prefill_fields.is_some(),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {

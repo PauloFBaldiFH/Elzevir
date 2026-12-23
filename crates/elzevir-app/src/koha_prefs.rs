@@ -249,6 +249,8 @@ pub struct PrefsReport {
     /// Koha's `autoBarcode` as the catalog settings' format, `OFF` included; `None` when
     /// it is empty or not a Koha format (automatic-barcodes.md, item 20).
     pub auto_barcode: Option<elzevir_domain::barcode::AutoBarcode>,
+    /// Koha's `NewItemsDefaultLocation`, a `LOC` code, when it is set (items.md, item 47).
+    pub new_item_place: Option<String>,
     /// The style, script and icon preferences set in Koha, which are not carried over
     /// (appearance.md, item 9).
     pub appearance_review: Vec<&'static str>,
@@ -261,6 +263,9 @@ pub struct PrefsReport {
     /// Every preference that differs from Koha's default, in one of the three lists, by
     /// name (items 10 to 12).
     pub lines: Vec<PreferenceLine>,
+    /// What Koha hid from the public, which `switch-from-koha` turns into rules
+    /// (docs/specs/catalog/opac-visibility.md, item 22).
+    pub hiding: crate::koha_opac_rules::KohaHiding,
     /// The policy choices of the registry whose Koha preference the dump has, with the
     /// value Koha applied, default included, for the switch to save
     /// (docs/specs/operations/policy-choices.md, item 22).
@@ -900,6 +905,12 @@ fn koha_auto_barcode(koha: &str) -> Option<elzevir_domain::barcode::AutoBarcode>
     auto_barcode(koha).and_then(AutoBarcode::from_name)
 }
 
+/// Koha's `NewItemsDefaultLocation`: the `LOC` code, when it is set.
+fn new_item_place(values: &Values) -> Option<String> {
+    let code = values.get("NewItemsDefaultLocation").trim();
+    (!code.is_empty()).then(|| code.to_owned())
+}
+
 /// The `[catalog] auto_barcode` of Koha's `autoBarcode` (automatic-barcodes.md, item 19):
 /// `None` for `OFF`, the default on both sides, and for a format Koha does not have.
 fn auto_barcode(koha: &str) -> Option<&'static str> {
@@ -955,13 +966,15 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
     serials
 }
 
-/// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b). An
+/// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b), and the
+/// report of overdue notices on paper (item 33e). An
 /// address that does not read as one stays in `[koha_legacy]`.
 fn notices(values: &mut Values) -> Option<Section> {
     let mut settings = Vec::new();
     for (name, key) in [
         ("ReplytoDefault", "email_reply_to"),
         ("ReturnpathDefault", "email_return_path"),
+        ("AddressForFailedOverdueNotices", "overdue_report_to"),
     ] {
         let address = values.get(name).trim();
         if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
@@ -970,6 +983,21 @@ fn notices(values: &mut Values) -> Option<Section> {
         }
     }
     (!settings.is_empty()).then(|| Section::new("notices", settings))
+}
+
+/// The holds' settings that differ from the Elzevir's defaults.
+fn holds(values: &mut Values<'_>) -> Vec<(&'static str, Setting)> {
+    let mut holds = Vec::new();
+    if is_on(values.get("ExpireReservesMaxPickUpDelay")) {
+        values.place("ExpireReservesMaxPickUpDelay");
+        holds.push(("expire_waiting", Setting::Boolean(true)));
+    }
+    // On is the Elzevir's default too; only Koha's 0 is written.
+    if values.get("SuspendHoldsOpac").trim() == "0" {
+        values.place("SuspendHoldsOpac");
+        holds.push(("patrons_suspend", Setting::Boolean(false)));
+    }
+    holds
 }
 
 /// The `elzevir.toml` for these preferences (items 4 to 8).
@@ -985,16 +1013,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     if let Some(settings) = long_overdue(&mut values) {
         sections.push(Section::new("circulation.long_overdue", settings));
     }
-    let mut holds = Vec::new();
-    if is_on(values.get("ExpireReservesMaxPickUpDelay")) {
-        values.place("ExpireReservesMaxPickUpDelay");
-        holds.push(("expire_waiting", Setting::Boolean(true)));
-    }
-    // On is the Elzevir's default too; only Koha's 0 is written.
-    if values.get("SuspendHoldsOpac").trim() == "0" {
-        values.place("SuspendHoldsOpac");
-        holds.push(("patrons_suspend", Setting::Boolean(false)));
-    }
+    let holds = holds(&mut values);
     if !holds.is_empty() {
         sections.push(Section::new("circulation.holds", holds));
     }
@@ -1055,6 +1074,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     let mut report = PrefsReport {
         library_name: crate::appearance::LibraryName::from_koha(values.get("LibraryName")),
         auto_barcode: koha_auto_barcode(values.get("autoBarcode").trim()),
+        new_item_place: new_item_place(&values),
         appearance_review: appearance_review(&values),
         read: preferences.len(),
         oai_to_review,
@@ -1063,6 +1083,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         cover_sources,
         lists_review: lists_review(&values, opac.sharing),
         policy_choices: policy_choices(&values),
+        hiding: hiding(&values),
         ..PrefsReport::default()
     };
     let legacy = legacy(&values, &mut report);
@@ -1102,6 +1123,19 @@ fn appearance_review(values: &Values) -> Vec<&'static str> {
         })
         .map(|(name, _)| name)
         .collect()
+}
+
+/// What Koha hid from the public (docs/specs/catalog/opac-visibility.md, item 22).
+fn hiding(values: &Values) -> crate::koha_opac_rules::KohaHiding {
+    let hides_record = "OpacHiddenItemsHidesRecord";
+    crate::koha_opac_rules::KohaHiding::read(
+        values.get("OpacHiddenItems"),
+        is_on(values.get("hidelostitems")),
+        values
+            .has(hides_record)
+            .then(|| is_on(values.get(hides_record))),
+        values.get("OpacHiddenItemsExceptions"),
+    )
 }
 
 /// The registry's choice whose Koha preference is `name`, if any.
@@ -1234,7 +1268,7 @@ fn shared_fields(text: &str) -> Option<crate::circulation_settings::ChoiceValue>
 
 /// The shortest and the longest card number of Koha's `CardnumberLength`, zero for no limit:
 /// one number for both, or two around a comma with either left out. Koha sets no limit from
-/// one number longer than the column or from any other text (patrons.md, item 56).
+/// one number longer than the column or from any other text (patrons.md, item 57).
 ///
 /// Koha: `Koha::Policy::Patrons::Cardnumber::get_valid_length`.
 #[must_use]
@@ -1671,6 +1705,7 @@ mod tests {
             ("AcquisitionsDefaultReplyTo", "aquisicao@example.org"),
             ("ReplytoDefault", " atendimento@example.org"),
             ("ReturnpathDefault", "devolvidos@example.org"),
+            ("AddressForFailedOverdueNotices", "avisos@example.org"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1726,14 +1761,15 @@ mod tests {
             toml["notices"],
             table(
                 "email_reply_to = \"atendimento@example.org\"\n\
-                 email_return_path = \"devolvidos@example.org\""
+                 email_return_path = \"devolvidos@example.org\"\n\
+                 overdue_report_to = \"avisos@example.org\""
             )
             .into()
         );
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 31);
+        assert_eq!(config.report.placed.len(), 32);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -2069,6 +2105,18 @@ mod tests {
         let unknown = table(&prefs_config(&preferences(&[("autoBarcode", "yearly")])).toml);
         assert!(!unknown.contains_key("catalog"));
         assert_eq!(unknown["koha_legacy"]["autoBarcode"], "yearly".into());
+    }
+
+    #[test]
+    fn the_first_location_of_new_items_is_reported_to_the_switch() {
+        // docs/specs/catalog/items.md, item 47.
+        let place = |koha: &str| {
+            let dump = preferences(&[("NewItemsDefaultLocation", koha)]);
+            prefs_config(&dump).report.new_item_place
+        };
+        assert_eq!(place(" PROC "), Some("PROC".to_owned()));
+        assert_eq!(place(" "), None);
+        assert_eq!(prefs_config(&preferences(&[])).report.new_item_place, None);
     }
 
     #[test]

@@ -8,11 +8,17 @@ use elzevir_domain::catalog::AgentKind;
 use crate::catalog::NewRecord;
 mod alternatives;
 mod biography;
+mod compiled;
+mod criticism;
+mod event;
 mod filing;
 pub mod preview;
 pub mod versions;
 pub use alternatives::{Alternative, Request, Way, first_free};
 pub use biography::{BiographyRule, BiographyUsed, subject_people};
+pub use compiled::CompiledRule;
+pub use criticism::{CriticismRule, CriticismUsed};
+pub use event::{EventRule, EventUsed};
 pub use filing::{Adjustment, Corporate, Personal, TitleRule};
 mod profile;
 mod reason;
@@ -20,6 +26,7 @@ mod scope;
 mod shelf;
 mod tables;
 mod translation;
+mod volume;
 pub use profile::{Frequency, Issue, Mark, Method, Prepared, Profile, TableDigits};
 pub use reason::{Article, EntryIssue, EntrySource, Form, Reasons, TitleUsed};
 pub use scope::{Scope, automatic_profile};
@@ -30,6 +37,7 @@ pub use tables::{Managed, Origin, Tables, Unverified};
 pub use translation::{
     LanguageChoice, LanguageMark, LanguageUsed, TranslationIssue, TranslatorMark, TranslatorUsed,
 };
+pub use volume::{ItemParts, SavedVolume, count_volumes};
 
 /// A suggested call number.
 #[derive(Debug, Clone, PartialEq, Eq)]

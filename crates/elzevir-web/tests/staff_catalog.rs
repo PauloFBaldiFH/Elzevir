@@ -18,7 +18,7 @@ use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySo
 use elzevir_app::catalog::AuthorityRole;
 use elzevir_app::catalog::{
     InstanceView, ItemData, ItemNotes, ItemStatus, ItemView, NewContribution, NewIdentifier,
-    NewInstance, NewNote, NewRecord,
+    NewInstance, NewNote, NewRecord, OriginalRecord,
 };
 use elzevir_app::drafts::{
     Draft, DraftQuery, DraftSource, DraftSummary, SourceOutcome, SourceResult,
@@ -101,6 +101,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             }],
             instances: vec![FamilyInstance {
                 opac_hidden: false,
+                hidden_by_rule: false,
                 id: InstanceId(n * 10),
                 version: 1,
                 title: title.to_owned(),
@@ -2152,6 +2153,10 @@ async fn a_cataloguer_lists_and_changes_the_registries() {
     assert!(page.contains(r#"name="name" value="Normal loan""#));
     // No Koha code on the page: the core does not know them.
     assert!(!page.contains("STACKS"));
+    // Where the branch's new Items start (items.md, item 44); a branch with no shelving
+    // place has nothing to choose.
+    assert_eq!(page.matches(r#"name="new_item_place""#).count(), 1);
+    assert!(page.contains(r#"<option value="1" selected>General stacks</option>"#));
     assert!(!page.contains("Saved."));
 
     let rename = |csrf: &str, name: &str| {
@@ -2211,6 +2216,16 @@ async fn a_cataloguer_lists_and_changes_the_registries() {
         place.headers().get(header::LOCATION).unwrap(),
         "/equipe/admin/cadastros?saved=1#branch-1"
     );
+    for (place, status) in [
+        ("1", StatusCode::SEE_OTHER),
+        ("", StatusCode::SEE_OTHER),
+        ("PROC", StatusCode::BAD_REQUEST),
+    ] {
+        let form =
+            format!("csrf={token}&action=new-item-place&list=branches&id=1&new_item_place={place}");
+        let answer = send(&app, post_form(uri, Some(&ana), &form)).await;
+        assert_eq!(answer.status(), status, "{place:?}");
+    }
     let after = body(
         send(
             &app,
@@ -2361,6 +2376,17 @@ async fn a_cataloguer_links_an_authority_by_its_role() {
     assert_eq!(body(placed).await, r#"{"version":2}"#);
 }
 
+/// The UNIMARC record a source sent, as the draft keeps it.
+fn unimarc_original() -> OriginalRecord {
+    OriginalRecord {
+        serialization: "ISO 2709".to_owned(),
+        bytes: b"synthetic".to_vec(),
+        declared: "50  ".to_owned(),
+        decoded: "UTF-8".to_owned(),
+        family: "UNIMARC".to_owned(),
+    }
+}
+
 /// Two made-up sources: `Exemplo` finds one draft of Instance 10's record (25 in all), and
 /// `Fora` never answers.
 struct Sources;
@@ -2385,6 +2411,7 @@ impl DraftSource for Sources {
                     origin: "sru:Exemplo".to_owned(),
                     summary: DraftSummary::of(&record).unwrap(),
                     record,
+                    original: Some(unimarc_original()),
                 }],
                 skipped: 0,
                 missing: 19,
@@ -2567,6 +2594,8 @@ async fn an_approved_draft_fills_the_new_family_and_is_stored_only_on_create() {
             panic!("no new record");
         };
         assert_eq!(record.instance.origin.as_deref(), Some("sru:Exemplo"));
+        // The UNIMARC record behind the draft is kept too (draft sources, item 14b).
+        assert_eq!(record.instance.original, Some(unimarc_original()));
         assert!(
             record
                 .source

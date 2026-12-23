@@ -97,7 +97,7 @@ pub fn is_expired(expiry: Date, today: Date) -> bool {
 pub const LONGEST_CARD_NUMBER: u32 = 32;
 
 /// How many characters the library's card numbers have
-/// (docs/specs/circulation/patrons.md, items 52 to 56).
+/// (docs/specs/circulation/patrons.md, items 53 to 57).
 ///
 /// Koha: `CardnumberLength`, in `Koha::Policy::Patrons::Cardnumber::get_valid_length`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -160,7 +160,7 @@ pub fn age_on(born: Date, day: Date) -> u32 {
 }
 
 /// The greatest age at which the library registers someone; zero sets no limit
-/// (docs/specs/circulation/patrons.md, items 62 to 66).
+/// (docs/specs/circulation/patrons.md, items 63 to 67).
 ///
 /// Koha: `PatronAgeRestriction` and `PatronSelfRegistrationAgeRestriction`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

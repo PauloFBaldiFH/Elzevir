@@ -69,6 +69,7 @@ mod catalog_settings;
 mod category_move;
 mod checkin_line;
 mod checkout_slip;
+mod chosen_due;
 mod circulation;
 mod circulation_choices;
 mod circulation_rules;
@@ -92,6 +93,7 @@ mod delivery;
 mod dependents;
 mod described;
 mod desk_registration;
+mod desk_search;
 mod detail_lines;
 mod draft_station;
 mod due_notices;
@@ -174,6 +176,7 @@ mod opac_lists;
 mod opac_password_change;
 mod opac_privacy;
 mod opac_reading_history;
+mod opac_rules;
 mod opac_suggestions;
 mod order_cancel_reasons;
 mod order_file_page;
@@ -213,6 +216,7 @@ mod patron_password;
 mod patron_privacy;
 mod patron_recovery;
 mod patron_registration;
+mod patron_restrictions;
 mod patron_sheet;
 mod patron_situation;
 mod patron_trail;
@@ -265,6 +269,7 @@ mod system_map;
 mod trail_lines;
 mod transfer_limits;
 mod transfers;
+mod undoing;
 mod vendor_contracts;
 mod vendor_purchasing;
 mod vendors;
@@ -290,7 +295,7 @@ pub use access::{
 pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
-pub use print_notices::notice_text;
+pub use print_notices::{notice_text, overdue_report_text};
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
@@ -544,6 +549,7 @@ pub struct AppState {
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
     /// The catalog settings (docs/specs/catalog/automatic-barcodes.md, item 16).
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
+    opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -748,6 +754,7 @@ impl AppState {
             policy: security::policy(&config.cover_hosts),
             appearance: None,
             catalog_settings: None,
+            opac_rules: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1237,6 +1244,17 @@ impl AppState {
         settings: Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>,
     ) -> Self {
         self.catalog_settings = Some(settings);
+        self
+    }
+
+    /// Connects the rules of what the public does not see (docs/specs/catalog/
+    /// opac-visibility.md, item 18). Without them, their page answers 404.
+    #[must_use]
+    pub fn with_opac_rules(
+        mut self,
+        rules: Arc<dyn elzevir_app::opac_rules::OpacRulesStore>,
+    ) -> Self {
+        self.opac_rules = Some(rules);
         self
     }
 
@@ -1847,6 +1865,10 @@ fn appearance_routes() -> Router<AppState> {
             post(author_tables::rollback),
         )
         .route(
+            "/equipe/admin/visibilidade",
+            get(opac_rules::form).post(opac_rules::change),
+        )
+        .route(
             "/equipe/admin/aparencia",
             get(appearance::form).post(appearance::save),
         )
@@ -2343,6 +2365,7 @@ fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
         .merge(bin_pages::routes())
+        .merge(undoing::routes())
         .merge(family_deletion::routes())
         .route(
             "/equipe/acervo/instancia/{id}/campos",
@@ -2403,6 +2426,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-pile.js", get(assets::pile_script))
+        .route("/static/elzevir-covers.js", get(assets::covers_script))
         .route("/static/elzevir-form.js", get(assets::form_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-pages.js", get(assets::pages_script))
@@ -2415,6 +2439,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/blockly/{file}", get(assets::blockly))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
+        .route("/static/elzevir-undo.js", get(assets::undo_script))
         .route(
             "/static/elzevir-library-lists.js",
             get(assets::library_lists_script),

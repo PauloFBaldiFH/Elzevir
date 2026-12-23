@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Which of a patron's two e-mail addresses the notices go to
-//! (docs/specs/circulation/patrons.md, items 75 and 76).
+//! (docs/specs/circulation/patrons.md, items 76 and 77).
 
 /// The library's choice (Koha: `EmailFieldPrimary`, `EmailFieldPrecedence` and
 /// `EmailFieldSelection`).

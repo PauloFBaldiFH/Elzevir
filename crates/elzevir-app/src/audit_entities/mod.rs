@@ -18,6 +18,7 @@ use crate::catalog::{CatalogCommand, CatalogOutput};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
 use crate::patrons::{PatronCommand, PatronOutput};
+use crate::restrictions::StaffRestrictionCommand;
 
 /// A kind of entity whose history the audit log is read for. The number is what
 /// `audit_entities.entity_kind` stores, and never changes once released.
@@ -70,6 +71,8 @@ pub enum AuditEntity {
     /// One row of settings of the institution (ids [`CATALOG_SETTINGS`],
     /// [`APPEARANCE`], [`CIRCULATION_SETTINGS`], [`AI_CENTER`], [`OPAC_SETTINGS`]).
     Settings,
+    /// A server records are copied from.
+    SourceServer,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -87,7 +90,7 @@ pub const OPAC_SETTINGS: i64 = 5;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 23] = [
+    pub const ALL: [Self; 24] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -111,6 +114,7 @@ impl AuditEntity {
         Self::CirculationPolicy,
         Self::CirculationRules,
         Self::Settings,
+        Self::SourceServer,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -141,6 +145,7 @@ impl AuditEntity {
             Self::CirculationPolicy => 21,
             Self::CirculationRules => 22,
             Self::Settings => 23,
+            Self::SourceServer => 24,
         }
     }
 
@@ -384,6 +389,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::SerialAlerts(command) => families::serial_alert(command),
         WriteCommand::RoutingLists(command) => one(E::Subscription, command.subscription.0),
         WriteCommand::Vendors(command) => families::vendor(command, output),
+        WriteCommand::SourceServers(command) => families::source_server(command, output),
         WriteCommand::Baskets(command) => families::basket(command, output),
         WriteCommand::BasketGroups(command) => families::group(command),
         WriteCommand::OrderLines(command) => families::line(command, output),
@@ -456,7 +462,6 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::Restore(_)
         | CatalogCommand::RestoreDeletion(_)
         | CatalogCommand::PurgeDeletion(_)
-        | CatalogCommand::UndoSave(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
         | CatalogCommand::MoveInstance(_)
@@ -477,6 +482,26 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::MoveItem(moved) => records.id(E::Item, moved.item.0),
         CatalogCommand::UpdateAgent(update) => records.id(E::Agent, update.agent.0),
         CatalogCommand::UpdateSubject(update) => records.id(E::Subject, update.subject.0),
+        // An authority that has its earlier heading again (undo.md, item 22).
+        CatalogCommand::UndoSave(_) => {
+            match as_variant!(output, CatalogOutput::Undone).and_then(|undone| undone.authority) {
+                Some(authority) => records.authority(&authority),
+                None => records,
+            }
+        }
+        // Each Item that changed record is in its own History too (record-merge.md, item 19).
+        CatalogCommand::MergeInstances(_) => records.ids(
+            E::Item,
+            as_variant!(output, CatalogOutput::Merged)
+                .map(|merged| merged.items.iter().map(|item| item.0).collect::<Vec<_>>())
+                .unwrap_or_default(),
+        ),
+        CatalogCommand::UndoMerge(_) => records.ids(
+            E::Item,
+            as_variant!(output, CatalogOutput::Unmerged)
+                .map(|unmerged| unmerged.items.iter().map(|item| item.0).collect::<Vec<_>>())
+                .unwrap_or_default(),
+        ),
         CatalogCommand::LinkAuthority(link) => records.id(E::Work, link.work.0),
         CatalogCommand::UnlinkAuthority(unlink) => records.authority(&unlink.authority),
         CatalogCommand::NameInWork(change) => records
@@ -773,6 +798,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .id(E::Hold, request.hold.0)
             .or(Untouched::Run),
         CirculationCommand::LiftRestriction { patron, .. } => one(E::Patron, patron.0),
+        CirculationCommand::StaffRestriction(command) => staff_restriction(command),
         CirculationCommand::SetOverdueNoticeRule(rule) => Touches::default()
             .id(E::PatronCategory, rule.category.0)
             .maybe(E::Branch, rule.branch.map(|b| b.0))
@@ -791,6 +817,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::QueueDueNotices { .. }
         | CirculationCommand::QueueExpiryNotices { .. }
         | CirculationCommand::QueueHoldReminders { .. }
+        | CirculationCommand::MarkOverdueReport { .. }
         | CirculationCommand::QueueAccountMessage { .. }
         | CirculationCommand::AutoRenew { .. } => Touched::Nothing(Untouched::Run),
         CirculationCommand::ChangeStatusName(_)
@@ -798,6 +825,15 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::SetNoticeText { .. }
         | CirculationCommand::MigrateKohaNoticeTexts(_)
         | CirculationCommand::SetShortNoticeText { .. } => Touched::Nothing(Untouched::NoHistory),
+    }
+}
+
+/// A restriction placed or lifted is the patron's; the register of types has no History.
+fn staff_restriction(command: &StaffRestrictionCommand) -> Touched {
+    match command {
+        StaffRestrictionCommand::Place(asked) => one(AuditEntity::Patron, asked.patron.0),
+        StaffRestrictionCommand::Lift(lift) => one(AuditEntity::Patron, lift.patron.0),
+        StaffRestrictionCommand::ChangeType(_) => Touched::Nothing(Untouched::NoHistory),
     }
 }
 

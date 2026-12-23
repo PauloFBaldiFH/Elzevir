@@ -1151,31 +1151,53 @@ const MIGRATIONS: &[&str] = &[
     // 259: the patron's external identifier (patrons.md, item 47); its column and index are
     // added by `patrons::add_external_id` when missing.
     include_str!("external_id.sql"),
-    // 260: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
-    // and the length of the card numbers (patrons.md, item 52), three columns added by
+    // 260: the notices of a renewal and of a hold placed (renewal-and-hold-placed-notices.md),
+    // with the columns `circulation_settings::add_event_notice_columns` adds when missing:
+    // theirs, and those of the printed overdue notices (notices.md, items 33a and 33d).
+    include_str!("hold_placed_notices.sql"),
+    // 261: the words staff find a patron by (patrons.md, item 52).
+    include_str!("patron_names.sql"),
+    // 262: the choice of searching the catalog from the barcode box (desk-search.md), a
+    // column added by `circulation_settings::add_desk_search_column` when missing.
+    "SELECT 1;",
+    // 263: where the new Items of a branch start (items.md, item 44).
+    include_str!("branch_new_item_places.sql"),
+    // 264: the permission to choose the due date of a loan (staff-profiles.md, item 41).
+    include_str!("choose_due_date.sql"),
+    // 265: the identifiers a library gives or takes from an authority (authorities.md,
+    // items 65 to 73).
+    include_str!("authority_own_identifiers.sql"),
+    // 266: restrictions placed by the staff (suspension.md, items 14 to 21).
+    include_str!("manual_restrictions.sql"),
+    // 267: the list of servers records are copied from (copy-cataloging.md, section 1).
+    include_str!("source_servers.sql"),
+    // 268: the register of batches and the merges of records (record-merge.md).
+    include_str!("record_merges.sql"),
+    // 269: how many days before its end an enrolment is marked (expiry-notices.md, item 11)
+    // and the length of the card numbers (patrons.md, item 53), three columns added by
     // `circulation_settings::add_departure_columns` when missing.
     "SELECT 1;",
-    // 261: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
+    // 270: the guarantor's fields copied into a dependent's form (guarantors.md, item 17),
     // one column added by `circulation_settings::add_dependent_column` when missing.
     "SELECT 1;",
-    // 262: what a change of category gives the patron (patrons.md, item 57), two columns
+    // 271: what a change of category gives the patron (patrons.md, item 58), two columns
     // added by `circulation_settings::add_category_move_columns` when missing.
     "SELECT 1;",
-    // 263: the age limits of a registration (patrons.md, item 62), two columns added by
+    // 272: the age limits of a registration (patrons.md, item 63), two columns added by
     // `circulation_settings::add_age_columns` when missing.
     "SELECT 1;",
-    // 264: the name a patron uses in place of the first name (patrons.md, item 67), a column
+    // 273: the name a patron uses in place of the first name (patrons.md, item 68), a column
     // added by `patrons::add_preferred_name`, and whether a search shows both, one added by
     // `circulation_settings::add_first_name_column`, each when missing.
     "SELECT 1;",
-    // 265: a patron's second e-mail address (patrons.md, item 74), a column added by
+    // 274: a patron's second e-mail address (patrons.md, item 75), a column added by
     // `patrons::add_second_email`, and which of the two the notices go to, one added by
     // `circulation_settings::add_notice_email_column`, each when missing.
     "SELECT 1;",
-    // 266: the fields the desk form folds (patron-form.md, item 11), a column added by
+    // 275: the fields the desk form folds (patron-form.md, item 11), a column added by
     // `circulation_settings::add_folded_column` when missing.
     "SELECT 1;",
-    // 267: operations over many entities, by number (patron-batches.md).
+    // 276: what each batch changed in the patrons (patron-batches.md).
     include_str!("patron_batches.sql"),
 ];
 
@@ -1308,23 +1330,30 @@ const PRIVACY_POLICY_VERSION: i64 = 254;
 const OWN_KEYS_VERSION: i64 = 257;
 /// The migration that adds the patron's external identifier.
 const EXTERNAL_ID_VERSION: i64 = 259;
+/// The migration of the notices of a renewal and of a hold placed, and of the choices about
+/// printed overdue notices (W2-25).
+const EVENT_NOTICES_VERSION: i64 = 260;
+/// The migration that adds the column of the group "Search at the desk" (W2-10).
+const DESK_SEARCH_VERSION: i64 = 262;
 /// Migration that adds the days of the warning that an enrolment is about to end and the
 /// length of the card numbers.
-const DEPARTURE_VERSION: i64 = 260;
+const DEPARTURE_VERSION: i64 = 269;
 /// Migration that adds the choice of the dependents' form.
-const DEPENDENT_VERSION: i64 = 261;
+const DEPENDENT_VERSION: i64 = 270;
 /// Migration that adds the choices of a change of category.
-const CATEGORY_MOVE_VERSION: i64 = 262;
+const CATEGORY_MOVE_VERSION: i64 = 271;
 /// Migration that adds the age limits of a registration.
-const AGE_LIMIT_VERSION: i64 = 263;
+const AGE_LIMIT_VERSION: i64 = 272;
 /// The migration that adds the preferred name of a patron.
-const PREFERRED_NAME_VERSION: i64 = 264;
+const PREFERRED_NAME_VERSION: i64 = 273;
 /// The migration that adds the second e-mail address of a patron.
-const SECOND_EMAIL_VERSION: i64 = 265;
+const SECOND_EMAIL_VERSION: i64 = 274;
 /// The migration that adds the fields the desk form folds.
-const FOLDED_VERSION: i64 = 266;
+const FOLDED_VERSION: i64 = 275;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
+/// Migration that creates the register of batches and of merges.
+pub(crate) const MERGES_VERSION: i64 = 268;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
 const CLASSES_VERSION: i64 = 12;
 
@@ -1411,7 +1440,7 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 3] = [132, 177, ENROLMENT_NOTICE_VERSION];
+const NOTICE_REBUILDS: [i64; 4] = [132, 177, ENROLMENT_NOTICE_VERSION, EVENT_NOTICES_VERSION];
 
 fn migrate_range(
     connection: &mut Connection,
@@ -1561,6 +1590,10 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::own_ai_key::add_choice_column(connection)?,
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
+        EVENT_NOTICES_VERSION => {
+            crate::circulation_settings::add_event_notice_columns(connection)?;
+        }
+        DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
         CATEGORY_MOVE_VERSION => {

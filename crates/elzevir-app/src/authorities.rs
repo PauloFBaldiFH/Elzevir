@@ -18,7 +18,7 @@ pub const MAX_SEARCH_TERM: usize = 200;
 /// Most search-only terms one edit gives an authority.
 pub const MAX_SEARCH_TERMS: usize = 50;
 
-/// Most identifiers an authority's block shows.
+/// Most identifiers an authority's block shows, and one edit gives it.
 pub const MAX_IDENTIFIERS: usize = 50;
 
 /// An agent as its focused block shows it.
@@ -41,6 +41,8 @@ pub struct AgentView {
     pub identifiers: Vec<AuthorityLink>,
     /// Its search-only terms, in order.
     pub search_terms: Vec<String>,
+    /// Those of [`Self::identifiers`] that are the authority's own, which its block edits.
+    pub own_identifiers: Vec<String>,
 }
 
 /// A subject as its focused block shows it.
@@ -65,6 +67,8 @@ pub struct SubjectView {
     pub identifiers: Vec<AuthorityLink>,
     /// Its search-only terms, in order.
     pub search_terms: Vec<String>,
+    /// Those of [`Self::identifiers`] that are the authority's own, which its block edits.
+    pub own_identifiers: Vec<String>,
 }
 
 /// Port: reads the authorities records share. The store implements it.
@@ -254,6 +258,24 @@ pub fn validate_agent_changes(changes: &mut [AgentChange]) -> Result<(), Vec<Fie
                     errors.push(FieldError {
                         field: "search-terms",
                         message_key: "edit-error-search-terms",
+                    });
+                }
+            }
+            AgentChange::Identifiers(values) => {
+                let mut seen = Vec::with_capacity(values.len());
+                *values = std::mem::take(values)
+                    .iter()
+                    .map(|value| value.trim().to_owned())
+                    .filter(|value| {
+                        let new = !value.is_empty() && !seen.contains(value);
+                        seen.push(value.clone());
+                        new
+                    })
+                    .collect();
+                if values.len() > MAX_IDENTIFIERS {
+                    errors.push(FieldError {
+                        field: "identifiers",
+                        message_key: "edit-error-identifiers",
                     });
                 }
             }
