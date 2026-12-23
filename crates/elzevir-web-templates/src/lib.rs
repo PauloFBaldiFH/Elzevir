@@ -391,7 +391,7 @@ pub use staff_serials::{
 };
 pub use staff_source_servers::{
     ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink, ServerRow,
-    ServerTab, SourceServerPage, SourceServersPage,
+    ServerTab, ServerTestResult, ServerTestStep, SourceServerPage, SourceServersPage,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,

@@ -550,6 +550,7 @@ pub struct AppState {
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
     source_servers: Option<Arc<dyn elzevir_app::source_servers::SourceServers>>,
+    server_tester: Option<Arc<dyn elzevir_app::server_test::ServerTester>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -755,6 +756,7 @@ impl AppState {
             catalog_settings: None,
             opac_rules: None,
             source_servers: None,
+            server_tester: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1265,6 +1267,17 @@ impl AppState {
         servers: Arc<dyn elzevir_app::source_servers::SourceServers>,
     ) -> Self {
         self.source_servers = Some(servers);
+        self
+    }
+
+    /// Connects the test of a server (docs/specs/catalog/copy-cataloging.md, item 5).
+    /// Without it, the pages of the servers offer no test.
+    #[must_use]
+    pub fn with_server_tester(
+        mut self,
+        tester: Arc<dyn elzevir_app::server_test::ServerTester>,
+    ) -> Self {
+        self.server_tester = Some(tester);
         self
     }
 
