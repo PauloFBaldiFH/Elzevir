@@ -115,7 +115,10 @@ fn the_account_that_opened_an_exception_is_for_whoever_manages_the_accounts() {
         .unwrap();
     let mut lines = desk.lines(BOTH, &by);
     lines.sort();
-    assert_eq!(lines, ["- 2024-03-01", "both 2024-03-10", "west 2024-03-12"]);
+    assert_eq!(
+        lines,
+        ["- 2024-03-01", "both 2024-03-10", "west 2024-03-12"]
+    );
 }
 
 #[test]

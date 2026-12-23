@@ -88,13 +88,25 @@ pub(crate) fn note(
     Ok(())
 }
 
+/// Takes the exception of a checkout about to be undone out of the reports, as the checkout
+/// itself (checkout.md, item 38). The audit log keeps both.
+pub(crate) fn take_back(connection: &Connection, loan: i64) -> rusqlite::Result<()> {
+    connection.execute(
+        "DELETE FROM desk_exceptions WHERE kind = ?1 AND (item_id, opened_at) =
+                (SELECT item_id, issued_at FROM loans WHERE id = ?2)",
+        params![MovementKind::Checkout.code(), loan],
+    )?;
+    Ok(())
+}
+
 /// Migration 290, after its table: the exceptions from before, which the audit log has whole.
-/// A renewal that does not say its desk was made where the row of the renewal says. Running it
+/// A renewal that does not say its desk was made where the row of the renewal says, and a
+/// checkout undone afterwards has no row. Running it
 /// again changes nothing.
 pub(crate) fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     connection.execute(
-        "WITH used (kind, item, at, desk, reason, actor) AS (
-             SELECT o.kind, e.entity_id, json_extract(o.request, '$.at'),
+        "WITH used (seq, kind, item, at, desk, reason, actor) AS (
+             SELECT o.seq, o.kind, e.entity_id, json_extract(o.request, '$.at'),
                     json_extract(o.request, '$.desk'),
                     json_extract(o.request, '$.exception.reason.id'), o.actor
              FROM (SELECT seq, actor, CASE kind WHEN 'circ.checkout' THEN ?1 ELSE ?2 END AS kind,
@@ -114,7 +126,11 @@ pub(crate) fn migrate(connection: &Connection) -> rusqlite::Result<()> {
                 WHERE n.item_id = u.item AND n.renewed_at = u.at))
          LEFT JOIN staff_accounts s ON s.id = u.actor
          LEFT JOIN desk_exception_reasons r ON r.id = u.reason
-         WHERE u.at IS NOT NULL",
+         WHERE u.at IS NOT NULL AND (u.kind <> ?1 OR 'circ.undo_checkout' IS NOT
+             (SELECT l.kind FROM audit_entities e JOIN audit_log l ON l.seq = e.audit_seq
+               WHERE e.entity_kind = 4 AND e.entity_id = u.item AND l.seq > u.seq
+                 AND l.kind IN ('circ.checkout', 'circ.undo_checkout')
+               ORDER BY l.seq LIMIT 1))",
         [MovementKind::Checkout.code(), MovementKind::Renewal.code()],
     )?;
     Ok(())
@@ -192,11 +208,24 @@ mod tests {
                 None,
                 format!(r#""desk":3,"at":"2024-03-13T09:00:00-04:00","exception":{written}"#),
             ),
+            // Undone.
+            (
+                6,
+                "circ.checkout",
+                Some(7),
+                format!(r#""desk":1,"at":"2024-03-14T09:00:00-04:00","exception":{written}"#),
+            ),
+            (
+                7,
+                "circ.undo_checkout",
+                Some(7),
+                r#""desk":1,"at":"2024-03-14T09:05:00-04:00""#.to_owned(),
+            ),
         ] {
-            let command = if kind == "circ.renew" {
-                "Renew"
-            } else {
-                "Checkout"
+            let command = match kind {
+                "circ.renew" => "Renew",
+                "circ.checkout" => "Checkout",
+                _ => "UndoCheckout",
             };
             let command = format!(r#"{{"Circulation":{{"{command}":{{{request}}}}}}}"#);
             connection

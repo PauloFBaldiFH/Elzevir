@@ -92,7 +92,7 @@ fn lend_as(
         desk: library.annex,
         on_site: false,
         confirmed: true,
-        exception: None,
+        exception: Some(written("the last copy")),
         keep_loan_period: false,
         chosen_due: None,
         at: format!("{LENT_AT}[America/Sao_Paulo]").parse().unwrap(),
@@ -190,6 +190,10 @@ fn undoing_leaves_everything_as_before_the_checkout() {
     let before = everything(&dir);
     let lent = lend_as(&library, None, (caio, "0003"));
     assert_eq!(library.read::<i64>("SELECT count(*) FROM notice_items"), 1);
+    assert_eq!(
+        library.read::<i64>("SELECT count(*) FROM desk_exceptions"),
+        1
+    );
     assert_ne!(everything(&dir), before);
     let undone = undo(&library, (caio, "0003"), &lent).unwrap();
     assert_eq!(undone.hold, Some(second.hold));
