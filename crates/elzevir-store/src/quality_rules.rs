@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::quality_rules::{
     Incomplete, QualityPreview, QualityRules, QualityRulesCommand, QualityRulesError,
-    QualityRulesRefusal, QualityRulesStore, RuleInForce,
+    QualityRulesRefusal, QualityRulesStore, RuleInForce, TitlesToCatalog,
 };
 use elzevir_app::search::REINDEX_INSTANCE;
 use elzevir_app::staff::StaffId;
@@ -389,7 +389,7 @@ fn incomplete(
 }
 
 /// The rules each of `instances` misses (item 16).
-fn missing_of(
+pub(crate) fn missing_of(
     connection: &Connection,
     instances: &[InstanceId],
 ) -> Result<BTreeMap<InstanceId, Vec<QualityRule>>, StoreError> {
@@ -469,6 +469,10 @@ impl QualityRulesStore for ElzevirStore {
         self.readers()
             .read(|c| missing_of(c, instances))
             .map_err(|error| QualityRulesError::Unavailable(error.to_string()))
+    }
+
+    fn titles_to_catalog(&self, page: usize) -> Result<TitlesToCatalog, QualityRulesError> {
+        crate::titles_to_catalog::read(self, page)
     }
 
     fn quality_preview(&self, rules: &[QualityRule]) -> Result<QualityPreview, QualityRulesError> {
