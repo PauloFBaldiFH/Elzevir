@@ -173,7 +173,7 @@ async fn page(
         send,
         id: patron.0,
         line: line.0,
-        name: full_name(&stored.fields.surname, stored.fields.first_name.as_deref()),
+        name: full_name(&stored.fields.surname, stored.fields.called()),
         refund: asked == Asked::Refund,
         charge: account_rows(t, std::slice::from_ref(&charge)),
         most: (most.0 > 0).then(|| money(t, most)),

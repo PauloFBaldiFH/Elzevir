@@ -14,7 +14,7 @@ use elzevir_app::invoices::{InvoiceCommand, InvoiceId, InvoiceOutput, StoredInvo
 use elzevir_app::order_line_items::OrderItems;
 use elzevir_app::order_lines::{LineId, StoredLine};
 use elzevir_app::order_receipts::{
-    LineReceipt, LineSuggestion, OrderedItem, ReceiptPrice, SuggestionReceived,
+    LineReceipt, LineSuggestion, OrderedItem, ReceiptPrice, ReceivedItem, SuggestionReceived,
 };
 use elzevir_app::purchase_suggestions::ReasonList;
 use elzevir_app::staff::Permission;
@@ -112,6 +112,8 @@ struct Read {
     /// The catalog's places and the barcode format, when the basket makes the Items on
     /// receiving (item 17).
     makes_items: Option<(CodeLists, AutoBarcode)>,
+    /// The last Item the invoice received, whose fields the new ones start from (item 26).
+    last_item: Option<ReceivedItem>,
     /// The suggestion the line was ordered for, with the library's staff reasons
     /// (item 18).
     suggestion: Option<(LineSuggestion, Vec<String>)>,
@@ -151,6 +153,14 @@ async fn read_both(
     };
     let invoices = Arc::clone(&opened.invoices);
     let items = blocking(move || invoices.items_on_order(line)).await?;
+    let last_item = if makes_items.is_some() {
+        let invoices = Arc::clone(&opened.invoices);
+        let received = invoice.id;
+        let items = blocking(move || invoices.received_items(received)).await?;
+        items.last().copied()
+    } else {
+        None
+    };
     let invoices = Arc::clone(&opened.invoices);
     let suggestion = match blocking(move || invoices.line_suggestion(line)).await? {
         Some(suggestion) => Some((suggestion, staff_reasons(state).await?)),
@@ -181,6 +191,7 @@ async fn read_both(
         currencies,
         items,
         makes_items,
+        last_item,
         suggestion,
     })
 }
@@ -270,6 +281,11 @@ fn offered(t: &I18n, read: &Read, today: Date) -> Posted {
             .take(usize::from(awaited))
             .map(|item| item.id.0.to_string())
             .collect(),
+        new_items: read
+            .last_item
+            .as_ref()
+            .map(ItemsTyped::like)
+            .unwrap_or_default(),
         ..Posted::default()
     }
 }
@@ -548,8 +564,10 @@ pub(crate) async fn receive(
         Err(problem) => return page(&state, &opened, &read, &posted, Some(problem)).await,
     };
     match send(&opened, InvoiceCommand::Receive(Box::new(typed))).await {
-        Ok(Ok(InvoiceOutput::Received(_))) => {
-            Redirect::to(&format!("{}?recebida=1", receiving_page(read.invoice.id))).into_response()
+        Ok(Ok(InvoiceOutput::Received(done))) => {
+            let line = done.split.unwrap_or(done.line.0);
+            let page = receiving_page(read.invoice.id);
+            Redirect::to(&format!("{page}?recebida={}", line.0)).into_response()
         }
         // Sent twice: the first sending did the work, so the answer is where it led.
         Ok(Err(elzevir_app::invoices::InvoiceChangeRefusal::AlreadyReceived)) => Redirect::to(

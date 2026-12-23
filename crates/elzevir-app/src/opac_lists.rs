@@ -14,6 +14,7 @@ use crate::catalog::CatalogReader;
 use crate::citation::{CitationFormat, cite, cite_all};
 use crate::export::{RecordExportError, RecordSource, public_marc_record};
 use crate::opac::{OpacError, ResultRow, with_availability};
+use crate::opac_rules::OpacSight;
 use crate::patron_lists::{ListSharee, PatronListLine, PatronLists, PatronListsError};
 use crate::record_lists::{LibraryLists, LibraryListsError, ListEntry, ListId};
 use crate::search::{SearchError, SearchIndex, SearchScope, Sort};
@@ -179,7 +180,7 @@ fn page_of<C: CatalogReader + ?Sized>(
         total: found.total,
         page,
         has_next: offset.saturating_add(PAGE_SIZE) < found.total,
-        rows: with_availability(catalog, found.hits)?,
+        rows: with_availability(catalog, found.hits, OpacSight::Public)?,
     })
 }
 

@@ -3,7 +3,7 @@
 //! (docs/specs/catalog/record-bin.md, items 11 to 18 and 42 to 46; ADR 0026, decisions 6
 //! and 13).
 
-use elzevir_domain::catalog::{HubId, InstanceId, ItemId, WorkId};
+use elzevir_domain::catalog::{BatchId, HubId, InstanceId, ItemId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde::{Deserialize, Serialize};
 
@@ -141,6 +141,15 @@ pub enum RestoreRefusal {
     /// The branch or the policy of the Item was deleted since.
     #[error("the item's {} is gone", .0.name())]
     PlaceMissing(MissingPlace),
+    /// It was merged into this record, and only undoing that merge brings it back
+    /// (docs/specs/catalog/record-merge.md, item 13).
+    #[error("it was merged into {:?} {} by batch {}", .into.entity, .into.id, .batch.0)]
+    Merged {
+        /// The record that stayed.
+        into: EntityRef,
+        /// The batch of the merge.
+        batch: BatchId,
+    },
 }
 
 /// What an Item cannot do without, deleted since; with its name.

@@ -94,6 +94,9 @@ impl CommandHandler for ElzevirHandler {
         // And an agent or subject whose heading, variant forms or usage changed is
         // reindexed in the authorities' index (docs/specs/catalog/editing.md, item 63).
         crate::authority_index::announce(tx)?;
+        // Last, the records announced above are read again for what the library expects of
+        // a record (docs/specs/catalog/quality-rules.md, item 7).
+        crate::quality_rules::refresh(tx)?;
         Ok(output)
     }
 }
@@ -170,12 +173,8 @@ fn dispatch(
         WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
         WriteCommand::MigrateKohaAuthorities(batch) => crate::koha_authorities::apply(tx, batch),
         WriteCommand::MigrateKohaList(list) => crate::koha_lists::apply(tx, list),
-        WriteCommand::MigrateKohaLabelBatches(batches) => {
-            crate::koha_label_batches::apply(tx, batches)
-        }
-        WriteCommand::MigrateKohaCardBatches(batches) => {
-            crate::koha_card_batches::apply(tx, batches)
-        }
+        WriteCommand::MigrateKohaLabelBatches(cmd) => crate::koha_label_batches::apply(tx, cmd),
+        WriteCommand::MigrateKohaCardBatches(cmd) => crate::koha_card_batches::apply(tx, cmd),
         // The audit row the writer has just written is the whole effect (koha-cutover.md,
         // item 11a).
         WriteCommand::KohaSwitchReported(_) => Ok(WriteOutput::KohaSwitchReportRecorded),
@@ -200,30 +199,7 @@ fn dispatch(
         }
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
-        WriteCommand::Staff(StaffCommand::SetReportBranch {
-            login,
-            branch,
-            grant,
-        }) => set_report_branch(tx, login, *branch, *grant),
-        WriteCommand::Staff(StaffCommand::Create {
-            login,
-            password_hash,
-            permissions,
-        }) => create_staff(tx, login, password_hash, permissions),
-        WriteCommand::Staff(StaffCommand::Profile(command)) => {
-            crate::staff_profiles::apply(tx, command)
-        }
-        WriteCommand::Staff(StaffCommand::MigrateKoha(batch)) => {
-            crate::koha_staff::apply(tx.connection(), batch)
-        }
-        // The audit row the writer has just written is the whole effect.
-        WriteCommand::Staff(StaffCommand::SignInRefused(_) | StaffCommand::SignedIn(_)) => {
-            Ok(WriteOutput::SignInRecorded)
-        }
-        WriteCommand::Staff(StaffCommand::ActiveBranch(change)) => active_branch(tx, change.to),
-        WriteCommand::Staff(StaffCommand::Navigation(saved)) => {
-            crate::staff_navigation::save(tx, saved)
-        }
+        WriteCommand::Staff(command) => staff(tx, command),
         WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
         WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
         WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
@@ -233,6 +209,7 @@ fn dispatch(
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
         WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
+        WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::CirculationSettings(command) => {
             crate::circulation_settings::apply(tx, command)
         }
@@ -240,6 +217,7 @@ fn dispatch(
         WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
         WriteCommand::Currencies(command) => crate::currencies::apply(tx, command),
         WriteCommand::Vendors(command) => crate::vendors::apply(tx, command),
+        WriteCommand::SourceServers(command) => crate::source_servers::apply(tx, command),
         WriteCommand::Baskets(command) => crate::baskets::apply(tx, command),
         WriteCommand::BasketGroups(command) => crate::basket_groups::apply(tx, command),
         WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),
@@ -251,11 +229,39 @@ fn dispatch(
         WriteCommand::RoutingLists(command) => crate::routing_lists::apply(tx, command),
         WriteCommand::PrintSettings(command) => crate::print_settings::apply(tx, command),
         WriteCommand::LabelBatches(command) => crate::label_batches::apply(tx, command),
+        WriteCommand::ShelfInventory(command) => crate::shelf_inventory::apply(tx, command),
         WriteCommand::CardBatches(command) => crate::card_batches::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
         WriteCommand::Issues(command) => crate::serial_issues::apply(tx, command),
         WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),
+    }
+}
+
+/// The commands about the staff's accounts, sessions and profiles.
+fn staff(
+    tx: &WriteTx<'_>,
+    command: &StaffCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    match command {
+        StaffCommand::SetReportBranch {
+            login,
+            branch,
+            grant,
+        } => set_report_branch(tx, login, *branch, *grant),
+        StaffCommand::Create {
+            login,
+            password_hash,
+            permissions,
+        } => create_staff(tx, login, password_hash, permissions),
+        StaffCommand::Profile(command) => crate::staff_profiles::apply(tx, command),
+        StaffCommand::MigrateKoha(batch) => crate::koha_staff::apply(tx.connection(), batch),
+        // The audit row the writer has just written is the whole effect.
+        StaffCommand::SignInRefused(_) | StaffCommand::SignedIn(_) => {
+            Ok(WriteOutput::SignInRecorded)
+        }
+        StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
+        StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
     }
 }
 

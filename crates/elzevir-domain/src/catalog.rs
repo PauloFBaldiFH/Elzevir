@@ -40,6 +40,8 @@ row_id! {
     PolicyId,
     /// A code in one of the [`Vocabulary`] lists.
     TermId,
+    /// A batch: an operation on many rows that is undone as a whole (ADR 0026, decision 10).
+    BatchId,
 }
 
 /// Declares a fixed vocabulary with a stable storage number per variant.

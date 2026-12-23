@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Receiving serial issues by their covers, through the running server
-//! (docs/specs/serials/receiving.md, items 35 to 42; evolution roadmap item W3-20). The
+//! (docs/specs/serials/receiving.md, items 35 to 44; evolution roadmap item W3-20). The
 //! readings in a row, with a simulated barcode reader, are in `e2e/receive-by-cover.mjs`.
 
 use elzevir_app::catalog::{InstanceChange, NewIdentifier};
@@ -211,9 +211,9 @@ fn forget_moment(value: &mut Value) {
     }
 }
 
-/// Saves the receiving form of `id` as it opens, but for what its script does when staff
-/// choose "arrived": today in the planned date.
-fn save_form(address: SocketAddr, session: &str, id: SubscriptionId) {
+/// Saves the receiving form of `id` as it opens, with `state` for its first issue and what
+/// the form's script does when staff choose "arrived": today in the planned date.
+fn save_form(address: SocketAddr, session: &str, id: SubscriptionId, state: &str) {
     let path = format!("/equipe/periodicos/assinaturas/{}/receber", id.0);
     let form = get(address, session, &path);
     let key = field(&form, "issue");
@@ -223,9 +223,13 @@ fn save_form(address: SocketAddr, session: &str, id: SubscriptionId) {
         ("skipped".to_owned(), field(&form, "skipped")),
         (
             format!("planned-{key}"),
-            jiff::Zoned::now().date().to_string(),
+            if state == "arrived" {
+                jiff::Zoned::now().date().to_string()
+            } else {
+                field(&form, &format!("planned-{key}"))
+            },
         ),
-        (format!("state-{key}"), "arrived".to_owned()),
+        (format!("state-{key}"), state.to_owned()),
     ];
     for name in [
         "version",
@@ -273,7 +277,7 @@ fn a_cover_receives_as_the_receiving_form_does() {
     {
         let (_server, address) = start(by_form.path());
         let receiver = sign_in(address, "recebe");
-        save_form(address, &receiver, id);
+        save_form(address, &receiver, id, "arrived");
     }
     let answer = {
         let (_server, address) = start(by_cover.path());
@@ -387,7 +391,8 @@ fn a_title_with_two_subscriptions_asks_and_receives_what_was_chosen() {
     let code = cover("2000002", &month(this_month()));
     let answer = read_code(address, &receiver, &token, &code);
     assert_eq!(outcome(&answer), "asking");
-    assert_eq!(answer.matches("type=\"radio\"").count(), 2, "{answer}");
+    // Each subscription's issue, the one after it, or a supplement.
+    assert_eq!(answer.matches("type=\"radio\"").count(), 6, "{answer}");
     // The session is at Bairro, the first by name, so its subscription comes first and
     // chosen, though the other is older.
     assert!(
@@ -395,19 +400,7 @@ fn a_title_with_two_subscriptions_asks_and_receives_what_was_chosen() {
         "{answer}"
     );
     let chosen = field(&answer, "escolha");
-    let choose = |choice: &str| {
-        post(
-            address,
-            &format!("{receiver}HX-Request: true\r\n"),
-            PAGE,
-            &[
-                ("csrf", token.as_str()),
-                ("codigo", ""),
-                ("capa", code.as_str()),
-                ("escolha", choice),
-            ],
-        )
-    };
+    let choose = |choice: &str| answer_choice(address, &receiver, &token, &code, choice);
     let stale = chosen.rsplit_once('.').unwrap().0;
     let answer = choose(&format!("{stale}.99"));
     assert_eq!(outcome(&answer), "refused");
@@ -420,6 +413,193 @@ fn a_title_with_two_subscriptions_asks_and_receives_what_was_chosen() {
     let ready = answer.split_once(" checked>").unwrap().1;
     let ready = ready.split_once("</label>").unwrap().0;
     assert!(ready.contains("Central"), "{answer}");
+}
+
+/// Answers the choice left open for `code` with `choice`, as the script does.
+fn answer_choice(
+    address: SocketAddr,
+    session: &str,
+    token: &str,
+    code: &str,
+    choice: &str,
+) -> String {
+    answer_supplement(address, session, token, code, (choice, ""))
+}
+
+/// Answers the choice left open for `code` with `choice` and a supplement's `number`.
+fn answer_supplement(
+    address: SocketAddr,
+    session: &str,
+    token: &str,
+    code: &str,
+    (choice, number): (&str, &str),
+) -> String {
+    post(
+        address,
+        &format!("{session}HX-Request: true\r\n"),
+        PAGE,
+        &[
+            ("csrf", token),
+            ("codigo", ""),
+            ("capa", code),
+            ("escolha", choice),
+            ("suplemento", number),
+        ],
+    )
+}
+
+/// The value of the only choice of `answer` that ends as `end` says.
+fn choice_ending(answer: &str, end: &str) -> String {
+    let values: Vec<&str> = answer
+        .split("name=\"escolha\" value=\"")
+        .skip(1)
+        .filter_map(|rest| rest.split_once('"').map(|(value, _)| value))
+        .filter(|value| value.ends_with(end))
+        .collect();
+    let [only] = values.as_slice() else {
+        panic!("expected one choice, got {values:?}: {answer}")
+    };
+    (*only).to_owned()
+}
+
+/// Item 43: the expected issue did not come, and the cover is for the one after it; what is
+/// written is what the form writes in two saves.
+#[test]
+fn a_cover_of_the_issue_after_one_that_did_not_come() {
+    let by_cover = tempfile::tempdir().unwrap();
+    let id = covers(by_cover.path());
+    adds_items(by_cover.path(), id, &[]);
+    let by_form = tempfile::tempdir().unwrap();
+    std::fs::copy(
+        by_cover.path().join("elzevir.db"),
+        by_form.path().join("elzevir.db"),
+    )
+    .unwrap();
+    {
+        let (_server, address) = start(by_form.path());
+        let receiver = sign_in(address, "recebe");
+        save_form(address, &receiver, id, "missing_never_received");
+        save_form(address, &receiver, id, "arrived");
+    }
+    let (_server, address) = start(by_cover.path());
+    let receiver = sign_in(address, "recebe");
+    let token = csrf(&get(address, &receiver, PAGE));
+    let ahead = |months: i64| month(this_month().checked_add(months.months()).unwrap());
+    let code = cover("2000001", &ahead(1));
+    let answer = read_code(address, &receiver, &token, &code);
+    assert_eq!(outcome(&answer), "asking");
+    assert!(!answer.contains(" checked>"), "{answer}");
+    let absent = choice_ending(&answer, ".faltou");
+    let answer = answer_choice(address, &receiver, &token, &code, &absent);
+    assert_eq!(outcome(&answer), "done", "{answer}");
+    assert!(answer.contains("No. 10 received."), "{answer}");
+    assert!(
+        answer.contains("No. 9 marked as missing, never received."),
+        "{answer}"
+    );
+    assert_eq!(written(by_cover.path()), written(by_form.path()));
+    // A repeated Enter marks nothing else.
+    let answer = answer_choice(address, &receiver, &token, &code, &absent);
+    assert_eq!(outcome(&answer), "refused");
+    assert_eq!(written(by_cover.path()), written(by_form.path()));
+
+    // Two issues that did not come are two answers: the add-on says so.
+    let code = cover("2000001", &ahead(4));
+    let answer = read_code(address, &receiver, &token, &code);
+    let absent = choice_ending(&answer, ".faltou");
+    let answer = answer_choice(address, &receiver, &token, &code, &absent);
+    assert_eq!(outcome(&answer), "asking");
+    assert!(
+        answer.contains("No. 11 marked as missing, never received."),
+        "{answer}"
+    );
+    assert!(!answer.contains(" checked>"), "{answer}");
+    let absent = choice_ending(&answer, ".faltou");
+    let answer = answer_choice(address, &receiver, &token, &code, &absent);
+    assert_eq!(outcome(&answer), "done");
+    assert!(answer.contains("No. 13 received."), "{answer}");
+}
+
+/// Item 44: a supplement is what the receiving form's line for an unexpected issue makes,
+/// and the expected issue still arrives by its own cover.
+#[test]
+fn a_supplement_is_added_as_the_receiving_form_adds_it() {
+    const NAME: &str = "Suplemento de Natal";
+    let by_cover = tempfile::tempdir().unwrap();
+    let id = covers(by_cover.path());
+    adds_items(by_cover.path(), id, &[]);
+    let by_form = tempfile::tempdir().unwrap();
+    std::fs::copy(
+        by_cover.path().join("elzevir.db"),
+        by_form.path().join("elzevir.db"),
+    )
+    .unwrap();
+    {
+        let (_server, address) = start(by_form.path());
+        let receiver = sign_in(address, "recebe");
+        let path = format!("/equipe/periodicos/assinaturas/{}/receber", id.0);
+        let form = get(address, &receiver, &path);
+        let mut sent = vec![
+            ("csrf".to_owned(), csrf(&form)),
+            ("skipped".to_owned(), "0".to_owned()),
+            ("number-new".to_owned(), NAME.to_owned()),
+            // The form's script copies the number here.
+            ("item_enumeration-new".to_owned(), NAME.to_owned()),
+        ];
+        for name in [
+            "planned-new",
+            "published-new",
+            "published_on-new",
+            "item_call_number-new",
+            "item_barcode-new",
+            "item_copy_number-new",
+            "item_copies-new",
+        ] {
+            sent.push((name.to_owned(), field(&form, name)));
+        }
+        for name in [
+            "state-new",
+            "item_branch-new",
+            "item_location-new",
+            "item_collection-new",
+            "item_policy-new",
+        ] {
+            sent.push((name.to_owned(), chosen_option(&form, name)));
+        }
+        let sent: Vec<(&str, &str)> = sent
+            .iter()
+            .map(|(name, value)| (name.as_str(), value.as_str()))
+            .collect();
+        assert_status(&post(address, &receiver, &path, &sent), 303);
+    }
+    let (_server, address) = start(by_cover.path());
+    let receiver = sign_in(address, "recebe");
+    let token = csrf(&get(address, &receiver, PAGE));
+    // It repeats the code of last month's issue, which is here already.
+    let last = month(this_month().checked_sub(1.months()).unwrap());
+    let code = cover("2000001", &last);
+    let answer = read_code(address, &receiver, &token, &code);
+    assert_eq!(outcome(&answer), "again");
+    let supplement = choice_ending(&answer, ".suplemento");
+    let named = |choice: &str, number: &str| {
+        answer_supplement(address, &receiver, &token, &code, (choice, number))
+    };
+    let answer = named(&supplement, " ");
+    assert_eq!(outcome(&answer), "refused", "without a name");
+    let other = supplement.replace(".suplemento", ".1.1");
+    assert_eq!(outcome(&named(&other, NAME)), "refused", "two answers");
+    assert_eq!(outcome(&named(&supplement, &"9".repeat(256))), "refused");
+    assert_eq!(outcome(&named(&supplement, &code)), "again", "a reading");
+    let answer = named(&supplement, NAME);
+    assert_eq!(outcome(&answer), "done", "{answer}");
+    assert!(answer.contains("Suplemento de Natal received."), "{answer}");
+    assert!(answer.contains("1 Item made"), "{answer}");
+    assert_eq!(written(by_cover.path()), written(by_form.path()));
+
+    let code = cover("2000001", &month(this_month()));
+    let answer = read_code(address, &receiver, &token, &code);
+    assert_eq!(outcome(&answer), "done");
+    assert!(answer.contains("No. 9 received."), "{answer}");
 }
 
 /// Item 35: who may receive, and only with the session's token.
