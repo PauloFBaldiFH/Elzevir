@@ -8,7 +8,8 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension};
 
 /// The patron's parts, while the patron exists and is not anonymized.
-const PATRON: &str = "SELECT p.first_name, p.surname, p.cardnumber, c.name, b.name,
+const PATRON: &str =
+    "SELECT coalesce(p.preferred_name, p.first_name), p.surname, p.cardnumber, c.name, b.name,
         p.enrolled, p.expires
     FROM patrons p
     JOIN patron_categories c ON c.id = p.category_id

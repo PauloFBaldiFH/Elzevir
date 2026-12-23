@@ -106,7 +106,13 @@ pub(super) async fn run(
         page.refusal = Some(why);
         (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
     };
-    let view = View::read(Some(&input.page), Some(&input.size), Some(&input.sort));
+    let view = View::read(|name| match name {
+        "page" => Some(&input.page),
+        "size" => Some(&input.size),
+        "sort" => Some(&input.sort),
+        "sorted" => Some(&input.sorted),
+        _ => None,
+    });
     let (ran, response) = match input.format.as_str() {
         "count" => {
             if blocks.count.is_some() {
@@ -168,9 +174,7 @@ async fn count(
         filter: blocks.filter.clone(),
     };
     let (running, answers) = input.running(state, account, &two).ok_or_else(failed)?;
-    let (_, page) = running
-        .run(state, answers, View::read(None, None, None))
-        .await?;
+    let (_, page) = running.run(state, answers, View::read(|_| None)).await?;
     let mut counts = SourceCounts::default();
     for line in &page.lines {
         match line.as_slice() {

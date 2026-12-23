@@ -13,6 +13,7 @@
 //! - **Effects** that must happen after a commit (reindexing, notices) are written to
 //!   `effect_outbox` inside the same transaction as the change that causes them.
 
+mod account_closing;
 mod account_messages;
 mod accounts;
 mod appearance;
@@ -221,10 +222,12 @@ mod print_defaults;
 mod print_images;
 mod print_settings;
 mod purchase_suggestions;
+mod quality_rules;
 mod self_registration;
 mod serial_issues;
 mod serial_item_making;
 mod serial_settings;
+mod shelf_inventory;
 mod source_servers;
 mod suggestion_costs;
 mod suggestion_decisions;
@@ -245,6 +248,7 @@ mod patrons;
 mod pending;
 mod places;
 mod policy;
+mod policy_answers;
 mod preview;
 mod readers;
 mod receipts;

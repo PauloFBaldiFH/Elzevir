@@ -311,8 +311,20 @@ fn the_catalog_lends_to_the_patron_that_was_named() {
     for shown in PATRONS {
         assert!(!catalog.contains(shown), "the catalog shows {shown}");
     }
+    // The staff ask for the person by the name they use.
+    Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "UPDATE patrons SET first_name = 'Registrada', preferred_name = 'Lia' WHERE id = 71",
+            [],
+        )
+        .unwrap();
     let before = openings(data.path());
     let asked = desk.get(&question);
+    assert!(
+        asked.contains("Lia") && !asked.contains("Registrada"),
+        "{asked}"
+    );
     assert!(
         asked.contains("Quintanilha") && asked.contains("value=\"Z000123\""),
         "{asked}"

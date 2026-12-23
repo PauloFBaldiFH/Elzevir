@@ -93,7 +93,7 @@ pub(crate) fn title_queue(
 fn holds(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<TitleHold>> {
     connection
         .prepare_cached(
-            "SELECT h.id, h.patron_id, p.surname, p.first_name, h.placed_on, h.pickup_id, b.name,
+            "SELECT h.id, h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), h.placed_on, h.pickup_id, b.name,
                     h.priority, h.found, h.suspended, h.suspended_until, h.item_level, i.barcode
              FROM holds h
              JOIN patrons p ON p.id = h.patron_id

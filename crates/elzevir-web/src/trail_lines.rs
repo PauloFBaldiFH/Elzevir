@@ -218,6 +218,7 @@ impl<'a> Words<'a> {
                 crate::opac_rules::said(t, rules, hides_emptied_records, exempt_categories),
                 Vec::new(),
             ),
+            What::Expects { properties } => (crate::quality_rules::said(t, properties), Vec::new()),
             What::Named { name, .. } => (said(&[("name", &name)]), Vec::new()),
             what @ (What::Reports { .. }
             | What::ActiveBranch { .. }
@@ -345,10 +346,12 @@ fn patron_part_label(part: PatronPart) -> &'static str {
         PatronPart::CardNumber => "patron-cardnumber",
         PatronPart::Surname => "patron-surname",
         PatronPart::FirstName => "patron-first-name",
+        PatronPart::PreferredName => "patron-preferred-name",
         PatronPart::IdNumber => "patron-cpf",
         PatronPart::ExternalId => "patron-external-id",
         PatronPart::DateOfBirth => "patron-date-of-birth",
         PatronPart::Email => "patron-email",
+        PatronPart::SecondEmail => "patron-second-email",
         PatronPart::Phone => "patron-phone",
         PatronPart::MobileNumber => "patron-mobile-number",
         PatronPart::Address => "patron-address",

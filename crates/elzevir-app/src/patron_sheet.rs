@@ -23,6 +23,7 @@ pub const READ_COLUMNS: &[&str] = &[
     "cardnumber",
     "surname",
     "firstname",
+    "preferred_name",
     "dateofbirth",
     "email",
     "emailpro",
@@ -191,10 +192,12 @@ const fn field_column(field: PatronField) -> &'static str {
         PatronField::Cardnumber => "cardnumber",
         PatronField::Surname => "surname",
         PatronField::FirstName => "firstname",
+        PatronField::PreferredName => "preferred_name",
         PatronField::Cpf => "cpf",
         PatronField::ExternalId => EXTERNAL_ID,
         PatronField::DateOfBirth => "dateofbirth",
         PatronField::Email => "email",
+        PatronField::SecondEmail => "emailpro",
         PatronField::Phone => "phone",
         PatronField::MobileNumber => "smsalertnumber",
         PatronField::Address => "address",
@@ -527,6 +530,9 @@ impl SheetLine {
         if has("firstname") {
             fields.first_name = text("firstname");
         }
+        if has("preferred_name") {
+            fields.preferred_name = text("preferred_name");
+        }
         if has("cpf") {
             fields.cpf = self.get("cpf").and_then(|cpf| Cpf::parse(cpf).ok());
         }
@@ -536,8 +542,11 @@ impl SheetLine {
         if has("dateofbirth") {
             fields.date_of_birth = self.get("dateofbirth").and_then(|day| day.parse().ok());
         }
-        if has("email") || has("emailpro") {
-            fields.email = text("email").or_else(|| text("emailpro"));
+        if has("email") {
+            fields.email = text("email");
+        }
+        if has("emailpro") {
+            fields.second_email = text("emailpro");
         }
         if has("phone") || has("mobile") || has("phonepro") {
             fields.phone = text("phone")
@@ -723,6 +732,8 @@ mod tests {
             cardnumber: "OLD".to_owned(),
             surname: "Velho".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,
