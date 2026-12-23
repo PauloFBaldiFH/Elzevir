@@ -570,3 +570,161 @@ fn a_library_that_never_came_from_koha_sees_no_suggestion() {
     assert!(!page.contains("quality-rules-suggested"));
     assert!(page.contains("data-unsaved=\"false\""));
 }
+
+impl Desk {
+    /// Sends `body` as the form of a new family does.
+    fn send(&self, path: &str, body: &str) -> String {
+        let headers = format!(
+            "{}Content-Type: application/json\r\nX-Elzevir-Csrf: {}\r\n",
+            self.session, self.csrf
+        );
+        request(self.address, "POST", path, &headers, body)
+    }
+}
+
+/// The form of a new family with one content type, a place and a title.
+fn family(content: &str, place: &str) -> String {
+    format!(
+        r#"{{"work": [{{"Title": "O farol de vidro"}},
+             {{"Languages": ["por"]}},
+             {{"Statements": {{"property": "content", "statements":
+                [{{"property": "content", "value":
+                    {{"Concept": {{"scheme": "contentTypes", "code": "{content}"}}}}}}]}}}}],
+            "instance": [{{"Place": "{place}"}},
+             {{"Identifiers": [{{"kind": "isbn", "value": "9788535914849", "qualifier": null}}]}}]}}"#
+    )
+}
+
+/// The field of the form that holds `change`.
+fn field<'a>(form: &'a str, change: &str) -> &'a str {
+    let (_, rest) = form
+        .split_once(&format!("data-change=\"{change}\""))
+        .unwrap_or_else(|| panic!("{change}: {form}"));
+    rest.split("class=\"form-field\"").next().unwrap()
+}
+
+const KEEP: &str = "/equipe/acervo/nova/padrao";
+const NEW: &str = "/equipe/acervo/nova";
+const DEFAULTS: &str = "/equipe/admin/valores-padrao";
+
+/// The default values of a new record (docs/specs/catalog/record-creation.md, items 37 to
+/// 46).
+#[test]
+fn the_values_kept_from_the_form_start_the_next_records() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let store = open(data.path());
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "chefia".to_owned(),
+            password_hash: hash_password(PASSWORD).unwrap(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::Cataloguing,
+                Permission::CatalogPolicy,
+            ]
+            .into(),
+        }),
+    );
+    store.shutdown().unwrap();
+    let (_server, address) = start(data.path());
+    let signed = |login: &str| {
+        let (session, csrf) = sign_in(address, login, PASSWORD);
+        Desk {
+            address,
+            session,
+            csrf,
+        }
+    };
+    let desk = signed("chefia");
+
+    // Before any set: the printed book, nothing to choose.
+    let form = desk.get(NEW);
+    assert!(form.contains("Keep as default values"), "{form}");
+    assert!(!form.contains("start-with"));
+    assert!(!form.contains("data-inherited"));
+    assert!(desk.get(DEFAULTS).contains("No default values yet"));
+
+    let kept = desk.send(KEEP, &family("txt", "Recife"));
+    assert!(has_status(&kept, 200), "{kept}");
+    assert!(
+        kept.contains("Kept as the default values of Text"),
+        "{kept}"
+    );
+    // Nothing was created, and what names one record was left out.
+    let form = desk.get(NEW);
+    assert!(field(&form, "Place").contains("Recife"));
+    assert!(field(&form, "Place").contains("default value"));
+    assert!(field(&form, "Languages").contains("default value"));
+    assert!(!form.contains("O farol de vidro"));
+    assert!(!form.contains("9788535914849"));
+    assert!(!field(&form, "Publisher").contains("data-inherited"));
+
+    // A second set asks before replacing the first.
+    let asked = desk.send(KEEP, &family("txt", "Olinda"));
+    assert!(has_status(&asked, 409), "{asked}");
+    assert!(asked.contains("\"replaces\":1"), "{asked}");
+    assert!(field(&desk.get(NEW), "Place").contains("Recife"));
+    let replacing = family("txt", "Olinda").replacen('{', "{\"replaces\": 1,", 1);
+    assert!(has_status(&desk.send(KEEP, &replacing), 200));
+    assert!(field(&desk.get(NEW), "Place").contains("Olinda"));
+
+    // Another content type is one more way to start.
+    assert!(has_status(&desk.send(KEEP, &family("prm", "Natal")), 200));
+    let form = desk.get(NEW);
+    assert!(
+        form.contains("data-content=\"prm\" aria-pressed=\"false\""),
+        "{form}"
+    );
+    assert!(field(&form, "Place").contains("Olinda"));
+    let form = desk.get(&format!("{NEW}?comecar=prm"));
+    assert!(form.contains("data-content=\"prm\" aria-pressed=\"true\""));
+    assert!(field(&form, "Place").contains("Natal"));
+
+    // After a record, what it gives wins and the defaults fill the rest (item 42).
+    let form = desk.get(&format!("{NEW}?from=1"));
+    assert!(field(&form, "Date").contains("1998"));
+    assert!(field(&form, "Date").contains("from the previous record"));
+    assert!(field(&form, "Place").contains("Olinda"));
+    assert!(field(&form, "Place").contains("default value"));
+
+    // The page lists each set in words, removes one, and the History says who did it.
+    let page = desk.get(DEFAULTS);
+    assert!(page.contains("Olinda") && page.contains("Natal"), "{page}");
+    let headers = format!(
+        "{}Content-Type: application/x-www-form-urlencoded\r\n",
+        desk.session
+    );
+    let remove = |version: i64| {
+        let body = format!("csrf={}&conteudo=txt&row_version={version}", desk.csrf);
+        request(address, "POST", DEFAULTS, &headers, &body)
+    };
+    assert!(has_status(&remove(1), 409));
+    assert!(has_status(&remove(2), 303));
+    let page = desk.get(DEFAULTS);
+    assert!(!page.contains("Olinda") && page.contains("Natal"), "{page}");
+    let history = desk.get(&format!("{DEFAULTS}/historico"));
+    assert!(
+        history.contains("kept the default values of Text"),
+        "{history}"
+    );
+    assert!(history.contains("removed the default values of Text"));
+    assert!(history.contains("chefia"));
+
+    // Without one content type there is nothing to keep it for.
+    let refused = desk.send(KEEP, r#"{"work": [], "instance": []}"#);
+    assert!(has_status(&refused, 422), "{refused}");
+    assert!(refused.contains("Choose one content type"), "{refused}");
+
+    // Who catalogs without setting the policy starts with the values and does not keep them.
+    let cataloger = signed("catalogo");
+    let form = cataloger.get(&format!("{NEW}?comecar=prm"));
+    assert!(field(&form, "Place").contains("Natal"));
+    assert!(!form.contains("keep-defaults"));
+    assert!(has_status(
+        &cataloger.send(KEEP, &family("txt", "Natal")),
+        403
+    ));
+    assert!(has_status(&cataloger.get(DEFAULTS), 403));
+}
