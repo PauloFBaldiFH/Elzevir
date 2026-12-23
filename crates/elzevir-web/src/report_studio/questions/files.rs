@@ -9,13 +9,13 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::definition::Checked;
-use elzevir_app::reports::file::{FileError, FileFormat, ReportFile};
-use elzevir_app::reports::run::RunError;
-use elzevir_app::reports::studio::Download;
+use elzevir_app::reports::file::{FileCell, FileError, FileFormat, ReportFile};
+use elzevir_app::reports::run::{Piece, RunError};
+use elzevir_app::reports::studio::{Cell, Download};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{CsvOptions, I18n, url_encode};
 
-use super::super::lines::{View, headings};
+use super::super::lines::{Heading, View, headings};
 use super::{Refused, Running, Typed, refusal, values};
 use crate::AppState;
 
@@ -196,27 +196,38 @@ impl Job {
     /// The file, ready to be read from its start, and its bytes.
     fn write(self, wanted: impl Fn() -> bool) -> Result<(std::fs::File, u64), Failed> {
         let t = &self.state.inner.i18n;
-        let columns = headings(t, &self.report);
-        let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
-        let out = BufWriter::new(tempfile::tempfile()?);
-        let mut file = ReportFile::new(out, self.format, &self.title, &names)?;
+        let mut out = Some(BufWriter::new(tempfile::tempfile()?));
+        // Its columns are known once the report is read.
+        let mut file = None;
         let mut stopped = None;
         let mut lines = 0_usize;
-        let mut visit = |line: Vec<Option<_>>| {
-            if lines.is_multiple_of(LOOK) && !wanted() {
-                stopped = Some(Failed::Left);
-                return ControlFlow::Break(());
-            }
-            lines += 1;
-            let cells: Vec<_> = (columns.iter().zip(line))
-                .map(|(column, cell)| column.file_cell(t, cell))
-                .collect();
-            match file.line(&cells) {
-                Ok(()) => ControlFlow::Continue(()),
-                Err(error) => {
-                    stopped = Some(error.into());
-                    ControlFlow::Break(())
+        let mut write = |piece| -> Result<(), Failed> {
+            match piece {
+                Piece::Heads(heads) => {
+                    let columns = headings(t, &self.report, heads);
+                    let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
+                    if let Some(out) = out.take() {
+                        let new = ReportFile::new(out, self.format, &self.title, &names)?;
+                        file = Some((columns, new));
+                    }
                 }
+                Piece::Line(line) => {
+                    if lines.is_multiple_of(LOOK) && !wanted() {
+                        return Err(Failed::Left);
+                    }
+                    lines += 1;
+                    if let Some((columns, file)) = &mut file {
+                        file.line(&cells(t, columns, line))?;
+                    }
+                }
+            }
+            Ok(())
+        };
+        let mut visit = |piece| match write(piece) {
+            Ok(()) => ControlFlow::Continue(()),
+            Err(failed) => {
+                stopped = Some(failed);
+                ControlFlow::Break(())
             }
         };
         let (reader, operator) = &self.opened;
@@ -231,11 +242,11 @@ impl Job {
         if let Some(stopped) = stopped {
             return Err(stopped);
         }
+        let Some((columns, mut file)) = file else {
+            return Err(io::Error::other("the report was read without its columns").into());
+        };
         if let Some(totals) = totals {
-            let cells = (columns.iter().zip(totals))
-                .map(|(column, cell)| column.file_cell(t, cell))
-                .collect();
-            file.totals(&t.get("studio-run-totals"), cells)?;
+            file.totals(&t.get("studio-run-totals"), cells(t, &columns, totals))?;
         }
         let (out, _) = file.finish()?;
         let mut file = out.into_inner().map_err(io::IntoInnerError::into_error)?;
@@ -243,6 +254,13 @@ impl Job {
         file.rewind()?;
         Ok((file, bytes))
     }
+}
+
+/// The cells of a line as the file holds them.
+fn cells(t: &I18n, columns: &[Heading], line: Vec<Option<Cell>>) -> Vec<FileCell> {
+    (columns.iter().zip(line))
+        .map(|(column, cell)| column.file_cell(t, cell))
+        .collect()
 }
 
 /// The title as a file name every system takes.
