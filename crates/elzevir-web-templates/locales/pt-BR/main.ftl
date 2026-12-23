@@ -1118,7 +1118,7 @@ koha-left-group-additional-fields-do = Nem os campos nem os valores vêm: consul
 koha-left-group-attachments = Arquivos guardados dentro do banco do Koha
 koha-left-group-attachments-do = Nenhum vem: salve os de que a biblioteca precisa.
 koha-left-group-cataloguing = Planilhas de catalogação e regras sobre campos MARC
-koha-left-group-cataloguing-do = Nada a fazer: o Elzevir tem um só formulário, com todos os campos.
+koha-left-group-cataloguing-do = Nada a fazer: o Elzevir tem um só formulário, com todos os campos. O que as planilhas exigiam aparece como sugestão na Administração, em “O que a biblioteca espera de um registro”.
 koha-left-group-plugins = Plugins
 koha-left-group-plugins-do = Plugins do Koha não funcionam no Elzevir: procure a mesma função antes da troca.
 koha-left-group-other-tables = Tabelas que o Koha 26.05 não cria
@@ -9244,6 +9244,11 @@ quality-rules-missing = { $count ->
        *[other] falta em { $count } registros
     }
 quality-rules-saved = Regras salvas. Já estão valendo.
+quality-suggested-title = Do seu Koha
+quality-suggested-koha = As planilhas de catalogação do seu Koha exigiam estas propriedades, e aqui nada as pede ainda. Nenhuma passa a contar antes de você salvar.
+quality-suggested-group = { $entity }: { $names }
+quality-suggested-mark = Marcar todas abaixo e ver a prévia
+quality-suggested-without = Nenhuma regra daqui pede o mesmo que estes campos, que lá também eram exigidos: { $fields }.
 quality-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
 quality-mark = { $count ->
         [one] falta { $count }
