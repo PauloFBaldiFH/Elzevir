@@ -13,6 +13,7 @@ use axum::routing::get;
 use elzevir_app::item_list::{ItemList, ListKind, ListLine};
 use elzevir_app::label_reading::label_values;
 use elzevir_domain::catalog::ItemId;
+use elzevir_domain::label_design::{Arrangement, Part, Plan, PlanWarning, plan};
 use elzevir_domain::print_sheet::{Adjustment, Sheet};
 use serde::Deserialize;
 
@@ -110,6 +111,73 @@ pub(crate) async fn defaults_pdf(
     Ok(QuickPdf {
         pdf,
         warnings: report.count(),
+    })
+}
+
+/// The label the defaults print for one Item, drawn by itself.
+pub(crate) struct Spine {
+    /// The drawing.
+    pub(crate) svg: String,
+    /// Its lines, for who does not see the drawing.
+    pub(crate) lines: Vec<String>,
+    /// Whether some text does not fit the label.
+    pub(crate) cut: bool,
+}
+
+/// The label of `item` through the defaults, as if its call number were `number`
+/// (item 81). Nothing is saved. It blocks, so call it on a blocking thread.
+pub(crate) fn spine_with(
+    state: &AppState,
+    item: ItemId,
+    number: &str,
+) -> Result<Spine, QuickRefusal> {
+    let own_template = state
+        .printer
+        .as_ref()
+        .is_some_and(|printer| printer.custom_spine_labels());
+    let printer = state
+        .label_printer
+        .as_ref()
+        .filter(|_| !own_template)
+        .ok_or(QuickRefusal::NoDefaults)?;
+    let mut print = print_of(state, &[item], 1)?;
+    let shows_number = print.design.arrangement != Arrangement::BarcodeOnly
+        && print
+            .design
+            .elements
+            .iter()
+            .any(|element| element.parts.contains(&Part::CallNumber));
+    if !shows_number {
+        return Err(QuickRefusal::NoDefaults);
+    }
+    let values = print.values.first_mut().ok_or(QuickRefusal::Failed)?;
+    values.0.retain(|(part, _)| *part != Part::CallNumber);
+    values.0.push((Part::CallNumber, number.to_owned()));
+    let label = plan(
+        &print.sheet,
+        &print.adjustment,
+        &print.design,
+        1,
+        &print.values,
+        printer.measure(),
+    )
+    .ok()
+    .and_then(Plan::first_alone)
+    .ok_or(QuickRefusal::Failed)?;
+    Ok(Spine {
+        svg: printer
+            .label_svg(&label)
+            .map_err(|_| QuickRefusal::Failed)?,
+        lines: label
+            .labels
+            .iter()
+            .flat_map(|label| &label.lines)
+            .map(|line| line.text.clone())
+            .collect(),
+        cut: label
+            .warnings
+            .iter()
+            .any(|warning| matches!(warning, PlanWarning::Cut { .. })),
     })
 }
 
