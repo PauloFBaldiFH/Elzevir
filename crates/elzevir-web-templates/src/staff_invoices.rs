@@ -274,6 +274,31 @@ pub struct ReceivedLineRow {
     pub version: i64,
 }
 
+/// A way on for a book that no line waits for (receiving item 27).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadingLink {
+    /// The Fluent key of the link's text, which takes `name`.
+    pub key: &'static str,
+    /// The basket's name, or empty.
+    pub name: String,
+    /// Where it leads.
+    pub href: String,
+}
+
+/// What a code read on the receiving page was for, when it did not open a line's form
+/// (receiving items 24 and 27).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReadingAnswer {
+    /// Whether nothing can be received for it.
+    pub refused: bool,
+    /// The answer.
+    pub text: String,
+    /// What the library knows of the book.
+    pub facts: Vec<BasketFact>,
+    /// The ways on.
+    pub links: Vec<ReadingLink>,
+}
+
 /// Receiving lines into an invoice (receiving items 19 and 20; Koha: `parcel.pl`).
 #[derive(Template)]
 #[template(path = "staff_receiving.html")]
@@ -292,6 +317,11 @@ pub struct StaffReceiving<'a> {
     pub notices: Vec<Notice>,
     /// Whether the invoice is closed, so it receives nothing more and keeps its receipts.
     pub closed: bool,
+    /// What the last code read was for (item 24).
+    pub reading: Option<ReadingAnswer>,
+    /// The Items received on the invoice, for staff who may put them in a label batch
+    /// (item 25).
+    pub label_items: Vec<i64>,
     /// The title filter typed.
     pub title: String,
     /// The ISBN filter typed.
