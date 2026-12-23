@@ -2,6 +2,8 @@
 //! The history of an entity, read from `audit_log` through `audit_entities`
 //! (docs/specs/catalog/history.md).
 
+use elzevir_app::authority_unlink::LinkedAuthority;
+use elzevir_app::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::history::{HistoryReader, ImportOrigin, LoggedCommand, pairs};
 use elzevir_app::undo::{KeptSave, Saved};
@@ -80,6 +82,24 @@ impl HistoryReader for ElzevirStore {
     fn merges_of(&self, block: EntityRef) -> Result<Vec<i64>, CatalogReadError> {
         self.readers()
             .read(|c| crate::record_merge::merges_of(c, block))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn authority_merge(
+        &self,
+        undo: UndoAuthorityMerge,
+    ) -> Result<Option<KeptAuthorityMerge>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_unmerge::kept_merge(c, undo))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn authority_merges(
+        &self,
+        kept: LinkedAuthority,
+    ) -> Result<Vec<KeptAuthorityMerge>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_unmerge::merges_into(c, kept))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

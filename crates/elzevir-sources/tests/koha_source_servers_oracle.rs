@@ -180,5 +180,10 @@ fn what_koha_had_and_the_list_does_not_take_is_named() {
         (RecordSyntax::Unimarc, RecordCharset::Iso5426)
     );
     let kept = format!("{read:?}");
-    assert!(RECORDED.contains("segredo-ficticio") && !kept.contains("ficticio"));
+    assert!(RECORDED.contains("segredo-ficticio") && !kept.contains("segredo"));
+    let with_login = read.servers.iter().find(|s| s.needs_password()).unwrap();
+    assert_eq!(
+        (&*with_login.name, &*with_login.login.name),
+        ("Alfa", "ficticio")
+    );
 }

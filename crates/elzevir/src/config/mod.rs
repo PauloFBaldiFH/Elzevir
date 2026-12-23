@@ -9,9 +9,9 @@ use std::sync::Arc;
 
 use elzevir_app::drafts::DraftField;
 use elzevir_app::source_servers::{
-    DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, MAX_TIMEOUT_SECONDS, QuerySettings, RecordCharset,
-    RecordSyntax, ServerAccess, ServerEntry, ServerRecords, ServerState, SruAccess, SruVersion,
-    Z3950Access,
+    DEFAULT_TIMEOUT_SECONDS, DEFAULT_Z3950_PORT, MAX_TIMEOUT_SECONDS, PasswordState, QuerySettings,
+    RecordCharset, RecordSyntax, ServerAccess, ServerEntry, ServerLogin, ServerRecords,
+    ServerState, SruAccess, SruVersion, Z3950Access,
 };
 use elzevir_domain::call_number::{AuthorTable, MAX_TABLE_LINES, TableReport};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
@@ -147,6 +147,12 @@ struct DraftSourceEntry {
     encoding: Option<String>,
     /// Z39.50: Bib-1 attributes added to every term, such as `4=1`.
     attributes: Option<String>,
+    /// Z39.50: the group of the login.
+    group: Option<String>,
+    /// The login the other library gave (copy-cataloging.md, item 10).
+    login: Option<String>,
+    /// Whether it asks for a password, which is typed on the screen and never here.
+    needs_password: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -227,6 +233,15 @@ impl DraftSourceEntry {
             } else {
                 ServerState::Listed
             },
+            login: ServerLogin {
+                group: self.group.clone().unwrap_or_default(),
+                name: self.login.clone().unwrap_or_default(),
+                password: if self.needs_password.unwrap_or_default() {
+                    PasswordState::Needed
+                } else {
+                    PasswordState::None
+                },
+            },
         }
         .checked()
         .map_err(|problem| problem.to_string())
@@ -243,6 +258,7 @@ impl DraftSourceEntry {
                 ("syntax", self.syntax.is_some()),
                 ("encoding", self.encoding.is_some()),
                 ("attributes", self.attributes.is_some()),
+                ("group", self.group.is_some()),
             ],
         )?;
         Ok(SruAccess {
@@ -747,6 +763,9 @@ struct Privacy {
     /// The public page with the library's privacy policy
     /// (docs/specs/opac/privacy-policy-consent.md, item 1; Koha: `PrivacyPolicyURL`).
     policy_url: Option<String>,
+    /// Days after which a person who is a donor and not a patron loses their data; never
+    /// when absent (docs/specs/acquisitions/gifts.md, item 11).
+    donor_days: Option<u32>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1265,6 +1284,7 @@ fn retention(config: &Config, path: &Path) -> Result<elzevir_app::patrons::Reten
     Ok(elzevir_app::patrons::Retention {
         reading_history_days: config.privacy.reading_history_days,
         anonymize_expired_days: config.privacy.anonymize_expired_days,
+        donor_days: config.privacy.donor_days,
         suggestions_days: config
             .suggestions
             .keep_days()
@@ -1580,12 +1600,14 @@ mod tests {
         let config = dir.path().join("elzevir.toml");
         std::fs::write(
             &config,
-            "[privacy]\nreading_history_days = 730\nanonymize_expired_days = 1095\n",
+            "[privacy]\nreading_history_days = 730\nanonymize_expired_days = 1095\n\
+             donor_days = 1825\n",
         )
         .unwrap();
         let retention = load(dir.path()).unwrap().retention;
         assert_eq!(retention.reading_history_days, Some(730));
         assert_eq!(retention.anonymize_expired_days, Some(1095));
+        assert_eq!(retention.donor_days, Some(1825));
         std::fs::write(
             &config,
             "[privacy]\npolicy_url = \" https://biblioteca.example.org/privacidade \"\n",
