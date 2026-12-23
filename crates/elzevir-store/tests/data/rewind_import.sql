@@ -1,10 +1,14 @@
--- Undo migration 293 (the renewal by the patron).
+-- Undo migration 295 (the renewal by the patron).
 ALTER TABLE patron_categories DROP COLUMN self_renewal;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_before;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_after;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_debt;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_questions;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_refusal;
+-- Undo migration 294 (what arrived of what a staff member ordered).
+DROP TABLE order_arrivals;
+-- Undo migration 293 (its columns go with `circulation_settings` and `notice_suggestions`
+-- below).
 -- Undo migration 292 (the rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;

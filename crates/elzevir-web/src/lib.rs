@@ -2000,6 +2000,7 @@ fn board_routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/mural", post(board::add_note))
         .route("/equipe/mural/nova", get(board::new_note))
+        .route("/equipe/mural/chegadas", post(board::arrivals_seen))
         .route(
             "/equipe/mural/{id}",
             get(board::edit_note).post(board::update_note),
