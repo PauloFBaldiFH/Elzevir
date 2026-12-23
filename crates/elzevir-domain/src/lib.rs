@@ -46,6 +46,7 @@ pub mod mobile_number;
 pub mod notice;
 pub mod notice_email;
 pub mod notice_text;
+pub mod opac_policy;
 pub mod patron;
 pub mod patron_form;
 pub mod policy;

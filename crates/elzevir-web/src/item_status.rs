@@ -219,6 +219,13 @@ pub(crate) fn rule_notices(t: &I18n, done: &ItemStatusChanged) -> Vec<Notice> {
             &money(t, *amount),
         )));
     }
+    if let Some(amount) = done.forgiven {
+        notices.push(ok(t.get_with(
+            "item-status-forgiven",
+            "amount",
+            &money(t, amount),
+        )));
+    }
     if done.loan_ended {
         notices.push(ok(t.get("item-status-loan-ended")));
     }
