@@ -13,8 +13,8 @@ mod staff_repository;
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
-    ReceiptSuggestion, ReceivedLineRow, StaffAdjustmentReasons, StaffInvoice, StaffInvoiceMerge,
-    StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
+    ReadingAnswer, ReadingLink, ReceiptSuggestion, ReceivedLineRow, StaffAdjustmentReasons,
+    StaffInvoice, StaffInvoiceMerge, StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
 };
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
@@ -41,6 +41,7 @@ pub use drawn_cover::drawn_cover;
 pub use sketched_cover::sketched_cover;
 mod due_notices;
 mod home_carousel;
+mod loan_notes;
 mod markdown;
 mod opac_account;
 pub use home_carousel::{CarouselCover, HomeCarouselView};
@@ -164,12 +165,14 @@ pub use contents::{
     VersionLine,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
+pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
     HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
-    OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordChange,
-    OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel,
-    PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep, RegistrationValues,
+    OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
+    OpacPasswordChange, OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative,
+    OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep,
+    RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
