@@ -246,6 +246,18 @@ const PATRON_FORM_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
+/// The fields the desk form folds (patron-form.md, item 11), kept as the two above.
+const FOLDED_COLUMN: [(&str, &str); 1] = [(
+    "patron_folded_fields",
+    "ALTER TABLE circulation_settings ADD COLUMN patron_folded_fields TEXT
+         CHECK (length(patron_folded_fields) <= 200)",
+)];
+
+/// Migration 283: adds the column of the folded fields when the row lacks it.
+pub(crate) fn add_folded_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &FOLDED_COLUMN)
+}
+
 /// Migration 252: adds each column of the patron form that the row lacks.
 pub(crate) fn add_patron_form_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PATRON_FORM_COLUMNS)
@@ -483,6 +495,19 @@ pub(crate) fn add_staff_password_column(connection: &Connection) -> rusqlite::Re
     )
 }
 
+/// Whether a payment states its method (migration 285; account.md, item 54); empty means
+/// Koha's default, no.
+const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
+    "require_payment_method",
+    "ALTER TABLE circulation_settings ADD COLUMN require_payment_method INTEGER
+         CHECK (require_payment_method IN (0, 1))",
+)];
+
+/// Migration 285: adds the column of the choice to require a payment method.
+pub(crate) fn add_payment_method_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PAYMENT_METHOD_COLUMN)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -536,6 +561,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RenewalDebtLimit => "renewal_debt_limit",
         ChoiceKey::HoldDebtLimit => "hold_debt_limit",
         ChoiceKey::OverdueFineCap => "overdue_fine_cap",
+        ChoiceKey::RequirePaymentMethod => "require_payment_method",
         ChoiceKey::AllowFineOverride => "allow_fine_override",
         ChoiceKey::AllFinesNeedOverride => "all_fines_need_override",
         ChoiceKey::OverduesBlockRenewing => "overdues_block_renewing",
@@ -572,6 +598,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",
         ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
         ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
+        ChoiceKey::PatronFoldedFields => "patron_folded_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
         ChoiceKey::UpdateExpiryDateOnCategoryChange => "update_expiry_date_on_category_change",
         ChoiceKey::UpdateMessagingPrefsOnCategoryChange => {

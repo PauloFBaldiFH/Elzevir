@@ -5,6 +5,7 @@
 //! Koha: `Koha::Biblio::merge_with`.
 
 mod moving;
+mod preview;
 mod titles;
 mod undo;
 mod undo_titles;
@@ -24,6 +25,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
+pub(crate) use preview::preview;
 pub(crate) use titles::{merge_hubs, merge_works};
 pub(crate) use undo::undo_merge;
 

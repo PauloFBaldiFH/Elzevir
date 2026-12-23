@@ -13,6 +13,7 @@ use super::circulation::{barcodes, row_item, zoned_from_utc};
 use super::dump::{Row, Table};
 use super::{KohaItem, KohaPlan, number, text};
 use crate::accounts::LineKind;
+use crate::patron_payment_methods::MAX_METHOD_CHARS;
 
 /// Most account lines in one write command; a patron's account is never split.
 pub const ACCOUNT_LINES_PER_COMMAND: usize = 500;
@@ -36,6 +37,9 @@ pub struct KohaAccountLine {
     pub loan: Option<KohaItem>,
     /// `branchcode`.
     pub branch: Option<String>,
+    /// The name of its `payment_type`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
     /// `date`, else `timestamp`, in the library's zone.
     pub created_at: String,
     /// `timestamp`, in the library's zone.
@@ -168,6 +172,27 @@ fn kind(row: &Row, other: &mut BTreeMap<String, usize>) -> Option<LineKind> {
     }
 }
 
+/// A method's name as the register keeps it.
+fn named(name: &str) -> String {
+    let name = name.trim();
+    let end = name.char_indices().nth(MAX_METHOD_CHARS);
+    end.map_or(name, |(end, _)| name.split_at(end).0.trim_end())
+        .to_owned()
+}
+
+/// Each `PAYMENT_TYPE` authorised value, by code, with its name, in Koha's order.
+fn payment_methods(rows: &[Row]) -> Vec<(String, String)> {
+    rows.iter()
+        .filter(|row| text(row, "category").as_deref() == Some("PAYMENT_TYPE"))
+        .filter_map(|row| {
+            let code = text(row, "authorised_value")?;
+            let name = text(row, "lib").unwrap_or_else(|| code.clone());
+            Some((code, named(&name)))
+        })
+        .filter(|(_, name)| !name.is_empty())
+        .collect()
+}
+
 /// Reads `accountlines` and `account_offsets` into the plan, by patron.
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &mut KohaPlan) {
     let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
@@ -181,15 +206,21 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
             ))
         })
         .collect();
+    let methods = payment_methods(rows(Table::AuthorisedValues));
+    plan.payment_methods = methods.iter().map(|(_, name)| name.clone()).collect();
+    let methods: BTreeMap<String, String> = methods.into_iter().collect();
     let read = &mut plan.accounts_read;
     let mut accounts: BTreeMap<u64, KohaAccount> = BTreeMap::new();
     let mut owners: BTreeMap<u64, u64> = BTreeMap::new();
     for row in rows(Table::AccountLines) {
         let id = number(text(row, "accountlines_id").as_deref()).unwrap_or(0);
-        let Some((borrowernumber, line)) = line(row, id, zone, &barcodes, &loans, read) else {
+        let Some((borrowernumber, mut line)) = line(row, id, zone, &barcodes, &loans, read) else {
             read.lines_left.push(id);
             continue;
         };
+        // A dump without the names still says which one it was.
+        line.method = text(row, "payment_type")
+            .map(|code| methods.get(&code).cloned().unwrap_or_else(|| named(&code)));
         owners.insert(id, borrowernumber);
         accounts
             .entry(borrowernumber)
@@ -257,6 +288,7 @@ fn line(
             loan: number(text(row, "issue_id").as_deref())
                 .and_then(|issue| loans.get(&issue).cloned()),
             branch: text(row, "branchcode"),
+            method: None,
             updated_at: updated_at.unwrap_or_else(|| created_at.clone()),
             created_at,
         },
@@ -288,6 +320,12 @@ impl KohaPlan {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_method_name_is_cut_where_the_register_ends_it() {
+        assert_eq!(named(" Pix "), "Pix");
+        assert_eq!(named(&"é".repeat(101)), "é".repeat(100));
+    }
 
     #[test]
     fn koha_decimals_become_cents() {

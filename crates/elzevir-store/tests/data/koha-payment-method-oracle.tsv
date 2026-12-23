@@ -1,0 +1,14 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/payment_method.pl
+# RequirePaymentType	kind	type given	answer
+0	PAYMENT	none	kept none
+0	PAYMENT	listed	kept listed
+0	PAYMENT	not listed	kept not listed
+0	WRITEOFF	none	kept none
+0	WRITEOFF	listed	kept listed
+0	WRITEOFF	not listed	kept not listed
+1	PAYMENT	none	Koha::Exceptions::Account::PaymentTypeRequired
+1	PAYMENT	listed	kept listed
+1	PAYMENT	not listed	Koha::Exceptions::Account::InvalidPaymentType
+1	WRITEOFF	none	kept none
+1	WRITEOFF	listed	kept listed
+1	WRITEOFF	not listed	kept not listed

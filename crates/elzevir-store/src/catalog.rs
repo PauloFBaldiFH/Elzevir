@@ -1637,6 +1637,16 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn merge_preview(
+        &self,
+        kept: EntityRef,
+        absorbed: EntityRef,
+    ) -> Result<Option<elzevir_app::record_merge::MergePreview>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::record_merge::preview(c, kept, absorbed))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn deletions(
         &self,
         query: &elzevir_app::bin_listing::BinQuery,
