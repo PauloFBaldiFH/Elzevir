@@ -29,8 +29,8 @@ use super::{Session, Unavailable};
 use crate::request::{Checkin, Checkout, ItemInformation, Renew, RenewAll};
 use crate::response::{
     CheckedOut, CheckinItem, CheckinResponse, CheckoutRefused, CheckoutResponse, CirculationStatus,
-    Fee, ItemInformationResponse, KnownItem, RenewAllResponse, RenewRefused, RenewResponse, Renewed,
-    RenewedAll, Response,
+    Fee, ItemInformationResponse, KnownItem, RenewAllResponse, RenewRefused, RenewResponse,
+    Renewed, RenewedAll, Response,
 };
 
 /// A moment as Koha keeps a due date: cut to the minute, in the library's time zone.
