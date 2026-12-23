@@ -136,11 +136,13 @@ One key, one meaning, in the whole system.
 | `Esc` twice | End the service in progress | Only on the patron card with nothing open. The first says so; never drops what was typed (interaction specification, §24.4, item 5) |
 | `F2` | Edit what is in focus | Block, cell, patron record |
 | `F4`, `F7`, `F8`, `F9` | Actions of the service in progress: renew, choose the due date, receipt, receive payment | Only on the patron card |
+| `F7` | Supplement or special issue | Only when receiving serials by the cover |
 | `↑` `↓` `←` `→` | Move the focus in lists, grids, and blocks | |
 | `Space` | Mark the row | `Ctrl+Space` when the focus lives in a field |
 | `Ctrl+D` | Copy the cell above | In every grid |
 | `Alt+↑` / `Alt+↓` | Reorder the row | In a long form, outside a row, the previous or next group; `Alt+PgUp` and `Alt+PgDn` do it from anywhere |
 | `N` | New, in a list | Outside text fields |
+| `C` | The relationships of the block in focus, as a list | On the catalog canvas and on every [relation map](relation-map.md), outside text fields |
 | `?` | Shortcuts of this screen | Outside text fields; generated from the screen registry |
 | `Alt+Z` | Compact and full | On every screen that has both modes |
 

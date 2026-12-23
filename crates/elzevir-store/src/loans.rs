@@ -9,6 +9,8 @@ use elzevir_app::loans::{
     checked_barcode,
 };
 use elzevir_app::staff::Permission;
+use elzevir_app::staff::Permission;
+use elzevir_app::undo_checkout::BeforeCheckout;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::{
@@ -245,14 +247,16 @@ fn held_for_another(answered: Option<ItemHold>, patron: PatronId) -> Option<Held
 
 /// Stores the loan, queues the checkout notice from `rules_branch`, the branch whose rules
 /// the loan follows (Koha's `CircControl`), and moves the Item to the desk's branch and
-/// finds it if it was lost (Koha: `AddIssue` and `SendCirculationAlert`).
+/// finds it if it was lost (Koha: `AddIssue` and `SendCirculationAlert`). Returns with the
+/// loan what it found, to undo it.
 fn record_loan(
     connection: &Connection,
     (item, rules_branch): (i64, BranchId),
     request: &CheckoutRequest,
     due: &impl std::fmt::Display,
     (auto_renew, policy): (bool, &CirculationPolicy),
-) -> rusqlite::Result<LoanId> {
+) -> rusqlite::Result<(LoanId, BeforeCheckout)> {
+    let mut before = crate::undo_checkout::before(connection, item, request.patron)?;
     connection.execute(
         "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site, auto_renew)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -281,10 +285,6 @@ fn record_loan(
         &request.at,
     )?;
     crate::returns::note_checkout(connection, request.patron.0, &request.at.to_string())?;
-    let was_lost: bool =
-        connection.query_row("SELECT lost <> 0 FROM items WHERE id = ?1", [item], |row| {
-            row.get(0)
-        })?;
     let lost_on = crate::lost_found::lost_on(connection, item, &request.at)?;
     connection.execute(
         "UPDATE items SET holding_branch = ?2, lost = 0, lost_on = NULL,
@@ -292,7 +292,7 @@ fn record_loan(
          WHERE id = ?1",
         params![item, request.desk.0],
     )?;
-    if was_lost {
+    if before.lost != 0 {
         // Koha: `AddIssue` sets `itemlost` to 0, and `Koha::Item::store` runs the finding.
         let place = crate::lost_found::FoundAt {
             desk: Some(request.desk),
@@ -300,11 +300,13 @@ fn record_loan(
             lost_on,
         };
         let rules = read_rules(connection)?;
-        crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;
+        let found =
+            crate::lost_found::found(connection, &rules, item, place, (&request.at, policy))?;
+        before.settled = crate::undo_checkout::settled(&found);
     }
     crate::desk_statuses::pass(connection, DeskMoment::CheckOut, item)?;
     crate::shelf_rules::pass(connection, DeskMoment::CheckOut, item)?;
-    Ok(loan)
+    Ok((loan, before))
 }
 
 /// Returns an Item on loan to another patron before it is lent, and says who had it. An
@@ -618,9 +620,9 @@ fn lend(
     request: &CheckoutRequest,
     agreed: &Agreed<'_>,
     policy: &CirculationPolicy,
-) -> rusqlite::Result<(LoanId, Option<Money>)> {
+) -> rusqlite::Result<(LoanId, BeforeCheckout, Option<Money>)> {
     let item = agreed.item;
-    let loan = record_loan(
+    let (loan, mut before) = record_loan(
         connection,
         (item.id, item.holding_branch),
         request,
@@ -632,7 +634,7 @@ fn lend(
     let whose = (request.patron, item.id, Some(request.desk));
     crate::rental_fees::charge_loan(connection, agreed.rental, whose, &at)?;
     let (hold_item, answered) = agreed.hold;
-    let filled = fill_at_checkout(
+    before.hold = fill_at_checkout(
         connection,
         agreed.rules,
         (hold_item, item.instance),
@@ -640,8 +642,8 @@ fn lend(
         answered,
         (&at, until),
     )?;
-    if !filled {
-        return Ok((loan, None));
+    if before.hold.is_none() {
+        return Ok((loan, before, None));
     }
     let hold_fee = crate::hold_fees::at_checkout(
         connection,
@@ -650,7 +652,7 @@ fn lend(
         policy,
         (request.desk, request.at.date(), &at),
     )?;
-    Ok((loan, hold_fee))
+    Ok((loan, before, hold_fee))
 }
 
 /// Applies `circ.checkout` inside the writer's transaction.
@@ -754,12 +756,13 @@ pub(crate) fn checkout(
         rental,
         auto_renew: renews_itself(request, policy, &rules, &scope),
     };
-    let (loan, hold_fee) = lend(connection, request, &agreed, policy).map_err(storage)?;
+    let (loan, before, hold_fee) = lend(connection, request, &agreed, policy).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(
         CheckedOut {
             loan,
             due,
             alerts: check.alerts,
+            before,
             returned_from,
             hold_fee,
             rental,

@@ -391,6 +391,8 @@ fn patrons(store: &ElzevirStore, branch: BranchId) -> Vec<PatronId> {
                 cardnumber: format!("P{number:04}"),
                 surname: format!("Leitor {number}"),
                 first_name: None,
+                preferred_name: None,
+                second_email: None,
                 external_id: None,
                 cpf: None,
                 date_of_birth: None,

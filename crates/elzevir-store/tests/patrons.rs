@@ -95,6 +95,8 @@ fn fields(branch: BranchId, category: PatronCategoryId) -> PatronFields {
         cardnumber: "000123".to_owned(),
         surname: "Silva".to_owned(),
         first_name: Some("Ana".to_owned()),
+        preferred_name: None,
+        second_email: None,
         external_id: None,
         cpf: Some(Cpf::parse("529.982.247-25").unwrap()),
         date_of_birth: Some(date(2010, 5, 1)),
@@ -254,6 +256,7 @@ fn an_edit_needs_the_version_it_read() {
             PatronCommand::Update(Box::new(PatronUpdate {
                 patron,
                 row_version,
+                category_notices: false,
                 fields,
             })),
         )
@@ -279,6 +282,7 @@ fn an_edit_needs_the_version_it_read() {
             PatronCommand::Update(Box::new(PatronUpdate {
                 patron: PatronId(99),
                 row_version: 1,
+                category_notices: false,
                 fields: changed,
             })),
         )),
@@ -538,6 +542,7 @@ fn anonymizing_follows_a_changed_card_number_and_spares_a_namesake() {
         PatronCommand::Update(Box::new(PatronUpdate {
             patron: ana,
             row_version: 1,
+            category_notices: false,
             fields: changed,
         })),
     )

@@ -83,6 +83,8 @@ impl Library {
 
     fn fields(&self, cardnumber: &str, surname: &str, first_name: &str) -> PatronFields {
         PatronFields {
+            preferred_name: None,
+            second_email: None,
             cardnumber: cardnumber.to_owned(),
             surname: surname.to_owned(),
             first_name: Some(first_name.to_owned()),
@@ -199,6 +201,7 @@ fn the_index_follows_every_change_of_a_name() {
     submit(
         &library.store,
         PatronCommand::Update(Box::new(PatronUpdate {
+            category_notices: false,
             patron: joao,
             row_version: stored.row_version,
             fields,
