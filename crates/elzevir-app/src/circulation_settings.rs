@@ -13,9 +13,10 @@ use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuse
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::notice_email::NoticeEmail;
+use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
-use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
+use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
@@ -306,26 +307,20 @@ impl CirculationSettingsCommand {
         }
     }
 
-    /// The first choice that this command cannot write: one of another domain's row, a
-    /// value of another type, a money limit below zero, or a change of a money or
+    /// The first choice that this command cannot write: a value of another type, a money limit below zero, or a change of a money or
     /// patron-block choice without a reason (items 14 and 23).
     ///
     /// # Errors
     /// [`CirculationSettingsRefusal`] naming that choice.
     pub fn check(&self) -> Result<(), CirculationSettingsRefusal> {
-        let check = |choice: Choice, value: Option<ChoiceValue>| {
-            if choice.0.info().domain != ChoiceDomain::Circulation {
-                return Err(CirculationSettingsRefusal::NotCirculation(choice));
+        let check = |choice: Choice, value: Option<ChoiceValue>| match value {
+            Some(value) if !value.fits(choice.0) => {
+                Err(CirculationSettingsRefusal::WrongType(choice))
             }
-            match value {
-                Some(value) if !value.fits(choice.0) => {
-                    Err(CirculationSettingsRefusal::WrongType(choice))
-                }
-                Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(amount))) if amount.0 < 0 => {
-                    Err(CirculationSettingsRefusal::NegativeAmount(choice))
-                }
-                _ => Ok(()),
+            Some(ChoiceValue::MoneyLimit(MoneyLimit::Above(amount))) if amount.0 < 0 => {
+                Err(CirculationSettingsRefusal::NegativeAmount(choice))
             }
+            _ => Ok(()),
         };
         // The switch from Koha carries Koha's values, not a person's decision.
         let reasoned = |choice: Choice| match choice.0.info().sensitivity {
@@ -358,6 +353,9 @@ impl CirculationSettingsCommand {
                 if choice_permission(choice.0) != self.permission() {
                     return Err(CirculationSettingsRefusal::OtherPermission(*choice));
                 }
+                if values.first().map(|(first, _)| domain(first.0)) != Some(domain(choice.0)) {
+                    return Err(CirculationSettingsRefusal::OtherRow(*choice));
+                }
                 reasoned(*choice)
             }),
             Self::ExceptionReason(change) => change
@@ -375,9 +373,10 @@ pub enum CirculationSettingsRefusal {
     /// Someone saved the choices since they were read (item 13).
     #[error("the circulation choices changed meanwhile")]
     Stale,
-    /// The choice is kept in another domain's row.
-    #[error("{} is not a circulation choice", .0.0.key())]
-    NotCirculation(Choice),
+    /// Values taken from the file together, where this choice is kept in another row than
+    /// the first, so one version cannot answer for both.
+    #[error("{} is kept in another row", .0.0.key())]
+    OtherRow(Choice),
     /// The value is not of the choice's type.
     #[error("the value does not fit {}", .0.0.key())]
     WrongType(Choice),
@@ -629,12 +628,69 @@ pub fn last_change(logged: &[LoggedChange], choice: ChoiceKey) -> Option<LastCha
     last
 }
 
-/// The value of `choice` in force under `policy`, with its source (item 17). Each choice
+/// The row a choice is kept in.
+const fn domain(choice: ChoiceKey) -> ChoiceDomain {
+    choice.info().domain
+}
+
+/// The institution's rows, one for each domain of the registry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PolicyRows {
+    /// `circulation_settings`.
+    pub circulation: CirculationRow,
+    /// `opac_account_settings`.
+    pub opac: OpacRow,
+}
+
+impl PolicyRows {
+    /// Rows where the library saved nothing.
+    pub const EMPTY: Self = Self {
+        circulation: CirculationRow::EMPTY,
+        opac: OpacRow::EMPTY,
+    };
+
+    /// The version of the row that keeps `choice`, which a change of it compares.
+    #[must_use]
+    pub const fn version(&self, choice: ChoiceKey) -> i64 {
+        match domain(choice) {
+            ChoiceDomain::Circulation => self.circulation.row_version,
+            ChoiceDomain::Opac => self.opac.row_version,
+            // The catalog's choices have an enumeration of their own, and none is here.
+            ChoiceDomain::Catalog => 0,
+        }
+    }
+}
+
+/// The policy of every domain, each resolved from its row, the file and Koha's defaults.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Policies {
+    /// Circulation.
+    pub circulation: CirculationPolicy,
+    /// The patron's account in the OPAC.
+    pub opac: OpacPolicy,
+}
+
+impl Policies {
+    /// Koha's defaults.
+    #[must_use]
+    pub fn koha_defaults() -> Self {
+        Self {
+            circulation: CirculationPolicy::koha_defaults(),
+            opac: OpacPolicy::koha_defaults(),
+        }
+    }
+}
+
+/// The value of `choice` in force under `policies`, with its source (item 17). Each choice
 /// names its getter, so a new one does not compile without it.
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "one arm for each choice")]
-pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<ChoiceValue> {
+pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue> {
+    let policy = &policies.circulation;
     match choice {
+        ChoiceKey::PatronDetails => boolean(policies.opac.patron_details()),
+        ChoiceKey::ApproveDetails => boolean(policies.opac.approve_details()),
+        ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
         ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),
         ChoiceKey::RequirePaymentMethod => boolean(policy.require_payment_method()),
         ChoiceKey::AllowFineOverride => boolean(policy.allow_fine_override()),
@@ -654,6 +710,11 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             named(resolved.value.koha_name(), resolved.source)
         }
         ChoiceKey::AutoReturnCheckedOut => boolean(policy.auto_return_checked_out()),
+        ChoiceKey::ChargeLostItems => boolean(policy.charge_lost_items()),
+        ChoiceKey::ForgiveLostItemFine => boolean(policy.forgive_lost_item_fine()),
+        ChoiceKey::LostRefundDays => whole(policy.lost_refund_days()),
+        ChoiceKey::PaidLostRefundDays => whole(policy.paid_lost_refund_days()),
+        ChoiceKey::AutoUseCredits => boolean(policy.auto_use_credits()),
         ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
         ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),
         ChoiceKey::BlockLostReturns => boolean(policy.block_lost_returns()),
@@ -827,10 +888,10 @@ const fn whole(resolved: Resolved<u32>) -> Resolved<ChoiceValue> {
 }
 
 /// What `elzevir.toml` sets for `choice`, with its key, whatever the library saved
-/// (item 30): `file` is the policy resolved with an empty row
-/// ([`CirculationSettingsStore::file_policy`]).
+/// (item 30): `file` is the policies resolved with empty rows
+/// ([`CirculationSettingsStore::file_policies`]).
 #[must_use]
-pub fn in_file(file: &CirculationPolicy, choice: ChoiceKey) -> Option<(ChoiceValue, &'static str)> {
+pub fn in_file(file: &Policies, choice: ChoiceKey) -> Option<(ChoiceValue, &'static str)> {
     let resolved = in_force(file, choice);
     match resolved.source {
         Source::File(key) => Some((resolved.value, key)),
@@ -871,9 +932,7 @@ pub trait CirculationSettingsStore: Send + Sync {
     ///
     /// # Errors
     /// [`CirculationSettingsError::Unavailable`] when storage fails.
-    fn circulation_row(
-        &self,
-    ) -> Result<elzevir_domain::policy::CirculationRow, CirculationSettingsError>;
+    fn circulation_row(&self) -> Result<CirculationRow, CirculationSettingsError>;
 
     /// The policy in force now, from the same resolution the operations use, to show each
     /// value with its source (item 17).
@@ -882,9 +941,26 @@ pub trait CirculationSettingsStore: Send + Sync {
     /// [`CirculationSettingsError::Unavailable`] when storage fails.
     fn policy_in_force(&self) -> Result<CirculationPolicy, CirculationSettingsError>;
 
-    /// The policy the file and Koha's defaults alone give, as if the library had saved
+    /// The rows of every domain as saved, read together.
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn rows(&self) -> Result<PolicyRows, CirculationSettingsError>;
+
+    /// The policies `rows` give over the file and Koha's defaults.
+    fn resolved(&self, rows: &PolicyRows) -> Policies;
+
+    /// The policies in force now, of every domain.
+    ///
+    /// # Errors
+    /// [`CirculationSettingsError::Unavailable`] when storage fails.
+    fn policies_in_force(&self) -> Result<Policies, CirculationSettingsError> {
+        Ok(self.resolved(&self.rows()?))
+    }
+
+    /// The policies the file and Koha's defaults alone give, as if the library had saved
     /// nothing, to show the file's values (item 30).
-    fn file_policy(&self) -> CirculationPolicy;
+    fn file_policies(&self) -> Policies;
 
     /// What saving `value` for `choice` would touch at `at`, in the library's time zone,
     /// when the choice has a preview.
@@ -1026,7 +1102,7 @@ mod tests {
     /// Koha's default of every choice is what the resolution gives with nothing saved.
     #[test]
     fn every_choice_starts_at_the_registry_default() {
-        let policy = CirculationPolicy::koha_defaults();
+        let policy = Policies::koha_defaults();
         for choice in ChoiceKey::ALL {
             let expected = match choice.info().value {
                 ChoiceType::Boolean { koha_default } => ChoiceValue::Boolean(koha_default),

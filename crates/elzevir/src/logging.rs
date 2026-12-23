@@ -83,6 +83,8 @@ pub(crate) enum Event {
         kept: u64,
         /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
         suggestions: u64,
+        /// Donors whose data was erased (docs/specs/acquisitions/gifts.md, item 11).
+        donors: u64,
     },
     RetentionFailed,
     /// The late run of serial issues (docs/specs/serials/late-issues.md, item 7).
@@ -288,9 +290,9 @@ fn import_batches_expired(instance: &str, counts: Option<[u64; 3]>) {
 /// suggestions deleted.
 fn retention_applied(
     instance: &str,
-    [history, log_lines, anonymized, kept, suggestions]: [u64; 5],
+    [history, log_lines, anonymized, kept, suggestions, donors]: [u64; 6],
 ) {
-    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, "retention periods applied");
+    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, log_lines, anonymized, kept, suggestions, donors, "retention periods applied");
 }
 
 /// What the late run of serial issues did (docs/specs/serials/late-issues.md, item 7).
@@ -401,6 +403,15 @@ fn long_overdue(instance: &str, done: Option<(u64, u64)>) {
     }
 }
 
+/// The suspended holds whose day came and were resumed; `None` when the run failed.
+fn suspended_holds(instance: &str, resumed: Option<u64>) {
+    if let Some(resumed) = resumed {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "holds.resumed", resumed, "suspended holds whose day came resumed");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.resume_failed", "suspended holds run failed; retried next hour");
+    }
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ReturnClaims(done) => return_claims(instance, done),
@@ -436,12 +447,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::HoldsExpiryFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.expiry_failed", "expired holds run failed; retried next hour");
         }
-        Event::SuspendedHoldsResumed { resumed } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "holds.resumed", resumed, "suspended holds whose day came resumed");
-        }
-        Event::SuspendedHoldsFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "holds.resume_failed", "suspended holds run failed; retried next hour");
-        }
+        Event::SuspendedHoldsResumed { resumed } => suspended_holds(instance, Some(resumed)),
+        Event::SuspendedHoldsFailed => suspended_holds(instance, None),
         Event::OverdueNoticesQueued { queued } => overdue_notices(instance, Some(queued)),
         Event::OverdueNoticesFailed => overdue_notices(instance, None),
         Event::DueNoticesQueued { queued } => due_notices(instance, Some(queued)),
@@ -459,9 +466,10 @@ pub(crate) fn emit(instance: &str, event: Event) {
             anonymized,
             kept,
             suggestions,
+            donors,
         } => retention_applied(
             instance,
-            [history, log_lines, anonymized, kept, suggestions],
+            [history, log_lines, anonymized, kept, suggestions, donors],
         ),
         Event::RetentionFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");

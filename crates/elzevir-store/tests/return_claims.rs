@@ -1158,3 +1158,70 @@ fn a_loss_paid_or_written_off_gives_the_status_the_library_chose() {
     library.pay(found.patron, PaymentKind::Payment, later);
     assert_eq!(lost_status(&found), 0);
 }
+
+/// The library's choices about a lost Item hold for a claim that charges
+/// (docs/specs/circulation/return-claims.md, items 5 and 14).
+#[test]
+fn a_claim_charges_and_forgives_as_the_library_chose_for_a_loss() {
+    let library = library();
+    library
+        .sql("UPDATE circulation_settings SET charge_lost_items = 0, forgive_lost_item_fine = 1");
+    let lent = library.lent();
+    let (claimed, withdrawn) = (date(2026, 12, 18), date(2026, 12, 20));
+    library.night(claimed);
+    let done = library
+        .make(MakeClaim {
+            charge: true,
+            ..make(&library, &lent, claimed)
+        })
+        .unwrap();
+    assert_eq!(done.charged, []);
+    assert_eq!(done.forgiven, Some(Money(300)));
+    assert_eq!(
+        library.lines(lent.patron),
+        "OVERDUE 300 0 LOST; FORGIVEN -300 0 -"
+    );
+    library
+        .settle(&lent, (done.claim, ClaimSettlement::Withdrawn), withdrawn)
+        .unwrap();
+    // The mistake costs the library nothing: the fine is owed again, and goes on.
+    library.night(withdrawn);
+    assert_eq!(
+        library.lines(lent.patron),
+        "OVERDUE 500 500 UNRETURNED; FORGIVEN -300 0 VOID; VOID 300 0 -"
+    );
+}
+
+/// The terms of a refund count from the day the Item was lost, also when the claim gives back
+/// an earlier charge (docs/specs/circulation/return-claims.md, item 7).
+#[test]
+fn a_claim_gives_an_earlier_charge_back_only_within_the_term() {
+    let library = library();
+    library.rules(&[("lostreturn", "refund"), ("processingreturn", "refund")]);
+    library.sql("UPDATE circulation_settings SET lost_refund_days = 10");
+    let lost = date(2026, 12, 20);
+    for (days, back) in [(9, Some(Money(4_500))), (10, None)] {
+        let lent = library.lent();
+        library.sql(&format!(
+            "UPDATE items SET lost = 2, lost_on = '{}' WHERE id = {}",
+            on(lost),
+            lent.item.0
+        ));
+        library.sql(&format!(
+            "INSERT INTO account_lines (patron_id, item_id, loan_id, debit_type, amount,
+                                        outstanding, created_at, updated_at)
+             VALUES ({}, {}, {}, 'LOST', 4500, 4500, '{at}', '{at}')",
+            lent.patron.0,
+            lent.item.0,
+            lent.loan.0,
+            at = on(lost)
+        ));
+        let done = library
+            .make(MakeClaim {
+                give_back: true,
+                ..make(&library, &lent, lost.saturating_add(days.days()))
+            })
+            .unwrap();
+        assert_eq!(done.given_back.lost_refunded, back, "{days} days");
+    }
+}

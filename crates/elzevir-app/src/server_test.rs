@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use crate::source_servers::ServerEntry;
+use crate::source_servers::{ServerEntry, ServerPassword};
 
 /// Most characters of the word a test looks for.
 pub const MAX_WORD_CHARS: usize = 100;
@@ -99,5 +99,11 @@ pub struct ServerTest {
 pub trait ServerTester: Send + Sync {
     /// Looks for `word` in the titles of a bibliographic server, or in the names of persons
     /// of an authority one, and reads the first record, all within the server's time limit.
-    fn test(&self, server: &ServerEntry, word: &str) -> ServerTest;
+    /// `password` is the one just typed; without it, the one kept for the server goes.
+    fn test(
+        &self,
+        server: &ServerEntry,
+        word: &str,
+        password: Option<&ServerPassword>,
+    ) -> ServerTest;
 }

@@ -29,6 +29,7 @@ use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
 use crate::hold::HoldSettings;
 use crate::hold_pickup::MovableStatuses;
 use crate::loan_counts::LoanCountFields;
+use crate::lost_item::LostSettings;
 use crate::notice::NoticeSettings;
 use crate::notice_email::NoticeEmail;
 use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
@@ -99,7 +100,7 @@ const fn resolve<T: Copy>(file: Option<T>, key: &'static str, koha_default: T) -
 
 /// The first value that is set of a choice that `elzevir.toml` sets too: the institution
 /// row, the file, then Koha's default (ADR 0021, item 4).
-const fn saved_or_file<T: Copy>(
+pub(crate) const fn saved_or_file<T: Copy>(
     saved: Option<Resolved<T>>,
     file: Option<T>,
     key: &'static str,
@@ -174,6 +175,20 @@ pub struct CirculationRow {
     /// `circulation.desk_blocks.auto_return_checked_out` (Koha:
     /// `AutoReturnCheckedOutItems`).
     pub auto_return_checked_out: Option<bool>,
+    /// `circulation.debt.charge_lost_items` (Koha:
+    /// `WhenLostChargeReplacementFee`).
+    pub charge_lost_items: Option<bool>,
+    /// `circulation.debt.forgive_lost_item_fine` (Koha:
+    /// `WhenLostForgiveFine`).
+    pub forgive_lost_item_fine: Option<bool>,
+    /// `circulation.debt.lost_refund_days` (Koha:
+    /// `NoRefundOnLostReturnedItemsAge`).
+    pub lost_refund_days: Option<u32>,
+    /// `circulation.debt.paid_lost_refund_days` (Koha:
+    /// `NoRefundOnLostFinesPaidAge`).
+    pub paid_lost_refund_days: Option<u32>,
+    /// `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`).
+    pub auto_use_credits: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
     pub overdues_block_checkout: Option<OverduesBlockCheckout>,
     /// `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
@@ -363,6 +378,11 @@ impl CirculationRow {
         allow_not_for_loan_override: None,
         lost_item_checkout: None,
         auto_return_checked_out: None,
+        charge_lost_items: None,
+        forgive_lost_item_fine: None,
+        lost_refund_days: None,
+        paid_lost_refund_days: None,
+        auto_use_credits: None,
         overdues_block_checkout: None,
         restriction_blocks_renewing: None,
         block_withdrawn_returns: None,
@@ -498,6 +518,8 @@ pub struct CirculationPolicy {
     allow_not_for_loan_override: Resolved<bool>,
     lost_item_checkout: Resolved<LostItemCheckout>,
     auto_return_checked_out: Resolved<bool>,
+    lost_items: LostItemChoices,
+    auto_use_credits: Resolved<bool>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
@@ -555,7 +577,7 @@ pub struct CirculationPolicy {
 
 /// The value a new Koha installation has for a yes-or-no choice of the registry. Each
 /// getter asks for its choice's own type, which a test of every choice's default checks.
-const fn koha_boolean(choice: ChoiceKey) -> bool {
+pub(crate) const fn koha_boolean(choice: ChoiceKey) -> bool {
     match choice.info().value {
         ChoiceType::Boolean { koha_default } => koha_default,
         ChoiceType::MoneyLimit { .. }
@@ -824,6 +846,38 @@ impl SettledLossChoices {
     }
 }
 
+/// The choices about the money of a lost Item, resolved.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct LostItemChoices {
+    charge_lost_items: Resolved<bool>,
+    forgive_lost_item_fine: Resolved<bool>,
+    lost_refund_days: Resolved<u32>,
+    paid_lost_refund_days: Resolved<u32>,
+}
+
+impl LostItemChoices {
+    const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            charge_lost_items: saved_or_koha(
+                row.saved(row.charge_lost_items),
+                koha_boolean(ChoiceKey::ChargeLostItems),
+            ),
+            forgive_lost_item_fine: saved_or_koha(
+                row.saved(row.forgive_lost_item_fine),
+                koha_boolean(ChoiceKey::ForgiveLostItemFine),
+            ),
+            lost_refund_days: saved_or_koha(
+                row.saved(row.lost_refund_days),
+                koha_whole_number(ChoiceKey::LostRefundDays),
+            ),
+            paid_lost_refund_days: saved_or_koha(
+                row.saved(row.paid_lost_refund_days),
+                koha_whole_number(ChoiceKey::PaidLostRefundDays),
+            ),
+        }
+    }
+}
+
 /// The value a new Koha installation has for `decreaseLoanHighHoldsControl`, from the
 /// registry.
 const fn koha_high_holds_control() -> HighHoldsControl {
@@ -1023,6 +1077,11 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::OverdueNoticeCalendar),
             ),
             high_holds: HighHoldsChoices::resolve(row),
+            lost_items: LostItemChoices::resolve(row),
+            auto_use_credits: saved_or_koha(
+                row.saved(row.auto_use_credits),
+                koha_boolean(ChoiceKey::AutoUseCredits),
+            ),
             membership_expiry_days_notice: saved_or_koha(
                 row.saved(row.membership_expiry_days_notice),
                 koha_whole_number(ChoiceKey::MembershipExpiryDaysNotice),
@@ -1761,6 +1820,52 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn patrons_suspend_holds(&self) -> Resolved<bool> {
         self.patrons_suspend_holds
+    }
+
+    /// Whether a patron is charged for the Item they lost (Koha:
+    /// `WhenLostChargeReplacementFee`, on).
+    #[must_use]
+    pub const fn charge_lost_items(&self) -> Resolved<bool> {
+        self.lost_items.charge_lost_items
+    }
+
+    /// Whether the overdue fine still owed is forgiven when the Item is lost (Koha:
+    /// `WhenLostForgiveFine`, off).
+    #[must_use]
+    pub const fn forgive_lost_item_fine(&self) -> Resolved<bool> {
+        self.lost_items.forgive_lost_item_fine
+    }
+
+    /// From how many days after the loss an Item gives nothing back, zero for no term
+    /// (Koha: `NoRefundOnLostReturnedItemsAge`, none).
+    #[must_use]
+    pub const fn lost_refund_days(&self) -> Resolved<u32> {
+        self.lost_items.lost_refund_days
+    }
+
+    /// After how many days a paid replacement charge is not given back, zero for no term
+    /// (Koha: `NoRefundOnLostFinesPaidAge`, none).
+    #[must_use]
+    pub const fn paid_lost_refund_days(&self) -> Resolved<u32> {
+        self.lost_items.paid_lost_refund_days
+    }
+
+    /// Whether credits waiting pay what the patron owes by themselves (Koha:
+    /// `AccountAutoReconcile`, off).
+    #[must_use]
+    pub const fn auto_use_credits(&self) -> Resolved<bool> {
+        self.auto_use_credits
+    }
+
+    /// What the library chose about the money of a lost Item, for the operations.
+    #[must_use]
+    pub const fn lost_items(&self) -> LostSettings {
+        LostSettings {
+            charges: self.lost_items.charge_lost_items.value,
+            forgives_fine: self.lost_items.forgive_lost_item_fine.value,
+            refund_days: self.lost_items.lost_refund_days.value,
+            paid_refund_days: self.lost_items.paid_lost_refund_days.value,
+        }
     }
 
     /// The most holds a patron has at one time, zero for no limit (Koha: `maxreserves`,

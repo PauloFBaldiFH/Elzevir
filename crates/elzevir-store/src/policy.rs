@@ -18,6 +18,7 @@ use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice_email::NoticeEmail;
+use elzevir_domain::opac_policy::OpacRow;
 use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
@@ -104,6 +105,27 @@ fn named<T>(
         .and_then(from_koha))
 }
 
+/// The institution row of the `opac` domain, `opac_account_settings`; empty when a fixture rebuilt
+/// a schema without it.
+pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
+    Ok(connection
+        .query_row(
+            "SELECT patron_details, approve_details, password_change, row_version
+               FROM opac_account_settings WHERE id = 1",
+            [],
+            |row| {
+                Ok(OpacRow {
+                    patron_details: flag(row, 0)?,
+                    approve_details: flag(row, 1)?,
+                    password_change: flag(row, 2)?,
+                    row_version: row.get(3)?,
+                })
+            },
+        )
+        .optional()?
+        .unwrap_or(OpacRow::EMPTY))
+}
+
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 #[expect(clippy::too_many_lines, reason = "one line for each column")]
@@ -136,6 +158,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     lost_item_checkout, block_withdrawn_returns, block_lost_returns,
                     overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out,
                     hold_for_suggester, claim_returned_charge_fee, claim_returned_lost_value,
+                    charge_lost_items, forgive_lost_item_fine, lost_refund_days,
+                    paid_lost_refund_days, auto_use_credits,
                     claim_returned_term_days, claim_returned_warning_threshold,
                     clean_up_return_claims_days,
                     update_item_lost_status_when_paid, update_item_lost_status_when_writeoff
@@ -225,11 +249,16 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     hold_for_suggester: flag(row, 71)?,
                     claim_returned_charge_fee: named(row, 72, ClaimCharge::from_koha)?,
                     claim_returned_lost_value: whole(row, 73)?,
-                    claim_returned_term_days: whole(row, 74)?,
-                    claim_returned_warning_threshold: whole(row, 75)?,
-                    clean_up_return_claims_days: whole(row, 76)?,
-                    update_item_lost_status_when_paid: whole(row, 77)?,
-                    update_item_lost_status_when_writeoff: whole(row, 78)?,
+                    charge_lost_items: flag(row, 74)?,
+                    forgive_lost_item_fine: flag(row, 75)?,
+                    lost_refund_days: whole(row, 76)?,
+                    paid_lost_refund_days: whole(row, 77)?,
+                    auto_use_credits: flag(row, 78)?,
+                    claim_returned_term_days: whole(row, 79)?,
+                    claim_returned_warning_threshold: whole(row, 80)?,
+                    clean_up_return_claims_days: whole(row, 81)?,
+                    update_item_lost_status_when_paid: whole(row, 82)?,
+                    update_item_lost_status_when_writeoff: whole(row, 83)?,
                 })
             },
         )

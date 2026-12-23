@@ -1,5 +1,27 @@
--- Undo migration 300 (its columns go with `circulation_settings` below).
--- Undo migration 299 (its columns go with `circulation_settings` below).
+-- Undo migration 306 (its columns go with `circulation_settings` below).
+-- Undo migration 305 (its columns go with `circulation_settings` below).
+-- Undo migration 304 (the choices about the money of a lost Item and about credits).
+ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
+ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
+ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;
+ALTER TABLE circulation_settings DROP COLUMN forgive_lost_item_fine;
+ALTER TABLE circulation_settings DROP COLUMN charge_lost_items;
+-- Undo migration 303 (the choices about the patron's account in the OPAC).
+DROP TABLE opac_account_settings;
+-- Undo migration 302 (the ages of the patron categories).
+DROP INDEX patrons_by_category_and_birth;
+ALTER TABLE patron_categories DROP COLUMN next_category_id;
+ALTER TABLE patron_categories DROP COLUMN age_from;
+ALTER TABLE patron_categories DROP COLUMN age_to;
+-- Undo migration 301 (the donors and the permission `gifts`).
+DROP TABLE donors;
+DELETE FROM staff_permissions WHERE permission = 'gifts';
+DELETE FROM staff_profile_permissions WHERE permission = 'gifts';
+-- Undo migration 300 (what undoes a merge of authorities).
+DROP TABLE authority_merge_works;
+DROP TABLE authority_merge_undo;
+-- Undo migration 299 (the login of the servers records are copied from).
+DROP TABLE source_server_logins;
 -- Undo migration 298 (the claims; its choices go with `circulation_settings` below).
 DROP TABLE return_claims;
 -- Undo migration 297 (the batches of records).
