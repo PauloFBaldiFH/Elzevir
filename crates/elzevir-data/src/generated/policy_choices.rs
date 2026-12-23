@@ -2043,6 +2043,29 @@ const BARCODE_FILTER: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
+/// `circulation.loans.loan_count_fields`.
+const LOAN_COUNT_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.loan_count_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "loan_count_fields",
+    value: ChoiceType::OptionSet {
+        values: &["location", "itype", "ccode", "homebranch", "holdingbranch"],
+        koha_default: &["location", "itype", "ccode"],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["StatisticsFields"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-loan-count-fields",
+    search_words: "choice-loan-count-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.loans.on_site_checkouts`.
 const ON_SITE_CHECKOUTS: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.on_site_checkouts",
@@ -2659,6 +2682,8 @@ pub enum ChoiceKey {
     AutomaticRenewalNotices,
     /// `circulation.loans.barcode_filter`.
     BarcodeFilter,
+    /// `circulation.loans.loan_count_fields`.
+    LoanCountFields,
     /// `circulation.loans.on_site_checkouts`.
     OnSiteCheckouts,
     /// `circulation.loans.patron_loan_notes`.
@@ -2792,6 +2817,7 @@ impl ChoiceKey {
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
         Self::BarcodeFilter,
+        Self::LoanCountFields,
         Self::OnSiteCheckouts,
         Self::PatronLoanNotes,
         Self::PatronsControlAutomaticRenewal,
@@ -2909,6 +2935,7 @@ impl ChoiceKey {
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
             Self::BarcodeFilter => &BARCODE_FILTER,
+            Self::LoanCountFields => &LOAN_COUNT_FIELDS,
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
             Self::PatronLoanNotes => &PATRON_LOAN_NOTES,
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,

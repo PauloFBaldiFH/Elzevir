@@ -323,8 +323,8 @@ pub struct StaffSubscription<'a> {
     pub state: String,
     /// The state's chip class.
     pub state_class: &'static str,
-    /// The expected issue's number and date, if any.
-    pub expected: Option<(String, String)>,
+    /// Its situation and what it says at a glance (item 24.5).
+    pub panel: SubscriptionPanel,
     /// Where issues go.
     pub delivery: Vec<SubscriptionFact>,
     /// How issues are predicted.
@@ -356,8 +356,6 @@ pub struct StaffSubscription<'a> {
     /// What the last change did: renewed, closed or reopened (renewal-and-expiry.md,
     /// item 15).
     pub done: Option<String>,
-    /// The warning that it is about to expire or has expired (item 17 there).
-    pub expiry: Option<ExpiryWarning>,
     /// The renewal form, for staff who may renew while it is open.
     pub renew_url: Option<String>,
     /// Closing or reopening, for staff who may edit.
@@ -366,29 +364,75 @@ pub struct StaffSubscription<'a> {
     /// while routing lists are on and for staff who may keep them (routing-lists.md,
     /// item 8).
     pub routing: Option<(String, String)>,
-    /// The order lines that pay for it, for staff who work with baskets
-    /// (docs/specs/acquisitions/orders.md, item 25).
-    pub orders: Vec<SubscriptionOrderRow>,
+    /// What it costs (item 24.8); `None` without the Acquisitions module.
+    pub cost: Option<SubscriptionCost>,
+}
+
+/// The first zone of a subscription's page (docs/specs/serials/subscriptions.md, item
+/// 24.5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionPanel {
+    /// What asks for attention; empty when it is up to date.
+    pub situation: Vec<SubscriptionSituation>,
+    /// What came, what did not, what is expected and the end date.
+    pub figures: Vec<SubscriptionFigure>,
+    /// Its vendor on the claims page, for staff who claim while an issue can be claimed.
+    pub claim_url: Option<String>,
+}
+
+/// One line of a subscription's situation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionSituation {
+    /// How the line stands out, as a class.
+    pub tone: &'static str,
+    /// What the matter is.
+    pub text: String,
+    /// The rest of it: the vendor, the days, the issues.
+    pub more: Option<String>,
+    /// The address and name of what settles it, for staff who may.
+    pub action: Option<(String, String)>,
+}
+
+/// One fact a subscription's page says at a glance.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionFigure {
+    /// What the fact is.
+    pub label: String,
+    /// Its value.
+    pub value: String,
+    /// What completes it, such as a date.
+    pub note: Option<String>,
+}
+
+/// What a subscription costs (docs/specs/serials/subscriptions.md, item 24.8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionCost {
+    /// The order lines that pay for it, newest first; `None` when they cannot be read.
+    pub lines: Option<Vec<SubscriptionOrderRow>>,
+    /// Each year with what its lines cost, newest first.
+    pub years: Vec<(String, String)>,
 }
 
 /// An order line that pays for a subscription, on its page (orders.md, item 25; Koha:
 /// the acquisition details of `subscription-detail.pl`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubscriptionOrderRow {
-    /// The line's page.
-    pub href: String,
+    /// The line's page, for staff who may open it.
+    pub href: Option<String>,
     /// The line's number.
     pub number: i64,
     /// Its basket's name.
     pub basket: String,
-    /// Its basket's page.
-    pub basket_href: String,
+    /// Its basket's page, for staff who may open it.
+    pub basket_href: Option<String>,
     /// The day it was created.
     pub created: String,
     /// Where it stands.
     pub status: String,
     /// The fund's code.
     pub fund: String,
+    /// The number of the invoice it came on, with its page for staff who may open it.
+    pub invoice: Option<(String, Option<String>)>,
     /// Copies ordered and received, as "received / ordered".
     pub copies: String,
     /// The line's cost without tax.
@@ -674,6 +718,19 @@ pub struct ClaimVendorShown {
     pub rows: Vec<ClaimRow>,
 }
 
+/// The e-mail a claim would send, before it goes (late-issues.md, item 19a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ClaimPreview {
+    /// Its heading, with how many issues it names.
+    pub title: String,
+    /// The subject.
+    pub subject: String,
+    /// The text.
+    pub body: String,
+    /// The issues it names, sent again by its button.
+    pub issues: Vec<i64>,
+}
+
 /// The claims page (late-issues.md, items 17 to 20).
 #[derive(Template)]
 #[template(path = "staff_serial_claims.html")]
@@ -690,6 +747,8 @@ pub struct StaffSerialClaims<'a> {
     pub vendors: Vec<ClaimVendorLink>,
     /// The vendor chosen.
     pub vendor: Option<ClaimVendorShown>,
+    /// The e-mail of the ticked issues, when it was asked for.
+    pub preview: Option<ClaimPreview>,
     /// What the last claim did.
     pub done: Vec<String>,
     /// Why the claim was refused.

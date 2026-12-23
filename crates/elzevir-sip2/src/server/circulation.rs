@@ -247,6 +247,7 @@ fn renew_as_checkout(
         desk: None,
         at: now.clone(),
         by_patron: None,
+        as_shown: None,
     });
     Ok(match circulate(session, command)? {
         Ok(CirculationOutput::Renewed(renewed)) => Ok(CheckedOut {
@@ -590,6 +591,7 @@ pub(crate) fn renew(
         desk: None,
         at: now.clone(),
         by_patron: None,
+        as_shown: None,
     });
     Ok(match circulate(session, command)? {
         Ok(CirculationOutput::Renewed(renewed)) => respond(

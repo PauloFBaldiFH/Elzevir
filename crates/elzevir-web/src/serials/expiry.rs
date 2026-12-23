@@ -12,6 +12,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::CatalogReader;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::subscription_expiry::renewal_of_several;
+use elzevir_app::subscription_panel::ending_before;
 use elzevir_app::subscription_search::{Ending, MAX_WORDS_CHARS, SubscriptionQuery};
 use elzevir_app::subscriptions::{
     SubscriptionCommand, SubscriptionId, SubscriptionLine, SubscriptionRefusal, SubscriptionsError,
@@ -55,9 +56,6 @@ pub(crate) struct WorklistParams {
     vencidas: Option<String>,
 }
 
-/// How far ahead the staff home counts subscriptions about to end (item 19).
-const HOME_DAYS: i64 = 30;
-
 /// The count of open subscriptions whose end date is in the next 30 days or already
 /// past, on the Serials card of the staff home, for holders of "check expiry"; none when
 /// it is zero or cannot be counted, since the home works without it (item 19).
@@ -83,10 +81,7 @@ pub(crate) async fn home_chip(state: &AppState, session: &ActiveSession) -> Opti
 pub(crate) async fn expiring(state: &AppState) -> Option<(u64, String)> {
     let index = state.subscription_index.clone()?;
     let today = today(state);
-    // "Before" the day after the last one counted.
-    let before = today
-        .checked_add(jiff::Span::new().days(HOME_DAYS + 1))
-        .ok()?;
+    let before = ending_before(today)?;
     let count = tokio::task::spawn_blocking(move || {
         let query = SubscriptionQuery {
             words: "",

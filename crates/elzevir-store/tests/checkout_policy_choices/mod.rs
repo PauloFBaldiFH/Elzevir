@@ -45,6 +45,7 @@ mod overdue_renewals;
 mod patron_blocks;
 mod renew_when_paid;
 mod renewal_fines;
+mod renewal_rehearsal;
 mod several_copies;
 mod shelf_pickup;
 mod situation;

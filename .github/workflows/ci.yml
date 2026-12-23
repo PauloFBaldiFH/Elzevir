@@ -138,6 +138,9 @@ jobs:
       - name: Check that a subscription's relation map is drawn, listed and walked by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run relation-map -- ../target/debug/elzevir chromium firefox
+      - name: Check that a subscription's page says its situation, actions and cost in Chromium and Firefox
+        working-directory: e2e
+        run: npm run subscription-panel -- ../target/debug/elzevir chromium firefox
       - name: Check that the catalog's blocks are walked by keyboard in Chromium and Firefox
         working-directory: e2e
         run: npm run catalog-block-keys -- ../target/debug/elzevir chromium firefox
@@ -150,6 +153,9 @@ jobs:
       - name: Check that a block is deleted from its dialog, and never by accident, in Chromium and Firefox
         working-directory: e2e
         run: npm run catalog-delete-block -- ../target/debug/elzevir chromium firefox
+      - name: Check that two blocks are compared and merged, and never by accident, in Chromium and Firefox
+        working-directory: e2e
+        run: npm run catalog-merge -- ../target/debug/elzevir chromium firefox
       - name: Check the acceptance journey of the catalog in blocks in Chromium and Firefox
         working-directory: e2e
         run: npm run blocks-acceptance -- ../target/debug/elzevir chromium firefox
