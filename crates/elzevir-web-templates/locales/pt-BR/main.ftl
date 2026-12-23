@@ -7624,6 +7624,7 @@ call-trial-rule = Fica de fora pelas regras deste perfil: { $parts }.
 call-trial-label = A etiqueta com este número, no desenho usual da biblioteca
 call-trial-label-lines = Linhas da etiqueta: { $lines }
 call-trial-label-cut = Parte do texto não cabe na etiqueta e fica cortada. Use menos partes no número ou um desenho de etiqueta com letras menores.
+call-label-cut = Este número não cabe na etiqueta da lombada.
 call-trial-label-failed = Não foi possível desenhar a etiqueta agora. O número acima está certo. Tente de novo mais tarde.
 call-starters = Começar de um perfil pronto
 call-starters-hint = Escolha o mais parecido com a sua biblioteca. Ele preenche os campos abaixo, e nada é salvo antes de você salvar. O número ao lado de cada um é um exemplo fictício.

@@ -5,8 +5,9 @@
 
 use std::collections::HashMap;
 
-use elzevir_app::label_reading::{LabelReadError, LabelReader, LabelSource};
+use elzevir_app::label_reading::{LabelReadError, LabelReader, LabelSource, label_values};
 use elzevir_domain::catalog::{IdentifierKind, InstanceId, ItemId};
+use elzevir_domain::label_design::LabelValues;
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension};
 
@@ -97,67 +98,111 @@ fn instance_parts(
     })
 }
 
+/// What [`ITEM`] reads, for an Item of the Instance that is not saved yet.
+const NEW_ITEM: &str = "SELECT n.id, n.work_id, NULL, NULL, NULL, NULL, NULL, NULL, NULL,
+        NULL, n.title, n.series, n.place, n.publisher, n.date, n.extent
+    FROM instances n WHERE n.id = ?1";
+
+/// The Instance and the Work of a row, and its source before [`completed`].
+type RowSource = ((InstanceId, i64), LabelSource);
+
+/// The row `id` of `sql`, which is [`ITEM`] or [`NEW_ITEM`], as the source of `item`, with
+/// its Instance and its Work.
+fn row_source(
+    connection: &Connection,
+    sql: &str,
+    id: i64,
+    item: ItemId,
+) -> Result<Option<RowSource>, LabelReadError> {
+    connection
+        .prepare_cached(sql)
+        .map_err(failed)?
+        .query_row([id], |row| {
+            Ok((
+                (InstanceId(row.get(0)?), row.get(1)?),
+                LabelSource {
+                    item,
+                    branch: row.get(2)?,
+                    call_number: row.get(3)?,
+                    copy_number: row.get(4)?,
+                    accession_number: row.get(5)?,
+                    barcode: row.get(6)?,
+                    item_type: row.get(7)?,
+                    location: row.get(8)?,
+                    collection: row.get(9)?,
+                    title: row.get(10)?,
+                    series: row.get(11)?,
+                    place: row.get(12)?,
+                    publisher: row.get(13)?,
+                    date: row.get(14)?,
+                    extent: row.get(15)?,
+                    isbn: None,
+                    issn: None,
+                    contributor: None,
+                    subject: None,
+                    instance: elzevir_domain::statement::Description::default(),
+                },
+            ))
+        })
+        .optional()
+        .map_err(failed)
+}
+
+/// `source` with what every Item of its Instance shares.
+fn completed(source: LabelSource, parts: InstanceParts) -> LabelSource {
+    LabelSource {
+        isbn: parts.isbn,
+        issn: parts.issn,
+        contributor: parts.contributor,
+        subject: parts.subject,
+        instance: parts.instance,
+        ..source
+    }
+}
+
 /// The sources of `items`, in order, reading each Instance once.
 fn sources(connection: &Connection, items: &[ItemId]) -> Result<Vec<LabelSource>, LabelReadError> {
     let mut shared: HashMap<InstanceId, InstanceParts> = HashMap::new();
-    let mut statement = connection.prepare_cached(ITEM).map_err(failed)?;
     let mut sources = Vec::with_capacity(items.len());
     for item in items {
-        let row = statement
-            .query_row([item.0], |row| {
-                Ok((
-                    (row.get::<_, i64>(0)?, row.get::<_, i64>(1)?),
-                    LabelSource {
-                        item: *item,
-                        branch: row.get(2)?,
-                        call_number: row.get(3)?,
-                        copy_number: row.get(4)?,
-                        accession_number: row.get(5)?,
-                        barcode: row.get(6)?,
-                        item_type: row.get(7)?,
-                        location: row.get(8)?,
-                        collection: row.get(9)?,
-                        title: row.get(10)?,
-                        series: row.get(11)?,
-                        place: row.get(12)?,
-                        publisher: row.get(13)?,
-                        date: row.get(14)?,
-                        extent: row.get(15)?,
-                        isbn: None,
-                        issn: None,
-                        contributor: None,
-                        subject: None,
-                        instance: elzevir_domain::statement::Description::default(),
-                    },
-                ))
-            })
-            .optional()
-            .map_err(failed)?;
         // An Item deleted since it was chosen prints nothing.
-        let Some(((instance, work), source)) = row else {
+        let Some(((instance, work), source)) = row_source(connection, ITEM, item.0, *item)? else {
             continue;
         };
-        let parts = if let Some(parts) = shared.get(&InstanceId(instance)) {
+        let parts = if let Some(parts) = shared.get(&instance) {
             parts.clone()
         } else {
-            let parts = instance_parts(connection, instance, work)?;
-            shared.insert(InstanceId(instance), parts.clone());
+            let parts = instance_parts(connection, instance.0, work)?;
+            shared.insert(instance, parts.clone());
             parts
         };
-        sources.push(LabelSource {
-            isbn: parts.isbn,
-            issn: parts.issn,
-            contributor: parts.contributor,
-            subject: parts.subject,
-            instance: parts.instance,
-            ..source
-        });
+        sources.push(completed(source, parts));
     }
     Ok(sources)
+}
+
+/// What a label of an Item of `instance` that is not saved yet can print.
+fn new_item(
+    connection: &Connection,
+    instance: InstanceId,
+) -> Result<Option<LabelValues>, LabelReadError> {
+    // The number of an Item is not one of the values.
+    let unsaved = ItemId(0);
+    let Some(((instance, work), source)) = row_source(connection, NEW_ITEM, instance.0, unsaved)?
+    else {
+        return Ok(None);
+    };
+    let parts = instance_parts(connection, instance.0, work)?;
+    Ok(Some(label_values(&completed(source, parts))))
 }
 
 impl LabelReader for ElzevirStore {
     fn label_sources(&self, items: &[ItemId]) -> Result<Vec<LabelSource>, LabelReadError> {
         self.readers().read(|connection| sources(connection, items))
+    }
+
+    fn instance_label(&self, instance: InstanceId) -> Result<Option<LabelValues>, LabelReadError> {
+        self.readers()
+            .read(|connection| new_item(connection, instance))
     }
 }

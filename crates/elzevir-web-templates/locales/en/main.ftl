@@ -1546,6 +1546,7 @@ call-trial-rule = Left out by the rules of this profile: { $parts }.
 call-trial-label = The label with this number, in the library's usual design
 call-trial-label-lines = Lines of the label: { $lines }
 call-trial-label-cut = Some text does not fit the label and is cut. Use fewer parts in the number, or a label design with smaller letters.
+call-label-cut = This number does not fit the spine label.
 call-trial-label-failed = The label could not be drawn now. The number above is right. Try again later.
 call-starters = Start from a ready profile
 call-starters-hint = Choose the one closest to your library. It fills the fields below, and nothing is saved until you save. The number beside each one is a fictional example.
