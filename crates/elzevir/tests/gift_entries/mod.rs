@@ -247,6 +247,75 @@ fn the_entries_need_the_permission_and_hide_a_patron() {
     assert_status(&forged.post(&format!("{page}/apagar"), &version), 403);
 }
 
+#[test]
+fn an_entry_prints_its_agreement_and_letter_of_thanks() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::sign_in(address, "gifts");
+    desk.add("Ágata Fictícia");
+    let page = desk.give("gift", "agata");
+    let papers = [format!("{page}/termo"), format!("{page}/agradecimento")];
+    let none = |why: &str| {
+        let shown = desk.get(&page);
+        assert!(shown.contains(why), "{why}: {shown}");
+        assert!(!shown.contains(&papers[0]), "{shown}");
+        for paper in &papers {
+            assert_status(&desk.get(paper), 404);
+        }
+    };
+    none("once a title is written down");
+    let title = desk.write_down(&page, "O rio fictício");
+    let shown = desk.get(&page);
+    for paper in &papers {
+        assert!(shown.contains(&format!(r#"href="{paper}""#)), "{shown}");
+        let pdf = desk.get(paper);
+        assert_status(&pdf, 200);
+        assert_eq!(header(&pdf, "content-type"), Some("application/pdf"));
+        assert!(pdf.contains("%PDF-"));
+    }
+    let refuse = |version, destination| {
+        let fields = [("row_version", version), ("destination", destination)];
+        desk.sent(&format!("{title}/recusar"), &fields);
+    };
+    refuse("1", "discarded");
+    assert_status(&desk.get(&papers[0]), 200);
+    desk.sent(&format!("{title}/reabrir"), &[("row_version", "2")]);
+    refuse("3", "returned");
+    none("once a title is written down");
+
+    // Nobody signs an anonymous gift.
+    let anonymous = desk.give("gift", "");
+    desk.write_down(&anonymous, "O mar fictício");
+    assert!(desk.get(&anonymous).contains("since nobody was named"));
+    assert_status(&desk.get(&format!("{anonymous}/termo")), 404);
+}
+
+#[test]
+fn the_papers_of_a_patron_are_for_who_may_see_patrons_and_are_logged() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let both = Desk::sign_in(address, "both");
+    let gifts = Desk::sign_in(address, "gifts");
+    let card = [("kind", "person"), ("cardnumber", "FIC100")];
+    both.sent(&format!("{DONORS}/novo"), &card);
+    let page = both.give("gift", "1");
+    both.write_down(&page, "O rio fictício");
+    let paper = format!("{page}/termo");
+    let opened = "SELECT count(*) FROM audit_log WHERE kind = 'patrons.view'";
+
+    let withheld = gifts.get(&page);
+    assert!(withheld.contains("your account may not see patrons"));
+    assert!(!withheld.contains(&paper), "{withheld}");
+    assert_status(&gifts.get(&paper), 403);
+    assert_eq!(number(data.path(), opened), 0);
+
+    assert!(both.get(&page).contains(&paper));
+    assert_status(&both.get(&paper), 200);
+    assert_eq!(number(data.path(), opened), 1);
+}
+
 /// What the database of `data` answers to `sql`.
 fn number(data: &Path, sql: &str) -> i64 {
     rusqlite::Connection::open(data.join("elzevir.db"))
