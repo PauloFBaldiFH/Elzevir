@@ -9,6 +9,17 @@
       </ul>
     </details>
     {% endfor %}
+    {% if let Some(menu) = strip.incomplete %}
+    <details class="facet-menu" data-menu="incomplete">
+      <summary>{{ t.get("quality-filter") }}</summary>
+      <ul class="facet-options">
+        {% for option in menu.options %}
+        <li>{% if let Some(href) = option.add_url %}<a href="{{ href }}">{{ option.label }}</a>{% else %}<strong>{{ option.label }}</strong>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    </details>
+    {% if menu.measuring %}<span class="muted" role="status">{{ t.get("quality-filter-measuring") }}</span>{% endif %}
+    {% endif %}
     <span class="facet-chips">
     {% for filter in strip.active %}
     <a class="chip chip-filter" href="{{ filter.remove_url }}" title="{{ t.get("facet-remove") }}">{{ t.get(filter.facet_key) }}: {{ filter.label }} <span aria-hidden="true">×</span></a>

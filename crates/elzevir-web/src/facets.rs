@@ -21,6 +21,7 @@ use elzevir_web_templates::{
 use crate::advanced_panel;
 use crate::concepts;
 use crate::icons::{carrier_badge, content_badge};
+use crate::incomplete::Missing;
 
 /// The query parameter of a filter, written `facet:value`.
 pub(crate) const FILTER_PARAM: &str = "f";
@@ -204,6 +205,9 @@ pub(crate) struct Asked<'a> {
     pub(crate) acquired: Option<DayRange>,
     /// The order asked for.
     pub(crate) sort: Option<Sort>,
+    /// The expected property the records kept miss (quality-rules.md, item 19); always
+    /// `None` in the OPAC.
+    pub(crate) incomplete: Option<&'a Missing>,
 }
 
 impl Asked<'_> {
@@ -222,6 +226,10 @@ impl Asked<'_> {
                     .into_iter()
                     .chain(written_days(self.acquired))
                     .map(|(name, value)| (name.to_owned(), value)),
+            )
+            .chain(
+                self.incomplete
+                    .map(|missing| (crate::incomplete::PARAM.to_owned(), missing.written())),
             )
             .chain(
                 self.sort
@@ -492,12 +500,16 @@ pub(crate) fn item_strip(
         filters: &[],
         years: None,
         acquired: None,
+        incomplete: None,
         ..asked
     };
     FacetStrip {
         active: chips(asked, asked.filters, t, codes),
-        clear_url: (!asked.filters.is_empty() || asked.years.is_some() || asked.acquired.is_some())
-            .then(|| cleared.url()),
+        clear_url: (!asked.filters.is_empty()
+            || asked.years.is_some()
+            || asked.acquired.is_some()
+            || asked.incomplete.is_some())
+        .then(|| cleared.url()),
         menus: found
             .into_iter()
             .map(|(facet, values)| menu(asked, facet, values, t, codes))
@@ -535,6 +547,7 @@ pub(crate) fn strip(
         filters: &deposit,
         years: None,
         acquired: None,
+        incomplete: None,
         ..asked
     };
     let deposits = deposit_segments(asked, &deposit, &others, t, codes);
@@ -544,8 +557,11 @@ pub(crate) fn strip(
         families: Some(counts.families),
         active,
         kept: asked.kept(),
-        clear_url: (!others.is_empty() || asked.years.is_some() || asked.acquired.is_some())
-            .then(|| cleared.url()),
+        clear_url: (!others.is_empty()
+            || asked.years.is_some()
+            || asked.acquired.is_some()
+            || asked.incomplete.is_some())
+        .then(|| cleared.url()),
         menus,
         panel: Some(panel),
         deposits,
@@ -601,6 +617,7 @@ pub(crate) fn chips(
             .url(),
         });
     }
+    active.extend(crate::incomplete::chip(asked, t));
     active
 }
 
@@ -758,6 +775,7 @@ mod tests {
             years,
             sort: None,
             acquired: None,
+            incomplete: None,
         }
     }
 

@@ -174,7 +174,7 @@ pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
     HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
     OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
-    OpacPasswordChange, OpacPasswordNew, OpacPrivacy, OpacRegistration, OpacRelative,
+    OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRegistration, OpacRelative,
     OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep,
     RegistrationValues,
 };
@@ -375,7 +375,10 @@ pub use staff_print_settings::{
 pub use staff_profiles::{
     MemberView, PermissionBox, ProfileView, StaffProfilesPage, UndecidedView,
 };
-pub use staff_quality_rules::{QualityEntity, QualityGroup, QualityOption, QualityRulesPage};
+pub use staff_quality_rules::{
+    IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
+    QualityRulesPage,
+};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,

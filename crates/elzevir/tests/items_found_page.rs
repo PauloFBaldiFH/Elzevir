@@ -16,7 +16,10 @@ use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::import::{ImportOptions, import_marc21};
+use elzevir_app::quality_rules::QualityRulesCommand;
 use elzevir_app::staff::{Permission, hash_password};
+use elzevir_domain::quality::QualityRule;
+use elzevir_domain::statement::EntityKind;
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -74,7 +77,8 @@ fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &
     String::from_utf8_lossy(&response).into_owned()
 }
 
-/// A cataloguer and one at the desk without cataloguing, and the two titles.
+/// A cataloguer and one at the desk without cataloguing, and the two titles, of a library
+/// that expects a subject of every Work.
 fn library(data: &Path) {
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
@@ -113,6 +117,15 @@ fn library(data: &Path) {
             .wait()
             .unwrap();
     }
+    let expected = QualityRule::new(EntityKind::Work, "subject").unwrap();
+    store
+        .submit(WriteCommand::QualityRules(QualityRulesCommand::Save {
+            rules: vec![expected],
+            row_version: 1,
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
     let report = import_marc21(records().as_slice(), &store, &ImportOptions::default()).unwrap();
     assert!(report.failures.is_empty() && report.item_failures.is_empty());
     store.shutdown().unwrap();
@@ -133,7 +146,8 @@ fn data(tag: [u8; 3], subfields: &[(u8, &str)]) -> Field {
 }
 
 /// Two fictional titles in Portuguese: one with sixty copies, `FICT-01` to `FICT-60`,
-/// where `FICT-07` is damaged and `FICT-08` has a price and a date, and one with one copy.
+/// where `FICT-07` is damaged and `FICT-08` has a price and a date, and one with one copy
+/// and no subject.
 fn records() -> Vec<u8> {
     let mut out = Vec::new();
     for (number, title, copies) in [
@@ -148,6 +162,9 @@ fn records() -> Vec<u8> {
             data(*b"245", &[(b'a', title)]),
             data(*b"999", &[(b'c', number)]),
         ];
+        if number == "9680001" {
+            fields.push(data(*b"650", &[(b'a', "Assunto fictício")]));
+        }
         for copy in copies {
             let barcode = format!("FICT-{copy:02}");
             let mut subfields = vec![
@@ -312,6 +329,26 @@ fn a_search_is_seen_as_items_with_their_own_filters_order_and_pages() {
     assert!(batch.contains(">FICT-07</textarea>"), "{batch}");
     let batch = get(&format!("{items}/lote?item=1&item=x&item=2"));
     assert!(batch.contains(">FICT-01\nFICT-02</textarea>"), "{batch}");
+
+    // What is to fill in goes along, narrows the Items and keeps their order.
+    let titles = get("/equipe/acervo?q=&incomplete=any");
+    let link = "/equipe/acervo/exemplares?q=&amp;incomplete=any";
+    assert!(escaped(&titles).contains(link), "{titles}");
+    let missing = get(&format!("{items}?q=&incomplete=any&ordem=price"));
+    assert_eq!(listed(&missing), ["FICT-61"], "{missing}");
+    assert!(missing.contains("data-menu=\"incomplete\""), "{missing}");
+    let chip = "class=\"chip chip-filter\" href=\"/equipe/acervo/exemplares?q=&#38;ordem=price\"";
+    assert!(missing.contains(chip), "{missing}");
+    let one = "/equipe/acervo/exemplares?q=&amp;incomplete=obra%3Asubject&amp;ordem=price";
+    assert!(escaped(&missing).contains(one), "{missing}");
+    let batch = get(&format!("{items}/lote?q=&incomplete=any&busca=1"));
+    assert!(batch.contains(">FICT-61</textarea>"), "{batch}");
+    let file = get(&format!("{items}?q=&incomplete=any&formato=csv"));
+    assert_eq!(
+        file.split_once("\r\n\r\n").unwrap().1.lines().count(),
+        2,
+        "{file}"
+    );
 
     let desk = sign_in(address, "desk");
     assert_status(&request(address, "GET", items, &desk, ""), 403);

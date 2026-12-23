@@ -27,6 +27,7 @@ use elzevir_app::listing::{
     self, CatalogListing, FamilyCursor, FamilyHead, FamilyRow, InstanceRow, ItemPill, Match, Scan,
     SignalCount, WorkRow,
 };
+use elzevir_app::quality_rules::QualityRules;
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
 use elzevir_app::repository::DiscoveryReader;
 use elzevir_app::search::{
@@ -47,6 +48,7 @@ use serde::Deserialize;
 use crate::icons::{
     NO_CONTENT, agent_icon, content_badge, item_icon, material_badges, signal_icon, subject_icon,
 };
+use crate::incomplete::{Missing, PageMisses};
 use crate::staff::current_session;
 use crate::{AppState, render};
 use crate::{concepts, facets, saved_searches};
@@ -93,6 +95,10 @@ pub(crate) struct CatalogParams {
     years: Option<YearRange>,
     /// The acquisition range (advanced-search.md, item 47).
     acquired: Option<DayRange>,
+    /// The expected property the records kept miss (quality-rules.md, item 19).
+    incomplete: Option<Missing>,
+    /// Those records, once the database said which.
+    within: Option<Vec<InstanceId>>,
     /// The advanced rows (advanced-search.md, item 6).
     rows: Rows,
     /// The rows joined, unless they are the plain search box (advanced-search.md, item 11).
@@ -131,6 +137,10 @@ impl CatalogParams {
             filters: facets::filters_of(pairs),
             years: facets::years_of(pairs),
             acquired: facets::acquired_of(pairs),
+            incomplete: last(crate::incomplete::PARAM)
+                .as_deref()
+                .and_then(Missing::parse),
+            within: None,
             rows,
             advanced,
             sort: last(facets::SORT_PARAM)
@@ -166,6 +176,7 @@ impl CatalogParams {
             years: self.years,
             sort: self.sort,
             acquired: self.acquired,
+            within: self.within.as_deref(),
         }
     }
 
@@ -179,7 +190,19 @@ impl CatalogParams {
             years: self.years,
             acquired: self.acquired,
             sort: self.sort,
+            incomplete: self.incomplete.as_ref(),
         }
+    }
+
+    /// The parameters with the records the filter "To fill in" keeps, read from the
+    /// database now (quality-rules.md, items 20 and 21). Blocking.
+    pub(crate) fn narrowed(mut self, state: &AppState) -> Result<Self, ()> {
+        let kept = crate::incomplete::kept(state, self.incomplete.as_ref()).map_err(drop)?;
+        if kept.is_none() {
+            self.incomplete = None;
+        }
+        self.within = kept.map(|kept| kept.instances);
+        Ok(self)
     }
 }
 
@@ -294,6 +317,10 @@ struct Decor {
     subscriptions: BTreeMap<InstanceId, usize>,
     /// How many order lines buy each Instance, for staff who see them (orders.md, item 24).
     orders: BTreeMap<InstanceId, usize>,
+    /// What each record misses, for who may fill it (quality-rules.md, item 16).
+    misses: PageMisses,
+    /// What the library expects, for the strip's menu.
+    rules: QualityRules,
     /// How many loans and holds each Instance has (listing.md, item 45m).
     used: BTreeMap<InstanceId, elzevir_app::record_use::RecordUse>,
     /// Whether the account may open the queue of a title (holds.md, item 59).
@@ -307,6 +334,7 @@ impl Decor {
         let line = crate::host_parts::with_hosts(line, &self.hosts);
         let line = crate::serials::instance_subscriptions::with_counts(line, &self.subscriptions);
         let line = crate::record_order_lines::with_counts(line, &self.orders);
+        let line = crate::incomplete::with_marks(line, &self.misses, t);
         let line = crate::record_use::with_counts(line, &self.used, self.opens_queue);
         with_deposits(line, self.deposits.as_ref())
     }
@@ -415,7 +443,11 @@ fn read_rows(
         listing::search(index, listing, &params.asked(), from)
             .map(|page| Page::Search(page, Scan::Text))
             .map_err(drop)
-    } else if !filters.is_empty() || params.years.is_some() || params.advanced.is_some() {
+    } else if !filters.is_empty()
+        || params.years.is_some()
+        || params.advanced.is_some()
+        || params.within.is_some()
+    {
         // A filtered or advanced search lists what passes; a code typed there is just text.
         listing::search(index, listing, &params.asked(), 0)
             .map(|page| Page::Search(page, Scan::Text))
@@ -563,6 +595,10 @@ pub(crate) async fn catalog(
     decor.opens_queue = crate::staff_bar::waits_holds(&state, &session);
     let t = &state.inner.i18n;
     let strip = facet_strip(&page, counts, &params, rows_only, t, &codes);
+    let strip = strip.map(|mut strip| {
+        crate::incomplete::with_menu(&mut strip, &decor.rules, params.listing(), t);
+        strip
+    });
     let notice_key = new_notice(&state, can_catalogue, &pairs);
     let can_circulate = state.loans.is_some() && session.identity.can(Permission::OperateDesk);
     let (mut strip, batch) =
@@ -702,6 +738,7 @@ async fn read_with_covers(
     let slot = state.search_slot().await;
     tokio::task::spawn_blocking(move || {
         let _slot = slot;
+        let params = params.narrowed(&reading).ok()?;
         let read = read_page(&Readers::of(&reading), params, list, rows_only).ok()?;
         let covers = main_covers(&reading, &read.page);
         let instances = page_instances(&read.page);
@@ -710,6 +747,7 @@ async fn read_with_covers(
         let subscriptions =
             crate::serials::instance_subscriptions::page_counts(&reading, &instances);
         let orders = crate::record_order_lines::page_counts(&reading, sees_lines, &instances);
+        let misses = crate::incomplete::page_misses(&reading, catalogues, &instances);
         let used = crate::record_use::page_counts(&reading, &instances);
         Some((
             read,
@@ -719,6 +757,12 @@ async fn read_with_covers(
                 hosts,
                 subscriptions,
                 orders,
+                misses,
+                rules: if rows_only {
+                    QualityRules::default()
+                } else {
+                    crate::incomplete::in_force(&reading)
+                },
                 used,
                 opens_queue: false,
             },
@@ -1210,6 +1254,7 @@ fn work_line(work: &WorkRow, cords: Vec<Cord>, codes: &CodeLists, t: &I18n) -> W
             .iter()
             .map(|instance| instance_line(instance, codes, t))
             .collect(),
+        missing: None,
     }
 }
 
@@ -1271,6 +1316,9 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
         parts: 0,
         subscriptions: 0,
         orders: 0,
+        missing: None,
+        items_missing: None,
+        missing_in_all: None,
         loans: 0,
         holds: 0,
         queue_href: None,

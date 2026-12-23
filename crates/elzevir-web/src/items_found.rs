@@ -12,6 +12,7 @@ use elzevir_app::item_list::{ListKind, ListRefusal, MAX_LIST};
 use elzevir_app::items_found::{
     FoundItem, ItemOrder, ItemsAsked, ItemsFound, SHELF_ORDER_LIMIT, batch_of, items_of,
 };
+use elzevir_app::quality_rules::QualityRules;
 use elzevir_app::search::{Facet, FacetCounts, SearchScope};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::ItemId;
@@ -138,21 +139,23 @@ async fn list(
     let read = tokio::task::spawn_blocking(move || {
         let _slot = slot;
         let index = &*reading.inner.opac.index;
+        let params = params.narrowed(&reading).ok()?;
         let query = params.asked();
         let order = (view.order, view.descending);
         let found = items_of(index, &*items, &query, order, part).ok()?;
         let counts = index.facets(&query, SearchScope::Staff).ok()?;
         let codes = reading.inner.opac.catalog.codes().ok()?;
-        Some((params, found, counts, codes))
+        let rules = crate::incomplete::in_force(&reading);
+        Some((params, found, counts, codes, rules))
     });
-    let Ok(Some((params, found, counts, codes))) = read.await else {
+    let Ok(Some((params, found, counts, codes, rules))) = read.await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
     if is_file {
         return file(t, &codes, &found);
     }
-    let mut page = shown(t, &params, view, &found, (counts, &codes));
+    let mut page = shown(t, &params, view, &found, (counts, &codes, &rules));
     page.labels = crate::label_batches::keeps_batches(&state, &session);
     render(&page)
 }
@@ -211,7 +214,9 @@ pub(crate) async fn batch(
         // A longer list is refused by its total, so no more than this is read.
         let part = (0, MAX_LIST);
         if picked.is_empty() {
-            let params = CatalogParams::from_pairs(&pairs);
+            // A filter the database decides holds here too, or the batch would be wider
+            // than the list it was asked from.
+            let params = CatalogParams::from_pairs(&pairs).narrowed(&reading).ok()?;
             let index = &*reading.inner.opac.index;
             let order = (view.order, view.descending);
             items_of(index, &*items, &params.asked(), order, part).ok()
@@ -244,7 +249,7 @@ fn shown<'a>(
     params: &CatalogParams,
     view: View,
     found: &ItemsFound,
-    (counts, codes): (FacetCounts, &CodeLists),
+    (counts, codes, rules): (FacetCounts, &CodeLists, &QualityRules),
 ) -> StaffItemsFound<'a> {
     let titles = params.listing();
     let asked = Asked {
@@ -254,6 +259,7 @@ fn shown<'a>(
     let address = asked.url();
     let suffix = view.suffix();
     let mut strip = facets::item_strip(asked, counts, t, codes);
+    crate::incomplete::with_menu(&mut strip, rules, asked, t);
     keep_order(&mut strip, &suffix);
     let day = |name: &str| {
         let pair = asked.kept().into_iter().find(|(key, _)| key == name);
@@ -317,7 +323,11 @@ fn shown<'a>(
 /// Every address of the strip keeps the order of the list (item 7).
 fn keep_order(strip: &mut FacetStrip, suffix: &str) {
     let options = strip.menus.iter_mut().flat_map(|menu| &mut menu.options);
-    let added = options.filter_map(|option| option.add_url.as_mut());
+    let missing = strip.incomplete.iter_mut();
+    let missing = missing.flat_map(|menu| &mut menu.options);
+    let added = options
+        .filter_map(|option| option.add_url.as_mut())
+        .chain(missing.filter_map(|option| option.add_url.as_mut()));
     let removed = strip.active.iter_mut().map(|filter| &mut filter.remove_url);
     for url in added.chain(removed).chain(strip.clear_url.as_mut()) {
         url.push_str(suffix);
