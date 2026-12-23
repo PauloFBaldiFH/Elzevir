@@ -269,7 +269,18 @@ pub(crate) async fn report_editor_script() -> impl IntoResponse {
     )
 }
 
-/// The style of the lists that script opens.
+/// The page of the block editor (docs/specs/operations/reports.md, "Page of the block editor").
+pub(crate) async fn report_page_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-report-page.js"),
+    )
+}
+
+/// The style of the page and of the lists the editor opens.
 pub(crate) async fn report_editor_style() -> impl IntoResponse {
     (
         [

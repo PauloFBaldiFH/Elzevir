@@ -7,8 +7,8 @@ use std::collections::BTreeMap;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::drafts::DraftField;
 use elzevir_app::source_servers::{
-    RecordCharset, RecordSyntax, ServerAccess, ServerCommand, ServerEntry, ServerError, ServerId,
-    ServerOutput, ServerRecords, ServerRefusal, ServerState, SourceServer, SourceServers,
+    Brought, RecordCharset, RecordSyntax, ServerAccess, ServerCommand, ServerEntry, ServerError,
+    ServerId, ServerOutput, ServerRecords, ServerRefusal, ServerState, SourceServer, SourceServers,
     SruAccess, SruVersion, Step, Z3950Access,
 };
 use elzevir_app::staff::{Permission, StaffId};
@@ -26,17 +26,17 @@ fn refused(refusal: ServerRefusal) -> Failed {
     CommandFailed::Rejected(refusal.into())
 }
 
-/// Applies `command`. Only the installation enters the servers of the file, and only a
-/// staff account does the rest.
+/// Applies `command`. Only the installation enters the servers of the file and those of
+/// Koha, and only a staff account does the rest.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &ServerCommand) -> Result<WriteOutput, Failed> {
     let db = tx.connection();
     match command {
-        ServerCommand::EnterFromFile(_) if tx.actor().is_some() => {
+        ServerCommand::EnterFromFile(_) | ServerCommand::MigrateKoha(_) if tx.actor().is_some() => {
             return Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
                 Permission::CatalogServers,
             )));
         }
-        ServerCommand::EnterFromFile(_) => {}
+        ServerCommand::EnterFromFile(_) | ServerCommand::MigrateKoha(_) => {}
         ServerCommand::Mark { .. } => {
             crate::ai_settings::staff_account(tx, Permission::Cataloguing)?;
         }
@@ -75,6 +75,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ServerCommand) -> Result<WriteOu
             mark(db, tx.actor(), *id, *asked).map_err(storage)?
         }
         ServerCommand::EnterFromFile(entries) => enter(db, entries)?,
+        ServerCommand::MigrateKoha(entries) => ServerOutput::Brought(bring(db, entries)?),
     };
     Ok(WriteOutput::SourceServers(output))
 }
@@ -292,6 +293,38 @@ fn enter(db: &Connection, entries: &[ServerEntry]) -> Result<ServerOutput, Faile
     db.execute("INSERT INTO source_server_entry (id) VALUES (1)", [])
         .map_err(storage)?;
     Ok(ServerOutput::Entered(ids))
+}
+
+/// The servers of another list enter after those listed, in their order. The same server
+/// does not enter twice, and one whose name is taken gets a number (items 9b and 9c).
+fn bring(db: &Connection, entries: &[ServerEntry]) -> Result<Brought, Failed> {
+    let mut brought = Brought::default();
+    let mut listed: Vec<ServerEntry> = read(db)
+        .map_err(storage)?
+        .into_iter()
+        .map(|server| server.entry)
+        .collect();
+    for entry in entries {
+        let mut entry = checked(entry)?;
+        if listed.iter().any(|server| server.is_same_server(&entry)) {
+            brought.listed.push(entry.name);
+            continue;
+        }
+        let kind = entry.access.kind();
+        let name = entry.free_name(|name| {
+            listed
+                .iter()
+                .any(|server| server.access.kind() == kind && server.name == name)
+        });
+        if name != entry.name {
+            brought.renamed.push((entry.name, name.clone()));
+            entry.name = name;
+        }
+        brought.entered.push(add(db, &entry)?);
+        brought.in_use += usize::from(entry.state == ServerState::InUse);
+        listed.push(entry);
+    }
+    Ok(brought)
 }
 
 fn entered(db: &Connection) -> rusqlite::Result<bool> {
