@@ -1884,6 +1884,14 @@ document.addEventListener("submit", async (event) => {
   });
 })();
 
+// Enter in a field that belongs to a button other than the first of its form presses that
+// button (docs/specs/catalog/copy-cataloging.md, item 5a).
+document.addEventListener("keydown", event => {
+  if (event.key !== "Enter" || event.isComposing || !event.target.matches?.("input[data-enter]")) return;
+  event.preventDefault();
+  document.getElementById(event.target.dataset.enter)?.click();
+});
+
 // The hold queue of a title (docs/specs/circulation/holds.md, item 60): Alt+Up and Alt+Down
 // take the hold chosen one row up or down and fill in the new position. Nothing is saved
 // until the reason is written and the form sent; choosing another hold puts the rows back.
