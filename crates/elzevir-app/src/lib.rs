@@ -39,6 +39,7 @@ pub mod board;
 pub mod browse;
 pub mod budgets;
 pub mod calendar;
+pub mod call_batches;
 pub mod call_number;
 pub mod capture_confirmation;
 pub mod capture_lookup;

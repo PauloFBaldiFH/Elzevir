@@ -85,6 +85,8 @@ pub enum Edit {
     /// A batch that changes one property in many records
     /// (docs/specs/catalog/record-batches.md).
     Batch(Box<crate::record_batches::RecordBatchCommand>),
+    /// A batch of reviewed call numbers (docs/specs/catalog/call-number.md, section 43).
+    CallNumbers(Box<crate::call_batches::CallBatchCommand>),
     /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
     /// A saved search (docs/specs/catalog/advanced-search.md, item 56).
@@ -156,6 +158,7 @@ impl From<Edit> for CatalogCommand {
             Edit::MergeWorks(merge) => Self::MergeWorks(merge),
             Edit::MergeHubs(merge) => Self::MergeHubs(merge),
             Edit::Batch(command) => Self::Batch(command),
+            Edit::CallNumbers(command) => Self::CallNumbers(command),
             Edit::SavedList(change) => Self::ChangeSavedList(change),
             Edit::SavedSearch(change) => Self::ChangeSavedSearch(change),
             Edit::Registry(change) => Self::ChangeRegistry(change),

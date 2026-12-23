@@ -1275,3 +1275,47 @@ Parity: `livre`; Koha has no such comparison. Evidence (N2): the parts in
 parts, the file, a search, a scheme, a profile, the permission and nothing written on the running
 server in `crates/elzevir/tests/catalog_settings_page/audit_whole.rs`; stopping, going on, the
 counts and the file over 2,360 Items in both browsers in `e2e/items-as-a-list.mjs`.
+
+## 43. Applying the numbers and undoing it (CN-17 part 1)
+
+What writes the reviewed numbers in many Items, and gives the old ones back. **It has no screen
+yet:** the page that reviews and confirms, and the mark that protects a number chosen by hand,
+come in the next parts. Until then nothing in the interface runs it.
+
+1. **A numbered batch** of the common register, `operation_batches` with the domain `items`
+   (ADR 0026, decision 10), with who asked, when, for how many Items, how many changed, and the
+   mark of the profiles and author tables that were reviewed (section 41, item 8). At most
+   20,000 Items.
+2. **Slices.** One command opens the batch, and the numbers go in commands of at most 50 Items,
+   each one a transaction, so that the desk waits for one slice and not for the batch.
+3. **The numbers are the ones reviewed.** The writer composes none. Each comes with the version
+   of the Item and of its record at the time it was proposed.
+4. **An Item is left as it is**, with the reason kept, when:
+   1. it was deleted (*gone*);
+   2. the Item or its record is at another version (*changed meanwhile*): somebody edited one of
+      them, and the number reviewed may no longer be right;
+   3. another book has the number, in the area its profile compares (*taken*, section 7). The
+      Items the batch already wrote count, so two books of one batch do not get one number.
+5. An Item that already has the number is counted as already right, and nothing is written.
+6. **The rules.** A slice whose mark is not the one of the batch is refused: a profile or an
+   author table changed after the review.
+7. **Interruption.** The slices that ended stay. A slice sent again, because its answer was lost,
+   does not write its Items twice. The batch can go on or be undone.
+8. **What follows.** The version of the Item goes up, and that of its record once for each slice,
+   with the search index. The audit log has a line for each command, and the History of the
+   record and of the Item says "Changed in batch 12".
+9. **Undoing** gives back the number each Item had, or none, in slices of 50, also of a batch that
+   stopped midway. An Item whose number is no longer the one of the batch was changed by somebody
+   since: it keeps its number and is counted. A batch that began to be undone takes no more
+   numbers, and one undone is not undone again. The History says "Undid batch 12".
+10. A number given back may be one that another book took meanwhile. It is given back all the
+    same, because it is what is written on the book, and the check of section 41 shows it.
+11. What the batches keep of an Item goes when the Item leaves the bin for good.
+12. It needs the cataloging permission.
+
+Limits: a number has at most 200 characters and no control character.
+
+Parity: `livre`; Koha has no such batch. Evidence (N2): `crates/elzevir-store/tests/call_batches.rs`:
+the versions, the audit and the register; what changed after the review, was deleted or is taken;
+a restart between two slices and a slice sent twice; undoing after a manual edit, a deletion and
+a restart; the refusals; the History.

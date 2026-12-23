@@ -323,6 +323,12 @@ const FATES: &[(&str, Fate)] = &[
         ),
     ),
     (
+        "call_batch_rows",
+        Elsewhere(
+            "what a batch did to the Item's call number, by the number of the batch (call-number.md, section 43)",
+        ),
+    ),
+    (
         "records_apart",
         Elsewhere("what was told of its number, which waits for it (record-merge.md, item 48)"),
     ),

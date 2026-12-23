@@ -7294,6 +7294,7 @@ history-undone = Desfez uma alteração
 history-merged = Fundidos: { $absorbed } em { $kept }
 history-merge-undone = Desfez uma fusão de registros
 history-in-batch = Alterado no lote { $batch }
+history-batch-undone = Desfez o lote { $batch }
 history-told-apart = Marcado como registro diferente
 history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }

@@ -1270,6 +1270,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("records_apart.sql"),
     // 297: the batches that change one property in many records (record-batches.md).
     include_str!("record_batches.sql"),
+    // 298: the batches that apply call numbers to many Items (call-number.md, section 43).
+    include_str!("call_batches.sql"),
 ];
 
 /// The migration that creates `match_keys`.

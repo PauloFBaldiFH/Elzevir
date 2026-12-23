@@ -1,3 +1,6 @@
+-- Undo migration 298 (the batches of call numbers).
+DROP TABLE call_batch_rows;
+DROP TABLE call_batches;
 -- Undo migration 297 (the batches of records).
 DROP TABLE record_batch_rows;
 DROP TABLE record_batches;
