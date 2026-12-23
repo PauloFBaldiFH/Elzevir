@@ -3,6 +3,9 @@
 //! (docs/specs/catalog/quality-rules.md). The database keeps which records miss each one;
 //! this module says how the set is changed and read.
 
+use std::collections::BTreeMap;
+
+use elzevir_domain::catalog::InstanceId;
 use elzevir_domain::quality::QualityRule;
 use serde::{Deserialize, Serialize};
 
@@ -39,6 +42,15 @@ pub struct QualityPreview {
     pub incomplete: u64,
     /// How many records would miss each rule, in the order given.
     pub missing: Vec<u64>,
+}
+
+/// The records that miss a rule in force, or any of them (items 19 to 21).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Incomplete {
+    /// The records, by their number.
+    pub instances: Vec<InstanceId>,
+    /// Whether the rules asked about read every record.
+    pub measured: bool,
 }
 
 /// A change to the rules or to their marks.
@@ -100,6 +112,28 @@ pub trait QualityRulesStore: Send + Sync {
     ///
     /// [`QualityRulesError::Unavailable`] when storage fails.
     fn quality_rules(&self) -> Result<QualityRules, QualityRulesError>;
+
+    /// The records that miss `rule`, or any rule in force without one; `None` when the
+    /// library does not expect it, or expects nothing (item 21).
+    ///
+    /// # Errors
+    ///
+    /// [`QualityRulesError::Unavailable`] when storage fails.
+    fn incomplete(
+        &self,
+        rule: Option<&QualityRule>,
+    ) -> Result<Option<Incomplete>, QualityRulesError>;
+
+    /// The rules each of `instances` misses, in a stable order; a record that misses
+    /// nothing is left out (item 16).
+    ///
+    /// # Errors
+    ///
+    /// [`QualityRulesError::Unavailable`] when storage fails.
+    fn missing_of(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, Vec<QualityRule>>, QualityRulesError>;
 
     /// What `rules` would find now, read as saving them reads, without saving them.
     ///

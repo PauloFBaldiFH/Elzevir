@@ -122,6 +122,27 @@ impl Library {
         assert_eq!(kept.incomplete, read.incomplete);
         let missing: Vec<_> = kept.rules.iter().map(|rule| rule.missing).collect();
         assert_eq!(missing, read.missing, "{rules:?}");
+        // What the staff search and the blocks read says the same (items 16 and 20).
+        let any = self.store.incomplete(None).unwrap();
+        let any = any.map_or_else(Vec::new, |any| any.instances);
+        assert_eq!(any.len() as u64, kept.incomplete);
+        let of_page = self.store.missing_of(&any).unwrap();
+        assert!(any.iter().eq(of_page.keys()));
+        for in_force in &kept.rules {
+            let one = self
+                .store
+                .incomplete(Some(&in_force.rule))
+                .unwrap()
+                .unwrap();
+            assert_eq!(one.instances.len() as u64, in_force.missing);
+            assert_eq!(one.measured, in_force.measured);
+            for instance in &any {
+                assert_eq!(
+                    of_page.get(instance).unwrap().contains(&in_force.rule),
+                    one.instances.contains(instance)
+                );
+            }
+        }
     }
 
     /// The properties `instance` misses.
@@ -483,4 +504,22 @@ fn a_large_catalog_is_read_in_slices_and_a_record_changed_meanwhile_is_right() {
     assert_eq!(whole.incomplete, 20_500);
     assert!(whole.rules[0].measured);
     library.marks_are_right();
+}
+
+#[test]
+fn a_property_that_is_not_expected_narrows_nothing() {
+    let library = Library::new();
+    let (_, instance) = library.record("O farol de vidro");
+    // No rule at all, then a rule about something else.
+    assert_eq!(library.store.incomplete(None).unwrap(), None);
+    assert_eq!(library.store.incomplete(Some(&subject())).unwrap(), None);
+    assert!(library.store.missing_of(&[instance]).unwrap().is_empty());
+    library.save(&[date(), subject()]);
+    assert_eq!(library.store.incomplete(Some(&shelf_mark())).unwrap(), None);
+    let found = library.store.incomplete(Some(&subject())).unwrap().unwrap();
+    assert_eq!(found.instances, [instance]);
+    assert!(found.measured);
+    // In the order of the rules, whatever the order they were saved in.
+    let missing = library.store.missing_of(&[instance]).unwrap();
+    assert_eq!(missing.get(&instance).unwrap(), &[subject(), date()]);
 }
