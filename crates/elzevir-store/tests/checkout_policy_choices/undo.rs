@@ -525,3 +525,18 @@ fn a_checkout_that_charged_the_fee_of_a_hold_is_not_undone() {
     );
     assert_eq!(differences(&before, &everything(&dir)), NOTHING);
 }
+
+/// The same of the fee of the loan.
+#[test]
+fn a_checkout_that_charged_the_fee_of_the_loan_is_not_undone() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = lending(&dir);
+    library.rules(&[("rental_fee", "2.00")]);
+    let whom = (library.patron, "0001");
+    let lent = lend_as(&library, None, whom);
+    assert_eq!(lent.rental.fixed, Some(Money(200)));
+    assert_eq!(
+        undo(&library, whom, &lent),
+        Err(UndoRefusal::Happened(HappenedSince::Charged))
+    );
+}
