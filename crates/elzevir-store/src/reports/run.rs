@@ -136,6 +136,9 @@ fn reading<T>(
     // A sort of many lines goes to a temporary file, not to memory as in the pooled readers.
     db.pragma_update(None, "temp_store", "FILE")
         .map_err(failed)?;
+    // The first statement of a connection reads the whole schema, which grows with each
+    // table: it is read here, before the deadline, which is for the report.
+    drop(db.prepare("SELECT 1 FROM staff_accounts").map_err(failed)?);
     let deadline = Instant::now() + limit;
     db.progress_handler(4096, Some(move || Instant::now() >= deadline))
         .map_err(failed)?;
