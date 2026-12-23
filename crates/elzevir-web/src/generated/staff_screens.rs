@@ -1177,6 +1177,23 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::transfer_limits::sets_limits,
     },
     Screen {
+        route: "/equipe/circulacao/formas-de-pagamento",
+        name_key: "patron-methods-title",
+        hub: "administration",
+        kind: "register",
+        from: None,
+        words: &[
+            "payment",
+            "cash",
+            "card",
+            "pix",
+            "pagamento",
+            "dinheiro",
+            "cartão",
+        ],
+        allowed: crate::patron_payment_methods::keeps_methods,
+    },
+    Screen {
         route: "/equipe/circulacao/restricoes",
         name_key: "restriction-types-title",
         hub: "administration",

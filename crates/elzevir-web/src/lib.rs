@@ -219,6 +219,7 @@ mod patron_login;
 mod patron_messages;
 mod patron_part_trail;
 mod patron_password;
+mod patron_payment_methods;
 mod patron_privacy;
 mod patron_recovery;
 mod patron_registration;
@@ -1757,6 +1758,11 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             policy_consent::gate,
+        ))
+        // Before the policy: whoever set the password must not answer for the patron.
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            opac_password_change::gate,
         ))
         // Inside the header's layer, so the pages it writes get the header too.
         .layer(axum::middleware::from_fn_with_state(
