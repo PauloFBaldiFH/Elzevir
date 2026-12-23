@@ -703,6 +703,20 @@ fn waiting_holds(
         .or(Untouched::Run)
 }
 
+/// A checkout or its undo: who borrowed, the Item, and the borrower's hold it filled or
+/// gave back (checkout.md, item 42).
+fn lent(patron: PatronId, barcode: &str, output: &CirculationOutput) -> Touched {
+    let filled = as_variant!(output, CirculationOutput::CheckedOut)
+        .and_then(|lent| lent.before.hold.as_ref().map(|hold| hold.id.0));
+    let back = as_variant!(output, CirculationOutput::CheckoutUndone)
+        .and_then(|undone| undone.hold.map(|hold| hold.0));
+    Touches::default()
+        .id(AuditEntity::Patron, patron.0)
+        .barcode(barcode)
+        .maybe(AuditEntity::Hold, filled.or(back))
+        .or(Untouched::Run)
+}
+
 /// The hold moved, with its patron, and the holds it passed, whose position changed too
 /// (holds.md, item 58).
 fn moved(change: &crate::hold_queue::HoldMove, output: &CirculationOutput) -> Touched {
@@ -779,10 +793,8 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SetRules(change) => rules(change),
         CirculationCommand::SetStartingRules { .. } => one(E::CirculationRules, RULES),
         CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
-        CirculationCommand::Checkout(request) => Touches::default()
-            .id(E::Patron, request.patron.0)
-            .barcode(&request.barcode)
-            .or(Untouched::Run),
+        CirculationCommand::Checkout(request) => lent(request.patron, &request.barcode, output),
+        CirculationCommand::UndoCheckout(request) => lent(request.patron, &request.barcode, output),
         CirculationCommand::Checkin(request) => checked_in(request, output),
         CirculationCommand::Renew(request) => {
             let patron = as_variant!(output, CirculationOutput::Renewed)
