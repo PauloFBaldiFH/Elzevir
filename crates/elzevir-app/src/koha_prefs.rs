@@ -1363,9 +1363,7 @@ fn koha_choice_value(
         }
         // A list with an "off" that Koha leaves empty until someone chooses.
         ChoiceType::Options { koha_default, .. } if text.is_empty() && koha_default == "OFF" => {
-            Some(ChoiceValue::Option(
-                crate::circulation_settings::OptionName(koha_default),
-            ))
+            Some(ChoiceValue::Option(OptionName(koha_default)))
         }
         // Koha compares the text with each name (`eq`); a text that is none of them is
         // not brought, so the report shows it rather than guessing.
@@ -1374,9 +1372,7 @@ fn koha_choice_value(
             .find(|value| **value == text)
             .map(|value| ChoiceValue::Option(OptionName(value))),
         // The session time has its own way of writing a number (`1d`, `8h`, seconds).
-        ChoiceType::WholeNumber { .. }
-            if choice == elzevir_data::policy_choice::ChoiceKey::SessionMinutes =>
-        {
+        ChoiceType::WholeNumber { .. } if choice == ChoiceKey::SessionMinutes => {
             elzevir_data::policy_choice::koha_minutes(text).map(ChoiceValue::WholeNumber)
         }
         // Koha reads an empty number as 0 (`|| 0`, and `>` on an empty text); its
