@@ -17,7 +17,7 @@ use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{
     CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
-    RenewRefusal, RenewRequest,
+    RenewRefusal, RenewRequest, Renewed,
 };
 use elzevir_app::patrons::{PatronCommand, PatronDesk, ReadingHistory};
 use elzevir_app::staff::{Permission, StaffId};
@@ -45,6 +45,7 @@ use crate::return_when::{Resolved, ReturnChoice, refused_date, returned_line};
 use crate::security::tokens_match;
 use crate::service::CardRead;
 use crate::session::ActiveSession;
+use crate::undo_checkout::LentNow;
 use crate::{AppState, render};
 
 /// What the last circulation action left on the page.
@@ -64,8 +65,11 @@ pub(crate) struct Outcome {
     /// The reasons the exception form offers, when the checkout needs a desk exception and
     /// the account may open one (desk-exceptions.md, item 10).
     pub(crate) exception: Option<Vec<(i64, String)>>,
-    /// What the exception form does: lend (`except`) or renew (`renew-except`).
+    /// What the exception form does: lend (`except`), renew (`renew-except`) or undo a
+    /// checkout (`undo`), which asks for a reason too.
     pub(crate) exception_op: &'static str,
+    /// The note typed in that form, which a missing reason does not lose.
+    pub(crate) exception_note: String,
     /// The on-site box stays ticked while a checkout waits for confirmation.
     pub(crate) on_site: bool,
     /// What the catalog has for a code no Item has (desk-search.md).
@@ -344,6 +348,21 @@ fn enrolment_routes() -> axum::Router<AppState> {
         )
 }
 
+/// The routes that lend, renew and undo a checkout on the record.
+fn loan_routes() -> axum::Router<AppState> {
+    use axum::routing::post;
+    axum::Router::new()
+        .route("/equipe/leitores/{id}/circulacao", post(circulate))
+        .route(
+            "/equipe/leitores/{id}/emprestimos",
+            post(crate::patron_loans::renew),
+        )
+        .route(
+            "/equipe/leitores/{id}/desfazer",
+            post(crate::undo_checkout::undo),
+        )
+}
+
 /// The work lists of holds: those waiting for pickup, with their slips, and the queues by
 /// title.
 fn hold_routes() -> axum::Router<AppState> {
@@ -366,15 +385,11 @@ pub(crate) fn routes() -> axum::Router<AppState> {
     axum::Router::new()
         .merge(history_routes())
         .merge(enrolment_routes())
+        .merge(loan_routes())
         .merge(hold_routes())
         .merge(restriction_routes())
         .merge(account_routes())
         .route("/equipe/leitores/{id}", get(record))
-        .route("/equipe/leitores/{id}/circulacao", post(circulate))
-        .route(
-            "/equipe/leitores/{id}/emprestimos",
-            post(crate::patron_loans::renew),
-        )
         .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
             "/equipe/circulacao/motivos",
@@ -815,7 +830,6 @@ pub(crate) async fn page(
     };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
-    let chosen_due = crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due));
     let beside = desks_and_messages(state, (at, &patron), outcome.messages);
     let (desks, messages) = match beside.await {
         Ok(read) => read,
@@ -825,13 +839,12 @@ pub(crate) async fn page(
     let Ok(send) = crate::security::random_token() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let unsent = sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty();
     let may_hold = session.identity.can(Permission::Holds);
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
         PatronSection::Loans => !current.is_empty(),
         PatronSection::Holds => may_hold || !holds.is_empty(),
-        PatronSection::Notices => {
-            !(sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty())
-        }
+        PatronSection::Notices => !unsent,
         PatronSection::Account | PatronSection::History | PatronSection::Registration => true,
     });
     let (t, config) = (&state.inner.i18n, &state.inner.config);
@@ -862,7 +875,8 @@ pub(crate) async fn page(
         desks,
         due_preview,
         due_awaiting,
-        chosen_due,
+        chosen_due: crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due)),
+        lent_now: crate::undo_checkout::rows(state, session, headers, (id, &current)),
         barcode: outcome.barcode,
         codes: crate::code_list::shown(outcome.codes, &current),
         notices: outcome.notices,
@@ -872,6 +886,7 @@ pub(crate) async fn page(
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
         exception_op: outcome.exception_op,
+        exception_note: outcome.exception_note,
         takes_words: crate::desk_search::chosen(state).await,
         found: outcome.found,
         on_site: config.on_site_checkouts.then_some(outcome.on_site),
@@ -984,21 +999,26 @@ impl CirculationForm {
     /// The exception as posted. A reason that does not read as `{id}|{name}` is one the
     /// register does not offer, so the server refuses it (desk-exceptions.md, item 12).
     fn exception(&self) -> DeskException {
-        let reason = match self.exception_reason.split_once('|') {
-            Some((id, name)) => Some(GivenReason {
-                id: ExceptionReasonId(id.trim().parse().unwrap_or(0)),
-                name: name.to_owned(),
-            }),
-            None if self.exception_reason.trim().is_empty() => None,
-            None => Some(GivenReason {
-                id: ExceptionReasonId(0),
-                name: self.exception_reason.clone(),
-            }),
-        };
-        DeskException {
-            reason,
-            note: self.exception_note.trim().to_owned(),
-        }
+        posted_exception(&self.exception_reason, &self.exception_note)
+    }
+}
+
+/// A reason and a note as the record's form posts them.
+pub(crate) fn posted_exception(reason: &str, note: &str) -> DeskException {
+    let reason = match reason.split_once('|') {
+        Some((id, name)) => Some(GivenReason {
+            id: ExceptionReasonId(id.trim().parse().unwrap_or(0)),
+            name: name.to_owned(),
+        }),
+        None if reason.trim().is_empty() => None,
+        None => Some(GivenReason {
+            id: ExceptionReasonId(0),
+            name: reason.to_owned(),
+        }),
+    };
+    DeskException {
+        reason,
+        note: note.trim().to_owned(),
     }
 }
 
@@ -1109,6 +1129,14 @@ const fn is_unknown_code(refusal: &CirculationRefusal) -> bool {
     )
 }
 
+/// What a renewal from the record says: the new due date, and the fine it closed.
+fn renewed_notices(t: &I18n, renewed: &Renewed) -> Vec<Notice> {
+    let until = due_text(t, &renewed.due);
+    let mut notices = vec![ok(t.get_with("renew-done", "date", &until))];
+    notices.extend(fined(t, renewed.fine));
+    notices
+}
+
 /// `POST /equipe/leitores/{id}/circulacao`: lends, confirms, renews or returns, and shows
 /// the record again with what happened. A button of a section names it in the address, so
 /// the answer stays there.
@@ -1145,11 +1173,13 @@ pub(crate) async fn circulate(
             on_site,
             chosen,
         };
-        let outcome = crate::code_list::lend(&state, &session, &loans, lending, form.codes).await;
+        let outcome =
+            crate::code_list::lend((&state, &session, &headers), &loans, lending, form.codes).await;
         let desks = (patrons, loans);
         return answer(&state, &session, &headers, desks, patron, outcome).await;
     }
-    let Some(command) = desk_command(&form, (patron, desk), at, (on_site, chosen.day)) else {
+    let Some(command) = desk_command(&form, (patron, desk), at.clone(), (on_site, chosen.day))
+    else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
     let actor = session.identity.id;
@@ -1166,15 +1196,14 @@ pub(crate) async fn circulate(
     match done {
         Ok(Ok(CirculationOutput::CheckedOut(lent))) => {
             outcome.notices = checkout_notices(t, form.code().trim(), &lent);
+            let kept = LentNow::of(form.code(), (desk, at), &lent);
+            crate::undo_checkout::note(&state, &session, &headers, patron, [kept]).await;
             outcome.lent = Some(form.code().trim().to_owned());
             outcome.codes.text = without(&form.codes, form.code());
             outcome.chosen_due = Some(chosen.after_checkout(&outcome.codes.text));
         }
         Ok(Ok(CirculationOutput::Renewed(renewed))) => {
-            let until = due_text(t, &renewed.due);
-            let done = ok(t.get_with("renew-done", "date", &until));
-            outcome.notices.push(done);
-            outcome.notices.extend(fined(t, renewed.fine));
+            outcome.notices = renewed_notices(t, &renewed);
         }
         Ok(Ok(CirculationOutput::CheckedIn(back))) => {
             let barcode = form.op.split_once(':').map_or("", |(_, barcode)| barcode);
@@ -1315,6 +1344,7 @@ async fn refused_checkout(
         Pending::Confirm => outcome.confirm = true,
         Pending::Exception(op) if session.identity.can(Permission::DeskException) => {
             outcome.exception_op = op;
+            outcome.exception_note.clone_from(&form.exception_note);
             outcome.exception = Some(offered_reasons(state).await?);
         }
         // The lines say who can open it; no button the server would refuse.
@@ -1388,7 +1418,7 @@ pub(crate) fn pending(refusal: &CirculationRefusal) -> Option<Pending> {
 
 /// The reasons the library offers for an exception, by id and name; retired ones are left
 /// out (desk-exceptions.md, item 6).
-async fn offered_reasons(state: &AppState) -> Result<Vec<(i64, String)>, Response> {
+pub(crate) async fn offered_reasons(state: &AppState) -> Result<Vec<(i64, String)>, Response> {
     let Some(store) = state.circulation_settings.clone() else {
         return Ok(Vec::new());
     };
