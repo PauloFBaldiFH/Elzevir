@@ -51,6 +51,7 @@ mod order_claims;
 mod order_lines;
 mod overdue_rules;
 mod place_names;
+pub(crate) mod policy_answers;
 mod print_settings;
 mod restrictions;
 mod rules;
@@ -149,6 +150,7 @@ pub use lists::{
 pub use local_uses::KohaLocalUse;
 pub use messages::KohaMessage;
 pub use overdue_rules::{KohaOverdueRule, OverdueLeftover, OverdueRulesRead};
+pub use policy_answers::KohaPolicyAnswer;
 pub use print_settings::{
     KohaAdjustment, KohaPrintBatch, KohaProfileRow, KohaSheet, KohaTemplateRow, KohaUnit, LeftOut,
     LeftOutRow, PrintSettingsRead, profile_column, template_column,
@@ -308,6 +310,9 @@ pub struct KohaPatron {
     /// What the staff wrote about and to the patron (patron-messages.md, item 8).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub messages: Vec<KohaMessage>,
+    /// The answer to the privacy policy (privacy-policy-consent.md, item 13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub policy_answer: Option<KohaPolicyAnswer>,
     /// The notices before and on the due date, in place of the category's
     /// (due-notices.md, item 16).
     pub due_notices: DueNotices,
@@ -415,6 +420,8 @@ pub struct KohaMigrated {
     pub messages: usize,
     /// Restriction types added to the register; one it already had is not counted.
     pub restriction_types: usize,
+    /// Answers to the privacy policy added.
+    pub policy_answers: usize,
     /// OPAC passwords brought, also to patrons a former run added without one.
     pub passwords: usize,
     /// Patrons left out because another patron has the card number.
@@ -433,6 +440,7 @@ impl KohaMigrated {
         self.restrictions += other.restrictions;
         self.messages += other.messages;
         self.restriction_types += other.restriction_types;
+        self.policy_answers += other.policy_answers;
         self.passwords += other.passwords;
         self.cardnumber_taken.extend(other.cardnumber_taken);
     }
@@ -779,6 +787,7 @@ pub fn plan_with(
         restrictions::read(rows(Table::Debarments), &types, today, zone, &mut plan);
     let (mut messages, unreadable) = messages::read(&tables.rows);
     plan.messages_left = unreadable;
+    let mut policy_answers = policy_answers::read(rows(Table::PolicyAnswers), zone);
     for row in rows(Table::Borrowers) {
         plan.staff += usize::from(number(text(row, "flags").as_deref()).is_some());
         let password = text(row, "password").filter(|hash| hash != "!");
@@ -798,6 +807,7 @@ pub fn plan_with(
                     .remove(&patron.borrowernumber)
                     .unwrap_or_default();
                 patron.messages = messages.remove(&patron.borrowernumber).unwrap_or_default();
+                patron.policy_answer = policy_answers.remove(&patron.borrowernumber);
                 patron.password_hash = bcrypt;
                 patron.mobile_number = text(row, "smsalertnumber")
                     .and_then(|raw| plan.mobile_numbers.read(&raw, numbers));
@@ -998,6 +1008,7 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         },
         restrictions: Vec::new(),
         messages: Vec::new(),
+        policy_answer: None,
         due_notices: DueNotices::default(),
         password_hash: None,
         // Koha's column is on by default.

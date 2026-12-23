@@ -1,4 +1,13 @@
--- Undo migration 279 (its column goes with `circulation_settings` below).
+-- Undo migration 282 (its column goes with `circulation_settings` below).
+-- Undo migration 281 (the permissions to discount and to refund a charge).
+DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
+DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
+-- Undo migration 280 (the permission to post manual charges and credits).
+DELETE FROM staff_permissions WHERE permission = 'manual_charges';
+DELETE FROM staff_profile_permissions WHERE permission = 'manual_charges';
+-- Undo migration 279 (its columns go with `patron_erasure_requests` and
+-- `circulation_settings` below).
+DROP TABLE patron_policy_answers;
 -- Undo migration 278 (its choice goes with `circulation_settings` below).
 ALTER TABLE patrons DROP COLUMN second_email;
 -- Undo migration 277 (its choice goes with `circulation_settings` below).

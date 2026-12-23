@@ -416,6 +416,24 @@ fn long_overdue(values: &mut Values) -> Option<Vec<(&'static str, Setting)>> {
     ])
 }
 
+/// `[privacy]`: when expired patrons are anonymized, and the public page with the library's
+/// policy (docs/specs/opac/privacy-policy-consent.md, item 12). A value the field does not
+/// take stays for review.
+fn privacy(values: &mut Values) -> Vec<(&'static str, Setting)> {
+    let mut settings = Vec::new();
+    if let Ok(days) = values.get("PatronAnonymizeDelay").trim().parse::<u32>() {
+        values.place("PatronAnonymizeDelay");
+        let days = Setting::Integer(i64::from(days));
+        settings.push(("anonymize_expired_days", days));
+    }
+    let url = values.get("PrivacyPolicyURL").trim().to_owned();
+    if crate::policy_answers::is_policy_url(&url) {
+        values.place("PrivacyPolicyURL");
+        settings.push(("policy_url", Setting::Text(url)));
+    }
+    settings
+}
+
 /// `[oai]`, turned off for review, when Koha had the repository on.
 fn oai(values: &mut Values) -> Option<Vec<(&'static str, Setting)>> {
     if !is_on(values.get("OAI-PMH")) {
@@ -1035,10 +1053,9 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
     }
     sections.extend(acquisition_sections(&mut values));
     sections.extend(notices(&mut values));
-    if let Ok(days) = values.get("PatronAnonymizeDelay").trim().parse::<u32>() {
-        values.place("PatronAnonymizeDelay");
-        let settings = vec![("anonymize_expired_days", Setting::Integer(i64::from(days)))];
-        sections.push(Section::new("privacy", settings));
+    let privacy = privacy(&mut values);
+    if !privacy.is_empty() {
+        sections.push(Section::new("privacy", privacy));
     }
     let oai = oai(&mut values);
     let oai_to_review = oai.is_some();
@@ -1373,7 +1390,7 @@ fn koha_choice_value(
     choice: elzevir_data::policy_choice::ChoiceKey,
     text: &str,
 ) -> Option<crate::circulation_settings::ChoiceValue> {
-    use crate::circulation_settings::{ChoiceValue, MoneyLimit};
+    use crate::circulation_settings::{ChoiceValue, MoneyLimit, OptionName};
     use elzevir_data::policy_choice::{ChoiceKey, ChoiceType, koha_amount};
     match choice {
         ChoiceKey::PatronRequiredFields => {
@@ -1391,6 +1408,15 @@ fn koha_choice_value(
         ChoiceKey::CardnumberLongest => {
             return Some(ChoiceValue::WholeNumber(koha_card_length(text).1));
         }
+        ChoiceKey::PolicyConsent => {
+            return elzevir_domain::policy_consent::PolicyConsent::from_koha(text)
+                .map(|value| ChoiceValue::Option(OptionName(value.name())));
+        }
+        // Koha's 0 closes at the next run, the day after the answer; here zero is never
+        // (privacy-policy-consent.md, item 19).
+        ChoiceKey::UnsubscribeReflectionDays if text == "0" => {
+            return Some(ChoiceValue::WholeNumber(1));
+        }
         _ => {}
     }
     match choice.info().value {
@@ -1403,7 +1429,7 @@ fn koha_choice_value(
         ChoiceType::Options { values, .. } => values
             .iter()
             .find(|value| **value == text)
-            .map(|value| ChoiceValue::Option(crate::circulation_settings::OptionName(value))),
+            .map(|value| ChoiceValue::Option(OptionName(value))),
         // Koha reads an empty number as 0 (`|| 0`, and `>` on an empty text); its
         // preference editor keeps the field to digits, so other text is not brought.
         ChoiceType::WholeNumber { .. } if text.is_empty() => Some(ChoiceValue::WholeNumber(0)),
@@ -1976,6 +2002,25 @@ mod tests {
 
     /// high-holds.md, part b: a whole number reads empty as 0 and takes only digits; a set
     /// takes Koha's names in any order and refuses a name it does not list.
+    /// privacy-policy-consent.md, item 19: Koha's empty is never, and its 0 the next run.
+    #[test]
+    fn the_days_to_change_ones_mind_read_kohas_zero_as_the_next_day() {
+        use crate::circulation_settings::ChoiceValue;
+        let choice = elzevir_data::policy_choice::ChoiceKey::UnsubscribeReflectionDays;
+        for (koha, days) in [
+            ("", Some(0)),
+            ("0", Some(1)),
+            ("30", Some(30)),
+            ("thirty", None),
+        ] {
+            assert_eq!(
+                koha_choice_value(choice, koha),
+                days.map(ChoiceValue::WholeNumber),
+                "{koha:?}"
+            );
+        }
+    }
+
     #[test]
     fn the_three_preferences_of_the_notice_address_become_one_choice() {
         use NoticeEmail::{Both, First, FirstThenSecond, Second, SecondThenFirst};
@@ -2287,6 +2332,21 @@ mod tests {
         assert!(config.toml.contains(
             "# Koha default: \"\"; its field, [privacy] anonymize_expired_days, does not take this value\n"
         ));
+    }
+
+    #[test]
+    fn the_address_of_the_privacy_policy_comes_and_any_other_text_is_left_for_review() {
+        let address = [("PrivacyPolicyURL", " https://example.org/privacy ")];
+        let config = prefs_config(&preferences(&address));
+        assert_eq!(
+            table(&config.toml)["privacy"],
+            table("policy_url = \"https://example.org/privacy\"").into()
+        );
+        for wrong in ["example.org/privacy", "javascript:alert(1)"] {
+            let config = prefs_config(&preferences(&[("PrivacyPolicyURL", wrong)]));
+            assert!(!table(&config.toml).contains_key("privacy"), "{wrong}");
+            assert_eq!(config.report.legacy, ["PrivacyPolicyURL"], "{wrong}");
+        }
     }
 
     #[test]

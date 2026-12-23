@@ -50,7 +50,8 @@ impl PatronSection {
     }
 
     /// The sections this record has, in order: one that `has_content` says has nothing to
-    /// show or do is left out.
+    /// show or do is left out. The account is always there, even with no entry (account.md,
+    /// item 43).
     #[must_use]
     pub fn present(has_content: impl Fn(Self) -> bool) -> Vec<Self> {
         Self::ALL

@@ -2601,7 +2601,7 @@ koha-left-topic-report-results = stored results of reports
 koha-left-topic-search-history = searches made
 koha-left-topic-last-borrowers = last borrowers of items
 koha-left-topic-pseudonymized-circulation = pseudonymized circulation events
-koha-left-topic-patron-consents = patron consents
+koha-left-topic-patron-consents = patron consents of a kind a plugin added
 koha-left-topic-discharges = patron discharges
 koha-left-topic-vendor-messages = EDIFACT messages
 koha-left-topic-link-clicks = clicks on OPAC links
@@ -2789,6 +2789,22 @@ choice-update-messaging-prefs-on-category-change-softyes = Ask, with yes propose
 choice-update-messaging-prefs-on-category-change-softno = Ask, with no proposed
 choice-update-messaging-prefs-on-category-change-no = No: the patron's notices stay
 choice-group-privacy = Privacy
+choice-policy-consent = Does the library ask patrons to accept its privacy policy? The address of the policy is policy_url, under [privacy] in elzevir.toml. Without it nobody is asked.
+choice-policy-consent-search = privacy, policy, consent, accept, terms, data protection, LGPD, GDPR, account, OPAC
+choice-policy-consent-not_asked = No
+choice-policy-consent-Permissive = Ask, and let them go on without accepting
+choice-policy-consent-Enforced = Ask, and close the account until they accept
+choice-preview-patrons-to-accept = { $patrons ->
+    [one] One patron with a password has not accepted the policy yet.
+   *[other] { $patrons } patrons with a password have not accepted the policy yet.
+}
+choice-unsubscribe-reflection-days = How many days does a patron have to change their mind after not accepting the privacy policy, or after asking to have their data erased? Then their account is closed: the enrolment ends and the holds are cancelled. Zero never closes one.
+choice-unsubscribe-reflection-days-search = privacy, policy, refuse, not accept, erase, days, reflection, close, account, enrolment, LGPD, GDPR, UnsubscribeReflectionDelay
+choice-preview-accounts-to-close = { $accounts ->
+    [0] No account would be closed on the next run.
+    [one] One account would be closed on the next run, within the hour.
+   *[other] { $accounts } accounts would be closed on the next run, within the hour.
+}
 choice-service-idle = How long does a service in progress at the desk last without activity? After that, the way back to the patron is gone and the card is read again.
 choice-service-idle-search = privacy, service, desk, time, idle, inactivity, minutes, patron, screen, session
 choice-service-idle-no-origin = Koha has no preference for this: it keeps no service in progress.
@@ -3393,6 +3409,13 @@ checkout-error-needs-confirmation = This checkout needs your confirmation.
 checkout-error-needs-exception = This checkout needs a desk exception with its reason; a confirmation alone does not let it through.
 checkout-error-exception-not-permitted = This account does not have the Desk exceptions permission, so the exception was not opened and nothing was lent.
 checkout-error-on-loan = This item is on loan. Return it first.
+undo-checkout-error-not-on-loan = This loan is no longer open: it was returned or already undone.
+undo-checkout-error-renewed = The loan was renewed after the checkout, so it cannot be undone. Return the item instead.
+undo-checkout-error-charged = The account already has a charge for this loan, so it cannot be undone. Return the item instead.
+undo-checkout-error-noticed = A notice about this loan already went to the patron, so it cannot be undone. Return the item instead.
+undo-checkout-error-item-changed = Something else was done with this item after the checkout, so it cannot be undone. Return the item instead.
+undo-checkout-error-loss-settled = This item was lost, and lending it settled the charges of the loss, so the checkout cannot be undone. Return the item instead.
+undo-checkout-error-not-permitted = Only the account that lent the item, or one with the desk exception permission, undoes the checkout.
 checkout-error-due-not-permitted = This account does not have the Choose the due date permission. Clear the date, or ask an account that has it.
 # The same Item read again for the same patron moments after the checkout.
 checkout-already-done = { $barcode } had already been lent to this patron at { $time }, due { $date }. Nothing was recorded again.
@@ -4502,7 +4525,7 @@ account-writeoff = Write-off
 account-account = Account fee
 account-account-renew = Account renewal fee
 account-article-request = Article request fee
-account-manual = Manual fee
+account-manual = Manual charge
 account-new-card = New card fee
 account-payout = Payout to the patron
 account-rent = Rental fee
@@ -4546,6 +4569,45 @@ account-error-note-too-long = The note may have up to 1,000 characters.
 account-error-not-voidable = Only a credit of this patron can be voided; reload the record.
 account-receipt-action = Receipt
 account-receipt-open = Open the receipt
+account-none = No entry yet.
+account-manual-charge-title = New manual charge
+account-manual-credit-title = New manual credit
+account-manual-charge-hint = Puts a debt on the account, as for a damaged cover or a lost key. To receive it, use the Account section afterwards.
+account-manual-credit-hint = Puts an amount in the patron's favour. It pays nothing by itself: use the credits in the Account section.
+account-manual-desk = Posted at
+account-manual-reason = Reason
+account-manual-reason-hint = The patron reads it in their own account.
+account-manual-barcode = Barcode of the item, if it is about one
+account-manual-charge-post = Post the charge
+account-manual-credit-post = Post the credit
+account-manual-charged = Charged { $amount }. The patron owes { $owed }.
+account-manual-credited = Credited { $amount }. The patron owes { $owed }; the credit waits until it is used.
+account-manual-error-reason = Type the reason; the patron reads it beside the entry.
+account-manual-error-reason-long = The reason may have up to 500 characters.
+account-manual-error-item = No item has this barcode. Check it, or leave the field empty.
+account-use-credits = Use credits
+account-use-credits-hint = The credits left pay the debts, oldest first.
+account-credits-used = Credits paid { $amount }. The patron owes { $owed }.
+account-error-no-credit = There is no credit left, or nothing is owed; reload the record.
+account-discount-title = Discount on a charge
+account-discount-action = Discount
+account-discount-most = This charge owes { $most }; the discount may be up to that.
+account-discount-none = This line owes nothing, so there is nothing to discount.
+account-discount-post = Take the discount off
+account-discounted = Discounted { $amount }. The patron owes { $owed }.
+account-refund-title = Refund of a charge
+account-refund-action = Refund
+account-refund-most = Up to { $most } may be given back: what was paid of this charge, less what was refunded already.
+account-refund-none = Nothing paid of this line is left to give back.
+account-refund-to = Where the amount goes
+account-refund-to-patron = Handed to the patron
+account-refund-to-credit = Left as credit on the account
+account-refund-post = Refund
+account-refund-handed = Refunded { $amount }, handed to the patron. The patron owes { $owed }.
+account-refund-credited = Refunded { $amount }, left on the account. The patron owes { $owed }.
+account-reduce-error-charge = That line is not a charge of this patron that takes a discount or a refund; reload the record.
+account-reduce-error-owed = The discount is more than the charge owes: { $most }.
+account-reduce-error-given = The refund is more than may be given back: { $most }.
 # The same payment form sent twice (reloading the page, two clicks): nothing is recorded again.
 account-already-recorded = Already recorded: { $amount }, on { $day } at { $time }. Nothing was recorded again.
 # A payment form that was already used, sent with another amount or another action.
@@ -4674,6 +4736,11 @@ trail-patrons-deny-details = Change of details denied
 trail-patrons-write-message = Message written
 trail-patrons-close-message = Message ended
 trail-patrons-read-message = Message read by the patron
+trail-patrons-answer-policy = Privacy policy { $state ->
+    [on] accepted by the patron
+   *[off] not accepted by the patron
+}
+trail-patrons-close-account = Account closed, since the days to change their mind were over: the enrolment ended and the holds were cancelled
 trail-patrons-ask-erasure = Erasure of data requested by the patron
 trail-patrons-withdraw-erasure = Request to erase data withdrawn by the patron
 trail-patrons-approve-erasure = Anonymized at the patron's request
@@ -4682,6 +4749,9 @@ trail-circ-checkout = Lent { $barcode }
 trail-chosen-due = with the due date { $date } asked for at the desk
 trail-desk-exception = through a desk exception: { $reason }.
 trail-desk-exception-note = through a desk exception: { $reason } ({ $note }).
+trail-circ-undo-checkout = Checkout of { $barcode } undone
+trail-undo-reason = because: { $reason }.
+trail-undo-reason-note = because: { $reason } ({ $note }).
 trail-circ-checkin = Returned { $barcode }
 trail-return-date-box = with the return box's date, { $date }.
 trail-return-date-given = with the return date given at the desk, { $date }.
@@ -4689,6 +4759,11 @@ trail-return-date-terminal = with the return date the self-check terminal sent, 
 trail-circ-renew = Renewed { $barcode }
 trail-circ-pay = Payment taken
 trail-circ-void = Credit voided
+trail-circ-manual-charge = Manual charge posted
+trail-circ-manual-credit = Manual credit posted
+trail-circ-use-credits = Credits used to pay debts
+trail-circ-discount = Discount on a charge
+trail-circ-refund = Refund of a charge
 trail-circ-place-hold = Hold placed on { $barcode }
 trail-circ-cancel-hold = Hold cancelled
 trail-circ-suspend-hold = Hold suspended or resumed
@@ -4709,6 +4784,7 @@ trail-item-hint = Everything recorded about this Item, newest first. A line name
 trail-item-gone = Item number { $item }, which no longer exists
 trail-item-status = { $status }: { $was } → { $became }
 trail-item-circ-checkout = Lent to { $patron }
+trail-item-circ-undo-checkout = Checkout to { $patron } undone
 trail-item-circ-checkin = Returned
 trail-item-circ-renew = Renewed
 trail-item-circ-place-hold = Hold placed by { $patron }
@@ -5374,6 +5450,28 @@ opac-password-change = Change password
 opac-password-current = Current password
 opac-password-wrong-current = The current password is not right.
 opac-password-changed = Your password changed. Other places where you were signed in were signed out.
+opac-policy = Privacy policy
+opac-policy-read = Read the library's privacy policy (opens in another tab)
+opac-policy-closed = The library needs you to accept its privacy policy before you use your account.
+opac-policy-question = Do you accept the library's privacy policy?
+opac-policy-accept = I accept the library's privacy policy
+opac-policy-refuse = I do not accept it
+opac-policy-refuse-hint = If you do not accept, you are signed out and the account stays closed until you accept. You can come back to this page and change your answer.
+opac-policy-closing-before = If you do not accept and do not change your answer within { $days ->
+    [one] one day
+   *[other] { $days } days
+}, the library closes your account: your enrolment ends and your holds are cancelled.
+opac-policy-closing-until = You can change your answer until { $date }. After that the library closes your account: your enrolment ends and your holds are cancelled.
+opac-policy-closing-done = The library closed your account because you did not accept the policy: your enrolment ended and your holds were cancelled. To use the library again, accept the policy and ask the library staff to renew your enrolment.
+opac-policy-save = Save my answer
+opac-policy-saved = Your answer about the privacy policy was saved.
+opac-policy-choose = Choose one of the two answers.
+opac-policy-required = To create an account here you need to accept the library's privacy policy.
+opac-policy-accepted-on = You accepted on { $date }.
+opac-policy-refused-on = You said on { $date } that you do not accept.
+opac-policy-reminder = You have not accepted the library's privacy policy yet.
+opac-policy-answer = Read and answer
+opac-policy-rights = Whatever you answer, you can see what the library keeps about you, download it and ask to have it erased on the page
 opac-privacy = Privacy
 opac-privacy-intro = What the library keeps about you, for how long, and how often library staff opened your record. You can also download a copy of all of it.
 opac-privacy-kept-title = What we keep
@@ -5412,6 +5510,7 @@ opac-privacy-kept-erasure-request = Your request to erase your data
 opac-privacy-kept-password-recovery = A link to choose a password, waiting
 opac-privacy-kept-origins = Systems your record came from
 opac-privacy-kept-record-access = Times library staff opened your record
+opac-privacy-kept-policy-consent = Your answer to the library's privacy policy
 opac-privacy-kept-other = Other records ({ $key })
 opac-privacy-periods-title = For how long
 opac-privacy-history-kept-days = You keep a reading history: the items you return and your ended holds stay linked to you for { $days ->
@@ -5467,6 +5566,12 @@ opac-privacy-erase-obstacles = The library can only do it once nothing is open. 
     }
 }.
 opac-privacy-erase-owed = You owe { $amount }. It does not prevent the request, and the debt stays in the library's financial record.
+opac-privacy-erase-closing-before = If you ask and do not withdraw the request within { $days ->
+    [one] one day
+   *[other] { $days } days
+}, the library closes your account: your enrolment ends and your holds are cancelled.
+opac-privacy-erase-closing-until = You can withdraw the request until { $date } and keep your account. After that the library closes it: your enrolment ends and your holds are cancelled.
+opac-privacy-erase-closing-done = The library closed your account because of this request: your enrolment ended and your holds were cancelled.
 opac-privacy-erase = Ask to erase my data
 opac-privacy-erase-asked = Your request was sent to the library.
 opac-privacy-erase-waiting = You asked on { $date }. The request waits for the library's answer.
@@ -7405,6 +7510,9 @@ staff-permission-holds = Holds for patrons
 staff-permission-reorder_holds = Reorder a hold queue
 staff-permission-receive_payments = Receive payments and settle debts
 staff-permission-write_off = Write off debts and void credits
+staff-permission-manual_charges = Manual charges and credits: post one on a patron's account, with a reason
+staff-permission-discount = Discount: take part or all of a charge off it, with a reason
+staff-permission-refund = Refund: give back what was paid of a charge, with a reason
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
 staff-permission-serial_settings = Serial frequencies and patterns
@@ -7466,6 +7574,9 @@ staff-permission-about-holds = Opens Holds waiting for pickup and Hold queues by
 staff-permission-about-reorder_holds = On the hold queue of a title, moves a hold to another position, with a reason that stays in the History. Goes together with Holds for patrons, which opens the queue.
 staff-permission-about-receive_payments = On the patron's account, records a payment, or settles a debt by replacement or compensation. It does not forgive debts.
 staff-permission-about-write_off = On the patron's account, forgives a debt or voids a credit. Risk: the library gives up money it was owed.
+staff-permission-about-manual_charges = On the patron's record, puts a debt or an amount in the patron's favour on the account. Goes together with the desk.
+staff-permission-about-discount = On the patron's record, lowers a charge that still owes. Goes together with the desk.
+staff-permission-about-refund = On the patron's record, gives back what was paid, in the patron's hand or as credit. Goes together with the desk.
 staff-permission-about-staff_accounts = Opens Staff profiles: accounts, passwords and what each person may do. Risk: whoever has it can give any other permission.
 staff-permission-about-news_and_pages = Opens News and pages: writes, publishes and deletes what the portal and the staff interface show.
 staff-permission-about-serial_settings = Opens Serial frequencies and Serial numbering patterns, which every subscription uses.

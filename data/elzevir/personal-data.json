@@ -70,12 +70,12 @@
     {
       "table": "account_lines",
       "links": ["patron_id"],
-      "personal": [],
-      "other": ["id", "debit_type", "credit_type", "status", "amount", "outstanding", "item_id", "loan_id", "branch_id", "staff_id", "created_at", "updated_at", "note", "send_id"],
+      "personal": ["note"],
+      "other": ["id", "debit_type", "credit_type", "status", "amount", "outstanding", "item_id", "loan_id", "branch_id", "staff_id", "created_at", "updated_at", "send_id"],
       "export": ["account_lines"],
       "movement": {"patron_id": "account"},
-      "anonymize": "kept",
-      "why": "A debt stays on the anonymized record's account (edge case 3)."
+      "anonymize": "clear",
+      "why": "A debt stays on the anonymized record's account (edge case 3); what the staff wrote about the person goes, here and in the audit log (item 5)."
     },
     {
       "table": "account_offsets",
@@ -244,7 +244,7 @@
       "table": "patron_erasure_requests",
       "links": ["patron_id"],
       "personal": ["answer"],
-      "other": ["asked_at", "answered_at"],
+      "other": ["asked_at", "answered_at", "closed_at"],
       "export": ["erasure_request"],
       "movement": {"patron_id": "requests"},
       "anonymize": "delete"
@@ -256,6 +256,15 @@
       "other": ["id", "relationship"],
       "export": ["guarantors", "guarantees"],
       "movement": {"guarantor_id": "guarantor"},
+      "anonymize": "delete"
+    },
+    {
+      "table": "patron_policy_answers",
+      "links": ["patron_id"],
+      "personal": ["accepted"],
+      "other": ["answered_at", "policy_url", "closed_at"],
+      "export": ["policy_consent"],
+      "movement": {"patron_id": "requests"},
       "anonymize": "delete"
     },
     {

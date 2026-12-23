@@ -8,6 +8,19 @@
 //! catch-all arm from hiding one.
 #![deny(clippy::wildcard_enum_match_arm)]
 
+/// The payload of `$value` when it is the one-field variant `$variant`. A command's output
+/// is matched this way, not with a wildcard arm: the output is not what declares.
+macro_rules! as_variant {
+    ($value:expr, $variant:path) => {
+        if let $variant(inner) = $value {
+            Some(inner)
+        } else {
+            None
+        }
+    };
+}
+
+mod accounts;
 mod families;
 
 use elzevir_domain::guarantor::Guarantor;
@@ -292,19 +305,6 @@ impl Touches {
         Touched::Entities(self.0)
     }
 }
-
-/// The payload of `$value` when it is the one-field variant `$variant`. A command's output
-/// is matched this way, not with a wildcard arm: the output is not what declares.
-macro_rules! as_variant {
-    ($value:expr, $variant:path) => {
-        if let $variant(inner) = $value {
-            Some(inner)
-        } else {
-            None
-        }
-    };
-}
-use as_variant;
 
 fn guarantor_patron(guarantor: &Guarantor) -> Option<i64> {
     if let Guarantor::Patron { patron, .. } = guarantor {
@@ -641,6 +641,16 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         PatronCommand::Details(command) => families::details(command),
         PatronCommand::Message(command) => one(E::Patron, command.patron().0),
         PatronCommand::Erasure(command) => one(E::Patron, command.patron().0),
+        PatronCommand::AnswerPolicy(answer) => one(E::Patron, answer.patron.0),
+        PatronCommand::CloseAccount(close) => Touches::default()
+            .id(E::Patron, close.patron.0)
+            .ids(
+                E::Hold,
+                as_variant!(output, PatronOutput::AccountClosed)
+                    .into_iter()
+                    .flat_map(|closed| closed.holds.iter().map(|hold| hold.0)),
+            )
+            .or(Untouched::Run),
     }
 }
 
@@ -690,6 +700,20 @@ fn waiting_holds(
     Touches::default()
         .ids(AuditEntity::Hold, change.holds.iter().map(|hold| hold.0))
         .ids(AuditEntity::Patron, patrons)
+        .or(Untouched::Run)
+}
+
+/// A checkout or its undo: who borrowed, the Item, and the borrower's hold it filled or
+/// gave back (checkout.md, item 42).
+fn lent(patron: PatronId, barcode: &str, output: &CirculationOutput) -> Touched {
+    let filled = as_variant!(output, CirculationOutput::CheckedOut)
+        .and_then(|lent| lent.before.hold.as_ref().map(|hold| hold.id.0));
+    let back = as_variant!(output, CirculationOutput::CheckoutUndone)
+        .and_then(|undone| undone.hold.map(|hold| hold.0));
+    Touches::default()
+        .id(AuditEntity::Patron, patron.0)
+        .barcode(barcode)
+        .maybe(AuditEntity::Hold, filled.or(back))
         .or(Untouched::Run)
 }
 
@@ -769,10 +793,8 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::SetRules(change) => rules(change),
         CirculationCommand::SetStartingRules { .. } => one(E::CirculationRules, RULES),
         CirculationCommand::ChangeCalendar(change) => one(E::Branch, change.branch.0),
-        CirculationCommand::Checkout(request) => Touches::default()
-            .id(E::Patron, request.patron.0)
-            .barcode(&request.barcode)
-            .or(Untouched::Run),
+        CirculationCommand::Checkout(request) => lent(request.patron, &request.barcode, output),
+        CirculationCommand::UndoCheckout(request) => lent(request.patron, &request.barcode, output),
         CirculationCommand::Checkin(request) => checked_in(request, output),
         CirculationCommand::Renew(request) => {
             let patron = as_variant!(output, CirculationOutput::Renewed)
@@ -783,22 +805,11 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Patron, patron)
                 .or(Untouched::Run)
         }
-        CirculationCommand::Pay(payment) => {
-            let credit = as_variant!(output, CirculationOutput::Paid).map(|paid| paid.credit.0);
-            Touches::default()
-                .id(E::Patron, payment.patron.0)
-                .ids(E::AccountLine, payment.lines.iter().map(|line| line.0))
-                .maybe(E::AccountLine, credit)
-                .or(Untouched::Run)
-        }
-        CirculationCommand::VoidCredit(void) => {
-            let line = as_variant!(output, CirculationOutput::Voided).map(|voided| voided.void.0);
-            Touches::default()
-                .id(E::Patron, void.patron.0)
-                .id(E::AccountLine, void.line.0)
-                .maybe(E::AccountLine, line)
-                .or(Untouched::Run)
-        }
+        CirculationCommand::Pay(payment) => accounts::paid(payment, output),
+        CirculationCommand::VoidCredit(void) => accounts::voided(void, output),
+        CirculationCommand::PostManual(entry) => accounts::posted(entry, output),
+        CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
+        CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
         CirculationCommand::Transfer(request) => Touches::default()
             .barcode(&request.barcode)

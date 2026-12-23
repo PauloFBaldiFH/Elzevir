@@ -1209,7 +1209,16 @@ const MIGRATIONS: &[&str] = &[
     // `patrons::add_second_email`, and which of the two the notices go to, one added by
     // `circulation_settings::add_notice_email_column`, each when missing.
     "SELECT 1;",
-    // 279: the fields the desk form folds (patron-form.md, item 11), a column added by
+    // 279: what patrons answered to the library's privacy policy, and closing the account of
+    // who refused it or asked to be erased and did not change their mind
+    // (privacy-policy-consent.md), with the columns `account_closing::add_columns` adds when
+    // missing.
+    include_str!("policy_answers.sql"),
+    // 280: the permission to post manual charges and credits (account.md, item 38).
+    include_str!("manual_charges.sql"),
+    // 281: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    include_str!("charge_reductions.sql"),
+    // 282: the fields the desk form folds (patron-form.md, item 11), a column added by
     // `circulation_settings::add_folded_column` when missing.
     "SELECT 1;",
 ];
@@ -1366,8 +1375,11 @@ const AGE_LIMIT_VERSION: i64 = 276;
 const PREFERRED_NAME_VERSION: i64 = 277;
 /// The migration that adds the second e-mail address of a patron.
 const SECOND_EMAIL_VERSION: i64 = 278;
+/// The migration of the patrons' answers to the privacy policy and of the accounts closed
+/// after a refusal (W2-26).
+const POLICY_ANSWERS_VERSION: i64 = 279;
 /// The migration that adds the fields the desk form folds.
-const FOLDED_VERSION: i64 = 279;
+const FOLDED_VERSION: i64 = 282;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1637,6 +1649,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::patrons::add_second_email(connection)?;
             crate::circulation_settings::add_notice_email_column(connection)?;
         }
+        POLICY_ANSWERS_VERSION => crate::account_closing::add_columns(connection)?,
         _ => {}
     }
     Ok(())
