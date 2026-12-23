@@ -1,0 +1,77 @@
+{# A list of servers read from a file (docs/specs/catalog/copy-cataloging.md, items 7 to 7c). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("sources-import-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<p><a href="/equipe/admin/servidores">{{ t.get("sources-back") }}</a></p>
+<h1>{{ t.get("sources-import-title") }}</h1>
+{% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ text }}</p>{% endif %}
+{% if let Some(preview) = preview %}
+<p class="codes-alert" role="status"{% if refused.is_none() %} tabindex="-1" autofocus{% endif %}>{{ preview.summary }}</p>
+{% if let Some(text) = preview.unread %}<p class="form-hint">{{ text }}</p>{% endif %}
+{% if !preview.new.is_empty() %}
+<section aria-labelledby="servers-new">
+<h2 id="servers-new">{{ t.get("sources-import-new") }}</h2>
+<p class="form-hint">{{ t.get("sources-import-new-hint") }}</p>
+<form method="post" action="/equipe/admin/servidores/importar/confirmar">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="lista" value="{{ preview.list }}">
+  <div class="servers-scroll">
+  <table class="currency-table servers-table">
+    <thead><tr>
+      <th scope="col">{{ t.get("sources-import-enters") }}</th>
+      <th scope="col">{{ t.get("sources-name") }}</th>
+      <th scope="col">{{ t.get("sources-records") }}</th>
+      <th scope="col">{{ t.get("sources-format") }}</th>
+      <th scope="col">{{ t.get("sources-address") }}</th>
+      <th scope="col">{{ t.get("sources-country") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for server in preview.new %}
+    <tr>
+      <td><input type="checkbox" name="servidor" value="{{ server.place }}" aria-label="{{ server.label }}" checked></td>
+      <th scope="row">{{ server.name }}{% if !server.notes.is_empty() %}<ul class="servers-notes">{% for note in server.notes %}<li>{{ note }}</li>{% endfor %}</ul>{% endif %}</th>
+      <td>{{ server.records }}</td>
+      <td>{{ server.format }}</td>
+      <td class="servers-address">{{ server.address }}</td>
+      <td>{{ server.country }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p><button type="submit" class="vendors-add">{{ t.get("sources-import-confirm") }}</button></p>
+</form>
+</section>
+{% endif %}
+{% if !preview.problems.is_empty() %}
+<section aria-labelledby="servers-problems">
+<h2 id="servers-problems">{{ t.get("sources-import-problems") }}</h2>
+<table class="currency-table servers-table">
+  <thead><tr><th scope="col">{{ t.get("sources-import-number") }}</th><th scope="col">{{ t.get("sources-name") }}</th><th scope="col">{{ t.get("sources-import-why") }}</th></tr></thead>
+  <tbody>{% for server in preview.problems %}<tr><td>{{ server.number }}</td><td>{{ server.name }}</td><td>{{ server.why }}</td></tr>{% endfor %}</tbody>
+</table>
+</section>
+{% endif %}
+{% if !preview.here.is_empty() %}
+<section aria-labelledby="servers-here">
+<h2 id="servers-here">{{ t.get("sources-import-here") }}</h2>
+<table class="currency-table servers-table">
+  <thead><tr><th scope="col">{{ t.get("sources-import-number") }}</th><th scope="col">{{ t.get("sources-name") }}</th><th scope="col">{{ t.get("sources-import-why") }}</th></tr></thead>
+  <tbody>{% for server in preview.here %}<tr><td>{{ server.number }}</td><td>{{ server.name }}</td><td>{{ server.why }}</td></tr>{% endfor %}</tbody>
+</table>
+</section>
+{% endif %}
+{% endif %}
+<section aria-labelledby="servers-file">
+<h2 id="servers-file">{% if preview.is_some() %}{{ t.get("sources-import-other") }}{% else %}{{ t.get("sources-import-file") }}{% endif %}</h2>
+<p class="form-hint">{{ t.get("sources-import-hint") }}</p>
+<form method="post" action="/equipe/admin/servidores/importar" enctype="multipart/form-data">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label class="currency-field"><span>{{ t.get("sources-import-choose-file") }}</span><input type="file" name="arquivo" accept=".json,.csv,.yml,.yaml,.sql,.txt" required{% if preview.is_none() && refused.is_none() %} autofocus{% endif %}></label>
+  <button type="submit" class="tool-btn">{{ t.get("sources-import-read") }}</button>
+</form>
+</section>
+</div>
+{% endblock %}

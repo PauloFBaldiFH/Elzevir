@@ -9245,12 +9245,71 @@ sources-choice-hint = Escolha quais servidores as suas buscas consultam. A escol
 sources-choice-reset = Voltar à escolha da biblioteca
 sources-choice-none = Nenhum servidor é consultado. Próximo passo: marque pelo menos um acima.
 sources-choice-failed = A escolha não foi guardada, porque o sistema não respondeu. Próximo passo: marque de novo.
+sources-import = Importar uma lista
+sources-export-json = Exportar a lista (JSON)
+sources-export-csv = Exportar para planilha (CSV)
+sources-import-title = Importar uma lista de servidores
+sources-import-file = O arquivo
+sources-import-other = Ler outro arquivo
+sources-import-hint = Serve a lista exportada de outro Elzevir, uma planilha salva como CSV, um arquivo JSON ou YAML, ou a tabela “z3950servers” do Koha em SQL. O arquivo é lido e mostrado antes, e nada entra sem a sua confirmação. Uma senha que esteja no arquivo não é guardada.
+sources-import-choose-file = Arquivo com a lista
+sources-import-read = Ler o arquivo
+sources-import-summary = { $total ->
+        [one] 1 servidor no arquivo
+       *[other] { $total } servidores no arquivo
+    }: { $new ->
+        [one] 1 novo
+       *[other] { $new } novos
+    }, { $listed ->
+        [one] 1 que não entra por ser repetido
+       *[other] { $listed } que não entram por serem repetidos
+    } e { $problems } com problema. Nada entrou ainda.
+sources-import-unread = O arquivo tem campos que o Elzevir não usa, e o conteúdo deles não foi lido: { $fields }.
+sources-import-new = Servidores novos
+sources-import-new-hint = Os marcados entram como listados: ficam guardados, e a busca não os consulta até alguém da equipe pedir.
+sources-import-enters = Entra
+sources-import-choose = Importar “{ $name }”
+sources-import-renamed = No arquivo ele se chama “{ $name }”. A lista já tem um servidor com esse nome.
+sources-import-confirm = Importar os marcados
+sources-import-none-chosen = Nada entrou, porque nenhum servidor novo está marcado. Próximo passo: marque pelo menos um.
+sources-import-done = { $count ->
+        [0] Nenhum servidor entrou, porque a lista já tinha todos.
+        [one] 1 servidor entrou, e a busca ainda não o consulta. Próximo passo: teste o servidor e aperte “Consultar” se quiser usá-lo.
+       *[other] { $count } servidores entraram, e a busca ainda não os consulta. Próximo passo: teste os que interessam e aperte “Consultar” em cada um.
+    }
+sources-import-problems = Servidores com problema
+sources-import-here = Servidores repetidos
+sources-import-number = Nº no arquivo
+sources-import-why = Por que não entra
+sources-import-listed = Já está na lista, com o nome “{ $name }”.
+sources-import-repeated = É igual ao nº { $number } deste arquivo.
+sources-import-no-kind = Falta o protocolo. Escreva z3950 ou sru no campo “kind”.
+sources-import-choice = O campo “{ $field }” diz “{ $value }”. Escreva um destes: { $takes }.
+sources-import-other-protocol = O campo “{ $field }” não existe em um servidor { $protocol }. Apague o valor dele ou corrija o protocolo.
+sources-import-too-big = Nada foi lido: o arquivo passa de { $limit } MiB. Próximo passo: divida a lista em arquivos menores.
+sources-import-too-many = Nada foi lido: o arquivo tem mais de { $limit } servidores. Próximo passo: divida a lista em arquivos menores.
+sources-import-not-text = Nada foi lido: o arquivo não é um texto em UTF-8. Próximo passo: em uma planilha, salve como “CSV UTF-8”.
+sources-import-broken = Nada foi lido: a linha { $line } do arquivo está incompleta ou fora do formato. Próximo passo: corrija a linha, ou exporte a lista de novo.
+sources-import-no-servers = Nada foi lido: o arquivo não tem uma lista de servidores. Próximo passo: exporte uma lista e use o arquivo como modelo. Em CSV, a primeira linha traz os nomes das colunas.
+sources-koha-password = No Koha ele tinha um login ou uma senha, que não foram guardados. Sem isso, o servidor pode recusar a busca.
+sources-koha-transformation = No Koha os registros dele passavam por uma transformação (XSLT), que não vem.
+sources-koha-attributes = No Koha as buscas dele tinham atributos próprios, que não vêm.
+sources-koha-libraries = No Koha só algumas bibliotecas o usavam. Aqui ele vale para todas.
+sources-koha-options = No Koha ele tinha uma opção de SRU que o Elzevir não tem.
+sources-koha-fields = No Koha ele tinha um índice de busca que o Elzevir não usa.
+sources-koha-charset = O conjunto de caracteres do Koha não vem. O Elzevir lê o que o registro disser.
+sources-koha-time-limit = O tempo limite era maior que o permitido e foi reduzido.
+sources-koha-name = O nome faltava ou era longo demais. Confira como ficou.
+sources-koha-no-address = O endereço está vazio ou não é o de um servidor. Corrija o endereço no arquivo.
+sources-koha-no-database = A base de dados tem um nome que a busca não aceita. Corrija o nome no arquivo.
+sources-koha-no-format = O Elzevir não lê o formato de registro que ele pede. Ele lê MARC 21, e UNIMARC só em registros bibliográficos.
 trail-source-server-about = Servidor { $name }
 trail-source-server-gone = Servidor número { $number }, apagado
 trail-source-server-back = Voltar ao servidor
 trail-sources-add-server = Servidor cadastrado
 trail-sources-enter-servers-of-file = Servidor lido do arquivo elzevir.toml
 trail-sources-migrate-koha-servers = Servidor trazido do Koha
+trail-sources-import-servers = Servidor importado de um arquivo
 trail-sources-edit-server = Servidor alterado:
 trail-sources-edit-server-whole = Servidor alterado (não há versão anterior no Histórico para comparar)
 trail-sources-set-server-state-in-use = Posto em uso
