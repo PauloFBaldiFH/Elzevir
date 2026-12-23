@@ -1,0 +1,34 @@
+{% extends "staff_base.html" %}
+{% block scope %}devolucao{% endblock %}
+{% block title %}{{ t.get("loan-counts-title") }}{% endblock %}
+{% block content %}
+<div class="patrons loan-counts">
+<p><a href="{{ record }}">{{ t.get("hold-history-back") }}</a></p>
+<h1>{{ t.get("loan-counts-title") }}</h1>
+<p>{{ name }} · {{ t.get("patron-cardnumber") }}: {{ cardnumber }}</p>
+<p class="form-hint">{{ t.get("loan-counts-hint") }}</p>
+{% if !keeps_history %}<p class="form-hint">{{ t.get("loan-counts-no-history") }}</p>{% endif %}
+{% if is_empty() %}
+<p>{{ t.get("loan-counts-none") }}</p>
+{% else %}
+<div class="table-scroll"><table class="registry-table">
+  <thead><tr>
+    {% for column in columns %}<th scope="col">{{ column }}</th>
+    {% endfor %}{% if columns.is_empty() %}<td></td>
+    {% endif %}<th scope="col">{{ t.get("loan-counts-before") }}</th>
+    <th scope="col">{{ t.get("loan-counts-lent") }}</th>
+    <th scope="col">{{ t.get("loan-counts-returned") }}</th>
+    <th scope="col">{{ t.get("loan-counts-now") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for line in lines %}<tr>
+    {% for name in line.names %}<td>{{ name }}</td>{% endfor %}{% for count in line.day %}<td>{{ count }}</td>{% endfor %}
+  </tr>
+  {% endfor %}</tbody>
+  <tfoot><tr>
+    <th scope="row"{% if columns.len() > 1 %} colspan="{{ columns.len() }}"{% endif %}>{{ t.get("loan-counts-total") }}</th>{% for count in total %}<td>{{ count }}</td>{% endfor %}
+  </tr></tfoot>
+</table></div>
+{% endif %}
+</div>
+{% endblock %}

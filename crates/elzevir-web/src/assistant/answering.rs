@@ -23,8 +23,9 @@ use elzevir_web_templates::{
 use tokio::task::spawn_blocking;
 
 use super::guide::Guide;
-use super::patron;
+use super::proposal::{Card, Content, lacks};
 use super::talk::{Begun, Talk, paragraphs};
+use super::{edit, patron, renewal};
 use crate::catalog::count_key;
 use crate::circulation::{desk_at, now};
 use crate::hub_pages::desk_counts;
@@ -75,7 +76,7 @@ impl Open {
 
 impl Asker {
     /// The session as the checks of a permission and the texts read it.
-    fn session_of(&self, identity: StaffIdentity) -> ActiveSession {
+    pub(super) fn session_of(&self, identity: StaffIdentity) -> ActiveSession {
         ActiveSession {
             identity,
             // No access test reads this.
@@ -156,6 +157,7 @@ impl RunTools for Tools {
                         loans,
                         sees_holds: waits_holds(&state, &session),
                     }),
+                    editing: edit::side(&state.inner.staff_ports),
                 }
                 .run(&mut references, calls)
             })
@@ -165,8 +167,7 @@ impl RunTools for Tools {
     }
 }
 
-/// Who asks, as the session has them now, when it is still open and the stored account
-/// still may run these tools.
+/// Who asks, when they still may run these tools.
 fn allowed(state: &AppState, asker: &Asker, calls: &[Call]) -> Result<StaffIdentity, ToolsFailure> {
     let needed = Tool::ALL
         .into_iter()
@@ -174,6 +175,16 @@ fn allowed(state: &AppState, asker: &Asker, calls: &[Call]) -> Result<StaffIdent
         .map(Tool::permission);
     // The use of the assistant first: without it, no other permission matters.
     let needed: Vec<Permission> = [Permission::Assistant].into_iter().chain(needed).collect();
+    still_may(state, asker, &needed)
+}
+
+/// Who asks, as the session has them now, when it is still open and the stored account
+/// still has every permission of `needed`.
+pub(super) fn still_may(
+    state: &AppState,
+    asker: &Asker,
+    needed: &[Permission],
+) -> Result<StaffIdentity, ToolsFailure> {
     let lacking = |has: &dyn Fn(Permission) -> bool| {
         let first = needed.iter().copied().find(|one| !has(*one));
         first.map_or(Ok(()), |one| Err(ToolsFailure::NotPermitted(one)))
@@ -280,8 +291,21 @@ pub(super) async fn run(
             cards.push(talk.keep_card(card));
         }
     }
+    let mut proposals = Vec::new();
+    for one in renewal::prepared(&turn.shown) {
+        let card = renewal::draw(&state, &session, &one).await;
+        let made = one.read_at.timestamp();
+        proposals.push(talk.propose(Card::Renewal(card), Content::Renewal(Box::new(one)), made));
+    }
+    for one in edit::prepared(&turn.shown) {
+        let made = now(&state);
+        let card = edit::draw(&state.inner.i18n, &one, &made);
+        let content = Content::Edit(Box::new(one));
+        proposals.push(talk.propose(Card::Edit(card), content, made.timestamp()));
+    }
     let blank = AssistantTurn {
         patrons: cards,
+        proposals,
         ..blank
     };
     let references = lock(&model.references).clone();
@@ -325,7 +349,7 @@ fn draw(
             lines.push(record.line.clone());
             lines
         }
-        Shown::Patron(_) => Vec::new(),
+        Shown::Patron(_) | Shown::Renewal(_) | Shown::Edit(_) => Vec::new(),
     });
     let mut records = talk.remember(lines, &cited.records);
     // An answer about the system is not about what a search found on the way.
@@ -336,7 +360,7 @@ fn draw(
     let codes = state.inner.opac.catalog.codes().ok();
     let searches = turn.shown.iter().filter_map(|shown| match shown {
         Shown::Search(search) => Some(searched(search, t, codes.as_ref()?)),
-        Shown::Record(_) | Shown::Patron(_) => None,
+        _ => None,
     });
     AssistantTurn {
         paragraphs: paragraphs(&cited.text),
@@ -365,7 +389,7 @@ fn found(shown: &Shown) -> Option<Vec<RecordLine>> {
     match shown {
         Shown::Search(search) => (!search.records.is_empty()).then(|| search.records.clone()),
         Shown::Record(record) => Some(vec![record.line.clone()]),
-        Shown::Patron(_) => None,
+        Shown::Patron(_) | Shown::Renewal(_) | Shown::Edit(_) => None,
     }
 }
 
@@ -374,10 +398,7 @@ const fn problem(why: &NoAnswer, own_key: bool) -> Option<&'static str> {
     Some(match why {
         NoAnswer::Stopped => return None,
         NoAnswer::Ceiling => "assistant-failed-ceiling",
-        NoAnswer::Tools(ToolsFailure::NotPermitted(Permission::OperateDesk)) => {
-            "assistant-failed-patrons"
-        }
-        NoAnswer::Tools(ToolsFailure::NotPermitted(_)) => "assistant-failed-permission",
+        NoAnswer::Tools(ToolsFailure::NotPermitted(permission)) => lacks(*permission),
         NoAnswer::Tools(ToolsFailure::Unavailable) => "assistant-failed-reading",
         NoAnswer::Model(failure) => match failure.cause {
             AiCause::Network => "assistant-failed-network",

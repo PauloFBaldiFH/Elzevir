@@ -443,7 +443,7 @@ pub(crate) fn line(t: &I18n, obstacle: &Obstacle, page: Option<&str>) -> Obstacl
 }
 
 /// The question about the blocks left empty above, with no answer chosen (item 26).
-fn question(t: &I18n, emptied: &[Emptied]) -> Option<EmptiedQuestion> {
+pub(crate) fn question(t: &I18n, emptied: &[Emptied]) -> Option<EmptiedQuestion> {
     let nearest = emptied.first()?;
     let answer = |value, key: &str, disabled| EmptiedAnswer {
         value,
@@ -520,6 +520,7 @@ fn done<'a>(t: &'a I18n, deleted: &DeletedBlock) -> BlockDeletedDialog<'a> {
         t,
         heading: t.get("delete-block-done"),
         lines,
+        link: None,
     }
 }
 
@@ -529,6 +530,7 @@ fn gone(t: &I18n, block: EntityRef) -> Response {
         t,
         heading: t.get(&format!("delete-block-title-{}", kind_name(block.entity))),
         lines: vec![t.get("delete-block-gone")],
+        link: None,
     });
     *answer.status_mut() = StatusCode::NOT_FOUND;
     answer
