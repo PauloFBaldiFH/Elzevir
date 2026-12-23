@@ -5,7 +5,9 @@ use jiff::civil::Date;
 
 use super::{Access, Bound, CompileError, Filled, Given, Rules, Statement};
 use crate::reports::definition::Question;
-use crate::reports::model::{Entity, EntityId, Exposure, Field, Link, Relation, Scope, Stored};
+use crate::reports::model::{
+    Entity, EntityId, Exposure, Field, Link, Many, Relation, Scope, Stored,
+};
 
 /// What the parts of one statement share: its values and the numbers of its aliases.
 pub(super) struct Builder<'a> {
@@ -173,9 +175,9 @@ impl<'a> Builder<'a> {
         self.rows_of(entity, None)
     }
 
-    /// The rows of a list whose `column` is this key.
-    pub(super) fn list(&mut self, entity: EntityId, column: &str, key: &str) -> From {
-        self.rows_of(entity, Some((column, key)))
+    /// The rows of a list that belong to this row.
+    pub(super) fn list(&mut self, many: &Many, row: &Reached) -> From {
+        self.rows_of(many.target, Some((many.column, &row.key())))
     }
 
     fn rows_of(&mut self, entity: EntityId, of: Option<(&str, &str)>) -> From {

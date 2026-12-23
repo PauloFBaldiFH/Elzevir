@@ -537,6 +537,236 @@ fn a_summary_measures_the_rows_of_each_group_once() {
 }
 
 #[test]
+fn a_ranking_has_every_group_or_the_first_ones_asked_for() {
+    let (_dir, db) = catalog();
+    // Subject n + 100 is of n % 13 of the Works made here, so many of them tie.
+    db.execute_batch(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 250)
+         INSERT INTO subjects (id, kind, heading, uncontrolled)
+            SELECT 100 + i, 1, printf('Subject %03d', i), 0 FROM n;
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12)
+         INSERT INTO works (id, title) SELECT 1000 + i, 'Work ' || i FROM n;
+         INSERT INTO work_subjects (work_id, position, subject_id)
+            SELECT w.id, s.id, s.id FROM works w JOIN subjects s
+            ON w.id > 1000 AND s.id > 100 AND w.id - 1000 <= (s.id - 100) % 13;",
+    )
+    .unwrap();
+    let mut body = serde_json::json!({
+        "version": 2, "entity": "work_subject",
+        "show": {"summary": {
+            "groups": [{"field": "subject.heading"}],
+            "measures": [{"of": {"distinct": "work.id"}}],
+            "order": [{"by": {"measure": {"distinct": "work.id"}}, "descending": true}]
+        }}
+    });
+    let by_hand = |limit: &str| -> Vec<String> {
+        let sql = format!(
+            "SELECT s.heading || ' ' || count(DISTINCT l.work_id) FROM work_subjects l
+             JOIN subjects s ON s.id = l.subject_id GROUP BY s.id
+             ORDER BY count(DISTINCT l.work_id) DESC, s.heading {limit}"
+        );
+        let mut read = db.prepare(&sql).unwrap();
+        let lines = read.query_map([], |row| row.get(0)).unwrap();
+        lines.collect::<rusqlite::Result<_>>().unwrap()
+    };
+    let whole = lines(&db, &body);
+    assert!(whole.len() > 200, "{}", whole.len());
+    assert_eq!(whole, by_hand(""));
+    body["limit"] = 10.into();
+    assert_eq!(lines(&db, &body), by_hand("LIMIT 10"));
+    // The group decides first when it is asked to, and then the other way round.
+    body["show"]["summary"]["order"] =
+        serde_json::json!([{"by": {"group": "subject.heading"}, "descending": true}]);
+    assert_eq!(lines(&db, &body)[0], "Subject 250 3");
+}
+
+#[test]
+fn a_summary_keeps_only_the_lines_whose_measures_pass() {
+    let (_dir, db) = catalog();
+    let kept = |keep: serde_json::Value, answers: &[Vec<Given>]| {
+        let mut body = serde_json::json!({
+            "version": 2, "entity": "item",
+            "show": {"summary": {
+                "groups": [{"field": "instance.id"}],
+                "measures": [{"of": {"count": "id"}}, {"of": {"sum": "price"}}],
+                "keep": keep
+            }}
+        });
+        if !answers.is_empty() {
+            body["questions"] = serde_json::json!([{"name": "least"}]);
+        }
+        let report = definition::open(&body.to_string()).unwrap();
+        // `run` also compares the number of lines with the total.
+        run(&db, &compile(&report, answers).unwrap())
+            .into_iter()
+            .map(|line| line.into_iter().next().unwrap())
+            .collect::<Vec<_>>()
+    };
+    let test = |measure: &str, field: &str, is: serde_json::Value| serde_json::json!({"where": {"field": {measure: field}, "is": is}});
+    // Instance 1 has two Items and one price, 1050; 2 has one, free; 3 has one, 990.
+    let more = |number: i64| serde_json::json!({"more": {"number": number}});
+    let cents = |cents: i64| serde_json::json!({"more": {"amount": cents}});
+    assert_eq!(kept(test("count", "id", more(1)), &[]), ids(&[1]));
+    assert_eq!(kept(test("sum", "price", cents(0)), &[]), ids(&[1, 3]));
+    assert_eq!(kept(test("average", "price", cents(1049)), &[]), ids(&[1]));
+    // What decides needs neither to be shown nor to be of the entity itself.
+    assert_eq!(
+        kept(
+            test(
+                "greatest",
+                "acquired_on",
+                serde_json::json!({"less": {"day": "2025-01-01"}})
+            ),
+            &[]
+        ),
+        ids(&[1])
+    );
+    let hub = test("count", "instance.work.hub.id", more(0));
+    assert_eq!(kept(hub.clone(), &[]), ids(&[3]));
+    assert_eq!(kept(not(hub), &[]), ids(&[1, 2]));
+    // A measure of nothing passes no comparison, and its denial does.
+    let late = test(
+        "least",
+        "acquired_on",
+        serde_json::json!({"more": {"day": "1900-01-01"}}),
+    );
+    assert_eq!(kept(late.clone(), &[]), ids(&[1, 3]));
+    assert_eq!(kept(not(late), &[]), ids(&[2]));
+    assert_eq!(
+        kept(test("least", "acquired_on", "missing".into()), &[]),
+        ids(&[2])
+    );
+    let asked = test(
+        "count",
+        "id",
+        serde_json::json!({"at_least": {"question": "least"}}),
+    );
+    assert_eq!(kept(asked.clone(), &[vec![Given::Number(2)]]), ids(&[1]));
+    assert_eq!(kept(asked, &[vec![Given::Number(3)]]), ids(&[]));
+
+    // With a limit, the first of the lines kept; without groups, the one line or none.
+    let mut body = serde_json::json!({
+        "version": 2, "entity": "item", "limit": 1,
+        "show": {"summary": {
+            "groups": [{"field": "instance.id"}],
+            "measures": [{"of": {"count": "id"}}],
+            "keep": test("count", "id", serde_json::json!({"less": {"number": 2}}))
+        }}
+    });
+    assert_eq!(lines(&db, &body), ["2 1"]);
+    body["show"]["summary"]["groups"] = serde_json::json!([]);
+    assert!(lines(&db, &body).is_empty());
+    body["show"]["summary"]["keep"] = test("count", "id", more(3));
+    assert_eq!(lines(&db, &body), ["4"]);
+}
+
+#[test]
+fn a_work_of_three_contributors_counts_once() {
+    let (_dir, db) = catalog();
+    let mut body = serde_json::json!({
+        "version": 2, "entity": "contribution",
+        "show": {"summary": {
+            "groups": [],
+            "measures": [{"of": {"count": "work.id"}}, {"of": {"distinct": "work.id"}}]
+        }}
+    });
+    // Work 5 has three contributions, two of them by Ada, and Work 7 one.
+    assert_eq!(lines(&db, &body), ["4 2"]);
+    body["show"]["summary"]["groups"] = serde_json::json!([{"field": "agent.heading"}]);
+    body["show"]["summary"]["order"] =
+        serde_json::json!([{"by": {"measure": {"distinct": "work.id"}}, "descending": true}]);
+    assert_eq!(lines(&db, &body), ["Ada 3 2", "Press 1 1"]);
+}
+
+#[test]
+fn a_list_is_joined_or_measured_in_one_column_and_multiplies_no_row() {
+    let (_dir, db) = catalog();
+    let works = |columns: serde_json::Value, order: serde_json::Value| {
+        serde_json::json!({
+            "version": 2, "entity": "work",
+            "show": {"rows": {"columns": columns, "order": order}}
+        })
+    };
+    // Ada is twice in Work 5 and once in the column, where she comes first.
+    let authors = serde_json::json!({
+        "list": {"of": "contributions"}, "read": {"joined": "agent.heading"}
+    });
+    let mains = serde_json::json!({
+        "list": {"of": "contributions", "where": {"where": {"field": "is_primary", "is": "yes"}}},
+        "read": {"joined": "agent.heading"}
+    });
+    let credits = serde_json::json!({
+        "list": {"of": "contributions"}, "read": {"measure": {"count": "agent.id"}}
+    });
+    let columns = serde_json::json!([{"field": "id"}, authors, mains, credits]);
+    assert_eq!(
+        lines(&db, &works(columns.clone(), serde_json::json!([]))),
+        [
+            "5 Ada; Press Press; Ada 3",
+            "7 Ada - 1",
+            "9 - - 0",
+            "11 - - 0"
+        ]
+    );
+    // By the measure, the largest first, and then by the text, with no value first.
+    let by_count = serde_json::json!([{"by": {"column": 4}, "descending": true}]);
+    let first = |lines: Vec<String>| -> Vec<String> {
+        (lines.iter())
+            .map(|line| line.split(' ').next().unwrap().to_owned())
+            .collect()
+    };
+    assert_eq!(
+        first(lines(&db, &works(columns.clone(), by_count))),
+        ["5", "7", "9", "11"]
+    );
+    let by_text = serde_json::json!([{"by": {"column": 2}, "descending": true}]);
+    assert_eq!(
+        first(lines(&db, &works(columns, by_text))),
+        ["5", "7", "9", "11"]
+    );
+
+    // The list of a row that is not there is nothing, not zero: Works 5 and 9 have no Hub.
+    let siblings = serde_json::json!([{"field": "id"}, {
+        "list": {"of": "hub.works"}, "read": {"measure": {"count": "id"}}
+    }]);
+    assert_eq!(
+        lines(&db, &works(siblings, serde_json::json!([]))),
+        ["5 -", "7 2", "9 -", "11 2"]
+    );
+}
+
+#[test]
+fn has_some_and_has_none_part_every_row() {
+    let (_dir, db) = catalog();
+    let count = |sql: &str| -> i64 { db.query_row(sql, [], |row| row.get(0)).unwrap() };
+    for (entity, list, by_hand) in [
+        (
+            "work",
+            "subjects",
+            "SELECT count(DISTINCT work_id) FROM work_subjects",
+        ),
+        (
+            "instance",
+            "items",
+            "SELECT count(DISTINCT instance_id) FROM items",
+        ),
+    ] {
+        let some = serde_json::json!({"some": {"of": list}});
+        let mut body = serde_json::json!({
+            "version": 2, "entity": entity, "filter": some,
+            "show": {"rows": {"columns": [{"field": "id"}]}}
+        });
+        let with = i64::try_from(lines(&db, &body).len()).unwrap();
+        body["filter"] = serde_json::json!({ "not": some });
+        let without = i64::try_from(lines(&db, &body).len()).unwrap();
+        assert_eq!(with, count(by_hand), "{entity}");
+        assert!(with > 0 && without > 0, "{entity}");
+        let all = count(&format!("SELECT count(*) FROM {entity}s"));
+        assert_eq!(with + without, all, "{entity}");
+    }
+}
+
+#[test]
 fn whatever_the_model_allows_runs() {
     let (_dir, mut db) = catalog();
     // No entity of the model declares a personal field yet, so none may be read.

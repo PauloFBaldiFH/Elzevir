@@ -332,6 +332,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .merge(history_routes())
         .merge(enrolment_routes())
         .merge(hold_routes())
+        .merge(restriction_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
         .route(
@@ -366,10 +367,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/leitores/{id}/mensagens",
             post(crate::patron_messages::change),
-        )
-        .route(
-            "/equipe/leitores/{id}/restricoes",
-            post(crate::patron_holds::lift_restriction),
         )
         .route(
             "/equipe/circulacao/devolucao",
@@ -419,6 +416,29 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/exemplar/{id}",
             get(crate::pill_loans::to_patron),
+        )
+}
+
+/// The restrictions of a patron, and the types the library keeps.
+fn restriction_routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .route(
+            "/equipe/leitores/{id}/restricoes",
+            get(crate::patron_restrictions::restrictions)
+                .post(crate::patron_holds::lift_restriction),
+        )
+        .route(
+            "/equipe/leitores/{id}/restricoes/nova",
+            post(crate::patron_restrictions::place),
+        )
+        .route(
+            "/equipe/leitores/{id}/restricoes/{restriction}/retirar",
+            post(crate::patron_restrictions::lift),
+        )
+        .route(
+            "/equipe/circulacao/restricoes",
+            get(crate::patron_restrictions::types).post(crate::patron_restrictions::change_type),
         )
 }
 
@@ -534,7 +554,7 @@ type RecordRead = (
         Vec<elzevir_domain::catalog::ItemId>,
     ),
     (
-        Vec<(elzevir_domain::suspension::RestrictionKind, SuspensionEnd)>,
+        Vec<elzevir_app::restrictions::HeldRestriction>,
         Vec<elzevir_domain::situation::SituationLine>,
         [Option<DuePreview>; 2],
     ),
@@ -738,11 +758,10 @@ pub(crate) async fn page(
         Ok(messages) => messages,
         Err(response) => return response,
     };
-    let serial_alerts = crate::serials::staff_alerts::patron_rows(state, session, id).await;
+    let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
     let Ok(send) = crate::security::random_token() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
     let sent_notices = crate::notice_center::patron_rows(state, id).await;
     let may_hold = session.identity.can(Permission::Holds);
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
@@ -761,7 +780,7 @@ pub(crate) async fn page(
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
         t,
-        name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
+        name: full_name(&patron.fields.surname, patron.fields.called()),
         header: header(t, &patron, &current, &moment, (owed, expired, reveal_cpf)),
         zoom,
         edit_url,
@@ -771,6 +790,8 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
+        ending: crate::patron_situation::enrolment_ending(state, session, &patron, day).await,
+        card_length: crate::patron_form_rules::card_length(state).await,
         messages,
         sections,
         section,
@@ -802,6 +823,7 @@ pub(crate) async fn page(
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),
         may_merge: session.identity.can(Permission::MergePatrons),
+        may_restrict: session.identity.can(Permission::ManageRestrictions),
         serial_alerts,
         routing_lists,
     });
@@ -1094,7 +1116,7 @@ pub(crate) async fn circulate(
                 Ok(names) => names,
                 Err(response) => return response,
             };
-            outcome.notices = crate::checkin_line::card_notices(t, barcode, &back, &names);
+            outcome.notices = crate::checkin_line::card_notices(&state, barcode, &back, &names);
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
@@ -1567,7 +1589,7 @@ pub(crate) async fn checked_in(
                     desk: desk.0,
                     carried: returns.carried(),
                 });
-            line.notices = facts(t, code, &back, &names);
+            line.notices = facts(t, code, &back, &names, &state.inner.config.time_zone);
             let dated = returned_line(t, code, &back, returned.as_ref(), &at);
             if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {
                 *first = dated;

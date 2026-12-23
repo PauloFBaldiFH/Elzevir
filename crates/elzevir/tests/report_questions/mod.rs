@@ -5,6 +5,8 @@
 mod blocks;
 mod files;
 mod loans;
+mod pressed;
+mod summaries;
 
 use std::fmt::Write as _;
 use std::net::SocketAddr;
@@ -286,7 +288,7 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
     assert_eq!(barcodes(&last)[..2], ["C1200", "C1196"]);
     assert!(last.contains(r#"aria-sort="descending"><button name="sort" value="1">Barcode"#));
     assert!(last.contains(r#"<input type="hidden" name="q.branch" value="72">"#));
-    assert!(last.contains(r#"<input type="hidden" name="sort" value="-1">"#));
+    assert!(last.contains(r#"<input type="hidden" name="sorted" value="-1">"#));
     assert!(last.contains("<option selected>20</option>"));
     // Every line ties, so they follow the author's order.
     assert_eq!(barcodes(&page("sort=2"))[..2], ["C0004", "C0008"]);
@@ -296,13 +298,31 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
     let odd = page("size=7&page=x&sort=9");
     assert!(odd.contains("Page 1 of 6.") && !odd.contains("aria-sort"));
 
+    // A summary is sorted by its measure, and by its group where lines tie.
+    let mut copied = west.clone();
+    copied["show"] = json!({"summary": {
+        "groups": [{"field": "barcode"}], "measures": [{"of": {"count": "id"}, "title": "Copies"}]
+    }});
+    assert_status(&import(addr, &sender, "Copies by code", &copied), 303);
+    let ranking = |view: &str| {
+        let path = format!("{STUDIO}/2/rodar");
+        run(addr, &sender, &path, &format!("q.branch=72&{view}"))
+    };
+    let ranked = ranking("sort=-2");
+    assert!(
+        ranked.contains(r#"aria-sort="descending"><button name="sort" value="2">Copies"#),
+        "{ranked}"
+    );
+    assert_eq!(barcodes(&ranked)[..2], ["C0004", "C0008"]);
+    assert_eq!(barcodes(&ranking("sort=-1"))[..2], ["C1200", "C1196"]);
+
     let mut first = west;
     first["limit"] = 5.into();
     assert_status(&import(addr, &sender, "First five", &first), 303);
     let five = run(
         addr,
         &sender,
-        &format!("{STUDIO}/2/rodar"),
+        &format!("{STUDIO}/3/rodar"),
         "q.branch=72&sort=-1",
     );
     assert_eq!(barcodes(&five)[..2], ["C0004", "C0008"]);
@@ -351,4 +371,97 @@ fn a_shelf_list_finds_and_sorts_texts_as_the_library_reads_them() {
     assert!(lines.contains("3 lines in the whole report."));
     let none = run(addr, &sender, &path, "q.title=mar");
     assert!(none.contains("No line passes the filter"));
+}
+
+#[test]
+fn a_list_is_one_column_with_its_name_and_sorts_the_report() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 3);
+    db.execute_batch(
+        "INSERT INTO works (id, title) VALUES (72, 'Without copies');
+         INSERT INTO agents (id, kind, heading) VALUES (71, 1, 'Reis, Ana'), (72, 1, 'Lima, Rui');
+         INSERT INTO contributions (work_id, position, agent_id, is_primary) VALUES
+            (71, 0, 71, 1), (71, 1, 72, 0);",
+    )
+    .unwrap();
+    let works = json!({
+        "version": 2, "entity": "work",
+        "show": {"rows": {"columns": [
+            {"field": "title"},
+            {"list": {"of": "contributions"}, "read": {"joined": "agent.heading"}},
+            {"list": {"of": "instances"}, "read": {"measure": {"count": "id"}}}
+        ]}},
+        "filter": {"where": {"field": "id", "is": {"at_least": {"number": 71}}}}
+    });
+    let (_server, addr) = start(data.path());
+    let sender = sign_in(addr, "sender");
+    assert_status(&import(addr, &sender, "Works", &works), 303);
+    let sorted = |by: &str| {
+        let page = run(addr, &sender, &format!("{STUDIO}/1/rodar"), by);
+        assert_status(&page, 200);
+        page
+    };
+    let page = sorted("sort=3");
+    assert!(
+        page.contains(r#"value="2">Contributions · Agent · Heading</button>"#),
+        "{page}"
+    );
+    assert!(page.contains(r#"value="-3">Instances: how many"#), "{page}");
+    let with = "<td>Tales &#60;of&#62; the sea</td><td>Reis, Ana; Lima, Rui</td><td>1</td>";
+    let without = "<td>Without copies</td><td></td><td>0</td>";
+    let place =
+        |page: &str, line: &str| page.find(line).unwrap_or_else(|| panic!("{line}: {page}"));
+    assert!(place(&page, without) < place(&page, with));
+    let turned = sorted("sort=-3");
+    assert!(place(&turned, with) < place(&turned, without));
+}
+
+#[test]
+fn the_block_editor_gets_the_model_with_the_lists_of_this_library() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    stacks(&db);
+    let (_server, addr) = start(data.path());
+    let path = format!("{STUDIO}/blocos");
+    let sender = sign_in(addr, "sender");
+    let answer = request(addr, "GET", &path, &sender, "");
+    assert_status(&answer, 200);
+    let head = answer.to_lowercase();
+    assert!(head.contains("cache-control: no-store") && head.contains("application/json"));
+    let (_, body) = answer.split_once("\r\n\r\n").unwrap();
+    let model: Value = serde_json::from_str(body).unwrap();
+
+    assert_eq!(model["order"][0], "item");
+    assert_eq!(model["words"]["rows"], "List each %1");
+    let field = |entity: &str, name: &str| {
+        let fields = model["entities"][entity]["fields"].as_array().unwrap();
+        fields.iter().find(|field| field["name"] == name).unwrap()
+    };
+    let names = |field: &Value| {
+        let list = usize::try_from(field["list"].as_u64().unwrap()).unwrap();
+        model["lists"][list].clone()
+    };
+    // The names are those of the library, and one list serves every field that uses it.
+    let branches = names(field("branch", "id"));
+    assert!(branches.as_array().unwrap().contains(&json!([72, "West"])));
+    let policies = names(field("item", "policy"));
+    assert!(policies.as_array().unwrap().contains(&json!([71, "Shelf"])));
+    assert_eq!(names(field("item", "lost")), json!([[1, "Yes"], [0, "No"]]));
+    assert_eq!(
+        field("item", "lost")["list"],
+        field("contribution", "is_primary")["list"]
+    );
+    assert_eq!(field("item", "barcode")["list"], Value::Null);
+    assert_eq!(field("item", "call_number")["kind"], "call_number");
+
+    // Only for an account of the Studio.
+    assert_status(&request(addr, "GET", &path, "", ""), 303);
+    db.execute(
+        "DELETE FROM staff_permissions WHERE permission='report_studio'",
+        [],
+    )
+    .unwrap();
+    let refused = request(addr, "GET", &path, &sender, "");
+    assert_status(&refused, 403);
 }

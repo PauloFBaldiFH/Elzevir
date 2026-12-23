@@ -56,12 +56,12 @@ fn every_subject_is_counted_by_a_table() {
     // Counted row by row, by what a column says.
     counted.extend([
         Topic::ChargeTypes,
-        Topic::RestrictionTypes,
         Topic::RecordSources,
         Topic::UnsentNotices,
         Topic::SentNotices,
         Topic::OpenReturnClaims,
         Topic::ResolvedReturnClaims,
+        Topic::PatronConsents,
         Topic::Statistics,
         Topic::EndedTransfers,
     ]);
@@ -234,6 +234,8 @@ fn rows_are_told_apart_by_what_they_say() {
          INSERT INTO `message_queue` VALUES (1,'x','sent'),(2,'x','pending'),(3,'x','failed');\n\
          CREATE TABLE `return_claims` (`id` int, `resolution` varchar(80));\n\
          INSERT INTO `return_claims` VALUES (1,NULL),(2,'FOUND');\n\
+         CREATE TABLE `patron_consent` (`id` int, `type` tinytext);\n\
+         INSERT INTO `patron_consent` VALUES (1,'GDPR_PROCESSING'),(2,'NEWSLETTER');\n\
          CREATE TABLE `statistics` (`type` varchar(16));\n\
          INSERT INTO `statistics` VALUES ('issue'),('localuse'),('return');\n\
          CREATE TABLE `branchtransfers` (`branchtransfer_id` int, `datearrived` datetime, \
@@ -254,6 +256,7 @@ fn rows_are_told_apart_by_what_they_say() {
             counted(Topic::SentNotices, 2),
             counted(Topic::Statistics, 2),
             counted(Topic::EndedTransfers, 1),
+            counted(Topic::PatronConsents, 1),
         ]
     );
 }
@@ -310,6 +313,7 @@ fn what_the_switch_reads_in_part_is_read_here_too() {
         "authorised_values",
         "letter",
         "statistics",
+        "patron_consent",
         "branchtransfers",
     ] {
         assert!(matches!(place(table), Some(Place::Read(_))), "{table}");

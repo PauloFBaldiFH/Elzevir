@@ -13,8 +13,8 @@ use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
-    CancelledHoldAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue,
-    NoticeQueueError, OverdueReport, PendingNotice, PlacedHoldAbout, SerialIssueAbout,
+    CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome,
+    NoticeQueue, NoticeQueueError, OverdueReport, PendingNotice, PlacedHoldAbout, SerialIssueAbout,
     SuggestionAbout,
 };
 use elzevir_domain::auto_renewal::AutoRenewal;
@@ -39,7 +39,7 @@ use crate::calendar::read_calendar;
 use crate::circulation_rules::scope_exists;
 use crate::hold_reminders::STILL_WAITS;
 use crate::notice_destinations::destinations;
-use crate::restrictions::restrict_for_overdues;
+use crate::restrictions::{restrict_for_failed_notice, restrict_for_overdues};
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -290,8 +290,10 @@ struct LoanOut {
 }
 
 fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LoanOut>> {
+    let choice = crate::notice_destinations::notice_email(connection)?;
     let mut statement = connection.prepare(
-        "SELECT l.patron_id, l.branch_id, p.category_id, p.email, l.item_id, l.due
+        "SELECT l.patron_id, l.branch_id, p.category_id, p.email, l.item_id, l.due,
+                p.second_email
          FROM loans l JOIN items i ON i.id = l.item_id JOIN patrons p ON p.id = l.patron_id
          WHERE i.lost = 0
          ORDER BY l.patron_id, l.branch_id, l.id",
@@ -302,11 +304,12 @@ fn loans_out(connection: &Connection) -> rusqlite::Result<Vec<LoanOut>> {
             let due = due.parse().map_err(|error: jiff::Error| {
                 rusqlite::Error::FromSqlConversionFailure(5, Type::Text, error.into())
             })?;
+            let (first, second): (Option<String>, Option<String>) = (row.get(3)?, row.get(6)?);
             Ok(LoanOut {
                 patron: row.get(0)?,
                 branch: row.get(1)?,
                 category: row.get(2)?,
-                email: row.get(3)?,
+                email: choice.pick(first.as_deref(), second.as_deref()),
                 item: row.get(4)?,
                 due,
             })
@@ -397,10 +400,7 @@ pub(crate) fn queue_overdue_notices(
         let Some((category, email)) = patrons.get(patron) else {
             continue;
         };
-        let email = email
-            .as_deref()
-            .map(str::trim)
-            .filter(|email| !email.is_empty());
+        let email = email.as_deref();
         let Some(wanted) = levels_for(&rules, *branch, *category)
             .and_then(|levels| levels.iter().find(|found| found.level == *level))
         else {
@@ -481,29 +481,29 @@ pub(crate) fn mark(
     outcome: NoticeOutcome,
     at: &Zoned,
 ) -> Applied {
-    // The message to the library tells nothing about the patron's own address.
-    let marked: Option<Option<i64>> = connection
+    let marked: Option<(String, i64)> = connection
         .query_row(
             "UPDATE notices SET status = ?2, sent_at = ?3
              WHERE id = ?1 AND status = 'pending'
-             RETURNING CASE WHEN kind <> ?4 THEN patron_id END",
-            params![
-                notice.0,
-                outcome.as_str(),
-                at.to_string(),
-                NoticeTextKind::HoldPlacedToLibrary.as_str()
-            ],
-            |row| row.get(0),
+             RETURNING kind, patron_id",
+            params![notice.0, outcome.as_str(), at.to_string()],
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()
         .map_err(storage)?;
     if outcome == NoticeOutcome::Sent {
         crate::hold_cancellation_notice::forget_sent(connection, notice).map_err(storage)?;
     }
+    // The message to the library tells nothing about the patron's own address.
     let undelivered = marked
-        .flatten()
+        .filter(|(kind, _)| {
+            !NoticeTextKind::from_name(kind).is_some_and(NoticeTextKind::to_library)
+        })
         .filter(|_| outcome != NoticeOutcome::Sent)
-        .map(PatronId);
+        .map(|(_, patron)| PatronId(patron));
+    if let Some(patron) = undelivered.filter(|_| outcome.is_about_the_address()) {
+        restrict_for_failed_notice(connection, patron, &at.to_string()).map_err(storage)?;
+    }
     Ok(WriteOutput::Circulation(CirculationOutput::NoticeMarked {
         undelivered,
     }))
@@ -519,11 +519,12 @@ fn pending(
 ) -> rusqlite::Result<Vec<PendingNotice>> {
     // Only the constant goes into the text; every value is bound.
     let mut statement = connection.prepare_cached(&format!(
-        "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
+        "SELECT n.id, n.to_address, coalesce(p.preferred_name, p.first_name), p.surname, b.name, b.email, n.level,
                 n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
                 n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
                 g.reason, a.title, a.issue, a.published, a.branch, n.expires,
-                c.title, c.reason, p.cardnumber, q.title, q.pickup
+                c.title, c.reason, p.cardnumber, q.title, q.pickup, o.title, o.barcode, o.note,
+                coalesce(nullif(trim(p.email), ''), p.second_email)
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
@@ -531,6 +532,7 @@ fn pending(
          LEFT JOIN notice_serial_issues a ON a.notice_id = n.id
          LEFT JOIN notice_cancelled_holds c ON c.notice_id = n.id
          LEFT JOIN notice_placed_holds q ON q.notice_id = n.id
+         LEFT JOIN notice_loan_notes o ON o.notice_id = n.id
          LEFT JOIN notice_texts t
              ON n.transport <> 'mobile'
             AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
@@ -559,6 +561,7 @@ fn pending(
                 cancelled: (row.get(22)?, row.get(23)?),
                 card: row.get(24)?,
                 placed: (row.get(25)?, row.get(26)?),
+                loan_note: (row.get(27)?, row.get(28)?, row.get(29)?),
                 payment: match NoticeTextKind::from_name(&kind) {
                     Some(NoticeTextKind::Payment) => {
                         payment(connection, row.get(0)?, PaymentKind::Payment)?
@@ -580,8 +583,13 @@ fn pending(
                     .filter(|address| !address.trim().is_empty()),
                 name: first.map_or_else(|| surname.clone(), |first| format!("{first} {surname}")),
                 library: row.get(4)?,
+                // The branch answers the patron who wrote the note (loan-notes.md, item 9).
                 reply_to: row
-                    .get::<_, Option<String>>(5)?
+                    .get::<_, Option<String>>(if kind == NoticeTextKind::LoanNote.as_str() {
+                        30
+                    } else {
+                        5
+                    })?
                     .filter(|email| !email.trim().is_empty()),
                 about,
                 items: Vec::new(),
@@ -611,14 +619,15 @@ fn pending(
 /// What a notice keeps of what it is about, as it was when queued: a decision notice its
 /// suggestion's title, author and reason, an alert its serial issue, the notice of an
 /// enrolment that ends its last day, that of a cancelled hold its title and reason, that
-/// of a hold placed its title and pickup branch, and a receipt its payment; `None` for other
-/// notices. The card number is the patron's of now.
+/// of a hold placed its title and pickup branch, that of a note its loan and text, and a
+/// receipt its payment; `None` for other notices. The card number is the patron's of now.
 struct Kept {
     suggestion: (Option<String>, Option<String>, Option<String>),
     serial: Option<SerialIssueAbout>,
     expires: Option<String>,
     cancelled: (Option<String>, Option<String>),
     placed: (Option<String>, Option<String>),
+    loan_note: (Option<String>, Option<String>, Option<String>),
     card: String,
     payment: Option<PaymentAbout>,
 }
@@ -676,6 +685,14 @@ fn about(
                 title: title?,
                 pickup: pickup?,
                 card: kept.card,
+            }));
+        }
+        Some(NoticeTextKind::LoanNote) => {
+            let (title, barcode, note) = kept.loan_note;
+            return Some(NoticeAbout::LoanNote(LoanNoteAbout {
+                title: title?,
+                barcode: barcode?,
+                note: note?,
             }));
         }
         Some(NoticeTextKind::Renewed) => return Some(NoticeAbout::Renewed),
