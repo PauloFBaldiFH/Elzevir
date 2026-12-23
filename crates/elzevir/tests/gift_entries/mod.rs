@@ -316,6 +316,45 @@ fn the_papers_of_a_patron_are_for_who_may_see_patrons_and_are_logged() {
     assert_eq!(number(data.path(), opened), 1);
 }
 
+#[test]
+fn the_report_has_a_line_for_each_entry_and_names_no_donor() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::sign_in(address, "gifts");
+    desk.add("Ágata Fictícia");
+    let page = desk.give("gift", "agata");
+    desk.write_down(&page, "O rio fictício");
+    let refused = desk.write_down(&page, "O mar fictício");
+    let fields = [("row_version", "1"), ("destination", "discarded")];
+    desk.sent(&format!("{refused}/recusar"), &fields);
+    let asked = |from, to| {
+        let query = format!("relatorio=entradas&de={from}&ate={to}");
+        format!("/equipe/relatorios?{query}")
+    };
+    let report = desk.get(&asked("2026-03-10", "2026-03-10"));
+    assert_status(&report, 200);
+    assert!(
+        report.contains("<td>Gift 1</td><td>2026-03-10</td>"),
+        "{report}"
+    );
+    assert!(report.contains("<td>2</td><td>0</td><td>1</td><td>1</td>"));
+    assert!(!report.contains("gata"), "{report}");
+    let csv = desk.get(&format!(
+        "{}&formato=csv",
+        asked("2026-03-01", "2026-03-31")
+    ));
+    assert!(csv.contains("relatorio-entradas.csv"));
+    let lines: Vec<&str> = csv.lines().rev().take(3).collect();
+    assert_eq!(lines[0], "Total,,,2,0,1,1");
+    assert!(lines[1].starts_with("Gift 1,2026-03-10,") && lines[1].ends_with(",2,0,1,1"));
+    assert!(lines[2].ends_with("Copies that came,Accepted,Refused,Copies waiting"));
+    let before = desk.get(&asked("2026-01-01", "2026-03-09"));
+    assert!(before.contains("<td>Total</td><td></td><td></td><td>0</td>"));
+    let backwards = desk.get(&asked("2026-03-10", "2026-03-01"));
+    assert_status(&backwards, 422);
+}
+
 /// What the database of `data` answers to `sql`.
 fn number(data: &Path, sql: &str) -> i64 {
     rusqlite::Connection::open(data.join("elzevir.db"))

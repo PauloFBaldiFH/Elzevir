@@ -18,10 +18,12 @@ pub mod spreadsheet;
 pub mod sql;
 pub mod studio;
 
+use elzevir_domain::acquisitions::gift::GiftKind;
 use elzevir_domain::catalog::{BranchId, Money};
 use jiff::civil::{Date, DateTime};
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
+use crate::gifts::{CopyCounts, GiftEntryId};
 use crate::material::ContentKind;
 
 /// Comparison text for guided requests and private title searches.
@@ -34,6 +36,21 @@ pub fn search_text(text: &str) -> String {
         .flat_map(char::to_lowercase)
         .collect();
     folded.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// One entry without a purchase, for the report of entries (item 9e). It names no donor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GiftLine {
+    /// Which entry.
+    pub entry: GiftEntryId,
+    /// A gift or an exchange.
+    pub kind: GiftKind,
+    /// The day it came.
+    pub received_on: Date,
+    /// The branch that received it.
+    pub branch: String,
+    /// Its copies, by what became of them.
+    pub copies: CopyCounts,
 }
 
 /// The days a report counts, both included (item 1).
@@ -548,6 +565,14 @@ pub trait ReportReader: Send + Sync {
     ///
     /// When storage fails.
     fn patrons(&self, since: Date) -> Result<Vec<PatronsLine>, ReportError>;
+
+    /// What came without a purchase in `period`, an entry a line, the first received
+    /// first (items 9e to 9g).
+    ///
+    /// # Errors
+    ///
+    /// When the store does not answer.
+    fn gifts(&self, period: Period) -> Result<Vec<GiftLine>, ReportError>;
 }
 
 #[cfg(test)]

@@ -8,7 +8,7 @@ It is delivered in three parts:
 
 - **Part 1**: the donor, with its own data protection rules (items 1 to 14), in two pull requests: **1a** the rules, the storage, the commands, the permission and what protects the data; **1b** the pages.
 - **Part 2**: the entry, its titles, accepted or refused, and the Items made from them, in four pull requests: **2a** the rules, the storage and the commands (items 17 to 26); **2b** the pages (items 27 to 30); **2c** accepting a title on its page (item 31); **2d** how an Item came as a filter of the staff search and in the RDF export.
-- **Part 3**: the papers and the report, in two pull requests: **3a** the agreement and the letter of thanks (items 32 to 35); **3b** the report of entries.
+- **Part 3**: the papers and the report, in two pull requests: **3a** the agreement and the letter of thanks (items 32 to 35); **3b** the report of entries (item 36).
 
 ## 1. Behavior
 
@@ -76,6 +76,10 @@ It is delivered in three parts:
     gift_agreement = "modelos/termo.typ"
     gift_thanks = "modelos/agradecimento.typ"
     ```
+
+### The report (part 3b)
+
+36. **What came in a period.** The report of what came without a purchase ([reports](../operations/reports.md), items 9e to 9g) has one line for each entry, with how many copies came, were accepted, were refused and wait. It is the way to say in the library's annual figures how much of the collection was given.
 
 ## 2. Origin in Koha
 
