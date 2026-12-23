@@ -651,11 +651,10 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
         }
         ChoiceKey::DependentPrefillFields => {
             let resolved = policy.dependent_prefill_fields();
-            let set = OptionSet::of(resolved.value.iter().map(SharedField::name));
-            Resolved {
-                value: ChoiceValue::OptionSet(set.unwrap_or(OptionSet::EMPTY)),
-                source: resolved.source,
-            }
+            set_of(
+                resolved.value.iter().map(SharedField::name),
+                resolved.source,
+            )
         }
         ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
         ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
