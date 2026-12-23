@@ -97,6 +97,7 @@ pub mod hub_series;
 pub mod identity;
 pub mod import;
 pub mod import_detection;
+pub mod in_library;
 pub mod instance_move;
 pub mod inventory;
 pub mod invoice_adjustments;

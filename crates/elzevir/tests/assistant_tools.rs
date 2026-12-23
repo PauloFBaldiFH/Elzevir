@@ -426,6 +426,7 @@ fn the_other_editions_get_references_too() {
                 date: Some("2010".to_owned()),
                 ..NewInstance::default()
             },
+            source: None,
         })),
     );
     let (_, read, _) = library.call(

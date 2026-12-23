@@ -360,6 +360,9 @@ pub struct NewInstanceOfWork {
     pub work: WorkId,
     /// The Instance.
     pub instance: NewInstance,
+    /// The record it was copied from (MARC21 ISO 2709, UTF-8), kept byte for byte.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<Vec<u8>>,
 }
 
 /// An edit of a Work, read at `row_version`.

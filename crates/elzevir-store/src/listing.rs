@@ -73,8 +73,8 @@ impl CatalogListing for ElzevirStore {
     }
 }
 
-/// The owner of a barcode (unique) or of an ISBN match key (the oldest Instance, as in
-/// matching).
+/// The owner of a barcode (unique), of an ISBN or ISSN match key (the oldest Instance, as
+/// in matching), or of the number a source gave.
 fn owner_of(c: &Connection, code: ScanCode<'_>) -> Result<Option<Scanned>, rusqlite::Error> {
     let owner = |row: &rusqlite::Row<'_>| {
         let work: i64 = row.get(0)?;
@@ -86,6 +86,10 @@ fn owner_of(c: &Connection, code: ScanCode<'_>) -> Result<Option<Scanned>, rusql
             instance: InstanceId(row.get(2)?),
             item: row.get::<_, Option<i64>>(3)?.map(ItemId),
         })
+    };
+    let rule = match code {
+        ScanCode::Issn(_) => MatchRule::Issn,
+        _ => MatchRule::Isbn,
     };
     match code {
         ScanCode::Barcode(barcode) => c
@@ -99,7 +103,7 @@ fn owner_of(c: &Connection, code: ScanCode<'_>) -> Result<Option<Scanned>, rusql
                 owner,
             )
             .optional(),
-        ScanCode::Isbn(key) => c
+        ScanCode::Isbn(key) | ScanCode::Issn(key) => c
             .query_row(
                 "SELECT works.id, works.hub_id, instances.id, NULL
                  FROM match_keys
@@ -107,7 +111,23 @@ fn owner_of(c: &Connection, code: ScanCode<'_>) -> Result<Option<Scanned>, rusql
                  JOIN works ON works.id = instances.work_id
                  WHERE match_keys.rule = ?1 AND match_keys.key = ?2
                  ORDER BY instances.id LIMIT 1",
-                params![MatchRule::Isbn.code(), key],
+                params![rule.code(), key],
+                owner,
+            )
+            .optional(),
+        ScanCode::Source {
+            origin,
+            system,
+            number,
+        } => c
+            .query_row(
+                "SELECT works.id, works.hub_id, instances.id, NULL
+                 FROM import_identities AS known
+                 JOIN instances ON instances.id = known.instance_id
+                 JOIN works ON works.id = instances.work_id
+                 WHERE known.origin = ?1 AND known.entity = 'instance'
+                   AND known.system = ?2 AND known.external_id = ?3",
+                params![origin, system, number],
                 owner,
             )
             .optional(),

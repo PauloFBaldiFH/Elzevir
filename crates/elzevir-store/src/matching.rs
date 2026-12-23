@@ -636,7 +636,12 @@ pub(crate) fn replace_description(
     insert_identifiers(connection, instance.0, &description.identifiers)?;
     insert_notes(connection, instance.0, &description.notes)?;
     store_record_descriptions(connection, work, instance.0, record)?;
-    store_source_and_keys(connection, instance, record)?;
+    store_source_and_keys(
+        connection,
+        instance,
+        &record.instance,
+        record.source.as_deref(),
+    )?;
     let mut siblings = connection
         .prepare_cached("SELECT id FROM instances WHERE work_id = ?1 ORDER BY id")
         .map_err(StoreError::from)?;
