@@ -2,6 +2,7 @@
 //! The definitions of a person and of the institution, and their revisions, on the single
 //! writer. Two changes that start from the same revision never overwrite one another.
 
+pub(crate) mod address;
 pub(crate) mod institution;
 #[cfg(test)]
 mod institution_tests;

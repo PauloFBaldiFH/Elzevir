@@ -1,3 +1,7 @@
+-- Undo migration 294 (the reports that answer by address).
+DROP TABLE report_answers;
+DROP TABLE report_keys;
+DROP TABLE report_addresses;
 -- Undo migration 293 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;

@@ -119,6 +119,7 @@ impl Library {
             ran_on,
             answered: answered(),
             whole,
+            by_address: None,
         };
         self.store.keep_result(StaffId(EAST), keep)
     }

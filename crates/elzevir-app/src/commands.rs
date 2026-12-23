@@ -4,6 +4,7 @@
 //! Every change to an institution's data is one of these values, sent to the writer
 //! thread. Commands that change credentials use a separate audit payload.
 
+use crate::reports::address::{AddressChange, Validity};
 use crate::reports::studio::LibraryChange;
 use crate::restrictions::StaffRestrictionCommand;
 use std::collections::BTreeSet;
@@ -102,6 +103,9 @@ pub enum WriteCommand {
         /// Which one.
         result: crate::reports::kept::ResultId,
     },
+    /// A change to what answers by address, and the keys (reports.md, "Reports by address").
+    #[serde(skip)]
+    ChangeReportAddress(StaffId, crate::reports::address::AddressChange),
     /// `reports.bring_groups`: the groups of reports the switch from Koha found, by name. One
     /// already here stays as it is (reports.md, "Reports of the institution", item 8).
     #[serde(skip)]
@@ -308,6 +312,17 @@ enum AuditPayload<'a> {
     ReportResultDeleted {
         report_id: i64,
         result: i64,
+    },
+    ReportAddress {
+        report_id: i64,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        minutes: Option<i64>,
+    },
+    ReportKey {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        name: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        key: Option<i64>,
     },
     ReportShare {
         report_id: i64,
@@ -1050,6 +1065,28 @@ impl WriteCommand {
                 report_id: *report_id,
                 result: result.0,
             },
+            // Never the hash of a key.
+            Self::ChangeReportAddress(_, change) => match change {
+                AddressChange::Mark {
+                    report_id,
+                    validity,
+                } => AuditPayload::ReportAddress {
+                    report_id: *report_id,
+                    minutes: validity.map(Validity::minutes),
+                },
+                AddressChange::Publish { report_id, .. } => AuditPayload::ReportAddress {
+                    report_id: *report_id,
+                    minutes: None,
+                },
+                AddressChange::NewKey(key) => AuditPayload::ReportKey {
+                    name: Some(&key.name),
+                    key: None,
+                },
+                AddressChange::DeleteKey(key) => AuditPayload::ReportKey {
+                    name: None,
+                    key: Some(key.0),
+                },
+            },
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
                 previous_revision: draft.revision,
@@ -1176,6 +1213,7 @@ impl WriteCommand {
             Self::ChangeReportGroup { .. } => "reports.group",
             Self::KeepReportResult(..) => "reports.keep",
             Self::DeleteReportResult { .. } => "reports.delete_result",
+            Self::ChangeReportAddress(_, change) => change.kind(),
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -1267,9 +1305,17 @@ impl WriteCommand {
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
-            | Self::DeleteReportResult { .. } => Permission::RunReports,
+            | Self::DeleteReportResult { .. }
+            | Self::ChangeReportAddress(
+                _,
+                AddressChange::NewKey(_) | AddressChange::DeleteKey(_),
+            ) => Permission::RunReports,
+            Self::ChangeReportAddress(_, AddressChange::Publish { public: true, .. }) => {
+                Permission::System
+            }
             Self::SaveReport(_, _)
             | Self::ChangeReportLibrary { .. }
+            | Self::ChangeReportAddress(_, _)
             | Self::ChangeReportGroup { .. } => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
             Self::Content(_) => Permission::NewsAndPages,
@@ -1509,6 +1555,10 @@ impl WriteCommand {
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
             | Self::DeleteReportResult { .. }
+            | Self::ChangeReportAddress(
+                _,
+                AddressChange::NewKey(_) | AddressChange::DeleteKey(_),
+            )
             | Self::ChangeReportLibrary {
                 change: LibraryChange::Favorite(_),
                 ..

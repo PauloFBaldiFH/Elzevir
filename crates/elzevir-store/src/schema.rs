@@ -1255,6 +1255,8 @@ const MIGRATIONS: &[&str] = &[
     // 293: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
+    // 294: the reports that answer by address (reports.md, "Reports by address").
+    include_str!("report_addresses.sql"),
 ];
 
 /// The migration that creates `match_keys`.
