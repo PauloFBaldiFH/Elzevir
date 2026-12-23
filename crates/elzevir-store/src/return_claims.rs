@@ -1,0 +1,503 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `circ.claim_returned` and `circ.settle_return_claim`: what patrons say they already
+//! returned, and how each claim ends (docs/specs/circulation/return-claims.md).
+//!
+//! Whatever finds a lost Item goes through [`crate::lost_found::found`], and whatever gives
+//! one up through [`crate::item_status`]; both settle the open claim here, so a claim never
+//! stays open on an Item in hand.
+
+use elzevir_app::audit_entities::AuditEntity;
+use elzevir_app::circulation_rules::{CirculationDeskError, CirculationOutput, CirculationRefusal};
+use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::item_status::{ItemStatusRefusal, LostFound, MAX_STATUS_NUMBER};
+use elzevir_app::loans::LoanId;
+use elzevir_app::return_claims::{
+    ClaimDone, ClaimSettlement, MakeClaim, ReturnClaim, ReturnClaimCommand, ReturnClaimId,
+    ReturnClaimReader, ReturnClaimRefusal, SettleClaim,
+};
+use elzevir_domain::account::OverdueStatus;
+use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
+use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
+use elzevir_domain::return_claim::{ClaimOutcome, ClaimRefusal, ClaimedLoan, claim};
+use jiff::Zoned;
+use rusqlite::types::Type;
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::accounts::{OverdueLoan, close_overdue};
+use crate::circulation_rules::read_rules;
+use crate::long_overdue::{charged_for_loss, post_charges, processing_fee};
+use crate::lost_found::{FoundAt, give_back, undo_charges};
+use crate::returns::close_loan;
+use crate::writer::WriteTx;
+use crate::{CommandFailed, ElzevirStore, StoreError};
+
+type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
+
+const fn refused(refusal: ReturnClaimRefusal) -> CommandFailed<WriteRefusal> {
+    CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::ReturnClaim(
+        refusal,
+    )))
+}
+
+fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
+    StoreError::from(error).into()
+}
+
+fn done(claim: ReturnClaimId) -> ClaimDone {
+    ClaimDone {
+        claim,
+        charged: Vec::new(),
+        given_back: LostFound::default(),
+    }
+}
+
+fn answer(done: ClaimDone) -> WriteOutput {
+    WriteOutput::Circulation(CirculationOutput::ReturnClaim(Box::new(done)))
+}
+
+const fn outcome_code(outcome: ClaimOutcome) -> &'static str {
+    match outcome {
+        ClaimOutcome::FoundHere => "found",
+        ClaimOutcome::BroughtByPatron => "brought",
+        ClaimOutcome::Lost => "lost",
+        ClaimOutcome::Withdrawn => "withdrawn",
+    }
+}
+
+fn outcome(code: &str) -> Option<ClaimOutcome> {
+    [
+        ClaimOutcome::FoundHere,
+        ClaimOutcome::BroughtByPatron,
+        ClaimOutcome::Lost,
+        ClaimOutcome::Withdrawn,
+    ]
+    .into_iter()
+    .find(|outcome| outcome_code(*outcome) == code)
+}
+
+/// Applies one command on claims inside the writer's transaction.
+pub(crate) fn apply(tx: &WriteTx<'_>, command: &ReturnClaimCommand) -> Applied {
+    let connection = tx.connection();
+    match command {
+        ReturnClaimCommand::Make(asked) => {
+            make(connection, asked, (tx.actor(), &tx.circulation_policy()?))
+        }
+        ReturnClaimCommand::Settle(asked) => settle(connection, asked),
+    }
+}
+
+/// The loan to claim and its Item.
+struct Loan {
+    lost: i64,
+    holding: BranchId,
+    policy: PolicyId,
+    replacement_price: Option<Money>,
+}
+
+fn open_loan(connection: &Connection, asked: &MakeClaim) -> rusqlite::Result<Option<Loan>> {
+    connection
+        .query_row(
+            "SELECT i.lost, i.holding_branch, i.policy_id, i.replacement_price_cents
+             FROM loans l JOIN items i ON i.id = l.item_id
+             WHERE l.id = ?1 AND l.patron_id = ?2 AND l.item_id = ?3",
+            params![asked.loan.0, asked.patron.0, asked.item.0],
+            |row| {
+                Ok(Loan {
+                    lost: row.get(0)?,
+                    holding: BranchId(row.get(1)?),
+                    policy: PolicyId(row.get(2)?),
+                    replacement_price: row.get::<_, Option<i64>>(3)?.map(Money),
+                })
+            },
+        )
+        .optional()
+}
+
+/// Opens a claim (items 1 to 7).
+///
+/// Koha: `Koha::Checkout::claim_returned`.
+fn make(
+    connection: &Connection,
+    asked: &MakeClaim,
+    (actor, policy): (Option<i64>, &CirculationPolicy),
+) -> Applied {
+    let note = asked.checked_note().map_err(refused)?;
+    let loan = open_loan(connection, asked)
+        .map_err(storage)?
+        .ok_or(refused(ReturnClaimRefusal::NotOnLoan))?;
+    let earlier = claim_of_loan(connection, asked.loan).map_err(storage)?;
+    let rules = read_rules(connection).map_err(storage)?;
+    let facts = ClaimedLoan {
+        lost: loan.lost,
+        claimed: earlier.is_some(),
+        charged: charged_for_loss(connection, asked.loan.0).map_err(storage)?,
+        processing_fee: processing_fee(&rules, loan.holding, loan.policy),
+        replacement_price: loan.replacement_price,
+    };
+    let charge = policy.return_claim_charge().value.charges(asked.charge);
+    let made = claim(&facts, policy.return_claim_status(), charge).map_err(
+        |ClaimRefusal::AlreadyClaimed| {
+            refused(ReturnClaimRefusal::AlreadyClaimed {
+                on: earlier.map_or_else(|| asked.at.date(), |made| made.date()),
+            })
+        },
+    )?;
+    let at = asked.at.to_string();
+    let about = OverdueLoan {
+        loan: asked.loan.0,
+        patron: asked.patron,
+        item: asked.item.0,
+        branch: loan.holding,
+    };
+    if made.fine_lost {
+        close_overdue(
+            connection,
+            asked.patron,
+            asked.item.0,
+            OverdueStatus::Lost,
+            &at,
+        )
+        .map_err(storage)?;
+    }
+    post_charges(connection, &about, &made.charges, &at).map_err(storage)?;
+    if made.lost != loan.lost {
+        set_lost(connection, asked.item, made.lost, &at).map_err(storage)?;
+    }
+    let given_back = if asked.give_back {
+        let place = FoundAt::desk(asked.desk);
+        give_back(connection, &rules, asked.item.0, place, (&asked.at, policy)).map_err(storage)?
+    } else {
+        LostFound::default()
+    };
+    connection
+        .execute(
+            "INSERT INTO return_claims (patron_id, loan_id, item_id, made_at, made_by, note,
+                                        status_given, charged)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                asked.patron.0,
+                asked.loan.0,
+                asked.item.0,
+                at,
+                actor,
+                note,
+                Some(made.lost).filter(|lost| *lost != loan.lost),
+                !made.charges.is_empty()
+            ],
+        )
+        .map_err(storage)?;
+    Ok(answer(ClaimDone {
+        charged: made.charges,
+        given_back,
+        ..done(ReturnClaimId(connection.last_insert_rowid()))
+    }))
+}
+
+/// When the loan was claimed, if it was and the claim was not a mistake (item 1).
+fn claim_of_loan(connection: &Connection, loan: LoanId) -> rusqlite::Result<Option<Zoned>> {
+    connection
+        .query_row(
+            "SELECT made_at FROM return_claims
+             WHERE loan_id = ?1 AND outcome IS NOT 'withdrawn'",
+            [loan.0],
+            |row| crate::returns::moment(row, 0),
+        )
+        .optional()
+}
+
+/// Gives the Item the lost status `to`, keeping the moment it was first lost.
+fn set_lost(connection: &Connection, item: ItemId, to: i64, at: &str) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE items SET lost = ?2,
+                lost_on = CASE WHEN ?2 = 0 THEN NULL ELSE coalesce(lost_on, ?3) END,
+                row_version = row_version + 1
+         WHERE id = ?1",
+        params![item.0, to, at],
+    )?;
+    Ok(())
+}
+
+/// A claim as settling it needs it.
+struct Claim {
+    id: ReturnClaimId,
+    patron: PatronId,
+    loan: i64,
+    status_given: Option<i64>,
+    charged: bool,
+    outcome: Option<ClaimOutcome>,
+}
+
+const CLAIM: &str = "SELECT id, patron_id, loan_id, status_given, charged, outcome
+                     FROM return_claims";
+
+fn read_claim(row: &rusqlite::Row<'_>) -> rusqlite::Result<Claim> {
+    Ok(Claim {
+        id: ReturnClaimId(row.get(0)?),
+        patron: PatronId(row.get(1)?),
+        loan: row.get(2)?,
+        status_given: row.get(3)?,
+        charged: row.get(4)?,
+        outcome: read_outcome(row, 5)?,
+    })
+}
+
+fn read_outcome(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<Option<ClaimOutcome>> {
+    let code: Option<String> = row.get(column)?;
+    code.map(|code| {
+        outcome(&code).ok_or_else(|| {
+            rusqlite::Error::FromSqlConversionFailure(column, Type::Text, code.into())
+        })
+    })
+    .transpose()
+}
+
+/// The open claim of an Item. It is about one loan, and an Item has one loan at a time.
+fn open_claim(connection: &Connection, item: i64) -> rusqlite::Result<Option<Claim>> {
+    connection
+        .query_row(
+            &format!("{CLAIM} WHERE item_id = ?1 AND outcome IS NULL ORDER BY id DESC LIMIT 1"),
+            [item],
+            read_claim,
+        )
+        .optional()
+}
+
+/// Where the Item is, while the loan is open.
+fn still_out(connection: &Connection, loan: i64) -> rusqlite::Result<Option<BranchId>> {
+    connection
+        .query_row(
+            "SELECT i.holding_branch FROM loans l JOIN items i ON i.id = l.item_id
+             WHERE l.id = ?1",
+            [loan],
+            |row| row.get(0).map(BranchId),
+        )
+        .optional()
+}
+
+fn close(
+    connection: &Connection,
+    claim: ReturnClaimId,
+    outcome: ClaimOutcome,
+    at: &str,
+) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE return_claims SET outcome = ?2, settled_at = ?3,
+                found_at = CASE WHEN ?2 = 'found' THEN ?3 END
+         WHERE id = ?1",
+        params![claim.0, outcome_code(outcome), at],
+    )?;
+    Ok(())
+}
+
+/// Settles a claim by hand (items 10, 11 and 14).
+fn settle(connection: &Connection, asked: &SettleClaim) -> Applied {
+    let claim = connection
+        .query_row(
+            &format!("{CLAIM} WHERE id = ?1 AND patron_id = ?2 AND item_id = ?3"),
+            params![asked.claim.0, asked.patron.0, asked.item.0],
+            read_claim,
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or(refused(ReturnClaimRefusal::UnknownClaim))?;
+    let expected = match asked.how {
+        ClaimSettlement::BroughtByPatron => Some(ClaimOutcome::FoundHere),
+        ClaimSettlement::Lost { .. } | ClaimSettlement::Withdrawn => None,
+    };
+    if claim.outcome != expected {
+        return Err(refused(ReturnClaimRefusal::Stale {
+            outcome: claim.outcome,
+        }));
+    }
+    match asked.how {
+        ClaimSettlement::BroughtByPatron => {
+            connection
+                .execute(
+                    "UPDATE return_claims SET outcome = 'brought' WHERE id = ?1",
+                    [claim.id.0],
+                )
+                .map_err(storage)?;
+            Ok(answer(done(claim.id)))
+        }
+        ClaimSettlement::Lost { status } => give_up(connection, asked, &claim, status),
+        ClaimSettlement::Withdrawn => withdraw(connection, asked, &claim),
+    }
+}
+
+/// The Item is given up: it gets the lost status the staff chose, and the patron is charged
+/// and the loan ends as at the Item's page (item 11).
+///
+/// Koha: `C4::Circulation::LostItem`.
+fn give_up(connection: &Connection, asked: &SettleClaim, claim: &Claim, status: i64) -> Applied {
+    if !(1..=MAX_STATUS_NUMBER).contains(&status) {
+        return Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::ItemStatus(ItemStatusRefusal::BadNumber),
+        )));
+    }
+    let at = asked.at.to_string();
+    set_lost(connection, asked.item, status, &at).map_err(storage)?;
+    let changed =
+        crate::item_status::declare_lost(connection, asked.item, &asked.at).map_err(storage)?;
+    // An Item deleted since the claim has nothing to declare; its claim ends all the same.
+    item_given_up(connection, asked.item, &at).map_err(storage)?;
+    Ok(answer(ClaimDone {
+        charged: changed.charged,
+        ..done(claim.id)
+    }))
+}
+
+/// The claim was a mistake: what it did is undone, and the loan goes on with its fine
+/// counted from the due date (item 14).
+fn withdraw(connection: &Connection, asked: &SettleClaim, claim: &Claim) -> Applied {
+    if still_out(connection, claim.loan)
+        .map_err(storage)?
+        .is_none()
+    {
+        return Err(refused(ReturnClaimRefusal::NotOnLoan));
+    }
+    let at = asked.at.to_string();
+    let given_back = if claim.charged {
+        undo_charges(connection, asked.item.0, asked.desk, &at).map_err(storage)?
+    } else {
+        LostFound::default()
+    };
+    connection
+        .execute(
+            "UPDATE account_lines SET status = ?2, updated_at = ?3
+             WHERE loan_id = ?1 AND debit_type = 'OVERDUE' AND status = ?4",
+            params![
+                claim.loan,
+                OverdueStatus::Unreturned.code(),
+                at,
+                OverdueStatus::Lost.code()
+            ],
+        )
+        .map_err(storage)?;
+    if let Some(given) = claim.status_given {
+        // Another status, set at the Item's page meanwhile, is the staff's and stays.
+        connection
+            .execute(
+                "UPDATE items SET lost = 0, lost_on = NULL, row_version = row_version + 1
+                 WHERE id = ?1 AND lost = ?2",
+                params![asked.item.0, given],
+            )
+            .map_err(storage)?;
+    }
+    close(connection, claim.id, ClaimOutcome::Withdrawn, &at).map_err(storage)?;
+    Ok(answer(ClaimDone {
+        given_back,
+        ..done(claim.id)
+    }))
+}
+
+/// The Item turned up at `place`: its open claim is settled in the patron's favor and the
+/// loan ends, if a check-in has not ended it already (items 8 and 9). An Item given up before
+/// gets the day in its claim (item 13).
+///
+/// Koha: `C4::Circulation::AddReturn` with `AutoClaimReturnStatusOnCheckin`, and
+/// `circ/circulation.pl` with `AutoClaimReturnStatusOnCheckout`.
+pub(crate) fn item_found(
+    connection: &Connection,
+    item: i64,
+    place: FoundAt,
+    at: &str,
+) -> rusqlite::Result<Option<ReturnClaimId>> {
+    let Some(claim) = open_claim(connection, item)? else {
+        connection.execute(
+            "UPDATE return_claims SET found_at = ?2
+             WHERE id = (SELECT id FROM return_claims WHERE item_id = ?1
+                         ORDER BY id DESC LIMIT 1)
+               AND outcome = 'lost' AND found_at IS NULL",
+            params![item, at],
+        )?;
+        return Ok(None);
+    };
+    close(connection, claim.id, ClaimOutcome::FoundHere, at)?;
+    if let Some(holding) = still_out(connection, claim.loan)? {
+        close_overdue(connection, claim.patron, item, OverdueStatus::Returned, at)?;
+        close_loan(connection, claim.loan, at, place.desk.unwrap_or(holding))?;
+    }
+    Ok(Some(claim.id))
+}
+
+/// The Item is lost for good: its open claim, if any, is settled so (item 11).
+pub(crate) fn item_given_up(
+    connection: &Connection,
+    item: ItemId,
+    at: &str,
+) -> rusqlite::Result<()> {
+    if let Some(claim) = open_claim(connection, item.0)? {
+        close(connection, claim.id, ClaimOutcome::Lost, at)?;
+    }
+    Ok(())
+}
+
+/// Ends the loan whose charge for the loss was paid or written off to the last cent (item 6).
+/// Only a claim, or Koha before the switch, leaves such a loan open.
+///
+/// Koha: `Koha::Account::Line::apply`, with `onpayment` in `MarkLostItemsAsReturned`.
+pub(crate) fn loss_settled(connection: &Connection, debit: i64, at: &str) -> rusqlite::Result<()> {
+    let loan: Option<i64> = connection
+        .query_row(
+            "SELECT l.id FROM account_lines a
+             JOIN loans l ON l.id = a.loan_id AND l.item_id = a.item_id
+             WHERE a.id = ?1 AND a.debit_type = 'LOST' AND a.outstanding = 0",
+            [debit],
+            |row| row.get(0),
+        )
+        .optional()?;
+    if let Some(loan) = loan
+        && let Some(holding) = still_out(connection, loan)?
+    {
+        close_loan(connection, loan, at, holding)?;
+    }
+    Ok(())
+}
+
+/// Anonymizing the patron takes the notes of their claims out of the audit log, whose
+/// commands name the patron by id (docs/specs/circulation/lgpd.md, item 5).
+pub(crate) fn scrub_history(connection: &Connection, patron: PatronId) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE audit_log
+         SET command = json_remove(command, '$.Circulation.ReturnClaim.Make.note')
+         WHERE kind = 'circ.claim_returned'
+           AND seq IN (SELECT audit_seq FROM audit_entities
+                       WHERE entity_kind = ?2 AND entity_id = ?1)",
+        params![patron.0, AuditEntity::Patron.number()],
+    )?;
+    Ok(())
+}
+
+impl ReturnClaimReader for ElzevirStore {
+    fn return_claims(&self, patron: PatronId) -> Result<Vec<ReturnClaim>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let mut statement = c.prepare_cached(
+                    "SELECT id, item_id, loan_id, made_at, note, outcome, settled_at, found_at
+                     FROM return_claims WHERE patron_id = ?1 ORDER BY id DESC",
+                )?;
+                let optional = |row: &rusqlite::Row<'_>, column: usize| {
+                    row.get_ref(column)?
+                        .as_str_or_null()?
+                        .map(|_| crate::returns::moment(row, column))
+                        .transpose()
+                };
+                statement
+                    .query_map([patron.0], |row| {
+                        Ok(ReturnClaim {
+                            id: ReturnClaimId(row.get(0)?),
+                            patron,
+                            item: ItemId(row.get(1)?),
+                            loan: LoanId(row.get(2)?),
+                            made: crate::returns::moment(row, 3)?,
+                            note: row.get(4)?,
+                            settled: read_outcome(row, 5)?.zip(optional(row, 6)?),
+                            found: optional(row, 7)?,
+                        })
+                    })?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .map_err(|error| CirculationDeskError::Unavailable(error.to_string()))
+    }
+}

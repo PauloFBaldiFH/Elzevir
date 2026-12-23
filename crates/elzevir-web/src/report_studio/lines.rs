@@ -158,6 +158,7 @@ const fn channel_key(channel: HoldChannel) -> &'static str {
         HoldChannel::Patron => "studio-hold-by-patron",
         HoldChannel::RoutingList => "studio-hold-by-routing-list",
         HoldChannel::Imported => "studio-hold-imported",
+        HoldChannel::Suggestion => "studio-hold-by-suggestion",
     }
 }
 

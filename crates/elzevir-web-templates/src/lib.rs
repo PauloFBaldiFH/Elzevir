@@ -10,6 +10,7 @@ pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
 mod report_institution;
 mod report_run;
+mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
 pub use staff_invoices::{
@@ -138,6 +139,7 @@ mod staff_print_settings;
 mod staff_profiles;
 mod staff_quality_rules;
 mod staff_record_defaults;
+mod staff_record_duplicates;
 mod staff_record_fields;
 mod staff_record_form;
 mod staff_record_merge;
@@ -165,7 +167,7 @@ pub use ai_settings::{
     CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings, StaffOwnKey,
 };
 pub use appearance::{CarouselGroup, StaffAppearance};
-pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
+pub use board::{ArrivalRow, ArrivalsCard, BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
     VersionRow,
@@ -218,8 +220,9 @@ pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
     StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
-    SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
-    SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
+    SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHoldRow,
+    SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader,
+    WorklistTab,
 };
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
@@ -230,6 +233,9 @@ pub use report_institution::{
     ReportsOfAll,
 };
 pub use report_run::{ReportAnswer, ReportHeading, ReportQuestion, ReportRun, ReportRunLines};
+pub use self_renewal::{
+    OpacSelfRenewal, OwnRenewalOffer, OwnRenewalStep, SelfRenewalForm, StaffSelfRenewal,
+};
 pub use staff_account::{BranchBox, ReachView, StaffAccountPage};
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
@@ -410,6 +416,9 @@ pub use staff_quality_rules::{
     QualityRulesPage, QualitySuggestion,
 };
 pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
+pub use staff_record_duplicates::{
+    ApartPairView, RecordDuplicateView, RecordDuplicatesPage, RecordGroupView,
+};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,
@@ -1480,6 +1489,10 @@ pub struct StaffHome<'a> {
     pub customize: Option<&'static str>,
     /// The notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
+    /// What arrived of what this operator ordered, before everything else on the board.
+    pub arrivals: Option<ArrivalsCard>,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
     /// The published news on the board, before the notes.
     pub news: Vec<NewsCard>,
     /// The staff pages, under the board.
