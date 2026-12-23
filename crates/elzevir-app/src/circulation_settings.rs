@@ -7,10 +7,12 @@
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
 use elzevir_domain::category_move::OnCategoryChange;
+use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedField;
 use elzevir_domain::high_holds::IgnoredStatus;
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::loan_counts::LoanCountField;
+use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, Resolved, Source};
@@ -603,10 +605,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             let resolved = policy.overdues_block_renewing();
             named(resolved.value.koha_name(), resolved.source)
         }
-        ChoiceKey::FinesCalendar => {
-            let resolved = policy.fines_calendar();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::FinesCalendar => named_by(policy.fines_calendar(), FinesCalendar::koha_name),
         ChoiceKey::FinesIncludeGracePeriod => boolean(policy.fines_include_grace_period()),
         ChoiceKey::ChargeFinesOnClosedDays => boolean(policy.charge_fines_on_closed_days()),
         ChoiceKey::SuspensionsCalendar => {
@@ -635,10 +634,7 @@ pub fn in_force(policy: &CirculationPolicy, choice: ChoiceKey) -> Resolved<Choic
             whole(policy.patron_self_registration_age_restriction())
         }
         ChoiceKey::ShowPatronFirstName => boolean(policy.show_patron_first_name()),
-        ChoiceKey::NoticeEmail => {
-            let resolved = policy.notice_email();
-            named(resolved.value.name(), resolved.source)
-        }
+        ChoiceKey::NoticeEmail => named_by(policy.notice_email(), NoticeEmail::name),
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
         ChoiceKey::ServiceIdle => {
