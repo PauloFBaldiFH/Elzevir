@@ -40,7 +40,7 @@ keys-block-focus = Focar o bloco
 keys-block-go = Ir às Autoridades, ao Hub, à Obra, à Instância ou aos Exemplares da família
 keys-block-cords = Ver as relações do bloco e ir ao bloco da outra ponta
 keys-block-edit = Editar o bloco; num exemplar, abrir a grade de exemplares na linha dele
-keys-block-move = Fundir uma autoridade, ou mover uma Instância ou um exemplar: escolher o destino com as setas, depois Enter
+keys-block-move = Fundir uma autoridade, um Hub, uma Obra ou uma Instância, ou mover uma Instância ou um exemplar: escolher o destino com as setas, depois Enter
 keys-block-new = Nova família
 keys-block-save = Gravar o bloco, ou o lote da grade
 keys-grid-copy = Na grade de exemplares, copiar a célula de cima
@@ -58,8 +58,11 @@ keys-record-due = Escolher a data de devolução do próximo empréstimo
 keys-record-pay = Ir ao pagamento na seção Conta
 keys-record-slip = Abrir o recibo de empréstimo
 keys-choose-merge = Fundir: escolha com as setas a autoridade que fica, depois Enter. Esc cancela.
+keys-choose-merge-record = Fundir: escolha com as setas o bloco que fica, depois Enter. Esc cancela.
 keys-choose-move = Mover: escolha o destino com as setas, depois Enter. Esc cancela.
 keys-choose-none = Nenhum bloco desta tela pode recebê-lo. Abra a família de destino e tecle M de novo.
+keys-drop-merge = Solte para fundir os dois. O próximo passo compara um com o outro.
+keys-drop-move = Solte para mover para cá. O próximo passo pede a confirmação.
 bar-field = em { $field }
 bar-new = Novo
 bar-new-record = Novo registro
@@ -5505,6 +5508,13 @@ patron-batch-state-done = { $changed } de { $asked } leitores alterados
 patron-batch-state-stopped = Não terminou: { $changed } de { $asked } leitores alterados
 patron-batch-state-undone = Desfeito; { $changed } de { $asked } leitores tinham sido alterados
 patron-batch-change-expires = Fim da inscrição: { $day }
+patron-batch-change-category = Categoria: { $category }
+patron-batch-change-with-expires = , com a inscrição até { $day }
+patron-batch-change-with-notices = , com os avisos da categoria
+patron-batch-change-branch = Unidade: { $branch }
+patron-batch-change-field = { $field }: { $value }
+patron-batch-value-category = { $category }, inscrito até { $day }
+patron-batch-gone = número { $number } (apagado)
 patron-batch-title = Lote { $batch }
 patron-batch-new-title = Alterar vários leitores
 patron-batch-new-hint = Escolha os leitores e a alteração e veja o que ela faria. Nada é gravado antes de você confirmar.
@@ -5519,6 +5529,15 @@ patron-batch-to = até
 patron-batch-what = O que alterar
 patron-batch-expires = Novo fim da inscrição
 patron-batch-year = Daqui a 12 meses é { $day }.
+patron-batch-what-hint = Um lote altera uma coisa só. Marque qual e preencha o campo ao lado; os outros campos não contam.
+patron-batch-choose = Escolha
+patron-batch-new-category = Nova categoria
+patron-batch-new-branch = Nova unidade
+patron-batch-new-value = Novo valor de { $field }
+patron-batch-clear = Deixar em branco
+patron-batch-field-only = Só para a categoria { $category }.
+patron-batch-move-hint = Nada foi alterado ainda. Escolha o que cada leitor do lote recebe da nova categoria e veja o que vai mudar.
+patron-batch-move-notices = Usar os avisos da categoria no lugar dos de cada leitor
 patron-batch-see = Ver o que vai mudar
 patron-batch-preview = O que vai mudar
 patron-batch-changing = { $count ->
@@ -5530,6 +5549,18 @@ patron-batch-right = { $count ->
     [one] 1 leitor já está com este valor
    *[other] { $count } leitores já estão com este valor
 }
+patron-batch-left-category = { $count ->
+    [one] 1 leitor fica como está: o campo { $field } não é da categoria dele
+   *[other] { $count } leitores ficam como estão: o campo { $field } não é da categoria deles
+}
+patron-batch-left-waiting = { $count ->
+    [one] 1 inscrição à espera de aceite fica como está; aceite-a na lista de inscrições
+   *[other] { $count } inscrições à espera de aceite ficam como estão; aceite-as na lista de inscrições
+}
+patron-batch-left-guarantor = { $count ->
+    [one] 1 leitor fica como está: ele tem responsável, e a nova categoria não é para quem tem; altere pelo cadastro dele
+   *[other] { $count } leitores ficam como estão: eles têm responsável, e a nova categoria não é para quem tem; altere pelo cadastro de cada um
+}
 patron-batch-unknown = { $count } números de carteirinha não foram encontrados; os primeiros estão abaixo
 patron-batch-not-found = Números de carteirinha não encontrados:
 patron-batch-shown = Os primeiros { $shown } de { $total }:
@@ -5539,15 +5570,15 @@ patron-batch-do = { $count ->
 }
 patron-batch-before = Antes
 patron-batch-after = Depois
-patron-batch-since = (mudou depois: { $value })
+patron-batch-since = (agora: { $value })
 patron-batch-moved = Nada foi alterado. A prévia dizia { $seen } leitores, e agora { $now } mudariam: alguém editou um leitor nesse meio-tempo. Veja a nova prévia e confirme de novo.
 patron-batch-stopped = A alteração parou antes do fim. O que foi feito está na lista de lotes, onde pode ser desfeito.
 patron-batch-done = Feito.
 patron-batch-undone-now = O lote foi desfeito.
 patron-batch-undone = Desfeito em { $about }
 patron-batch-changed-since = { $count ->
-    [one] 1 leitor mudou depois; desfazer o deixa como está
-   *[other] { $count } leitores mudaram depois; desfazer os deixa como estão
+    [one] 1 leitor fica como está quando o lote é desfeito: ele mudou depois, ou o valor de antes não existe mais ou não serve mais
+   *[other] { $count } leitores ficam como estão quando o lote é desfeito: mudaram depois, ou o valor de antes não existe mais ou não serve mais
 }
 patron-batch-undo = Desfazer este lote…
 patron-batch-undo-hint = { $count ->
@@ -5564,7 +5595,10 @@ patron-batch-error-list = Foram digitados { $count } números de carteirinha, e 
 patron-batch-error-many = O filtro encontra { $count } leitores, e um lote aceita no máximo { $limit }. Preencha outro campo do filtro.
 patron-batch-error-date = Não foi possível ler uma data. Escolha-a de novo.
 patron-batch-error-no-date = Falta o novo fim da inscrição. Escolha a data.
-patron-batch-error-form = Não foi possível ler a categoria ou a unidade. Escolha de novo.
+patron-batch-error-no-category = Falta a nova categoria. Escolha-a ou marque outra alteração.
+patron-batch-error-no-branch = Falta a nova unidade. Escolha-a ou marque outra alteração.
+patron-batch-error-no-value = Dê um valor a { $field } ou marque “Deixar em branco”, quando o campo puder ficar em branco; um dos dois, não ambos.
+patron-batch-error-form = Não foi possível ler o que foi escolhido em uma lista. Escolha de novo.
 tool-patron-sheet = Importar leitores de planilha do Koha
 patron-sheet-title = Importar leitores de planilha do Koha
 patron-sheet-intro = Um CSV cuja primeira linha traz os nomes das colunas de leitores do Koha (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Faça primeiro a prévia: nada é gravado até você enviar o arquivo de novo com Importar.
@@ -8598,6 +8632,28 @@ undo-left-policy = { $block } fica como está: a política de circulação anter
 undo-left-record = { $block } fica como está: o registro anterior, “{ $name }”, não está no catálogo.
 undo-left-heading-agent = Outro agente se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
 undo-left-heading-subject = Outro assunto se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
+undo-merge-hint = A fusão volta inteira ou não volta. O que aconteceu depois com os exemplares, como um empréstimo, fica. O Histórico mostra as duas.
+undo-merge-back = { $absorbed } volta ao acervo, separado de { $kept }
+undo-merge-done = Fusão desfeita. { $block } está de volta.
+undo-merge-with = Voltou com ele: { $what }.
+undo-merge-restored = { $block } saiu da lixeira.
+undo-merge-refused = A fusão não foi desfeita. Resolva o que está abaixo e tente de novo.
+undo-merge-changed = { $block } mudou depois da fusão em: { $parts }. Desfaça essa alteração antes, pelo Histórico.
+undo-merge-hub-edited = O título ou a descrição de { $block } mudou depois da fusão. Desfaça essa alteração antes, pelo Histórico.
+undo-merge-hub-changed = { $block } está em outro hub agora. Leve de volta ao hub em que a fusão o deixou.
+undo-merge-kept-gone = { $block } não está no acervo. Se foi apagado, restaure pela lixeira antes.
+undo-merge-kept-absorbed = { $block } foi fundido depois em outro. Desfaça primeiro essa outra fusão.
+undo-merge-elsewhere = { $block } está em outro registro agora. Mova de volta antes.
+undo-merge-in-bin = { $block } está na lixeira. Restaure antes.
+undo-merge-named = { $block } aponta para o bloco que ficou e mudou depois. Desfaça essa alteração antes, pelo Histórico.
+undo-merge-subscription = A assinatura { $id } está com outro registro agora.
+undo-merge-order-line = A linha de pedido { $id } está com outro registro agora.
+undo-merge-suggestion = A sugestão de compra { $id } está com outro registro agora.
+undo-merge-deposit = O depósito no repositório digital está com outro registro agora.
+undo-merge-hold = A reserva { $id } espera retirada, ou está em trânsito, com um exemplar do outro registro. Espere a retirada ou cancele a reserva.
+undo-merge-part-notes = notas
+undo-merge-part-relations = relações com outras obras
+undo-merge-part-description = classes e outras propriedades
 keys-block-undo = Desfazer o que acabou de ser salvo
 
 ## A lixeira (docs/specs/catalog/record-bin.md, seção 6)
