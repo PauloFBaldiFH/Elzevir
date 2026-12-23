@@ -10311,6 +10311,22 @@ receiving-title = Receive into an invoice
 receiving-invoice = The invoice
 receiving-closed = This invoice is closed, so it receives nothing more.
 receiving-closed-link = Open the invoice to reopen it
+receiving-read = Book code
+receiving-read-hint = Read the ISBN on the back cover, or the barcode of an Item already labelled. The line that waits for it opens with the copies filled in.
+receiving-read-find = Find the line
+receiving-read-answer = What the code is for
+receiving-read-several = { $count } lines of this vendor wait for this book. Choose the one to receive.
+receiving-read-not-a-book = “{ $code }” is not an ISBN nor the barcode of an Item. Read the code on the back cover again, or look for the line by its title.
+receiving-read-not-awaited = No line of this vendor waits for the book { $code }.
+receiving-read-title-not-awaited = No line of this vendor waits for “{ $title }” ({ $code }).
+receiving-read-here = Copies already received on this invoice
+receiving-read-close = Close the basket { $name }, which has it and is still open
+receiving-read-order = Order it in the basket { $name }
+receiving-read-new-basket = Order it in a new basket
+receiving-read-add-copies = Add copies in the catalog, without an order
+receiving-read-catalog = Catalog it, without an order
+receiving-read-ways-hint = A line is received after its basket is closed, except in a standing basket. Then read the book again.
+receiving-labels = Put the Items of this invoice in a label batch
 receiving-awaiting = Lines waiting to be received
 receiving-awaiting-none = No line of this vendor waits to be received.
 receiving-filter-title = Title
@@ -10323,6 +10339,10 @@ receiving-copies-standing = Standing order
 receiving-receive = Receive
 receiving-by-fund = Received by fund
 receipt-saved = Copies received.
+receipt-saved-title = “{ $title }”: { $copies ->
+    [1] 1 copy received.
+   *[other] { $copies } copies received.
+}
 receipt-undone = Receipt undone: the copies await receiving again.
 receipt-already-saved = This receipt was already recorded. Nothing was received twice.
 receipt-already-undone = This receipt was already undone. Nothing else changed.

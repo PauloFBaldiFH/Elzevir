@@ -132,6 +132,7 @@ mod inventory;
 mod invoice_adjustments;
 mod invoice_lines;
 mod invoice_merge;
+mod invoice_reading;
 mod invoice_receiving;
 mod invoices;
 mod item_batch_change;
