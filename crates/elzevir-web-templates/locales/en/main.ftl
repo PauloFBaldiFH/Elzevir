@@ -1403,9 +1403,11 @@ shelf-count = Matching Instances
 alternatives-heading = Another book has this number. Choose another one, or keep it:
 alternatives-none = Another book has this number, and Elzevir found no other one to suggest. Check the edition, year and volume, or keep the number and edit it in the grid.
 alternatives-author = This author already has another number on this shelf. Choose it, or keep the generated one:
+alternatives-order = The generated number would leave this author out of alphabetical order among the books of this class. Choose the one that fits, or keep the generated one:
 alternative-keep = Keep the shared number
 alternative-keep-generated = Keep the generated number
 alternative-established = The number this author already has on the shelf
+alternative-ordered = Between the authors that come before and after this one
 alternative-whole-number = The whole number of the author table, which this profile shortens
 alternative-extra-digit = One more digit in the author number
 alternative-translator = The translator's initial after the language
@@ -1418,6 +1420,7 @@ neighbors-first = Nothing before: it would be the first one
 neighbors-last = Nothing after: it would be the last one
 neighbors-unknown = Elzevir cannot tell the place of this number: it does not follow the classification, or the classification has no known shelf order. Check the shelf.
 neighbors-failed = The shelf could not be read. Check it before saving.
+neighbors-unclear = The authors of this class nearest to this one are not in alphabetical order on the shelf, so Elzevir suggests no other number. Check the shelf and type the number that fits.
 neighbors-unread = { $count ->
     [one] 1 saved Item is not in this comparison, because its call number does not follow this classification.
    *[other] { $count } saved Items are not in this comparison, because their call numbers do not follow this classification.
@@ -6661,6 +6664,70 @@ studio-measure-mean = { $field }: mean
 studio-measure-least = { $field }: least
 studio-field-or = { $first }, or { $second }
 studio-measure-greatest = { $field }: greatest
+studio-block-rows = List each { $entity }
+studio-block-summary = Summarize by group each { $entity }
+studio-block-ask = asking
+studio-block-columns = showing
+studio-block-order = sorted by
+studio-block-where = only where
+studio-block-groups = one line for each
+studio-block-measures = measuring
+studio-block-limit = first lines only: { $limit }
+studio-block-column = { $field } headed { $title }
+studio-block-sort = { $field } { $direction }
+studio-block-ascending = in ascending order
+studio-block-descending = in descending order
+studio-block-measure = { $measure }: { $field } headed { $title }
+studio-block-measure-count = how many
+studio-block-measure-distinct = how many different
+studio-block-measure-sum = sum
+studio-block-measure-average = mean
+studio-block-measure-least = least or earliest
+studio-block-measure-greatest = greatest or latest
+studio-block-question = ask for { $title }
+studio-block-test-equal = is
+studio-block-test-not-equal = is not
+studio-block-test-less = is less than
+studio-block-test-at-most = is at most
+studio-block-test-more = is more than
+studio-block-test-at-least = is at least
+studio-block-test-less-text = comes before
+studio-block-test-at-most-text = is or comes before
+studio-block-test-more-text = comes after
+studio-block-test-at-least-text = is or comes after
+studio-block-test-less-day = is before
+studio-block-test-at-most-day = is on or before
+studio-block-test-more-day = is after
+studio-block-test-at-least-day = is on or after
+studio-block-test-starts-with = starts with
+studio-block-test-contains = contains
+studio-block-test-one-of = is one of
+studio-block-test-one-of-answers = is one of the answers to
+studio-block-test-missing = has no value
+studio-block-test-present = has a value
+studio-block-test-yes = is yes
+studio-block-test-no = is no
+studio-block-entry = the value { $value }
+studio-block-all = all of these
+studio-block-any = any of these
+studio-block-not = not true that
+studio-block-some = has at least one of { $many } where
+studio-block-or = or, with no value,
+studio-block-or-add = With no value, read another field
+studio-block-or-remove = Read one field less
+studio-block-answer = the answer to { $question }
+studio-block-today = today, { $count } days { $direction }
+studio-block-month = first day of the month, { $count } months { $direction }
+studio-block-year = first day of the year, { $count } years { $direction }
+studio-block-earlier = before
+studio-block-later = after
+studio-block-choose = choose…
+studio-block-search = Type to find
+studio-block-found = Choices: { $count }
+studio-block-part-report = Report
+studio-block-part-shown = What it shows
+studio-block-part-conditions = Conditions
+studio-block-part-values = Values and questions
 studio-mine = My reports
 studio-save-refused = Save refused. Check the title, SQL or definition limits. If another revision was saved, reopen it before editing.
 studio-to-sql = Replace SQL draft with these blocks
@@ -9235,6 +9302,37 @@ subscription-page-all-issues = { $count ->
     [one] See the { $count } issue
    *[other] See all { $count } issues
 }
+subscription-page-relations = What this subscription is related to
+relation-map-list = List of relationships
+relation-map-total = { $count ->
+    [one] { $count } relationship
+   *[other] { $count } relationships
+}
+relation-kind-subscription = Subscription
+relation-kind-issue = Issue
+relation-column-issues = Issues
+relation-column-items = Items
+relation-subscribes = subscribes to
+relation-subscribed-by = subscribed to by
+relation-issue-of = issue of
+relation-issue = issue
+relation-became-item = became the item
+relation-from-issue = made from the issue
+relation-broken-late = late
+relation-broken-claimed = claimed
+relation-broken-missing = did not come
+relation-broken-overdue = past its date
+relation-more-issues = { $count ->
+    [one] { $count } other issue
+   *[other] { $count } other issues
+}
+relation-more-items = { $count ->
+    [one] and { $count } more item
+   *[other] and { $count } more items
+}
+keys-relation-move = Go to the block beside, above or below, in the drawing of relationships
+keys-relation-list = See the relationships of the block as a list, and go to the block at the other end
+keys-relation-back = Close the list of relationships and go back to the block
 subscription-issues-title = Issues of { $title }
 subscription-issues-name = Issues of a subscription
 subscription-issues-back = Back to the subscription
