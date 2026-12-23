@@ -11,6 +11,7 @@ use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::cords::ItemName;
 use crate::item_deletion::DeletedOutcome;
 use crate::serial_claims::{ClaimRecord, ClaimRecorded, ClaimRefusal};
 use crate::serial_items::{ItemsReasons, MadeItems, ReceivedItems};
@@ -416,6 +417,18 @@ pub trait SerialIssues: Send + Sync {
     /// # Errors
     /// [`IssuesError::Unavailable`] when storage fails.
     fn issues(&self, subscription: SubscriptionId) -> Result<Vec<Issue>, IssuesError>;
+
+    /// The Items made from each of `issues`, with the issue, in the order of `issues` and
+    /// then as they were made, at most `each` of one issue
+    /// (docs/specs/interface/relation-map.md, item 13).
+    ///
+    /// # Errors
+    /// [`IssuesError::Unavailable`] when storage fails.
+    fn items_made(
+        &self,
+        issues: &[IssueId],
+        each: u32,
+    ) -> Result<Vec<(IssueId, ItemName)>, IssuesError>;
 
     /// The received and missing lists of `subscription` (item 9), empty when none was kept.
     ///

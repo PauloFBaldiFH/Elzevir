@@ -241,6 +241,7 @@ mod record_order_lines;
 mod record_use;
 mod refusal;
 mod registries;
+mod relation_map;
 mod renewal_desk;
 mod report_download;
 mod report_studio;
@@ -2449,6 +2450,10 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-pile.js", get(assets::pile_script))
         .route("/static/elzevir-covers.js", get(assets::covers_script))
+        .route(
+            "/static/elzevir-relations.js",
+            get(assets::relations_script),
+        )
         .route("/static/elzevir-form.js", get(assets::form_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-pages.js", get(assets::pages_script))
@@ -2457,6 +2462,14 @@ fn static_routes() -> Router<AppState> {
         .route(
             "/static/elzevir-report-blocks.js",
             get(assets::report_blocks_script),
+        )
+        .route(
+            "/static/elzevir-report-editor.js",
+            get(assets::report_editor_script),
+        )
+        .route(
+            "/static/elzevir-report-editor.css",
+            get(assets::report_editor_style),
         )
         .route("/static/blockly/{file}", get(assets::blockly))
         .route("/static/elzevir-import.js", get(assets::import_script))
