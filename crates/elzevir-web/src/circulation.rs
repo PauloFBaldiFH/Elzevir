@@ -952,7 +952,7 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
-        ending: crate::patron_situation::enrolment_ending(state, session, &patron, day).await,
+        warnings: crate::patron_situation::warnings(state, session, &patron, day).await,
         card_length: crate::patron_form_rules::card_length(state).await,
         messages,
         sections,
