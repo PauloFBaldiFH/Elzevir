@@ -4,8 +4,8 @@
 //! 23). Advisory: it reserves nothing.
 
 use elzevir_app::call_number::{
-    Profile, Request, ShelfArea, ShelfItem, ShelfMatch, ShelfPlace, ShelfProbe, ShelfQuery, Way,
-    first_free,
+    LcOrder, Profile, Request, ShelfArea, ShelfItem, ShelfMatch, ShelfPlace, ShelfProbe,
+    ShelfQuery, Way, first_free, in_order,
 };
 use elzevir_app::items::ItemGridSource;
 use elzevir_domain::catalog::{InstanceId, ItemId};
@@ -24,6 +24,8 @@ pub(crate) struct Shelf<'a> {
     pub(crate) area: ShelfProbe,
     /// The saved Item of the row.
     pub(crate) item: Option<ItemId>,
+    /// The class whose authors are compared, for a Library of Congress Cutter.
+    pub(crate) class: Option<String>,
 }
 
 /// The ways out of a shared call number, ready to be drawn.
@@ -60,13 +62,28 @@ impl Shelf<'_> {
         place(self.t, self.profile.shelf, number, found)
     }
 
-    /// The ways to tell the book from the ones in `hits`, the closest relation first.
+    /// Whether the Cutter keeps the authors of its class in order (section 34). A shelf that
+    /// cannot be read has already been said by [`Self::place`].
+    pub(crate) fn order(&self, request: &Request<'_>) -> LcOrder {
+        let Some(class) = &self.class else {
+            return LcOrder::Kept;
+        };
+        self.items
+            .class_entries(self.instance, &self.area, class)
+            .ok()
+            .and_then(|books| self.profile.lc_order(request, &books).ok())
+            .unwrap_or(LcOrder::Kept)
+    }
+
+    /// The ways to tell the book from the ones in `hits`, the closest relation first, and
+    /// the Cutter that keeps the alphabetical `order`.
     /// `None` when there is nothing to choose: no other book has the number, and the author
-    /// has no other number on the shelf.
+    /// has no other number on the shelf and is in order.
     pub(crate) fn alternatives<'m>(
         &self,
         request: &Request<'_>,
         mut hits: impl Iterator<Item = &'m ShelfMatch>,
+        order: LcOrder,
     ) -> Option<Alternatives> {
         let closest = hits.next().map(|hit| hit.kind);
         // Without the author's numbers the other ways are still worth offering.
@@ -79,6 +96,7 @@ impl Shelf<'_> {
             .profile
             .alternatives(request, closest, &author)
             .unwrap_or_default();
+        let found = in_order(found, order, closest);
         let probes: Vec<ShelfProbe> = found
             .iter()
             .map(|other| ShelfProbe {
@@ -91,11 +109,14 @@ impl Shelf<'_> {
             .items
             .shelf_matches(self.instance, &probes)
             .unwrap_or_default();
-        let options: Vec<Choice> = first_free(found, &taken)
+        let free = first_free(found, &taken);
+        let ordered = free.first().is_some_and(|other| other.way == Way::Ordered);
+        let options: Vec<Choice> = free
             .into_iter()
             .map(|other| Choice {
                 why: self.t.get(match other.way {
                     Way::Established => "alternative-established",
+                    Way::Ordered => "alternative-ordered",
                     Way::WholeNumber => "alternative-whole-number",
                     Way::ExtraDigit => "alternative-extra-digit",
                     Way::Translator => "alternative-translator",
@@ -109,6 +130,7 @@ impl Shelf<'_> {
             .collect();
         let (heading, keep) = match (closest, options.is_empty()) {
             (None, true) => return None,
+            (None, false) if ordered => ("alternatives-order", "alternative-keep-generated"),
             (None, false) => ("alternatives-author", "alternative-keep-generated"),
             (Some(_), true) => ("alternatives-none", "alternative-keep"),
             (Some(_), false) => ("alternatives-heading", "alternative-keep"),
@@ -131,6 +153,18 @@ pub(crate) struct Place {
     /// What the list leaves out, or why there is no list.
     #[serde(skip_serializing_if = "Option::is_none")]
     note: Option<String>,
+}
+
+impl Place {
+    /// Adds that the authors around the book are out of order, so nothing was suggested.
+    pub(crate) fn unclear(mut self, t: &I18n) -> Self {
+        let said = t.get("neighbors-unclear");
+        self.note = Some(match self.note {
+            Some(note) => format!("{note} {said}"),
+            None => said,
+        });
+        self
+    }
 }
 
 #[derive(Debug, Serialize)]
