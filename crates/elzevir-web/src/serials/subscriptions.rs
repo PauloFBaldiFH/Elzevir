@@ -114,7 +114,7 @@ pub(super) const DELETED: &str = "apagada";
 
 /// What the address asks for (item 22.2).
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Filters {
+pub(super) struct Filters {
     search: String,
     branch: Option<BranchId>,
     vendor: Option<VendorId>,
@@ -128,7 +128,7 @@ struct Filters {
 const ALL_STATES: &str = "all";
 
 impl Filters {
-    fn read(params: &ListParams) -> Self {
+    pub(super) fn read(params: &ListParams) -> Self {
         let search: String = params
             .busca
             .as_deref()
@@ -161,6 +161,18 @@ impl Filters {
                 .and_then(|page| page.trim().parse().ok())
                 .unwrap_or(1)
                 .clamp(1, MAX_PAGE),
+        }
+    }
+
+    /// The search these filters ask for on `today`.
+    pub(super) fn asked(&self, today: Date) -> SubscriptionQuery<'_> {
+        SubscriptionQuery {
+            words: &self.search,
+            branch: self.branch,
+            vendor: self.vendor,
+            state: self.state,
+            ending: None,
+            today,
         }
     }
 
@@ -302,14 +314,7 @@ async fn read(state: &AppState, ports: Ports, filters: Filters, today: Date) -> 
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let vendor_port = state.vendors.clone();
     let read = tokio::task::spawn_blocking(move || {
-        let asked = SubscriptionQuery {
-            words: &filters.search,
-            branch: filters.branch,
-            vendor: filters.vendor,
-            state: filters.state,
-            ending: None,
-            today,
-        };
+        let asked = filters.asked(today);
         let offset = filters.page.saturating_sub(1).saturating_mul(PAGE_ROWS);
         let found = ports.index.search(&asked, offset, PAGE_ROWS).ok()?;
         let lines = ports.subscriptions.lines(&found.subscriptions).ok()?;
@@ -379,8 +384,16 @@ pub(crate) async fn list(
         })
         .collect();
     let shown_to = filters.page.saturating_mul(PAGE_ROWS);
+    let address = filters.url(filters.state, 1);
+    let query = address
+        .split_once('?')
+        .map(|(_, query)| query)
+        .unwrap_or_default();
+    let (change_url, batches_url) = super::batches::links(&state, &session, query);
     render(&StaffSubscriptions {
         t,
+        change_url: change_url.filter(|_| found.total > 0),
+        batches_url,
         notice: (params.feito.as_deref() == Some(DELETED)).then(|| t.get("subscription-deleted")),
         new_url: session
             .identity
