@@ -10,6 +10,14 @@
     {% endfor %}
   </fieldset>
   {% endif %}
+  {% if !starts.is_empty() %}
+  <div class="start-with" role="group" aria-label="{{ t.get("defaults-start") }}">
+    <span aria-hidden="true">{{ t.get("defaults-start") }}</span>
+    {% for option in starts %}
+    <button type="button" data-action="start-with" data-content="{{ option.content }}" aria-pressed="{{ option.chosen }}">{{ option.label }}</button>
+    {% endfor %}
+  </div>
+  {% endif %}
   {% if let Some(draft) = draft %}
   <div class="draft-note" data-draft="{{ draft.key }}">
     <p>{{ t.get("draft-from") }} {{ draft.source }}</p>
@@ -100,8 +108,10 @@
     <button type="button" data-action="discard">{{ t.get("edit-discard") }}</button>
     <button type="button" data-action="keep">{{ t.get("edit-keep") }}</button>
   </div>
+  {% if keeps_defaults %}<p class="defaults-answer" role="status" hidden></p>{% endif %}
   <div class="form-actions">
     <button type="submit">{{ t.get(submit_key) }}</button>
+    {% if keeps_defaults %}<button type="button" data-action="keep-defaults" data-keep="{{ t.get("defaults-keep") }}" data-replace="{{ t.get("defaults-replace") }}">{{ t.get("defaults-keep") }}</button>{% endif %}
     <button type="button" data-action="cancel-new">{{ t.get("new-cancel") }}</button>
     <span class="form-hint">{{ t.get("edit-done-hint") }}</span>
   </div>

@@ -25,7 +25,12 @@ use elzevir_app::marc_mapping::marc_to_bibframe;
 use elzevir_app::quality_rules::{
     QualityPreview, QualityRulesCommand, QualityRulesRefusal, QualityRulesStore,
 };
-use elzevir_domain::catalog::{InstanceId, ItemId, SubjectKind, WorkId};
+use elzevir_app::record_defaults::{
+    RecordDefaults, RecordDefaultsCommand, RecordDefaultsError, RecordDefaultsRefusal,
+    RecordDefaultsStore,
+};
+use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::{AgentId, InstanceId, ItemId, SubjectId, SubjectKind, WorkId};
 use elzevir_domain::quality::QualityRule;
 use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement, Value};
 use elzevir_marc::{Field, Record, Subfield, Tag};
@@ -525,6 +530,135 @@ fn a_property_that_is_not_expected_narrows_nothing() {
     // In the order of the rules, whatever the order they were saved in.
     let missing = library.store.missing_of(&[instance]).unwrap();
     assert_eq!(missing.get(&instance).unwrap(), &[subject(), date()]);
+}
+
+/// The values a new record starts with (docs/specs/catalog/record-creation.md, items 37 to
+/// 46): the title of `marc` left out.
+fn starting(marc: &Record) -> NewRecord {
+    let mut record = marc_to_bibframe(marc, None).unwrap();
+    record.work_title.clear();
+    record.instance.title.clear();
+    record.items = RecordItems::default();
+    record
+}
+
+impl Library {
+    fn keep(
+        &self,
+        content: &str,
+        record: &NewRecord,
+        replaces: Option<i64>,
+    ) -> Result<(), RecordDefaultsError> {
+        self.store.change_record_defaults(
+            StaffId(1),
+            RecordDefaultsCommand::Save {
+                content: content.to_owned(),
+                record: Box::new(record.clone()),
+                replaces,
+            },
+        )
+    }
+
+    fn defaults(&self) -> Vec<RecordDefaults> {
+        self.store.record_defaults().unwrap()
+    }
+}
+
+#[test]
+fn a_set_of_default_values_is_replaced_only_by_who_saw_it() {
+    let library = Library::new();
+    assert!(library.defaults().is_empty());
+    let first = starting(&marc("260$a", "Recife"));
+    let second = starting(&marc("260$a", "Olinda"));
+    library.keep("txt", &first, None).unwrap();
+    library.keep("prm", &second, None).unwrap();
+    // By content type, each one whole.
+    let kept: Vec<_> = library
+        .defaults()
+        .into_iter()
+        .map(|set| (set.content, set.record, set.row_version))
+        .collect();
+    assert_eq!(
+        kept,
+        [
+            ("prm".to_owned(), second.clone(), 1),
+            ("txt".to_owned(), first.clone(), 1),
+        ]
+    );
+
+    // Not told of the set, or told of one that changed since: nothing is written.
+    let kept = |row_version| {
+        Err(RecordDefaultsError::Refused(RecordDefaultsRefusal::Kept {
+            row_version,
+        }))
+    };
+    assert_eq!(library.keep("txt", &second, None), kept(1));
+    library.keep("txt", &second, Some(1)).unwrap();
+    assert_eq!(library.keep("txt", &first, Some(1)), kept(2));
+    let text = library.defaults().pop().unwrap();
+    assert_eq!((text.record, text.row_version), (second, 2));
+
+    let remove = |row_version| {
+        library.store.change_record_defaults(
+            StaffId(1),
+            RecordDefaultsCommand::Remove {
+                content: "txt".to_owned(),
+                row_version,
+            },
+        )
+    };
+    let stale = Err(RecordDefaultsError::Refused(RecordDefaultsRefusal::Stale));
+    assert_eq!(remove(1), stale);
+    remove(2).unwrap();
+    assert_eq!(remove(2), stale);
+    assert_eq!(library.defaults().len(), 1);
+}
+
+#[test]
+fn a_default_heading_follows_its_authority() {
+    let library = Library::new();
+    let mut record = starting(&marc("700$a", "Prado, Helena"));
+    record.subjects = vec![heading("Faróis")];
+    library.catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+        work_title: "Cartas do cais".to_owned(),
+        ..record.clone()
+    })));
+    let agent = library.number("SELECT id FROM agents");
+    let topic = library.number("SELECT id FROM subjects WHERE heading = 'Faróis'");
+    record.contributions.first_mut().unwrap().authority = Some(AgentId(agent));
+    record.subjects.first_mut().unwrap().authority = Some(SubjectId(topic));
+    library.keep("txt", &record, None).unwrap();
+
+    let direct = rusqlite::Connection::open(&library.database).unwrap();
+    direct
+        .execute("UPDATE agents SET heading = 'Prado, Helena S.'", [])
+        .unwrap();
+    let headings = |library: &Library| {
+        let record = library.defaults().pop().unwrap().record;
+        let contribution = record.contributions.first().unwrap();
+        let subject = record.subjects.first().unwrap();
+        (
+            (contribution.heading.clone(), contribution.authority),
+            (subject.heading.clone(), subject.authority),
+        )
+    };
+    let linked = ("Faróis".to_owned(), Some(SubjectId(topic)));
+    assert_eq!(
+        headings(&library),
+        (
+            ("Prado, Helena S.".to_owned(), Some(AgentId(agent))),
+            linked.clone()
+        )
+    );
+
+    // An authority that is gone leaves its words.
+    direct
+        .execute_batch("PRAGMA foreign_keys = OFF; DELETE FROM contributions; DELETE FROM agents;")
+        .unwrap();
+    assert_eq!(
+        headings(&library),
+        (("Prado, Helena".to_owned(), None), linked)
+    );
 }
 
 /// A MARC21 record with a title, one Item and one more field.
