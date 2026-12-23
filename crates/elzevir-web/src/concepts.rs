@@ -61,6 +61,14 @@ pub(crate) fn name_and_code(t: &I18n, scheme: &str, code: &str) -> String {
     name(t, scheme, code).map_or_else(|| code.to_owned(), |name| choice(name, code))
 }
 
+/// The languages of `codes`, each by its name and code.
+pub(crate) fn language_names(t: &I18n, codes: &[String]) -> Vec<String> {
+    codes
+        .iter()
+        .map(|code| name_and_code(t, LANGUAGES, code))
+        .collect()
+}
+
 /// The languages a Work can have, by name; the `stored` ones the list does not offer stay
 /// choosable.
 pub(crate) fn languages(t: &I18n, stored: &[String]) -> Vec<FormOption> {

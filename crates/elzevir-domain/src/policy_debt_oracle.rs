@@ -164,6 +164,7 @@ fn the_renewal_debt_limit_refuses_where_koha_refuses() {
             due: now.checked_add(jiff::Span::new().days(7)).unwrap(),
             renewals: 0,
             on_site: false,
+            restricted: false,
             other_overdue: false,
             balance: Money(cents(balance)),
             on_hold: false,
