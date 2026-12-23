@@ -51,6 +51,10 @@ pub const CANCEL: &str = "BI";
 pub const TRANSACTION_ID: &str = "BK";
 /// `BL`: whether the patron is known.
 pub const VALID_PATRON: &str = "BL";
+/// `BM`: a loan renewed by "renew all".
+pub const RENEWED_ITEMS: &str = "BM";
+/// `BN`: a loan that "renew all" did not renew.
+pub const UNRENEWED_ITEMS: &str = "BN";
 /// `BO`: the patron agrees to a fee.
 pub const FEE_ACKNOWLEDGED: &str = "BO";
 /// `BP`: the first item of a summary.

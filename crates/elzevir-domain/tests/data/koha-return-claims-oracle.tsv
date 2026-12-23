@@ -1,0 +1,119 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/return_claims.pl
+# Item of 45.00 with a processing fee of 3.00; fine of 1.00 a day; claimed as lost status 4
+# case	step	settings	lost	loan	claim	suspended	owed	credit waiting	lines
+claimed and found	claim		4	open	open	-	0	0	
+claimed and found	checkin		0	ended	open	-	0	0	
+claimed and found, settled by itself	claim	auto	4	open	open	-	0	0	
+claimed and found, settled by itself	checkin	auto	0	ended	FICTFOUND	-	0	0	
+claimed late and found	late 5	auto	0	open	-	-	0	0	
+claimed late and found	night	auto	0	open	-	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late and found	claim	auto	4	open	open	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late and found	late 8	auto	4	open	open	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late and found	night	auto	4	open	open	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late and found	checkin	auto	0	ended	FICTFOUND	-	500	0	OVERDUE 500 500 RETURNED
+claimed late, no fine yet, found	late 5	auto	0	open	-	-	0	0	
+claimed late, no fine yet, found	claim	auto	4	open	open	-	0	0	
+claimed late, no fine yet, found	late 8	auto	4	open	open	-	0	0	
+claimed late, no fine yet, found	night	auto	4	open	open	-	0	0	
+claimed late, no fine yet, found	checkin	auto	0	ended	FICTFOUND	-	0	0	
+claimed late and found, suspension	late 5	auto days	0	open	-	-	0	0	
+claimed late and found, suspension	night	auto days	0	open	-	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late and found, suspension	claim	auto days	4	open	open	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late and found, suspension	late 8	auto days	4	open	open	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late and found, suspension	checkin	auto days	0	ended	FICTFOUND	8	500	0	OVERDUE 500 500 RETURNED
+charged late and found, suspension	late 5	auto days	0	open	-	-	0	0	
+charged late and found, suspension	night	auto days	0	open	-	-	500	0	OVERDUE 500 500 UNRETURNED
+charged late and found, suspension	claim+charge	auto days	4	open	open	-	5300	0	OVERDUE 500 500 LOST; PROCESSING 300 300 -; LOST 4500 4500 -
+charged late and found, suspension	late 8	auto days	4	open	open	-	5300	0	OVERDUE 500 500 LOST; PROCESSING 300 300 -; LOST 4500 4500 -
+charged late and found, suspension	checkin	auto days	0	ended	FICTFOUND	8	500	0	OVERDUE 500 500 LOST; PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; LOST_FOUND -4500 0 -; PROCESSING_FOUND -300 0 -
+late and checked in, suspension	late 8	days	0	open	-	-	0	0	
+late and checked in, suspension	checkin	days	0	ended	-	8	800	0	OVERDUE 800 800 RETURNED
+claimed late, loan ended, found	late 5	auto ends	0	open	-	-	0	0	
+claimed late, loan ended, found	night	auto ends	0	open	-	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late, loan ended, found	claim	auto ends	4	ended	open	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late, loan ended, found	night	auto ends	4	ended	open	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late, loan ended, found	checkin	auto ends	0	ended	FICTFOUND	-	500	0	OVERDUE 500 500 UNRETURNED
+charged and found	claim+charge	auto	4	open	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+charged and found	checkin	auto	0	ended	FICTFOUND	-	0	0	PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; LOST_FOUND -4500 0 -; PROCESSING_FOUND -300 0 -
+charged late and found	late 5	auto	0	open	-	-	0	0	
+charged late and found	night	auto	0	open	-	-	500	0	OVERDUE 500 500 UNRETURNED
+charged late and found	claim+charge	auto	4	open	open	-	5300	0	OVERDUE 500 500 LOST; PROCESSING 300 300 -; LOST 4500 4500 -
+charged late and found	late 8	auto	4	open	open	-	5300	0	OVERDUE 500 500 LOST; PROCESSING 300 300 -; LOST 4500 4500 -
+charged late and found	night	auto	4	open	open	-	5300	0	OVERDUE 500 500 LOST; PROCESSING 300 300 -; LOST 4500 4500 -
+charged late and found	checkin	auto	0	ended	FICTFOUND	-	500	0	OVERDUE 500 500 LOST; PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; LOST_FOUND -4500 0 -; PROCESSING_FOUND -300 0 -
+charged late, loan ended, found	late 5	auto ends	0	open	-	-	0	0	
+charged late, loan ended, found	night	auto ends	0	open	-	-	500	0	OVERDUE 500 500 UNRETURNED
+charged late, loan ended, found	claim+charge	auto ends	4	ended	open	-	5300	0	OVERDUE 500 500 LOST; PROCESSING 300 300 -; LOST 4500 4500 -
+charged late, loan ended, found	night	auto ends	4	ended	open	-	5300	0	OVERDUE 500 500 LOST; PROCESSING 300 300 -; LOST 4500 4500 -
+charged late, loan ended, found	checkin	auto ends	0	ended	FICTFOUND	-	500	0	OVERDUE 500 500 LOST; PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; LOST_FOUND -4500 0 -; PROCESSING_FOUND -300 0 -
+charged, paid and found	claim+charge	auto	4	open	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+charged, paid and found	pay	auto	4	ended	open	-	0	0	PROCESSING 300 0 -; LOST 4500 0 -; PAYMENT -4800 0 -
+charged, paid and found	checkin	auto	0	ended	FICTFOUND	-	0	4800	PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; PAYMENT -4800 0 -; LOST_FOUND -4500 -4500 -; PROCESSING_FOUND -300 -300 -
+charged, paid and found, no money back	claim+charge	auto refund_unpaid	4	open	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+charged, paid and found, no money back	pay	auto refund_unpaid	4	ended	open	-	0	0	PROCESSING 300 0 -; LOST 4500 0 -; PAYMENT -4800 0 -
+charged, paid and found, no money back	checkin	auto refund_unpaid	0	ended	FICTFOUND	-	0	0	PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; PAYMENT -4800 0 -
+charged and found, nothing given back	claim+charge	auto none	4	open	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+charged and found, nothing given back	checkin	auto none	0	ended	FICTFOUND	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+charged, written off and found	claim+charge	auto	4	open	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+charged, written off and found	writeoff	auto	4	ended	open	-	0	0	PROCESSING 300 0 -; LOST 4500 0 -; WRITEOFF -4800 0 -
+charged, written off and found	checkin	auto	0	ended	FICTFOUND	-	0	0	PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; WRITEOFF -4800 0 -
+charged late and found, fine restored	late 5	auto restore	0	open	-	-	0	0	
+charged late and found, fine restored	night	auto restore	0	open	-	-	500	0	OVERDUE 500 500 UNRETURNED
+charged late and found, fine restored	claim+charge	auto restore	4	open	open	-	5300	0	OVERDUE 500 500 LOST; PROCESSING 300 300 -; LOST 4500 4500 -
+charged late and found, fine restored	checkin	auto restore	0	ended	FICTFOUND	-	500	0	OVERDUE 500 500 FOUND; PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; LOST_FOUND -4500 0 -; PROCESSING_FOUND -300 0 -
+charged late and found, fine charged	late 5	auto charge	0	open	-	-	0	0	
+charged late and found, fine charged	night	auto charge	0	open	-	-	500	0	OVERDUE 500 500 UNRETURNED
+charged late and found, fine charged	claim+charge	auto charge	4	open	open	-	5300	0	OVERDUE 500 500 LOST; PROCESSING 300 300 -; LOST 4500 4500 -
+charged late and found, fine charged	late 8	auto charge	4	open	open	-	5300	0	OVERDUE 500 500 LOST; PROCESSING 300 300 -; LOST 4500 4500 -
+charged late and found, fine charged	checkin	auto charge	0	ended	FICTFOUND	-	1300	0	OVERDUE 500 500 LOST; PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; LOST_FOUND -4500 0 -; PROCESSING_FOUND -300 0 -; OVERDUE 800 800 RETURNED
+claimed, then lost	claim		4	open	open	-	0	0	
+claimed, then lost	lost 1		1	ended	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+claimed late, then lost	late 5		0	open	-	-	0	0	
+claimed late, then lost	night		0	open	-	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late, then lost	claim		4	open	open	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late, then lost	night		4	open	open	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late, then lost	lost 1		1	ended	open	-	5300	0	OVERDUE 500 500 LOST; PROCESSING 300 300 -; LOST 4500 4500 -
+claimed, then lost and paid	claim		4	open	open	-	0	0	
+claimed, then lost and paid	lost 1		1	ended	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+claimed, then lost and paid	pay		1	ended	open	-	0	0	PROCESSING 300 0 -; LOST 4500 0 -; PAYMENT -4800 0 -
+claimed, loan ended, then lost	claim	ends	4	ended	open	-	0	0	
+claimed, loan ended, then lost	lost 1	ends	1	ended	open	-	0	0	
+charged, then lost	claim+charge		4	open	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+charged, then lost	lost 1		1	ended	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+charged, loan ended, then lost	claim+charge	ends	4	ended	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+charged, loan ended, then lost	lost 1	ends	1	ended	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+settled as lost by the staff	claim		4	open	open	-	0	0	
+settled as lost by the staff	settle 1		1	open	FICTSTAFF	-	0	0	
+settled as found by the staff	claim+charge		4	open	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+settled as found by the staff	settle 0		0	open	FICTSTAFF	-	0	0	PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; LOST_FOUND -4500 0 -; PROCESSING_FOUND -300 0 -
+settled as found by the staff	checkin		0	ended	FICTSTAFF	-	0	0	PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; LOST_FOUND -4500 0 -; PROCESSING_FOUND -300 0 -
+charged, then paid with a new status	claim+charge	paid 2	4	open	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+charged, then paid with a new status	pay	paid 2	2	ended	open	-	0	0	PROCESSING 300 0 -; LOST 4500 0 -; PAYMENT -4800 0 -
+claimed, lost, then found	claim		4	open	open	-	0	0	
+claimed, lost, then found	lost 1		1	ended	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+claimed, lost, then found	checkin		0	ended	open	-	0	0	PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; LOST_FOUND -4500 0 -; PROCESSING_FOUND -300 0 -
+claimed late, lost, paid, then found	late 5	auto	0	open	-	-	0	0	
+claimed late, lost, paid, then found	night	auto	0	open	-	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late, lost, paid, then found	claim	auto	4	open	open	-	500	0	OVERDUE 500 500 UNRETURNED
+claimed late, lost, paid, then found	lost 1	auto	1	ended	open	-	5300	0	OVERDUE 500 500 LOST; PROCESSING 300 300 -; LOST 4500 4500 -
+claimed late, lost, paid, then found	pay	auto	1	ended	open	-	0	0	OVERDUE 500 0 LOST; PROCESSING 300 0 -; LOST 4500 0 -; PAYMENT -5300 0 -
+claimed late, lost, paid, then found	checkin	auto	0	ended	FICTFOUND	-	0	4800	OVERDUE 500 0 LOST; PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; PAYMENT -5300 0 -; LOST_FOUND -4500 -4500 -; PROCESSING_FOUND -300 -300 -
+lost charge given back by the claim	charged		0	open	-	-	4500	0	LOST 4500 4500 -
+lost charge given back by the claim	claim+refund		4	open	open	-	0	0	LOST 4500 0 FOUND; LOST_FOUND -4500 0 -
+claimed and lent to another	claim	auto	4	open	open	-	0	0	
+claimed and lent to another	lend	auto	0	another	FICTFOUND	-	0	0	
+charged and lent to another	claim+charge	auto	4	open	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+charged and lent to another	lend	auto	0	another	FICTFOUND	-	0	0	PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; LOST_FOUND -4500 0 -; PROCESSING_FOUND -300 0 -
+charged, loan ended, lent to another	claim+charge	auto ends	4	ended	open	-	4800	0	PROCESSING 300 300 -; LOST 4500 4500 -
+charged, loan ended, lent to another	lend	auto ends	0	another	FICTFOUND	-	0	0	PROCESSING 300 0 FOUND; LOST 4500 0 FOUND; LOST_FOUND -4500 0 -; PROCESSING_FOUND -300 0 -
+claimed twice on one loan	claim		4	open	open	-	0	0	
+claimed twice on one loan	claim		error						Koha::Exceptions::Object::DuplicateID
+charged for the loss before	charged		0	open	-	-	4500	0	LOST 4500 4500 -
+charged for the loss before	claim+charge		4	open	open	-	4500	0	LOST 4500 4500 -
+already lost when claimed	mark 2		2	open	-	-	0	0	
+already lost when claimed	claim		2	open	open	-	0	0	
+claimed twice on two loans	claim	auto	4	open	open	-	0	0	
+claimed twice on two loans	checkin	auto	0	ended	FICTFOUND	-	0	0	
+claimed twice on two loans	relend	auto	0	open	FICTFOUND	-	0	0	
+claimed twice on two loans	claim	auto	4	open	FICTFOUND; open	-	0	0	
+claimed twice on two loans	checkin	auto	0	ended	FICTFOUND; FICTFOUND	-	0	0	

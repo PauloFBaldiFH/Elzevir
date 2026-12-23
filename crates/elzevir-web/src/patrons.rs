@@ -317,7 +317,7 @@ fn typed_limit(text: &str) -> Result<Option<Money>, PatronRefusal> {
 }
 
 /// A limit as its input shows it: empty for none.
-fn shown_limit(limit: Option<Money>) -> String {
+pub(crate) fn shown_limit(limit: Option<Money>) -> String {
     limit.map_or_else(String::new, |Money(cents)| {
         format!("{},{:02}", cents / 100, cents % 100)
     })

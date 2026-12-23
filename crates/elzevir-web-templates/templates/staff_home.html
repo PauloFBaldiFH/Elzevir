@@ -12,11 +12,11 @@
     <h2 class="eyebrow" id="mural-title">{{ t.get("home-mural") }}</h2>
     {% if board %}<a class="sub-action" href="/equipe/mural/nova">{{ t.get("home-new-note") }}</a>{% endif %}
   </div>
-  {% if notes.is_empty() && news.is_empty() %}<article class="postit note-blue">
+  {% if notes.is_empty() && news.is_empty() && arrivals.is_none() %}<article class="postit note-blue">
     <p class="note-top">{{ t.get("home-welcome-kind") }}</p>
     <p class="note-text">{{ t.get("home-welcome-text") }}</p>
     <p class="postit-meta"><span>{{ t.get("home-welcome-author") }}</span><span>{{ t.get("home-welcome-when") }}</span></p>
-  </article>{% else %}<div class="note-stack">{% include "board_news.html" %}{% include "board_notes.html" %}</div>{% endif %}
+  </article>{% else %}<div class="note-stack">{% if let Some(card) = arrivals %}{% include "board_arrivals.html" %}{% endif %}{% include "board_news.html" %}{% include "board_notes.html" %}</div>{% endif %}
   {% include "home_blocks.html" %}
   {% include "home_pages.html" %}
 </aside>
