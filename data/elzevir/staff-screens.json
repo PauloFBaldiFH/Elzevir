@@ -309,6 +309,7 @@
     { "route": "/equipe/conteudo/{id}/ver", "serves": "/equipe/conteudo/{id}" },
     { "route": "/equipe/conteudo/{id}/versoes/{version}", "serves": "/equipe/conteudo/{id}" },
     { "route": "/equipe/listas/escolha", "serves": "/equipe/listas" },
+    { "route": "/equipe/relatorios/estudio/blocos", "serves": "/equipe/relatorios/estudio" },
     { "route": "/equipe/relatorios/estudio/{id}/definicao", "serves": "/equipe/relatorios/estudio" }
   ],
   "hubs": [
