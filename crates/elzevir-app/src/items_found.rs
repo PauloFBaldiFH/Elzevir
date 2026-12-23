@@ -6,9 +6,10 @@
 //!
 //! Koha: `catalogue/itemsearch.pl`, a page of its own with its own fields.
 
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, Money, SublocationId};
+use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, ItemId, Money, SublocationId};
 
 use crate::catalog::{CatalogReadError, ItemView};
+use crate::item_list::{ListKind, ListRefusal, MAX_LIST, listed};
 use crate::listing::FamilyHead;
 use crate::search::{
     AVAILABLE, DayRange, Facet, ITEM_STATUSES, SearchError, SearchIndex, SearchQuery, SearchScope,
@@ -73,6 +74,8 @@ impl ItemOrder {
 pub struct ItemsAsked {
     /// The Instances the search found; `None` when nothing was searched for.
     pub instances: Option<Vec<InstanceId>>,
+    /// The Items picked one by one; `None` when none was (item 10).
+    pub items: Option<Vec<ItemId>>,
     /// Home branches.
     pub branches: Vec<BranchId>,
     /// Shelving places.
@@ -102,6 +105,7 @@ impl ItemsAsked {
         };
         Self {
             instances: None,
+            items: None,
             branches: numbers(Facet::Branch).into_iter().map(BranchId).collect(),
             locations: numbers(Facet::Location)
                 .into_iter()
@@ -203,6 +207,24 @@ pub fn items_of(
     Ok(items.items_found(&asked, offset, limit)?)
 }
 
+/// `found` as the box of the item batches: barcodes, or numbers when an Item has no
+/// barcode that reads back as itself (item 11).
+///
+/// # Errors
+///
+/// [`ListRefusal::TooMany`] when there are more Items than a batch takes, which
+/// `found` then does not hold whole.
+pub fn batch_of(found: &ItemsFound) -> Result<(ListKind, String), ListRefusal> {
+    if found.total > MAX_LIST {
+        return Err(ListRefusal::TooMany {
+            count: found.total,
+            max: MAX_LIST,
+        });
+    }
+    let views: Vec<&ItemView> = found.items.iter().map(|item| &item.view).collect();
+    Ok(listed(&views))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -233,6 +255,7 @@ mod tests {
             ItemsAsked::of(&query, ItemOrder::Price, true),
             ItemsAsked {
                 instances: None,
+                items: None,
                 branches: vec![BranchId(2), BranchId(3)],
                 locations: vec![SublocationId(7)],
                 collections: Vec::new(),
@@ -246,6 +269,23 @@ mod tests {
                 descending: true,
             }
         );
+    }
+
+    #[test]
+    fn more_items_than_a_batch_takes_are_refused_with_both_numbers() {
+        let found = |total| ItemsFound {
+            total,
+            order: ItemOrder::Barcode,
+            items: Vec::new(),
+        };
+        assert_eq!(
+            batch_of(&found(MAX_LIST + 1)),
+            Err(ListRefusal::TooMany {
+                count: MAX_LIST + 1,
+                max: MAX_LIST,
+            })
+        );
+        assert_eq!(batch_of(&found(0)), Ok((ListKind::Barcodes, String::new())));
     }
 
     #[test]

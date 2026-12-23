@@ -284,6 +284,10 @@ hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
    *[other] { $count } requests to change details
 }
+hub-pending-enrolments-ending = { $count ->
+    [one] 1 enrolment about to end
+   *[other] { $count } enrolments about to end
+}
 hub-pending-erasure-requests = { $count ->
     [one] 1 request to erase data
    *[other] { $count } requests to erase data
@@ -1654,6 +1658,13 @@ items-found-total = { $count ->
 }
 items-found-none = No item fits this search. Take a filter away or change the words.
 items-found-shelf-limit = The order of the shelf works for up to { $limit } items, so these came by barcode. Choose a branch, a place or a class to have it.
+items-found-replacement-price = Replacement price
+items-found-actions = What to do with the items picked
+items-found-picked = {"{"}count{"}"} picked
+items-found-picked-full = A batch takes up to 1,000 items; take some away to pick others.
+items-found-pick = Pick { $item }
+items-found-pick-page = Pick the items of this page
+items-found-whole = The whole list:
 items-keys-hint = Arrows move, Enter edits and goes down, F2 edits, Ctrl+D copies the cell above, Esc cancels. A scanned barcode on the last row adds a row. Ctrl+V pastes a block of cells copied from a spreadsheet.
 items-error-price = Write the price as 12,50 or 12.50.
 items-error-branch = No branch has this id.
@@ -2023,6 +2034,16 @@ patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
 patron-enrolment-ending = The enrolment ends on { $date }.
 enrolment-ending-loans = No loan is due after that day.
+ending-title = Enrolments about to end
+ending-intro = Patrons whose enrolment ends from today until { $date }. Those that already ended are not here.
+ending-intro-branch = Patrons of { $branch } whose enrolment ends from today until { $date }. Those that already ended are not here. To see another branch, change it in the header.
+ending-never = The library chose not to be told of enrolments about to end, so this list is empty. The number of days is in Administration, under Policy choices.
+ending-empty = No enrolment is about to end.
+ending-range = Patrons { $first } to { $last } of { $total }.
+ending-by-day = First to end first
+ending-by-name = By name
+ending-last-day = Ends on
+ending-change-all = Change the end of all of them
 patron-enrolment-renewed = Enrolment renewed until { $date }.
 patron-card-new = New card number
 patron-card-next = Empty: the next number
@@ -9532,12 +9553,65 @@ sources-choice-hint = Choose which servers your searches ask. The choice is your
 sources-choice-reset = Go back to the choice of the library
 sources-choice-none = No server is asked. Next step: tick at least one above.
 sources-choice-failed = The choice was not kept, because the system did not answer. Next step: tick it again.
+sources-import = Import a list
+sources-export-json = Export the list (JSON)
+sources-export-csv = Export for a spreadsheet (CSV)
+sources-import-title = Import a list of servers
+sources-import-file = The file
+sources-import-other = Read another file
+sources-import-hint = Use the list exported from another Elzevir, a spreadsheet saved as CSV, a JSON or YAML file, or the “z3950servers” table of Koha in SQL. The file is read and shown first, and nothing enters until you confirm. A password in the file is not kept.
+sources-import-choose-file = File with the list
+sources-import-read = Read the file
+sources-import-summary = { $total ->
+        [one] 1 server in the file
+       *[other] { $total } servers in the file
+    }: { $new } new, { $listed } left out as repeated and { $problems } with a problem. Nothing has entered yet.
+sources-import-unread = The file has fields Elzevir does not use, and their content was not read: { $fields }.
+sources-import-new = New servers
+sources-import-new-hint = The ones ticked enter as listed: they are kept, and the search does not ask them until someone on the staff says so.
+sources-import-enters = Enters
+sources-import-choose = Import “{ $name }”
+sources-import-renamed = In the file its name is “{ $name }”. The list already has a server with that name.
+sources-import-confirm = Import the ones ticked
+sources-import-none-chosen = Nothing entered, because no new server is ticked. Next step: tick at least one.
+sources-import-done = { $count ->
+        [0] No server entered, because the list already had them all.
+        [one] 1 server entered, and the search does not ask it yet. Next step: test the server and press “Ask” if you want to use it.
+       *[other] { $count } servers entered, and the search does not ask them yet. Next step: test the ones you care about and press “Ask” on each.
+    }
+sources-import-problems = Servers with a problem
+sources-import-here = Repeated servers
+sources-import-number = No. in the file
+sources-import-why = Why it does not enter
+sources-import-listed = Already on the list, with the name “{ $name }”.
+sources-import-repeated = The same as no. { $number } of this file.
+sources-import-no-kind = The protocol is missing. Write z3950 or sru in the “kind” field.
+sources-import-choice = The “{ $field }” field says “{ $value }”. Write one of these: { $takes }.
+sources-import-other-protocol = A { $protocol } server has no “{ $field }” field. Delete its value or correct the protocol.
+sources-import-too-big = Nothing was read: the file has more than { $limit } MiB. Next step: split the list into smaller files.
+sources-import-too-many = Nothing was read: the file has more than { $limit } servers. Next step: split the list into smaller files.
+sources-import-not-text = Nothing was read: the file is not UTF-8 text. Next step: in a spreadsheet, save it as “CSV UTF-8”.
+sources-import-broken = Nothing was read: line { $line } of the file is incomplete or breaks the format. Next step: correct the line, or export the list again.
+sources-import-no-servers = Nothing was read: the file has no list of servers. Next step: export a list and use that file as a model. In CSV, the first line has the names of the columns.
+sources-koha-password = In Koha it had a login or a password, which were not kept. Without them the server may refuse the search.
+sources-koha-transformation = In Koha its records went through a transformation (XSLT), which does not come.
+sources-koha-attributes = In Koha its searches had attributes of their own, which do not come.
+sources-koha-libraries = In Koha only some libraries used it. Here it is for all of them.
+sources-koha-options = In Koha it had an SRU option Elzevir does not have.
+sources-koha-fields = In Koha it had a search index Elzevir does not use.
+sources-koha-charset = The character set of Koha does not come. Elzevir reads what the record says.
+sources-koha-time-limit = Its time limit was above the longest one and was reduced.
+sources-koha-name = Its name was missing or too long. Check how it is now.
+sources-koha-no-address = The address is empty or is not that of a server. Correct the address in the file.
+sources-koha-no-database = The database has a name the search does not take. Correct the name in the file.
+sources-koha-no-format = Elzevir does not read the record format it asks for. It reads MARC 21, and UNIMARC in bibliographic records only.
 trail-source-server-about = Server { $name }
 trail-source-server-gone = Server number { $number }, deleted
 trail-source-server-back = Back to the server
 trail-sources-add-server = Server added
 trail-sources-enter-servers-of-file = Server read from the elzevir.toml file
 trail-sources-migrate-koha-servers = Server brought from Koha
+trail-sources-import-servers = Server imported from a file
 trail-sources-edit-server = Server changed:
 trail-sources-edit-server-whole = Server changed (no earlier entry in the History to compare with)
 trail-sources-set-server-state-in-use = Put in use
@@ -9646,6 +9720,44 @@ assistant-edit-changed = The record or the subject changed after this was shown,
 assistant-edit-refused = The catalog did not accept this change, and nothing was changed. Open the record and change it in its form, which shows what each field needs.
 assistant-edit-busy = The system is busy, and nothing was changed. Ask again in a moment.
 assistant-edit-unsure = The change did not end as expected. Open the record to see whether it was changed before trying again.
+assistant-name-title = Correction of a name:
+assistant-name-reach = { $works ->
+    [0] No work has this name now, so no record changes.
+    [one] Changes 1 work and { $instances ->
+        [one] 1 record
+       *[other] { $instances } records
+    }.
+   *[other] Changes { $works } works and { $instances ->
+        [one] 1 record
+       *[other] { $instances } records
+    }.
+}
+assistant-name-old-form = The old form stays as a variant, so whoever searches for it still finds the records.
+assistant-name-one-work = If the name is wrong in one work only, do not confirm: open the name in the catalog and use "Correct in one Work only…".
+assistant-name-confirm = { $works ->
+    [0] Correct the name
+    [one] Correct in 1 work
+   *[other] Correct in { $works } works
+}
+assistant-name-saved = The name was corrected.
+assistant-name-changed = The name, or how many works have it, changed after it was shown, so nothing was changed. Ask again to see how it is now.
+assistant-name-refused = The catalog did not accept this correction, and nothing was changed. Open the name in the catalog and correct it there.
+assistant-name-unsure = The correction did not end as expected. Open the name in the catalog to see whether it changed before you try again.
+assistant-deposit-title-start = Start a digital deposit:
+assistant-deposit-title-publish = Publish digital files:
+assistant-deposit-start = It starts as a draft that only the staff see. Then you send the files on the screen of the deposit.
+assistant-deposit-publish = Anybody will be able to find it in the public catalog. The address stays for good: if the deposit is withdrawn later, a notice takes its place.
+assistant-deposit-again = This deposit was public before and was withdrawn.
+assistant-deposit-file-public = Anybody will be able to open it.
+assistant-deposit-file-staff = Only the staff can open it.
+assistant-deposit-file-empty = Has no content yet, so it does not show.
+assistant-deposit-confirm-start = Start the deposit
+assistant-deposit-confirm-publish = Publish the deposit
+assistant-deposit-running = It is being done now. The screen of the deposit shows the result.
+assistant-deposit-started = The deposit was started as a draft. Open it to send the files.
+assistant-deposit-published = The deposit is public. To take it back, open it and withdraw it.
+assistant-deposit-changed = The deposit or the record changed after it was shown, so nothing was done. Ask again to see how it is now.
+assistant-deposit-unsure = This did not end as expected. Open the deposit to see how it is before you try again.
 assistant-key-own = Your own key answers here. Only you use it, and the use goes to your account.
 assistant-key-library = The library's key answers here. The use goes to the library's account.
 assistant-key-use-own = Use a key of my own
@@ -9830,7 +9942,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks, the catalog records and subjects found for it, and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field or more subjects for a record, which only the button of someone who may catalog makes. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
 ai-sends-photos = Sends the page images that the cataloger chooses.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
@@ -10111,7 +10223,13 @@ desk-record-found-alike = The collection already has the barcode { $barcode }, o
 desk-record-found-same-isbn = “{ $title }” already has this ISBN. This may be one more copy of it, which whoever catalogs adds to that record.
 desk-record-taken = Nothing was created: the barcode { $barcode } is already on “{ $title }”.
 desk-record-created = Created: “{ $title }”, barcode { $barcode }. It can be lent now.
+desk-record-created-patron = “{ $title }” has a minimal record now, with the barcode { $barcode }. The public does not see it, and it waits for the cataloger.
 desk-record-list = See the ones that wait for review
+desk-record-offer = The book is the library's and nobody has cataloged it?
+desk-record-offer-hint = Write a minimal record and lend it now. It is born hidden from the public and waits for the cataloger.
+desk-record-offer-ask = If the book is the library's and nobody has cataloged it, someone with the permission “Create a minimal record at the desk” registers it, and then it can be lent.
+desk-record-create-lend = Create and lend
+desk-record-create-anyway-lend = Create anyway and lend
 desk-record-error-barcode-empty = Read or type the barcode of the label.
 desk-record-error-barcode = A barcode has at most 64 characters and no space in the middle.
 desk-record-error-policy = Choose the circulation policy.

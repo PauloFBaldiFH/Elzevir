@@ -18,10 +18,12 @@ use crate::capture_usage::ReportedUsage;
 use crate::staff::Permission;
 
 pub mod audit;
+mod deposit;
 mod edit;
 pub mod guide;
 pub mod host;
 mod item;
+mod name;
 mod patron;
 pub mod proposal;
 mod record;
@@ -33,8 +35,10 @@ pub mod tools;
 #[cfg(test)]
 mod tests;
 
+pub use deposit::{DepositDone, DepositFile, DepositShown, DepositSide, DepositStep};
 pub use edit::{EditField, EditShown, EditSide, Edited, FieldChange};
 pub use item::ItemSide;
+pub use name::{NameShown, Named};
 pub use patron::{Numbers, PatronShown, PatronSide};
 pub use record::{Holding, RecordShown};
 pub use renewal::RenewalShown;
@@ -243,6 +247,10 @@ pub enum Shown {
     Renewal(Box<RenewalShown>),
     /// An edit of a record, for the person to confirm.
     Edit(Box<EditShown>),
+    /// The correction of an authority's name, for the person to confirm.
+    Name(Box<NameShown>),
+    /// The next step of a deposit, for the person to confirm.
+    Deposit(Box<DepositShown>),
 }
 
 /// A tool that ran, or that was refused.
