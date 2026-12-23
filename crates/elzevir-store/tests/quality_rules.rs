@@ -20,12 +20,15 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::instance_move::{EmptiedWork, InstanceMove};
 use elzevir_app::item_deletion::ItemDeletion;
 use elzevir_app::item_move::ItemMove;
+use elzevir_app::koha_left_behind::{LeftBehind, LeftLine};
+use elzevir_app::marc_mapping::marc_to_bibframe;
 use elzevir_app::quality_rules::{
     QualityPreview, QualityRulesCommand, QualityRulesRefusal, QualityRulesStore,
 };
 use elzevir_domain::catalog::{InstanceId, ItemId, SubjectKind, WorkId};
 use elzevir_domain::quality::QualityRule;
 use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement, Value};
+use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
 struct Library {
@@ -522,4 +525,141 @@ fn a_property_that_is_not_expected_narrows_nothing() {
     // In the order of the rules, whatever the order they were saved in.
     let missing = library.store.missing_of(&[instance]).unwrap();
     assert_eq!(missing.get(&instance).unwrap(), &[subject(), date()]);
+}
+
+/// A MARC21 record with a title, one Item and one more field.
+fn marc(field: &str, value: &str) -> Record {
+    let (tag, code) = field.split_once('$').unwrap();
+    let code = code.as_bytes().first().copied().unwrap();
+    let data = |tag: &str, indicators: [u8; 2], subfields: &[(u8, &str)]| Field::Data {
+        tag: Tag::new(tag.as_bytes().try_into().unwrap()),
+        indicators,
+        subfields: subfields
+            .iter()
+            .map(|(code, value)| Subfield {
+                code: *code,
+                value: value.as_bytes().to_vec(),
+            })
+            .collect(),
+    };
+    let title = (b'a', "O farol de vidro");
+    let mut item = vec![(b'a', "Central"), (b'b', "Central"), (b'y', "Livros")];
+    let mut fields = Vec::new();
+    match tag {
+        "245" => fields.push(data("245", *b"10", &[title, (code, value)])),
+        "952" => {
+            item.push((code, value));
+            fields.push(data("245", *b"10", &[title]));
+        }
+        "264" => fields.extend([
+            data("245", *b"10", &[title]),
+            data("264", *b" 1", &[(code, value)]),
+        ]),
+        // The first indicator says the kind of number: `3` is an EAN.
+        "024" => fields.extend([
+            data("245", *b"10", &[title]),
+            data("024", *b"3 ", &[(code, value)]),
+        ]),
+        // The second indicator of a subject names its thesaurus: `4` says none.
+        _ if tag.starts_with('6') => fields.extend([
+            data("245", *b"10", &[title]),
+            data(tag, *b" 4", &[(code, value)]),
+        ]),
+        _ => fields.extend([
+            data("245", *b"10", &[title]),
+            data(tag, *b"  ", &[(code, value)]),
+        ]),
+    }
+    fields.push(data("952", *b"  ", &item));
+    Record {
+        leader: *b"00000nam a2200000 a 4500",
+        fields,
+    }
+}
+
+/// The rules suggested from what a Koha framework requires ask for what the field fills: a
+/// record that came with the field misses nothing of its rule.
+#[test]
+fn a_field_koha_required_fills_the_rule_suggested_for_it() {
+    let library = Library::new();
+    let mut unfilled = Vec::new();
+    for (field, value) in [
+        ("020$a", "9788535914849"),
+        ("022$a", "1234-5679"),
+        ("024$a", "1234567890"),
+        ("041$a", "por"),
+        ("043$a", "s-bl---"),
+        ("050$a", "PQ9698"),
+        ("080$a", "869.0(81)"),
+        ("082$a", "869.3"),
+        ("084$a", "B869"),
+        ("100$a", "Prado, Helena"),
+        ("110$a", "Sociedade do Farol"),
+        ("111$a", "Encontro do Farol"),
+        ("245$c", "Helena Prado"),
+        ("250$a", "2. ed."),
+        ("260$a", "Recife"),
+        ("260$b", "Cais"),
+        ("260$c", "1998"),
+        ("264$a", "Recife"),
+        ("264$b", "Cais"),
+        ("264$c", "1998"),
+        ("300$a", "212 p."),
+        ("300$c", "21 cm"),
+        ("310$a", "Mensal"),
+        ("336$b", "txt"),
+        ("337$b", "n"),
+        ("338$b", "nc"),
+        ("380$a", "Romance"),
+        ("440$a", "Farol"),
+        ("490$a", "Farol"),
+        ("500$a", "Capa dura."),
+        ("505$a", "O cais. O vidro."),
+        ("520$a", "Um farol."),
+        ("521$a", "Adultos."),
+        ("561$a", "Doado por uma escola."),
+        ("600$a", "Prado, Helena"),
+        ("610$a", "Sociedade do Farol"),
+        ("611$a", "Encontro do Farol"),
+        ("630$a", "Cartas do cais"),
+        ("648$a", "1998"),
+        ("650$a", "Faróis"),
+        ("651$a", "Recife"),
+        ("653$a", "mar"),
+        ("655$a", "Romance"),
+        ("690$a", "Mar"),
+        ("700$a", "Prado, Helena"),
+        ("710$a", "Sociedade do Farol"),
+        ("711$a", "Encontro do Farol"),
+        ("830$a", "Farol"),
+        ("856$u", "https://example.org/farol"),
+        ("952$p", "0001"),
+        ("952$8", "Infantil"),
+        ("952$c", "Estante 1"),
+        ("952$d", "2024-05-02"),
+        ("952$h", "n. 3"),
+        ("952$i", "77"),
+        ("952$o", "869.3 P896f"),
+    ] {
+        let required = LeftBehind {
+            lines: vec![LeftLine::Framework {
+                code: String::new(),
+                name: String::new(),
+                required: vec![field.to_owned()],
+            }],
+        }
+        .required_fields();
+        let rules: Vec<_> = required.rules.into_iter().collect();
+        assert_eq!(rules.len(), 1, "{field}");
+        library.save(&rules);
+        let CatalogOutput::Record { instance, .. } = library.catalog(CatalogCommand::AddRecord(
+            Box::new(marc_to_bibframe(&marc(field, value), None).unwrap()),
+        )) else {
+            panic!("{field}: no record");
+        };
+        if !library.missed(instance).is_empty() {
+            unfilled.push(field);
+        }
+    }
+    assert_eq!(unfilled, [""; 0]);
 }

@@ -10,6 +10,7 @@ use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 
 use crate::inventory::{InventoryArea, InventoryFilters};
+use crate::item_status::StatusKind;
 use crate::loans::checked_barcode;
 use crate::staff::StaffId;
 
@@ -39,11 +40,7 @@ impl ShelfPlan {
     /// The stretch of call numbers of the area.
     #[must_use]
     pub fn range(&self) -> ShelfRange {
-        ShelfRange::of(
-            self.area.call_number_from.as_deref(),
-            self.area.call_number_to.as_deref(),
-            self.scheme,
-        )
+        self.area.range(self.scheme)
     }
 }
 
@@ -202,6 +199,47 @@ pub struct ShelfReading {
     pub before: Option<ReadBefore>,
 }
 
+/// A page of a list of a session.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShelfList<T> {
+    /// The session.
+    pub session: ShelfSession,
+    /// How many lines the whole list has.
+    pub total: usize,
+    /// The lines of the page.
+    pub lines: Vec<T>,
+}
+
+/// A book a session expects and nobody read in it (item 27).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShelfMissing {
+    /// The Item.
+    pub item: ItemId,
+    /// Its barcode; one without it could not be read.
+    pub barcode: Option<String>,
+    /// The title of its Instance.
+    pub title: String,
+    /// Its call number.
+    pub call_number: Option<String>,
+    /// The day it was last seen, `YYYY-MM-DD`.
+    pub last_seen: Option<String>,
+    /// Whether it is on loan.
+    pub on_loan: bool,
+    /// Whether it is set aside for a hold.
+    pub waiting: bool,
+    /// The statuses it has, each with its number.
+    pub statuses: Vec<(StatusKind, i64)>,
+}
+
+/// A reading that needs attention, with who made it (item 28).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShelfAttention {
+    /// The reading.
+    pub reading: ShelfReading,
+    /// The login of who read it.
+    pub by: Option<String>,
+}
+
 /// What a command answers.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShelfInventoryOutput {
@@ -282,6 +320,32 @@ pub trait ShelfInventories: Send + Sync {
         &self,
         id: ShelfSessionId,
     ) -> Result<Option<ShelfSessionPage>, ShelfInventoryError>;
+
+    /// The books the session `id` expects and nobody read in it, in shelf order: `limit`
+    /// of them from `offset`, and how many there are (item 27).
+    ///
+    /// # Errors
+    ///
+    /// [`ShelfInventoryError::Unavailable`] when the database cannot be read.
+    fn shelf_missing(
+        &self,
+        id: ShelfSessionId,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Option<ShelfList<ShelfMissing>>, ShelfInventoryError>;
+
+    /// The readings of the session `id` that need attention, in reading order: `limit` of
+    /// them from `offset`, and how many there are (item 28).
+    ///
+    /// # Errors
+    ///
+    /// [`ShelfInventoryError::Unavailable`] when the database cannot be read.
+    fn shelf_attention(
+        &self,
+        id: ShelfSessionId,
+        offset: usize,
+        limit: usize,
+    ) -> Result<Option<ShelfList<ShelfAttention>>, ShelfInventoryError>;
 
     /// Applies `command` as `actor`.
     ///

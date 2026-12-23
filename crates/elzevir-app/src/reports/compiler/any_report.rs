@@ -203,7 +203,7 @@ impl Draw<'_> {
             Kind::Number | Kind::Money => {
                 &["count", "distinct", "sum", "average", "least", "greatest"]
             }
-            Kind::Date => &["count", "distinct", "least", "greatest"],
+            Kind::Date | Kind::Moment => &["count", "distinct", "least", "greatest"],
             _ => &["count", "distinct"],
         };
         json!({self.one_of(of): path})
