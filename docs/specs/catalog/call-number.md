@@ -994,14 +994,13 @@ government, so it comes with Elzevir and needs no file of the library.
    `TX749.5.B43 C66`.
 5. **What was recorded is respected.** A classification with two Cutters is a whole call
    number: nothing is generated after it, and the message says what to do. A book number
-   imported apart from the class (`050 $b`) stays in the record and is not used yet.
+   imported apart from the class (`050 $b`) is section 35.
 6. **Every Cutter is a starting point.** The Library of Congress adjusts it to the books
    already on the shelf. The preview says so and shows the books on each side (section 22).
    When another author has the same Cutter, the ways out of sections 23 and 24 add one
    figure or keep the author's own. The order of the authors is section 34.
 
-Out of this part: the imported book number, the translation numbers of
-G 150, and the schedules that have a table of their own, whose Cutters are typed by hand.
+Out of this part: the translation numbers of G 150, and the schedules that have a table of their own, whose Cutters are typed by hand.
 
 Parity: `livre`. Evidence (N2): the examples of the manual and the order of the letters in
 `lc_cutter` (`elzevir-domain`); the point, a whole call number, the first word and the ways
@@ -1042,3 +1041,36 @@ Parity: `livre`. Evidence (N2): what is read from a call number and the span in 
 (`elzevir-app`); the area, the entry and the language in `shelf` (`elzevir-store`); a shelf
 in order and out of order on the running server in
 `crates/elzevir/tests/catalog_settings_page/lc.rs`.
+
+## 35. The book number that came with the record (CN-07 part 3)
+
+An imported record often brings the book number another library gave: `.C66 1998` in
+[`050 $b`](https://www.loc.gov/marc/bibliographic/bd050.html), which the core keeps as
+`bf:itemPortion`. The usual practice in copy cataloging is to accept it, unless the shelf of
+the library says otherwise: another book has the number, the author would be out of
+alphabetical order, or the Work already has another Cutter there
+([Tulane](https://www2.tulane.edu/~techserv/shelflist.html),
+[Yale](https://web.library.yale.edu/cataloging/local-modification-lc-call-numbers)).
+
+1. With the notation of section 33 and a class of the Library of Congress, the Cutter
+   recorded with that class takes the place of the one of the table. The preview says so.
+2. Only the Cutter is used. Its date belongs to the edition of the other library, so the
+   layout decides the date. A small letter after the figures stays (`.C66x`), and then the
+   marks of the profile are left out.
+3. **Its letter must be the initial of the entry.** A number with another letter was made
+   from something else, so the table's Cutter stays and the recorded one is offered, for a
+   person to choose. When the entry is in another alphabet, the table has nothing to give and
+   the recorded number is used.
+4. A text that is not one Cutter, with or without a date, is not used, and the preview shows
+   it: `1998`, or `.B43 C66`, where only a person can tell which Cutter is the book's.
+5. An entry chosen for the preview (section 8) asks for the Cutter of that entry, so the
+   recorded one does not count.
+6. The recorded Cutter is compared with the shelf as any other one: sections 22 to 24 and
+   34 apply. With this notation, any Cutter the author already has in the class counts as
+   the author's number, because the Library of Congress adjusts Cutters to the shelf.
+7. The record is not changed, and nothing is renumbered.
+
+Parity: `livre`. Evidence (N2): what is read from a book number in `lc_cutter`
+(`elzevir-domain`); the letter, the marks, the chosen entry, another classification and the
+ways out in `call_number::lc` (`elzevir-app`); both languages in `elzevir-web`; imported
+records on the running server in `crates/elzevir/tests/catalog_settings_page/lc.rs`.
