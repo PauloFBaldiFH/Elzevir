@@ -189,6 +189,9 @@ jobs:
       - name: Check that every kind of report opens as blocks and reads back the same in Chromium and Firefox
         working-directory: e2e
         run: npm run report-editor -- ../target/debug/elzevir chromium firefox
+      - name: Check that a report is built, saved, and changed on the page of the blocks in Chromium and Firefox
+        working-directory: e2e
+        run: npm run report-page -- ../target/debug/elzevir chromium firefox
       - name: Check that the staff entries lead somewhere in Chromium and Firefox
         working-directory: e2e
         run: npm run staff-entries -- ../target/debug/elzevir chromium firefox
