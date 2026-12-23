@@ -33,7 +33,7 @@ execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--
 const db = new DatabaseSync(join(dir, "elzevir.db"));
 db.exec("INSERT INTO branches (id, name) VALUES (1, 'Central'), (2, 'Sul')");
 // The model shows an account what it may read, and the samples read every part of it.
-for (const permission of ["see_patrons", "operate_desk"]) {
+for (const permission of ["see_patrons", "operate_desk", "holds"]) {
   db.prepare("INSERT OR IGNORE INTO staff_permissions (staff_id, permission) SELECT id, ? FROM staff_accounts").run(permission);
 }
 db.exec("INSERT INTO circulation_policies (id, name) VALUES (31, 'Reference'), (32, 'Regular')");
