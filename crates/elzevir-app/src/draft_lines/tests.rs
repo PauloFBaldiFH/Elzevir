@@ -61,7 +61,7 @@ fn nine_records_become_three_lines_with_a_contradiction_kept_apart() {
     for record in [
         // The ten digits of the same ISBN, and a year in another writing.
         found(1, &[isbn, casmurro, "260 $c1899"]),
-        found(2, &["020 $a85-359-1066-3", casmurro, "260 $c[1899?]"]),
+        found(2, &["020 $a85-359-1066-2", casmurro, "260 $c[1899?]"]),
         // A subtitle that the others do not have, and the most complete of them.
         found(
             3,
