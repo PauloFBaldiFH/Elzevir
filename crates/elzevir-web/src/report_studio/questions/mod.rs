@@ -229,7 +229,7 @@ async fn answer(
         }
     };
     let field = |name| values(&typed, name).next();
-    let view = View::read(field("page"), field("size"), field("sort"));
+    let view = View::read(field);
     let refuse = |(status, why)| opened.page(&state, status, &typed, Outcome::Refused(why));
     if let Some(format) = field("format") {
         let Some(format) = files::Format::named(format, &files::csv_options(t, &typed)) else {
