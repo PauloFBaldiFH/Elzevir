@@ -578,7 +578,7 @@ fn a_traced_report_says_whose_personal_fields_each_line_read() {
     // Found by the person, although the line does not name them.
     let (more, patrons) = of(json!({
         "version": 2, "entity": "loan",
-        "show": {"summary": {"groups": [{"field": "branch.id"}], "measures": [{"count": "id"}]}},
+        "show": {"summary": {"groups": [{"field": "branch.id"}], "measures": [{"of": {"count": "id"}}]}},
         "filter": {"where": {"field": "patron.surname", "is": {"equal": {"text": "Reis"}}}}
     }));
     assert!(more.starts_with(", json_group_array(DISTINCT t"), "{more}");
@@ -586,7 +586,7 @@ fn a_traced_report_says_whose_personal_fields_each_line_read() {
     // Nothing personal, although it counts patrons.
     let (more, patrons) = of(json!({
         "version": 2, "entity": "patron",
-        "show": {"summary": {"groups": [{"field": "category"}], "measures": [{"count": "id"}]}}
+        "show": {"summary": {"groups": [{"field": "category"}], "measures": [{"of": {"count": "id"}}]}}
     }));
     assert_eq!((more.as_str(), patrons), ("", Patrons::default()));
     // Of a list, the line does not say whom the test met.

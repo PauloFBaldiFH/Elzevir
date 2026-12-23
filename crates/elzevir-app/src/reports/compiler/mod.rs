@@ -337,15 +337,15 @@ fn compile_under(
         // Without groups, its one line is the total.
         Show::Summary(summary) => summary.totals && !summary.groups.is_empty(),
     };
-    let mut traced = builder();
-    traced.traces = traces;
+    let mut whole = builder();
+    whole.traces = traces;
     let Compiled {
         lines,
         of_branches,
         of_funds,
         personal,
         patrons,
-    } = traced.lines(definition, heads)?;
+    } = whole.lines(definition, heads)?;
     Ok(Query {
         lines,
         of_branches,
