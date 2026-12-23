@@ -1,0 +1,35 @@
+{# What a subscription costs: the order lines that pay for it and the sum of each year (docs/specs/serials/subscriptions.md, item 24.8). #}
+<section class="subscription-orders" id="pedidos" aria-labelledby="subscription-orders-title">
+  <h2 id="subscription-orders-title">{{ t.get("subscription-cost") }}</h2>
+  {% match cost.lines %}
+  {% when None %}<p class="codes-alert codes-refused">{{ t.get("subscription-cost-unread") }}</p>
+  {% when Some(lines) %}{% if lines.is_empty() %}<p class="muted">{{ t.get("subscription-cost-none") }}</p>{% else %}<div class="contents-scroll"><table class="subscription-orders-table">
+    <caption class="visually-hidden">{{ t.get("subscription-orders-title") }}</caption>
+    <thead><tr>
+      <th scope="col">{{ t.get("subscription-orders-line") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-basket") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-created") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-status") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-fund") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-invoice") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-copies") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-cost-excluded") }}</th>
+      <th scope="col">{{ t.get("subscription-orders-cost-included") }}</th>
+    </tr></thead>
+    <tbody>{% for order in lines %}<tr>
+      <th scope="row">{% if let Some(href) = order.href %}<a class="currency-link" href="{{ href }}">{{ order.number }}</a>{% else %}{{ order.number }}{% endif %}</th>
+      <td>{% if let Some(href) = order.basket_href %}<a class="currency-link" href="{{ href }}">{{ order.basket }}</a>{% else %}{{ order.basket }}{% endif %}</td>
+      <td>{{ order.created }}</td>
+      <td>{{ order.status }}</td>
+      <td>{{ order.fund }}</td>
+      <td>{% if let Some((number, href)) = order.invoice %}{% if let Some(href) = href %}<a class="currency-link" href="{{ href }}">{{ number }}</a>{% else %}{{ number }}{% endif %}{% endif %}</td>
+      <td>{{ order.copies }}</td>
+      <td class="currency-rate">{{ order.cost_excluded }}</td>
+      <td class="currency-rate">{{ order.cost_included }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>{% if !cost.years.is_empty() %}
+  <h3 id="subscription-years-title">{{ t.get("subscription-cost-years") }}</h3>
+  <p class="muted">{{ t.get("subscription-cost-years-how") }}</p>
+  <dl class="account-facts subscription-years">{% for (year, sum) in cost.years %}<dt>{{ year }}</dt><dd>{{ sum }}</dd>{% endfor %}</dl>{% endif %}{% endif %}
+  {% endmatch %}
+</section>

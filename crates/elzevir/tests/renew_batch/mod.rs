@@ -79,6 +79,7 @@ fn five_loans(data: &Path, patron: i64) -> i64 {
             desk: Some(desk),
             at: at.clone(),
             by_patron: None,
+            as_shown: None,
         }),
     );
     circulate(

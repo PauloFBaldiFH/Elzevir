@@ -13,6 +13,7 @@
       {% if turn.stopped %}<p class="assistant-note">{{ t.get("assistant-stopped") }}</p>{% endif %}
     </div>
     {% for card in &turn.patrons %}<div class="assistant-patron" data-patron-card="{{ card }}"><p class="assistant-waiting">{{ t.get("assistant-patron-loading") }}</p></div>
+    {% endfor %}{% for card in &turn.proposals %}<div class="assistant-patron" role="group" aria-label="{{ t.get("assistant-proposal") }}" data-proposal-card="{{ card }}"><p class="assistant-waiting">{{ t.get("assistant-proposal-loading") }}</p></div>
     {% endfor %}{% if !turn.records.is_empty() %}<ul class="assistant-records">{% for record in turn.records %}
       <li><a href="{{ record.href }}"><bdi>{{ record.title }}</bdi></a>
         <small>{% if let Some(name) = record.contributor %}<bdi>{{ name }}</bdi> · {% endif %}{% if let Some(date) = record.date %}<bdi>{{ date }}</bdi> · {% endif %}{{ record.items }}</small>

@@ -1,0 +1,12 @@
+{# Which servers this operator's search asks (docs/specs/catalog/copy-cataloging.md, items 4c to 4f). #}
+<details class="draft-choice" data-records="{{ choice.records }}" data-failed="{{ t.get("sources-choice-failed") }}"{% if choice.none %} open{% endif %}>
+  <summary>{{ choice.summary }}</summary>
+  <p class="form-hint">{{ t.get("sources-choice-hint") }}</p>
+  <div class="draft-choice-servers">
+    {% for server in choice.servers %}<label><input type="checkbox" data-server="{{ server.id }}"{% if server.asked %} checked{% endif %}> {{ server.name }}{% if server.left_out %} <span class="draft-choice-left-out">({{ t.get("sources-left-out") }})</span>{% endif %}</label>
+    {% endfor %}
+  </div>
+  {% if choice.differs %}<button type="button" data-action="draft-choice-reset">{{ t.get("sources-choice-reset") }}</button>{% endif %}
+  <p class="draft-choice-said" role="alert"{% if choice.said.is_none() %} hidden{% endif %}>{% if let Some(said) = choice.said %}{{ said }}{% endif %}</p>
+</details>
+{% if choice.none %}<p class="draft-choice-none">{{ t.get("sources-choice-none") }}</p>{% endif %}

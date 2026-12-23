@@ -320,6 +320,7 @@
   <ul class="patron-history-links">
     <li><a href="/equipe/leitores/{{ id }}/historico">{{ t.get("patron-history-all") }}</a> <span class="form-hint">{{ t.get("patron-history-all-hint") }}</span></li>
     <li><a href="/equipe/leitores/{{ id }}/reservas/historico">{{ t.get("hold-history-link") }}</a> <span class="form-hint">{% if keeps_history %}{{ t.get("patron-section-holds-kept") }}{% else %}{{ t.get("patron-section-holds-not-kept") }}{% endif %}</span></li>
+    <li><a href="/equipe/leitores/{{ id }}/contagens">{{ t.get("loan-counts-title") }}</a> <span class="form-hint">{{ t.get("loan-counts-link-hint") }}</span></li>
   </ul>
 </section>
 {% if let Some(messages) = messages %}{% if !messages.earlier.is_empty() %}<section class="patron-earlier-messages" id="mensagens" aria-labelledby="earlier-messages-title">
