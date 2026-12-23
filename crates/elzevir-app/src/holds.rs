@@ -76,11 +76,19 @@ pub enum HoldChannel {
     RoutingList,
     /// It came from another system, which does not say.
     Imported,
+    /// The purchase the patron suggested, when the library places the hold by itself.
+    Suggestion,
 }
 
 impl HoldChannel {
     /// Every channel.
-    pub const ALL: &[Self] = &[Self::Staff, Self::Patron, Self::RoutingList, Self::Imported];
+    pub const ALL: &[Self] = &[
+        Self::Staff,
+        Self::Patron,
+        Self::RoutingList,
+        Self::Imported,
+        Self::Suggestion,
+    ];
 
     /// The number stored with the hold.
     #[must_use]
@@ -90,6 +98,7 @@ impl HoldChannel {
             Self::Patron => 2,
             Self::RoutingList => 3,
             Self::Imported => 4,
+            Self::Suggestion => 5,
         }
     }
 }

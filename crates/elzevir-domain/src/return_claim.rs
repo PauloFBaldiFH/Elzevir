@@ -22,6 +22,24 @@ pub enum ClaimCharge {
 }
 
 impl ClaimCharge {
+    /// Koha's name of the value.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Ask => "ask",
+            Self::Charge => "charge",
+            Self::NoCharge => "no_charge",
+        }
+    }
+
+    /// The value of Koha's name; `None` for a value Koha does not read.
+    #[must_use]
+    pub fn from_koha(name: &str) -> Option<Self> {
+        [Self::Ask, Self::Charge, Self::NoCharge]
+            .into_iter()
+            .find(|value| value.koha_name() == name)
+    }
+
     /// Whether this claim charges; `asked` is what the staff said, heard only with
     /// [`ClaimCharge::Ask`].
     ///
