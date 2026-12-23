@@ -31,6 +31,9 @@ const password = "synthetic-admin-password";
 const center = "/equipe/admin/ia";
 const shots = process.env.ELZEVIR_SHOTS;
 const kept = new URL("../crates/elzevir/tests/snapshots/assistant-answer-en.html", import.meta.url);
+const card = (name) => readFileSync(new URL(`../crates/elzevir/tests/snapshots/assistant-${name}-en.html`, import.meta.url), "utf8");
+/** The proposals as the server draws them, by their numbers here. */
+const cards = new Map([["4", card("edit")], ["5", card("name")], ["6", card("deposit")]]);
 const answer = readFileSync(kept, "utf8");
 
 /** A fictional MARC21 record with this title. */
@@ -277,6 +280,7 @@ async function withPatron(page, name, base) {
   await look(page, name, "patron-card");
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.unrouteAll();
+  await proposal(page, name, field);
 
   await page.locator('[data-assistant="leave-patron"]').press("Enter");
   assert.equal(await page.isVisible(tag), false);
@@ -288,6 +292,54 @@ async function withPatron(page, name, base) {
   await page.goto(`${base}/equipe`);
   await page.waitForSelector("#assistant:not([hidden])");
   assert.equal(await page.isVisible(tag), false);
+}
+
+/** A proposal: the answer never moves the focus to its button, an Enter in the question
+    confirms nothing, and one press is one request. */
+async function proposal(page, name, field) {
+  const pressed = [];
+  await page.route("**/equipe/ia/assistente", (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const places = [3, 4, 5, 6].map((number) => `<div class="assistant-patron" data-proposal-card="${number}"><p>…</p></div>`);
+    return route.fulfill({ status: 202, contentType: "text/html", body: turn(places.join("")).replace(" data-waiting", "") });
+  });
+  await page.route(/\/equipe\/ia\/assistente\/proposta\/\d+/, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const waits = route.request().method() === "GET";
+    if (!waits) {
+      pressed.push(path.split("/proposta/")[1]);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    const number = path.split("/proposta/")[1].split("/")[0];
+    const button = (action, text) => `<button type="button" class="tool-btn assistant-${action}" data-assistant="${action}" data-proposal="${number}">${text}</button>`;
+    const drawn = cards.get(number)?.replaceAll('data-proposal="1"', `data-proposal="${number}"`);
+    const body = waits && drawn ? drawn : waits
+      ? `<p><strong>Renewal of loans:</strong> <bdi>Quintanilha, Bento</bdi></p><div class="assistant-actions">${button("confirm", "Renew 2 loans")}${button("discard", "Discard")}</div>`
+      : `<div class="assistant-outcome" tabindex="-1"><p>${path.endsWith("/descartar") ? "Discarded. Nothing was changed." : "Confirmed. 2 loans renewed."}</p></div>`;
+    return route.fulfill({ status: 200, contentType: "text/html", body });
+  });
+  await page.fill(field, "renew the loans");
+  await page.keyboard.press("Enter");
+  const confirm = '#assistant [data-assistant="confirm"]';
+  await page.waitForFunction((confirm) => document.querySelectorAll(confirm).length === 4, confirm);
+  assert.equal(await focused(page), "assistant-input", `${name}: the focus stays in the question`);
+  await page.keyboard.press("Enter");
+  assert.deepEqual(pressed, []);
+  await look(page, name, "proposal");
+  await page.setViewportSize({ width: 1280, height: 900 });
+
+  // The keyboard reaches both buttons, and a second Enter while it is being done is nothing.
+  await page.locator(`${confirm}[data-proposal="3"]`).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => /2 loans renewed/.test(document.activeElement.textContent));
+  assert.equal(await page.evaluate(() => document.activeElement.className), "assistant-outcome");
+  assert.match(await page.innerText('#assistant [role="status"]'), /2 loans renewed/);
+  assert.deepEqual(pressed, ["3"]);
+  await page.locator('#assistant [data-assistant="discard"][data-proposal="4"]').press("Enter");
+  await page.waitForFunction(() => /Nothing was changed/.test(document.activeElement.textContent));
+  assert.deepEqual(pressed, ["3", "4/descartar"]);
+  await page.unrouteAll();
 }
 
 async function check(name, browser, base, dir) {

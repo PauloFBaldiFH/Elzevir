@@ -40,7 +40,9 @@ const MOVED: [&str; 15] = [
 /// What goes with the record (item 34): links to guarantors on both sides, as Koha's
 /// `borrower_relationships` cascade; its own preferences, password link, chats and request
 /// to change its details.
-const DROPPED: [&str; 8] = [
+const DROPPED: [&str; 9] = [
+    // Undoing a batch never writes on another person (patron-batches.md, item 2).
+    "DELETE FROM patron_batch_rows WHERE patron_id = ?1",
     "DELETE FROM patron_guarantors WHERE guarantee_id = ?1 OR guarantor_id = ?1",
     "DELETE FROM due_notice_preferences WHERE patron_id = ?1",
     "DELETE FROM patron_password_recovery WHERE patron_id = ?1",
