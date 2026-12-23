@@ -201,7 +201,7 @@ A separate Portuguese Chromium run without JavaScript exported one Hub with
 | Location | Responsibility |
 | --- | --- |
 | [Application reports](../../crates/elzevir-app/src/reports/mod.rs) | Catalog, block definitions, SQL conversion, summaries and guided interpretation |
-| [Store reports](../../crates/elzevir-store/src/reports/mod.rs) | Projections, SQL authorization, limits, snapshot cursors, private ownership and sharing |
+| [Store reports](../../crates/elzevir-store/src/reports/mod.rs) | Projections, SQL authorization, limits, compiled runs, private ownership and sharing |
 | [Studio routes](../../crates/elzevir-web/src/report_studio/mod.rs) | Grants, editor, templates, run history, circulation, funds and transfers |
 | [Blocks of the editor](../../crates/elzevir-web/src/report_studio/blocks.rs) | Runs and exports blocks over the whole catalog |
 | [Browser editor](../../crates/elzevir-web/assets/elzevir-reports.js) | Blocks, keyboard, undo, navigation guard and library state |
