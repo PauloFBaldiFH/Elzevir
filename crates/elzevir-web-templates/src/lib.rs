@@ -203,8 +203,8 @@ pub use opac_subscriptions::{
     OpacIssueRow, OpacIssueSummary, OpacIssueYear, OpacSerialIssues, OpacSubscriptionView,
 };
 pub use patron_batches::{
-    PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow, StaffPatronBatch,
-    StaffPatronBatchNew, StaffPatronBatches,
+    PatronBatchField, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow,
+    StaffPatronBatch, StaffPatronBatchNew, StaffPatronBatches,
 };
 pub use patron_details::{
     DetailInput, DetailRequestView, ErasureRequestView, OpacDetails, RegistrationView,
