@@ -59,7 +59,7 @@
 
 ### On-site checkout (task 7.8)
 
-19. On-site checkout is off unless `[circulation] on_site_checkouts = true` in `elzevir.toml` (Koha: `OnSiteCheckouts`, off by default). When it is off, the desk shows no on-site option and a request for one is treated as a regular checkout. `import-koha-prefs` writes the setting when Koha has it on.
+19. On-site checkout is off unless the library turns it on under Administration > Policy choices ([policy choices](../operations/policy-choices.md), item 29) or, with nothing saved there, with `[circulation] on_site_checkouts = true` in `elzevir.toml` (Koha: `OnSiteCheckouts`, off by default). When it is off, the desk shows no on-site option and a request for one is treated as a regular checkout. `switch-from-koha` saves the value Koha had.
 20. An on-site loan is due at 23:59 of the checkout day in the library time zone. No loan rule, hard due date, calendar, or patron expiry changes that date (Koha: `circ/circulation.pl` passes `today_due_date_and_time` to `AddIssue`, which then skips `CalcDateDue`).
 21. Limits count on-site loans against `maxonsiteissueqty` (item 2). Every other check in item 8 applies as for a regular checkout.
 22. An on-site loan is never renewed (Koha: `CanBookBeRenewed` returns `onsite_checkout`), and the patron record marks it "On site" in place of the renewals left.
