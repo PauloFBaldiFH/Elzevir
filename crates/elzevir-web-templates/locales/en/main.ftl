@@ -2355,6 +2355,7 @@ patron-movement-messages = messages on the record
 patron-movement-requests = requests by the patron: a purchase suggestion, a change of details, erasing their data or a new-issue alert
 patron-movement-cards = a replaced card or a card in a print batch
 patron-movement-lists = lists: on the OPAC or for routing serial issues
+patron-movement-donor = the record of the patron as a donor of the library
 patron-movement-guarantor = other patrons who have this one as guarantor
 patron-movement-desk = desk operations in the audit log
 patron-new = New patron
@@ -5340,6 +5341,7 @@ trail-catalog-back = Back to the catalog
 trail-catalog-unlink-authority = Unlinked from records
 trail-catalog-name-in-work = Name corrected in one Work only
 trail-catalog-merge-authorities = Merged with another authority
+trail-catalog-undo-authority-merge = Undid a merge of authorities
 trail-catalog-mark-distinct-authorities = Marked as not a duplicate
 trail-catalog-delete-authorities = Deleted
 trail-catalog-link-to-authority-records = Linked to authority records
@@ -5351,6 +5353,10 @@ trail-part-vendor-active = Active
 trail-part-vendor-notes = Notes for staff
 trail-part-vendor-contacts = Contacts
 trail-part-vendor-purchasing = Address, ordering and invoicing details
+trail-gifts-add-donor = Donor registered
+trail-gifts-edit-donor = Donor changed
+trail-gifts-erase-donor = Data of the donor erased
+trail-gifts-delete-donor = Donor deleted
 trail-acquisitions-add-vendor = Vendor added
 trail-acquisitions-edit-vendor = Vendor changed:
 trail-acquisitions-edit-vendor-whole = Vendor changed (no earlier record in the History to compare with)
@@ -5476,6 +5482,7 @@ trail-patrons-set-category-guarantee = Guarantor rules changed
 trail-patrons-set-category-long-overdue = Whether overdue Items are declared lost by themselves changed
 trail-patrons-set-category-shelf-pickup = Whether these patrons pick holds up where the title is on the shelf changed
 trail-patrons-set-category-expiry-notice = Whether everyone is told that the enrolment is about to end changed
+trail-patrons-set-category-ages = Ages of the category changed
 trail-patrons-set-category-self-renewal = Renewal by the patron changed
 trail-circ-set-due-notices = Due date notices changed
 trail-catalog-settings-profile = Call number profile changed
@@ -6107,6 +6114,7 @@ opac-privacy-kept-guarantors = Your guarantors
 opac-privacy-kept-guarantees = Patrons you are the guarantor of
 opac-privacy-kept-detail-request = Your request to change your details, waiting
 opac-privacy-kept-erasure-request = Your request to erase your data
+opac-privacy-kept-donor = Your record as a donor of the library
 opac-privacy-kept-password-recovery = A link to choose a password, waiting
 opac-privacy-kept-origins = Systems your record came from
 opac-privacy-kept-record-access = Times library staff opened your record
@@ -7665,6 +7673,8 @@ studio-field-issued-at = Checked out on, with the time
 studio-field-issued-hour = Hour of the checkout
 studio-field-due-on = Due on
 studio-field-due-at = Due on, with the time
+studio-field-overdue = Overdue
+studio-field-days-overdue = Days overdue
 studio-field-returned-on = Returned on
 studio-field-returned-at = Returned on, with the time
 studio-field-returned-hour = Hour of the return
@@ -8682,6 +8692,7 @@ staff-permission-invoices = Invoices: create, change and close them
 staff-permission-reopen_invoices = Reopen closed invoices
 staff-permission-merge_invoices = Merge invoices
 staff-permission-delete_invoices = Delete invoices
+staff-permission-gifts = Donors, gifts and exchanges
 staff-permission-receive = Late orders, claims and receiving
 staff-permission-delete_baskets = Delete baskets they manage, cancelling their lines
 staff-permission-basket_groups = Basket groups: group closed baskets, print, reopen and delete the groups
@@ -8748,6 +8759,7 @@ staff-permission-about-invoices = Opens Invoices: creates, changes and closes th
 staff-permission-about-reopen_invoices = On an invoice's page, opens a closed invoice again. Goes together with invoices. Risk: it changes accounts already closed.
 staff-permission-about-merge_invoices = Opens Merge invoices and joins invoices of the same vendor into one. Risk: it cannot be undone.
 staff-permission-about-delete_invoices = On an invoice's page, deletes it. Risk: the invoice cannot be recovered.
+staff-permission-about-gifts = Opens Donors, registers and corrects who gives material to the library, and erases their data. Risk: erased data does not come back.
 staff-permission-about-receive = Opens Late orders, claims them from the vendor, and receives what arrived.
 staff-permission-about-delete_baskets = On the page of a basket this person manages, deletes it and cancels its lines. Goes together with baskets. Risk: it cannot be undone.
 staff-permission-about-basket_groups = On a vendor's basket groups, joins closed baskets into one order to send. Goes together with baskets.
@@ -8845,6 +8857,40 @@ guarantee-may-guarantee = May be guarantors
 guarantee-limit-guarantees = Guarantees' debt limit
 guarantee-limit-family = Family debt limit
 patron-category-expiry-notice = Always tell these patrons that their enrolment is about to end
+category-ages-title = Ages
+category-ages-intro = From which age to which this category goes. Registering someone of another age in it is refused, and the record of who grew past it says so. Growing older never stops a loan or an edit.
+category-ages-field-from = From this age
+category-ages-field-to = To this age
+category-ages-hint = In whole years, both included. Empty: no limit on that side. Who has no date of birth on file is not checked.
+category-ages-field-next = Who grows past it goes to
+category-ages-next-none = Nobody is proposed another category
+category-ages-next-hint = The category the patron should have after the greatest age.
+category-ages-from-only = { $from ->
+    [one] from 1 year old
+   *[other] from { $from } years old
+}
+category-ages-to-only = { $to ->
+    [0] under 1 year old
+    [one] up to 1 year old
+   *[other] up to { $to } years old
+}
+category-ages-both = { $to ->
+    [one] 1 year old
+   *[other] from { $from } to { $to } years old
+}
+category-ages-age = { $years ->
+    [0] Under 1 year old
+    [one] 1 year old
+   *[other] { $years } years old
+}
+category-ages-warning = { $age }: the category { $category } is for people { $ages }.
+category-ages-warning-edit = Change the category
+category-ages-error-outside = The age of this person is not one of the category's, which are beside its name. Choose another category or correct the date of birth.
+opac-category-ages-error-outside = The age this date of birth gives is not one the library takes here. Please talk to the library.
+category-ages-error-age = The ages go from 0 to 150, in whole years.
+category-ages-error-order = The first age is above the second. Correct one of them.
+category-ages-error-no-limit = To say where patrons go next, fill in the greatest age of this category.
+category-ages-error-next = This category cannot come next. Choose another one.
 self-renewal-title = Renewal by the patron
 self-renewal-intro = Patrons of this category may renew their own enrolment from their account, without coming to the desk. A restriction stops it, and so does a debt that stops a checkout.
 self-renewal-offered = Patrons of this category may renew their own enrolment
@@ -10286,7 +10332,7 @@ ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
 ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
-ai-sends-photos = Sends the page images that the cataloger chooses.
+ai-sends-photos = Sends the images of the book that the cataloger chooses, of its pages or covers.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
 ai-proof-tool-untested = Needs a model that can ask Elzevir for data. This one was not tested yet.
@@ -13287,6 +13333,41 @@ capture-omitted = Omitted
 capture-stale = This review has expired or changed. Open a fresh preview.
 capture-retry = This revision has been submitted. Retrying retrieves its outcome without creating another record.
 capture-repeat = Retry confirmation
+photo-subjects-menu = Subjects from a photograph
+photo-subjects-title = Subjects from a photograph
+photo-subjects-now = Subjects it has now: { $subjects }
+photo-subjects-read = Read the table of contents or the back cover
+photo-subjects-notice = Sending shares the images with the library’s AI provider, and nothing else of the record. Keep personal information out of the frame. The answer can take up to a minute.
+photo-subjects-send = Send and suggest subjects
+photo-subjects-found = Subjects the library already has
+photo-subjects-found-about = The model suggested the words, and Elzevir looked for them in the library’s subjects. Mark the ones that fit this book.
+photo-subjects-term = Suggested by the model: { $heading }
+photo-subjects-already = this work already has it
+photo-subjects-works = { $count ->
+    [one] { $count } work
+   *[other] { $count } works
+}
+photo-subjects-editions = { $count ->
+    [one] { $count } edition of this work shows them.
+   *[other] The { $count } editions of this work will show them.
+}
+photo-subjects-add = Add the marked subjects
+photo-subjects-unknown = Words the library has no subject for
+photo-subjects-unknown-about = These are only words to check. Nothing here creates a subject: search for another form, or create it in the form of the record.
+photo-subjects-search = Search the authorities
+photo-subjects-added = { $count ->
+    [one] { $count } subject was added.
+   *[other] { $count } subjects were added.
+}
+photo-subjects-none = The model found no subject in these photographs. Try the table of contents or the back cover, with the text legible.
+photo-subjects-choose = No subject was marked, so nothing was added. Send the photographs again and mark at least one.
+photo-subjects-present = The work already has these subjects, so nothing was added.
+photo-subjects-gone = One of the subjects is no longer in the library, so nothing was added. Send the photographs again.
+photo-subjects-changed = The record changed at the same moment, so nothing was added. Send the photographs again.
+photo-subjects-invalid = Choose from 1 to 3 legible JPEG photographs, up to 2 MiB each and 4 MiB in all. Nothing was sent to the provider.
+photo-subjects-denied = Your account no longer has the cataloging permission. Nothing was sent to the provider.
+photo-subjects-failed = No suggestion came back. You can try again, or choose the subjects in the form of the record.
+photo-subjects-unsure = It did not end as expected. See the subjects below before trying again.
 
 inspect-title = Inspect author tables
 inspect-help = Counts show the entries generation uses now: the selected saved version where one exists, otherwise the startup file. Search by filing text to see the original number without profile adjustments or a title mark.

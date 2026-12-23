@@ -1,0 +1,44 @@
+{# Subjects from photographs (ai-proposals.md, "Subjects from a photograph"). Plain forms: it works without JavaScript. #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("photo-subjects-title") }}{% endblock %}
+{% block content %}
+<div class="contents-admin photo-subjects">
+<p class="contents-back"><a href="/equipe/acervo?q={{ instance }}&amp;in=record">{{ t.get("covers-back") }}</a></p>
+<h1>{{ t.get("photo-subjects-title") }}</h1>
+<p class="covers-record"><bdi>{{ title }}</bdi></p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}{% if let Some(undo) = undo %} <a href="{{ undo }}">{{ t.get("assistant-edit-undo") }}</a>{% endif %}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+<p>{% if subjects.is_empty() %}{{ t.get("assistant-edit-no-subjects") }}{% else %}{{ t.get_with("photo-subjects-now", "subjects", subjects.join("; ").as_str()) }}{% endif %}</p>
+{% if !found.is_empty() %}
+<form method="post" action="{{ path }}/acrescentar">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ t.get("photo-subjects-found") }}</h2>
+  <p>{{ t.get("photo-subjects-found-about") }}</p>
+  {% for (term, matches) in found %}<fieldset>
+    <legend>{{ t.get_with("photo-subjects-term", "heading", term.as_str()) }}</legend>
+    {% for one in matches %}{% if one.present %}<p>✓ <bdi>{{ one.heading }}</bdi> <small>{{ t.get("photo-subjects-already") }}</small></p>
+    {% else %}<label><input type="checkbox" name="subject" value="{{ one.id }}"> <span><bdi>{{ one.heading }}</bdi> <small>{{ one.detail }} · {{ self.count("photo-subjects-works", *one.works) }}</small></span></label>
+    {% endif %}{% endfor %}
+  </fieldset>{% endfor %}
+  {% if self.addable() %}{% if let Some(editions) = self.editions() %}<p>{{ editions }}</p>{% endif %}
+  <button type="submit">{{ t.get("photo-subjects-add") }}</button>{% endif %}
+</form>
+{% endif %}
+{% if !unknown.is_empty() %}
+<h2>{{ t.get("photo-subjects-unknown") }}</h2>
+<p>{{ t.get("photo-subjects-unknown-about") }}</p>
+<ul>{% for term in unknown %}
+  <li><bdi>{{ term }}</bdi> <a href="{{ self.search(term) }}">{{ t.get("photo-subjects-search") }}</a></li>{% endfor %}
+</ul>
+{% endif %}
+<form method="post" action="{{ path }}" enctype="multipart/form-data" class="cover-upload">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <h2>{{ t.get("photo-subjects-read") }}</h2>
+  <p id="photo-subjects-notice">{{ t.get("photo-subjects-notice") }}</p>
+  <label for="photo-subjects-files">{{ t.get("capture-photos-files") }}</label>
+  <input type="file" id="photo-subjects-files" name="photo" accept="image/jpeg,.jpg,.jpeg" multiple required aria-describedby="photo-subjects-notice">
+  <button type="submit">{{ t.get("photo-subjects-send") }}</button>
+</form>
+</div>
+{% endblock %}

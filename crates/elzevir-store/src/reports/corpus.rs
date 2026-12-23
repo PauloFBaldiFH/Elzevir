@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The saved reports of the acceptance corpus that phase R1 answers, written as an author
+//! The saved reports of the acceptance corpus the Studio answers, written as an author
 //! would write them (docs/specs/operations/report-acceptance-corpus.md).
 
 use serde_json::{Value, json};
@@ -175,4 +175,28 @@ pub(super) fn c_23() -> Value {
         "publisher",
     ];
     between("instance", "publication_year", &shown)
+}
+
+/// The loans overdue today, the longest first, with whom to ask and how.
+pub(super) fn c_05() -> Value {
+    let shown = [
+        "days_overdue",
+        "patron.name",
+        "patron.card_number",
+        "patron.phone|patron.mobile_number",
+        "patron.email",
+        "item.instance.title",
+        "item.barcode",
+        "item.call_number|item.instance.work.classification",
+        "issued_on",
+        "due_on",
+    ];
+    json!({
+        "version": 2, "entity": "loan",
+        "show": {"rows": {
+            "columns": columns(&shown),
+            "order": [{"by": "days_overdue", "descending": true}, {"by": "patron.name"}]
+        }},
+        "filter": {"where": {"field": "overdue", "is": "yes"}}
+    })
 }

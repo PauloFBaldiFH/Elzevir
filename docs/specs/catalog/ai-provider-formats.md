@@ -341,9 +341,10 @@ cataloguing grants. A failure prevents dispatch or release of the result.
 
 1. Before sending any evidence, wait for the committed
    `catalog.capture_authorized` sequence. Record the operation (photographic
-   reading with image count and total input bytes, or missing-field request)
-   and separate lowercase SHA-256 fingerprints of the configured provider
-   label and model name, computed over their exact UTF-8 bytes. This lets
+   reading of a title page or of subjects, with image count and total input
+   bytes, or missing-field request) and separate lowercase SHA-256
+   fingerprints of the configured provider label and model name, computed
+   over their exact UTF-8 bytes. This lets
    operators match a known profile without copying free text to the log.
 2. After the exchange, wait for `catalog.capture_finished` referencing that
    sequence and the same operator. Accept at most one outcome, including
