@@ -271,6 +271,7 @@ fn listed(
         years,
         acquired,
         sort,
+        within: None,
     };
     index
         .search(&query, scope, 0, 200)

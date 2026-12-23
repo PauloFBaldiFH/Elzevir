@@ -8894,6 +8894,14 @@ quality-rules-missing = { $count ->
     }
 quality-rules-saved = Rules saved. They are in force now.
 quality-rules-error-stale = Nothing was saved: someone changed these rules meanwhile. What you marked is still here; the counts above are of the rules saved now. Save again to replace them.
+quality-mark = { $count ->
+        [one] { $count } missing
+       *[other] { $count } missing
+    }
+quality-field = The library expects a value here
+quality-filter = To fill in
+quality-filter-any = Any expected property
+quality-filter-measuring = The catalog is still being read for a new rule: this list may still grow.
 
 ## The library's appearance (docs/specs/interface/appearance.md).
 tool-appearance = Appearance
