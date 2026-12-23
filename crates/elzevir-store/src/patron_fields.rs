@@ -410,6 +410,15 @@ fn bad(field: i64, problem: ExtraProblem) -> CommandFailed<WriteRefusal> {
     refused(PatronRefusal::BadExtra(PatronFieldId(field), problem))
 }
 
+/// Whether a field of this kind holds a text such as this: any text, or a date.
+pub(crate) fn holds_text(kind: i64, text: &str) -> bool {
+    match kind {
+        TEXT => true,
+        DATE => text.parse::<jiff::civil::Date>().is_ok(),
+        _ => false,
+    }
+}
+
 /// Refuses a patron without a value for a required field of their category (spec,
 /// items 5 and 10); only the staff form asks, so the Koha migration does not.
 pub(crate) fn check_required(

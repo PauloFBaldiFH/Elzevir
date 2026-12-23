@@ -1,0 +1,13 @@
+<p><strong>{{ t.get("assistant-name-title") }}</strong> <a href="{{ card.href }}"><bdi>{{ card.before }}</bdi></a> <small>{{ card.detail }}</small></p>
+{% if standing.is_some() %}<div class="assistant-outcome" tabindex="-1">{% if let Some(standing) = standing %}<p class="assistant-note">{{ standing }}</p>{% endif %}{% for notice in outcome %}
+  <p{% if notice.refused %} class="assistant-problem"{% endif %}>{{ notice.text }}</p>{% endfor %}{% if let Some(undo) = undo %}
+  <p><a href="{{ undo }}">{{ t.get("assistant-edit-undo") }}</a></p>{% endif %}</div>{% endif %}
+<p>{{ t.get_with("assistant-edit-before", "value", card.before.as_str()) }}<br>{{ t.get_with("assistant-edit-after", "value", card.after.as_str()) }}</p>
+<p>{{ self.reach() }}</p>
+{% let impact = &card.impact %}{% include "staff_authority_impact.html" %}
+<p>{{ t.get("assistant-name-old-form") }}{% if card.works > 1 %} {{ t.get("assistant-name-one-work") }}{% endif %}</p>
+{% if standing.is_none() %}<div class="assistant-actions">
+  <button type="button" class="tool-btn assistant-confirm" data-assistant="confirm" data-proposal="{{ number }}">{{ self.confirm() }}</button>
+  <button type="button" class="tool-btn" data-assistant="discard" data-proposal="{{ number }}">{{ t.get("assistant-proposal-discard") }}</button>
+</div>
+<small>{{ t.get_with("assistant-proposal-until", "time", card.until.as_str()) }}</small>{% endif %}
