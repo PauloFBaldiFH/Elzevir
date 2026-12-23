@@ -49,6 +49,7 @@ const authored = (isbn, year) => FOUND.replace("9780000000002", isbn).replace("s
 const EDITIONS = {
   9780000000019: authored("9780000000019", 2001),
   9780000000026: authored("9780000000026", 2015),
+  9780000000040: authored("9780000000040", 2024).replace("A ponte de pedra", "A torre de vidro"),
   // With a subject that the first two do not have.
   9780000000033: authored("9780000000033", 2019).replace("</record></recordData>", `<datafield tag="650" ind1=" " ind2="4"><subfield code="a">Pontes</subfield></datafield></record></recordData>`),
 };
@@ -152,6 +153,7 @@ async function walk(browser, base, password, silent, quick) {
   silent.on("connection", found);
   await intoTheCatalog(page, base);
   await besideTheStored(page, base);
+  await onlyTheWork(page, base);
   await page.close();
 }
 
@@ -190,42 +192,46 @@ async function oneLine(page, base, silent) {
   assert.ok(await focused(), "the arrows walk what represents the line and what is behind it");
 }
 
+// Brings the record of `isbn` by `key` on its line, and stores the form it fills in. Says
+// what the line told of the catalog and what the form told of the record.
+async function bring(page, base, isbn, key, items) {
+  const line = page.locator(".draft-line").first();
+  await page.goto(`${base}/equipe/acervo`);
+  await page.locator('[data-action="new-family"]').first().focus();
+  await page.keyboard.press("Enter");
+  await page.locator('[data-action="draft-open"]').focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type(isbn);
+  await page.keyboard.press("Enter");
+  await line.getByText("Prado, Lia").first().waitFor();
+  await page.locator('[data-action="draft-stop"]').waitFor({ state: "hidden" });
+  await page.keyboard.press("ArrowDown");
+  const library = await line.locator(".draft-library").allTextContents();
+  await page.keyboard.press(key);
+  await page.locator(".draft-note").waitFor();
+  const note = await page.locator(".draft-note").textContent();
+  await page.waitForFunction(() => document.activeElement.closest(".record-form"));
+  const box = page.locator('[name="draft-items"]');
+  if (key === "3") assert.equal(await box.count(), 0, "a Work has no Items");
+  else assert.equal(await box.isChecked(), false);
+  if (items) {
+    await box.focus();
+    await page.keyboard.press("Space");
+  }
+  const stored = page.waitForResponse((answer) => answer.request().method() === "POST");
+  await page.keyboard.press("Control+Enter");
+  assert.equal((await stored).status(), 201);
+  await page.locator(".draft-note").waitFor({ state: "detached" });
+  if (items) await page.waitForFunction(() => document.activeElement.closest("elz-item-grid"));
+  return { library: library.join(" "), note };
+}
+
 // 1 brings the whole record; once the catalog has the Work, 2 brings only the Instance of
 // another edition into it (items 26a to 27c; roadmap card CC4-02).
 async function intoTheCatalog(page, base) {
-  const line = page.locator(".draft-line").first();
-  const bring = async (isbn, key, items) => {
-    await page.goto(`${base}/equipe/acervo`);
-    await page.locator('[data-action="new-family"]').first().focus();
-    await page.keyboard.press("Enter");
-    await page.locator('[data-action="draft-open"]').focus();
-    await page.keyboard.press("Enter");
-    await page.keyboard.type(isbn);
-    await page.keyboard.press("Enter");
-    await line.getByText("A ponte de pedra").first().waitFor();
-    await page.locator('[data-action="draft-stop"]').waitFor({ state: "hidden" });
-    await page.keyboard.press("ArrowDown");
-    const library = await line.locator(".draft-library").allTextContents();
-    await page.keyboard.press(key);
-    await page.locator(".draft-note").waitFor();
-    const note = await page.locator(".draft-note").textContent();
-    await page.waitForFunction(() => document.activeElement.closest(".record-form"));
-    const box = page.locator('[name="draft-items"]');
-    assert.equal(await box.isChecked(), false);
-    if (items) {
-      await box.focus();
-      await page.keyboard.press("Space");
-    }
-    const stored = page.waitForResponse((answer) => answer.request().method() === "POST");
-    await page.keyboard.press("Control+Enter");
-    assert.equal((await stored).status(), 201);
-    await page.locator(".draft-note").waitFor({ state: "detached" });
-    if (items) await page.waitForFunction(() => document.activeElement.closest("elz-item-grid"));
-    return { library: library.join(" "), note };
-  };
-  const first = await bring("9780000000019", "1");
+  const first = await bring(page, base, "9780000000019", "1");
   assert.equal(first.library, "", "the catalog has nothing of it");
-  const second = await bring("9780000000026", "2", true);
+  const second = await bring(page, base, "9780000000026", "2", true);
   assert.match(second.library, /Same title, author and language:\s*A ponte de pedra/);
   assert.match(second.note, /New Instance of the Work “A ponte de pedra”, which does not change\./);
   await page.goto(`${base}/equipe/acervo?q=ponte`);
@@ -233,6 +239,27 @@ async function intoTheCatalog(page, base) {
   await cards("instance").nth(1).waitFor({ state: "attached" });
   assert.equal(await cards("work").count(), 1, "one Work");
   assert.equal(await cards("instance").count(), 2, "with both editions");
+}
+
+// 3 brings only the Work, which the search finds with no Instance, and 2 brings the
+// Instance into it when the book comes (item 27e; roadmap card CC4-03).
+async function onlyTheWork(page, base) {
+  const work = await bring(page, base, "9780000000040", "3");
+  assert.match(work.note, /Only the Work is created\./);
+  await page.waitForURL(/at=w\d+/);
+  const lone = page.locator(".lone-works");
+  // The search index follows the catalog a moment later.
+  for (let turn = 0; turn < 40; turn += 1) {
+    await page.goto(`${base}/equipe/acervo?q=torre`);
+    if (await lone.count()) break;
+    await page.waitForTimeout(250);
+  }
+  assert.match(await lone.textContent(), /One Work with no Instance yet[\s\S]*A torre de vidro/);
+  const book = await bring(page, base, "9780000000040", "2");
+  assert.match(book.library, /Same title, author and language:\s*A torre de vidro/);
+  await page.goto(`${base}/equipe/acervo?q=torre`);
+  await page.locator(".card-instance").first().waitFor({ state: "attached" });
+  assert.equal(await page.locator(".card-work").count(), 1, "still one Work");
 }
 
 // The two records side by side, and one part of the record found added to the stored Work

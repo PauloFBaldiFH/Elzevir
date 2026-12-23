@@ -641,6 +641,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::SavedSearch(_)
             | Edit::NewRecord(_)
             | Edit::NewPart(_)
+            | Edit::NewWork(_)
             | Edit::NewInstance(_)
             | Edit::NewExpression(_)
             | Edit::NewRelatedWork(_)
@@ -1870,6 +1871,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             CatalogOutput::IdentifiersConfirmed(changes.iter().map(|c| c.instance).collect())
         }
         Edit::Instance(update) => updated_instance(update.instance),
+        Edit::NewWork(_) => CatalogOutput::WorkAdded { work: WorkId(2) },
         Edit::NewRecord(_) | Edit::NewPart(_) | Edit::NewRelatedWork(_) => CatalogOutput::Record {
             work: WorkId(900),
             instance: InstanceId(901),

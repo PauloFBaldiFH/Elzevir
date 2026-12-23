@@ -2946,6 +2946,8 @@ mod lone_works;
 mod looking_for_covers;
 #[path = "staff_catalog/moving.rs"]
 mod moving;
+#[path = "staff_catalog/only_the_work.rs"]
+mod only_the_work;
 
 #[path = "staff_catalog/authority_linking.rs"]
 mod authority_linking;

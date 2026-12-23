@@ -35,6 +35,8 @@ pub enum Edit {
     NewPart(Box<crate::host_editing::NewPart>),
     /// A new Instance of a stored Work (docs/specs/catalog/record-creation.md).
     NewInstance(Box<NewInstanceOfWork>),
+    /// A new Work with no Instance (docs/specs/catalog/copy-cataloging.md, item 27e).
+    NewWork(Box<NewRecord>),
     /// A new Work and its first Instance as another expression of a stored Work, in its
     /// Hub (docs/specs/catalog/record-creation.md, items 23 to 28).
     NewExpression(Box<crate::expression::NewWorkBeside>),
@@ -134,6 +136,7 @@ impl From<Edit> for CatalogCommand {
             Edit::NewRecord(record) => Self::AddRecord(record),
             Edit::NewPart(part) => Self::AddPart(part),
             Edit::NewInstance(new) => Self::AddInstance(new),
+            Edit::NewWork(record) => Self::AddWork(record),
             Edit::NewExpression(new) => Self::AddExpression(new),
             Edit::NewRelatedWork(new) => Self::AddRelatedWork(new),
             Edit::Items(update) => Self::SaveItems(update),

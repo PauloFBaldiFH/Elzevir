@@ -90,6 +90,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         }
         CatalogCommand::UpdateInstance(update) => crate::editing::update_instance(tx, update)?,
         CatalogCommand::AddInstance(new) => add_instance_of_work(tx, new)?,
+        CatalogCommand::AddWork(record) => {
+            let headings = HeadingSource::of(record);
+            let titles = source_titles(record);
+            CatalogOutput::WorkAdded {
+                work: add_work(connection, record, headings, &titles, None)?,
+            }
+        }
         CatalogCommand::AddExpression(new) => crate::expression::add_expression(tx, new)?,
         CatalogCommand::AddRelatedWork(new) => crate::expression::add_related_work(tx, new)?,
         CatalogCommand::SaveItems(update) => crate::items::save_items(tx, update)?,

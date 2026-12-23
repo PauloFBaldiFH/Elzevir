@@ -495,6 +495,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::ImportRecord(_)
         | CatalogCommand::ReplaceRecord { .. }
         | CatalogCommand::AddInstance(_)
+        | CatalogCommand::AddWork(_)
         | CatalogCommand::AddExpression(_)
         | CatalogCommand::AddRelatedWork(_)
         | CatalogCommand::ChangeItems(_)

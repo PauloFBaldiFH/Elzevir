@@ -1446,14 +1446,15 @@ async function bringDraft(button) {
   if (form && family) form.dataset.family = family;
 }
 
-// 1 brings the Work and the Instance of the record in focus, and 2 only the Instance under
-// the Work that is likely the same (copy-cataloging.md, item 27a).
+// 1 brings the Work and the Instance of the record in focus, 2 only the Instance under the
+// Work that is likely the same, and 3 only the Work (copy-cataloging.md, item 27a).
 function bringByNumber(event) {
   const line = event.target.closest(".draft-line");
   if (!line || event.ctrlKey || event.altKey || event.metaKey) return false;
   const wanted = event.key === "1"
     ? event.target.closest(".draft")?.querySelector('[data-action="draft-approve"]') ?? line.querySelector('[data-action="draft-approve"]')
-    : event.key === "2" && line.querySelector('[data-action="draft-instance"][data-likely]');
+    : event.key === "2" ? line.querySelector('[data-action="draft-instance"][data-likely]')
+    : event.key === "3" && line.querySelector('[data-action="draft-work"]');
   if (!wanted) return false;
   event.preventDefault();
   wanted.click();
@@ -1640,6 +1641,9 @@ async function submitNew(form, options = {}) {
     const family = options.family ?? form.dataset.family;
     if (family) {
       goTo(family);
+    } else if (form.dataset.create === "work") {
+      // It has no Instance yet: its family opens, with "+ Instance" in it.
+      goTo(answer.family);
     } else if (form.dataset.create === "family") {
       remember(PREVIOUS, String(answer.instance));
       if (answer.family) location.assign(answer.family);
@@ -2137,8 +2141,8 @@ document.addEventListener("input", (event) => {
 
 // Approving opens the family's form filled from the draft in place of this one; nothing
 // is stored before "Create" (item 11). Anything typed in this form asks first.
-function approveDraft(key) {
-  openNew(`/equipe/acervo/nova?rascunho=${encodeURIComponent(key)}`, (panel) => {
+function approveDraft(key, only = "") {
+  openNew(`/equipe/acervo/nova?rascunho=${encodeURIComponent(key)}${only}`, (panel) => {
     const families = document.getElementById("families");
     if (families) families.before(panel);
     else document.querySelector(".catalog")?.append(panel);
@@ -2290,6 +2294,9 @@ document.addEventListener("click", (event) => {
         break;
       case "draft-approve":
         if (action.dataset.draft) approveDraft(action.dataset.draft);
+        break;
+      case "draft-work":
+        approveDraft(action.dataset.draft, "&so=obra");
         break;
       case "authority-search":
         searchAuthorities(form);

@@ -52,7 +52,9 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         | CatalogOutput::DeskRecordReviewed(i)
         | CatalogOutput::InstanceUpdated { instance: i, .. }
         | CatalogOutput::ItemsSaved { instance: i, .. } => vec![instance(i.0)],
-        CatalogOutput::WorkUpdated { work: w, .. } => vec![work(w.0)],
+        CatalogOutput::WorkUpdated { work: w, .. } | CatalogOutput::WorkAdded { work: w } => {
+            vec![work(w.0)]
+        }
         // The stored Work's history shows that it joined the Hub (record-creation.md,
         // item 26).
         CatalogOutput::ExpressionAdded {
@@ -268,6 +270,9 @@ pub enum Part {
 pub enum Change {
     /// It created the record or the Instance, from the screen.
     Created,
+    /// It copied the record from the source of this name (docs/specs/catalog/
+    /// copy-cataloging.md, item 30).
+    Copied(String),
     /// It imported the record from a file, or replaced its description from one.
     Imported,
     /// It edited these parts, in the order of the edit.
@@ -370,6 +375,21 @@ pub fn entry(logged: LoggedCommand) -> HistoryEntry {
     }
 }
 
+/// The server that a new record was copied from, by the name it had in the list. A Work or
+/// an Instance beside a stored Work is left out: that Work's history shows the line too.
+fn copied_from(command: &CatalogCommand) -> Option<&str> {
+    let instance = match command {
+        CatalogCommand::AddRecord(record) | CatalogCommand::AddWork(record) => &record.instance,
+        CatalogCommand::AddPart(part) => &part.record.instance,
+        CatalogCommand::AddInstance(new) => &new.instance,
+        _ => return None,
+    };
+    match instance.origin.as_deref()?.split_once(':') {
+        Some(("sru" | "z3950", name)) => Some(name),
+        _ => None,
+    }
+}
+
 fn change_of(command: &WriteCommand) -> Change {
     let command = match command {
         WriteCommand::Catalog(command) => command,
@@ -380,11 +400,15 @@ fn change_of(command: &WriteCommand) -> Change {
         }
         _ => return Change::Other,
     };
+    if let Some(source) = copied_from(command) {
+        return Change::Copied(source.to_owned());
+    }
     match command {
-        // A record with its source record came from a file.
+        // Another record with its source record came from a file.
         CatalogCommand::AddRecord(record) if record.source.is_some() => Change::Imported,
         CatalogCommand::AddRecord(_)
         | CatalogCommand::AddPart(_)
+        | CatalogCommand::AddWork(_)
         | CatalogCommand::AddInstance(_)
         | CatalogCommand::AddExpression(_)
         | CatalogCommand::AddRelatedWork(_) => Change::Created,
