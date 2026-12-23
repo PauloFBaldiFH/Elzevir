@@ -5,6 +5,7 @@
 //! own decision; so does Elzevir.
 
 use elzevir_app::commands::WriteRefusal;
+use elzevir_app::holds::HoldChannel;
 use elzevir_app::routing_lists::{RoutingHoldsOutput, RoutingListRefusal};
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_domain::hold_end::queue_end;
@@ -76,8 +77,9 @@ pub(crate) fn place(
                 connection
                     .execute(
                         "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority,
-                                            placed_on, created_at, item_level, expires_on)
-                         VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?6, 0, ?7)",
+                                            placed_on, created_at, item_level, channel,
+                                            expires_on)
+                         VALUES (?1, ?2, NULL, ?3, ?4, ?5, ?6, 0, ?7, ?8)",
                         params![
                             patron.0,
                             instance,
@@ -85,6 +87,7 @@ pub(crate) fn place(
                             position,
                             at.date().to_string(),
                             at.to_string(),
+                            HoldChannel::RoutingList.code(),
                             end
                         ],
                     )
