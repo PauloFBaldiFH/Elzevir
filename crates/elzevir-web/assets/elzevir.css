@@ -1776,6 +1776,8 @@ a.card-works { text-decoration: none; }
 .call-trial-field { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .call-trial-field label { flex: 1 1 14rem; }
 .call-trial output { display: block; margin-top: 8px; }
+.call-trial-label { margin: 12px 0 0; }
+.call-trial-label svg { display: block; margin-top: 6px; width: min(100%, 18rem); height: auto; background: #fff; box-shadow: 0 0 0 1px var(--elzevir-color-border-strong); border-radius: 4px; }
 .call-builder { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
 .call-builder ol { list-style: none; margin: 0; padding: 0; }
 .call-builder li { display: grid; grid-template-columns: minmax(11rem, 1.4fr) 1fr 1fr auto; gap: 8px; align-items: end; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
