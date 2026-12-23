@@ -5,7 +5,9 @@
 
 use std::collections::BTreeMap;
 
-use elzevir_app::reports::model::{Entity, EntityId, FixedList, Kind, Link, Scope, Source, Stored};
+use elzevir_app::reports::model::{
+    Entity, EntityId, Exposure, FixedList, Kind, Link, Scope, Source, Stored,
+};
 use rusqlite::Connection;
 
 /// Columns no report field offers, each with why.
@@ -45,10 +47,33 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "auto_renew_result",
         "what the last automatic run answered, a code of the desk",
     ),
+    ("patrons", "cpf", "shown one at a time, each time noted"),
+    ("patrons", "password_hash", "a secret"),
     (
-        "returned_loans",
-        "patron_id",
-        "waits for the patron as an entity",
+        "patrons",
+        "password_set_by_staff",
+        "whose password the staff know, which is as good as the secret",
+    ),
+    (
+        "patrons",
+        "staff_note",
+        "what the staff wrote about the person, in free words",
+    ),
+    ("patrons", "row_version", "edit control"),
+    (
+        "patrons",
+        "auto_renew",
+        "a choice of the patron, read by the renewal",
+    ),
+    (
+        "patrons",
+        "guarantor_sees_checkouts",
+        "a choice of the patron about the guarantor",
+    ),
+    (
+        "patrons",
+        "guarantor_sees_fines",
+        "a choice of the patron about the guarantor",
     ),
 ];
 
@@ -99,60 +124,10 @@ fn the_model_names_the_schema_as_it_is() {
                 assert!(references(&db, entity, column, EntityId::Branch.entity()));
             }
         }
-        for field in entity.fields {
-            let name = format!("{}.{}", entity.name, field.name);
-            if let Source::Year(source) | Source::MainClass(source) = field.source {
-                assert_eq!(at(source).stored, "TEXT", "{name}");
-                // Not every date has a year, nor every call number a class.
-                assert!(field.optional, "{name}");
-                continue;
-            }
-            // `flaws` checks what these follow; nothing says the record has one.
-            if matches!(
-                field.source,
-                Source::Entry(_) | Source::Content | Source::Carrier | Source::Note(_)
-            ) {
-                assert!(field.optional, "{name}");
-                continue;
-            }
-            if let Source::Clock(source) = field.source {
-                assert_eq!(at(source).stored, "TEXT", "{name}");
-                assert_eq!(field.optional, !at(source).required, "{name}");
-                continue;
-            }
-            let Source::Column(source) = field.source else {
-                // Computed, so it always has a value; `flaws` checks what it follows.
-                assert!(!field.optional, "{name}");
-                continue;
-            };
-            let column = at(source);
-            let kept_as = match field.kind {
-                Kind::Text | Kind::CallNumber | Kind::Date | Kind::Moment => "TEXT",
-                Kind::Identifier
-                | Kind::Number
-                | Kind::Money
-                | Kind::YesNo
-                | Kind::Coded(_)
-                | Kind::Fixed(_) => "INTEGER",
-            };
-            assert_eq!(column.stored, kept_as, "{name}");
-            let identifies = key == [source];
-            assert_eq!(field.kind == Kind::Identifier, identifies, "{name}");
-            let can_be_missing = match field.kind {
-                Kind::Coded(list) => {
-                    let names = columns(&db, list.table);
-                    assert!(names.contains_key(list.key), "{name}: {list:?}");
-                    assert!(names.contains_key(list.label), "{name}: {list:?}");
-                    if let Some((column, _)) = list.only {
-                        assert!(names.contains_key(column), "{name}: {list:?}");
-                    }
-                    list.zero_is_missing || list.like.is_some()
-                }
-                Kind::Fixed(FixedList::IdentifierClass | FixedList::WorkRelationProperty) => true,
-                _ => false,
-            };
-            assert_eq!(field.optional, !column.required || can_be_missing, "{name}");
+        if let Some(erased) = entity.erased {
+            assert!(!at(erased).required, "{}", entity.name);
         }
+        fields_are_kept_as_said(&db, entity, &stored);
         for relation in entity.relations {
             let name = format!("{}.{}", entity.name, relation.name);
             let target = relation.target.entity();
@@ -185,6 +160,88 @@ fn the_model_names_the_schema_as_it_is() {
             });
             assert!(references(&db, list, many.column, entity) || kept, "{name}");
         }
+    }
+}
+
+/// Each field is kept as the model says, and has a value when the model says so.
+fn fields_are_kept_as_said(db: &Connection, entity: &Entity, stored: &BTreeMap<String, Column>) {
+    let at = |column: &str| {
+        stored
+            .get(column)
+            .unwrap_or_else(|| panic!("{} has no column {column}", entity.name))
+    };
+    let key = key(stored);
+    for field in entity.fields {
+        let name = format!("{}.{}", entity.name, field.name);
+        if let Source::Year(source) | Source::MainClass(source) = field.source {
+            assert_eq!(at(source).stored, "TEXT", "{name}");
+            // Not every date has a year, nor every call number a class.
+            assert!(field.optional, "{name}");
+            continue;
+        }
+        // `flaws` checks what these follow; nothing says the record has one.
+        if matches!(
+            field.source,
+            Source::Entry(_) | Source::Content | Source::Carrier | Source::Note(_)
+        ) {
+            assert!(field.optional, "{name}");
+            continue;
+        }
+        if let Source::Clock(source) = field.source {
+            assert_eq!(at(source).stored, "TEXT", "{name}");
+            assert_eq!(field.optional, !at(source).required, "{name}");
+            continue;
+        }
+        if let Source::Set(source) = field.source {
+            assert!(!at(source).required && !field.optional, "{name}");
+            continue;
+        }
+        if let Source::Name(surname, preferred, first) = field.source {
+            assert_eq!(
+                [at(surname), at(preferred), at(first)].map(|column| column.stored.as_str()),
+                ["TEXT"; 3]
+            );
+            assert!(field.optional, "{name}");
+            continue;
+        }
+        let Source::Column(source) = field.source else {
+            // Computed, so it always has a value; `flaws` checks what it follows.
+            assert!(!field.optional, "{name}");
+            continue;
+        };
+        let column = at(source);
+        let kept_as = match field.kind {
+            Kind::Text | Kind::CallNumber | Kind::Date | Kind::Moment => "TEXT",
+            Kind::Identifier
+            | Kind::Number
+            | Kind::Money
+            | Kind::YesNo
+            | Kind::Coded(_)
+            | Kind::Fixed(_) => "INTEGER",
+        };
+        assert_eq!(column.stored, kept_as, "{name}");
+        let identifies = key == [source];
+        assert_eq!(field.kind == Kind::Identifier, identifies, "{name}");
+        let can_be_missing = match field.kind {
+            Kind::Coded(list) => {
+                let names = columns(db, list.table);
+                assert!(names.contains_key(list.key), "{name}: {list:?}");
+                assert!(names.contains_key(list.label), "{name}: {list:?}");
+                if let Some((column, _)) = list.only {
+                    assert!(names.contains_key(column), "{name}: {list:?}");
+                }
+                list.zero_is_missing || list.like.is_some()
+            }
+            Kind::Fixed(FixedList::IdentifierClass | FixedList::WorkRelationProperty) => true,
+            _ => false,
+        };
+        // Personal data goes with the anonymization, whatever the column asks for.
+        let can_be_lost = matches!(field.exposure, Exposure::Personal(_));
+        assert_eq!(
+            field.optional,
+            !column.required || can_be_missing || can_be_lost,
+            "{name}"
+        );
     }
 }
 
@@ -288,7 +345,9 @@ fn a_column_a_report_cannot_read_has_a_reason() {
         let entity = id.entity();
         let offered = |column: &str| {
             let read = |source| match source {
-                Source::Column(source) | Source::Clock(source) => source == column,
+                Source::Column(source) | Source::Clock(source) | Source::Set(source) => {
+                    source == column
+                }
                 _ => false,
             };
             (entity.fields.iter()).any(|field| read(field.source))

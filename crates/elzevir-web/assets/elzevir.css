@@ -1775,6 +1775,10 @@ a.card-works { text-decoration: none; }
 .call-starters a { display: inline-block; padding: 4px 0; }
 .call-starters a[aria-current] { font-weight: 600; }
 .call-starters code { color: var(--elzevir-color-muted); }
+.call-trial { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
+.call-trial-field { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.call-trial-field label { flex: 1 1 14rem; }
+.call-trial output { display: block; margin-top: 8px; }
 .call-builder { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
 .call-builder ol { list-style: none; margin: 0; padding: 0; }
 .call-builder li { display: grid; grid-template-columns: minmax(11rem, 1.4fr) 1fr 1fr auto; gap: 8px; align-items: end; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
@@ -3622,6 +3626,8 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .vendor-methods .vendor-contact-flags { margin-top: 2px; }
 .vendor-methods[aria-invalid="true"], .vendor-form [aria-invalid="true"], .contract-form [aria-invalid="true"] { border-color: var(--elzevir-color-error); }
 .servers-warning { margin-top: 14px; }
+.servers-file { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0 0; }
+.servers-notes { margin: 4px 0 0; padding-left: 18px; font-size: 0.88rem; }
 .servers-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 .servers-scroll { overflow-x: auto; }
 .servers .vendors-filter .currency-field { flex: 1 1 10rem; }
@@ -3635,6 +3641,8 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .servers-choice { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; padding: 10px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; min-width: 0; }
 .servers-choice legend { padding: 0 6px; font-weight: 700; font-size: 0.92rem; }
 .server-form .currency-check { margin-top: 14px; padding-bottom: 0; }
+.server-attributes { margin-top: 18px; }
+.server-attributes summary { font-weight: 700; cursor: pointer; }
 .server-form h3 { margin: 18px 0 0; font-size: 1rem; }
 .server-form:has([name="protocolo"][value="z3950"]:checked) .of-sru,
 .server-form:has([name="protocolo"][value="sru"]:checked) .of-z3950,

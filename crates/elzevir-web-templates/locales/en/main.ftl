@@ -284,6 +284,10 @@ hub-pending-detail-requests = { $count ->
     [one] 1 request to change details
    *[other] { $count } requests to change details
 }
+hub-pending-enrolments-ending = { $count ->
+    [one] 1 enrolment about to end
+   *[other] { $count } enrolments about to end
+}
 hub-pending-erasure-requests = { $count ->
     [one] 1 request to erase data
    *[other] { $count } requests to erase data
@@ -1520,6 +1524,18 @@ call-all = Always
 call-later = From the second
 call-never = Never
 call-separator = Separator between parts
+call-trial = Try with a book of the library
+call-trial-hint = Scan the barcode of a book to see the number this profile would give it. Nothing is saved, and the book keeps its number.
+call-trial-barcode = Barcode of a book
+call-trial-see = See its number
+call-trial-empty = Scan or type the barcode of a book.
+call-trial-unknown = No book has the barcode “{ $barcode }”. Check it and try again.
+call-trial-number = With this profile: { $number }
+call-trial-today = On the book today: { $number }
+call-trial-none = The book has no call number today.
+call-trial-classes = The record has more than one classification number ({ $numbers }). This example uses { $used }. When you generate the number of a book, Elzevir asks which one to use.
+call-trial-no-data = Not shown, because the record or the book does not have it: { $parts }.
+call-trial-rule = Left out by the rules of this profile: { $parts }.
 call-starters = Start from a ready profile
 call-starters-hint = Choose the one closest to your library. It fills the fields below, and nothing is saved until you save. The number beside each one is a fictional example.
 call-starter-school = School or small library, with the first three letters of the author
@@ -2030,6 +2046,16 @@ patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
 patron-enrolment-ending = The enrolment ends on { $date }.
 enrolment-ending-loans = No loan is due after that day.
+ending-title = Enrolments about to end
+ending-intro = Patrons whose enrolment ends from today until { $date }. Those that already ended are not here.
+ending-intro-branch = Patrons of { $branch } whose enrolment ends from today until { $date }. Those that already ended are not here. To see another branch, change it in the header.
+ending-never = The library chose not to be told of enrolments about to end, so this list is empty. The number of days is in Administration, under Policy choices.
+ending-empty = No enrolment is about to end.
+ending-range = Patrons { $first } to { $last } of { $total }.
+ending-by-day = First to end first
+ending-by-name = By name
+ending-last-day = Ends on
+ending-change-all = Change the end of all of them
 patron-enrolment-renewed = Enrolment renewed until { $date }.
 patron-card-new = New card number
 patron-card-next = Empty: the next number
@@ -5107,6 +5133,10 @@ trail-reports-category = Report category updated
 trail-reports-share = Report sharing updated
 trail-reports-favorite = Report favorite updated
 trail-reports-run = Report response prepared
+trail-reports-run-patrons = Opened { $report } with patron data: { $fields }
+trail-reports-run-patrons-file = Downloaded { $report } with patron data: { $fields }
+trail-reports-run-own = report { $number }
+trail-reports-run-received = a report shared by a colleague
 trail-reports-save = Report saved
 trail-catalog-create-branch = Branch added: { $name }
 trail-catalog-create-policy = Circulation policy added: { $name }
@@ -7133,6 +7163,7 @@ studio-field-bibframe-property = BIBFRAME property
 studio-field-bibframe-class = BIBFRAME class
 studio-entity-loan = Loan
 studio-many-loans = Loans
+studio-entity-patron = Patron
 studio-field-on-loan = On loan
 studio-field-loan-count = Times lent
 studio-field-loan-id = Loan number
@@ -7151,6 +7182,11 @@ studio-field-renewed-at = Last renewed on, with the time
 studio-field-auto-renew = Renewed automatically
 studio-field-on-site = For use on site
 studio-field-loan-category = Patron category
+studio-field-patron-id = Patron number
+studio-field-patron-name = Name (surname, preferred or first name)
+studio-field-last-issued-on = Last checkout on
+studio-field-open-loan-count = Items on loan now
+studio-field-anonymized = Anonymized
 studio-relation-loan-branch = Checkout branch
 studio-relation-return-branch = Return branch
 studio-export = Download preview
@@ -9185,6 +9221,10 @@ sources-version = SRU version
 sources-schema = Record schema
 sources-indexes = Search indexes
 sources-indexes-hint = How this server names each field of a search, such as “bath.isbn”. A field left blank is searched in the index of any field.
+sources-attributes = Search attributes
+sources-attributes-hint = Only for a server whose library asks for it. They are pairs of numbers of the Bib-1 list, separated by spaces, such as “1=4 5=100”. A field left blank uses the pairs shown in it.
+sources-attributes-every = In every search
+sources-attributes-every-hint = The pairs of “In every search” join those of each field. When both have a pair with the same first number, the one of the field counts.
 sources-index-any = Any field
 sources-index-isbn = ISBN
 sources-index-issn = ISSN
@@ -9205,6 +9245,8 @@ sources-error-timeout = the time limit “{ $value }” is not a whole number fr
 sources-error-country = “{ $value }” is not a country of two letters. Write the two letters, such as BR, or leave it blank.
 sources-error-url = “{ $value }” is not an SRU address. It starts with http:// or https:// and goes without the part after the question mark.
 sources-error-schema = the record schema needs 1 to { $limit } characters. Write the one the server offers, such as marcxml.
+sources-error-attributes = “{ $value }” is not a list of attributes. Write up to { $limit } pairs of numbers separated by spaces, such as “1=4 5=100”, or leave it blank for the usual ones.
+sources-error-attributes-use = the attributes of a field need a pair that starts with 1, which says where to search, such as “1=4” for title. Add it, or leave the field blank for the usual ones.
 sources-error-index = this search index does not fit the server or is longer than { $limit } characters. Check it with the library that runs the server.
 sources-error-host = “{ $value }” is not the address of a Z39.50 server. Write only the name, such as z3950.example.org; the port has its own field.
 sources-error-port = the port “{ $value }” is not a number from 1 to 65535. Most Z39.50 servers use 210.
@@ -9251,12 +9293,65 @@ sources-choice-hint = Choose which servers your searches ask. The choice is your
 sources-choice-reset = Go back to the choice of the library
 sources-choice-none = No server is asked. Next step: tick at least one above.
 sources-choice-failed = The choice was not kept, because the system did not answer. Next step: tick it again.
+sources-import = Import a list
+sources-export-json = Export the list (JSON)
+sources-export-csv = Export for a spreadsheet (CSV)
+sources-import-title = Import a list of servers
+sources-import-file = The file
+sources-import-other = Read another file
+sources-import-hint = Use the list exported from another Elzevir, a spreadsheet saved as CSV, a JSON or YAML file, or the “z3950servers” table of Koha in SQL. The file is read and shown first, and nothing enters until you confirm. A password in the file is not kept.
+sources-import-choose-file = File with the list
+sources-import-read = Read the file
+sources-import-summary = { $total ->
+        [one] 1 server in the file
+       *[other] { $total } servers in the file
+    }: { $new } new, { $listed } left out as repeated and { $problems } with a problem. Nothing has entered yet.
+sources-import-unread = The file has fields Elzevir does not use, and their content was not read: { $fields }.
+sources-import-new = New servers
+sources-import-new-hint = The ones ticked enter as listed: they are kept, and the search does not ask them until someone on the staff says so.
+sources-import-enters = Enters
+sources-import-choose = Import “{ $name }”
+sources-import-renamed = In the file its name is “{ $name }”. The list already has a server with that name.
+sources-import-confirm = Import the ones ticked
+sources-import-none-chosen = Nothing entered, because no new server is ticked. Next step: tick at least one.
+sources-import-done = { $count ->
+        [0] No server entered, because the list already had them all.
+        [one] 1 server entered, and the search does not ask it yet. Next step: test the server and press “Ask” if you want to use it.
+       *[other] { $count } servers entered, and the search does not ask them yet. Next step: test the ones you care about and press “Ask” on each.
+    }
+sources-import-problems = Servers with a problem
+sources-import-here = Repeated servers
+sources-import-number = No. in the file
+sources-import-why = Why it does not enter
+sources-import-listed = Already on the list, with the name “{ $name }”.
+sources-import-repeated = The same as no. { $number } of this file.
+sources-import-no-kind = The protocol is missing. Write z3950 or sru in the “kind” field.
+sources-import-choice = The “{ $field }” field says “{ $value }”. Write one of these: { $takes }.
+sources-import-other-protocol = A { $protocol } server has no “{ $field }” field. Delete its value or correct the protocol.
+sources-import-too-big = Nothing was read: the file has more than { $limit } MiB. Next step: split the list into smaller files.
+sources-import-too-many = Nothing was read: the file has more than { $limit } servers. Next step: split the list into smaller files.
+sources-import-not-text = Nothing was read: the file is not UTF-8 text. Next step: in a spreadsheet, save it as “CSV UTF-8”.
+sources-import-broken = Nothing was read: line { $line } of the file is incomplete or breaks the format. Next step: correct the line, or export the list again.
+sources-import-no-servers = Nothing was read: the file has no list of servers. Next step: export a list and use that file as a model. In CSV, the first line has the names of the columns.
+sources-koha-password = In Koha it had a login or a password, which were not kept. Without them the server may refuse the search.
+sources-koha-transformation = In Koha its records went through a transformation (XSLT), which does not come.
+sources-koha-attributes = In Koha its searches had attributes that Elzevir does not read. Test it with a title you know.
+sources-koha-libraries = In Koha only some libraries used it. Here it is for all of them.
+sources-koha-options = In Koha it had an SRU option Elzevir does not have.
+sources-koha-fields = In Koha it had a search index Elzevir does not use.
+sources-koha-charset = The character set of Koha does not come. Elzevir reads what the record says.
+sources-koha-time-limit = Its time limit was above the longest one and was reduced.
+sources-koha-name = Its name was missing or too long. Check how it is now.
+sources-koha-no-address = The address is empty or is not that of a server. Correct the address in the file.
+sources-koha-no-database = The database has a name the search does not take. Correct the name in the file.
+sources-koha-no-format = Elzevir does not read the record format it asks for. It reads MARC 21, and UNIMARC in bibliographic records only.
 trail-source-server-about = Server { $name }
 trail-source-server-gone = Server number { $number }, deleted
 trail-source-server-back = Back to the server
 trail-sources-add-server = Server added
 trail-sources-enter-servers-of-file = Server read from the elzevir.toml file
 trail-sources-migrate-koha-servers = Server brought from Koha
+trail-sources-import-servers = Server imported from a file
 trail-sources-edit-server = Server changed:
 trail-sources-edit-server-whole = Server changed (no earlier entry in the History to compare with)
 trail-sources-set-server-state-in-use = Put in use
@@ -9816,6 +9911,22 @@ opac-rules-error-too-many = Nothing was saved: { $given } rules are marked and t
 opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, collection or circulation policy you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-category = Nothing was saved: a patron category you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
+opac-on-order-title = Items on the way
+choice-opac-on-order = Say in the OPAC how many items of a title were ordered and did not come yet?
+choice-opac-on-order-search = opac, on order, ordered, on the way, purchase, acquisition, coming, OPACAcquisitionDetails
+opac-on-order-no = No: the public sees a title only by the items the library has
+opac-on-order-yes = Yes: “On the way”, with how many, in the search and on the record. Never the vendor or the price
+opac-on-order-titles = { $count ->
+    [0] No title of the OPAC has items on the way now.
+    [one] 1 title of the OPAC has items on the way now.
+   *[other] { $count } titles of the OPAC have items on the way now.
+}
+opac-on-order-saved = Saved. It is already in force.
+opac-on-order-error-stale = Nothing was saved: someone changed the catalog settings meanwhile. The choice below is the one in force now; choose again and save.
+opac-on-the-way = { $count ->
+    [one] On the way: 1 item ordered
+   *[other] On the way: { $count } items ordered
+}
 
 ## What waits for the cataloger (docs/specs/catalog/quality-rules.md, section 5).
 to-catalog-title = Titles received to catalog

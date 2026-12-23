@@ -20,6 +20,8 @@ pub(super) struct Builder<'a> {
     rules: Rules,
     /// The parameter with the branches of the account, once something is limited by them.
     branches: Option<String>,
+    /// The personal fields used, by name.
+    personal: Vec<&'static str>,
     refused: Option<CompileError>,
 }
 
@@ -97,6 +99,7 @@ impl<'a> Builder<'a> {
             access,
             rules,
             branches: None,
+            personal: Vec::new(),
             refused: None,
         }
     }
@@ -114,12 +117,15 @@ impl<'a> Builder<'a> {
 
     /// Notes a field the statement uses, shown or not: a filter tells about it as well.
     pub(super) fn expose(&mut self, field: &'static Field) {
-        if let Exposure::Restricted(permission) | Exposure::Personal(permission) =
-            (self.rules.exposure)(field)
+        let exposure = (self.rules.exposure)(field);
+        if matches!(exposure, Exposure::Personal(_)) && !self.personal.contains(&field.name) {
+            self.personal.push(field.name);
+        }
+        if let Exposure::Restricted(permission) | Exposure::Personal(permission) = exposure
             && !self.access.permissions.contains(&permission)
         {
             self.refused.get_or_insert(CompileError::Forbidden {
-                field: field.name,
+                field: field.label,
                 permission,
             });
         }
@@ -130,9 +136,13 @@ impl<'a> Builder<'a> {
         self.branches.is_some()
     }
 
-    /// What keeps the rows under this alias to those the account may read, if anything does.
-    /// Whatever reads an entity passes here, so it also notes one the account may not open.
-    pub(super) fn scope(&mut self, entity: &'static Entity, alias: &str) -> Option<String> {
+    /// The personal fields used so far, in no order that matters.
+    pub(super) fn personal(&self) -> Vec<&'static str> {
+        self.personal.clone()
+    }
+
+    /// Notes an entity the account may not open.
+    fn open(&mut self, entity: &'static Entity) {
         if let Some(permission) = entity.needs
             && !self.access.permissions.contains(&permission)
         {
@@ -141,6 +151,11 @@ impl<'a> Builder<'a> {
                 permission,
             });
         }
+    }
+
+    /// What keeps the rows under this alias to those the account may read, if anything does.
+    pub(super) fn scope(&mut self, entity: &'static Entity, alias: &str) -> Option<String> {
+        self.open(entity);
         let Scope::GrantedBranch(columns) = (self.rules.scope)(entity) else {
             return None;
         };
@@ -248,7 +263,12 @@ impl<'a> Builder<'a> {
         };
         // A row that leads nowhere, or to a row that is not for this account, stays in the
         // report, so what is beyond it may be missing.
-        let scope = self.scope(entity, &alias);
+        let scope = if step.whole {
+            self.open(entity);
+            None
+        } else {
+            self.scope(entity, &alias)
+        };
         let optional = row.optional || step.optional || scope.is_some();
         let within = scope
             .map(|scope| format!(" AND {scope}"))
