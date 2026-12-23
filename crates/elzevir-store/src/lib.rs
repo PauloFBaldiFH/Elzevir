@@ -15,6 +15,7 @@
 
 mod account_closing;
 mod account_messages;
+mod account_reductions;
 mod accounts;
 mod appearance;
 mod audit_entities;

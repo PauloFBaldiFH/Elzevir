@@ -312,6 +312,12 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .chosen-due[data-in-force] summary { color: inherit; }
 .chosen-due[data-in-force] .chosen-due-note { display: inline; }
 .checkout-box:has(+ .chosen-due[data-in-force]) .due-preview { display: none; }
+.lent-now { margin: 12px 0 0; padding: 8px 12px; border-inline-start: 3px solid var(--elzevir-color-circulation); }
+.lent-now h2 { margin: 0 0 4px; font-size: 13px; }
+.lent-now ul { list-style: none; margin: 0; padding: 0; }
+.lent-now li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 0; font-size: 13px; }
+.lent-now-title { font-weight: 700; }
+.lent-now button { margin-inline-start: auto; }
 .avatar { display: grid; place-items: center; width: 25px; height: 25px; border-radius: 50%; background: var(--elzevir-tone-catalog); color: #ffffff; font-size: 10px; }
 .search-row { display: flex; align-items: center; gap: 13px; min-width: 0; margin: 0; padding: 10px clamp(14px, 1.75vw, 38px); }
 .search-field { display: flex; flex: 1 1 auto; align-items: center; min-width: 230px; height: 42px; border: 1.5px solid var(--elzevir-color-border-strong); border-radius: 11px; background: var(--elzevir-color-surface); }
@@ -1851,6 +1857,8 @@ main:has(.import-workspace) { max-width: 90rem; }
 .account-lines .account-money { text-align: right; font-variant-numeric: tabular-nums; }
 .account-pay { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
 .account-pay input { width: 8rem; }
+.account-manual { display: flex; flex-wrap: wrap; gap: 1rem; }
+.account-reason { display: block; color: var(--elzevir-color-muted); }
 .hold-list { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: .5rem; }
 .hold { display: grid; gap: .25rem; padding: .5rem .75rem; border: 1px solid var(--elzevir-color-border); border-radius: var(--elzevir-radius); }
 .hold-title { font-weight: 600; }

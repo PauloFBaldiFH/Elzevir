@@ -5,6 +5,7 @@
 //! Each code goes through the record's own checkout command, one by one, so it gets the
 //! checks, the refusal lines and the audit entry it would get read alone.
 
+use axum::http::HeaderMap;
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal,
 };
@@ -15,12 +16,14 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::checkout::Confirm;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{CodeList, I18n, ListedCode, Notice, ReadingLine};
+use jiff::Zoned;
 use std::sync::Arc;
 
 use crate::AppState;
 use crate::chosen_due::ChosenDue;
 use crate::circulation::{Outcome, Pending, checkout_notices, now, ok, pending, refused};
 use crate::session::ActiveSession;
+use crate::undo_checkout::LentNow;
 
 /// The operation of the button that lends the list.
 pub(crate) const LEND: &str = "lend-list";
@@ -37,7 +40,8 @@ pub(crate) struct Lending {
 
 /// What happened to one code.
 enum Read {
-    Lent(CheckedOut),
+    /// Lent at the given instant.
+    Lent(CheckedOut, Zoned),
     Refused(CirculationRefusal),
     /// The database had stopped answering, so the code was not read.
     Unread,
@@ -58,6 +62,7 @@ fn lend_each(
             if !answers {
                 return (code, Read::Unread);
             }
+            let at = now(state);
             let command = CirculationCommand::Checkout(CheckoutRequest {
                 patron: lending.patron,
                 barcode: code.clone(),
@@ -67,10 +72,10 @@ fn lend_each(
                 exception: None,
                 keep_loan_period: false,
                 chosen_due: lending.chosen.day,
-                at: now(state),
+                at: at.clone(),
             });
             let read = match loans.circulate(actor, command) {
-                Ok(CirculationOutput::CheckedOut(lent)) => Read::Lent(lent),
+                Ok(CirculationOutput::CheckedOut(lent)) => Read::Lent(lent, at),
                 Err(CirculationDeskError::Refused(refusal)) => Read::Refused(refusal),
                 Ok(_) | Err(CirculationDeskError::Busy | CirculationDeskError::Unavailable(_)) => {
                     answers = false;
@@ -131,8 +136,7 @@ fn not_read(t: &I18n, refusal: CodeListRefusal) -> Notice {
 /// Lends the codes of `text` in order and answers what the record shows: how many were
 /// lent, a line for each code, and the list with what was not lent.
 pub(crate) async fn lend(
-    state: &AppState,
-    session: &ActiveSession,
+    (state, session, headers): (&AppState, &ActiveSession, &HeaderMap),
     loans: &Arc<dyn LoanDesk>,
     lending: Lending,
     text: String,
@@ -159,10 +163,11 @@ pub(crate) async fn lend(
             .await
             .unwrap_or_else(|_| codes.into_iter().map(|code| (code, Read::Unread)).collect());
     let total = read.len();
-    let (mut lent, mut kept) = (0_usize, Vec::new());
+    let (mut lent, mut kept, mut noted) = (0_usize, Vec::new(), Vec::new());
     for (code, read) in read {
         let (notices, action) = match read {
-            Read::Lent(done) => {
+            Read::Lent(done, at) => {
+                noted.push(LentNow::of(&code, (lending.desk, at), &done));
                 lent += 1;
                 (checkout_notices(t, &code, &done), None)
             }
@@ -185,6 +190,7 @@ pub(crate) async fn lend(
             action,
         });
     }
+    crate::undo_checkout::note(state, session, headers, lending.patron, noted).await;
     let count = t.get_texts(
         "code-list-done",
         &[("lent", &lent.to_string()), ("total", &total.to_string())],
