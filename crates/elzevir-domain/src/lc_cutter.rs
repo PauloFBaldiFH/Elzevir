@@ -7,8 +7,7 @@
 //! needs no copy of the library's own. It gives a starting point only: the Library of
 //! Congress adjusts each Cutter to the books already on the shelf.
 
-use unicode_normalization::UnicodeNormalization;
-use unicode_normalization::char::is_combining_mark;
+use crate::call_number::plain_letters;
 
 /// The figure of a letter: every letter from `first` to `last` has it.
 struct Row {
@@ -107,9 +106,9 @@ pub struct LcCutter {
 /// The letters and digits of a text in lower case, without accents or spaces, or `None`
 /// from the first letter of another alphabet on.
 fn letters(text: &str) -> impl Iterator<Item = char> + '_ {
-    text.nfd()
-        .filter(|c| c.is_alphanumeric() && !is_combining_mark(*c))
-        .map_while(|c| c.is_ascii_alphanumeric().then(|| c.to_ascii_lowercase()))
+    plain_letters(text)
+        .filter(|c| c.is_alphanumeric())
+        .take_while(char::is_ascii_alphanumeric)
 }
 
 /// The figure of `letter` in `table` and whether the table has it. A letter it leaves out
@@ -297,7 +296,8 @@ mod tests {
         assert_eq!(cutter("Škvorecký"), cutter("Skvorecky"));
         assert_eq!(cutter("I, Claudius"), "I28");
         assert_eq!(cutter("“Dom Casmurro”"), "D66");
-        for text in ["", " ... ", "Война", "Øverland"] {
+        assert_eq!(cutter("Øverland"), "O94");
+        for text in ["", " ... ", "Война"] {
             assert_eq!(lc_cutter(text), None, "{text}");
         }
     }
