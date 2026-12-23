@@ -6,11 +6,15 @@
 
 use elzevir_app::circulation_settings::Impact;
 use elzevir_app::restrictions::{
-    HeldRestriction, RestrictionCause, RestrictionId, StaffRestriction,
+    HeldRestriction, RestrictionCause, RestrictionId, RuleRestriction, StaffRestriction,
 };
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd, restricted_until};
+use elzevir_domain::suspension::{
+    LateSuspension, RestrictingNotice, RestrictionKind, RestrictionOrigin, SuspensionEnd,
+    restricted_until,
+};
+use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -63,32 +67,54 @@ pub(crate) fn suspension(
         .optional()
 }
 
-/// Suspends the patron until `until`, or keeps the current suspension when it ends later,
-/// and returns when the suspension ends now.
+/// The origin of a restriction as stored (docs/specs/circulation/suspension.md, item 25).
+pub(crate) fn stored_origin(origin: &RestrictionOrigin) -> rusqlite::Result<String> {
+    serde_json::to_string(origin)
+        .map_err(|error| rusqlite::Error::ToSqlConversionFailure(error.into()))
+}
+
+/// Suspends the patron as `made` says, or keeps the current suspension when it ends as late
+/// or later, and returns when the suspension ends now.
 ///
-/// A suspension without an end is replaced, as Koha does (it only compares two dates).
+/// The origin follows the end that stays, and a suspension that no longer holds does not
+/// lend its first day to the new one (item 26). A suspension without an end is replaced, as
+/// Koha does (it only compares two dates).
 ///
 /// Koha: `Koha::Patron::Debarments::AddUniqueDebarment`.
 pub(crate) fn suspend(
     connection: &Connection,
     patron: PatronId,
-    until: Date,
-    created_at: &str,
+    made: LateSuspension,
+    at: &Zoned,
 ) -> rusqlite::Result<Date> {
-    if let Some(current) = suspension(connection, patron)? {
-        let until = current.expires.map_or(until, |expires| expires.max(until));
+    let origin = stored_origin(&RestrictionOrigin::LateReturn(made))?;
+    let until = made.until.to_string();
+    let Some(current) = suspension(connection, patron)? else {
         connection.execute(
-            "UPDATE patron_restrictions SET expires = ?2 WHERE id = ?1",
-            params![current.id, until.to_string()],
+            "INSERT INTO patron_restrictions (patron_id, kind, expires, created_at, origin)
+             VALUES (?1, 'SUSPENSION', ?2, ?3, ?4)",
+            params![patron.0, until, at.to_string(), origin],
         )?;
-        return Ok(until);
+        return Ok(made.until);
+    };
+    if let Some(expires) = current.expires
+        && expires >= made.until
+    {
+        return Ok(expires);
     }
     connection.execute(
-        "INSERT INTO patron_restrictions (patron_id, kind, expires, created_at)
-         VALUES (?1, 'SUSPENSION', ?2, ?3)",
-        params![patron.0, until.to_string(), created_at],
+        "UPDATE patron_restrictions
+         SET expires = ?2, origin = ?3, created_at = CASE WHEN ?4 THEN created_at ELSE ?5 END
+         WHERE id = ?1",
+        params![
+            current.id,
+            until,
+            origin,
+            current.holds_on(at.date()),
+            at.to_string()
+        ],
     )?;
-    Ok(until)
+    Ok(made.until)
 }
 
 fn malformed(
@@ -117,7 +143,7 @@ pub(crate) fn restrictions(
     let mut statement = connection.prepare_cached(
         "SELECT r.kind, r.expires, r.id, r.type_name, r.reason, r.patron_text,
                 (SELECT s.login FROM staff_accounts s WHERE s.id = r.staff_id),
-                substr(r.created_at, 1, 10)
+                substr(r.created_at, 1, 10), r.origin
          FROM patron_restrictions r
          WHERE r.patron_id = ?1 AND (r.expires IS NULL OR r.expires > ?2)
          ORDER BY r.kind = 'MANUAL', r.kind, r.id",
@@ -125,6 +151,10 @@ pub(crate) fn restrictions(
     statement
         .query_map(params![patron.0, day.to_string()], |row| {
             let kind: String = row.get(0)?;
+            let made_on = row
+                .get::<_, String>(7)?
+                .parse()
+                .map_err(|error: jiff::Error| malformed(7, error))?;
             let cause = if kind == MANUAL {
                 RestrictionCause::Staff(StaffRestriction {
                     id: RestrictionId(row.get(2)?),
@@ -132,16 +162,19 @@ pub(crate) fn restrictions(
                     reason: row.get(4)?,
                     patron_text: row.get(5)?,
                     placed_by: row.get(6)?,
-                    placed_on: row
-                        .get::<_, String>(7)?
-                        .parse()
-                        .map_err(|error: jiff::Error| malformed(7, error))?,
+                    placed_on: made_on,
                 })
             } else {
-                RestrictionCause::Rule(
-                    RestrictionKind::from_name(&kind)
+                RestrictionCause::Rule(RuleRestriction {
+                    kind: RestrictionKind::from_name(&kind)
                         .ok_or_else(|| malformed(0, "unknown restriction"))?,
-                )
+                    since: made_on,
+                    origin: row
+                        .get::<_, Option<String>>(8)?
+                        .map(|origin| serde_json::from_str(&origin))
+                        .transpose()
+                        .map_err(|error| malformed(8, error))?,
+                })
             };
             Ok(HeldRestriction {
                 cause,
@@ -168,20 +201,25 @@ pub(crate) fn restricted(
     Ok(restricted_until(ends))
 }
 
-/// Restricts the patron for overdue notices until the staff lift it; a patron already
-/// restricted for them stays as is.
+/// Restricts the patron for the overdue notice `by` until the staff lift it; a patron
+/// already restricted for one stays as is, with the origin it has.
 ///
 /// Koha: `AddUniqueDebarment` with type `OVERDUES` and no expiration, from
 /// `overdue_notices.pl`.
 pub(crate) fn restrict_for_overdues(
     connection: &Connection,
     patron: PatronId,
+    by: RestrictingNotice,
     created_at: &str,
 ) -> rusqlite::Result<()> {
     connection.execute(
-        "INSERT OR IGNORE INTO patron_restrictions (patron_id, kind, expires, created_at)
-         VALUES (?1, 'OVERDUES', NULL, ?2)",
-        params![patron.0, created_at],
+        "INSERT OR IGNORE INTO patron_restrictions (patron_id, kind, expires, created_at, origin)
+         VALUES (?1, 'OVERDUES', NULL, ?2, ?3)",
+        params![
+            patron.0,
+            created_at,
+            stored_origin(&RestrictionOrigin::OverdueNotice(by))?
+        ],
     )?;
     Ok(())
 }
@@ -205,9 +243,15 @@ pub(crate) fn restrict_for_failed_notice(
         return Ok(());
     }
     connection.execute(
-        "INSERT OR IGNORE INTO patron_restrictions (patron_id, kind, expires, created_at)
-         VALUES (?1, ?2, NULL, ?3)",
-        params![patron.0, RestrictionKind::FailedNotice.as_str(), created_at],
+        "INSERT OR IGNORE INTO patron_restrictions
+             (patron_id, kind, expires, created_at, origin)
+         VALUES (?1, ?2, NULL, ?3, ?4)",
+        params![
+            patron.0,
+            RestrictionKind::FailedNotice.as_str(),
+            created_at,
+            stored_origin(&RestrictionOrigin::FailedNotice)?
+        ],
     )?;
     Ok(())
 }

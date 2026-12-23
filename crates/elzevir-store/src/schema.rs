@@ -1231,6 +1231,12 @@ const MIGRATIONS: &[&str] = &[
     // 285: the choice to require a payment method (account.md, item 54), a column added by
     // `circulation_settings::add_payment_method_column`.
     "",
+    // 286: why a rule restricted a patron (suspension.md, items 25 to 27).
+    include_str!("restriction_origins.sql"),
+    // 287: the loans by the day they were made, for reports of a period (reports.md, "Loans in
+    // a report", item 7).
+    "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
+     CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
 ];
 
 /// The migration that creates `match_keys`.
