@@ -183,8 +183,8 @@ pub enum ResendRefusal {
     /// It already waits.
     #[error("the notice already waits to go out")]
     StillPending,
-    /// The notice of a cancelled hold went out, and what it said is not kept (holds.md,
-    /// item 24).
+    /// The message about a hold cancelled or placed went out, and what it said is not kept
+    /// (holds.md, item 24; renewal-and-hold-placed-notices.md, item 6).
     #[error("what the notice said is no longer kept")]
     Forgotten,
     /// The patron has no address or number for its channel.
@@ -195,6 +195,10 @@ pub enum ResendRefusal {
         /// The channel.
         channel: Transport,
     },
+    /// The message to the library, whose branch has no e-mail address
+    /// (docs/specs/circulation/renewal-and-hold-placed-notices.md, item 8).
+    #[error("the branch has no e-mail address")]
+    NoBranchAddress,
     /// A reminder of holds that no longer wait with the day it tells
     /// (docs/specs/circulation/hold-reminder.md, item 9).
     #[error("no hold of this reminder still waits")]
@@ -214,6 +218,7 @@ impl ResendRefusal {
                 ..
             } => "notice-center-refused-no-number",
             Self::NoAddress { .. } => "notice-center-refused-no-email",
+            Self::NoBranchAddress => "notice-center-refused-no-branch-email",
             Self::NoLongerWaiting => "notice-center-refused-not-waiting",
         }
     }

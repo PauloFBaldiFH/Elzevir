@@ -92,6 +92,87 @@ pub fn is_expired(expiry: Date, today: Date) -> bool {
     expiry < today
 }
 
+/// The longest card number the record holds, in characters (Koha: `borrowers.cardnumber`,
+/// `varchar(32)`).
+pub const LONGEST_CARD_NUMBER: u32 = 32;
+
+/// How many characters the library's card numbers have
+/// (docs/specs/circulation/patrons.md, items 53 to 57).
+///
+/// Koha: `CardnumberLength`, in `Koha::Policy::Patrons::Cardnumber::get_valid_length`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CardLength {
+    shortest: u32,
+    longest: u32,
+}
+
+impl CardLength {
+    /// From `shortest` to `longest`; zero sets no limit. As in Koha, a shortest above the
+    /// longest gives way to it.
+    #[must_use]
+    pub const fn new(shortest: u32, longest: u32) -> Self {
+        let longest = if longest == 0 || longest > LONGEST_CARD_NUMBER {
+            LONGEST_CARD_NUMBER
+        } else {
+            longest
+        };
+        let shortest = if shortest == 0 { 1 } else { shortest };
+        Self {
+            shortest: if shortest > longest {
+                longest
+            } else {
+                shortest
+            },
+            longest,
+        }
+    }
+
+    /// The shortest and the longest number, both among those it takes.
+    #[must_use]
+    pub const fn range(self) -> (u32, u32) {
+        (self.shortest, self.longest)
+    }
+
+    /// Whether a number of this length is one of the library's.
+    #[must_use]
+    pub fn takes(self, cardnumber: &str) -> bool {
+        u32::try_from(cardnumber.chars().count())
+            .is_ok_and(|length| (self.shortest..=self.longest).contains(&length))
+    }
+
+    /// A number the system gives, with the zeros that take it to the shortest length.
+    #[must_use]
+    pub fn filled(self, number: &str) -> String {
+        let width = usize::try_from(self.shortest).unwrap_or_default();
+        format!("{number:0>width$}")
+    }
+}
+
+/// How many days an enrolment that has not ended still lasts; `None` once it ended.
+fn days_left(expiry: Date, today: Date) -> Option<u32> {
+    let left = today.until(expiry).ok()?.get_days();
+    u32::try_from(left).ok()
+}
+
+/// Whether the desk and the portal warn on `today` that an enrolment ending on `expiry`
+/// is about to end, `days` being how many days before they start; zero never warns.
+///
+/// Koha: `Koha::Patron::is_going_to_expire`, which its callers ask only of an enrolment
+/// that has not ended.
+#[must_use]
+pub fn enrolment_ends_soon(expiry: Date, today: Date, days: u32) -> bool {
+    days > 0 && days_left(expiry, today).is_some_and(|left| left <= days)
+}
+
+/// Whether a SIP2 terminal says on `today` that an enrolment ending on `expiry` is about
+/// to end: one day later than [`enrolment_ends_soon`], as Koha counts it there.
+///
+/// Koha: `C4::SIP::ILS::Patron::new`.
+#[must_use]
+pub fn terminal_tells_enrolment_end(expiry: Date, today: Date, days: u32) -> bool {
+    days_left(expiry, today).is_some_and(|left| left < days)
+}
+
 /// A Brazilian taxpayer number: 11 digits whose last two check the first nine.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]

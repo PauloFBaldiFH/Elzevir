@@ -44,6 +44,7 @@ fn update(fields: PatronFields) -> WriteCommand {
     WriteCommand::Patrons(PatronCommand::Update(Box::new(PatronUpdate {
         patron: PatronId(5),
         row_version: 1,
+        category_notices: false,
         fields,
     })))
 }
@@ -108,7 +109,8 @@ fn circulation_names_the_item_and_choices_say_on_or_off() {
             kind: "circ.renew".to_owned(),
             barcode: Some("0042".to_owned()),
             patron: None,
-            exception: None
+            exception: None,
+            chosen_due: None
         }
     );
     let kept = WriteCommand::Patrons(PatronCommand::SetAutoRenew {
@@ -143,6 +145,7 @@ fn a_check_in_says_the_return_date_and_who_gave_it_when_it_is_another() {
         barcode: Some("0042".to_owned()),
         patron: None,
         exception: None,
+        chosen_due: None,
     };
     let on: jiff::Zoned = "2026-12-18T23:59:00[America/Sao_Paulo]".parse().unwrap();
     for date in [
@@ -174,18 +177,21 @@ fn a_loan_whose_patron_left_the_log_still_names_the_item_and_the_exception() {
         at: None,
         actor: None,
         command: r#"{"Circulation":{"Checkout":{"patron":null,"barcode":"0042","desk":1,
-            "exception":{"reason":null,"note":"Leitor autorizado"}}}}"#
+            "exception":{"reason":null,"note":"Leitor autorizado"},
+            "chosen_due":"2026-12-24","on_site":false}}}"#
             .to_owned(),
     };
     let What::Done {
         barcode,
         patron,
         exception,
+        chosen_due,
         ..
     } = describe(&logged, None)
     else {
         panic!("not a line of a loan");
     };
+    assert_eq!(chosen_due, Some(date(2026, 12, 24)));
     assert_eq!((barcode.as_deref(), patron), (Some("0042"), None));
     assert_eq!(exception.unwrap().note, "Leitor autorizado");
 }
@@ -290,7 +296,8 @@ fn an_unreadable_command_is_described_by_its_kind_alone() {
                 kind: kind.to_owned(),
                 barcode: None,
                 patron: None,
-                exception: None
+                exception: None,
+                chosen_due: None
             }
         );
     }
@@ -363,19 +370,19 @@ fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left()
     let second = entry(2, &rename("Assis, Machado de, 1839-1908"));
     assert_eq!(
         describe(&second, Some(&first)),
-        What::Renamed {
+        What::Authority(AuthorityEdited {
             was: Some("Assis, Machado".to_owned()),
-            became: "Assis, Machado de, 1839-1908".to_owned(),
-            terms: None,
-        }
+            became: Some("Assis, Machado de, 1839-1908".to_owned()),
+            ..AuthorityEdited::default()
+        })
     );
     assert_eq!(
         describe(&first, None),
-        What::Renamed {
+        What::Authority(AuthorityEdited {
             was: None,
-            became: "Assis, Machado".to_owned(),
-            terms: None,
-        }
+            became: Some("Assis, Machado".to_owned()),
+            ..AuthorityEdited::default()
+        })
     );
     // Search-only terms alone are not a rename, and the next edit still finds no heading.
     let terms = entry(
@@ -393,14 +400,17 @@ fn an_authority_edit_names_the_heading_it_got_and_the_one_an_earlier_edit_left()
     );
     assert_eq!(
         describe(&terms, Some(&second)),
-        What::SearchTerms(vec!["Machadinho".to_owned()])
+        What::Authority(AuthorityEdited {
+            terms: Some(vec!["Machadinho".to_owned()]),
+            ..AuthorityEdited::default()
+        })
     );
     assert_eq!(
         describe(&second, Some(&terms)),
-        What::Renamed {
+        What::Authority(AuthorityEdited {
             was: None,
-            became: "Assis, Machado de, 1839-1908".to_owned(),
-            terms: None,
-        }
+            became: Some("Assis, Machado de, 1839-1908".to_owned()),
+            ..AuthorityEdited::default()
+        })
     );
 }

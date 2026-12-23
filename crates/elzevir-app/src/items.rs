@@ -380,6 +380,17 @@ pub trait ItemGridSource: Send + Sync {
     /// When storage fails.
     fn grid_items(&self, instance: InstanceId) -> Result<Vec<GridItem>, CatalogReadError>;
 
+    /// The volume and the chronology saved with the Items of `instance` that have any
+    /// (call-number.md, sections 31 and 32).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn volumes(
+        &self,
+        instance: InstanceId,
+    ) -> Result<HashMap<ItemId, crate::call_number::SavedVolume>, CatalogReadError>;
+
     /// Each line of `list` with the Item it names, in the list's order
     /// (docs/specs/catalog/item-batches.md, items 5 and 6). A barcode is matched as typed,
     /// then without regard to case, as Koha does.

@@ -47,6 +47,8 @@ pub enum SwitchStep {
     AuthorityRecords,
     /// The library's name (appearance.md, item 8).
     Appearance,
+    /// Where the new Items of each branch start (items.md, item 47).
+    NewItems,
     /// The fine values of the circulation rules (koha-cutover.md, item 7c).
     FineValues,
     /// The circulation rule for any branch, category and item type (item 7c).
@@ -56,7 +58,7 @@ pub enum SwitchStep {
 }
 
 /// The preferences a step of the switch reads, and the step.
-const READ_BY_THE_SWITCH: [(&str, SwitchStep); 17] = [
+const READ_BY_THE_SWITCH: &[(&str, SwitchStep)] = &[
     ("UseBranchTransferLimits", SwitchStep::TransferLimits),
     ("BranchTransferLimitsType", SwitchStep::TransferLimits),
     ("ChildNeedsGuarantor", SwitchStep::Guarantors),
@@ -71,6 +73,7 @@ const READ_BY_THE_SWITCH: [(&str, SwitchStep); 17] = [
     ("DefaultClassificationSource", SwitchStep::LabelTemplates),
     ("MARCOrgCode", SwitchStep::AuthorityRecords),
     ("LibraryName", SwitchStep::Appearance),
+    ("NewItemsDefaultLocation", SwitchStep::NewItems),
     ("finesMode", SwitchStep::FineValues),
     ("useDaysMode", SwitchStep::GeneralRule),
     ("ReservesMaxPickUpDelay", SwitchStep::GeneralRule),

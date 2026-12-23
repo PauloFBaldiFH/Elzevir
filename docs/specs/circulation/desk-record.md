@@ -27,7 +27,7 @@ A patron is at the desk with a book of the library that nobody has cataloged. Th
 
 ## 3. Who may
 
-11. **The permission** is `fast_cataloging`, "Create a minimal record at the desk" ([staff profiles](../operations/staff-profiles.md), item 43h). Whoever may catalog may do it too, as in Koha, whose pages ask for `fast_cataloging` or `edit_catalogue`.
+11. **The permission** is `fast_cataloging`, "Create a minimal record at the desk" ([staff profiles](../operations/staff-profiles.md), item 43j). Whoever may catalog may do it too, as in Koha, whose pages ask for `fast_cataloging` or `edit_catalogue`.
 12. The page is `/equipe/circulacao/registro-minimo`, in the Circulation hub, as Koha's "Fast cataloging" link is on its circulation page. It opens with `?codigo=` for a code that was read: a valid ISBN fills the ISBN field, and any other code the barcode.
 13. **After creating**, the page says the title and the barcode, and is ready for the next book.
 

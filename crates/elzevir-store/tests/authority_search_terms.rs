@@ -21,6 +21,9 @@ use elzevir_app::suggestions::AuthoritySuggestions;
 use elzevir_domain::catalog::{AgentId, AgentKind, InstanceId, SubjectId, SubjectKind};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
+#[path = "authority_search_terms/own_identifiers.rs"]
+mod own_identifiers;
+
 struct Library {
     _dir: tempfile::TempDir,
     store: ElzevirStore,

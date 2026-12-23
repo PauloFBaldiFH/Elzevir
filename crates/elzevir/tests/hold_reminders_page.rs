@@ -7,6 +7,7 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod event_notices_page;
 mod running_server;
 
 use std::net::SocketAddr;
