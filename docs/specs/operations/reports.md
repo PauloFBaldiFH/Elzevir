@@ -907,6 +907,22 @@ What the fixed reports and the wizards of Koha leave to SQL: which rules the des
 7. **Who sees them.** Both need the permission to operate the desk and are limited to the account's report branches: the branch of the desk for an exception, the home branch of the patrons for a sign-in.
 8. **Lost Items need no entity of their own.** They are Items with "lost" set: the Item has the status, the day, the owning branch, and the replacement cost, and a test compares the ready report with the table.
 
+## Reports of the institution
+
+> Status: `RS6-01`. Basis: Koha's saved reports (`reports/guided_reports.pl`, `C4/Reports/Guided.pm`, tables `saved_sql` and `authorised_values` with `REPORT_GROUP` and `REPORT_SUBGROUP`). Migration @MIGRATION@.
+
+In Koha every saved report belongs to everyone who opens reports. Until here every report of the Studio belonged to one person, and another could only take a copy. A library needs both.
+
+1. **A report belongs to a person or to the institution.** A personal report is as before: only its owner opens and changes it, and shares copies. A report of the institution is listed to every account that opens the Studio, which runs it, copies it, and changes it, as `create_reports` allows in Koha. A run still asks the account for what the report reads: the branches granted to it, and the permission of each entity and field.
+2. **Moving.** The owner moves a report to the institution, with a title no other report of the institution has. It leaves the owner's reports, with its revisions; its copies in the hands of others go, as after any new revision, because everyone opens the original now. Nobody owns it after that: an account that is disabled takes no report of the institution with it. The way back is a copy: any account can take one for itself, and removing the original is item 5.
+3. **Groups and subgroups.** The reports of the institution are listed by group and, inside it, by subgroup, two levels as in Koha. A report without a group is listed first. A group is a name the library writes, up to 60 characters, and no two of the same place are equal, letter case aside. A group is created when it is first used, and it can be renamed. Renaming one to a name that is there joins the two. One that no report uses is not listed, and it stays offered until it is removed.
+4. **SQL reports.** One written in SQL is of the institution as any other, and only accounts with the SQL permission see it in the list, open it, or change it, the rule of the personal library.
+5. **Removing.** Whoever changes a report of the institution can remove it, saying so in a second step. The History keeps that it existed, with its title.
+6. **Two people at once.** A change says the revision it started from. When someone saved in between, nothing is saved, the page says who is ahead, and what was typed stays.
+7. **History.** Every report has a History, read by the audit reader: created, each new revision, moved to the institution, put in a group, removed, and each run is in the History of the account that ran it. The History of a report of the institution is for whoever opens it; that of a personal one is its owner's. It says who and when, and never the text of the report.
+8. **What comes from Koha.** The switch brings the groups and the subgroups with their names (`REPORT_GROUP`, `REPORT_SUBGROUP`, whose `lib_opac` is the code of the group above), so the library finds its shelves ready. The codes are read at the boundary and not kept. The SQL of the reports does not come (corpus, item 11), and what stays behind is on the [switch list](../migration/koha-left-behind.md).
+9. **Differences from Koha.** A report has an owner until it is given to everyone, so a draft does not crowd the list of the library. There are two levels with free names, without codes. Koha lets two people overwrite each other.
+
 ## Reporting Studio • first analytical surface
 
 The fields and sources below are those of format version 1 and of the SQL
