@@ -1085,6 +1085,7 @@ mod tests {
                 "enrolled is declared twice",
                 "tag_100 is not a plain word",
                 "patron never loses its personal data",
+                "patron does not say whose data it has",
                 "patron asks for no permission",
                 "surname shows personal data unmarked",
                 "name is no name",
