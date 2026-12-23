@@ -29,8 +29,8 @@ use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
-    AsideForm, CodeList, DeskOption, I18n, Notice, PatronSection, ReadingLine, ReturnWhen,
-    StaffCheckin, StaffPatron,
+    AsideForm, CodeList, DeskOption, I18n, MessagesPanel, Notice, NoticeRow, PatronAlertRow,
+    PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen, StaffCheckin, StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -763,6 +763,30 @@ pub(crate) async fn answer(
     page(state, session, headers, ports, id, outcome).await
 }
 
+/// What the library told or sends the patron: the alerts of serials, the routing lists they
+/// are on and the notices.
+async fn told(
+    state: &AppState,
+    session: &ActiveSession,
+    id: PatronId,
+) -> (Vec<PatronAlertRow>, Vec<PatronRoutingRow>, Vec<NoticeRow>) {
+    let (alerts, lists) = crate::serials::patron_rows(state, session, id).await;
+    let notices = crate::notice_center::patron_rows(state, id).await;
+    (alerts, lists, notices)
+}
+
+/// The branches the desk may stand at and the messages of the patron.
+async fn desks_and_messages(
+    state: &AppState,
+    (at, patron): (Option<BranchId>, &elzevir_app::patrons::Patron),
+    messages: crate::patron_messages::Shown,
+) -> Result<(Vec<DeskOption>, Option<MessagesPanel>), Response> {
+    // The patron's own branch stands in only without branches to read.
+    let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
+    let messages = crate::patron_messages::panel(state, patron, messages).await?;
+    Ok((desks, messages))
+}
+
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -792,20 +816,15 @@ pub(crate) async fn page(
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
     let chosen_due = crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due));
-    // The patron's own branch stands in only without branches to read.
-    let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
-        Ok(desks) => desks,
+    let beside = desks_and_messages(state, (at, &patron), outcome.messages);
+    let (desks, messages) = match beside.await {
+        Ok(read) => read,
         Err(response) => return response,
     };
-    let messages = match crate::patron_messages::panel(state, &patron, outcome.messages).await {
-        Ok(messages) => messages,
-        Err(response) => return response,
-    };
-    let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
+    let (serial_alerts, routing_lists, sent_notices) = told(state, session, id).await;
     let Ok(send) = crate::security::random_token() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let sent_notices = crate::notice_center::patron_rows(state, id).await;
     let may_hold = session.identity.can(Permission::Holds);
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
         PatronSection::Loans => !current.is_empty(),
