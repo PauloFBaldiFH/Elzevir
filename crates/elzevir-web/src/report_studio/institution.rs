@@ -141,11 +141,11 @@ pub(crate) async fn may_read(
 }
 
 /// What to say of a change that was not made, or the answer when there is nothing to say.
-fn told(t: &I18n, failed: PreviewError) -> Result<Notice, Response> {
+fn told(t: &I18n, failed: PreviewError) -> Result<Notice, Box<Response>> {
     match failed {
         PreviewError::Told(refusal) => Ok(refused(why(t, &refusal))),
         PreviewError::Refused => Ok(refused(t.get("report-all-refused"))),
-        PreviewError::Unavailable => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+        PreviewError::Unavailable => Err(Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response())),
     }
 }
 
@@ -507,7 +507,7 @@ async fn change(
         Ok(()) => Redirect::to(&done).into_response(),
         Err(failed) => match told(t, failed) {
             Ok(notice) => show_one(&state, &opened, id, typed, Some(notice)).await,
-            Err(response) => response,
+            Err(response) => *response,
         },
     }
 }
@@ -597,7 +597,7 @@ async fn change_group(
         Ok(()) => Redirect::to(GROUPS).into_response(),
         Err(failed) => match told(t, failed) {
             Ok(notice) => show_groups(&state, &opened, Some((form.group, form.name, notice))).await,
-            Err(response) => response,
+            Err(response) => *response,
         },
     }
 }
@@ -684,7 +684,7 @@ async fn give(
                     Ok(()) => return Redirect::to(&page_of(id)).into_response(),
                     Err(failed) => match told(t, failed) {
                         Ok(notice) => Some(notice),
-                        Err(response) => return response,
+                        Err(response) => return *response,
                     },
                 }
             }

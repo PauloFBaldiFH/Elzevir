@@ -55,11 +55,11 @@ fn draft(id: i64, revision: i64, name: &str) -> Draft {
     }
 }
 
-fn shelf(group: &str, subgroup: Option<&str>) -> Option<Shelf> {
-    Some(Shelf {
+fn shelf(group: &str, subgroup: Option<&str>) -> Shelf {
+    Shelf {
         group: group.to_owned(),
         subgroup: subgroup.map(str::to_owned),
-    })
+    }
 }
 
 impl Library {
@@ -71,12 +71,12 @@ impl Library {
         self.store.change_library(who, id, change)
     }
 
-    fn give(&self, name: &str, shelf: Option<Shelf>) -> i64 {
+    fn give(&self, name: &str, place: Option<Shelf>) -> i64 {
         let id = self.save(ANA, 0, 0, name).unwrap();
         let give = LibraryChange::Give {
             revision: 1,
             name: name.to_owned(),
-            shelf,
+            shelf: place,
         };
         self.change(ANA, id, give).unwrap();
         id
@@ -145,7 +145,7 @@ fn a_report_given_to_the_institution_is_everyones_and_says_who_saved_it() {
     let give = |revision| LibraryChange::Give {
         revision,
         name: "Loans of the month".to_owned(),
-        shelf: shelf("Desk", None),
+        shelf: Some(shelf("Desk", None)),
     };
     // Before, it is of nobody else, and only its owner gives it.
     assert_eq!(library.store.draft(RUI, id, true).unwrap(), None);
@@ -203,7 +203,7 @@ fn a_report_of_the_institution_is_not_shared_nor_given_again() {
         revision: 1,
         name: "Mine".to_owned(),
     };
-    for change in [LibraryChange::Shelve(shelf("Desk", None)), remove] {
+    for change in [LibraryChange::Shelve(Some(shelf("Desk", None))), remove] {
         assert_eq!(library.change(ANA, own, change), Err(PreviewError::Refused));
     }
     assert!(library.groups().is_empty());
@@ -256,10 +256,10 @@ fn a_report_written_in_sql_stays_with_those_who_write_it() {
 #[test]
 fn shelves_have_two_levels_and_one_name_each() {
     let library = library();
-    library.give("Fines", shelf("Desk", Some("Money")));
-    library.give("Loans", shelf("desk", None));
+    library.give("Fines", Some(shelf("Desk", Some("Money"))));
+    library.give("Loans", Some(shelf("desk", None)));
     library.give("Empty shelves", None);
-    library.give("Weeding", shelf("Árvore", None));
+    library.give("Weeding", Some(shelf("Árvore", None)));
     let order = [
         "Empty shelves",
         "Árvore: Weeding",
@@ -270,8 +270,8 @@ fn shelves_have_two_levels_and_one_name_each() {
     assert_eq!(library.groups(), ["Árvore 1", "Desk 2", "  Money 1"]);
 
     // The name of another group joins the two, subgroups included.
-    let id = library.give("Payments", shelf("Till", Some("money")));
-    library.give("Till of the day", shelf("Till", Some("Day")));
+    let id = library.give("Payments", Some(shelf("Till", Some("money"))));
+    library.give("Till of the day", Some(shelf("Till", Some("Day"))));
     let rename = |name: &str| GroupChange::Rename(name.to_owned());
     let till = library.group("Till");
     library
@@ -319,14 +319,13 @@ fn shelves_have_two_levels_and_one_name_each() {
 #[test]
 fn the_groups_of_koha_come_once_and_join_those_already_here() {
     let library = library();
-    library.give("One", shelf("CIRCULATION", None));
+    library.give("One", Some(shelf("CIRCULATION", None)));
     let bring = || {
-        let shelves = [
+        let shelves = vec![
             shelf("Circulation", None),
             shelf("Circulation", Some("Weekly")),
             shelf("Fines", None),
         ];
-        let shelves = shelves.into_iter().flatten().collect();
         let sent = library
             .store
             .submit(WriteCommand::BringReportGroups(shelves));
