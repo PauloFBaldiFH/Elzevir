@@ -802,7 +802,7 @@ pub(crate) async fn page(
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);
     let response = render(&StaffPatron {
         t,
-        name: full_name(&patron.fields.surname, patron.fields.first_name.as_deref()),
+        name: full_name(&patron.fields.surname, patron.fields.called()),
         header: header(t, &patron, &current, &moment, (owed, day, reveal_cpf)),
         zoom,
         edit_url,

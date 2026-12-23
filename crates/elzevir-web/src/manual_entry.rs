@@ -111,7 +111,7 @@ async fn page(
         csrf: &session.csrf,
         send,
         id: patron.0,
-        name: full_name(&stored.fields.surname, stored.fields.first_name.as_deref()),
+        name: full_name(&stored.fields.surname, stored.fields.called()),
         credit: kind == ManualKind::Credit,
         notices,
         desks,
