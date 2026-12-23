@@ -659,6 +659,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::MergeInstances(_)
             | Edit::MergeWorks(_)
             | Edit::MergeHubs(_)
+            | Edit::Batch(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -745,6 +746,41 @@ fn merge_refusal(
         return Some(CatalogRefusal::Stale { read, current: 1 });
     }
     (kept.id == 13).then_some(CatalogRefusal::Merge(MergeRefusal::UndecidedHub))
+}
+
+/// A batch of records in which every one changes.
+fn batch_output(
+    command: &elzevir_app::record_batches::RecordBatchCommand,
+) -> elzevir_app::catalog::CatalogOutput {
+    use elzevir_app::catalog::CatalogOutput;
+    use elzevir_app::record_batches::{RecordBatchCommand, RecordSlice};
+    CatalogOutput::Batch(match command {
+        RecordBatchCommand::Open { .. } => RecordSlice {
+            batch: elzevir_domain::catalog::BatchId(1),
+            changed: Vec::new(),
+            left: Vec::new(),
+            right: 0,
+            finished: false,
+        },
+        RecordBatchCommand::Change {
+            batch,
+            records,
+            last,
+            ..
+        } => RecordSlice {
+            batch: *batch,
+            changed: records
+                .iter()
+                .map(|record| elzevir_domain::statement::EntityRef {
+                    entity: elzevir_domain::statement::EntityKind::Instance,
+                    id: record.id,
+                })
+                .collect(),
+            left: Vec::new(),
+            right: 0,
+            finished: *last,
+        },
+    })
 }
 
 /// A merge that moved one Item and two holds, and left block 7 empty.
@@ -1889,6 +1925,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::PurgeDeletion(_) => CatalogOutput::Purged(elzevir_app::record_bin::Purged::default()),
         Edit::UndoSave(_) => CatalogOutput::Undone(elzevir_app::undo::Undone::default()),
         Edit::MergeInstances(_) | Edit::MergeWorks(_) | Edit::MergeHubs(_) => blocks_merged(edit),
+        Edit::Batch(command) => batch_output(command),
         Edit::UndoMerge(undo) => CatalogOutput::Unmerged(unmerged(undo.batch)),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
