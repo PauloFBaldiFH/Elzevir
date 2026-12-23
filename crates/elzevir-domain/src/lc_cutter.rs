@@ -244,20 +244,22 @@ const MAX_FIGURES: usize = 8;
 /// Returns `None` when `low` does not come before `high`, or a figure is too long to read.
 #[must_use]
 pub fn figures_between(low: Option<&str>, high: Option<&str>) -> Option<String> {
-    const WHOLE: u64 = 10_u64.pow(MAX_FIGURES as u32 + 2);
+    // Two places more than the figures read, so that there is always one between them.
+    const PLACES: usize = MAX_FIGURES + 2;
+    const WHOLE: u64 = 10_000_000_000;
     let read = |figures: &str| -> Option<u64> {
         if figures.is_empty() || figures.len() > MAX_FIGURES {
             return None;
         }
-        let value: u64 = figures.parse().ok()?;
-        Some(value * WHOLE / 10_u64.pow(u32::try_from(figures.len()).ok()?))
+        format!("{figures:0<PLACES$}").parse().ok()
     };
     // Below 1 there is no room: 0 and 1 are left for what comes before every other book.
     let low = low.map_or(Some(WHOLE / 10), read)?;
     let high = high.map_or(Some(WHOLE), read)?;
     let middle = u64::midpoint(low, high);
-    (1..=MAX_FIGURES + 2).find_map(|length| {
-        let step = WHOLE / 10_u64.pow(u32::try_from(length).ok()?);
+    let mut step = WHOLE;
+    (1..=PLACES).find_map(|length| {
+        step /= 10;
         // Two steps on each side of the middle always hold one that does not end in 0 or 1.
         let near = (middle / step).saturating_sub(2)..=middle / step + 3;
         near.filter(|n| n % 10 > 1)

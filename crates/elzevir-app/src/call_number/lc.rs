@@ -363,12 +363,12 @@ mod tests {
 
     #[test]
     fn the_order_takes_the_place_of_one_more_digit_and_gives_way_to_the_author() {
+        use Way::{Established, ExtraDigit, LongerMark, Ordered, Year};
         let one = |way| Alternative {
             way,
             number: format!("{way:?}"),
             after_edition: None,
         };
-        use Way::{Established, ExtraDigit, LongerMark, Ordered, Year};
         let ways = |found: &[Way], closest| {
             let found = found.iter().map(|&way| one(way)).collect();
             in_order(found, LcOrder::Fitted(one(Ordered)), closest)
