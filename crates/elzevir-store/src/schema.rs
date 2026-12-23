@@ -1758,6 +1758,15 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         REQUIRE_PAYMENT_METHOD_VERSION => {
             crate::circulation_settings::add_payment_method_column(connection)?;
         }
+        _ => add_choice_columns(connection, version)?,
+    }
+    Ok(())
+}
+
+/// The columns of the library's choices of circulation (policy-choices.md), one arm for each
+/// migration, in order.
+fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    match version {
         LIBRARY_CHOICES_VERSION => {
             crate::circulation_settings::add_loan_columns(connection)?;
             crate::circulation_settings::add_hold_columns(connection)?;
