@@ -20,6 +20,7 @@ mod merge_refusals;
 mod merge_whole;
 mod migration;
 mod purge;
+mod quality;
 mod refusals;
 mod undo;
 mod undo_items;
