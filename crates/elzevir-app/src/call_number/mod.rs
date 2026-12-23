@@ -12,6 +12,7 @@ mod compiled;
 mod criticism;
 mod event;
 mod filing;
+mod lc;
 pub mod preview;
 pub mod versions;
 pub use alternatives::{Alternative, Request, Way, first_free};
