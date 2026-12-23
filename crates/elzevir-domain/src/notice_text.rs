@@ -82,13 +82,18 @@ pub enum NoticeTextKind {
     /// A hold was placed, to the patron's branch (Koha: `HOLDPLACED` of the `reserves`
     /// module; renewal-and-hold-placed-notices.md, item 5).
     HoldPlacedToLibrary,
+    /// A patron wrote a note about a loan, to the branch it was made at (Koha:
+    /// `CHECKOUT_NOTE` of the `circulation` module;
+    /// docs/specs/circulation/loan-notes.md, item 9).
+    LoanNote,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 27] = [
+    pub const ALL: [Self; 28] = [
         Self::Checkout,
         Self::Renewed,
+        Self::LoanNote,
         Self::Checkin,
         Self::Advance,
         Self::Due,
@@ -147,6 +152,7 @@ impl NoticeTextKind {
             Self::Renewed => "RENEWED",
             Self::HoldPlaced => "HOLDPLACED_PATRON",
             Self::HoldPlacedToLibrary => "HOLDPLACED",
+            Self::LoanNote => "CHECKOUT_NOTE",
         }
     }
 
@@ -180,7 +186,15 @@ impl NoticeTextKind {
             Self::Payment | Self::Writeoff => &["name", "library", "amount", "lines"],
             Self::HoldPlaced => &["name", "library", "title"],
             Self::HoldPlacedToLibrary => &["name", "library", "title", "pickup", "card"],
+            Self::LoanNote => &["name", "library", "title", "barcode", "note"],
         }
+    }
+
+    /// Whether the message goes to a branch of the library and not to the patron: a failure
+    /// says nothing about the patron's own address.
+    #[must_use]
+    pub const fn to_library(self) -> bool {
+        matches!(self, Self::HoldPlacedToLibrary | Self::LoanNote)
     }
 
     /// The placeholders of [`Self::placeholders`] that a notice of this kind may have no
@@ -208,6 +222,7 @@ impl NoticeTextKind {
             | Self::Renewed
             | Self::HoldPlaced
             | Self::HoldPlacedToLibrary
+            | Self::LoanNote
             | Self::HoldCancelled => &[],
         }
     }
@@ -240,6 +255,7 @@ impl NoticeTextKind {
                 | Self::Writeoff
                 | Self::HoldPlaced
                 | Self::HoldPlacedToLibrary
+                | Self::LoanNote
                 | Self::HoldCancelled
         )
     }

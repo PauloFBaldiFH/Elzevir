@@ -31,6 +31,7 @@ mod overdue_renewals;
 mod patron_blocks;
 mod renewal_fines;
 mod situation;
+mod undo;
 
 /// When the choices screen is opened, after every loan of these tests is due.
 fn previewed() -> Zoned {

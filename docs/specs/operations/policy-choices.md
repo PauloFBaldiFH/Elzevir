@@ -30,6 +30,7 @@
    | `type`, `koha_default` | The type of the value and the value a new Koha installation has: `boolean` (Koha's `YesNo`, stored as `0` and `1`), `money_limit` (an amount or no limit, with Koha's default as Koha writes it, item 23), `options` (item 24), `whole_number` or `option_set` (item 26); a later group adds its types to `ChoiceType` first. |
    | `exceptions` | The levels (branch, patron category) allowed an exception. It stays empty until roadmap card `R-03` turns exceptions on (decision F-03). |
    | `koha_origin` | The Koha preferences the choice comes from, at least one; none when one of the next two fields is given. |
+   | `koha_empty` | The option that Koha's empty value stands for, when it has no name of its own there, such as "disabled". |
    | `koha_job` | The option of a Koha scheduled job that decides it there, when it is no preference (item 28). The page says so in place of the preference's name. |
    | `no_koha_origin` | Fluent ID of the reason why Koha has nothing for it, neither preference nor job (item 32). |
    | `effect` | `decides`, `annotation`, `{"stored_without_effect": item}` or `{"hidden": item}`, where `item` is the roadmap card that gives the value an effect or brings its module. |
@@ -308,7 +309,12 @@
     saves the value only when Koha's text is exactly one of the words. Its
     preview counts the open loans whose renewal the overdues refuse now and
     with the value previewed. Its effect and proof are in desk exceptions,
-    items 16 to 18.
+    items 16 to 18. Item `W2-25` adds one more choice about blocking a
+    patron, `circulation.desk_blocks.restrict_failed_notices` (Koha:
+    `RestrictPatronsWithFailedNotices`, default no), whether a notice that
+    fails for want of a good address restricts its patron. Its preview
+    counts the patrons who asked for notices and have no address for one of
+    them ([notices](../circulation/notices.md), items 17a to 17e).
 25. **The group "Closed days"** (evolution roadmap item `W1-8d`). Its
     choices decide how closed days count in fines, suspensions and notice
     deadlines; all change what patrons pay or how long they are blocked, so
@@ -350,7 +356,20 @@
     which differs from "Use the default". The History logs a set as the list
     of its words. Migration 231 adds the five columns. These choices have no
     impact preview: which loans a change shortens depends on the holds at
-    each future checkout.
+    each future checkout. Item `W2-26` adds a set of its own to the group,
+    `circulation.holds.patron_changes_pickup` (Koha:
+    `OPACAllowUserToChangeBranch`, default none): the states in which a
+    patron moves their own hold to another pickup branch, on the OPAC and
+    through the API ([patron account](../opac/patron-account.md), item 25b).
+    Its preview counts the holds there are now that their patrons may move,
+    with the value in force and with the one previewed. Its migration adds
+    its column. The same item adds `circulation.loans.patron_loan_notes`
+    (Koha: `AllowCheckoutNotes`, default no): whether patrons write notes
+    about their loans, on the OPAC and through the API
+    ([notes about loans](../circulation/loan-notes.md), item 1). It has no
+    preview, since what patrons will write is not known; turning it off
+    leaves the notes already written to the staff. Its migration adds its
+    column.
 
 27. **The group "Enrolment"** (evolution roadmap item `W2-24`, PR 1;
     [the notice that an enrolment is about to end](../circulation/expiry-notices.md),
@@ -359,6 +378,34 @@
     notice. Its impact preview counts the patrons whose enrolment ends that
     many days from today, and how many of them the run would tell; a preview
     is asked with the moment the screen was opened, never the store's clock.
+    `notify_borrower_departure`, from `NotifyBorrowerDeparture` (30 by
+    default), is how many days before the end the record, the patron's
+    account and the terminal warn about it (the same document, items 11 to
+    15); its preview counts who has the warning now and would have it.
+    `cardnumber_shortest` and `cardnumber_longest` both come from
+    `CardnumberLength` ([patrons](../circulation/patrons.md), items 53 to
+    57) and have no preview: no number on file changes.
+    `dependent_prefill_fields`, from `PrefillGuaranteeField`, names the
+    fields a dependent's form copies from the guarantor
+    ([guarantors](../circulation/guarantors.md), items 16 to 20). Koha lists the parts of an address as columns:
+    the entry keeps `address` as the option and the others under
+    `koha_always`. It has no preview: it fills in a form and writes nothing.
+    `update_expiry_date_on_category_change` and
+    `update_messaging_prefs_on_category_change` say what a patron who changes
+    category takes from the new one ([patrons](../circulation/patrons.md),
+    items 58 to 62). They have no preview:
+    a change writes on no patron.
+    `patron_age_restriction` and `patron_self_registration_age_restriction`
+    are the greatest age at which someone is registered, at the desk and on
+    the portal ([patrons](../circulation/patrons.md), items 63 to 67). They have no preview: no patron on file changes.
+    `show_patron_first_name` says whether a patron search also shows the first
+    name of who uses a preferred name ([patrons](../circulation/patrons.md),
+    item 71). It has no preview: it changes
+    what a list says, not a record.
+    `notice_email` says which of a patron's two addresses the notices go to,
+    from Koha's three preferences on the same question
+    ([patrons](../circulation/patrons.md), items 75 to 81). It has no preview: it changes the next notices, not a
+    record.
     PR 4 adds [the library's patron form](../circulation/patron-form.md): two
     sets of patron fields, `patron_required_fields` and
     `patron_hidden_fields`, from `BorrowerMandatoryField` and
@@ -419,6 +466,13 @@
     service always ends. The choice needs the permission **privacy policy**
     and no reason. The migration that adds the column gives that permission
     to whoever holds the system.
+
+    Item `W2-26` adds `circulation.privacy.policy_consent` to the group
+    (Koha: `PrivacyPolicyConsent`, default no): whether patrons are asked
+    to accept the library's privacy policy, and whether the account closes
+    until they do ([privacy policy](../opac/privacy-policy-consent.md),
+    item 2). It needs the same permission. Its preview counts the patrons
+    who can sign in and have not accepted.
 
 33. **The group "Notices of renewals and new holds"** (evolution roadmap
     item `W2-25`, PR 4; [its specification](../circulation/renewal-and-hold-placed-notices.md),
@@ -482,7 +536,7 @@
     (`ReasonRequired`), since the file gives none. A group with nothing to
     bring answers 422 and says so.
 31. **The group "Holds"** (evolution roadmap item `W2-28`, second group).
-    Migration 271 adds three columns, empty at first:
+    Migration 284 adds three columns, empty at first:
     - `circulation.holds.patrons_suspend_holds` (Koha: `SuspendHoldsOpac`,
       yes): whether patrons suspend and resume their own holds in the OPAC
       and the API ([patron account](../opac/patron-account.md), item 25a).
@@ -508,7 +562,7 @@
     with 0 to 3 holds; the domain test replays each line through
     `CirculationPolicy::resolve` with the value the switch saves.
 32. **The checkout rows of the group "Desk blocks"** (evolution roadmap item
-    `W2-28`, third group). Migration 272 adds three columns, empty at first:
+    `W2-28`, third group). Migration 285 adds three columns, empty at first:
     `circulation.desk_blocks.allow_too_many_override` (Koha:
     `AllowTooManyOverride`, yes),
     `circulation.desk_blocks.allow_not_for_loan_override` (Koha:
@@ -519,7 +573,7 @@
     effect and their proof against the oracle are in
     [desk exceptions](../circulation/desk-exceptions.md), items 21 to 24.
 33. **The check-in rows of the group "Desk blocks"** (evolution roadmap item
-    `W2-28`, fourth group). Migration 272 adds two columns, empty at first:
+    `W2-28`, fourth group). Migration 285 adds two columns, empty at first:
     `circulation.desk_blocks.block_withdrawn_returns` (Koha:
     `BlockReturnOfWithdrawnItems`, yes) and
     `circulation.desk_blocks.block_lost_returns` (Koha:
@@ -528,7 +582,7 @@
     the desk and over SIP2 and their proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 25 to 27.
 34. **The patron rows of the group "Desk blocks"** (evolution roadmap item
-    `W2-28`, fifth group). Migration 272 adds two columns, empty at first:
+    `W2-28`, fifth group). Migration 285 adds two columns, empty at first:
     `circulation.desk_blocks.overdues_block_checkout` (Koha:
     `OverduesBlockCirc`, `noblock`, `confirmation` or `block`; `noblock`) and
     `circulation.desk_blocks.restriction_blocks_renewing` (Koha:
@@ -537,7 +591,7 @@
     their proof are in
     [desk exceptions](../circulation/desk-exceptions.md), items 28 to 30.
 35. **The row of an Item on loan to another patron** (evolution roadmap item
-    `W2-28`, sixth group). Migration 272 adds one column, empty at first:
+    `W2-28`, sixth group). Migration 285 adds one column, empty at first:
     `circulation.desk_blocks.auto_return_checked_out` (Koha:
     `AutoReturnCheckedOutItems`, no). It has no key in the file, a change
     needs its reason, and the switch from Koha saves it. Its effect and its

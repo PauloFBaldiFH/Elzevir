@@ -16,6 +16,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::description::printed_book;
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_domain::catalog::{
     AgentKind, HubId, IdentifierKind, InstanceId, Money, SubjectKind, WorkId, WorkRelationKind,
 };
@@ -303,7 +304,9 @@ fn adding_an_item_moves_the_record_version_and_statuses_come_per_page() {
         None
     );
 
-    let mut statuses = store.item_statuses(&[first, second]).unwrap();
+    let mut statuses = store
+        .item_statuses(&[first, second], OpacSight::Public)
+        .unwrap();
     statuses.sort_by_key(|(_, state)| state.status.lost);
     assert_eq!(
         statuses,
@@ -321,7 +324,12 @@ fn adding_an_item_moves_the_record_version_and_statuses_come_per_page() {
             ),
         ]
     );
-    assert!(store.item_statuses(&[]).unwrap().is_empty());
+    assert!(
+        store
+            .item_statuses(&[], OpacSight::Public)
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]

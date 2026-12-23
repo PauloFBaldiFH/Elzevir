@@ -12,6 +12,7 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::listing::{CatalogListing, Family, FamilyCursor, FamilyHead};
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::search::{
     IndexBatch, SearchError, SearchHit, SearchIndex, SearchResults, SearchScope,
 };
@@ -78,6 +79,7 @@ impl CatalogReader for Catalog {
     fn item_statuses(
         &self,
         instances: &[InstanceId],
+        _: OpacSight,
     ) -> Result<Vec<(InstanceId, ItemState)>, CatalogReadError> {
         Ok(instances
             .iter()
@@ -1313,11 +1315,33 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
         Ok(Vec::new())
     }
 
+    fn class_entries(
+        &self,
+        _: InstanceId,
+        _: &elzevir_app::call_number::ShelfProbe,
+        _: &str,
+    ) -> Result<Vec<elzevir_app::call_number::ClassEntry>, CatalogReadError> {
+        Ok(Vec::new())
+    }
+
     fn hub_title(
         &self,
         _: elzevir_domain::catalog::HubId,
     ) -> Result<Option<String>, CatalogReadError> {
         Ok(None)
+    }
+
+    fn volumes(
+        &self,
+        _: InstanceId,
+    ) -> Result<
+        std::collections::HashMap<
+            elzevir_domain::catalog::ItemId,
+            elzevir_app::call_number::SavedVolume,
+        >,
+        CatalogReadError,
+    > {
+        Ok(std::collections::HashMap::new())
     }
 
     fn grid_items(

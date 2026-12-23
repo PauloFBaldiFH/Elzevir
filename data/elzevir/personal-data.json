@@ -4,7 +4,7 @@
     {
       "table": "patrons",
       "links": ["id"],
-      "personal": ["cardnumber", "surname", "first_name", "cpf", "external_id", "date_of_birth", "email", "phone", "mobile_number", "address", "staff_note", "password_hash"],
+      "personal": ["cardnumber", "surname", "first_name", "preferred_name", "cpf", "external_id", "date_of_birth", "email", "second_email", "phone", "mobile_number", "address", "staff_note", "password_hash"],
       "other": ["branch_id", "category_id", "enrolled", "expires", "reading_history", "row_version", "anonymized_at", "last_issued_on", "auto_renew", "guarantor_sees_checkouts", "guarantor_sees_fines"],
       "export": ["patron"],
       "movement": {},
@@ -20,6 +20,15 @@
       "movement": {"patron_id": "loans"},
       "anonymize": "refused",
       "why": "A patron with an open loan is not anonymized (item 2)."
+    },
+    {
+      "table": "loan_notes",
+      "through": "loans",
+      "personal": ["note"],
+      "other": ["loan_id", "item_id", "branch_id", "noted_at", "seen"],
+      "export": ["loan_notes"],
+      "anonymize": "custom",
+      "why": "A patron with a loan is never anonymized; a note nobody has seen of a loan already ended is deleted while the ended loan still names the patron (loan-notes.md, items 8 and 14)."
     },
     {
       "table": "holds",
@@ -142,6 +151,15 @@
       "why": "The title of a hold just placed, only until its message goes; anonymizing deletes the rows (renewal-and-hold-placed-notices.md, item 6)."
     },
     {
+      "table": "notice_loan_notes",
+      "through": "notices",
+      "personal": ["note"],
+      "other": ["notice_id", "loan_id", "title", "barcode"],
+      "export": ["notice_loan_notes"],
+      "anonymize": "custom",
+      "why": "What the patron wrote about a loan, only until the message to the branch goes; anonymizing deletes the rows (loan-notes.md, item 14)."
+    },
+    {
       "table": "notice_payments",
       "through": "notices",
       "personal": [],
@@ -226,7 +244,7 @@
       "table": "patron_erasure_requests",
       "links": ["patron_id"],
       "personal": ["answer"],
-      "other": ["asked_at", "answered_at"],
+      "other": ["asked_at", "answered_at", "closed_at"],
       "export": ["erasure_request"],
       "movement": {"patron_id": "requests"},
       "anonymize": "delete"
@@ -238,6 +256,15 @@
       "other": ["id", "relationship"],
       "export": ["guarantors", "guarantees"],
       "movement": {"guarantor_id": "guarantor"},
+      "anonymize": "delete"
+    },
+    {
+      "table": "patron_policy_answers",
+      "links": ["patron_id"],
+      "personal": ["accepted"],
+      "other": ["answered_at", "policy_url", "closed_at"],
+      "export": ["policy_consent"],
+      "movement": {"patron_id": "requests"},
       "anonymize": "delete"
     },
     {

@@ -9,6 +9,7 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::commands::{WriteCommand, WriteRefusal};
 use elzevir_app::entity_image::{EntityImage, InstanceImage, ItemImage, WorkImage};
+use elzevir_app::record_bin::Unfit;
 use elzevir_app::undo::{
     InstancePart, ItemPart, Left, LeftWhy, Parts, UndoRefusal, UndoSave, Undone, WorkPart, parts,
     renamed_authority, saved_blocks, to_undo,
@@ -475,12 +476,22 @@ fn standing_relations(
         )? {
             relations.push(*relation);
         } else {
-            unfits.add(elzevir_app::record_bin::Unfit::RelatedWorkMissing(
-                relation.work,
-            ));
+            unfits.add(Unfit::RelatedWorkMissing(relation.work));
         }
     }
     Ok(relations)
+}
+
+/// Writes `parts` of `image` to its Instance, without touching its version; what no longer
+/// fits.
+pub(crate) fn write_instance(
+    connection: &Connection,
+    image: &InstanceImage,
+    parts: &[InstancePart],
+) -> Checked<Vec<Unfit>> {
+    let mut unfits = Unfits::default();
+    undo_instance(connection, image, parts, &mut unfits)?;
+    Ok(unfits.into_vec())
 }
 
 fn undo_instance(

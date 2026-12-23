@@ -125,6 +125,7 @@ mod server_config;
 mod service;
 mod shutdown;
 mod sip2_server;
+mod source_directory;
 mod sru_config;
 mod status;
 mod suggestions_config;
@@ -155,6 +156,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::page_search::index_pages_until;
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
+use elzevir_app::source_servers::ServerRecords;
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_app::subscription_search::index_subscriptions_until;
 use elzevir_search::{
@@ -242,9 +244,9 @@ enum Command {
     ExportAuthorities(authority_export_cli::ExportAuthoritiesArgs),
     /// Names branches, item types, locations and collections as a Koha names them.
     KohaCodes(koha_codes::KohaCodesArgs),
-    /// Asks the draft sources of `elzevir.toml` (SRU and Z39.50), to check them before cataloguing.
+    /// Asks the library's servers of records (SRU and Z39.50), to check them before cataloguing.
     DraftSearch(draft_search::DraftSearchArgs),
-    /// Asks the authority sources of `elzevir.toml` for a name of a class.
+    /// Asks the library's servers of authority records for a name of a class.
     AuthoritySearch(draft_search::AuthoritySearchArgs),
     /// Sets how this library's Koha item types translate into BIBFRAME on import.
     KohaTypes(catalog_cli::KohaTypesArgs),
@@ -673,9 +675,12 @@ fn spawn_indexer<C: SearchIndex + 'static>(
                     &*authorities,
                     &*pages,
                 );
-                let result = index_once(&store, indexes, &options, || {
-                    matches!(receiver.try_recv(), Err(TryRecvError::Disconnected))
-                });
+                let stopped = || matches!(receiver.try_recv(), Err(TryRecvError::Disconnected));
+                // What the library expects of a record reads a large catalog in slices,
+                // between the commands of the desk (docs/specs/catalog/quality-rules.md,
+                // item 8). A slice that fails is read again on the next tick.
+                while !stopped() && store.measure_quality_rules() == Ok(true) {}
+                let result = index_once(&store, indexes, &options, stopped);
                 if let Ok(effects) = result {
                     probe.indexed(true);
                     if effects > 0 {
@@ -861,6 +866,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         reading_history_days: loaded.retention.reading_history_days,
         anonymize_expired_days: loaded.retention.anonymize_expired_days,
         suggestions_days: loaded.retention.suggestions_days,
+        policy_url: loaded.policy_url.clone(),
         notices_by_email: loaded.mail.is_some(),
         carry_notes: loaded.carry_notes,
         previous_issue_loanable: loaded.previous_issue_loanable,
@@ -928,6 +934,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_appearance(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)
         .with_opac_rules(Arc::clone(store) as _)
+        .with_quality_rules(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
 }
 
@@ -957,6 +964,8 @@ fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_detail_requests(Arc::clone(store) as _)
         .with_patron_messages(Arc::clone(store) as _)
         .with_erasure_requests(Arc::clone(store) as _)
+        .with_loan_notes(Arc::clone(store) as _)
+        .with_policy_answers(Arc::clone(store) as _)
         .with_own_passwords(Arc::clone(store) as _)
         .with_account_messages(Arc::clone(store) as _)
 }
@@ -982,7 +991,7 @@ fn web_app(
     (config, kept, ai, instance): (WebConfig, KeptDays, &config::ai::Section, &str),
     (language, extras): (&str, OpacExtras),
     (sources, oai, sru, printer, phone): (
-        draft_search::ScreenSources,
+        &Arc<source_directory::Directory>,
         Option<elzevir_web::OaiRepository>,
         Option<elzevir_web::SruServer>,
         elzevir_print::TypstPrinter,
@@ -1042,6 +1051,7 @@ fn web_app(
     .with_patron_lists(Arc::clone(store) as _)
     .with_print_settings(Arc::clone(store) as _)
     .with_label_batches(Arc::clone(store) as _)
+    .with_shelf_inventories(Arc::clone(store) as _)
     .with_card_batches(Arc::clone(store) as _)
     .with_label_reader(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
@@ -1070,14 +1080,11 @@ fn web_app(
         state.with_phone(Arc::new(notice_phone::Phone(phone)))
     };
     let state = extras.turn_on(state, store)?;
-    let state = match sources.drafts {
-        Some(drafts) => state.with_draft_sources(Arc::new(drafts)),
-        None => state,
-    };
-    let state = match sources.authorities {
-        Some(authorities) => state.with_authority_sources(Arc::new(authorities)),
-        None => state,
-    };
+    let sources =
+        |records| draft_search::LoggedSources::new(Arc::clone(sources), records, instance);
+    let state = state
+        .with_draft_sources(Arc::new(sources(ServerRecords::Bibliographic)?))
+        .with_authority_sources(Arc::new(sources(ServerRecords::Authority)?));
     let state = match oai {
         Some(repository) => state.with_oai(repository),
         None => state,
@@ -1154,6 +1161,8 @@ struct Background {
     time_zone: jiff::tz::TimeZone,
     long_overdue: Option<elzevir_domain::long_overdue::LongOverdueSettings>,
     retention: elzevir_app::patrons::Retention,
+    /// Whether the installation has the address of the library's privacy policy.
+    policy_published: bool,
     mail: Option<notice_mail::MailSettings>,
     /// The channels to the phone; with none, the pending notices to the phone fail.
     phone: Vec<notice_phone::Channel>,
@@ -1174,6 +1183,7 @@ impl From<&config::Loaded> for Background {
         Self {
             time_zone: loaded.time_zone.clone(),
             long_overdue: loaded.long_overdue,
+            policy_published: loaded.policy_url.is_some(),
             retention: elzevir_app::patrons::Retention {
                 registration_requests: loaded
                     .self_registration
@@ -1220,6 +1230,7 @@ impl Background {
             Arc::clone(store),
             (self.time_zone.clone(), !self.phone.is_empty()),
             (self.long_overdue, retention),
+            self.policy_published,
             instance.to_owned(),
             control.receiver(),
         ))];
@@ -1335,8 +1346,9 @@ fn serve_controlled(
             },
             Arc::clone(&probe),
         )?;
-        let drafts = loaded.draft_sources.clone();
-        let authorities = loaded.authority_sources.clone();
+        let file = loaded.draft_sources.clone();
+        let sources = source_directory::Directory::open(Arc::clone(&store) as _, file)?;
+        let sources = Arc::new(sources);
         let background = Background::from(&loaded);
         let catalog = public_catalog(&store, settings);
         let (oai, sru) = public_services(&loaded, &catalog, &index, &instance);
@@ -1353,7 +1365,7 @@ fn serve_controlled(
             (web_config(settings, &loaded), kept, &loaded.ai, &instance),
             (&settings.lang, OpacExtras::of(&loaded, &instance)),
             (
-                draft_search::ScreenSources::new(drafts, authorities, &instance)?,
+                &sources,
                 oai,
                 sru,
                 elzevir_print::TypstPrinter::new(loaded.templates),
@@ -1382,10 +1394,9 @@ fn serve_controlled(
         }
         drop(indexer);
         drop(listeners);
-        // The protocol servers' records hold the store too.
-        drop(catalog);
-        // So does the index, which asks it what the public may not see.
-        drop(index);
+        // The protocol servers' records, the list of servers and the index, which asks what the
+        // public may not see, hold the store too.
+        drop((catalog, sources, index));
         // Runtime drop waits for blocking reads; keep the institution lock until all
         // readers are gone and the existing writer has reported its final checkpoint.
         drop(runtime);

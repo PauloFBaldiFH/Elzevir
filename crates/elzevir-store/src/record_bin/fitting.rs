@@ -352,6 +352,8 @@ fn standing_statements(
         let mut statement = statement.clone();
         match &mut statement.value {
             Value::Entity(entity) => {
+                // One that was merged since is the one that stayed (record-merge.md, item 5).
+                *entity = crate::record_merge::standing(connection, *entity)?;
                 if current_version(connection, *entity)?.is_none() {
                     unfits.add(Unfit::StatementDropped(statement.property));
                     continue;

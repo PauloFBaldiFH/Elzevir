@@ -8,13 +8,20 @@
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
-use elzevir_domain::checkout::{LostItemCheckout, OverduesBlockCheckout};
+use elzevir_domain::category_move::OnCategoryChange;
+use elzevir_domain::checkout::LostItemCheckout;
+use elzevir_domain::checkout::OverduesBlockCheckout;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
+use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
+use elzevir_domain::hold_pickup::MovableStatuses;
+use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron::EnrolmentRenewalBase;
+use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
+use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
@@ -34,27 +41,52 @@ pub(crate) fn circulation_policy(
     ))
 }
 
+/// The age limits of a registration at the desk and on the portal, read with the writer's
+/// connection.
+pub(crate) fn age_limits(
+    connection: &Connection,
+) -> Result<(AgeLimit, AgeLimit), crate::StoreError> {
+    let policy = circulation_policy(connection, &CirculationFile::default())?;
+    Ok((policy.age_limit(), policy.portal_age_limit()))
+}
+
+/// The length of the library's card numbers, read with the writer's connection.
+pub(crate) fn card_length(connection: &Connection) -> Result<CardLength, crate::StoreError> {
+    Ok(circulation_policy(connection, &CirculationFile::default())?.card_length())
+}
+
 /// The library's patron form (docs/specs/circulation/patron-form.md), which only the
 /// institution row sets: `elzevir.toml` has no key for it.
 pub(crate) fn patron_form(connection: &Connection) -> Result<PatronForm, crate::StoreError> {
     Ok(circulation_policy(connection, &CirculationFile::default())?.patron_form())
 }
 
-/// A yes or no column of the row.
-fn flag(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<bool>> {
-    Ok(row.get::<_, Option<i64>>(index)?.map(|saved| saved != 0))
+/// A yes-or-no choice's column read back; its `CHECK` keeps it to 0 and 1.
+fn flag(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<bool>> {
+    row.get(column)
 }
 
-/// A money column of the row.
-fn money(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<MoneyLimit>> {
-    Ok(row.get::<_, Option<i64>>(index)?.map(money_limit))
+/// A whole-number choice's column read back; its `CHECK` keeps it within `u32`.
+fn whole(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<u32>> {
+    let saved: Option<i64> = row.get(column)?;
+    Ok(saved.and_then(|saved| u32::try_from(saved).ok()))
 }
 
-/// A whole number column of the row, which its `CHECK` keeps within `u32`.
-fn number(row: &Row<'_>, index: usize) -> rusqlite::Result<Option<u32>> {
-    Ok(row
-        .get::<_, Option<i64>>(index)?
-        .and_then(|saved| u32::try_from(saved).ok()))
+/// What a change of category gives, one of Koha's four names, which the column's CHECK keeps.
+fn on_change(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<OnCategoryChange>> {
+    let saved: Option<String> = row.get(column)?;
+    Ok(saved.as_deref().and_then(OnCategoryChange::from_koha))
+}
+
+/// A set of patron fields the row holds, by name, or nothing where it was never saved.
+fn form_fields(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<FormFields>> {
+    let saved: Option<String> = row.get(column)?;
+    Ok(saved.as_deref().map(FormFields::from_names))
+}
+
+/// A choice's column that keeps a name, or a list of names, as text.
+fn text(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<String>> {
+    row.get(column)
 }
 
 /// A column that holds one of Koha's names, read by `from_koha`; its `CHECK` keeps the
@@ -72,6 +104,7 @@ fn named<T>(
 
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
+#[expect(clippy::too_many_lines, reason = "one line for each column")]
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
     Ok(connection
         .query_row(
@@ -85,84 +118,100 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     decrease_loan_high_holds_ignore_statuses, membership_expiry_days_notice,
                     hold_reminder_days, welcome_email, password_change_email,
                     payment_receipt_email, patron_required_fields, patron_hidden_fields,
-                    service_idle, renewal_notice, hold_placed_patron_email,
-                    hold_placed_library_email, print_notices_max_lines, email_overdues_no_email,
-                    require_payment_method, renewal_base, automatic_renewal_base,
-                    automatic_renewal_notices, patrons_control_automatic_renewal,
-                    on_site_checkouts, record_local_use, enrolment_renewal_base,
-                    patrons_suspend_holds, expire_waiting_holds, total_holds_limit,
-                    item_barcode_fallback_search, allow_too_many_override,
-                    allow_not_for_loan_override, lost_item_checkout, block_withdrawn_returns,
-                    block_lost_returns, overdues_block_checkout, restriction_blocks_renewing,
-                    auto_return_checked_out
+                    notify_borrower_departure, cardnumber_shortest, cardnumber_longest,
+                    dependent_prefill_fields, update_expiry_date_on_category_change,
+                    update_messaging_prefs_on_category_change, service_idle, renewal_notice,
+                    hold_placed_patron_email, hold_placed_library_email, print_notices_max_lines,
+                    email_overdues_no_email, item_barcode_fallback_search, restrict_failed_notices,
+                    patron_changes_pickup, patron_loan_notes, patron_age_restriction,
+                    patron_self_registration_age_restriction, show_patron_first_name, notice_email,
+                    policy_consent, unsubscribe_reflection_days, require_payment_method,
+                    renewal_base, automatic_renewal_base, automatic_renewal_notices,
+                    patrons_control_automatic_renewal, on_site_checkouts, record_local_use,
+                    enrolment_renewal_base, patrons_suspend_holds, expire_waiting_holds,
+                    total_holds_limit, allow_too_many_override, allow_not_for_loan_override,
+                    lost_item_checkout, block_withdrawn_returns, block_lost_returns,
+                    overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
                 Ok(CirculationRow {
                     return_before_expiry: flag(row, 0)?,
-                    checkout_debt_limit: money(row, 1)?,
-                    renewal_debt_limit: money(row, 2)?,
-                    hold_debt_limit: money(row, 3)?,
-                    overdue_fine_cap: money(row, 4)?,
+                    checkout_debt_limit: row.get::<_, Option<i64>>(1)?.map(money_limit),
+                    renewal_debt_limit: row.get::<_, Option<i64>>(2)?.map(money_limit),
+                    hold_debt_limit: row.get::<_, Option<i64>>(3)?.map(money_limit),
+                    overdue_fine_cap: row.get::<_, Option<i64>>(4)?.map(money_limit),
                     row_version: row.get(5)?,
                     allow_fine_override: flag(row, 6)?,
                     all_fines_need_override: flag(row, 7)?,
                     overdues_block_renewing: named(row, 8, OverduesBlockRenewing::from_koha)?,
                     fines_calendar: named(row, 9, FinesCalendar::from_koha)?,
-                    fines_include_grace_period: flag(row, 10)?,
-                    charge_fines_on_closed_days: flag(row, 11)?,
+                    fines_include_grace_period: row.get(10)?,
+                    charge_fines_on_closed_days: row.get(11)?,
                     suspensions_calendar: named(row, 12, SuspensionsCalendar::from_koha)?,
-                    cumulative_restriction_periods: flag(row, 13)?,
-                    overdue_notice_calendar: flag(row, 14)?,
-                    decrease_loan_high_holds: flag(row, 15)?,
+                    cumulative_restriction_periods: row.get(13)?,
+                    overdue_notice_calendar: row.get(14)?,
+                    decrease_loan_high_holds: row.get(15)?,
                     decrease_loan_high_holds_control: named(row, 16, HighHoldsControl::from_koha)?,
-                    decrease_loan_high_holds_value: number(row, 17)?,
-                    decrease_loan_high_holds_duration: number(row, 18)?,
-                    decrease_loan_high_holds_ignore_statuses: row
-                        .get::<_, Option<String>>(19)?
+                    decrease_loan_high_holds_value: whole(row, 17)?,
+                    decrease_loan_high_holds_duration: whole(row, 18)?,
+                    decrease_loan_high_holds_ignore_statuses: text(row, 19)?
                         .as_deref()
                         .map(IgnoredStatuses::from_koha),
-                    membership_expiry_days_notice: number(row, 20)?,
-                    hold_reminder_days: number(row, 21)?,
-                    welcome_email: flag(row, 22)?,
-                    password_change_email: flag(row, 23)?,
-                    payment_receipt_email: flag(row, 24)?,
-                    patron_required_fields: row
-                        .get::<_, Option<String>>(25)?
+                    membership_expiry_days_notice: whole(row, 20)?,
+                    hold_reminder_days: whole(row, 21)?,
+                    welcome_email: row.get(22)?,
+                    password_change_email: row.get(23)?,
+                    payment_receipt_email: row.get(24)?,
+                    patron_required_fields: form_fields(row, 25)?,
+                    patron_hidden_fields: form_fields(row, 26)?,
+                    notify_borrower_departure: whole(row, 27)?,
+                    cardnumber_shortest: whole(row, 28)?,
+                    cardnumber_longest: whole(row, 29)?,
+                    dependent_prefill_fields: text(row, 30)?
                         .as_deref()
-                        .map(FormFields::from_names),
-                    patron_hidden_fields: row
-                        .get::<_, Option<String>>(26)?
+                        .map(SharedFields::from_names),
+                    update_expiry_date_on_category_change: on_change(row, 31)?,
+                    update_messaging_prefs_on_category_change: on_change(row, 32)?,
+                    service_idle: named(row, 33, ServiceIdle::from_name)?,
+                    renewal_notice: row.get(34)?,
+                    hold_placed_patron_email: row.get(35)?,
+                    hold_placed_library_email: row.get(36)?,
+                    print_notices_max_lines: whole(row, 37)?,
+                    email_overdues_no_email: row.get(38)?,
+                    item_barcode_fallback_search: row.get(39)?,
+                    restrict_failed_notices: row.get(40)?,
+                    patron_changes_pickup: text(row, 41)?
                         .as_deref()
-                        .map(FormFields::from_names),
-                    service_idle: named(row, 27, ServiceIdle::from_name)?,
-                    renewal_notice: flag(row, 28)?,
-                    hold_placed_patron_email: flag(row, 29)?,
-                    hold_placed_library_email: flag(row, 30)?,
-                    print_notices_max_lines: number(row, 31)?,
-                    email_overdues_no_email: flag(row, 32)?,
-                    require_payment_method: flag(row, 33)?,
-                    renewal_base: named(row, 34, RenewalBase::from_koha)?,
-                    automatic_renewal_base: named(row, 35, RenewalBase::from_koha)?,
+                        .map(MovableStatuses::from_koha),
+                    patron_loan_notes: row.get(42)?,
+                    patron_age_restriction: whole(row, 43)?,
+                    patron_self_registration_age_restriction: whole(row, 44)?,
+                    show_patron_first_name: row.get(45)?,
+                    notice_email: named(row, 46, NoticeEmail::from_name)?,
+                    policy_consent: named(row, 47, PolicyConsent::from_name)?,
+                    unsubscribe_reflection_days: whole(row, 48)?,
+                    require_payment_method: row.get(49)?,
+                    renewal_base: named(row, 50, RenewalBase::from_koha)?,
+                    automatic_renewal_base: named(row, 51, RenewalBase::from_koha)?,
                     automatic_renewal_notices: row
-                        .get::<_, Option<String>>(36)?
+                        .get::<_, Option<String>>(52)?
                         .map(|saved| saved == "preferences"),
-                    patrons_control_automatic_renewal: flag(row, 37)?,
-                    on_site_checkouts: flag(row, 38)?,
-                    record_local_use: flag(row, 39)?,
-                    enrolment_renewal_base: named(row, 40, EnrolmentRenewalBase::from_koha)?,
-                    patrons_suspend_holds: flag(row, 41)?,
-                    expire_waiting_holds: flag(row, 42)?,
-                    total_holds_limit: number(row, 43)?,
-                    item_barcode_fallback_search: row.get(44)?,
-                    allow_too_many_override: flag(row, 45)?,
-                    allow_not_for_loan_override: flag(row, 46)?,
-                    lost_item_checkout: named(row, 47, LostItemCheckout::from_koha)?,
-                    block_withdrawn_returns: flag(row, 48)?,
-                    block_lost_returns: flag(row, 49)?,
-                    overdues_block_checkout: named(row, 50, OverduesBlockCheckout::from_koha)?,
-                    restriction_blocks_renewing: flag(row, 51)?,
-                    auto_return_checked_out: flag(row, 52)?,
+                    patrons_control_automatic_renewal: flag(row, 53)?,
+                    on_site_checkouts: flag(row, 54)?,
+                    record_local_use: flag(row, 55)?,
+                    enrolment_renewal_base: named(row, 56, EnrolmentRenewalBase::from_koha)?,
+                    patrons_suspend_holds: flag(row, 57)?,
+                    expire_waiting_holds: flag(row, 58)?,
+                    total_holds_limit: whole(row, 59)?,
+                    allow_too_many_override: flag(row, 60)?,
+                    allow_not_for_loan_override: flag(row, 61)?,
+                    lost_item_checkout: named(row, 62, LostItemCheckout::from_koha)?,
+                    block_withdrawn_returns: flag(row, 63)?,
+                    block_lost_returns: flag(row, 64)?,
+                    overdues_block_checkout: named(row, 65, OverduesBlockCheckout::from_koha)?,
+                    restriction_blocks_renewing: flag(row, 66)?,
+                    auto_return_checked_out: flag(row, 67)?,
                 })
             },
         )
