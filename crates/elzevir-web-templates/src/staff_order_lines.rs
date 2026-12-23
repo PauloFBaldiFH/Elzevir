@@ -228,8 +228,9 @@ pub struct OrderLineDuplicate {
     pub detail: String,
     /// Why it was found.
     pub why: String,
-    /// The line's form for it, in place of the typed one.
-    pub use_url: String,
+    /// The line's form for it, in place of the typed one; none for a Work with no Instance,
+    /// which an order line cannot name.
+    pub use_url: Option<String>,
     /// Its family's page.
     pub open_url: String,
 }
