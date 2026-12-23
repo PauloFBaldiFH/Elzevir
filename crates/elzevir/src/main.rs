@@ -675,9 +675,12 @@ fn spawn_indexer<C: SearchIndex + 'static>(
                     &*authorities,
                     &*pages,
                 );
-                let result = index_once(&store, indexes, &options, || {
-                    matches!(receiver.try_recv(), Err(TryRecvError::Disconnected))
-                });
+                let stopped = || matches!(receiver.try_recv(), Err(TryRecvError::Disconnected));
+                // What the library expects of a record reads a large catalog in slices,
+                // between the commands of the desk (docs/specs/catalog/quality-rules.md,
+                // item 8). A slice that fails is read again on the next tick.
+                while !stopped() && store.measure_quality_rules() == Ok(true) {}
+                let result = index_once(&store, indexes, &options, stopped);
                 if let Ok(effects) = result {
                     probe.indexed(true);
                     if effects > 0 {
@@ -936,6 +939,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_appearance(Arc::clone(store) as _)
         .with_catalog_settings(Arc::clone(store) as _)
         .with_opac_rules(Arc::clone(store) as _)
+        .with_quality_rules(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
 }
 
