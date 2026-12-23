@@ -62,7 +62,8 @@ pub(crate) fn settled(found: &LostFound) -> bool {
 pub(crate) fn whole_hold(connection: &Connection, hold: HoldId) -> rusqlite::Result<FilledHold> {
     connection.query_row(
         "SELECT instance_id, item_id, pickup_id, priority, placed_on, created_at, item_level,
-    channel, expires_on, found, starts_on, suspended, suspended_until, waiting_since, wanted_until,
+                found, waiting_since, expires_on, suspended, suspended_until,
+                channel, starts_on, wanted_until
          FROM holds WHERE id = ?1",
         [hold.0],
         |row| {
@@ -82,8 +83,8 @@ pub(crate) fn whole_hold(connection: &Connection, hold: HoldId) -> rusqlite::Res
                 suspended: row.get(10)?,
                 suspended_until: row.get(11)?,
                 channel: row.get(12)?,
-                starts_on: row.get(12)?,
-                wanted_until: row.get(13)?,
+                starts_on: row.get(13)?,
+                wanted_until: row.get(14)?,
             })
         },
     )
