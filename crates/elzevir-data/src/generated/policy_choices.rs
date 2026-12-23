@@ -344,6 +344,28 @@ const RENEWAL_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.debt.require_payment_method`.
+const REQUIRE_PAYMENT_METHOD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.require_payment_method",
+    domain: ChoiceDomain::Circulation,
+    column: "require_payment_method",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RequirePaymentType"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-require-payment-method",
+    search_words: "choice-require-payment-method-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.desk_blocks.all_fines_need_override`.
 const ALL_FINES_NEED_OVERRIDE: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.all_fines_need_override",
@@ -669,6 +691,40 @@ const PATRON_AGE_RESTRICTION: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.patron_folded_fields`.
+const PATRON_FOLDED_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_folded_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_folded_fields",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "first_name",
+            "preferred_name",
+            "cpf",
+            "external_id",
+            "date_of_birth",
+            "email",
+            "second_email",
+            "phone",
+            "address",
+            "staff_note",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CollapseFieldsPatronAddForm", "PatronQuickAddFields"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-folded-fields",
+    search_words: "choice-patron-folded-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.enrolment.patron_hidden_fields`.
@@ -1212,6 +1268,8 @@ pub enum ChoiceKey {
     OverdueFineCap,
     /// `circulation.debt.renewal_debt_limit`.
     RenewalDebtLimit,
+    /// `circulation.debt.require_payment_method`.
+    RequirePaymentMethod,
     /// `circulation.desk_blocks.all_fines_need_override`.
     AllFinesNeedOverride,
     /// `circulation.desk_blocks.allow_fine_override`.
@@ -1240,6 +1298,8 @@ pub enum ChoiceKey {
     NotifyBorrowerDeparture,
     /// `circulation.enrolment.patron_age_restriction`.
     PatronAgeRestriction,
+    /// `circulation.enrolment.patron_folded_fields`.
+    PatronFoldedFields,
     /// `circulation.enrolment.patron_hidden_fields`.
     PatronHiddenFields,
     /// `circulation.enrolment.patron_required_fields`.
@@ -1288,7 +1348,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 49] = [
+    pub const ALL: [Self; 51] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1302,6 +1362,7 @@ impl ChoiceKey {
         Self::HoldDebtLimit,
         Self::OverdueFineCap,
         Self::RenewalDebtLimit,
+        Self::RequirePaymentMethod,
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
         Self::OverduesBlockRenewing,
@@ -1316,6 +1377,7 @@ impl ChoiceKey {
         Self::NoticeEmail,
         Self::NotifyBorrowerDeparture,
         Self::PatronAgeRestriction,
+        Self::PatronFoldedFields,
         Self::PatronHiddenFields,
         Self::PatronRequiredFields,
         Self::PatronSelfRegistrationAgeRestriction,
@@ -1357,6 +1419,7 @@ impl ChoiceKey {
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
             Self::OverdueFineCap => &OVERDUE_FINE_CAP,
             Self::RenewalDebtLimit => &RENEWAL_DEBT_LIMIT,
+            Self::RequirePaymentMethod => &REQUIRE_PAYMENT_METHOD,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
@@ -1371,6 +1434,7 @@ impl ChoiceKey {
             Self::NoticeEmail => &NOTICE_EMAIL,
             Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
             Self::PatronAgeRestriction => &PATRON_AGE_RESTRICTION,
+            Self::PatronFoldedFields => &PATRON_FOLDED_FIELDS,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
             Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
             Self::PatronSelfRegistrationAgeRestriction => &PATRON_SELF_REGISTRATION_AGE_RESTRICTION,
@@ -1421,6 +1485,7 @@ impl ChoiceKey {
             "circulation.debt.hold_debt_limit" => Some(Self::HoldDebtLimit),
             "circulation.debt.overdue_fine_cap" => Some(Self::OverdueFineCap),
             "circulation.debt.renewal_debt_limit" => Some(Self::RenewalDebtLimit),
+            "circulation.debt.require_payment_method" => Some(Self::RequirePaymentMethod),
             "circulation.desk_blocks.all_fines_need_override" => Some(Self::AllFinesNeedOverride),
             "circulation.desk_blocks.allow_fine_override" => Some(Self::AllowFineOverride),
             "circulation.desk_blocks.overdues_block_renewing" => Some(Self::OverduesBlockRenewing),
@@ -1441,6 +1506,7 @@ impl ChoiceKey {
                 Some(Self::NotifyBorrowerDeparture)
             }
             "circulation.enrolment.patron_age_restriction" => Some(Self::PatronAgeRestriction),
+            "circulation.enrolment.patron_folded_fields" => Some(Self::PatronFoldedFields),
             "circulation.enrolment.patron_hidden_fields" => Some(Self::PatronHiddenFields),
             "circulation.enrolment.patron_required_fields" => Some(Self::PatronRequiredFields),
             "circulation.enrolment.patron_self_registration_age_restriction" => {

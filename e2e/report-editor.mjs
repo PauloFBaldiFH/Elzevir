@@ -226,6 +226,25 @@ async function thereAndBack(page, name) {
     { found: [[2], ["again"], [1], ["total"], [[false, true], true], [[false, true], false], ["again"]], offered: 1 },
     name,
   );
+  // A part of a day is a field: a month is read in place of a month only, and its name is picked.
+  const parts = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const settled = () => new Promise((next) => setTimeout(next, 50));
+    const measures = [{ of: { count: "id" } }];
+    const show = { summary: { groups: [{ field: "last_seen.month" }], measures } };
+    const filter = { where: { field: "last_seen.month_of_year", is: { equal: { number: 3 } } } };
+    window.editor.show({ version: 2, entity: "item", show, filter });
+    await settled();
+    const [group] = workspace.getBlocksByType("column");
+    const [test] = workspace.getBlocksByType("test");
+    group.reshape([""]);
+    const instead = group.getField("FIELD1").getOptions(false).map(([, path]) => path);
+    group.reshape([]);
+    const found = { value: test.getInputTargetBlock("VALUE").getField("VALUE").getText() };
+    found.months = instead.filter((path) => path.startsWith("acquired_on"));
+    return { ...found, gaps: window.editor.read().gaps };
+  });
+  assert.deepEqual(parts, { value: "March", months: ["acquired_on.month"], gaps: [] }, name);
   // The conditions of the lines a summary keeps are of measures, and those of its rows are of
   // fields; a group of conditions takes the sort it has. A measure follows the type of the field.
   const kept = await page.evaluate(async () => {

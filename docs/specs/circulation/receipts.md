@@ -7,6 +7,7 @@
 1. `GET /equipe/leitores/{id}/conta/{line}/recibo` gives the receipt of the patron's credit `line` as a PDF (`recibo.pdf`, shown in the browser to be printed). It requires the circulation permission, as the account on the record does ([account](account.md), item 10). A line that is not a credit of that patron, or a patron that does not exist, gives 404. Any credit has a receipt: a payment, a write-off, a settlement ([account](account.md), item 34), one that came from Koha, and a void one.
 2. **Heading:** the name of the branch where the credit was made, when known, the credit's day in the interface's language, and the title, "Payment receipt" for a payment or the credit type's name followed by "receipt" for the others. A void credit is marked "Void" under the title.
 3. **Patron:** the credit's number, then "Received with thanks from" and the patron's name for a payment, the only credit that is money received ([account](account.md), item 35), or the credit type's name, "for" and the name for the others, then the card number. No ID number, contact details or address.
+3a. **Payment method:** under the card number, the method the payment was received in, when it was said ([account](account.md), item 51).
 4. **Amounts:** the charges the credit paid, each with its type, the title of its Item when it has one, and the amount it paid, in the order it paid them (its `APPLY` movements). Then the part of the credit not used yet, when there is one and the credit is not void, the credit's total, and what the patron owes now, as on the record ([account](account.md), item 8).
 5. **Editable template:** Typst composes the receipt from a `.typ` template. The default is a strip 80 mm wide, as receipt printers take, as long as the receipt. To change it, the library copies the template and names the copy in `elzevir.toml`:
 
@@ -15,7 +16,7 @@
    receipts = "modelos/recibo.typ"
    ```
 
-   The template receives in `sys.inputs.data` the `receipt`: `title`, `branch`, `day`, `number`, `patron`, `cardnumber`, `void`, `paid` (each with `what` and `amount`), `available`, `total`, `owed`, and `texts`, the words around the data in the interface's language (`number`, `cardnumber`, `paid`, `available`, `total`, `owed`, `void`). Every amount comes written out. The rules of labels apply: no files, packages or date, and only Typst's fonts.
+   The template receives in `sys.inputs.data` the `receipt`: `title`, `branch`, `day`, `number`, `patron`, `cardnumber`, `method` (the whole line, or none), `void`, `paid` (each with `what` and `amount`), `available`, `total`, `owed`, and `texts`, the words around the data in the interface's language (`number`, `cardnumber`, `paid`, `available`, `total`, `owed`, `void`). Every amount comes written out. The rules of labels apply: no files, packages or date, and only Typst's fonts.
 6. **Where to print:** each credit on the patron record has a "Receipt" link, which opens the receipt in a new tab. Opening a receipt goes to the audit log as an opening of the record, as the checkout slip does.
 
 ## 2. Origin in Koha
@@ -40,5 +41,5 @@
 
 ## 5. Deviations
 
-- Koha prints the day the receipt is printed; the Elzevir prints the credit's day, so a receipt printed again says the same. Koha's operator, payment type and change given are not printed: the Elzevir keeps no payment type or cash register ([account](account.md), section 6). Koha's balance counts unused credits; the receipt shows what is owed, as the record does, and the unused part of this credit apart.
+- Koha prints the day the receipt is printed; the Elzevir prints the credit's day, so a receipt printed again says the same. Koha's operator and change given are not printed: the Elzevir keeps no cash register ([account](account.md), section 6). Koha's balance counts unused credits; the receipt shows what is owed, as the record does, and the unused part of this credit apart.
 - Koha's letters are edited per type and branch in its notices tool; the Elzevir has one template, edited as a Typst file.
