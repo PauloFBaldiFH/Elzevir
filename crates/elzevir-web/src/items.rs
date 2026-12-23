@@ -26,6 +26,11 @@ use elzevir_web_templates::{
 };
 use serde::Deserialize;
 
+#[path = "call_trial.rs"]
+mod trial;
+
+pub(crate) use trial::{Tried, tried};
+
 use crate::catalog::signal;
 use crate::editing::{apply, authorize, invalid_cells};
 use crate::icons::signal_icon;
@@ -799,15 +804,9 @@ pub(crate) async fn preview(
     let result = tokio::task::spawn_blocking(move || {
         let profiles = store.profiles().map_err(drop)?;
         let tables = author_tables(Some(&*store), table)?;
-        let Some(mut stored) = stored_record(&*records, InstanceId(id)).map_err(drop)? else {
+        let Some(record) = titled_record(&*records, &*items, InstanceId(id))? else {
             return Ok::<_, ()>(Err(Issue::Layout));
         };
-        // A profile may file by the uniform title, which the record only points to.
-        if let Some(HubLink::Stored(hub)) = stored.record.hub
-            && let Some(title) = items.hub_title(hub).map_err(drop)?
-        {
-            stored.record.hub = Some(HubLink::Titled(title));
-        }
         let volumes = items.volumes(InstanceId(id)).map_err(drop)?;
         if let Err(issue) = body.number_volumes(&volumes) {
             return Ok(Err(issue));
@@ -815,37 +814,57 @@ pub(crate) async fn preview(
         Ok(body.compose(
             &texts.inner.i18n,
             &profiles,
-            &stored.record,
+            &record,
             &tables,
             &*items,
             InstanceId(id),
         ))
     })
     .await;
-    let key = match result {
-        Ok(Ok(Ok(answer))) => return Json(answer).into_response(),
-        Ok(Ok(Err(Issue::Choose(numbers)))) => {
-            return Json(json!({"choices":numbers})).into_response();
+    match result {
+        Ok(Ok(Ok(answer))) => Json(answer).into_response(),
+        Ok(Ok(Err(Issue::Choose(numbers)))) => Json(json!({"choices":numbers})).into_response(),
+        Ok(Ok(Err(issue))) => {
+            Json(json!({"message":refusal(&state.inner.i18n, &issue)})).into_response()
         }
-        Ok(Ok(Err(Issue::MissingClass))) => "call-no-class",
-        Ok(Ok(Err(Issue::Digits))) => "call-pha-invalid",
-        Ok(Ok(Err(Issue::Table))) => "call-table-missing",
-        Ok(Ok(Err(Issue::Entry(issue)))) => {
-            let message = no_entry(&state.inner.i18n, &issue);
-            return Json(json!({"message":message})).into_response();
-        }
-        Ok(Ok(Err(Issue::Translation(issue)))) => {
-            let message = no_language(&state.inner.i18n, &issue);
-            return Json(json!({"message":message})).into_response();
-        }
-        Ok(Ok(Err(Issue::Volume))) => "call-volume-count",
-        Ok(Ok(Err(Issue::WholeNumber(_)))) => "call-lc-whole",
-        Ok(Ok(Err(Issue::Value))) => "call-no-value",
-        Ok(Ok(Err(Issue::Layout))) => "call-profile-stale",
-        Ok(Ok(Err(Issue::Unverified))) => "call-table-unverified",
-        _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// What the person reads when a profile gives no number for a record.
+fn refusal(t: &elzevir_web_templates::I18n, issue: &elzevir_app::call_number::Issue) -> String {
+    use elzevir_app::call_number::Issue;
+    t.get(match issue {
+        Issue::Entry(issue) => return no_entry(t, issue),
+        Issue::Translation(issue) => return no_language(t, issue),
+        Issue::MissingClass => "call-no-class",
+        Issue::Digits => "call-pha-invalid",
+        Issue::Table => "call-table-missing",
+        Issue::Volume => "call-volume-count",
+        Issue::WholeNumber(_) => "call-lc-whole",
+        Issue::Value => "call-no-value",
+        Issue::Unverified => "call-table-unverified",
+        // The callers answer several classification numbers with the numbers.
+        Issue::Layout | Issue::Choose(_) => "call-profile-stale",
+    })
+}
+
+/// The record of an Instance as a profile reads it. A profile may file by the uniform
+/// title, which the record only points to.
+fn titled_record(
+    records: &dyn elzevir_app::export::RecordSource,
+    items: &dyn elzevir_app::items::ItemGridSource,
+    instance: InstanceId,
+) -> Result<Option<elzevir_app::catalog::NewRecord>, ()> {
+    let Some(mut stored) = stored_record(records, instance).map_err(drop)? else {
+        return Ok(None);
     };
-    Json(json!({"message":state.inner.i18n.get(key)})).into_response()
+    if let Some(HubLink::Stored(hub)) = stored.record.hub
+        && let Some(title) = items.hub_title(hub).map_err(drop)?
+    {
+        stored.record.hub = Some(HubLink::Titled(title));
+    }
+    Ok(Some(stored.record))
 }
 
 /// One view of the installed sections for this request (ADR 0025).
