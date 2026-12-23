@@ -358,11 +358,12 @@ pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
     CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
-    DuplicatesView, EnrolmentEnding, ExtraInput, FieldRule, FirstCategoryView, GuarantorRow,
-    HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode, LoanLine, Notice, PasswordSection,
-    PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader, PatronLine, RestrictionLift,
-    RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult, SituationAction,
-    SituationRow, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory,
+    DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
+    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode, LoanLine,
+    Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues, PatronHeader,
+    PatronLine, ReductionTyped, RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices,
+    SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
+    StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry,
     StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
     StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
     StatusChip,
@@ -377,7 +378,7 @@ pub use staff_profiles::{
 };
 pub use staff_quality_rules::{
     IncompleteMenu, IncompleteOption, MissingMark, QualityEntity, QualityGroup, QualityOption,
-    QualityRulesPage,
+    QualityRulesPage, QualitySuggestion,
 };
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{

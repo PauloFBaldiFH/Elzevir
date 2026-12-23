@@ -733,6 +733,14 @@ async fn line_page(
         Ok(actions) => actions,
         Err(response) => return *response,
     };
+    let relations = match line {
+        Some(line) => crate::order_relations::drawn(state, opened, &lines, basket, line).await,
+        None => Ok(String::new()),
+    };
+    let relations = match relations {
+        Ok(relations) => relations,
+        Err(response) => return *response,
+    };
     let staff = opened.session.identity.id;
     let reader = Arc::clone(&lines);
     let kept = line.map(|line| (line.fund, line.currency));
@@ -799,6 +807,7 @@ async fn line_page(
         basket_page: basket_page(basket.id),
         notices,
         facts,
+        relations,
         form,
         remove,
         cancel: actions.cancel,
