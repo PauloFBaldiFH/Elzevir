@@ -7,14 +7,18 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use std::collections::BTreeMap;
+
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::koha_migration::plan;
+use elzevir_app::patron_details::DetailsCommand;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, PatronRefusal,
     PatronUpdate, ReadingHistory,
 };
+use elzevir_app::self_registration::SelfRegistration;
 use elzevir_app::trail::TrailReader;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::category_ages::{
@@ -288,6 +292,72 @@ fn growing_older_never_stops_an_edit() {
             ..
         }))
     ));
+}
+
+/// Item 8: the portal compares with the category registrations wait in, or with the
+/// patron's own, and its refusal is for who chooses no category.
+#[test]
+fn the_portal_compares_the_ages_too() {
+    let library = library();
+    library
+        .set(library.child, ages(Some(5), Some(12), None))
+        .unwrap();
+    let register = |born| {
+        run(
+            &library.store,
+            PatronCommand::SelfRegister(Box::new(SelfRegistration {
+                surname: "Lima".to_owned(),
+                first_name: "Bia".to_owned(),
+                preferred_name: None,
+                date_of_birth: Some(born),
+                email: None,
+                phone: None,
+                address: None,
+                branch: library.branch,
+                category: library.child,
+                enrolled: TODAY,
+                password_hash: "$argon2id$synthetic".to_owned(),
+                accepted_policy: None,
+            })),
+        )
+        .map(|_| ())
+    };
+    let outside = |age, side| {
+        Err(PatronRefusal::OutsidePortalAges(OutsideAges {
+            age,
+            side,
+            range: AgeRange {
+                from: Some(5),
+                to: Some(12),
+            },
+        }))
+    };
+    assert_eq!(register(date(2022, 1, 1)), outside(4, AgeSide::Under));
+    assert_eq!(register(date(2000, 1, 1)), outside(26, AgeSide::Over));
+    assert_eq!(register(date(2016, 1, 1)), Ok(()));
+
+    let ana = library
+        .add(library.fields("A1", library.child, Some(date(2015, 1, 1))))
+        .unwrap();
+    let ask = |field: &str, value: &str| {
+        run(
+            &library.store,
+            PatronCommand::Details(DetailsCommand::Ask {
+                patron: ana,
+                changes: BTreeMap::from([(field.to_owned(), Some(value.to_owned()))]),
+                at: "2030-01-10T12:00:00Z".parse().unwrap(),
+                approve: true,
+            }),
+        )
+        .map(|_| ())
+    };
+    // Fifteen by then: only a new date of birth is compared.
+    assert_eq!(ask("phone", "3333-0000"), Ok(()));
+    assert_eq!(
+        ask("date_of_birth", "2014-01-01"),
+        outside(16, AgeSide::Over)
+    );
+    assert_eq!(ask("date_of_birth", "2020-01-01"), Ok(()));
 }
 
 /// Item 22: the two ages of Koha's categories, on the dump of the fictitious patrons.

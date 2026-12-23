@@ -4,7 +4,7 @@
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patrons::{PatronFields, PatronOutput, PatronRefusal};
-use elzevir_domain::category_ages::{AgeRange, BadCategoryAges, CategoryAges, OutsideAges};
+use elzevir_domain::category_ages::{AgeRange, BadCategoryAges, CategoryAges};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -139,31 +139,6 @@ pub(crate) fn range_of(
     Ok(range.unwrap_or_default())
 }
 
-/// Where a patron stands about the ages of their category on `today` (item 9).
-pub(crate) fn outside(
-    connection: &Connection,
-    patron: PatronId,
-    today: Date,
-) -> rusqlite::Result<Option<OutsideAges>> {
-    let found: Option<(Option<String>, AgeRange)> = connection
-        .prepare_cached(
-            "SELECT p.date_of_birth, c.age_from, c.age_to
-             FROM patrons p JOIN patron_categories c ON c.id = p.category_id
-             WHERE p.id = ?1",
-        )?
-        .query_row([patron.0], |row| {
-            Ok((
-                row.get(0)?,
-                AgeRange {
-                    from: row.get(1)?,
-                    to: row.get(2)?,
-                },
-            ))
-        })
-        .optional()?;
-    Ok(found.and_then(|(born, range)| range.outside(born?.parse().ok(), today)))
-}
-
 /// Refuses a person whose age on `day` is not one of the category's (item 5).
 ///
 /// Koha: `members/memberentry.pl` and `opac/opac-memberentry.pl`, `ERROR_age_limitations`.
@@ -203,5 +178,15 @@ pub(crate) fn check_change(
         Ok(())
     } else {
         check(connection, fields, day)
+    }
+}
+
+/// The refusal as a person reads it on the portal, where they choose no category (item 8).
+pub(crate) fn on_portal(failed: CommandFailed<WriteRefusal>) -> CommandFailed<WriteRefusal> {
+    match failed {
+        CommandFailed::Rejected(WriteRefusal::Patrons(PatronRefusal::OutsideCategoryAges(
+            outside,
+        ))) => refused(PatronRefusal::OutsidePortalAges(outside)),
+        other => other,
     }
 }

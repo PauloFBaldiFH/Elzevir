@@ -75,7 +75,8 @@ fn ask(
     }
     // The day in UTC: the command has no time zone, and the staff see the request too.
     let today = at.to_zoned(TimeZone::UTC).date();
-    crate::category_ages::check_change(connection, patron, &asked, today)?;
+    crate::category_ages::check_change(connection, patron, &asked, today)
+        .map_err(crate::category_ages::on_portal)?;
     check_required(changes, crate::policy::patron_form(connection)?).map_err(refused)?;
     forget(connection, patron)?;
     if approve {

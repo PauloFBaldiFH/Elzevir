@@ -701,6 +701,9 @@ pub enum PatronRefusal {
     /// (docs/specs/circulation/category-ages.md, items 5, 6 and 8).
     #[error("the age is not one of the category's")]
     OutsideCategoryAges(OutsideAges),
+    /// The same on the portal, where the person chooses no category (item 8).
+    #[error("the age is not one the portal takes")]
+    OutsidePortalAges(OutsideAges),
     /// The ages of a category cannot be kept (item 2).
     #[error("the ages of the category are not valid: {0}")]
     BadCategoryAges(BadCategoryAges),
@@ -880,6 +883,7 @@ impl PatronRefusal {
             Self::AboveAgeLimit => "patron-error-age-limit",
             Self::AbovePortalAgeLimit => "opac-registration-age-limit",
             Self::OutsideCategoryAges(_) => "category-ages-error-outside",
+            Self::OutsidePortalAges(_) => "opac-category-ages-error-outside",
             Self::BadCategoryAges(BadCategoryAges::Age) => "category-ages-error-age",
             Self::BadCategoryAges(BadCategoryAges::Order) => "category-ages-error-order",
             Self::BadCategoryAges(BadCategoryAges::NextWithoutLimit) => {

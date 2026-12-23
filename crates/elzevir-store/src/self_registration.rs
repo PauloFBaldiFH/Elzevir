@@ -83,6 +83,7 @@ pub(crate) fn check_form(
         &registration.fields(String::new()),
         registration.enrolled,
     )
+    .map_err(crate::category_ages::on_portal)
 }
 
 /// Keeps, confirms or takes back a registration that waits for its e-mail (items 42
