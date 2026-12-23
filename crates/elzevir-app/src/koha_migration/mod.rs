@@ -781,7 +781,6 @@ pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPla
 ///
 /// # Errors
 /// A located, value-free grammar, budget or table failure; nothing is written then.
-#[expect(clippy::too_many_lines, reason = "one line for each group of tables")]
 pub fn plan_with(
     input: impl BufRead,
     today: Date,
