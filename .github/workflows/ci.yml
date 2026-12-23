@@ -234,6 +234,9 @@ jobs:
       - name: Check the assistant's panel by keyboard, from the question to the next page, in Chromium and Firefox
         working-directory: e2e
         run: npm run assistant-panel -- ../target/debug/elzevir chromium firefox
+      - name: Check that subjects from a photograph go in only when a person marks them, in Chromium and Firefox
+        working-directory: e2e
+        run: npm run photo-subjects -- ../target/debug/elzevir chromium firefox
       - name: Start Elzevir with a test account
         env:
           ELZEVIR_STAFF_PASSWORD: e2e-password-123

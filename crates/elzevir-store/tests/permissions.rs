@@ -388,7 +388,8 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::DeleteInvoices
         | Permission::ReceiveOrders
         | Permission::DeleteBaskets
-        | Permission::BasketGroups => acquisitions_command(permission),
+        | Permission::BasketGroups
+        | Permission::Gifts => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
         Permission::DeleteRecords => restore_command(),
         Permission::PurgeBin | Permission::MergeRecords => hygiene_command(permission),
@@ -538,6 +539,10 @@ fn acquisitions_command(permission: Permission) -> WriteCommand {
             id: GroupId(1),
             row_version: 1,
         }),
+        Permission::Gifts => WriteCommand::Donors(elzevir_app::donors::DonorCommand::Delete {
+            id: elzevir_app::donors::DonorId(1),
+            row_version: 1,
+        }),
         other => panic!("{} is not an acquisitions permission", other.as_str()),
     }
 }
@@ -672,6 +677,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::Budgets,
         Permission::ReceiveOrders,
         Permission::BasketGroups,
+        Permission::Gifts,
         Permission::PublicLists,
         Permission::LabelsAndCards,
         Permission::DeleteItems,
