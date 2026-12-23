@@ -194,7 +194,7 @@ fn reading<T>(
     if !may {
         return Err(RunError::NotAllowed);
     }
-    let (branches, names): (Vec<BranchId>, _) = super::circulation::branches(&tx, operator)
+    let (branches, names): (Vec<BranchId>, _) = super::circulation::assigned_to(&tx, operator)
         .map_err(failed)?
         .into_iter()
         .unzip();

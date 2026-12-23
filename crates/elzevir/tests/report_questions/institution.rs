@@ -391,6 +391,10 @@ fn an_account_that_only_runs_reports_runs_those_of_the_institution_and_writes_no
         assert_status(&send(&runner, &format!("{LIST}/2"), fields), 403);
     }
     assert_status(&send(&runner, LIST, "report_id=1&favorite=true"), 404);
+    // Nor the blocks of a report that nobody saved.
+    let unsaved = format!("{STUDIO}/montar/rodar");
+    let definition = "definition=%7B%22version%22%3A2%7D";
+    assert_status(&send(&runner, &unsaved, definition), 403);
 }
 
 #[test]

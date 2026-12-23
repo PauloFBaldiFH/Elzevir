@@ -391,6 +391,50 @@ fn a_deleted_record_stays_in_the_harvest_as_deleted_until_it_is_restored() {
     assert!(!all.contains("status=\"deleted\""));
 }
 
+/// A record merged into another is told as deleted, and the one that stayed as changed; the
+/// undoing tells both again (record-merge.md, item 43).
+#[test]
+fn a_merged_record_is_told_as_deleted_until_the_merge_is_undone() {
+    let (dir, store) = imported();
+    let store = Arc::new(store);
+    let (app, _) = app(&store, 1000);
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let mut two = connection
+        .prepare("SELECT id FROM instances ORDER BY id LIMIT 2")
+        .unwrap();
+    let two: Vec<i64> = two
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let [kept, absorbed] = [two[0], two[1]].map(InstanceId);
+    let long_ago = "UPDATE instance_datestamps SET changed_at = '2001-01-01T00:00:00Z'";
+    connection.execute(long_ago, []).unwrap();
+    let get_one = |id: InstanceId| {
+        let identifier = format!("biblioteca.example:{}", id.0);
+        let asked = [
+            ("verb", "GetRecord"),
+            ("identifier", identifier.as_str()),
+            ("metadataPrefix", "oai_dc"),
+        ];
+        get(&app, &asked)
+    };
+    let batch = bin::merge(&store, absorbed, kept);
+    let gone = get_one(absorbed);
+    assert!(gone.contains("<header status=\"deleted\">"), "{gone}");
+    assert!(!gone.contains("<metadata>"));
+    let stays = get_one(kept);
+    assert!(stays.contains("<metadata>") && !stays.contains("2001-01-01"));
+
+    connection.execute(long_ago, []).unwrap();
+    bin::unmerge(&store, batch);
+    for id in [kept, absorbed] {
+        let back = get_one(id);
+        assert!(back.contains("<metadata>"), "{back}");
+        assert!(!back.contains("2001-01-01"), "{back}");
+    }
+}
+
 #[test]
 fn identifiers_follow_the_dates_asked_for() {
     let (_dir, store) = imported();

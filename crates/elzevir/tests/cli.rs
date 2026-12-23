@@ -459,7 +459,7 @@ fn koha_preferences_become_an_elzevir_toml() {
         `explanation` mediumtext DEFAULT NULL, `type` varchar(20) DEFAULT NULL, \
         PRIMARY KEY (`variable`)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n\
         INSERT INTO `systempreferences` VALUES \
-        ('ExpireReservesMaxPickUpDelay','1',NULL,NULL,'YesNo'),\
+        ('QueryAutoTruncate','0',NULL,NULL,'YesNo'),\
         ('PatronAnonymizeDelay','1095','','','Integer'),\
         ('OAI-PMH','1',NULL,NULL,'YesNo'),\
         ('OAI-PMH:archiveID','biblioteca',NULL,NULL,'Free'),\
@@ -480,8 +480,8 @@ fn koha_preferences_become_an_elzevir_toml() {
     assert!(output.status.success(), "{}", text(&output.stderr));
     let toml = text(&output.stdout);
     for line in [
-        "[circulation.holds]",
-        "expire_waiting = true",
+        "[search]",
+        "complete_words = false",
         "[privacy]",
         "anonymize_expired_days = 1095",
         "[oai]",
@@ -510,7 +510,7 @@ fn koha_preferences_become_an_elzevir_toml() {
         "system preferences: 14 read, 3 at Koha's default left out, 8 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
         "  OpacAllowSharingPrivateLists -> [opac] list_sharing",
         "OpacAllowPublicListCreation was on: patron lists are private in Elzevir; patrons' public lists come as library lists",
-        "  ExpireReservesMaxPickUpDelay -> [circulation.holds] expire_waiting",
+        "  QueryAutoTruncate -> [search] complete_words",
         // The three lists (koha-preferences.md, items 10 to 12).
         "applied (8):",
         "stored without effect, in [koha_legacy] (0):",

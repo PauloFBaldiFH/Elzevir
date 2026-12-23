@@ -6,6 +6,7 @@
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 
+use elzevir_domain::catalog::InstanceId;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -173,6 +174,8 @@ pub trait SystemGuide {
     fn topics(&self) -> Vec<Topic>;
     /// The counters of the desk.
     fn desk(&self) -> DeskCounts;
+    /// The screen of a record's deposit, which who catalogues may open.
+    fn deposit(&self, instance: InstanceId) -> Place;
 }
 
 fn words(text: &str) -> Vec<String> {

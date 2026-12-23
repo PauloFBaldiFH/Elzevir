@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 282: each renewal of a loan as a row of its own (docs/specs/circulation/renewal.md, item 6c;
+-- Each renewal of a loan as a row of its own (docs/specs/circulation/renewal.md, item 6c;
 -- Koha: `checkout_renewals`). The loan keeps how many and the latest; reports also ask where
 -- and when each was made. It names the loan by the number the loan keeps after the return, and
 -- no patron: the loan has the patron for as long as it may. `loan_renewals::migrate` fills in

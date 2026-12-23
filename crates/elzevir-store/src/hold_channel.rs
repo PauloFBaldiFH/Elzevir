@@ -5,7 +5,7 @@
 use elzevir_app::holds::HoldChannel;
 use rusqlite::Connection;
 
-/// Migration 288: the column of both tables of holds when missing, and the channel of the
+/// The migration of the channel: the column of both tables of holds when missing, and the channel of the
 /// active holds whose placement is in the log. Running it again changes nothing.
 pub(crate) fn migrate(connection: &Connection) -> rusqlite::Result<()> {
     for table in ["holds", "ended_holds"] {
