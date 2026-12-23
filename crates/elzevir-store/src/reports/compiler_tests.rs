@@ -13,6 +13,7 @@ use elzevir_app::reports::definition::{self, Checked};
 use elzevir_app::reports::studio::{Cell, Definition, Predicate};
 use elzevir_app::staff::Permission;
 use elzevir_data::personal_data::PERSONAL_TABLES;
+use elzevir_domain::catalog::BranchId;
 use rusqlite::Connection;
 use rusqlite::hooks::{AuthAction, Authorization};
 use rusqlite::types::Value;
@@ -57,7 +58,18 @@ fn catalog() -> (tempfile::TempDir, Connection) {
          INSERT INTO work_relations (work_id, position, kind, related_work_id) VALUES
             (7, 0, 1, 5), (9, 0, 5, 7), (9, 1, 200, 11);
          INSERT INTO instance_identifiers (instance_id, position, kind, value) VALUES
-            (1, 1, 1, '9780306406157'), (1, 2, 6, '10.1/x'), (3, 0, 200, '?');",
+            (1, 1, 1, '9780306406157'), (1, 2, 6, '10.1/x'), (3, 0, 200, '?');
+         INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Adult', 12);
+         INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled, expires)
+            VALUES (1, 'P1', 'Fictional', 1, 1, '2024-01-01', '2030-01-01');
+         INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site) VALUES
+            (4, 1, 1, '2026-03-01T10:00:00-03:00', '2026-03-15T23:59:00-03:00', 0);
+         INSERT INTO returned_loans (item_id, branch_id, issued_at, due, on_site, returned_at,
+                                     return_branch_id) VALUES
+            (4, 2, '2024-02-29T10:00:00-03:00', '2024-03-15T23:59:00-03:00', 0,
+             '2024-03-01T09:00:00-03:00', 1),
+            (90, 1, '2023-01-01T10:00:00-03:00', '2023-01-15T23:59:00-03:00', 1,
+             '2023-01-01T11:00:00-03:00', 1);",
     )
     .unwrap();
     (dir, db)
@@ -65,8 +77,8 @@ fn catalog() -> (tempfile::TempDir, Connection) {
 
 fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileError> {
     let access = Access {
-        branches: &[],
-        permissions: &BTreeSet::from([Permission::Cataloguing]),
+        branches: &[BranchId(1)],
+        permissions: &BTreeSet::from([Permission::Cataloguing, Permission::OperateDesk]),
     };
     let filled = Filled {
         report,

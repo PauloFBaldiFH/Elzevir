@@ -38,21 +38,29 @@ pub(super) fn page_with(
     limit: Duration,
     between: impl FnOnce(),
 ) -> Result<ReportPage, RunError> {
-    reading(db, operator, STUDIO, asked.filled, limit, |tx, query| {
-        let lines = query.lines(asked.skip, asked.most.min(MAX_PAGE));
-        let mut page = Vec::new();
-        read(tx, &lines, |line| {
-            page.push(line);
-            ControlFlow::Continue(())
-        })?;
-        between();
-        let (total, totals) = totals(tx, query)?;
-        Ok(ReportPage {
-            lines: page,
-            total,
-            totals,
-        })
-    })
+    reading(
+        db,
+        operator,
+        STUDIO,
+        asked.filled,
+        limit,
+        |tx, query, branches| {
+            let lines = query.lines(asked.skip, asked.most.min(MAX_PAGE));
+            let mut page = Vec::new();
+            read(tx, &lines, |line| {
+                page.push(line);
+                ControlFlow::Continue(())
+            })?;
+            between();
+            let (total, totals) = totals(tx, query)?;
+            Ok(ReportPage {
+                lines: page,
+                total,
+                totals,
+                branches: query.of_branches().then_some(branches),
+            })
+        },
+    )
 }
 
 /// How many lines there are, and what their columns come to when the report has totals.
@@ -77,7 +85,7 @@ pub(super) fn visit(
     visit: &mut dyn FnMut(Vec<Option<Cell>>) -> ControlFlow<()>,
 ) -> Result<Option<Totals>, RunError> {
     let needed = [STUDIO, &[Permission::ReportExport]].concat();
-    reading(db, operator, &needed, filled, limit, |tx, query| {
+    reading(db, operator, &needed, filled, limit, |tx, query, _| {
         let mut whole = true;
         read(tx, &query.lines(0, u64::MAX), |line| {
             let next = visit(line);
@@ -134,7 +142,7 @@ fn reading<T>(
     needed: &[Permission],
     filled: Filled<'_>,
     limit: Duration,
-    read: impl FnOnce(&Connection, &Query) -> rusqlite::Result<T>,
+    read: impl FnOnce(&Connection, &Query, Vec<String>) -> rusqlite::Result<T>,
 ) -> Result<T, RunError> {
     let failed = |error: rusqlite::Error| {
         if error.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
@@ -166,17 +174,16 @@ fn reading<T>(
     if !needed.iter().all(|needed| permissions.contains(needed)) {
         return Err(RunError::NotAllowed);
     }
-    let branches: Vec<BranchId> = super::circulation::branches(&tx, operator)
+    let (branches, names): (Vec<BranchId>, _) = super::circulation::branches(&tx, operator)
         .map_err(failed)?
         .into_iter()
-        .map(|(branch, _)| branch)
-        .collect();
+        .unzip();
     let access = Access {
         branches: &branches,
         permissions: &permissions,
     };
     let query = compile(filled, access)?;
-    read(&tx, &query).map_err(failed)
+    read(&tx, &query, names).map_err(failed)
 }
 
 /// A list of the library in the order a person looks for a name in it.

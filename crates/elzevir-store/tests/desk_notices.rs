@@ -174,6 +174,8 @@ impl Library {
                 cardnumber: cardnumber.to_owned(),
                 surname: "Silva".to_owned(),
                 first_name: Some("Ana".to_owned()),
+                preferred_name: None,
+                second_email: None,
                 external_id: None,
                 cpf: None,
                 date_of_birth: None,
@@ -420,6 +422,28 @@ fn migration_132_keeps_the_notices_and_their_items() {
     assert_eq!(pending.len(), 1);
     assert_eq!(pending[0].about, NoticeAbout::Checkout);
     assert_eq!(pending[0].items.len(), before.len());
+}
+
+/// docs/specs/circulation/patrons.md, item 77: the notices of the desk, as the holds, the
+/// suggestions and the serial alerts, ask the same place for the address.
+#[test]
+fn the_notice_of_a_checkout_goes_to_the_address_of_the_choice() {
+    let library = library();
+    let ana = library.patron("1", Some("ana@home.example"), BOTH);
+    library.item("0001");
+    rusqlite::Connection::open(library.dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "UPDATE patrons SET second_email = 'ana@work.example';
+             UPDATE circulation_settings SET notice_email = 'both';",
+        )
+        .unwrap();
+    library.lend("0001", ana, "2026-12-01");
+    let sent = library.store.pending_emails(10).unwrap().remove(0);
+    assert_eq!(
+        sent.to.as_deref(),
+        Some("ana@home.example, ana@work.example")
+    );
 }
 
 #[test]
