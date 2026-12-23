@@ -83,6 +83,8 @@ fn library(data: &Path) -> Library {
             cardnumber: "00012345".to_owned(),
             surname: "Souza".to_owned(),
             first_name: Some("Bia".to_owned()),
+            preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,
@@ -539,5 +541,184 @@ fn the_portal_follows_the_library() {
     );
     assert!(emptied.starts_with("HTTP/1.0 422 "), "{emptied}");
     assert!(emptied.contains("requires a phone number"), "{emptied}");
+    drop(server);
+}
+
+/// patrons.md, items 63 and 64: the form says the greatest age the library registers beside
+/// the date of birth, and who is past it is refused with what was typed.
+#[test]
+fn the_form_says_the_greatest_age_and_refuses_who_is_past_it() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let new = "/equipe/leitores/novo";
+    let page = |path: &str| request(address, "GET", path, &staff, "");
+    assert!(!page(new).contains("The library registers people"));
+
+    let version = between(&page(CHOICES), "name=\"row_version\" value=\"", '"').to_owned();
+    let chosen = format!(
+        "csrf={csrf}&row_version={version}&action=save&value=number&amount=17\
+         &choice=circulation.enrolment.patron_age_restriction"
+    );
+    let saved = request(address, "POST", CHOICES, &format!("{staff}{FORM}"), &chosen);
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    let form = page(new);
+    assert!(form.contains("up to 17 years old"), "{form}");
+    assert!(form.contains("aria-describedby=\"age-limit\""), "{form}");
+
+    let enrol = |cardnumber: &str, born: &str| {
+        let body = format!(
+            "csrf={csrf}&row_version=0&op=save&branch={}&category={}&cardnumber={cardnumber}\
+             &surname=Lima&date_of_birth={born}",
+            library.branch, library.category
+        );
+        request(address, "POST", new, &format!("{staff}{FORM}"), &body)
+    };
+    // A birth long past the limit on any day the test runs, and no date at all.
+    let refused = enrol("2000", "1950-04-02");
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(
+        refused.contains("older than the library registers"),
+        "{refused}"
+    );
+    assert!(refused.contains("value=\"1950-04-02\""), "{refused}");
+    let taken = enrol("2000", "");
+    assert!(taken.starts_with("HTTP/1.0 303 "), "{taken}");
+    drop(server);
+}
+
+/// docs/specs/circulation/patrons.md, items 68 to 73: the form keeps it, the pages call the
+/// person by it, and the search shows the first name only when the library says so.
+#[test]
+fn the_pages_call_the_person_by_the_preferred_name() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let get = |path: &str| request(address, "GET", path, &staff, "");
+    let record = format!("/equipe/leitores/{}", library.patron.0);
+    let edit = format!("{record}/editar");
+    let page = get(&edit);
+    assert!(page.contains("Preferred name"), "{page}");
+    let version = between(&page, "name=\"row_version\" value=\"", '"').to_owned();
+    let body = format!(
+        "csrf={csrf}&row_version={version}&op=save&branch={}&category={}\
+         &cardnumber=00012345&surname=Souza&first_name=Jonas&preferred_name=Bia",
+        library.branch, library.category
+    );
+    let saved = request(address, "POST", &edit, &format!("{staff}{FORM}"), &body);
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    let page = get(&edit);
+    let shown = field(&page, "preferred_name").unwrap();
+    assert!(
+        shown.contains("value=\"Bia\"") && !required(&page, "preferred_name"),
+        "{shown}"
+    );
+    let page = get(&record);
+    assert!(page.contains("Bia Souza"), "{page}");
+    assert!(
+        !page.contains("Jonas Souza") && !page.contains("Souza, Jonas"),
+        "{page}"
+    );
+    let registered = between(&page, "<dt>First name</dt><dd>", '<');
+    assert_eq!(registered, "Jonas", "in Identification");
+    let page = get(&format!("{record}/historico"));
+    assert!(page.contains("Preferred name"), "{page}");
+
+    // Either name finds the person.
+    let page = get("/equipe/leitores?q=Jonas");
+    assert!(page.contains("Souza, Bia"), "{page}");
+    assert!(!page.contains("first name: "), "{page}");
+    choose(address, (&staff, &csrf), "show_patron_first_name", &["yes"]);
+    let page = get("/equipe/leitores?q=Souza");
+    assert!(page.contains("<small>first name: Jonas</small>"), "{page}");
+
+    // Left out of the form, it stays and is still used.
+    choose(
+        address,
+        (&staff, &csrf),
+        "patron_hidden_fields",
+        &["preferred_name"],
+    );
+    let page = get(&edit);
+    assert!(!page.contains("name=\"preferred_name\""), "{page}");
+    let next = between(&page, "name=\"row_version\" value=\"", '"');
+    let body = body.replace("&preferred_name=Bia", "").replace(
+        &format!("row_version={version}&"),
+        &format!("row_version={next}&"),
+    );
+    let saved = request(address, "POST", &edit, &format!("{staff}{FORM}"), &body);
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    assert!(get(&record).contains("Bia Souza"));
+    drop(server);
+}
+
+/// docs/specs/circulation/patrons.md, items 75 to 78: the form keeps the second address, the
+/// record shows it, and the notices say why they do not go out.
+#[test]
+fn the_pages_show_the_second_address_and_the_choice_of_the_notices() {
+    let data = tempfile::tempdir().unwrap();
+    let library = library(data.path());
+    let (server, address) = start(data.path());
+    let (staff, csrf) = sign_in(address, "ana", PASSWORD);
+    let get = |path: &str| request(address, "GET", path, &staff, "");
+    let record = format!("/equipe/leitores/{}", library.patron.0);
+    let edit = format!("{record}/editar");
+    let save = |extra: &str| {
+        let page = get(&edit);
+        let body = format!(
+            "csrf={csrf}&row_version={}&op=save&branch={}&category={}\
+             &cardnumber=00012345&surname=Souza&first_name=Ana{extra}",
+            between(&page, "name=\"row_version\" value=\"", '"'),
+            library.branch,
+            library.category
+        );
+        request(address, "POST", &edit, &format!("{staff}{FORM}"), &body)
+    };
+    let refused = save("&email=ana%40home.example&second_email=ana");
+    assert!(refused.starts_with("HTTP/1.0 422 "), "{refused}");
+    assert!(
+        refused.contains("Give a second e-mail address"),
+        "{refused}"
+    );
+    assert!(
+        field(&refused, "second_email")
+            .unwrap()
+            .contains("value=\"ana\""),
+        "{refused}"
+    );
+    let saved = save("&email=ana%40home.example&second_email=ana%40work.example");
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    let page = get(&record);
+    assert!(
+        page.contains("Second e-mail") && page.contains("ana@work.example"),
+        "{page}"
+    );
+    assert!(!get(&edit).contains("do not go out"));
+
+    // Without the second address, and with the notices only to it.
+    let saved = save("&email=ana%40home.example&second_email=");
+    assert!(saved.starts_with("HTTP/1.0 303 "), "{saved}");
+    assert!(!get(&record).contains("Second e-mail"));
+    choose(address, (&staff, &csrf), "notice_email", &["second"]);
+    let page = get(&edit);
+    assert!(page.contains("to the other e-mail address"), "{page}");
+    choose(address, (&staff, &csrf), "notice_email", &["both"]);
+    assert!(!get(&edit).contains("do not go out"));
+
+    choose(
+        address,
+        (&staff, &csrf),
+        "patron_required_fields",
+        &["second_email"],
+    );
+    let page = get(&edit);
+    assert!(required(&page, "second_email"), "{page}");
+    let refused = save("&email=ana%40home.example");
+    assert!(
+        refused.contains("requires a second e-mail address"),
+        "{refused}"
+    );
     drop(server);
 }
