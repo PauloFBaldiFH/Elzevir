@@ -969,6 +969,16 @@ impl OrderLines for ElzevirStore {
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
+    fn relations(
+        &self,
+        id: LineId,
+        shown: u32,
+    ) -> Result<Option<elzevir_app::order_relations::LineRelations>, LinesError> {
+        self.readers()
+            .read(|connection| crate::order_relations::read(connection, id, shown))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
     fn change_lines(&self, actor: StaffId, command: LineCommand) -> Result<LineOutput, LinesError> {
         let pending = self
             .submit_as(actor.0, WriteCommand::OrderLines(command))

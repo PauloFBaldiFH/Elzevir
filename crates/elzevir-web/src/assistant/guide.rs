@@ -3,7 +3,9 @@
 //! (docs/specs/interface/assistant.md, sections 5.4 and 5.5). Each access test is the one
 //! that the screens themselves use.
 
-use elzevir_app::assistant::guide::{Opening, Place, ScreenEntry, SystemGuide, Topic, TopicKind};
+use elzevir_app::assistant::guide::{
+    DeskCounts, Opening, Place, ScreenEntry, SystemGuide, Topic, TopicKind,
+};
 use elzevir_app::catalog_settings::{CatalogChoice, CatalogChoiceKey, CatalogSettings};
 use elzevir_app::circulation_settings::{Policies, choice_permission};
 use elzevir_app::staff::Permission;
@@ -20,6 +22,8 @@ use crate::{
 pub(super) struct Guide<'a> {
     pub(super) state: &'a AppState,
     pub(super) session: &'a ActiveSession,
+    /// The counters of the desk, read before the tools run when one asks for them.
+    pub(super) desk: DeskCounts,
 }
 
 impl Guide<'_> {
@@ -175,6 +179,10 @@ impl SystemGuide for Guide<'_> {
         system_map::listed()
             .map(|screen| self.screen(screen))
             .collect()
+    }
+
+    fn desk(&self) -> DeskCounts {
+        self.desk.clone()
     }
 
     fn topics(&self) -> Vec<Topic> {

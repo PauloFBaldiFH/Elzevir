@@ -12,7 +12,11 @@ use crate::StoreError;
 use crate::cached::CachedStatements;
 
 /// The numbers `sql` returns, in order.
-fn numbers(connection: &Connection, sql: &str, params: impl Params) -> rusqlite::Result<Vec<i64>> {
+pub(super) fn numbers(
+    connection: &Connection,
+    sql: &str,
+    params: impl Params,
+) -> Result<Vec<i64>, StoreError> {
     let mut found = connection
         .prepare_cached(sql)?
         .query_map(params, |row| row.get(0))?
