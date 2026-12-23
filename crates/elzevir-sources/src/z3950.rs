@@ -3,6 +3,7 @@
 //! (docs/specs/catalog/z3950-client.md, items 4 to 13), encoded and read with [`crate::ber`].
 
 use elzevir_app::drafts::{DraftField, DraftQuery};
+use elzevir_app::source_servers::QuerySettings;
 pub use elzevir_app::source_servers::RecordSyntax;
 
 use crate::ber::{
@@ -125,16 +126,22 @@ pub fn init_request(version: &str) -> Vec<u8> {
     )
 }
 
-/// The Search of `query` in `databases` (items 6 and 7).
+/// The Search of `query` in `databases` with the usual attributes (items 6 and 7).
 #[must_use]
 pub fn search_request(databases: &[String], query: &DraftQuery) -> Vec<u8> {
-    search_request_of(databases, &query.fields().collect::<Vec<_>>())
+    let fields: Vec<_> = query.fields().collect();
+    search_request_of(databases, &fields, &QuerySettings::default())
 }
 
-/// The Search of the filled `fields` in `databases`, each with Koha's Bib-1 attributes,
-/// in Koha's order (items 6 and 7; fontes-de-autoridade.md, items 6 and 7).
+/// The Search of the filled `fields` in `databases`, each with the Bib-1 attributes
+/// `settings` gives it, in Koha's order (items 6 and 7; authority-sources.md, items 6
+/// and 7; copy-cataloging.md, item 12).
 #[must_use]
-pub fn search_request_of(databases: &[String], fields: &[(DraftField, &str)]) -> Vec<u8> {
+pub fn search_request_of(
+    databases: &[String],
+    fields: &[(DraftField, &str)],
+    settings: &QuerySettings,
+) -> Vec<u8> {
     let names: Vec<Vec<u8>> = databases
         .iter()
         .map(|name| context(105, name.as_bytes()))
@@ -148,56 +155,49 @@ pub fn search_request_of(databases: &[String], fields: &[(DraftField, &str)]) ->
             context(16, &[0xFF]),
             context(17, b"default"),
             context_of(18, &names),
-            context_of(21, &[context_of(1, &[ber::oid(&BIB1), rpn(fields)])]),
+            context_of(
+                21,
+                &[context_of(1, &[ber::oid(&BIB1), rpn(fields, settings)])],
+            ),
         ],
     )
 }
 
-/// The Type-1 terms of `fields`, in alphabetical order of Koha's names (item 7): for a
-/// draft search `author`, `isbn`, `issn`, `srchany` (the Elzevir's `any`) and `title`,
-/// each with its Bib-1 attributes.
+/// The name Koha gives `field`, whose alphabetical order is the one of the terms (item
+/// 7): for a draft search `author`, `isbn`, `issn`, `srchany` (Elzevir's `any`) and
+/// `title`.
 ///
 /// Koha: `C4::Breeding::_bib_build_query` and `_auth_build_query`.
-fn terms<'a>(fields: &[(DraftField, &'a str)]) -> Vec<(&'static [(i64, i64)], &'a str)> {
-    let mut terms: Vec<_> = fields
-        .iter()
-        .map(|(field, value)| {
-            let (name, attributes) = attributes(*field);
-            (name, attributes, *value)
-        })
-        .collect();
-    terms.sort_by_key(|(name, _, _)| *name);
-    terms
-        .into_iter()
-        .map(|(_, attributes, value)| (attributes, value))
-        .collect()
-}
-
-/// Koha's name of `field` and its Bib-1 attributes.
-const fn attributes(field: DraftField) -> (&'static str, &'static [(i64, i64)]) {
+const fn koha_name(field: DraftField) -> &'static str {
     match field {
-        DraftField::Author => ("author", &[(1, 1003)]),
-        DraftField::Isbn => ("isbn", &[(1, 7), (5, 1)]),
-        DraftField::Issn => ("issn", &[(1, 8), (5, 1)]),
-        DraftField::Any => ("srchany", &[(1, 1016)]),
-        DraftField::Title => ("title", &[(1, 4)]),
-        DraftField::PersonalName => ("authorpersonal", &[(1, 1)]),
-        DraftField::CorporateName => ("authorcorp", &[(1, 2)]),
-        DraftField::MeetingName => ("authormeetingcon", &[(1, 3)]),
-        DraftField::Name => ("nameany", &[(1, 1002)]),
-        DraftField::Subject => ("subject", &[(1, 21)]),
-        DraftField::UniformTitle => ("uniformtitle", &[(1, 6)]),
+        DraftField::Author => "author",
+        DraftField::Isbn => "isbn",
+        DraftField::Issn => "issn",
+        DraftField::Any => "srchany",
+        DraftField::Title => "title",
+        DraftField::PersonalName => "authorpersonal",
+        DraftField::CorporateName => "authorcorp",
+        DraftField::MeetingName => "authormeetingcon",
+        DraftField::Name => "nameany",
+        DraftField::Subject => "subject",
+        DraftField::UniformTitle => "uniformtitle",
     }
 }
 
 /// The RPN structure: the terms joined by `and` from the left, like Koha's
 /// `@and @and t1 t2 t3` (item 7.3).
-fn rpn(fields: &[(DraftField, &str)]) -> Vec<u8> {
-    let mut terms = terms(fields).into_iter().map(|(attributes, value)| {
-        let attributes: Vec<Vec<u8>> = attributes
-            .iter()
+fn rpn(fields: &[(DraftField, &str)], settings: &QuerySettings) -> Vec<u8> {
+    let mut fields = fields.to_vec();
+    fields.sort_by_key(|(field, _)| koha_name(*field));
+    let mut terms = fields.into_iter().map(|(field, value)| {
+        let attributes: Vec<Vec<u8>> = settings
+            .of(field)
+            .into_iter()
             .map(|(kind, value)| {
-                sequence(&[context_integer(120, *kind), context_integer(121, *value)])
+                sequence(&[
+                    context_integer(120, kind.into()),
+                    context_integer(121, value.into()),
+                ])
             })
             .collect();
         // op [0] EXPLICIT Operand, the operand an attrTerm [102].
@@ -464,7 +464,7 @@ mod tests {
                 )
             })
             .collect();
-        assert_eq!(attributes, [(1, 7), (5, 1)]);
+        assert_eq!(attributes, [(5, 1), (1, 7)]);
         assert_eq!(term_parts.get(1).unwrap().content, b"9780000000002");
     }
 

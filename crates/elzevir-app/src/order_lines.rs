@@ -578,6 +578,24 @@ pub trait OrderLines: Send + Sync {
     /// [`LinesError::Unavailable`] when storage fails.
     fn record_lines(&self, record: InstanceId) -> Result<Vec<FoundLine>, LinesError>;
 
+    /// How many copies of each of `records` the OPAC says are on the way (orders.md, item
+    /// 24a): none while the library does not show them, and only the records with some.
+    ///
+    /// # Errors
+    ///
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn shown_on_the_way(
+        &self,
+        records: &[InstanceId],
+    ) -> Result<std::collections::BTreeMap<InstanceId, u64>, LinesError>;
+
+    /// How many titles of the OPAC have copies on the way now, shown or not.
+    ///
+    /// # Errors
+    ///
+    /// [`LinesError::Unavailable`] when storage fails.
+    fn titles_on_the_way(&self) -> Result<u64, LinesError>;
+
     /// What a new line for `subscription` starts from (item 25), or `None` when there is
     /// no such subscription.
     ///

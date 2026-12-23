@@ -36,6 +36,7 @@ mod hold_queue;
 mod hold_slip;
 mod waiting_holds_actions;
 mod waiting_holds_collect;
+mod waiting_holds_expiry;
 
 /// Patrons with a waiting hold: one due today, one at the other branch, one past its
 /// pickup day, and the rest waiting, more than one page in all.

@@ -19,7 +19,7 @@ use elzevir_app::patrons::PatronCategory;
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_web_templates::{
-    I18n, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
+    I18n, OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
 };
 use serde::Deserialize;
 
@@ -118,6 +118,8 @@ struct Read {
     names: Vec<StatusName>,
     /// The patron categories, which may see what the rules hide.
     categories: Vec<PatronCategory>,
+    /// The form of the copies on the way.
+    on_order: Option<OnOrderView>,
 }
 
 async fn read(state: &AppState, store: &Arc<dyn OpacRulesStore>) -> Result<Read, Box<Response>> {
@@ -125,6 +127,7 @@ async fn read(state: &AppState, store: &Arc<dyn OpacRulesStore>) -> Result<Read,
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let statuses = state.item_statuses.clone();
     let patrons = state.patrons.clone();
+    let worker_state = state.clone();
     let read = move || -> Result<Read, OpacRulesError> {
         let unavailable =
             |error: &dyn std::fmt::Display| OpacRulesError::Unavailable(error.to_string());
@@ -143,6 +146,7 @@ async fn read(state: &AppState, store: &Arc<dyn OpacRulesStore>) -> Result<Read,
                 .transpose()
                 .map_err(|error| unavailable(&error))?
                 .unwrap_or_default(),
+            on_order: crate::opac_on_order::view(&worker_state),
             rules,
         })
     };
@@ -409,6 +413,7 @@ fn page(
             || marked.exempt != saved_exempt,
         notice: said.notice,
         refused: said.refused.map(|(_, message)| message),
+        on_order: read.on_order.clone(),
     });
     (status, body).into_response()
 }
@@ -431,12 +436,35 @@ pub(crate) async fn form(
         Err(response) => return *response,
     };
     let said = Said {
-        notice: (params.feito.as_deref() == Some("salvo"))
-            .then(|| state.inner.i18n.get("opac-rules-saved")),
+        notice: match params.feito.as_deref() {
+            Some("salvo") => Some(state.inner.i18n.get("opac-rules-saved")),
+            Some("a-caminho") => Some(state.inner.i18n.get("opac-on-order-saved")),
+            _ => None,
+        },
         ..Said::default()
     };
     match read(&state, &store).await {
         Ok(read) => page(&state, &session, &read, None, said),
+        Err(response) => *response,
+    }
+}
+
+/// The page as it is stored now, saying why another of its forms was refused.
+pub(crate) async fn refused_page(
+    state: &AppState,
+    headers: &HeaderMap,
+    message: String,
+) -> Response {
+    let (session, store) = match open(state, headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let said = Said {
+        refused: Some((StatusCode::UNPROCESSABLE_ENTITY, message)),
+        ..Said::default()
+    };
+    match read(state, &store).await {
+        Ok(read) => page(state, &session, &read, None, said),
         Err(response) => *response,
     }
 }
