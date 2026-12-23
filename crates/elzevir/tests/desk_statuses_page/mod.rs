@@ -167,12 +167,12 @@ fn a_returned_item_goes_where_the_library_says() {
     let file = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     file.execute_batch(
         "INSERT INTO sublocations (id, branch_id, name)
-             SELECT 91, branch_id, 'Cart' FROM items WHERE barcode = '0001';",
+             SELECT 91, home_branch, 'Cart' FROM items WHERE barcode = '0001';",
     )
     .unwrap();
     let branch: i64 = file
         .query_row(
-            "SELECT branch_id FROM items WHERE barcode = '0001'",
+            "SELECT home_branch FROM items WHERE barcode = '0001'",
             [],
             |row| row.get(0),
         )
@@ -258,7 +258,7 @@ fn the_library_lists_what_is_not_renewed() {
     let file = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     file.execute_batch(
         "INSERT INTO collections (id, branch_id, name)
-             SELECT 91, branch_id, 'New books' FROM items WHERE barcode = '0001';
+             SELECT 91, home_branch, 'New books' FROM items WHERE barcode = '0001';
          UPDATE items SET collection_id = 91 WHERE barcode = '0001';",
     )
     .unwrap();
