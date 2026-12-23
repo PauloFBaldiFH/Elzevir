@@ -2,6 +2,8 @@
 //! Operational events contain no HTTP or dependency payloads.
 
 use std::path::Path;
+
+use elzevir_app::age_moves::AgeMovesDone;
 use tracing_subscriber::prelude::*;
 
 const TARGET: &str = "elzevir::ops";
@@ -103,6 +105,8 @@ pub(crate) enum Event {
     /// The accounts the daily run closed after a refusal of the privacy policy or a request to
     /// erase, or `None` when it failed (docs/specs/opac/privacy-policy-consent.md, item 15).
     AccountsClosed(Option<u64>),
+    /// Patrons moved to the next category by their age; `None` when the run failed.
+    PatronsMovedByAge(Option<AgeMovesDone>),
     /// Notices sent and failed in one run, `by` e-mail or to the phone.
     NoticesSent {
         by: &'static str,
@@ -348,6 +352,15 @@ fn expiry_notices(instance: &str, queued: Option<u64>) {
     }
 }
 
+/// Who changed category by their age, and who stays for the staff; `None` when it failed.
+fn patrons_moved(instance: &str, done: Option<AgeMovesDone>) {
+    if let Some(AgeMovesDone { moved, staying }) = done {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.moved_by_age", moved, staying, "patrons over the ages of their category moved to the next one");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.move_by_age_failed", "change of category by age failed; retried next hour");
+    }
+}
+
 /// Overdue notices queued by the daily run, or `None` when it failed.
 fn overdue_notices(instance: &str, queued: Option<u64>) {
     if let Some(queued) = queued {
@@ -451,6 +464,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
         Event::BinPurged(counts) => bin_purged(instance, counts),
         Event::AccountsClosed(closed) => accounts_closed(instance, closed),
+        Event::PatronsMovedByAge(done) => patrons_moved(instance, done),
         Event::NoticesSent { by, sent, failed } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
         }

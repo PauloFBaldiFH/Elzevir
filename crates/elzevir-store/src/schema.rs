@@ -1253,6 +1253,10 @@ const MIGRATIONS: &[&str] = &[
     // 292: the ages of the patron categories (category-ages.md, item 1), columns and index
     // added by `category_ages::add_columns` when missing.
     "SELECT 1;",
+    // 293: whether who grew past the ages of their category goes to the next one by itself
+    // (category-ages.md, item 16), a column added by
+    // `circulation_settings::add_age_move_column` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1428,6 +1432,8 @@ const LIBRARY_CHOICES_VERSION: i64 = 290;
 const SELF_RENEWAL_VERSION: i64 = 291;
 /// The version that adds the ages of the patron categories.
 const CATEGORY_AGES_VERSION: i64 = 292;
+/// The version that adds the choice of changing the category by age.
+const AGE_MOVE_VERSION: i64 = 293;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1711,6 +1717,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         SELF_RENEWAL_VERSION => crate::self_renewal::add_columns(connection)?,
         CATEGORY_AGES_VERSION => crate::category_ages::add_columns(connection)?,
+        AGE_MOVE_VERSION => crate::circulation_settings::add_age_move_column(connection)?,
         _ => {}
     }
     Ok(())

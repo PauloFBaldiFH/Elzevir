@@ -129,7 +129,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     automatic_renewal_base, automatic_renewal_notices,
                     patrons_control_automatic_renewal, on_site_checkouts, record_local_use,
                     enrolment_renewal_base, patrons_suspend_holds, expire_waiting_holds,
-                    total_holds_limit
+                    total_holds_limit, category_change_by_age
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -205,6 +205,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patrons_suspend_holds: flag(row, 60)?,
                     expire_waiting_holds: flag(row, 61)?,
                     total_holds_limit: whole(row, 62)?,
+                    category_change_by_age: row.get(63)?,
                 })
             },
         )

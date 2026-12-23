@@ -23,7 +23,7 @@ type Failed = CommandFailed<WriteRefusal>;
 
 /// A row of `patron_batch_rows` the batch changed, given back, or left at the undoing.
 const CHANGED: i64 = 0;
-const GIVEN_BACK: i64 = 1;
+pub(crate) const GIVEN_BACK: i64 = 1;
 const LEFT: i64 = 2;
 
 /// The value a change touches in patron `p`, as its rows keep it and as

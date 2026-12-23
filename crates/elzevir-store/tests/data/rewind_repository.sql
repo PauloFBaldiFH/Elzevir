@@ -1,3 +1,5 @@
+-- Undo migration 293 (the change of category by age).
+ALTER TABLE circulation_settings DROP COLUMN category_change_by_age;
 -- Undo migration 292 (the ages of the patron categories).
 DROP INDEX patrons_by_category_and_birth;
 ALTER TABLE patron_categories DROP COLUMN next_category_id;

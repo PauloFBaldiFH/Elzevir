@@ -9,6 +9,7 @@
 mod access_config;
 mod addresses;
 mod admin;
+mod age_run;
 mod authority_export_cli;
 mod auto_renew_koha_cli;
 mod background;
