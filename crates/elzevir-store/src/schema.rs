@@ -1270,7 +1270,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("records_apart.sql"),
     // 297: the batches that change one property in many records (record-batches.md).
     include_str!("record_batches.sql"),
-    // 298: the login of the servers records are copied from (copy-cataloging.md, item 10).
+    // 298: what patrons say they already returned (return-claims.md), and its two choices,
+    // columns added by `circulation_settings::add_return_claim_columns` when missing.
+    include_str!("return_claims.sql"),
+    // 299: the login of the servers records are copied from (copy-cataloging.md, item 10).
     include_str!("source_server_logins.sql"),
 ];
 
@@ -1451,6 +1454,8 @@ const BLOCK_ROWS_VERSION: i64 = 292;
 const SUGGESTER_HOLD_VERSION: i64 = 293;
 /// The version that adds how a category's patrons renew their own enrolment.
 const SELF_RENEWAL_VERSION: i64 = 295;
+/// The migration of the claims of returned Items and of their choices (W3-19).
+const RETURN_CLAIMS_VERSION: i64 = 298;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1699,6 +1704,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         EXTERNAL_ID_VERSION => crate::patrons::add_external_id(connection)?,
         EVENT_NOTICES_VERSION => {
             crate::circulation_settings::add_event_notice_columns(connection)?;
+        }
+        RETURN_CLAIMS_VERSION => {
+            crate::circulation_settings::add_return_claim_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,

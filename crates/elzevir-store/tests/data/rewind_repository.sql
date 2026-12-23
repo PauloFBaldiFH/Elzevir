@@ -1,5 +1,7 @@
--- Undo migration 298 (the login of the servers records are copied from).
+-- Undo migration 299 (the login of the servers records are copied from).
 DROP TABLE source_server_logins;
+-- Undo migration 298 (the claims; its choices go with `circulation_settings` below).
+DROP TABLE return_claims;
 -- Undo migration 297 (the batches of records).
 DROP TABLE record_batch_rows;
 DROP TABLE record_batches;
