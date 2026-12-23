@@ -554,7 +554,7 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
 }
 
 /// Relations from a number a row keeps after what it names was deleted.
-const KEPT_NUMBERS: [(&str, &str); 7] = [
+const KEPT_NUMBERS: [(&str, &str); 8] = [
     ("loan", "item"),
     ("movement", "item"),
     ("hold", "instance"),
@@ -562,6 +562,7 @@ const KEPT_NUMBERS: [(&str, &str); 7] = [
     ("account_line", "item"),
     ("account_line", "branch"),
     ("transfer", "item"),
+    ("desk_exception", "item"),
 ];
 
 /// Links that are in another table, with its column.

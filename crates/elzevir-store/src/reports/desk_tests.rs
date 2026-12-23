@@ -115,20 +115,24 @@ fn the_account_that_opened_an_exception_is_for_whoever_manages_the_accounts() {
         .unwrap();
     let mut lines = desk.lines(BOTH, &by);
     lines.sort();
-    assert_eq!(lines, ["- 2024-03-01", "7 2024-03-10", "8 2024-03-12"]);
+    assert_eq!(lines, ["- 2024-03-01", "both 2024-03-10", "west 2024-03-12"]);
 }
 
 #[test]
 fn the_ready_reports_of_the_desk_have_the_counts_of_its_tables() {
     let desk = library();
-    // Checkouts and renewals in columns, with their totals.
+    // The total, the checkouts, and the renewals of each reason.
     assert_eq!(
         ready(&desk, BOTH, Ready::Exceptions, &period()),
-        ["East 1 1 0", "East - 1 0", "West 2 0 1"]
+        [
+            "East - 1 1 0",
+            "East Course reading 1 1 0",
+            "West Head of the desk 1 0 1",
+        ]
     );
     assert_eq!(
         ready(&desk, BOTH, Ready::SignIns, &period()),
-        ["East 1 7", "East 2 2", "West 1 1"]
+        ["East Adult 7", "East Child 2", "West Adult 1"]
     );
     for entity in ["desk_exception", "opac_sign_ins"] {
         let of = match entity {
