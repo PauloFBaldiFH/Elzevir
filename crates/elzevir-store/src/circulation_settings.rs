@@ -8,12 +8,15 @@
 use elzevir_app::audit_entities::{AuditEntity, CIRCULATION_SETTINGS};
 use elzevir_app::circulation_settings::{
     Choice, ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError,
-    CirculationSettingsRefusal, CirculationSettingsStore, Impact, LoggedChange,
+    CirculationSettingsRefusal, CirculationSettingsStore, Impact, LoggedChange, Policies,
+    PolicyRows,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
+use elzevir_data::policy_choice::ChoiceDomain;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::opac_policy::OpacPolicy;
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use rusqlite::{Connection, params};
@@ -681,6 +684,49 @@ const AUTO_RETURN_COLUMN: [(&str, &str); 1] = [(
          CHECK (auto_return_checked_out IN (0, 1))",
 )];
 
+/// The choices about the money of a lost Item (migration 304; policy-choices.md, item 37),
+/// each empty at first.
+const LOST_ITEM_COLUMNS: [(&str, &str); 4] = [
+    (
+        "charge_lost_items",
+        "ALTER TABLE circulation_settings ADD COLUMN charge_lost_items INTEGER
+             CHECK (charge_lost_items IN (0, 1))",
+    ),
+    (
+        "forgive_lost_item_fine",
+        "ALTER TABLE circulation_settings ADD COLUMN forgive_lost_item_fine INTEGER
+             CHECK (forgive_lost_item_fine IN (0, 1))",
+    ),
+    (
+        "lost_refund_days",
+        "ALTER TABLE circulation_settings ADD COLUMN lost_refund_days INTEGER
+             CHECK (lost_refund_days BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "paid_lost_refund_days",
+        "ALTER TABLE circulation_settings ADD COLUMN paid_lost_refund_days INTEGER
+             CHECK (paid_lost_refund_days BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 304: adds the columns of the choices about the money of a lost Item.
+pub(crate) fn add_lost_item_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LOST_ITEM_COLUMNS)
+}
+
+/// Whether credits pay by themselves (migration 304; policy-choices.md, item 38), empty at
+/// first.
+const AUTO_CREDITS_COLUMN: [(&str, &str); 1] = [(
+    "auto_use_credits",
+    "ALTER TABLE circulation_settings ADD COLUMN auto_use_credits INTEGER
+         CHECK (auto_use_credits IN (0, 1))",
+)];
+
+/// Migration 304: adds the column of the credits that pay by themselves.
+pub(crate) fn add_auto_credits_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &AUTO_CREDITS_COLUMN)
+}
+
 /// Migration 292: adds the column of the Items on loan to another patron.
 pub(crate) fn add_auto_return_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &AUTO_RETURN_COLUMN)
@@ -749,7 +795,16 @@ fn stored(choice: Choice, value: Option<ChoiceValue>) -> rusqlite::types::Value 
     }
 }
 
-/// The column of `circulation_settings` that holds the choice.
+/// The row's table of a choice, by its domain (ADR 0021, item 4).
+const fn table(domain: ChoiceDomain) -> &'static str {
+    match domain {
+        ChoiceDomain::Circulation => "circulation_settings",
+        ChoiceDomain::Opac => "opac_account_settings",
+        ChoiceDomain::Catalog => "catalog_settings",
+    }
+}
+
+/// The column that holds the choice in its domain's row.
 const fn column(choice: ChoiceKey) -> &'static str {
     match choice {
         ChoiceKey::ReturnBeforeExpiry => "return_before_expiry",
@@ -764,6 +819,14 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AllowNotForLoanOverride => "allow_not_for_loan_override",
         ChoiceKey::LostItemCheckout => "lost_item_checkout",
         ChoiceKey::AutoReturnCheckedOut => "auto_return_checked_out",
+        ChoiceKey::ChargeLostItems => "charge_lost_items",
+        ChoiceKey::ForgiveLostItemFine => "forgive_lost_item_fine",
+        ChoiceKey::LostRefundDays => "lost_refund_days",
+        ChoiceKey::PaidLostRefundDays => "paid_lost_refund_days",
+        ChoiceKey::AutoUseCredits => "auto_use_credits",
+        ChoiceKey::PatronDetails => "patron_details",
+        ChoiceKey::ApproveDetails => "approve_details",
+        ChoiceKey::PasswordChange => "password_change",
         ChoiceKey::OverduesBlockCheckout => "overdues_block_checkout",
         ChoiceKey::RestrictionBlocksRenewing => "restriction_blocks_renewing",
         ChoiceKey::BlockWithdrawnReturns => "block_withdrawn_returns",
@@ -842,10 +905,11 @@ fn write(
     value: Option<ChoiceValue>,
     row_version: Option<i64>,
 ) -> Result<bool, StoreError> {
-    // The column is one of the names above, never text from outside.
+    // The table and the column are names from above, never text from outside.
     let sql = format!(
-        "UPDATE circulation_settings SET {} = ?1, row_version = row_version + 1
+        "UPDATE {} SET {} = ?1, row_version = row_version + 1
           WHERE id = 1 AND (?2 IS NULL OR row_version = ?2)",
+        table(choice.0.info().domain),
         column(choice.0)
     );
     Ok(connection.execute(&sql, params![stored(choice, value), row_version])? == 1)
@@ -1114,8 +1178,26 @@ impl CirculationSettingsStore for ElzevirStore {
             .map_err(|e| unavailable(&e))
     }
 
-    fn file_policy(&self) -> CirculationPolicy {
-        CirculationPolicy::resolve(&self.circulation, &CirculationRow::EMPTY)
+    fn rows(&self) -> Result<PolicyRows, CirculationSettingsError> {
+        self.readers()
+            .read(|connection| -> rusqlite::Result<PolicyRows> {
+                Ok(PolicyRows {
+                    circulation: crate::policy::circulation_row(connection)?,
+                    opac: crate::policy::opac_row(connection)?,
+                })
+            })
+            .map_err(|e| unavailable(&e))
+    }
+
+    fn file_policies(&self) -> Policies {
+        self.resolved(&PolicyRows::EMPTY)
+    }
+
+    fn resolved(&self, rows: &PolicyRows) -> Policies {
+        Policies {
+            circulation: CirculationPolicy::resolve(&self.circulation, &rows.circulation),
+            opac: OpacPolicy::resolve(&self.opac, &rows.opac),
+        }
     }
 
     fn impact(
