@@ -84,7 +84,7 @@ impl Progress {
     }
 
     /// Writes the links that still fit, now that everything is back, and answers.
-    fn finish(mut self, connection: &Connection) -> Checked<CatalogOutput> {
+    fn finish(mut self, connection: &Connection) -> Checked<Restored> {
         for links in &self.links {
             let mut relations = Vec::with_capacity(links.relations.len());
             for relation in &links.relations {
@@ -111,7 +111,7 @@ impl Progress {
             crate::linking_entries::of_restored(connection, instance.0)?;
         }
         self.restored.unfit = self.unfits.into_vec();
-        Ok(CatalogOutput::Restored(self.restored))
+        Ok(self.restored)
     }
 }
 
@@ -120,6 +120,11 @@ pub(crate) fn restore(tx: &WriteTx<'_>, command: &Restore) -> Checked<CatalogOut
     let connection = tx.connection();
     let mut progress = Progress::default();
     let subject = command.entity;
+    if let Some(deletion) = taken_by(connection, subject)?
+        && let Some(refusal) = crate::record_merge::merged_away(connection, deletion)?
+    {
+        return Err(stopped(refusal));
+    }
     if subject.entity == EntityKind::Instance && described::is_described(connection, subject)? {
         let instance = InstanceId(subject.id);
         let items = match &command.items {
@@ -129,7 +134,7 @@ pub(crate) fn restore(tx: &WriteTx<'_>, command: &Restore) -> Checked<CatalogOut
         };
         described::restore_instance(tx, instance, &mut progress)?;
         restore_chosen(connection, instance, items, &mut progress)?;
-        return progress.finish(connection);
+        return Ok(CatalogOutput::Restored(progress.finish(connection)?));
     }
     let Kept {
         image,
@@ -148,7 +153,8 @@ pub(crate) fn restore(tx: &WriteTx<'_>, command: &Restore) -> Checked<CatalogOut
                 &mut progress,
             )?;
         }
-        EntityImage::Item(item) => {
+        EntityImage::Item(mut item) => {
+            item.instance = standing(connection, item.instance)?;
             if !in_catalog(connection, item.instance)? {
                 return Err(stopped(RestoreRefusal::InstanceMissing(item.instance)));
             }
@@ -160,7 +166,30 @@ pub(crate) fn restore(tx: &WriteTx<'_>, command: &Restore) -> Checked<CatalogOut
             changed(tx, &mut progress, item.instance)?;
         }
     }
-    progress.finish(connection)
+    Ok(CatalogOutput::Restored(progress.finish(connection)?))
+}
+
+/// The audit entry of the command that put `subject` in the bin.
+fn taken_by(connection: &Connection, subject: EntityRef) -> Result<Option<i64>, StoreError> {
+    Ok(connection
+        .query_row_cached(
+            &format!(
+                "SELECT audit_seq FROM {} WHERE id = ?1",
+                table(subject.entity)
+            ),
+            params![subject.id],
+            |row| row.get(0),
+        )
+        .optional()?
+        .flatten())
+}
+
+/// The record an Item of `instance` comes back to: another, if it was merged since
+/// (record-merge.md, item 5).
+fn standing(connection: &Connection, instance: InstanceId) -> Result<InstanceId, StoreError> {
+    let stands =
+        crate::record_merge::standing(connection, entity(EntityKind::Instance, instance.0))?;
+    Ok(InstanceId(stands.id))
 }
 
 fn in_catalog(connection: &Connection, instance: InstanceId) -> Result<bool, StoreError> {
@@ -200,6 +229,20 @@ pub(crate) fn restore_deletion(
     if !command.records && gone.iter().any(|gone| gone.entity != EntityKind::Item) {
         return Err(stopped(RestoreRefusal::DeletionOfRecords(deletion)));
     }
+    if let Some(refusal) = crate::record_merge::merged_away(connection, deletion)? {
+        return Err(stopped(refusal));
+    }
+    Ok(CatalogOutput::Restored(all_back(tx, gone)?))
+}
+
+/// Brings back what the command of audit entry `deletion` put in the bin, for the undoing of
+/// a merge.
+pub(crate) fn bring_back(tx: &WriteTx<'_>, deletion: i64) -> Checked<Restored> {
+    all_back(tx, in_bin(tx.connection(), deletion)?)
+}
+
+fn all_back(tx: &WriteTx<'_>, gone: Vec<EntityRef>) -> Checked<Restored> {
+    let connection = tx.connection();
     let mut progress = Progress::default();
     for subject in gone {
         // One above it that came back earlier in this loop may have brought it along.
@@ -210,7 +253,8 @@ pub(crate) fn restore_deletion(
             EntityImage::Hub(hub) => restore_hub(connection, &hub, &mut progress)?,
             EntityImage::Work(work) => restore_work(connection, &work, since, &mut progress)?,
             EntityImage::Instance(instance) => restore_instance(tx, &instance, &mut progress)?,
-            EntityImage::Item(item) => {
+            EntityImage::Item(mut item) => {
+                item.instance = standing(connection, item.instance)?;
                 let back = restore_item_if_fits(connection, &item, since, &mut progress)?;
                 if back {
                     changed(tx, &mut progress, item.instance)?;

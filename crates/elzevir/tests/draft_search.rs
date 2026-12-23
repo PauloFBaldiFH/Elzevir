@@ -121,7 +121,7 @@ fn the_configured_servers_answer_from_the_command_line() {
     let data = dir.path().to_str().unwrap();
     let none = draft_search(data, &["--isbn", "9780000000002"]);
     assert!(!none.status.success());
-    assert!(text(&none.stderr).contains("no draft source is configured"));
+    assert!(text(&none.stderr).contains("no draft source is in use"));
 
     let (url, seen) = sru();
     // A closed local port answers nothing.
@@ -163,6 +163,54 @@ fn the_configured_servers_answer_from_the_command_line() {
           &startRecord=4&maximumRecords=17&recordSchema=marcxml&recordPacking=xml HTTP/1.1"
         ]
     );
+}
+
+#[test]
+fn the_list_in_the_database_is_asked_in_place_of_the_file_while_elzevir_runs() {
+    use elzevir_app::source_servers::{
+        ServerAccess, ServerCommand, ServerEntry, ServerRecords, ServerState, SourceServers as _,
+        SruAccess, SruVersion,
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path().to_str().unwrap();
+    let (url, _) = sru();
+    std::fs::write(
+        dir.path().join("elzevir.toml"),
+        "[[draft_sources]]\nname = \"Of the file\"\nkind = \"sru\"\nurl = \"http://127.0.0.1:1\"\n",
+    )
+    .unwrap();
+    let store = elzevir_store::ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .unwrap();
+    let server = |name: &str, state| ServerEntry {
+        name: name.to_owned(),
+        records: ServerRecords::Bibliographic,
+        access: ServerAccess::Sru(SruAccess {
+            url: url.clone(),
+            version: SruVersion::V1_2,
+            record_schema: "marcxml".to_owned(),
+            fields: std::collections::BTreeMap::new(),
+        }),
+        timeout_seconds: 5,
+        country: None,
+        state,
+    };
+    let listed = vec![
+        server("Of the list", ServerState::InUse),
+        server("Not asked", ServerState::Listed),
+    ];
+    store
+        .change_server(None, ServerCommand::EnterFromFile(listed))
+        .unwrap();
+    let found = draft_search(data, &["--isbn", "9780000000002"]);
+    assert!(found.status.success(), "{}", text(&found.stderr));
+    let stdout = text(&found.stdout);
+    assert!(stdout.starts_with("Of the list: 37 found"), "{stdout}");
+    assert!(!stdout.contains("Not asked"), "{stdout}");
+    assert!(!stdout.contains("Of the file"), "{stdout}");
 }
 
 #[test]

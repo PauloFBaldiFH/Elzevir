@@ -961,6 +961,34 @@ const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.desk_blocks.restrict_failed_notices`.
+const RESTRICT_FAILED_NOTICES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.restrict_failed_notices",
+    domain: ChoiceDomain::Circulation,
+    column: "restrict_failed_notices",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RestrictPatronsWithFailedNotices"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-restrict-failed-notices",
+    search_words: "choice-restrict-failed-notices-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 /// `circulation.desk_blocks.restriction_blocks_renewing`.
 const RESTRICTION_BLOCKS_RENEWING: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.restriction_blocks_renewing",
@@ -1039,6 +1067,91 @@ const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     ],
 };
 
+/// `circulation.enrolment.cardnumber_longest`.
+const CARDNUMBER_LONGEST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.cardnumber_longest",
+    domain: ChoiceDomain::Circulation,
+    column: "cardnumber_longest",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CardnumberLength"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-cardnumber-longest",
+    search_words: "choice-cardnumber-longest-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.cardnumber_shortest`.
+const CARDNUMBER_SHORTEST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.cardnumber_shortest",
+    domain: ChoiceDomain::Circulation,
+    column: "cardnumber_shortest",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CardnumberLength"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-cardnumber-shortest",
+    search_words: "choice-cardnumber-shortest-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.change_staff_password`.
+const CHANGE_STAFF_PASSWORD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.change_staff_password",
+    domain: ChoiceDomain::Circulation,
+    column: "change_staff_password",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ForcePasswordResetWhenSetByStaff"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-change-staff-password",
+    search_words: "choice-change-staff-password-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.enrolment.dependent_prefill_fields`.
+const DEPENDENT_PREFILL_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.dependent_prefill_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "dependent_prefill_fields",
+    value: ChoiceType::OptionSet {
+        values: &["surname", "email", "phone", "address"],
+        koha_default: &["phone", "email", "address"],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PrefillGuaranteeField"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-dependent-prefill-fields",
+    search_words: "choice-dependent-prefill-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.enrolment.enrolment_renewal_base`.
 const ENROLMENT_RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.enrolment_renewal_base",
@@ -1105,6 +1218,113 @@ const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.enrolment.notice_email`.
+const NOTICE_EMAIL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.notice_email",
+    domain: ChoiceDomain::Circulation,
+    column: "notice_email",
+    value: ChoiceType::Options {
+        values: &[
+            "first_then_second",
+            "second_then_first",
+            "first",
+            "second",
+            "both",
+        ],
+        koha_default: "first_then_second",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[
+        "EmailFieldPrimary",
+        "EmailFieldPrecedence",
+        "EmailFieldSelection",
+    ],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-notice-email",
+    search_words: "choice-notice-email-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::PeriodicRun],
+};
+
+/// `circulation.enrolment.notify_borrower_departure`.
+const NOTIFY_BORROWER_DEPARTURE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.notify_borrower_departure",
+    domain: ChoiceDomain::Circulation,
+    column: "notify_borrower_departure",
+    value: ChoiceType::WholeNumber { koha_default: 30 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["NotifyBorrowerDeparture"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-notify-borrower-departure",
+    search_words: "choice-notify-borrower-departure-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Sip2],
+};
+
+/// `circulation.enrolment.patron_age_restriction`.
+const PATRON_AGE_RESTRICTION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_age_restriction",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_age_restriction",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronAgeRestriction"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-age-restriction",
+    search_words: "choice-patron-age-restriction-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.patron_folded_fields`.
+const PATRON_FOLDED_FIELDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_folded_fields",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_folded_fields",
+    value: ChoiceType::OptionSet {
+        values: &[
+            "first_name",
+            "preferred_name",
+            "cpf",
+            "external_id",
+            "date_of_birth",
+            "email",
+            "second_email",
+            "phone",
+            "address",
+            "staff_note",
+        ],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CollapseFieldsPatronAddForm", "PatronQuickAddFields"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-folded-fields",
+    search_words: "choice-patron-folded-fields-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.enrolment.patron_hidden_fields`.
 const PATRON_HIDDEN_FIELDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.patron_hidden_fields",
@@ -1113,10 +1333,12 @@ const PATRON_HIDDEN_FIELDS: ChoiceInfo = ChoiceInfo {
     value: ChoiceType::OptionSet {
         values: &[
             "first_name",
+            "preferred_name",
             "cpf",
             "external_id",
             "date_of_birth",
             "email",
+            "second_email",
             "phone",
             "address",
             "staff_note",
@@ -1149,6 +1371,7 @@ const PATRON_REQUIRED_FIELDS: ChoiceInfo = ChoiceInfo {
             "external_id",
             "date_of_birth",
             "email",
+            "second_email",
             "phone",
             "address",
             "staff_note",
@@ -1167,6 +1390,94 @@ const PATRON_REQUIRED_FIELDS: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac],
+};
+
+/// `circulation.enrolment.patron_self_registration_age_restriction`.
+const PATRON_SELF_REGISTRATION_AGE_RESTRICTION: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.patron_self_registration_age_restriction",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_self_registration_age_restriction",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PatronSelfRegistrationAgeRestriction"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-patron-self-registration-age-restriction",
+    search_words: "choice-patron-self-registration-age-restriction-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
+/// `circulation.enrolment.show_patron_first_name`.
+const SHOW_PATRON_FIRST_NAME: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.show_patron_first_name",
+    domain: ChoiceDomain::Circulation,
+    column: "show_patron_first_name",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ShowPatronFirstnameIfDifferentThanPreferredname"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-show-patron-first-name",
+    search_words: "choice-show-patron-first-name-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.enrolment.update_expiry_date_on_category_change`.
+const UPDATE_EXPIRY_DATE_ON_CATEGORY_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.update_expiry_date_on_category_change",
+    domain: ChoiceDomain::Circulation,
+    column: "update_expiry_date_on_category_change",
+    value: ChoiceType::Options {
+        values: &["yes", "softyes", "softno", "no"],
+        koha_default: "softyes",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateExpiryDateOnCategoryChange"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-update-expiry-date-on-category-change",
+    search_words: "choice-update-expiry-date-on-category-change-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.enrolment.update_messaging_prefs_on_category_change`.
+const UPDATE_MESSAGING_PREFS_ON_CATEGORY_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.update_messaging_prefs_on_category_change",
+    domain: ChoiceDomain::Circulation,
+    column: "update_messaging_prefs_on_category_change",
+    value: ChoiceType::Options {
+        values: &["yes", "softyes", "softno", "no"],
+        koha_default: "softyes",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateMessagingPrefsOnCategoryChange"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-update-messaging-prefs-on-category-change",
+    search_words: "choice-update-messaging-prefs-on-category-change-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.high_holds.decrease_loan_high_holds`.
@@ -1622,6 +1933,29 @@ const PASS_EXPIRED_HOLD_ON: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.holds.patron_changes_pickup`.
+const PATRON_CHANGES_PICKUP: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.patron_changes_pickup",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_changes_pickup",
+    value: ChoiceType::OptionSet {
+        values: &["pending", "intransit", "suspended"],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACAllowUserToChangeBranch"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-patron-changes-pickup",
+    search_words: "choice-patron-changes-pickup-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `circulation.holds.patron_notes`.
 const PATRON_NOTES: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.patron_notes",
@@ -1977,6 +2311,28 @@ const ON_SITE_CHECKOUTS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.loans.patron_loan_notes`.
+const PATRON_LOAN_NOTES: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.patron_loan_notes",
+    domain: ChoiceDomain::Circulation,
+    column: "patron_loan_notes",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowCheckoutNotes"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-patron-loan-notes",
+    search_words: "choice-patron-loan-notes-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
 /// `circulation.loans.patrons_control_automatic_renewal`.
 const PATRONS_CONTROL_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.patrons_control_automatic_renewal",
@@ -2124,6 +2480,49 @@ const PRINT_NOTICES_MAX_LINES: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk],
+};
+
+/// `circulation.privacy.policy_consent`.
+const POLICY_CONSENT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.privacy.policy_consent",
+    domain: ChoiceDomain::Circulation,
+    column: "policy_consent",
+    value: ChoiceType::Options {
+        values: &["not_asked", "Permissive", "Enforced"],
+        koha_default: "not_asked",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PrivacyPolicyConsent"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-policy-consent",
+    search_words: "choice-policy-consent-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::Api],
+};
+
+/// `circulation.privacy.unsubscribe_reflection_days`.
+const UNSUBSCRIBE_REFLECTION_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.privacy.unsubscribe_reflection_days",
+    domain: ChoiceDomain::Circulation,
+    column: "unsubscribe_reflection_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UnsubscribeReflectionDelay"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-privacy",
+    question: "choice-unsubscribe-reflection-days",
+    search_words: "choice-unsubscribe-reflection-days-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac, Channel::PeriodicRun],
 };
 
 /// `circulation.renewal_notices.renewal_notice`.
@@ -2457,22 +2856,48 @@ pub enum ChoiceKey {
     OverduesBlockCheckout,
     /// `circulation.desk_blocks.overdues_block_renewing`.
     OverduesBlockRenewing,
+    /// `circulation.desk_blocks.restrict_failed_notices`.
+    RestrictFailedNotices,
     /// `circulation.desk_blocks.restriction_blocks_renewing`.
     RestrictionBlocksRenewing,
     /// `circulation.desk_search.item_barcode_fallback_search`.
     ItemBarcodeFallbackSearch,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
+    /// `circulation.enrolment.cardnumber_longest`.
+    CardnumberLongest,
+    /// `circulation.enrolment.cardnumber_shortest`.
+    CardnumberShortest,
+    /// `circulation.enrolment.change_staff_password`.
+    ChangeStaffPassword,
+    /// `circulation.enrolment.dependent_prefill_fields`.
+    DependentPrefillFields,
     /// `circulation.enrolment.enrolment_renewal_base`.
     EnrolmentRenewalBase,
     /// `circulation.enrolment.expired_patron_may_not`.
     ExpiredPatronMayNot,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
+    /// `circulation.enrolment.notice_email`.
+    NoticeEmail,
+    /// `circulation.enrolment.notify_borrower_departure`.
+    NotifyBorrowerDeparture,
+    /// `circulation.enrolment.patron_age_restriction`.
+    PatronAgeRestriction,
+    /// `circulation.enrolment.patron_folded_fields`.
+    PatronFoldedFields,
     /// `circulation.enrolment.patron_hidden_fields`.
     PatronHiddenFields,
     /// `circulation.enrolment.patron_required_fields`.
     PatronRequiredFields,
+    /// `circulation.enrolment.patron_self_registration_age_restriction`.
+    PatronSelfRegistrationAgeRestriction,
+    /// `circulation.enrolment.show_patron_first_name`.
+    ShowPatronFirstName,
+    /// `circulation.enrolment.update_expiry_date_on_category_change`.
+    UpdateExpiryDateOnCategoryChange,
+    /// `circulation.enrolment.update_messaging_prefs_on_category_change`.
+    UpdateMessagingPrefsOnCategoryChange,
     /// `circulation.high_holds.decrease_loan_high_holds`.
     DecreaseLoanHighHolds,
     /// `circulation.high_holds.decrease_loan_high_holds_control`.
@@ -2515,6 +2940,8 @@ pub enum ChoiceKey {
     LaterDayBlocksRenewal,
     /// `circulation.holds.pass_expired_hold_on`.
     PassExpiredHoldOn,
+    /// `circulation.holds.patron_changes_pickup`.
+    PatronChangesPickup,
     /// `circulation.holds.patron_notes`.
     PatronNotes,
     /// `circulation.holds.patrons_choose_later_day`.
@@ -2547,6 +2974,8 @@ pub enum ChoiceKey {
     BarcodeFilter,
     /// `circulation.loans.on_site_checkouts`.
     OnSiteCheckouts,
+    /// `circulation.loans.patron_loan_notes`.
+    PatronLoanNotes,
     /// `circulation.loans.patrons_control_automatic_renewal`.
     PatronsControlAutomaticRenewal,
     /// `circulation.loans.record_local_use`.
@@ -2561,6 +2990,10 @@ pub enum ChoiceKey {
     EmailOverduesNoEmail,
     /// `circulation.printed_notices.print_notices_max_lines`.
     PrintNoticesMaxLines,
+    /// `circulation.privacy.policy_consent`.
+    PolicyConsent,
+    /// `circulation.privacy.unsubscribe_reflection_days`.
+    UnsubscribeReflectionDays,
     /// `circulation.renewal_notices.renewal_notice`.
     RenewalNotice,
     /// `circulation.service.service_idle`.
@@ -2585,7 +3018,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 103] = [
+    pub const ALL: [Self; 120] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2627,14 +3060,27 @@ impl ChoiceKey {
         Self::OverdueRestrictionEnd,
         Self::OverduesBlockCheckout,
         Self::OverduesBlockRenewing,
+        Self::RestrictFailedNotices,
         Self::RestrictionBlocksRenewing,
         Self::ItemBarcodeFallbackSearch,
         Self::ReturnBeforeExpiry,
+        Self::CardnumberLongest,
+        Self::CardnumberShortest,
+        Self::ChangeStaffPassword,
+        Self::DependentPrefillFields,
         Self::EnrolmentRenewalBase,
         Self::ExpiredPatronMayNot,
         Self::MembershipExpiryDaysNotice,
+        Self::NoticeEmail,
+        Self::NotifyBorrowerDeparture,
+        Self::PatronAgeRestriction,
+        Self::PatronFoldedFields,
         Self::PatronHiddenFields,
         Self::PatronRequiredFields,
+        Self::PatronSelfRegistrationAgeRestriction,
+        Self::ShowPatronFirstName,
+        Self::UpdateExpiryDateOnCategoryChange,
+        Self::UpdateMessagingPrefsOnCategoryChange,
         Self::DecreaseLoanHighHolds,
         Self::DecreaseLoanHighHoldsControl,
         Self::DecreaseLoanHighHoldsDuration,
@@ -2656,6 +3102,7 @@ impl ChoiceKey {
         Self::LaterDay,
         Self::LaterDayBlocksRenewal,
         Self::PassExpiredHoldOn,
+        Self::PatronChangesPickup,
         Self::PatronNotes,
         Self::PatronsChooseLaterDay,
         Self::PatronsSuspendHolds,
@@ -2672,6 +3119,7 @@ impl ChoiceKey {
         Self::AutomaticRenewalNotices,
         Self::BarcodeFilter,
         Self::OnSiteCheckouts,
+        Self::PatronLoanNotes,
         Self::PatronsControlAutomaticRenewal,
         Self::RecordLocalUse,
         Self::RenewWhenFineIsPaid,
@@ -2679,6 +3127,8 @@ impl ChoiceKey {
         Self::StaffSetAutomaticRenewal,
         Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
+        Self::PolicyConsent,
+        Self::UnsubscribeReflectionDays,
         Self::RenewalNotice,
         Self::ServiceIdle,
         Self::ApproveDetails,
@@ -2737,14 +3187,29 @@ impl ChoiceKey {
             Self::OverdueRestrictionEnd => &OVERDUE_RESTRICTION_END,
             Self::OverduesBlockCheckout => &OVERDUES_BLOCK_CHECKOUT,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
+            Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
             Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
+            Self::CardnumberLongest => &CARDNUMBER_LONGEST,
+            Self::CardnumberShortest => &CARDNUMBER_SHORTEST,
+            Self::ChangeStaffPassword => &CHANGE_STAFF_PASSWORD,
+            Self::DependentPrefillFields => &DEPENDENT_PREFILL_FIELDS,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
             Self::ExpiredPatronMayNot => &EXPIRED_PATRON_MAY_NOT,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
+            Self::NoticeEmail => &NOTICE_EMAIL,
+            Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
+            Self::PatronAgeRestriction => &PATRON_AGE_RESTRICTION,
+            Self::PatronFoldedFields => &PATRON_FOLDED_FIELDS,
             Self::PatronHiddenFields => &PATRON_HIDDEN_FIELDS,
             Self::PatronRequiredFields => &PATRON_REQUIRED_FIELDS,
+            Self::PatronSelfRegistrationAgeRestriction => &PATRON_SELF_REGISTRATION_AGE_RESTRICTION,
+            Self::ShowPatronFirstName => &SHOW_PATRON_FIRST_NAME,
+            Self::UpdateExpiryDateOnCategoryChange => &UPDATE_EXPIRY_DATE_ON_CATEGORY_CHANGE,
+            Self::UpdateMessagingPrefsOnCategoryChange => {
+                &UPDATE_MESSAGING_PREFS_ON_CATEGORY_CHANGE
+            }
             Self::DecreaseLoanHighHolds => &DECREASE_LOAN_HIGH_HOLDS,
             Self::DecreaseLoanHighHoldsControl => &DECREASE_LOAN_HIGH_HOLDS_CONTROL,
             Self::DecreaseLoanHighHoldsDuration => &DECREASE_LOAN_HIGH_HOLDS_DURATION,
@@ -2766,6 +3231,7 @@ impl ChoiceKey {
             Self::LaterDay => &LATER_DAY,
             Self::LaterDayBlocksRenewal => &LATER_DAY_BLOCKS_RENEWAL,
             Self::PassExpiredHoldOn => &PASS_EXPIRED_HOLD_ON,
+            Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
             Self::PatronNotes => &PATRON_NOTES,
             Self::PatronsChooseLaterDay => &PATRONS_CHOOSE_LATER_DAY,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
@@ -2782,6 +3248,7 @@ impl ChoiceKey {
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
             Self::BarcodeFilter => &BARCODE_FILTER,
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
+            Self::PatronLoanNotes => &PATRON_LOAN_NOTES,
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
             Self::RecordLocalUse => &RECORD_LOCAL_USE,
             Self::RenewWhenFineIsPaid => &RENEW_WHEN_FINE_IS_PAID,
@@ -2789,6 +3256,8 @@ impl ChoiceKey {
             Self::StaffSetAutomaticRenewal => &STAFF_SET_AUTOMATIC_RENEWAL,
             Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
+            Self::PolicyConsent => &POLICY_CONSENT,
+            Self::UnsubscribeReflectionDays => &UNSUBSCRIBE_REFLECTION_DAYS,
             Self::RenewalNotice => &RENEWAL_NOTICE,
             Self::ServiceIdle => &SERVICE_IDLE,
             Self::ApproveDetails => &APPROVE_DETAILS,

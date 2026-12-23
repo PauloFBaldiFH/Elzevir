@@ -665,6 +665,7 @@ mod tests {
             suspended: None,
             note: None,
             giving_up: GivingUp::Ask,
+            pickup_may_change: false,
         }
     }
 
@@ -682,6 +683,7 @@ mod tests {
             hold("Norte", waiting, None),
             PatronHold {
                 giving_up: GivingUp::Asked,
+                pickup_may_change: false,
                 ..hold("Central", waiting, Some("2026-12-22"))
             },
         ];

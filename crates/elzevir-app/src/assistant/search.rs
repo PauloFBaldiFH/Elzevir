@@ -12,6 +12,7 @@ use super::{References, Shown};
 use crate::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField, Rows};
 use crate::catalog::CodeLists;
 use crate::opac::MAX_QUERY_CHARS;
+use crate::opac_rules::OpacSight;
 use crate::search::{
     AVAILABLE, Facet, Filter, SearchHit, SearchQuery, SearchScope, Sort, YEARS, YearRange,
 };
@@ -479,6 +480,7 @@ fn find(tools: &Toolbox<'_>, checked: &Checked) -> Result<(usize, Vec<SearchHit>
                 filters: &checked.filters,
                 years: checked.years,
                 acquired: None,
+                within: None,
                 sort: checked.sort,
             },
             SearchScope::Staff,
@@ -494,7 +496,8 @@ fn lines(tools: &Toolbox<'_>, hits: &[SearchHit]) -> Result<Vec<RecordLine>, Sto
     let mut counts: BTreeMap<i64, (usize, usize)> = BTreeMap::new();
     let states = tools
         .catalog
-        .item_statuses(&instances)
+        // The staff's assistant counts the Items hidden from the public too.
+        .item_statuses(&instances, OpacSight::Exempt)
         .map_err(|_| Stopped::Unavailable)?;
     for (instance, state) in states {
         let (items, available) = counts.entry(instance.0).or_default();

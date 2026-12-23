@@ -1,0 +1,55 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("loan-notes-title") }}{% endblock %}
+{% block content %}
+<div class="registries loan-notes">
+<h1>{{ t.get("loan-notes-title") }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p class="form-hint">{{ t.get("loan-notes-hint") }}</p>
+{% if off %}<p class="codes-alert" role="status">{{ t.get("loan-notes-off") }}</p>{% endif %}
+<form method="get" action="{{ path }}" class="waiting-filter">
+  <label>{{ t.get("loan-notes-which") }} <select name="mostrar"><option value="">{{ t.get("loan-notes-new") }}</option><option value="todas"{% if all %} selected{% endif %}>{{ t.get("loan-notes-all") }}</option></select></label>
+  <label>{{ t.get("loan-notes-branch") }} <select name="biblioteca"><option value="">{{ t.get("loan-notes-every-branch") }}</option>{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t.get("loan-notes-filter") }}</button>
+</form>
+<p class="muted">{{ status }}</p>
+{% if !rows.is_empty() %}
+<form method="post" action="{{ path }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+{% if all %}<input type="hidden" name="mostrar" value="todas">{% endif %}
+{% if let Some(branch) = branch %}<input type="hidden" name="biblioteca" value="{{ branch }}">{% endif %}
+<input type="hidden" name="pagina" value="{{ page }}">
+<div class="table-scroll">
+<table class="waiting-table">
+  <thead><tr>
+    <td></td>
+    <th scope="col">{{ t.get("loan-notes-item") }}</th>
+    <th scope="col">{{ t.get("loan-notes-note") }}</th>
+    <th scope="col">{{ t.get("loan-notes-patron") }}</th>
+    <th scope="col">{{ t.get("loan-notes-loan-branch") }}</th>
+    <th scope="col">{{ t.get("loan-notes-state") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td><input type="checkbox" name="nota" value="{{ row.mark }}" aria-label="{{ t.get_with("loan-notes-select", "title", row.title) }}"></td>
+      <td>{{ row.title }} <small class="muted">{% if let Some(url) = row.item_url %}<a href="{{ url }}">{{ row.barcode }}</a>{% else %}{{ row.barcode }}{% endif %}</small></td>
+      <td><span class="loan-note-text">{{ row.note }}</span> <small class="muted">{{ row.day }}</small></td>
+      <td>{% match row.patron %}{% when Some((name, Some(url))) %}<a href="{{ url }}">{{ name }}</a>{% when Some((name, None)) %}{{ name }}{% when None %}<span class="muted">{{ t.get("loan-notes-returned") }}</span>{% endmatch %}</td>
+      <td>{{ row.branch }}</td>
+      <td>{% if row.seen %}{{ t.get("loan-notes-seen") }}{% else %}<strong>{{ t.get("loan-notes-not-seen") }}</strong>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<p><button type="submit" name="acao" value="vista">{{ t.get("loan-notes-mark-seen") }}</button>{% if all %} <button type="submit" name="acao" value="nova" class="quiet">{{ t.get("loan-notes-mark-new") }}</button>{% endif %}</p>
+</form>
+{% endif %}
+{% if previous_url.is_some() || next_url.is_some() %}
+<nav class="patron-pages" aria-label="{{ t.get("waiting-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>
+{% endif %}
+</div>
+{% endblock %}

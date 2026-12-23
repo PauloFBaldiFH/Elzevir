@@ -278,6 +278,8 @@ pub(super) enum Table {
     Messages,
     /// `restriction_types`, for the names of the restrictions (koha-patrons.md, item 14a).
     RestrictionTypes,
+    /// `patron_consent` (privacy-policy-consent.md, item 13).
+    PolicyAnswers,
     Items,
     Issues,
     Reserves,
@@ -803,10 +805,12 @@ impl Table {
                 "noissueschargeguarantees",
                 "noissueschargeguarantorswithguarantees",
                 "enforce_expiry_notice",
+                "password_expiry_days",
             ],
             Self::Borrowers => BORROWER_COLUMNS,
             Self::Debarments => &["borrowernumber", "type", "expiration", "created", "comment"],
             Self::RestrictionTypes => &["code", "display_text", "is_system"],
+            Self::PolicyAnswers => &["borrowernumber", "type", "given_on", "refused_on"],
             Self::Messages => &[
                 "borrowernumber",
                 "branchcode",
@@ -1052,9 +1056,11 @@ impl Table {
         match self {
             Self::Branches => "branchcode",
             Self::Categories => "categorycode",
-            Self::Borrowers | Self::Debarments | Self::Messages | Self::UserPermissions => {
-                "borrowernumber"
-            }
+            Self::Borrowers
+            | Self::Debarments
+            | Self::Messages
+            | Self::PolicyAnswers
+            | Self::UserPermissions => "borrowernumber",
             Self::Items | Self::SerialItems => "itemnumber",
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
@@ -1124,6 +1130,7 @@ const BORROWER_COLUMNS: &[&str] = &[
     "cardnumber",
     "surname",
     "firstname",
+    "preferred_name",
     "dateofbirth",
     "email",
     "emailpro",
@@ -1147,6 +1154,7 @@ const BORROWER_COLUMNS: &[&str] = &[
     "privacy",
     "flags",
     "password",
+    "password_expiration_date",
     "autorenew_checkouts",
     "contactname",
     "contactfirstname",
@@ -1162,7 +1170,6 @@ pub const LEFT_OUT_COLUMNS: &[&str] = &[
     "othernames",
     "initials",
     "pronouns",
-    "preferred_name",
     "middle_name",
     "fax",
     "b_streetnumber",
@@ -1227,6 +1234,7 @@ impl Target for KohaTables {
             "borrower_debarments" => Some(Table::Debarments),
             "messages" => Some(Table::Messages),
             "restriction_types" => Some(Table::RestrictionTypes),
+            "patron_consent" => Some(Table::PolicyAnswers),
             "items" => Some(Table::Items),
             "issues" => Some(Table::Issues),
             "reserves" => Some(Table::Reserves),

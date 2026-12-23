@@ -57,6 +57,7 @@ mod shelf_rules;
 mod situation;
 mod staff_access;
 mod statuses_without_holds;
+mod undo;
 mod withdrawal;
 
 /// When the choices screen is opened, after every loan of these tests is due.

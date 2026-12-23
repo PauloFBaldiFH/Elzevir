@@ -78,6 +78,8 @@ pub struct CheckedOut {
     pub due: Zoned,
     /// What the staff should be told.
     pub alerts: Vec<Alert>,
+    /// What the checkout found and changed, to undo it (checkout.md, item 40).
+    pub before: crate::undo_checkout::BeforeCheckout,
     /// Who had the Item, when the checkout returned it first (Koha: `AddIssue` calls
     /// `AddReturn`).
     pub returned_from: Option<PatronId>,
@@ -242,6 +244,9 @@ pub struct CheckedIn {
     pub cancelled_on_request: Option<crate::holds::CancelledOnRequest>,
     /// The check-in was recorded as an in-house use (Koha: `LocalUse`).
     pub local_use: bool,
+    /// What the patron wrote about the loan that ended
+    /// (docs/specs/circulation/loan-notes.md, item 7).
+    pub note: Option<crate::loan_notes::LoanNote>,
     /// When the Item had come back, when this reading only repeats that check-in.
     pub repeats: Option<DateTime>,
     /// What the check-in did to the "not for loan" status
@@ -711,6 +716,23 @@ pub trait LoanDesk: Send + Sync {
     ///
     /// When storage fails.
     fn holds(&self, patron: PatronId) -> Result<Vec<PatronHold>, CirculationDeskError>;
+
+    /// The branches where the patron may have their own `hold` picked up instead, as the
+    /// rules stand on `today` (docs/specs/opac/patron-account.md, item 25b); the refusal
+    /// when the hold does not move now, and `None` when it is not a hold of the patron.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn pickup_choices(
+        &self,
+        patron: PatronId,
+        hold: crate::holds::HoldId,
+        today: Date,
+    ) -> Result<
+        Option<Result<crate::holds::PickupChoices, crate::holds::PickupChangeRefusal>>,
+        CirculationDeskError,
+    >;
 
     /// What the patron's hold form offers for `instance` on `today`: the next Item
     /// available and the Items the patron may choose (docs/specs/circulation/holds.md,

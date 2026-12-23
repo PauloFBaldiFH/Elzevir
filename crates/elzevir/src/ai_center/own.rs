@@ -89,7 +89,8 @@ impl Parts {
         };
         Host::new(
             (client, Arc::clone(&self.provider)),
-            destination,
+            // The library's choice, whoever pays (item 2.12).
+            (destination, self.store.ai_settings()?.patrons),
             Arc::clone(&self.store),
             self.quota.clone(),
         )

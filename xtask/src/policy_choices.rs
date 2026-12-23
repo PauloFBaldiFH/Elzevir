@@ -254,9 +254,20 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
             "{JSON}: {at}: `koha_default` {default:?} is not one of the `options`"
         ));
     }
-    // Koha leaves a list that is off empty until someone chooses.
-    let installed = |found: &&&str| **found != default && !(found.is_empty() && default == "OFF");
-    if let Some(other) = koha_defaults.iter().find(installed) {
+    // The option Koha's empty preference stands for, such as a "disabled" with no name.
+    let empty = match value.get("koha_empty") {
+        Some(_) => Some(text(value, "koha_empty", at)?),
+        None => None,
+    };
+    if let Some(name) = empty.filter(|name| !values.contains(name)) {
+        return Err(format!(
+            "{JSON}: {at}: `koha_empty` {name:?} is not one of the `options`"
+        ));
+    }
+    let same = |found: &str| found == default || (found.is_empty() && empty == Some(default));
+    if let Some(each) = value.get("koha_defaults") {
+        each_default(value, each, at, koha_defaults)?;
+    } else if let Some(other) = koha_defaults.iter().find(|found| !same(found)) {
         return Err(format!(
             "{JSON}: {at}: `koha_default` is {default:?}, but Koha installs {other:?}"
         ));
@@ -264,6 +275,35 @@ fn options(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String, St
     Ok(format!(
         "ChoiceType::Options {{ values: &{values:?}, koha_default: {default:?} }}"
     ))
+}
+
+/// `koha_defaults`, for a choice that answers with a name of its own what Koha asks in more
+/// than one preference: the text Koha installs in each of them, checked against Koha. The
+/// reader of the switch proves that together they give the `koha_default`.
+fn each_default(
+    value: &Value,
+    each: &Value,
+    at: &str,
+    koha_defaults: &[&str],
+) -> Result<(), String> {
+    let origin = strings(value, "koha_origin", at)?;
+    let named = each.as_object().ok_or_else(|| {
+        format!("{JSON}: {at}: `koha_defaults` gives the default of each `koha_origin`")
+    })?;
+    if origin.len() < 2 || named.len() != origin.len() {
+        return Err(format!(
+            "{JSON}: {at}: `koha_defaults` gives the default of each `koha_origin`, of which there are several"
+        ));
+    }
+    for (name, koha) in origin.iter().zip(koha_defaults) {
+        let written = named.get(*name).and_then(Value::as_str);
+        if written != Some(*koha) {
+            return Err(format!(
+                "{JSON}: {at}: `koha_defaults` has {written:?} for {name}, but Koha installs {koha:?}"
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Koha's text of a default, checked against every Koha origin.
@@ -340,7 +380,8 @@ fn option_set(value: &Value, at: &str, koha_defaults: &[&str]) -> Result<String,
     }
     let default = same_default(value, at, koha_defaults)?;
     // Names Koha lists that Elzevir always applies, such as a surname nobody may leave out:
-    // no option of the choice, so they do not count in its default.
+    // no option of the choice, so they do not count in its default. So are the columns that
+    // are part of an option's field, such as the city of an address.
     let always = match value.get("koha_always") {
         Some(_) => strings(value, "koha_always", at)?,
         None => Vec::new(),
@@ -782,6 +823,26 @@ mod tests {
     }
 
     #[test]
+    fn one_choice_for_two_preferences_gives_the_default_of_each() {
+        let with = |defaults: Value| {
+            let mut value = entry();
+            value["type"] = json!("options");
+            value["options"] = json!(["neither", "either"]);
+            value["koha_default"] = json!("neither");
+            value["koha_origin"] = json!(["ReturnBeforeExpiry", "AllowFineOverride"]);
+            value["koha_defaults"] = defaults;
+            read(&json!({ "choices": [value] }), &inventory())
+                .err()
+                .unwrap_or_default()
+        };
+        let both = json!({ "ReturnBeforeExpiry": "0", "AllowFineOverride": "0" });
+        assert_eq!(with(both), "");
+        let wrong = json!({ "ReturnBeforeExpiry": "0", "AllowFineOverride": "1" });
+        assert!(with(wrong).contains("Koha installs"));
+        assert!(with(json!({ "ReturnBeforeExpiry": "0" })).contains("of each"));
+    }
+
+    #[test]
     fn a_money_limit_is_generated_in_cents() {
         let mut value = entry();
         value["type"] = json!("money_limit");
@@ -865,6 +926,25 @@ mod tests {
             panic!("a default other than Koha's is refused");
         };
         assert!(error.contains("Koha installs"), "{error}");
+    }
+
+    #[test]
+    fn kohas_empty_value_may_have_a_name_among_the_options() {
+        let with = |empty: Option<&str>| {
+            let mut value = entry();
+            value["type"] = json!("options");
+            value["options"] = json!(["not_asked", "Permissive", "Enforced"]);
+            value["koha_default"] = json!("not_asked");
+            if let Some(empty) = empty {
+                value["koha_empty"] = json!(empty);
+            }
+            let inventory = with_preference(&mut value, "PrivacyPolicyConsent", "");
+            read(&json!({ "choices": [value] }), &inventory)
+        };
+        assert!(with(Some("not_asked")).is_ok());
+        for wrong in [None, Some("Permissive"), Some("off")] {
+            assert!(with(wrong).is_err(), "{wrong:?}");
+        }
     }
 
     #[test]

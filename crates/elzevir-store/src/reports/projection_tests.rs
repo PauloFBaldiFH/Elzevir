@@ -69,7 +69,7 @@ fn run(db: &mut Connection, source: BlockSource) {
     let period = Period::new(date(2024, 3, 1), date(2024, 3, 31)).unwrap();
     match source {
         BlockSource::Inventory(inventory) => {
-            studio::sample_after(db, inventory, None).unwrap();
+            studio::sample(db, inventory).unwrap();
         }
         BlockSource::Assigned(BranchSource::Patrons) => {
             let rows =

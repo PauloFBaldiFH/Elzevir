@@ -4,6 +4,7 @@
 use super::biography::Life;
 use super::filing::{TitleRule, typed};
 use super::reason::{EntryIssue, Reasons, TitleUsed, filed_title};
+use super::volume::{ItemParts, says_what_it_numbers};
 use super::{
     Adjustment, AuthorTable, BiographyRule, CompiledRule, Corporate, CriticismRule, EventRule,
     EventUsed, LanguageMark, MainEntry, NewRecord, Personal, TranslationIssue, TranslatorMark,
@@ -22,6 +23,8 @@ pub enum Method {
     Title,
     /// First three filing letters.
     Letters,
+    /// A Cutter by the table of the Library of Congress, which ships with Elzevir.
+    Lc,
     /// No author portion.
     None,
 }
@@ -190,9 +193,15 @@ pub enum Issue {
     /// The language letters of a translation need a decision.
     #[error("check the language of the translation: {0}")]
     Translation(#[from] TranslationIssue),
+    /// One volume for each row was asked for, and the first one is not a number.
+    #[error("the first volume is not a number to count from")]
+    Volume,
     /// No safe result.
     #[error("empty or invalid call number")]
     Value,
+    /// The class already has the Cutters of a whole call number.
+    #[error("{0:?} already has two Cutters")]
+    WholeNumber(String),
     /// The selected managed section failed verification; never use the file instead.
     #[error("the author table section failed verification")]
     Unverified,
@@ -222,17 +231,19 @@ pub struct Prepared<'a> {
     pub reasons: Option<Reasons>,
     edition: String,
     year: String,
+    /// Whether the Cutter takes the point that divides it from a Library of Congress class.
+    point: bool,
 }
 
 /// The author portion of one preview, empty when the layout has none.
 #[derive(Default)]
-struct Filed {
-    notation: String,
-    shown: String,
-    printed: String,
-    entry: String,
-    filing: String,
-    reasons: Option<Reasons>,
+pub(super) struct Filed {
+    pub notation: String,
+    pub shown: String,
+    pub printed: String,
+    pub entry: String,
+    pub filing: String,
+    pub reasons: Option<Reasons>,
 }
 
 fn clean(value: &str, max: usize) -> bool {
@@ -266,7 +277,14 @@ impl Profile {
                 || !used.insert(key)
                 || !matches!(
                     key,
-                    "class" | "notation" | "edition" | "year" | "volume" | "copy" | "inventory"
+                    "class"
+                        | "notation"
+                        | "edition"
+                        | "year"
+                        | "volume"
+                        | "chronology"
+                        | "copy"
+                        | "inventory"
                 )
             {
                 return Err(Issue::Layout);
@@ -309,6 +327,7 @@ impl Profile {
         let notation = match self.method {
             Method::None => String::new(),
             Method::Letters => format!("SAM{mark}"),
+            Method::Lc => format!("S26{mark}"),
             Method::Title => "P42".into(),
             Method::Table => format!("S{}{mark}", self.digits.display("123")?),
         };
@@ -329,6 +348,7 @@ impl Profile {
             reasons: None,
             edition: String::new(),
             year: "2026".into(),
+            point: self.method == Method::Lc && self.scheme == "lcc",
         };
         if display(self.edition, "1") {
             base.edition = "1".into();
@@ -339,7 +359,13 @@ impl Profile {
         } else {
             String::new()
         };
-        Ok([first, base.compose("2", "0002", "3")?])
+        let second = ItemParts {
+            copy: "2",
+            inventory: "0002",
+            volume: "3",
+            chronology: "2026",
+        };
+        Ok([first, base.compose_item(&second)?])
     }
 
     /// Resolve the bibliographic parts once, never changing the Work.
@@ -422,8 +448,10 @@ impl Profile {
         } else {
             String::new()
         };
+        let point = self.point(record, &class)?;
         let filed = if parts.iter().any(|p| p.key == "notation") && self.method != Method::None {
-            let mut filed = self.notation(record, section, adjustment)?;
+            let book = self.recorded_book(record, &class, adjustment);
+            let mut filed = self.notation(record, section, adjustment, book)?;
             let (letters, used) = self.language_mark(record, adjustment)?;
             let (initial, by) = self.translator_mark(record, adjustment, used.as_ref());
             filed.notation.push_str(&letters);
@@ -476,6 +504,7 @@ impl Profile {
             reasons: filed.reasons,
             edition,
             year: event.unwrap_or_else(|| published.to_owned()),
+            point,
         };
         if dated {
             prepared.show_year();
@@ -508,7 +537,7 @@ impl Profile {
                 }
             })
             .collect();
-        if count > 0 && (mark.is_empty() || key.starts_with(|c: char| c.is_ascii_digit())) {
+        if count > 0 && (mark.is_empty() || !key.starts_with(|c: char| c.is_ascii_lowercase())) {
             return Err(EntryIssue::NoMark(text.to_owned()));
         }
         Ok(mark)
@@ -519,6 +548,7 @@ impl Profile {
         record: &NewRecord,
         section: Option<&AuthorTable>,
         adjustment: &Adjustment,
+        book: Option<&str>,
     ) -> Result<Filed, Issue> {
         let (title, article, used) = if let Some(text) = &adjustment.typed_title {
             // Typed as it files, so its first word is never taken for an article.
@@ -566,7 +596,12 @@ impl Profile {
             biography,
             criticism,
             event,
+            cutter: None,
+            recorded: None,
         });
+        if self.method == Method::Lc {
+            return super::lc::notation(entry, name, &mark, reasons, book);
+        }
         if self.method == Method::Letters {
             let letters: String = name_key(name)
                 .chars()
@@ -624,6 +659,18 @@ fn display(rule: Frequency, value: &str) -> bool {
 }
 
 impl Prepared<'_> {
+    /// Whether the layout has a place for the chronology.
+    #[must_use]
+    pub fn shows_chronology(&self) -> bool {
+        self.parts.iter().any(|part| part.key == "chronology")
+    }
+
+    /// Whether the layout has a place for the volume.
+    #[must_use]
+    pub fn shows_volume(&self) -> bool {
+        self.parts.iter().any(|part| part.key == "volume")
+    }
+
     /// Adds the year after what identifies the book, or `false` when there is no year to
     /// add or the layout already shows it.
     pub(super) fn show_year(&mut self) -> bool {
@@ -643,11 +690,24 @@ impl Prepared<'_> {
         true
     }
 
+    /// [`Self::compose_item`] for an Item without a chronology.
+    ///
+    /// # Errors
+    /// As [`Self::compose_item`].
+    pub fn compose(&self, copy: &str, inventory: &str, volume: &str) -> Result<String, Issue> {
+        self.compose_item(&ItemParts {
+            copy,
+            inventory,
+            volume,
+            chronology: "",
+        })
+    }
+
     /// Render one draft row, preserving significant punctuation and zeroes.
     ///
     /// # Errors
     /// Refuses empty, oversized or multi-line results.
-    pub fn compose(&self, copy: &str, inventory: &str, volume: &str) -> Result<String, Issue> {
+    pub fn compose_item(&self, item: &ItemParts<'_>) -> Result<String, Issue> {
         let mut pieces = Vec::new();
         for p in &self.parts {
             let value = match p.key {
@@ -655,14 +715,25 @@ impl Prepared<'_> {
                 "notation" => &self.notation,
                 "year" => &self.year,
                 "edition" => &self.edition,
-                "inventory" => inventory,
-                "copy" if display(self.profile.copy, copy) => copy,
-                "volume" => volume,
+                "inventory" => item.inventory,
+                "copy" if display(self.profile.copy, item.copy) => item.copy,
+                "volume" => item.volume,
+                "chronology" => item.chronology,
                 _ => "",
             }
             .trim();
             if !value.is_empty() {
-                pieces.push(format!("{}{value}{}", p.before, p.after));
+                // `v. 2` typed or recorded whole does not become `v. v. 2`.
+                if p.key == "volume" && says_what_it_numbers(value) {
+                    pieces.push(value.to_owned());
+                } else {
+                    let point = if self.point && p.key == "notation" {
+                        "."
+                    } else {
+                        ""
+                    };
+                    pieces.push(format!("{}{point}{value}{}", p.before, p.after));
+                }
             }
         }
         let value = pieces.join(&self.profile.separator);
