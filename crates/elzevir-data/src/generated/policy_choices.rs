@@ -54,6 +54,28 @@ const BIN_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Catalog],
 };
 
+/// `catalog.portal.opac_on_order`.
+const OPAC_ON_ORDER: ChoiceInfo = ChoiceInfo {
+    key: "catalog.portal.opac_on_order",
+    domain: ChoiceDomain::Catalog,
+    column: "opac_on_order",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OPACAcquisitionDetails"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "opac-rules-title",
+    question: "choice-opac-on-order",
+    search_words: "choice-opac-on-order-search",
+    permission: ChoicePermission::CatalogPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `circulation.account_messages.password_change_email`.
 const PASSWORD_CHANGE_EMAIL: ChoiceInfo = ChoiceInfo {
     key: "circulation.account_messages.password_change_email",
@@ -408,6 +430,158 @@ const ALLOW_FINE_OVERRIDE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.desk_blocks.allow_not_for_loan_override`.
+const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_not_for_loan_override",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_not_for_loan_override",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowNotForLoanOverride"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-not-for-loan-override",
+    search_words: "choice-allow-not-for-loan-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.allow_too_many_override`.
+const ALLOW_TOO_MANY_OVERRIDE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_too_many_override",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_too_many_override",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowTooManyOverride"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-too-many-override",
+    search_words: "choice-allow-too-many-override-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.auto_return_checked_out`.
+const AUTO_RETURN_CHECKED_OUT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.auto_return_checked_out",
+    domain: ChoiceDomain::Circulation,
+    column: "auto_return_checked_out",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoReturnCheckedOutItems"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-auto-return-checked-out",
+    search_words: "choice-auto-return-checked-out-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.desk_blocks.block_lost_returns`.
+const BLOCK_LOST_RETURNS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.block_lost_returns",
+    domain: ChoiceDomain::Circulation,
+    column: "block_lost_returns",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BlockReturnOfLostItems"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-block-lost-returns",
+    search_words: "choice-block-lost-returns-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.block_withdrawn_returns`.
+const BLOCK_WITHDRAWN_RETURNS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.block_withdrawn_returns",
+    domain: ChoiceDomain::Circulation,
+    column: "block_withdrawn_returns",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["BlockReturnOfWithdrawnItems"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-block-withdrawn-returns",
+    search_words: "choice-block-withdrawn-returns-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.lost_item_checkout`.
+const LOST_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.lost_item_checkout",
+    domain: ChoiceDomain::Circulation,
+    column: "lost_item_checkout",
+    value: ChoiceType::Options {
+        values: &["confirm", "alert", "nothing"],
+        koha_default: "alert",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["IssueLostItem"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-lost-item-checkout",
+    search_words: "choice-lost-item-checkout-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.overdues_block_checkout`.
+const OVERDUES_BLOCK_CHECKOUT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.overdues_block_checkout",
+    domain: ChoiceDomain::Circulation,
+    column: "overdues_block_checkout",
+    value: ChoiceType::Options {
+        values: &["noblock", "confirmation", "block"],
+        koha_default: "noblock",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OverduesBlockCirc"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-overdues-block-checkout",
+    search_words: "choice-overdues-block-checkout-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2],
+};
+
 /// `circulation.desk_blocks.overdues_block_renewing`.
 const OVERDUES_BLOCK_RENEWING: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.overdues_block_renewing",
@@ -454,6 +628,34 @@ const RESTRICT_FAILED_NOTICES: ChoiceInfo = ChoiceInfo {
     group: "choice-group-desk-blocks",
     question: "choice-restrict-failed-notices",
     search_words: "choice-restrict-failed-notices-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
+/// `circulation.desk_blocks.restriction_blocks_renewing`.
+const RESTRICTION_BLOCKS_RENEWING: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.restriction_blocks_renewing",
+    domain: ChoiceDomain::Circulation,
+    column: "restriction_blocks_renewing",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["RestrictionBlockRenewing"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-restriction-blocks-renewing",
+    search_words: "choice-restriction-blocks-renewing-search",
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[
@@ -1099,6 +1301,28 @@ const EXPIRE_WAITING_HOLDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.holds.hold_for_suggester`.
+const HOLD_FOR_SUGGESTER: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.hold_for_suggester",
+    domain: ChoiceDomain::Circulation,
+    column: "hold_for_suggester",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PlaceHoldsOnOrdersFromSuggestions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-hold-for-suggester",
+    search_words: "choice-hold-for-suggester-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.patron_changes_pickup`.
 const PATRON_CHANGES_PICKUP: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.patron_changes_pickup",
@@ -1560,10 +1784,26 @@ pub enum ChoiceKey {
     AllFinesNeedOverride,
     /// `circulation.desk_blocks.allow_fine_override`.
     AllowFineOverride,
+    /// `circulation.desk_blocks.allow_not_for_loan_override`.
+    AllowNotForLoanOverride,
+    /// `circulation.desk_blocks.allow_too_many_override`.
+    AllowTooManyOverride,
+    /// `circulation.desk_blocks.auto_return_checked_out`.
+    AutoReturnCheckedOut,
+    /// `circulation.desk_blocks.block_lost_returns`.
+    BlockLostReturns,
+    /// `circulation.desk_blocks.block_withdrawn_returns`.
+    BlockWithdrawnReturns,
+    /// `circulation.desk_blocks.lost_item_checkout`.
+    LostItemCheckout,
+    /// `circulation.desk_blocks.overdues_block_checkout`.
+    OverduesBlockCheckout,
     /// `circulation.desk_blocks.overdues_block_renewing`.
     OverduesBlockRenewing,
     /// `circulation.desk_blocks.restrict_failed_notices`.
     RestrictFailedNotices,
+    /// `circulation.desk_blocks.restriction_blocks_renewing`.
+    RestrictionBlocksRenewing,
     /// `circulation.desk_search.item_barcode_fallback_search`.
     ItemBarcodeFallbackSearch,
     /// `circulation.due_date.return_before_expiry`.
@@ -1618,6 +1858,8 @@ pub enum ChoiceKey {
     HoldReminderDays,
     /// `circulation.holds.expire_waiting_holds`.
     ExpireWaitingHolds,
+    /// `circulation.holds.hold_for_suggester`.
+    HoldForSuggester,
     /// `circulation.holds.patron_changes_pickup`.
     PatronChangesPickup,
     /// `circulation.holds.patrons_suspend_holds`.
@@ -1660,7 +1902,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 64] = [
+    pub const ALL: [Self; 71] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -1677,8 +1919,16 @@ impl ChoiceKey {
         Self::RequirePaymentMethod,
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
+        Self::AllowNotForLoanOverride,
+        Self::AllowTooManyOverride,
+        Self::AutoReturnCheckedOut,
+        Self::BlockLostReturns,
+        Self::BlockWithdrawnReturns,
+        Self::LostItemCheckout,
+        Self::OverduesBlockCheckout,
         Self::OverduesBlockRenewing,
         Self::RestrictFailedNotices,
+        Self::RestrictionBlocksRenewing,
         Self::ItemBarcodeFallbackSearch,
         Self::ReturnBeforeExpiry,
         Self::CardnumberLongest,
@@ -1706,6 +1956,7 @@ impl ChoiceKey {
         Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
         Self::ExpireWaitingHolds,
+        Self::HoldForSuggester,
         Self::PatronChangesPickup,
         Self::PatronsSuspendHolds,
         Self::TotalHoldsLimit,
@@ -1747,8 +1998,16 @@ impl ChoiceKey {
             Self::RequirePaymentMethod => &REQUIRE_PAYMENT_METHOD,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
+            Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
+            Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
+            Self::AutoReturnCheckedOut => &AUTO_RETURN_CHECKED_OUT,
+            Self::BlockLostReturns => &BLOCK_LOST_RETURNS,
+            Self::BlockWithdrawnReturns => &BLOCK_WITHDRAWN_RETURNS,
+            Self::LostItemCheckout => &LOST_ITEM_CHECKOUT,
+            Self::OverduesBlockCheckout => &OVERDUES_BLOCK_CHECKOUT,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
+            Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
             Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::CardnumberLongest => &CARDNUMBER_LONGEST,
@@ -1778,6 +2037,7 @@ impl ChoiceKey {
             Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
+            Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
             Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
@@ -1814,11 +2074,13 @@ pub enum CatalogChoiceKey {
     BinAutoPurge,
     /// `catalog.bin.bin_days`.
     BinDays,
+    /// `catalog.portal.opac_on_order`.
+    OpacOnOrder,
 }
 
 impl CatalogChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 2] = [Self::BinAutoPurge, Self::BinDays];
+    pub const ALL: [Self; 3] = [Self::BinAutoPurge, Self::BinDays, Self::OpacOnOrder];
 
     /// What the registry declares about this choice.
     #[must_use]
@@ -1826,6 +2088,7 @@ impl CatalogChoiceKey {
         match self {
             Self::BinAutoPurge => &BIN_AUTO_PURGE,
             Self::BinDays => &BIN_DAYS,
+            Self::OpacOnOrder => &OPAC_ON_ORDER,
         }
     }
 

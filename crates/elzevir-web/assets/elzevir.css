@@ -2951,6 +2951,11 @@ p.md-notice-label { display: flex; align-items: center; gap: 8px; margin: 0 0 4p
 
 /* News on the boards and pages under them (docs/specs/interface/news-and-pages.md, items 11 to 15). */
 .note-title { margin: 0 0 6px; font-size: 1.02rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.postit-arrivals h3 { margin-top: 0; }
+.arrival-list { margin: 0; padding-left: 18px; }
+.arrival-list a { color: inherit; }
+.arrival-more { margin: 8px 0 0; }
+.postit-arrivals .note-mini { cursor: pointer; }
 .postit-news .note-text { white-space: normal; }
 .postit-news .postit-meta { align-items: center; }
 /* Home page blocks (appearance.md, items 10 and 11): plain text in its place, no card. */
@@ -3615,6 +3620,8 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 .vendor-methods .vendor-contact-flags { margin-top: 2px; }
 .vendor-methods[aria-invalid="true"], .vendor-form [aria-invalid="true"], .contract-form [aria-invalid="true"] { border-color: var(--elzevir-color-error); }
 .servers-warning { margin-top: 14px; }
+.servers-file { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0 0; }
+.servers-notes { margin: 4px 0 0; padding-left: 18px; font-size: 0.88rem; }
 .servers-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
 .servers-scroll { overflow-x: auto; }
 .servers .vendors-filter .currency-field { flex: 1 1 10rem; }

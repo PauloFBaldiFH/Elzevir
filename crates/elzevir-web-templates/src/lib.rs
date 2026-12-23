@@ -103,6 +103,7 @@ mod staff_account;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
+mod staff_enrolments_ending;
 mod staff_expiry_worklist;
 mod staff_hold_queue;
 mod staff_hold_slip;
@@ -163,7 +164,7 @@ pub use ai_settings::{
     CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings, StaffOwnKey,
 };
 pub use appearance::{CarouselGroup, StaffAppearance};
-pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
+pub use board::{ArrivalRow, ArrivalsCard, BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
     VersionRow,
@@ -216,8 +217,9 @@ pub use patron_sections::PatronSection;
 pub use purchase_suggestions::{
     FundGroup, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView,
     StaffSuggestionEdit, StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions,
-    SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHolder,
-    SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader, WorklistTab,
+    SuggestedBy, SuggestionChoice, SuggestionCostFields, SuggestionDuplicate, SuggestionHoldRow,
+    SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader,
+    WorklistTab,
 };
 pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
@@ -296,12 +298,14 @@ pub use staff_cover_receiving::{
 };
 pub use staff_currencies::{CurrencyChoice, CurrencyForm, CurrencyRow, StaffCurrencies};
 pub use staff_desk_record::{
-    DeskFinding, DeskRecordForm, DeskRecordPage, WaitingDeskRecordView, WaitingDeskRecordsPage,
+    DeskFinding, DeskRecordForm, DeskRecordOffer, DeskRecordPage, WaitingDeskRecordView,
+    WaitingDeskRecordsPage,
 };
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
+pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
@@ -362,7 +366,9 @@ pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
     NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
 };
-pub use staff_opac_rules::{OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage};
+pub use staff_opac_rules::{
+    OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
+};
 pub use staff_order_file::{
     OrderFileBatch, OrderFileChosen, OrderFileMade, OrderFileRecord, StaffOrderFile,
 };
@@ -432,9 +438,10 @@ pub use staff_shelf_inventory::{
     StaffShelfSessions,
 };
 pub use staff_source_servers::{
-    ChosenServer, ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink,
-    ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer,
-    SourceServerPage, SourceServersPage, SourceSlot, StationSources,
+    ChosenServer, ImportedServer, KeptServer, ServerAction, ServerChoice, ServerConflict,
+    ServerForm, ServerImportPage, ServerIndex, ServerLink, ServerPreview, ServerRow, ServerTab,
+    ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer, SourceServerPage,
+    SourceServersPage, SourceSlot, StationSources,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
@@ -982,6 +989,9 @@ pub struct ResultLine {
     pub cover: Option<String>,
     /// The sketch of its main cover, when the server kept one (covers.md, item 29).
     pub sketch: Option<String>,
+    /// What the OPAC says of its copies on the way (docs/specs/acquisitions/orders.md, item
+    /// 24a), read when it has no copy.
+    pub on_the_way: Option<String>,
     /// Whether the row has "Save to a list" and a checkbox for "Save selected to a list"
     /// (docs/specs/opac/lists.md, item 19).
     pub saving: bool,
@@ -1030,6 +1040,8 @@ impl ResultLine {
         // Online access stands in for copies on the shelf (search-and-record.md, item 4).
         if self.available == 0 && self.online.is_some() {
             t.get("opac-availability-online")
+        } else if let (0, Some(text)) = (self.items, &self.on_the_way) {
+            text.clone()
         } else if self.items == 0 {
             t.get("opac-availability-no-items")
         } else if self.available == 0 {
@@ -1300,9 +1312,18 @@ pub struct OpacRecord<'a> {
     /// Its subscriptions, oldest first, read for each request
     /// (docs/specs/serials/history-and-alerts.md, item 10).
     pub subscriptions: Vec<OpacSubscriptionView>,
+    /// What the OPAC says of the copies on the way of each edition the page shows, by
+    /// Instance (docs/specs/acquisitions/orders.md, item 24a).
+    pub on_the_way: std::collections::BTreeMap<i64, String>,
 }
 
 impl OpacRecord<'_> {
+    /// "On the way: 2 copies ordered", for the edition `id`.
+    #[must_use]
+    pub fn coming(&self, id: &i64) -> Option<&str> {
+        self.on_the_way.get(id).map(String::as_str)
+    }
+
     /// "Parts (N)" of the record's parts list (parts-and-host.md, item 24).
     #[must_use]
     pub fn parts_text(&self) -> String {
@@ -1455,6 +1476,10 @@ pub struct StaffHome<'a> {
     pub customize: Option<&'static str>,
     /// The notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
+    /// What arrived of what this operator ordered, before everything else on the board.
+    pub arrivals: Option<ArrivalsCard>,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
     /// The published news on the board, before the notes.
     pub news: Vec<NewsCard>,
     /// The staff pages, under the board.

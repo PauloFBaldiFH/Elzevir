@@ -848,6 +848,7 @@ const fn board_kind(command: &BoardCommand) -> &'static str {
         BoardCommand::Add(_) => "board.add",
         BoardCommand::Update { .. } => "board.update",
         BoardCommand::Remove { .. } => "board.remove",
+        BoardCommand::ArrivalsSeen(_) => "board.arrivals_seen",
     }
 }
 

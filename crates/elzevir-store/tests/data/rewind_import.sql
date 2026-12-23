@@ -1,5 +1,19 @@
--- Undo migration 291 (the claims; its choices go with `circulation_settings` below).
+-- Undo migration 295 (the claims; its choices go with `circulation_settings` below).
 DROP TABLE return_claims;
+-- Undo migration 294 (what arrived of what a staff member ordered).
+DROP TABLE order_arrivals;
+-- Undo migration 293 (its columns go with `circulation_settings` and `notice_suggestions`
+-- below).
+-- Undo migration 292 (the rows of the block matrix).
+ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
+ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
+ALTER TABLE circulation_settings DROP COLUMN overdues_block_checkout;
+ALTER TABLE circulation_settings DROP COLUMN block_lost_returns;
+ALTER TABLE circulation_settings DROP COLUMN block_withdrawn_returns;
+ALTER TABLE circulation_settings DROP COLUMN lost_item_checkout;
+ALTER TABLE circulation_settings DROP COLUMN allow_not_for_loan_override;
+ALTER TABLE circulation_settings DROP COLUMN allow_too_many_override;
+-- Undo migration 291 (its column goes with `catalog_settings` below).
 -- Undo migration 290 (the loan, enrolment and hold choices that elzevir.toml could already set).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;
