@@ -98,7 +98,12 @@ fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileErr
 fn run(db: &Connection, query: &Query) -> Vec<Vec<Value>> {
     let lines = read(db, &query.lines(0, u64::MAX));
     let count = i64::try_from(lines.len()).unwrap();
-    assert_eq!(read(db, query.total()), [[Value::Integer(count)]]);
+    let total = read(db, query.total());
+    assert_eq!(total.len(), 1);
+    assert_eq!(total[0][0], Value::Integer(count));
+    let columns = lines.first().map_or(total[0].len() - 1, Vec::len);
+    let expected = if query.totals() { columns + 1 } else { 1 };
+    assert_eq!(total[0].len(), expected);
     lines
 }
 
@@ -465,15 +470,18 @@ fn a_pasted_list_is_one_value() {
 }
 
 /// The lines of a report, each as its cells in SQL notation.
-fn lines(db: &Connection, body: &serde_json::Value) -> Vec<String> {
-    let report = definition::open(&body.to_string()).unwrap();
-    let cell = |value| match value {
+fn cell(value: Value) -> String {
+    match value {
         Value::Null => "-".to_owned(),
         Value::Integer(number) => number.to_string(),
         Value::Real(number) => format!("{number:.2}"),
         Value::Text(text) => text,
         Value::Blob(_) => panic!("a report has no such cell"),
-    };
+    }
+}
+
+fn lines(db: &Connection, body: &serde_json::Value) -> Vec<String> {
+    let report = definition::open(&body.to_string()).unwrap();
     run(db, &compile(&report, &[]).unwrap())
         .into_iter()
         .map(|line| line.into_iter().map(cell).collect::<Vec<_>>().join(" "))
@@ -664,6 +672,118 @@ fn a_summary_keeps_only_the_lines_whose_measures_pass() {
     assert!(lines(&db, &body).is_empty());
     body["show"]["summary"]["keep"] = test("count", "id", more(3));
     assert_eq!(lines(&db, &body), ["4"]);
+}
+
+/// The cells of the total line, as `lines` writes them.
+fn totals(db: &Connection, body: &serde_json::Value) -> String {
+    let report = definition::open(&body.to_string()).unwrap();
+    let query = compile(&report, &[]).unwrap();
+    assert!(query.totals());
+    let line = read(db, query.total()).remove(0);
+    line.into_iter().map(cell).collect::<Vec<_>>().join(" ")
+}
+
+#[test]
+fn a_total_is_of_the_lines_shown_and_a_percentage_of_every_row() {
+    let (_dir, db) = catalog();
+    let mut body = serde_json::json!({
+        "version": 2, "entity": "item",
+        "show": {"summary": {
+            "groups": [{"field": "instance.id"}],
+            "measures": [
+                {"of": {"count": "id"}}, {"of": {"count": "id"}, "share": true},
+                {"of": {"sum": "price"}}, {"of": {"sum": "price"}, "share": true},
+                {"of": {"average": "price"}}, {"of": {"distinct": "home_branch.id"}},
+                {"of": {"least": "price"}}, {"of": {"greatest": "acquired_on"}}
+            ],
+            "totals": true
+        }}
+    });
+    assert_eq!(
+        lines(&db, &body),
+        [
+            "1 2 50.00 1050 51.47 1050.00 1 1050 2024-02-29",
+            "2 1 25.00 0 0.00 0.00 1 0 -",
+            "3 1 25.00 990 48.53 990.00 1 990 2025-01-01"
+        ]
+    );
+    // The mean is of the three prices, not of the means. Two lines share a branch, so the
+    // different ones have no total.
+    assert_eq!(
+        totals(&db, &body),
+        "3 - 4 100.00 2040 100.00 680.00 - 0 2025-01-01"
+    );
+
+    // Lines left out by a measure or by the limit leave the total, and the percentages of
+    // the others stay what they were.
+    body["show"]["summary"]["keep"] =
+        serde_json::json!({"where": {"field": {"sum": "price"}, "is": {"more": {"amount": 0}}}});
+    assert_eq!(
+        totals(&db, &body),
+        "2 - 3 75.00 2040 100.00 1020.00 - 990 2025-01-01"
+    );
+    body["show"]["summary"]["order"] =
+        serde_json::json!([{"by": {"measure": {"count": "id"}}, "descending": true}]);
+    body["limit"] = 1.into();
+    assert_eq!(
+        lines(&db, &body),
+        ["1 2 50.00 1050 51.47 1050.00 1 1050 2024-02-29"]
+    );
+    assert_eq!(
+        totals(&db, &body),
+        "1 - 2 50.00 1050 51.47 1050.00 - 1050 2024-02-29"
+    );
+    // The rows the filter leaves out are not of the whole.
+    body.as_object_mut().unwrap().remove("limit");
+    body["show"]["summary"]["keep"] = serde_json::Value::Null;
+    body["filter"] = is(
+        "home_branch.id",
+        serde_json::json!({"equal": {"number": 2}}),
+    );
+    assert_eq!(
+        lines(&db, &body),
+        [
+            "2 1 50.00 0 0.00 0.00 1 0 -",
+            "3 1 50.00 990 100.00 990.00 1 990 2025-01-01"
+        ]
+    );
+    // A whole of nothing has no parts, and one line without groups is its own total.
+    body["filter"] = is("id", serde_json::json!({"equal": {"number": 2}}));
+    assert_eq!(lines(&db, &body), ["1 1 100.00 - - - 1 - -"]);
+    body["show"]["summary"]["groups"] = serde_json::json!([]);
+    let report = definition::open(&body.to_string()).unwrap();
+    assert!(!compile(&report, &[]).unwrap().totals());
+}
+
+#[test]
+fn the_columns_of_rows_asked_for_are_added_up() {
+    let (_dir, db) = catalog();
+    let mut body = serde_json::json!({
+        "version": 2, "entity": "item",
+        "show": {"rows": {
+            "columns": [{"field": "id"}, {"field": "price"}, {"field": "instance.title"}],
+            "order": [{"by": "price", "descending": true}],
+            "totals": [2]
+        }}
+    });
+    assert_eq!(totals(&db, &body), "4 - 2040 -");
+    // Of the first two only, in their order.
+    body["limit"] = 2.into();
+    assert_eq!(lines(&db, &body), ["1 1050 One", "4 990 Three"]);
+    assert_eq!(totals(&db, &body), "2 - 2040 -");
+    body["limit"] = 1.into();
+    assert_eq!(totals(&db, &body), "1 - 1050 -");
+    let works = serde_json::json!({
+        "version": 2, "entity": "work",
+        "show": {"rows": {
+            "columns": [
+                {"field": "id"},
+                {"list": {"of": "contributions"}, "read": {"measure": {"count": "agent.id"}}}
+            ],
+            "totals": [2]
+        }}
+    });
+    assert_eq!(totals(&db, &works), "4 - 4");
 }
 
 #[test]
@@ -1000,9 +1120,12 @@ fn a_day_is_counted_from_the_day_of_the_run() {
 /// The steps of a query, as the database plans them.
 fn plan(db: &Connection, body: &serde_json::Value) -> Vec<String> {
     let report = definition::open(&body.to_string()).unwrap();
-    let mut lines = compile(&report, &[]).unwrap().lines(0, 50);
-    lines.sql.insert_str(0, "EXPLAIN QUERY PLAN ");
-    read(db, &lines)
+    steps(db, compile(&report, &[]).unwrap().lines(0, 50))
+}
+
+fn steps(db: &Connection, mut statement: Statement) -> Vec<String> {
+    statement.sql.insert_str(0, "EXPLAIN QUERY PLAN ");
+    read(db, &statement)
         .into_iter()
         .map(|step| match step.into_iter().next_back() {
             Some(Value::Text(step)) => step,
@@ -1052,4 +1175,41 @@ fn each_text_rule_reads_its_own_table_once() {
         // By the key of the table, so a page stops when it is full.
         assert_eq!(plan(&db, &body), ["SCAN t1"]);
     }
+}
+
+#[test]
+fn a_percentage_reads_the_whole_once_and_a_total_sorts_nothing() {
+    let (_dir, db) = catalog();
+    let body = serde_json::json!({
+        "version": 2, "entity": "item",
+        "show": {"summary": {
+            "groups": [{"field": "instance.id"}],
+            "measures": [{"of": {"count": "id"}, "share": true}], "totals": true
+        }}
+    });
+    let whole = |steps: &[String]| {
+        // Not "CORRELATED SCALAR SUBQUERY", which would read it for each line.
+        let apart = steps
+            .iter()
+            .filter(|step| step.starts_with("SCALAR SUBQUERY"));
+        assert_eq!(apart.count(), 1, "{steps:?}");
+        assert!(
+            !steps.iter().any(|step| step.contains("CORRELATED")),
+            "{steps:?}"
+        );
+    };
+    whole(&plan(&db, &body));
+    let report = definition::open(&body.to_string()).unwrap();
+    let total = compile(&report, &[]).unwrap().total().clone();
+    whole(&steps(&db, total));
+
+    let rows = serde_json::json!({
+        "version": 2, "entity": "item",
+        "show": {"rows": {
+            "columns": [{"field": "price"}], "order": [{"by": "price"}], "totals": [1]
+        }}
+    });
+    let report = definition::open(&rows.to_string()).unwrap();
+    let total = compile(&report, &[]).unwrap().total().clone();
+    assert_eq!(steps(&db, total), ["SCAN t1"]);
 }

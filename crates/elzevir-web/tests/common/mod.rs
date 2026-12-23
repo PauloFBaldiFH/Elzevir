@@ -30,6 +30,14 @@ pub(crate) struct Catalog {
     pub(crate) reads: AtomicUsize,
     /// What [`CatalogReader::deletion_preview`] answers, by its block.
     pub(crate) deletions: Mutex<Vec<elzevir_app::block_deletion::DeletionPreview>>,
+    /// What [`CatalogReader::merge_preview`] answers, by the two blocks: the one that stays
+    /// first.
+    pub(crate) merges: Mutex<
+        Vec<(
+            [elzevir_domain::statement::EntityRef; 2],
+            elzevir_app::record_merge::MergePreview,
+        )>,
+    >,
 }
 
 impl CatalogReader for Catalog {
@@ -235,6 +243,20 @@ impl CatalogReader for Catalog {
             .iter()
             .find(|preview| preview.block == block)
             .cloned())
+    }
+
+    fn merge_preview(
+        &self,
+        kept: elzevir_domain::statement::EntityRef,
+        absorbed: elzevir_domain::statement::EntityRef,
+    ) -> Result<Option<elzevir_app::record_merge::MergePreview>, CatalogReadError> {
+        Ok(self
+            .merges
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(pair, _)| *pair == [kept, absorbed])
+            .map(|(_, preview)| preview.clone()))
     }
 
     fn codes(&self) -> Result<CodeLists, CatalogReadError> {
@@ -623,6 +645,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::DeleteBlock(_)
             | Edit::Restore(_)
             | Edit::RestoreDeletion(_)
+            | Edit::FinishCataloging(_)
             | Edit::PurgeDeletion(_)
             | Edit::UndoSave(_)
             | Edit::DeleteItems(_) => 1,
@@ -1689,19 +1712,24 @@ fn work_updated(work: WorkId) -> elzevir_app::catalog::CatalogOutput {
     }
 }
 
+/// The list a change of a saved list answers with.
+const fn saved_list_output(
+    change: &elzevir_app::worklist::SavedListChange,
+) -> elzevir_app::catalog::CatalogOutput {
+    use elzevir_app::worklist::{SavedListChange, SavedListId};
+    elzevir_app::catalog::CatalogOutput::SavedListChanged(match change {
+        SavedListChange::Create { .. } => SavedListId(9),
+        SavedListChange::Add { list, .. }
+        | SavedListChange::Remove { list, .. }
+        | SavedListChange::Delete { list } => *list,
+    })
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
     match edit {
-        Edit::SavedList(change) => {
-            use elzevir_app::worklist::{SavedListChange, SavedListId};
-            CatalogOutput::SavedListChanged(match change {
-                SavedListChange::Create { .. } => SavedListId(9),
-                SavedListChange::Add { list, .. }
-                | SavedListChange::Remove { list, .. }
-                | SavedListChange::Delete { list } => *list,
-            })
-        }
+        Edit::SavedList(change) => saved_list_output(change),
         Edit::SavedSearch(change) => saved_search_output(change),
         Edit::Work(update) => CatalogOutput::WorkUpdated {
             work: update.work,
@@ -1760,6 +1788,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::Restore(_) | Edit::RestoreDeletion(_) => {
             CatalogOutput::Restored(elzevir_app::record_bin::Restored::default())
         }
+        Edit::FinishCataloging(instance) => CatalogOutput::CatalogingFinished(*instance),
         Edit::PurgeDeletion(_) => CatalogOutput::Purged(elzevir_app::record_bin::Purged::default()),
         Edit::UndoSave(_) => CatalogOutput::Undone(elzevir_app::undo::Undone::default()),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),

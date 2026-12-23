@@ -1,0 +1,72 @@
+{# The servers records are copied from (docs/specs/catalog/copy-cataloging.md, items 6b to 6d). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("sources-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors servers">
+<div class="vendors-head">
+  <h1>{{ t.get("sources-title") }}</h1>
+  <a class="vendors-add" href="/equipe/admin/servidores/novo?tipo={{ kind }}">{{ t.get("sources-add") }}</a>
+</div>
+<p class="form-hint">{{ t.get("sources-hint") }}</p>
+{% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}"{% if focus_notice %} tabindex="-1" autofocus{% endif %}>{{ notice.text }}</p>{% endif %}
+<nav class="contents-tabs" aria-label="{{ t.get("sources-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+{% if let Some(text) = warning %}<p class="codes-alert codes-refused servers-warning">{{ text }}</p>{% endif %}
+<form class="vendors-filter" method="get" action="/equipe/admin/servidores" role="search">
+  <input type="hidden" name="tipo" value="{{ kind }}">
+  <label class="currency-field"><span>{{ t.get("sources-filter-words") }}</span><input type="search" name="nome" value="{{ words }}" maxlength="200" autocomplete="off"></label>
+  <label class="currency-field"><span>{{ t.get("sources-state") }}</span><select name="situacao">{% for choice in states %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+  {% if !countries.is_empty() %}<label class="currency-field"><span>{{ t.get("sources-country") }}</span><select name="pais">{% for choice in countries %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>{% endif %}
+  <label class="currency-field"><span>{{ t.get("sources-order") }}</span><select name="ordem">{% for choice in orders %}<option value="{{ choice.value }}"{% if choice.chosen %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+  <button type="submit" class="tool-btn">{{ t.get("vendors-filter-apply") }}</button>
+</form>
+{% if !filters.is_empty() %}<p class="servers-filters">{% for filter in filters %}<a class="chip chip-filter" href="{{ filter.url }}" title="{{ t.get("facet-remove") }}">{{ filter.label }} <span aria-hidden="true">×</span></a> {% endfor %}</p>{% endif %}
+<p class="vendors-count">{{ count }}{% if let Some(link) = hidden %} <a href="{{ link.url }}">{{ link.label }}</a>{% endif %}</p>
+{% if let Some(text) = empty %}<p class="currency-empty">{{ text }}</p>{% endif %}
+{% if !rows.is_empty() %}
+<div class="servers-scroll">
+<table class="currency-table servers-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("sources-place") }}</th>
+    <th scope="col">{{ t.get("sources-name") }}</th>
+    <th scope="col">{{ t.get("sources-state") }}</th>
+    <th scope="col">{{ t.get("sources-timeout-short") }}</th>
+    <th scope="col">{{ t.get("sources-format") }}</th>
+    <th scope="col">{{ t.get("sources-address") }}</th>
+    <th scope="col">{{ t.get("sources-country") }}</th>
+    <th scope="col">{{ t.get("sources-actions") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr{% if row.order.is_none() %} class="vendor-inactive"{% endif %}>
+    <td class="servers-place">{% if let Some(order) = row.order %}{{ order }}{% if row.left_out %}<span class="servers-left-out">{{ t.get("sources-left-out") }}</span>{% endif %}{% endif %}</td>
+    <th scope="row"><a class="currency-link vendor-name" href="{{ row.url }}">{{ row.name }}</a></th>
+    <td><span class="currency-state state-{% if row.state.0 == "in_use" %}active{% else %}archived{% endif %}">{{ row.state.1 }}</span></td>
+    <td>{{ row.timeout }}</td>
+    <td>{{ row.format }}</td>
+    <td class="servers-address">{{ row.address }}</td>
+    <td>{{ row.country }}</td>
+    <td class="servers-actions">
+      <form method="post" action="{{ row.url }}/situacao?{{ query }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="row_version" value="{{ row.row_version }}">
+        {% for action in row.actions %}<button type="submit" class="tool-btn" name="situacao" value="{{ action.value }}" aria-label="{{ action.label }}"{% if action.focus %} autofocus{% endif %}>{{ action.text }}</button>{% endfor %}
+      </form>
+      {% if let Some(label) = row.test %}<form method="post" action="{{ row.url }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="tool-btn" name="testar" value="guardado" aria-label="{{ label }}">{{ t.get("sources-test-do") }}</button>
+      </form>{% endif %}
+      {% if !row.moves.is_empty() %}<form method="post" action="{{ row.url }}/mover?{{ query }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        {% for action in row.moves %}<button type="submit" class="tool-btn" name="passo" value="{{ action.value }}" aria-label="{{ action.label }}"{% if action.focus %} autofocus{% endif %}>{{ action.text }}</button>{% endfor %}
+      </form>{% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% if let Some(page) = page %}<nav class="servers-pages" aria-label="{{ t.get("sources-pages") }}">{% if let Some(url) = previous %}<a rel="prev" href="{{ url }}">{{ t.get("sources-page-previous") }}</a>{% endif %} <span>{{ page }}</span> {% if let Some(url) = next %}<a rel="next" href="{{ url }}">{{ t.get("sources-page-next") }}</a>{% endif %}</nav>{% endif %}
+</div>
+{% endblock %}

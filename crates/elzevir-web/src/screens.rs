@@ -124,6 +124,10 @@ pub(crate) enum Count {
     UnrecordedHeadings,
     /// Authorities: agents and subjects no Work uses.
     UnusedAuthorities,
+    /// Catalog: records that miss something the library expects.
+    IncompleteRecords,
+    /// Catalog: titles received on an order that wait for cataloging.
+    TitlesToCatalog,
     /// Catalog: deletions past the period the bin keeps them; the line opens the bin with
     /// only them.
     PastBin,

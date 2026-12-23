@@ -66,13 +66,18 @@ impl Missing {
     }
 }
 
+/// The staff listing of the records that miss any expected property.
+pub(crate) fn any_url() -> String {
+    format!("{STAFF_LISTING}?{PARAM}={ANY}")
+}
+
 /// The staff listing of the records that miss `rule`.
 pub(crate) fn listing_url(rule: &QualityRule) -> String {
     format!("{STAFF_LISTING}?{PARAM}={}", url_encode(&posted(rule)))
 }
 
 /// A rule out of its page: the entity and the property.
-fn named(t: &I18n, rule: &QualityRule) -> String {
+pub(crate) fn named(t: &I18n, rule: &QualityRule) -> String {
     let entity = match rule.entity() {
         EntityKind::Hub => "staff-badge-hub",
         EntityKind::Work => "staff-badge-work",

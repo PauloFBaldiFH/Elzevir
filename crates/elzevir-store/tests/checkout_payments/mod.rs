@@ -5,7 +5,7 @@
 use super::*;
 
 /// A library whose patron owes one fine of 2.00, line 1.
-fn owing_two(dir: &tempfile::TempDir) -> Library {
+pub(super) fn owing_two(dir: &tempfile::TempDir) -> Library {
     let library = library(dir);
     library.item("0001", ItemStatus::default());
     library.rules(&[
@@ -23,7 +23,7 @@ fn owing_two(dir: &tempfile::TempDir) -> Library {
     library
 }
 
-fn credits(library: &Library) -> i64 {
+pub(super) fn credits(library: &Library) -> i64 {
     library.read("SELECT count(*) FROM account_lines WHERE credit_type IS NOT NULL")
 }
 
@@ -45,14 +45,14 @@ fn a_payment_form_sent_twice_makes_one_credit() {
 
     let again = already(pay_from(&library, payment, 50, &[], Some(&first)));
     assert_eq!(
-        (again.credit, again.amount, again.same),
+        (again.line, again.amount, again.same),
         (paid.credit, Money(50), true)
     );
     // The same form with another amount or another action is not the same request, and is
     // not recorded either.
     for (kind, amount) in [(payment, 60), (PaymentKind::Writeoff, 50)] {
         let other = already(pay_from(&library, kind, amount, &[], Some(&first)));
-        assert_eq!((other.credit, other.same), (paid.credit, false));
+        assert_eq!((other.line, other.same), (paid.credit, false));
     }
     assert_eq!(credits(&library), 1);
 

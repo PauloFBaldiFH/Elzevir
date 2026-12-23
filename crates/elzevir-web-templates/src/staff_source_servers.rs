@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The servers records are copied from, under Administration
+//! (docs/specs/catalog/copy-cataloging.md, section 1, items 6b to 6h).
+
+use askama::Template;
+
+use crate::{I18n, Notice, TrailChange};
+
+/// One of the two lists: bibliographic or authority servers.
+pub struct ServerTab {
+    /// Its address.
+    pub url: String,
+    /// Its name with its count.
+    pub label: String,
+    /// Whether it is the one shown.
+    pub current: bool,
+}
+
+/// A choice of a select or of a set of radios.
+pub struct ServerChoice {
+    /// The value sent.
+    pub value: String,
+    /// The words shown.
+    pub label: String,
+    /// Whether it is the chosen one.
+    pub chosen: bool,
+}
+
+/// A link with its words: a filter to remove, or another page of the list.
+pub struct ServerLink {
+    /// Where it leads.
+    pub url: String,
+    /// Its words.
+    pub label: String,
+}
+
+/// A button of a row.
+pub struct ServerAction {
+    /// The value sent.
+    pub value: &'static str,
+    /// The words on the button.
+    pub text: String,
+    /// The words with the server's name, for who hears the page.
+    pub label: String,
+    /// Whether the focus starts on it.
+    pub focus: bool,
+}
+
+/// One server of the list.
+pub struct ServerRow {
+    /// The address of its page.
+    pub url: String,
+    /// Its name.
+    pub name: String,
+    /// Its place in the order of the search, when it is in use.
+    pub order: Option<usize>,
+    /// Whether its place is past the most servers a search asks.
+    pub left_out: bool,
+    /// Its state, by its stored name, and in words.
+    pub state: (&'static str, String),
+    /// Its address, with the databases.
+    pub address: String,
+    /// The protocol and the record format asked for.
+    pub format: String,
+    /// Its country, or empty.
+    pub country: String,
+    /// Its time limit, in words.
+    pub timeout: String,
+    /// The words of its **Test** button with its name; `None` when there is no test.
+    pub test: Option<String>,
+    /// The version a change of state starts from.
+    pub row_version: i64,
+    /// The changes of state it can go through.
+    pub actions: Vec<ServerAction>,
+    /// The moves it can make; none where the order is not the one of the search.
+    pub moves: Vec<ServerAction>,
+}
+
+/// `GET /equipe/admin/servidores`.
+#[derive(Template)]
+#[template(path = "staff_source_servers.html")]
+pub struct SourceServersPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did, or why it was refused.
+    pub notice: Option<Notice>,
+    /// Whether the focus starts on the notice, because no row takes it.
+    pub focus_notice: bool,
+    /// The two lists.
+    pub tabs: Vec<ServerTab>,
+    /// The list shown, as the filter form sends it.
+    pub kind: &'static str,
+    /// The filter by state.
+    pub states: Vec<ServerChoice>,
+    /// The filter by country; empty when no server names one.
+    pub countries: Vec<ServerChoice>,
+    /// The words of the name or address looked for.
+    pub words: String,
+    /// The filters in force, each to be removed.
+    pub filters: Vec<ServerLink>,
+    /// The orders of the list.
+    pub orders: Vec<ServerChoice>,
+    /// How many servers are shown, of how many.
+    pub count: String,
+    /// The hidden ones, when the list leaves some out.
+    pub hidden: Option<ServerLink>,
+    /// More servers in use than a search asks.
+    pub warning: Option<String>,
+    /// What to do when the list is empty.
+    pub empty: Option<String>,
+    /// The rows of this page.
+    pub rows: Vec<ServerRow>,
+    /// The query that keeps the filters after a change.
+    pub query: String,
+    /// The pages before and after this one, and which one it is.
+    pub previous: Option<String>,
+    /// The next page.
+    pub next: Option<String>,
+    /// "Page 2 of 3", when there is more than one.
+    pub page: Option<String>,
+}
+
+/// The search index of one field of an SRU server.
+pub struct ServerIndex {
+    /// The name of the field sent.
+    pub name: String,
+    /// The search field, in words.
+    pub label: String,
+    /// The server's index.
+    pub value: String,
+    /// The kind of records it belongs to: `bibliographic`, `authority` or `both`.
+    pub records: &'static str,
+}
+
+/// The fields of the form, as typed.
+#[derive(Default)]
+pub struct ServerForm {
+    /// Where it is sent.
+    pub action: String,
+    /// The version the edit starts from; `None` for a new server.
+    pub row_version: Option<i64>,
+    /// The name.
+    pub name: String,
+    /// What it answers with.
+    pub records: Vec<ServerChoice>,
+    /// The protocol.
+    pub protocols: Vec<ServerChoice>,
+    /// The Z39.50 host.
+    pub host: String,
+    /// The Z39.50 port.
+    pub port: String,
+    /// The Z39.50 databases, with commas between them.
+    pub databases: String,
+    /// The Z39.50 record syntaxes.
+    pub syntaxes: Vec<ServerChoice>,
+    /// The Z39.50 character sets.
+    pub charsets: Vec<ServerChoice>,
+    /// The SRU address.
+    pub url: String,
+    /// The SRU versions.
+    pub versions: Vec<ServerChoice>,
+    /// The SRU record schema.
+    pub schema: String,
+    /// The SRU indexes.
+    pub indexes: Vec<ServerIndex>,
+    /// The time limit.
+    pub timeout: String,
+    /// The country.
+    pub country: String,
+    /// The word a test looks for; empty for the usual one.
+    pub word: String,
+    /// Whether a new server is asked from the start.
+    pub in_use: bool,
+    /// The field a refusal is about, by its name in the form.
+    pub refused: Option<String>,
+}
+
+impl ServerForm {
+    /// Whether the refusal is about `field`.
+    #[must_use]
+    pub fn wrong(&self, field: &str) -> bool {
+        self.refused.as_deref() == Some(field)
+    }
+}
+
+/// What somebody else saved meanwhile (item 6g).
+pub struct ServerConflict {
+    /// Who saved and when, and what to do.
+    pub text: String,
+    /// What differs: kept now, and typed here.
+    pub changes: Vec<TrailChange>,
+    /// Where the version kept opens.
+    pub theirs: String,
+}
+
+/// One step of a test.
+pub struct ServerTestStep {
+    /// Its name.
+    pub name: String,
+    /// How long it took.
+    pub time: String,
+    /// Whether the test stopped at it.
+    pub failed: bool,
+}
+
+/// What a test of the server found (item 5b).
+pub struct ServerTestResult {
+    /// Whether a step failed.
+    pub failed: bool,
+    /// What happened, and what to do.
+    pub text: String,
+    /// Whether what was tested is not what the list keeps.
+    pub unsaved: bool,
+    /// The steps that ran.
+    pub steps: Vec<ServerTestStep>,
+}
+
+/// `GET /equipe/admin/servidores/novo` and `GET /equipe/admin/servidores/{id}`.
+#[derive(Template)]
+#[template(path = "staff_source_server.html")]
+pub struct SourceServerPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The heading.
+    pub heading: String,
+    /// The list the page came from.
+    pub back: String,
+    /// Its History, when it is on the list.
+    pub history: Option<String>,
+    /// Its state in words, when it is on the list.
+    pub state: Option<String>,
+    /// Why the last save was refused.
+    pub refused: Option<String>,
+    /// What somebody else saved meanwhile.
+    pub conflict: Option<ServerConflict>,
+    /// What the test found.
+    pub tested: Option<ServerTestResult>,
+    /// Whether the server can be tested.
+    pub can_test: bool,
+    /// The fields.
+    pub form: ServerForm,
+    /// Whether the form holds what was not saved.
+    pub unsaved: bool,
+    /// Where the removal is sent, when it is on the list.
+    pub remove: Option<String>,
+}

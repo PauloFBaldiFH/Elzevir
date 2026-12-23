@@ -64,6 +64,7 @@ pub(crate) fn anonymize(
     }
     forget_identity(connection, patron)?;
     crate::manual_restrictions::scrub_history(connection, patron).map_err(StoreError::from)?;
+    crate::accounts::scrub_history(connection, patron).map_err(StoreError::from)?;
     // Item 35: their loans and holds in the log, all ended by now.
     crate::patron_loan_log::forget(connection, patron, HistoryPart::All)?;
     // Before the ended loans lose the patron, which is how their notes are found.
@@ -85,7 +86,8 @@ pub(crate) fn anonymize(
                     cpf = NULL, external_id = NULL, date_of_birth = NULL, email = NULL,
                     second_email = NULL, phone = NULL,
                     mobile_number = NULL, address = NULL, staff_note = NULL,
-                    password_hash = NULL, reading_history = 0,
+                    password_hash = NULL, password_set_by_staff = 0,
+                    reading_history = 0,
                     anonymized_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
                     row_version = row_version + 1
              WHERE id = ?1",

@@ -98,9 +98,33 @@ The same test runs four reports of loans, then drops the two indexes by day of i
 
 One run on 2026-12-23 on the same kind of container, from the branch of `RS4-01`.
 
-1. **A month of loans is three times faster in a single library and about twice as fast in a large one.** The gain is smaller than in the table of phase R0 (666 ms to 47 ms) because a run does more than that query: it reads the branch of each loan, to show only those the account may see, and it makes the page and then the total.
+1. **A month of loans is three times faster in a single library and about twice as fast in a large one.** Both indexes are used, by the same expression of the day, whatever the branches ("Why it is not 47 ms", below).
 2. **The two reports with no period do not use the index**, as expected: their times with and without it are the same, within the noise of one run.
 3. **Every loan ever made, by branch, stands at the limit at 2,000,000 Items** (4,000,000 loans): it answered in 4.8 s in one half of the run and was refused at 5 s in the other. The refusal says to add a filter, and a period is the natural one.
+
+**Why it is not 47 ms.** In phase R0 the count of a month by weekday fell from 666 ms to 47 ms with the same two indexes. Here it falls from 1,273 ms to 720 ms. The plan of what the compiler emits for "Loans of one month, by day" is right:
+
+```text
+CO-ROUTINE t1
+  COMPOUND QUERY
+    SEARCH loans USING INDEX loans_by_issue_day (<expr>>? AND <expr><?)
+    UNION ALL
+    SEARCH returned_loans USING INDEX returned_loans_by_issue_day (<expr>>? AND <expr><?)
+SCAN t1
+USE TEMP B-TREE FOR GROUP BY
+```
+
+The difference is what happens to each loan found. The query of phase R0 read only the day, which the index holds, and never opened the table. A report also asks which branch lent and which received, to show only what the account may see, so it opens the row of each loan of the month in the table, copies it out of the union, and works out its day again. A run does all of it twice, once for the page and once for the total. Taken apart by hand on 300,000 Items, median of nine runs:
+
+| Lines of the month by day, page only | Time |
+|---|---|
+| The query of phase R0, over the returned loans | 1.7 ms |
+| The compiled query | 43 ms |
+| The same, without the test of the branches | 38 ms |
+| The same, with the branches and the loan number also in the indexes | 42 to 46 ms |
+| With those indexes, and the union giving only the day and the columns the report uses | 10 ms |
+
+So the test of the branches costs little by itself, and a wider index alone changes nothing: the gain needs the wider index and a compiler that asks the union for less. It is not done here, because a month answers in 8 ms in a single library and in less than a second at 2,000,000 Items. It is the first thing to do if a library finds these reports slow, and it needs a migration.
 
 ## Results: a deadline, and the writer beside a report
 
