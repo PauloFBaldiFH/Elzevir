@@ -13,8 +13,8 @@ mod staff_repository;
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
-    ReceiptSuggestion, ReceivedLineRow, StaffAdjustmentReasons, StaffInvoice, StaffInvoiceMerge,
-    StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
+    ReadingAnswer, ReadingLink, ReceiptSuggestion, ReceivedLineRow, StaffAdjustmentReasons,
+    StaffInvoice, StaffInvoiceMerge, StaffInvoices, StaffReceipt, StaffReceiving, StaffShipments,
 };
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
@@ -344,8 +344,8 @@ pub use staff_order_lines::{
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, CodeList, DeleteSection, DeskFound,
-    DeskFoundItem, DeskOption, DuplicateRow, DuplicatesView, ExtraInput, FieldRule,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, ChosenDueField, CodeList, DeleteSection,
+    DeskFound, DeskFoundItem, DeskOption, DuplicateRow, DuplicatesView, ExtraInput, FieldRule,
     FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, ListedCode,
     LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormRules, PatronFormValues,
     PatronHeader, PatronLine, RestrictionRow, SheetChoices, SheetLineView, SheetResult,

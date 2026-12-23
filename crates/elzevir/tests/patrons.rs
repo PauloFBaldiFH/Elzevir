@@ -1628,6 +1628,7 @@ fn the_patron_renews_a_loan_on_the_opac_while_renewals_are_left() {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
@@ -1939,6 +1940,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
             confirmed: true,
             exception: None,
             keep_loan_period: false,
+            chosen_due: None,
             at: jiff::Zoned::now()
                 .with_time_zone(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap()),
         })),
