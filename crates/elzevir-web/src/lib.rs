@@ -243,9 +243,11 @@ mod print_sheets;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
+mod record_comparing;
 mod record_defaults;
 mod record_fields;
 mod record_form;
+mod record_merging;
 mod record_order_lines;
 mod record_use;
 mod refusal;
@@ -2548,6 +2550,7 @@ fn export_routes() -> Router<AppState> {
 fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
+        .merge(record_merging::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
         .merge(desk_records::routes())
