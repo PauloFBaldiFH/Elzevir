@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Item messages: information (`17`), checkout (`11`), checkin (`09`) and renewal
-//! (`29`), on the circulation desk of the terminal's branch
+//! The Item messages: information (`17`), checkout (`11`), checkin (`09`), renewal (`29`)
+//! and the renewal of all loans (`65`), on the circulation desk of the terminal's branch
 //! (docs/specs/circulation/sip2.md, items 25 to 29).
 //!
 //! Koha: `C4::SIP::ILS::checkout`, `checkin`, `renew`, `C4::SIP::ILS::Item`,
@@ -26,10 +26,11 @@ use jiff::civil::DateTime;
 
 use super::patron::{FoundPatron, find, shown};
 use super::{Session, Unavailable};
-use crate::request::{Checkin, Checkout, ItemInformation, Renew};
+use crate::request::{Checkin, Checkout, ItemInformation, Renew, RenewAll};
 use crate::response::{
     CheckedOut, CheckinItem, CheckinResponse, CheckoutRefused, CheckoutResponse, CirculationStatus,
-    Fee, ItemInformationResponse, KnownItem, RenewRefused, RenewResponse, Renewed, Response,
+    Fee, ItemInformationResponse, KnownItem, RenewAllResponse, RenewRefused, RenewResponse,
+    Renewed, RenewedAll, Response,
 };
 
 /// A moment as Koha keeps a due date: cut to the minute, in the library's time zone.
@@ -754,6 +755,64 @@ pub(crate) fn renew(
             Err(refusal) => respond(Err(refused_item), Some(renewal_message(&refusal))),
         },
     )
+}
+
+/// Renews one loan of the patron, or only checks it when it has a fee and the patron
+/// `refuses` fees.
+fn renew_unless_fee(
+    session: &Session<'_>,
+    patron: PatronId,
+    (item, barcode): (ItemId, &str),
+    refuses: bool,
+    now: &Zoned,
+) -> Result<Result<Option<RenewedLoan>, CirculationRefusal>, Unavailable> {
+    let stops = refuses && fixed_fee(session, patron, barcode, now)?.is_some();
+    renewal(session, (item, barcode), stops, now)
+}
+
+/// `65`: each loan of the patron on its own, the latest lent first.
+///
+/// Koha: `C4::SIP::ILS::renew_all` and
+/// `C4::SIP::ILS::Transaction::RenewAll::do_renew_all`, which do not check the patron's
+/// password.
+pub(crate) fn renew_all(
+    session: &Session<'_>,
+    asked: &RenewAll,
+    now: &Zoned,
+) -> Result<Response, Unavailable> {
+    let respond = |outcome, message: Option<&str>| {
+        Response::RenewAll(RenewAllResponse {
+            now: now.datetime(),
+            institution: session.terminal.institution.clone(),
+            outcome,
+            screen_message: message.map(str::to_owned),
+            print_line: None,
+        })
+    };
+    let Some(found) = find(session, asked.patron.as_deref(), now)? else {
+        return Ok(respond(None, Some("Invalid patron barcode.")));
+    };
+    if found.standing.blocked() {
+        return Ok(respond(None, Some("Renewals not allowed.")));
+    }
+    let refuses = FeeAnswer::of(asked.fee_acknowledged.as_deref()) == FeeAnswer::Refused;
+    let mut all = RenewedAll::default();
+    for loan in found.latest_first() {
+        let item = (loan.item, loan.barcode.as_str());
+        let renewed = match renew_unless_fee(session, found.patron.id, item, refuses, now) {
+            Ok(answer) => matches!(answer, Ok(Some(_))),
+            // `96` would make the terminal ask again and renew twice what is renewed.
+            Err(Unavailable) if !all.renewed.is_empty() => false,
+            Err(unavailable) => return Err(unavailable),
+        };
+        let list = if renewed {
+            &mut all.renewed
+        } else {
+            &mut all.unrenewed
+        };
+        list.push(loan.barcode.clone());
+    }
+    Ok(respond(Some(all), None))
 }
 
 /// The screen message of a renewal the desk refused: Koha's code, translated where

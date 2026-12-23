@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Records what Koha's SIP2 server answers about the fee of a loan and of a renewal (messages
 # `11` and `29`), by what the terminal says the patron accepted (`BO`), for the evolution
-# roadmap item W2-33 (docs/specs/circulation/sip2.md, items 26a and 28a), in
+# roadmap item W2-33 (docs/specs/circulation/sip2.md, items 26a and 28b), in
 # `crates/elzevir/tests/data/koha-sip2-fees-oracle.tsv`. It calls `C4::SIP::ILS::checkout` and
 # `C4::SIP::ILS::renew`, as Koha's server does.
 #

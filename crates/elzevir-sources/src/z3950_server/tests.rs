@@ -14,6 +14,7 @@ use elzevir_app::material::Material;
 use elzevir_app::oai::{Datestamp, OaiHeader, OaiUnavailable};
 use elzevir_app::rdf::HeldItem;
 use elzevir_app::search::{SearchError, SearchHit, SearchResults};
+use elzevir_app::source_servers::QuerySettings;
 use elzevir_domain::catalog::WorkId;
 
 use super::*;
@@ -178,7 +179,11 @@ fn exchange(
 }
 
 fn search(database: &str) -> Vec<u8> {
-    z3950::search_request_of(&[database.to_owned()], &[(DraftField::Title, "rio")])
+    z3950::search_request_of(
+        &[database.to_owned()],
+        &[(DraftField::Title, "rio")],
+        &QuerySettings::default(),
+    )
 }
 
 fn present(start: i64, count: i64, syntax: &[u32]) -> Vec<u8> {
@@ -282,6 +287,7 @@ fn many_databases_are_refused() {
     let request = z3950::search_request_of(
         &["biblios".to_owned(), "authorities".to_owned()],
         &[(DraftField::Title, "rio")],
+        &QuerySettings::default(),
     );
     let (answers, _) = exchange(1, vec![init_request("1.0"), request], None);
     assert_eq!(diagnostic(&answers[1]), Some(111));

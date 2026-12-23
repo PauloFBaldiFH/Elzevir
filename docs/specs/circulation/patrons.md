@@ -226,7 +226,7 @@
 - Koha has category type (adult, child, professional, organization, statistical), minimum and maximum age, enrollment fee, and dozens of options per category. These come when a task requires them (debt limit in 3.4, notices in 3.9).
 - Koha charges the category's enrolment fee again on renewal (`add_enrolment_fee_if_needed`). Categories here have no enrolment fee, so a renewal charges nothing. Koha's `date_renewed` is not kept: `audit_log` has each renewal.
 - Koha keeps a merged record in `deletedborrowers` and frees its card number; here the record is deleted, `audit_log` keeps the merge, and the number stays taken by the person (item 34). Koha's merge page can also copy chosen fields of the merged record into the kept one; here the staff edit the kept record. Koha refuses to merge into or from a `protected` patron; there are no protected patrons here.
-- Koha lets a patron renew their own enrolment on the OPAC where the category allows it (`is_eligible_for_self_renewal`). That is outside this version.
+- Koha lets a patron renew their own enrolment on the OPAC where the category allows it (`is_eligible_for_self_renewal`): [the patron renews their own enrolment](self-renewal.md).
 - Koha keeps reading history by default (`privacy = 1`). Elzevir keeps it only with consent.
 - Koha refuses to save any change to a patron whose card has not the length of `CardnumberLength`; here only a number being typed is checked (item 55). Koha gives the next number without zeros, so its own number may break the length; here it is filled (item 56).
 

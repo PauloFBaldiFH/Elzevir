@@ -5,8 +5,6 @@
 //! its own. Both read the institution row in the operation's own transaction, so a choice
 //! saved on screen applies to the next operation, with no cache to empty.
 
-use std::borrow::Cow;
-
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::barcode_filter::BarcodeFilter;
@@ -22,9 +20,9 @@ use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
 use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
-use elzevir_domain::hold_fee::{HoldFeeMoment, TitleHoldFee};
+use elzevir_domain::hold_fee::HoldFeeMoment;
+use elzevir_domain::hold_fee::TitleHoldFee;
 use elzevir_domain::hold_pickup::MovableStatuses;
-use elzevir_domain::item_fields::ItemFields;
 use elzevir_domain::loan_counts::LoanCountFields;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
@@ -36,7 +34,6 @@ use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow,
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::service_idle::ServiceIdle;
-use elzevir_domain::staff_policy::StaffRow;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
@@ -137,32 +134,6 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
         .unwrap_or(OpacRow::EMPTY))
 }
 
-/// The institution row of the `staff` domain, `staff_settings`; empty when a fixture rebuilt
-/// a schema without it.
-pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
-    Ok(connection
-        .query_row(
-            "SELECT protect_system_accounts, record_sign_ins, row_version,
-                    wrong_passwords_before_wait, session_minutes, limited_item_fields
-               FROM staff_settings WHERE id = 1",
-            [],
-            |row| {
-                Ok(StaffRow {
-                    protect_system_accounts: flag(row, 0)?,
-                    record_sign_ins: flag(row, 1)?,
-                    row_version: row.get(2)?,
-                    wrong_passwords_before_wait: row.get(3)?,
-                    session_minutes: row.get(4)?,
-                    limited_item_fields: row
-                        .get::<_, Option<String>>(5)?
-                        .map(|names| ItemFields::from_names(&names)),
-                })
-            },
-        )
-        .optional()?
-        .unwrap_or(StaffRow::EMPTY))
-}
-
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 #[expect(clippy::too_many_lines, reason = "one line for each column")]
@@ -194,19 +165,20 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     total_holds_limit, allow_too_many_override, allow_not_for_loan_override,
                     lost_item_checkout, block_withdrawn_returns, block_lost_returns,
                     overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out,
-                    charge_lost_items, forgive_lost_item_fine, lost_refund_days,
-                    paid_lost_refund_days, auto_use_credits, allow_several_copies,
-                    fill_holds_at_checkin, holds_on_damaged_items, holds_on_own_loans,
-                    pickup_skips_closed_days, expire_holds_on_closed_days, overdue_restriction_end,
-                    debt_blocks_automatic_renewal, renew_when_copies_fill_holds,
-                    block_withdrawing_when, allow_held_item_checkout, barcode_filter,
-                    default_pickup, default_end, default_end_after, default_end_unit, later_day,
-                    patrons_choose_later_day, required_days, count_days_ahead,
-                    later_day_blocks_renewal, expired_patron_may_not, credits_lower_renewal_debt,
-                    staff_set_automatic_renewal, renew_when_fine_is_paid, pickup_where_on_shelf,
-                    patron_notes, terminal_holds_wait, allow_hold_policy_override,
-                    pass_expired_hold_on, print_slip_when_set_aside, several_titles, several_items,
-                    hold_fee_mode, title_hold_fee, rental_skips_closed_days, confirm_rental_fee,
+                    hold_for_suggester, charge_lost_items, forgive_lost_item_fine,
+                    lost_refund_days, paid_lost_refund_days, auto_use_credits,
+                    allow_several_copies, fill_holds_at_checkin, holds_on_damaged_items,
+                    holds_on_own_loans, pickup_skips_closed_days, expire_holds_on_closed_days,
+                    overdue_restriction_end, debt_blocks_automatic_renewal,
+                    renew_when_copies_fill_holds, block_withdrawing_when, allow_held_item_checkout,
+                    barcode_filter, default_pickup, default_end, default_end_after,
+                    default_end_unit, later_day, patrons_choose_later_day, required_days,
+                    count_days_ahead, later_day_blocks_renewal, expired_patron_may_not,
+                    credits_lower_renewal_debt, staff_set_automatic_renewal,
+                    renew_when_fine_is_paid, pickup_where_on_shelf, patron_notes,
+                    terminal_holds_wait, allow_hold_policy_override, pass_expired_hold_on,
+                    print_slip_when_set_aside, several_titles, several_items, hold_fee_mode,
+                    title_hold_fee, rental_skips_closed_days, confirm_rental_fee,
                     list_asks_debt_once
                FROM circulation_settings WHERE id = 1",
             [],
@@ -291,76 +263,61 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     overdues_block_checkout: named(row, 68, OverduesBlockCheckout::from_koha)?,
                     restriction_blocks_renewing: flag(row, 69)?,
                     auto_return_checked_out: flag(row, 70)?,
-                    charge_lost_items: flag(row, 71)?,
-                    forgive_lost_item_fine: flag(row, 72)?,
-                    lost_refund_days: whole(row, 73)?,
-                    paid_lost_refund_days: whole(row, 74)?,
-                    auto_use_credits: flag(row, 75)?,
-                    allow_several_copies: flag(row, 76)?,
-                    fill_holds_at_checkin: flag(row, 77)?,
-                    holds_on_damaged_items: flag(row, 78)?,
-                    holds_on_own_loans: flag(row, 79)?,
-                    pickup_skips_closed_days: flag(row, 80)?,
-                    expire_holds_on_closed_days: flag(row, 81)?,
-                    overdue_restriction_end: named(row, 82, OverdueRestrictionEnd::from_koha)?,
-                    debt_blocks_automatic_renewal: flag(row, 83)?,
-                    renew_when_copies_fill_holds: flag(row, 84)?,
+                    hold_for_suggester: flag(row, 71)?,
+                    charge_lost_items: flag(row, 72)?,
+                    forgive_lost_item_fine: flag(row, 73)?,
+                    lost_refund_days: whole(row, 74)?,
+                    paid_lost_refund_days: whole(row, 75)?,
+                    auto_use_credits: flag(row, 76)?,
+                    allow_several_copies: flag(row, 77)?,
+                    fill_holds_at_checkin: flag(row, 78)?,
+                    holds_on_damaged_items: flag(row, 79)?,
+                    holds_on_own_loans: flag(row, 80)?,
+                    pickup_skips_closed_days: flag(row, 81)?,
+                    expire_holds_on_closed_days: flag(row, 82)?,
+                    overdue_restriction_end: named(row, 83, OverdueRestrictionEnd::from_koha)?,
+                    debt_blocks_automatic_renewal: flag(row, 84)?,
+                    renew_when_copies_fill_holds: flag(row, 85)?,
                     block_withdrawing_when: row
-                        .get::<_, Option<String>>(85)?
+                        .get::<_, Option<String>>(86)?
                         .as_deref()
                         .map(WithdrawalBlocks::from_koha),
-                    allow_held_item_checkout: flag(row, 86)?,
-                    barcode_filter: named(row, 87, BarcodeFilter::from_koha)?,
-                    default_pickup: named(row, 88, HoldPickup::from_koha)?,
-                    default_hold_end: flag(row, 89)?,
-                    default_hold_end_after: whole(row, 90)?,
-                    default_hold_end_unit: named(row, 91, HoldEndUnit::from_koha)?,
-                    holds_for_later_day: flag(row, 92)?,
-                    patrons_choose_later_day: flag(row, 93)?,
-                    required_hold_days: named(row, 94, RequiredHoldDays::from_name)?,
-                    count_holds_days_ahead: whole(row, 95)?,
-                    later_day_blocks_renewal: flag(row, 96)?,
+                    allow_held_item_checkout: flag(row, 87)?,
+                    barcode_filter: named(row, 88, BarcodeFilter::from_koha)?,
+                    default_pickup: named(row, 89, HoldPickup::from_koha)?,
+                    default_hold_end: flag(row, 90)?,
+                    default_hold_end_after: whole(row, 91)?,
+                    default_hold_end_unit: named(row, 92, HoldEndUnit::from_koha)?,
+                    holds_for_later_day: flag(row, 93)?,
+                    patrons_choose_later_day: flag(row, 94)?,
+                    required_hold_days: named(row, 95, RequiredHoldDays::from_name)?,
+                    count_holds_days_ahead: whole(row, 96)?,
+                    later_day_blocks_renewal: flag(row, 97)?,
                     expired_patron_may_not: row
-                        .get::<_, Option<String>>(97)?
+                        .get::<_, Option<String>>(98)?
                         .as_deref()
                         .map(ExpiredPatronBlocks::from_koha),
-                    credits_lower_renewal_debt: flag(row, 98)?,
-                    staff_set_automatic_renewal: flag(row, 99)?,
-                    renew_when_fine_is_paid: flag(row, 100)?,
-                    pickup_where_on_shelf: flag(row, 101)?,
-                    patron_hold_notes: flag(row, 102)?,
-                    terminal_holds_wait: flag(row, 103)?,
-                    allow_hold_policy_override: flag(row, 104)?,
-                    pass_expired_hold_on: flag(row, 105)?,
-                    print_slip_when_set_aside: flag(row, 106)?,
-                    several_titles: flag(row, 107)?,
-                    several_items: flag(row, 108)?,
-                    hold_fee_mode: named(row, 109, HoldFeeMoment::from_koha)?,
-                    title_hold_fee: named(row, 110, TitleHoldFee::from_koha)?,
-                    rental_skips_closed_days: flag(row, 111)?,
-                    confirm_rental_fee: flag(row, 112)?,
-                    list_asks_debt_once: flag(row, 113)?,
+                    credits_lower_renewal_debt: flag(row, 99)?,
+                    staff_set_automatic_renewal: flag(row, 100)?,
+                    renew_when_fine_is_paid: flag(row, 101)?,
+                    pickup_where_on_shelf: flag(row, 102)?,
+                    patron_hold_notes: flag(row, 103)?,
+                    terminal_holds_wait: flag(row, 104)?,
+                    allow_hold_policy_override: flag(row, 105)?,
+                    pass_expired_hold_on: flag(row, 106)?,
+                    print_slip_when_set_aside: flag(row, 107)?,
+                    several_titles: flag(row, 108)?,
+                    several_items: flag(row, 109)?,
+                    hold_fee_mode: named(row, 110, HoldFeeMoment::from_koha)?,
+                    title_hold_fee: named(row, 111, TitleHoldFee::from_koha)?,
+                    rental_skips_closed_days: flag(row, 112)?,
+                    confirm_rental_fee: flag(row, 113)?,
+                    list_asks_debt_once: flag(row, 114)?,
                 })
             },
         )
         .optional()?
         .unwrap_or(CirculationRow::EMPTY))
-}
-
-/// The barcode of the Item that `scanned` asks for, read the way the library chose
-/// (docs/specs/circulation/checkout.md, item 12a). Every look for an Item by a scanned or
-/// typed barcode passes here, so the desk, the OPAC, the API and SIP2 find the same Item.
-pub(crate) fn scanned_barcode<'a>(
-    connection: &Connection,
-    scanned: &'a str,
-) -> rusqlite::Result<Cow<'a, str>> {
-    let filter = connection
-        .prepare_cached("SELECT barcode_filter FROM circulation_settings WHERE id = 1")?
-        .query_row([], |row| named(row, 0, BarcodeFilter::from_koha))
-        .optional()?
-        .flatten()
-        .unwrap_or_default();
-    Ok(filter.read(scanned))
 }
 
 /// What a money choice's column holds for the library's "No limit"; any other value is

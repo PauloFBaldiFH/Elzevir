@@ -1,0 +1,13 @@
+{# What arrived of what the staff member ordered (docs/specs/interface/noticeboard.md, item 10); `card` is it. #}
+<article class="postit note-green postit-arrivals">
+  <h3 class="note-top">{{ t.get("board-arrivals") }}</h3>
+  <ul class="arrival-list">{% for row in card.rows %}
+    <li>{% if let Some(url) = row.url %}<a href="{{ url }}">{{ row.title }}</a>{% else %}<span>{{ row.title }}</span>{% endif %} <small>{{ row.told }}</small></li>
+  {% endfor %}</ul>
+  {% if let Some(more) = card.more %}<p class="arrival-more">{{ more }}</p>{% endif %}
+  <form method="post" action="/equipe/mural/chegadas" class="postit-actions">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="linhas" value="{{ card.lines }}">
+    <button type="submit" class="note-mini">{{ t.get("board-arrivals-seen") }}</button>
+  </form>
+</article>
