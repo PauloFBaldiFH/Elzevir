@@ -70,12 +70,13 @@
     line.textContent = text;
     line.hidden = !text;
   };
-  // The conversation has only the place of each patron's card (section 5.6, item 7).
+  // The conversation has only the place of each card about a patron (section 5.6, item 7).
   const cards = () => {
-    for (const place of panel()?.querySelectorAll("[data-patron-card]") ?? []) {
-      const { patronCard } = place.dataset;
+    for (const place of panel()?.querySelectorAll("[data-patron-card], [data-proposal-card]") ?? []) {
+      const { patronCard, proposalCard } = place.dataset;
       place.removeAttribute("data-patron-card");
-      request(`${ADDRESS}/leitor/${patronCard}`).then(reply => {
+      place.removeAttribute("data-proposal-card");
+      request(ADDRESS + (patronCard ? `/leitor/${patronCard}` : `/proposta/${proposalCard}`)).then(reply => {
         if (reply.ok) place.innerHTML = reply.text;
         else place.querySelector("p").textContent = reply.text;
       }).catch(() => {
@@ -240,6 +241,29 @@
     follow();
   };
 
+  // Only a press of one of the two buttons of a proposal comes here (section 7).
+  const settle = async (button, end) => {
+    const place = button.closest(".assistant-patron");
+    const buttons = place.querySelectorAll("[data-proposal]");
+    if (button.getAttribute("aria-disabled") === "true") return;
+    refuse("");
+    for (const one of buttons) one.setAttribute("aria-disabled", "true");
+    const address = `${ADDRESS}/proposta/${button.dataset.proposal}${end}`;
+    const reply = await request(address, { method: "POST" }).catch(() => null);
+    if (!place.isConnected) return;
+    if (reply?.ok) {
+      const inside = place.contains(document.activeElement);
+      place.innerHTML = reply.text;
+      const outcome = place.querySelector(".assistant-outcome");
+      say(outcome?.textContent.trim() ?? "");
+      if (inside) outcome?.focus();
+      return;
+    }
+    // Pressed again, the server does it once or says what the first press did.
+    for (const one of buttons) one.removeAttribute("aria-disabled");
+    refuse(reply?.text || panel().querySelector(".assistant-form").dataset.lost);
+  };
+
   // The answer ends on the server, and `follow` shows it like any other end.
   const stop = async () => {
     input().focus();
@@ -373,6 +397,8 @@
     if (action === "close") close();
     if (action === "new") startAgain();
     if (action === "stop") stop();
+    if (action === "confirm") settle(event.target.closest("button"), "");
+    if (action === "discard") settle(event.target.closest("button"), "/descartar");
     if (action === "leave") {
       left = panel().querySelector(".assistant-open").dataset.value;
       tag();

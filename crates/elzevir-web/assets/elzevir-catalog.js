@@ -4226,6 +4226,10 @@ async function confirmMove(form) {
     deleteBlock(form);
     return;
   }
+  if (form.classList.contains("record-merge-form")) {
+    mergeRecords(form);
+    return;
+  }
   const confirm = form.querySelector(".move-confirm");
   const problem = form.querySelector(".move-problem");
   // The lists of likely duplicates and of headings without a record open the merge dialog
@@ -4410,6 +4414,9 @@ async function showDeletion(request, failed) {
   showSelection();
   if (!dialog.open) dialog.showModal();
   dialog.querySelector("[autofocus]")?.focus();
+  // The answers given before a refusal are still there.
+  const merging = dialog.querySelector("form.record-merge-form");
+  if (merging) mergeReady(merging);
 }
 
 const catalogToken = () => document.querySelector(".catalog")?.dataset.csrf ?? "";
@@ -4452,7 +4459,59 @@ document.addEventListener("click", (event) => {
   showDeletion(fetch(open.dataset.delete, { credentials: "same-origin" }), () => {});
 });
 
-// Once something was deleted, closing the dialog reads the listing again.
+// Merging two blocks (record-merge.md, items 27 to 32): the server draws the two side by
+// side, and the answer to the merge, which is the dialog again when nothing was merged.
+const owedChoices = (form) => {
+  const names = new Set([...form.querySelectorAll("input[type=radio]")].map((input) => input.name));
+  return [...names].filter((name) => !form.querySelector(`input[name="${CSS.escape(name)}"]:checked`));
+};
+
+function mergeReady(form) {
+  const confirm = form.querySelector(".move-confirm");
+  if (confirm) confirm.disabled = owedChoices(form).length > 0;
+}
+
+function mergeRecords(form) {
+  const confirm = form.querySelector(".move-confirm");
+  if (!confirm || confirm.disabled || owedChoices(form).length > 0) return;
+  confirm.disabled = true;
+  const decisions = [...form.querySelectorAll('input[name^="decide-"]:checked')].map((input) => ({ part: input.name.slice("decide-".length), side: input.value }));
+  const request = postDeletion(form.dataset.endpoint, {
+    into: Number(form.dataset.to),
+    from_version: Number(form.dataset.version),
+    into_version: Number(form.dataset.toVersion),
+    decisions,
+    emptied: form.querySelector("[name=emptied]:checked")?.value ?? null,
+  });
+  showDeletion(request, () => {
+    form.querySelector(".move-problem").textContent = form.dataset.failed;
+    confirm.disabled = false;
+  });
+}
+
+document.addEventListener("change", (event) => {
+  const form = event.target instanceof HTMLInputElement ? event.target.closest("form.record-merge-form") : null;
+  if (form && event.target.type === "radio") mergeReady(form);
+});
+
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  const open = target?.closest('[data-action="merge-record"]');
+  if (open) {
+    event.preventDefault();
+    event.stopPropagation();
+    openMove(open.dataset.merge);
+    return;
+  }
+  const all = target?.closest(".merge-all-kept");
+  if (!all) return;
+  const form = all.closest("form");
+  for (const input of form.querySelectorAll('input[name^="decide-"][value="kept"]')) input.checked = true;
+  mergeReady(form);
+  (form.querySelector(".move-confirm:not(:disabled)") ?? form.querySelector("[name=emptied]:not(:disabled)"))?.focus();
+});
+
+// Once something was deleted or merged, closing the dialog reads the listing again.
 document.addEventListener("close", (event) => {
   if (event.target instanceof Element && event.target.querySelector(".delete-done")) location.reload();
 }, true);
