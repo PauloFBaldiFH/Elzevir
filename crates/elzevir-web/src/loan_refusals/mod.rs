@@ -275,21 +275,7 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-source-chosen-date"),
             t.get("loan-next-confirm-past-date"),
         ),
-        Confirm::DueBeyond { chosen, period } => line(
-            t.get_texts(
-                "checkout-confirm-due-beyond",
-                &[
-                    ("chosen", &due_text(t, chosen)),
-                    ("period", &due_text(t, period)),
-                ],
-            ),
-            t.get("loan-source-loan-period"),
-            t.get(by_exception(
-                sources,
-                "loan-next-open-exception-or-sooner",
-                "loan-next-ask-exception-or-sooner",
-            )),
-        ),
+        Confirm::DueBeyond { chosen, period } => due_beyond(t, (chosen, period), sources),
         Confirm::Held(held) => line(
             t.get(match held {
                 HeldFor::Waiting => "checkout-confirm-held-waiting",
@@ -300,6 +286,29 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
             t.get("loan-next-confirm-or-leave"),
         ),
     }
+}
+
+/// A due date the desk chose after the loan period.
+fn due_beyond(
+    t: &I18n,
+    (chosen, period): (&jiff::Zoned, &jiff::Zoned),
+    sources: &Sources<'_>,
+) -> Explained {
+    line(
+        t.get_texts(
+            "checkout-confirm-due-beyond",
+            &[
+                ("chosen", &due_text(t, chosen)),
+                ("period", &due_text(t, period)),
+            ],
+        ),
+        t.get("loan-source-loan-period"),
+        t.get(by_exception(
+            sources,
+            "loan-next-open-exception-or-sooner",
+            "loan-next-ask-exception-or-sooner",
+        )),
+    )
 }
 
 /// The next step of what only a desk exception passes: `open` for who may open one, and
