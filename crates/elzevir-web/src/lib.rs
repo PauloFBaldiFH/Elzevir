@@ -232,6 +232,7 @@ mod print_notices;
 mod print_preview;
 mod print_sheets;
 mod purchase_suggestions;
+mod quality_rules;
 mod quick_labels;
 mod record_fields;
 mod record_form;
@@ -555,6 +556,7 @@ pub struct AppState {
     catalog_settings: Option<Arc<dyn elzevir_app::catalog_settings::CatalogSettingsStore>>,
     opac_rules: Option<Arc<dyn elzevir_app::opac_rules::OpacRulesStore>>,
     source_servers: Option<Arc<dyn elzevir_app::source_servers::SourceServers>>,
+    quality_rules: Option<Arc<dyn elzevir_app::quality_rules::QualityRulesStore>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -761,6 +763,7 @@ impl AppState {
             catalog_settings: None,
             opac_rules: None,
             source_servers: None,
+            quality_rules: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1272,6 +1275,17 @@ impl AppState {
         servers: Arc<dyn elzevir_app::source_servers::SourceServers>,
     ) -> Self {
         self.source_servers = Some(servers);
+        self
+    }
+
+    /// Connects what the library expects of a record (docs/specs/catalog/quality-rules.md,
+    /// item 12). Without it, its page answers 404.
+    #[must_use]
+    pub fn with_quality_rules(
+        mut self,
+        rules: Arc<dyn elzevir_app::quality_rules::QualityRulesStore>,
+    ) -> Self {
+        self.quality_rules = Some(rules);
         self
     }
 
@@ -1883,6 +1897,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/visibilidade",
             get(opac_rules::form).post(opac_rules::change),
+        )
+        .route(
+            "/equipe/admin/qualidade",
+            get(quality_rules::form).post(quality_rules::change),
         )
         .route(
             "/equipe/admin/aparencia",

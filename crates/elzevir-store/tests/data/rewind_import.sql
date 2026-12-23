@@ -1,3 +1,9 @@
+-- Undo migration 274 (what the library expects of a record).
+DROP TABLE IF EXISTS record_defaults;
+DROP TABLE IF EXISTS instances_to_catalog;
+DROP TABLE IF EXISTS quality_misses;
+DROP TABLE IF EXISTS quality_rules;
+DROP TABLE IF EXISTS quality_settings;
 -- Undo migration 273 (questions about patrons; its column goes with `ai_center` below).
 -- Undo migration 272. The kind of a failed notice in `patron_restrictions` rebuilds the table:
 -- run again, it gives the same one. Its columns go with `circulation_settings` below.
