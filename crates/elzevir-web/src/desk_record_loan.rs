@@ -35,6 +35,8 @@ pub(crate) struct Lending {
     confirmado: String,
     desk: i64,
     on_site: Option<String>,
+    /// The box that marks the loan to renew itself (automatic-renewal.md, item 1).
+    automatic_renewal: Option<String>,
     /// The list of codes in its field, which every operation keeps.
     codes: String,
     /// The date the loan is until, when another was chosen (checkout.md, item 33).
@@ -116,6 +118,7 @@ pub(crate) async fn register_and_lend(
         confirmado: form.confirmado,
     };
     let patron = PatronId(id);
+    let automatic_renewal = form.automatic_renewal.is_some();
     match register(&state, session, &typed, desk).await {
         Ok(instance) => {
             let said = created(&state, instance, "desk-record-created-patron").await;
@@ -123,7 +126,7 @@ pub(crate) async fn register_and_lend(
             let loan = CirculationForm::lending(
                 typed.codigo,
                 desk,
-                on_site,
+                (on_site, automatic_renewal),
                 form.codes,
                 (form.due, form.keep_due),
             );
@@ -137,6 +140,7 @@ pub(crate) async fn register_and_lend(
             let outcome = Outcome {
                 desk: Some(desk),
                 on_site,
+                automatic_renewal,
                 codes: CodeList::kept(form.codes),
                 desk_record: Some(offer),
                 chosen_due: Some(chosen),

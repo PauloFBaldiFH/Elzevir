@@ -339,3 +339,32 @@ fn the_loan_of_a_new_record_follows_the_date_chosen() {
     );
     assert!(lent.contains(&format!("Lent until {day}")), "{lent}");
 }
+
+#[test]
+fn the_loan_of_a_new_record_follows_the_automatic_renewal_box() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::new(address, "balcao", patron);
+
+    // The form carries the box of the reading that found nothing.
+    let refused = desk.post("circulacao", "op=lend&barcode=0042&automatic_renewal=1");
+    let (_, form) = refused
+        .split_once("<form id=\"patron-desk-record-form\"")
+        .unwrap();
+    let form = form.split_once("</form>").unwrap().0;
+    assert!(
+        form.contains("name=\"automatic_renewal\" value=\"1\""),
+        "{form}"
+    );
+    let lent = desk.post(
+        "registro-minimo",
+        "codigo=0042&politica=1&titulo=Mareluz&automatic_renewal=1",
+    );
+    assert!(lent.contains("Lent until"), "{lent}");
+    let marked: i64 = rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT auto_renew FROM loans", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(marked, 1);
+}
