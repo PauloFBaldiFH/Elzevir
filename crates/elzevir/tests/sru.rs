@@ -32,8 +32,8 @@ use elzevir_app::sru::SruSettings;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_search::TantivyIndex;
 use elzevir_sources::{
-    DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, SruServer as SruSource,
-    SruVersion, Transport, TransportError,
+    Credentials, DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer,
+    SruServer as SruSource, SruVersion, Transport, TransportError,
 };
 use elzevir_store::ElzevirStore;
 use elzevir_web::{AppState, OpacPorts, SruEvent, SruServer, StaffPorts, WebConfig, router};
@@ -536,7 +536,7 @@ fn without_the_sru_section_there_is_no_server() {
 struct Routed(Router);
 
 impl Transport for Routed {
-    fn get(&self, url: &str, _: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(&self, url: &str, _: Option<&str>, _: Duration) -> Result<HttpAnswer, TransportError> {
         let path = url
             .strip_prefix("https://biblioteca.example")
             .ok_or(TransportError::NoResponse)?;
@@ -578,6 +578,7 @@ fn elzevirs_own_client_finds_the_records() {
                 (DraftField::Title, "dc.title".to_owned()),
                 (DraftField::Author, "dc.creator".to_owned()),
             ]),
+            credentials: Credentials::default(),
         })
     };
     let sources = DraftSources::new(
