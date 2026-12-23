@@ -8,8 +8,8 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::call_number::{
-    ItemParts, Profile, SavedVolume, ShelfArea, ShelfMatch, Standing, Tables, automatic_profile,
-    check,
+    Classed, ItemParts, Profile, SavedVolume, ShelfArea, ShelfMatch, Standing, Tables,
+    automatic_profile, check,
 };
 use elzevir_app::catalog::{CodeLists, NewRecord};
 use elzevir_app::export::RecordSource;
@@ -19,6 +19,9 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_web_templates::{CallAuditCount, CallAuditRow, I18n, StaffCallAudit};
 use serde::Deserialize;
+
+#[path = "call_audit_whole.rs"]
+pub(super) mod whole;
 
 use super::{author_tables, refusal, shelf_probe, titled_record};
 use crate::inventory::csv_file;
@@ -196,8 +199,14 @@ fn text(value: Option<&str>) -> &str {
     value.unwrap_or_default()
 }
 
-/// Reads the list against the profiles, on a blocking thread.
-fn read(state: &AppState, list: &ItemList, asked: &str) -> Result<Audit, ()> {
+/// Reads the list, if there is any, against the profiles, on a blocking thread: all of it, or
+/// the Items whose record is `classed` so.
+fn read(
+    state: &AppState,
+    list: Option<&ItemList>,
+    asked: &str,
+    classed: Option<Classed>,
+) -> Result<Audit, ()> {
     let store = state.catalog_settings.as_ref().ok_or(())?;
     let profiles = store.profiles().map_err(drop)?;
     let tables = author_tables(Some(&**store), state.inner.config.author_table.clone())?;
@@ -213,7 +222,8 @@ fn read(state: &AppState, list: &ItemList, asked: &str) -> Result<Audit, ()> {
     };
     let mut books = HashMap::new();
     let (mut lines, mut missing) = (Vec::new(), Vec::new());
-    for line in ports.items.listed_items(list).map_err(drop)? {
+    let listed = list.map(|list| ports.items.listed_items(list));
+    for line in listed.transpose().map_err(drop)?.unwrap_or_default() {
         match line {
             ListLine::NotFound(entry) => missing.push(entry),
             ListLine::Found { item, .. } => {
@@ -223,15 +233,19 @@ fn read(state: &AppState, list: &ItemList, asked: &str) -> Result<Audit, ()> {
                         empty.insert(from.book(item.instance)?)
                     }
                 };
-                lines.push(from.line(book, item, asked)?);
+                let record = book.record.as_ref();
+                if classed.is_none_or(|choice| record.is_some_and(|record| choice.holds(record))) {
+                    lines.push(from.line(book, item, asked)?);
+                }
             }
         }
     }
-    let used: BTreeSet<&str> = lines
-        .iter()
-        .map(|line| line.profile.as_str())
-        .filter(|name| !name.is_empty())
-        .collect();
+    // The rules in force, whatever Items this list has: the parts of a collection share it.
+    let used: BTreeSet<&str> = if asked.is_empty() {
+        profiles.keys().map(String::as_str).collect()
+    } else {
+        BTreeSet::from([asked])
+    };
     let pin = tables.pin(&profiles, &used).unwrap_or_default();
     Ok(Audit {
         lines,
@@ -299,7 +313,7 @@ pub(crate) async fn audit(
         }
     };
     let (reading, name) = (state.clone(), asked.profile.clone());
-    let read = tokio::task::spawn_blocking(move || read(&reading, &list, &name)).await;
+    let read = tokio::task::spawn_blocking(move || read(&reading, Some(&list), &name, None)).await;
     let Ok(Ok(audit)) = read else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
@@ -307,7 +321,18 @@ pub(crate) async fn audit(
         return file(t, &audit.lines, &asked.show);
     }
     page.counts = counts(t, &audit.lines, &asked.show);
-    page.rows = shown(&audit.lines, &asked.show)
+    page.counts
+        .retain(|count| count.count > 0 || count.code.is_empty() || count.chosen);
+    page.rows = rows(t, &audit.lines, &asked.show);
+    page.names = audit.names;
+    page.missing = audit.missing;
+    page.pin = audit.pin;
+    render(&page)
+}
+
+/// The Items `show` asks for, as the page draws them.
+fn rows(t: &I18n, lines: &[Line], show: &str) -> Vec<CallAuditRow> {
+    shown(lines, show)
         .map(|line| CallAuditRow {
             barcode: line.barcode.clone(),
             title: line.title.clone(),
@@ -320,14 +345,10 @@ pub(crate) async fn audit(
             reason: line.reason.clone(),
             shared: line.shared.clone(),
         })
-        .collect();
-    page.names = audit.names;
-    page.missing = audit.missing;
-    page.pin = audit.pin;
-    render(&page)
+        .collect()
 }
 
-/// Every Item, then each result that some Item has, with how many.
+/// Every Item, then each result, with how many.
 fn counts(t: &I18n, lines: &[Line], show: &str) -> Vec<CallAuditCount> {
     let count = |code: &'static str, label: String| CallAuditCount {
         code,
@@ -342,30 +363,31 @@ fn counts(t: &I18n, lines: &[Line], show: &str) -> Vec<CallAuditCount> {
             .map(|standing| count(standing.code(), result(t, standing))),
     );
     counts.push(count(SHARED, t.get("call-audit-shared")));
-    counts.retain(|count| count.count > 0 || count.code.is_empty() || count.chosen);
     counts
 }
 
 /// The Items shown, as a file.
 fn file(t: &I18n, lines: &[Line], show: &str) -> Response {
-    let rows: Vec<Vec<String>> = shown(lines, show)
-        .map(|line| {
-            vec![
-                line.barcode.clone(),
-                line.title.clone(),
-                line.branch.clone(),
-                line.profile.clone(),
-                line.saved.clone(),
-                line.proposed.clone(),
-                result(t, line.standing),
-                line.reason.clone(),
-                line.shared.clone(),
-            ]
-        })
-        .collect();
-    csv_file(
-        &t.get("call-audit-file"),
-        &COLUMNS.map(|key| t.get(key)),
-        &rows,
-    )
+    let rows: Vec<Vec<String>> = shown(lines, show).map(|line| cells(t, line)).collect();
+    csv_file(&t.get("call-audit-file"), &heading(t), &rows)
+}
+
+/// The first line of the file.
+fn heading(t: &I18n) -> [String; 9] {
+    COLUMNS.map(|key| t.get(key))
+}
+
+/// The line of an Item in the file.
+fn cells(t: &I18n, line: &Line) -> Vec<String> {
+    vec![
+        line.barcode.clone(),
+        line.title.clone(),
+        line.branch.clone(),
+        line.profile.clone(),
+        line.saved.clone(),
+        line.proposed.clone(),
+        result(t, line.standing),
+        line.reason.clone(),
+        line.shared.clone(),
+    ]
 }
