@@ -829,6 +829,26 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::catalogues,
     },
     Screen {
+        route: "/equipe/acervo/registros/lote",
+        name_key: "record-batch-title",
+        hub: "catalog",
+        kind: "operation",
+        from: None,
+        words: &[
+            "batch", "bulk", "modify", "replace", "lote", "alterar", "corrigir", "trocar",
+        ],
+        allowed: crate::record_batches::changes,
+    },
+    Screen {
+        route: "/equipe/acervo/registros/lote/{number}",
+        name_key: "record-batch-title",
+        hub: "catalog",
+        kind: "record",
+        from: Some("/equipe/acervo/registros/lote"),
+        words: &[],
+        allowed: crate::record_batches::changes,
+    },
+    Screen {
         route: "/equipe/acervo/duplicados",
         name_key: "record-duplicates-title",
         hub: "catalog",

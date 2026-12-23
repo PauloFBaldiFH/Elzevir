@@ -6753,6 +6753,138 @@ identifier-review-row = Instância { $instance } · Revisão { $version } · Ide
 identifier-review-link = Abrir família em nova aba
 batch-items-open = Alterar exemplares
 batch-items-open-list = Abrir como lote
+record-batch-title = Mudar uma propriedade em muitos registros
+record-batch-all = Mudar uma propriedade em todos
+record-batch-selected = Mudar uma propriedade
+record-batch-choose = Nenhum registro foi escolhido. No acervo, selecione os títulos, ou faça uma busca ou abra uma lista salva, e use “Mudar uma propriedade”.
+record-batch-to-catalog = Ir para o acervo
+record-batch-records = O que foi escolhido tem
+record-batch-works = { $count ->
+    [one] { $count } obra
+   *[other] { $count } obras
+}
+record-batch-instances = { $count ->
+    [one] { $count } instância
+   *[other] { $count } instâncias
+}
+record-batch-too-many = São { $count } registros, e um lote muda no máximo { $max }. Escolha menos, por exemplo com mais um filtro na busca.
+record-batch-what = Propriedade a mudar
+record-batch-pick = Escolha…
+record-batch-of-instance = Da instância
+record-batch-of-work = Da obra
+record-batch-type = Tipo de material
+record-batch-shown = Visível ao público
+record-batch-how = O que fazer
+record-batch-how-add = Acrescentar um valor
+record-batch-how-remove = Retirar um valor
+record-batch-how-swap = Trocar um valor por outro
+record-batch-how-set = Deixar só estes valores
+record-batch-how-replace = Corrigir um texto
+record-batch-how-show = Mostrar ao público
+record-batch-how-hide = Esconder do público
+record-batch-continue = Continuar
+record-batch-set-hint = O que a propriedade diz hoje sai. Sem nada preenchido, a propriedade fica vazia.
+record-batch-from = O valor que sai
+record-batch-to = O valor que entra no lugar
+record-batch-find = Texto a procurar
+record-batch-with = Texto que entra no lugar
+record-batch-with-hint = Deixe vazio para retirar o texto.
+record-batch-whole = Só quando for o texto inteiro
+record-batch-see = Ver o que muda
+record-batch-working = Trabalhando…
+record-batch-failed = Não houve resposta. Pode ser que nada tenha mudado: veja de novo o que muda antes de repetir.
+record-batch-preview = O que vai mudar
+record-batch-changing = { $count ->
+    [one] { $count } registro vai mudar
+   *[other] { $count } registros vão mudar
+}
+record-batch-no-change = Nenhum registro vai mudar
+record-batch-right = { $count ->
+    [one] { $count } já está certo
+   *[other] { $count } já estão certos
+}
+record-batch-left-changed-meanwhile = { $count ->
+    [one] { $count } fica de fora: alguém mudou esse registro nesse meio-tempo
+   *[other] { $count } ficam de fora: alguém mudou esses registros nesse meio-tempo
+}
+record-batch-left-gone = { $count ->
+    [one] { $count } fica de fora: não está mais no acervo
+   *[other] { $count } ficam de fora: não estão mais no acervo
+}
+record-batch-left-has-another = { $count ->
+    [one] { $count } fica de fora: já tem outro valor, e esta propriedade só aceita um
+   *[other] { $count } ficam de fora: já têm outro valor, e esta propriedade só aceita um
+}
+record-batch-left-no-title = { $count ->
+    [one] { $count } fica de fora: ficaria sem título
+   *[other] { $count } ficam de fora: ficariam sem título
+}
+record-batch-left-does-not-fit = { $count ->
+    [one] { $count } fica de fora: o valor não combina com o resto da descrição
+   *[other] { $count } ficam de fora: o valor não combina com o resto da descrição
+}
+record-batch-left-itself = { $count ->
+    [one] { $count } fica de fora: a obra ficaria ligada a ela mesma
+   *[other] { $count } ficam de fora: a obra ficaria ligada a ela mesma
+}
+record-batch-do = { $count ->
+    [one] Mudar { $count } registro
+   *[other] Mudar { $count } registros
+}
+record-batch-first = Os primeiros { $shown } dos { $count } que vão mudar:
+record-batch-record = Registro
+record-batch-before = Agora
+record-batch-after = Depois
+record-batch-nothing = (nada)
+record-batch-linked = (registro ligado)
+record-batch-number = Registro { $number }
+record-batch-public = Visível ao público
+record-batch-hidden = Escondido do público
+record-batch-said-add = Acrescentar em “{ $property }”: { $value }
+record-batch-said-remove = Retirar de “{ $property }”: { $value }
+record-batch-said-swap = Em “{ $property }”, trocar “{ $from }” por “{ $to }”
+record-batch-said-set = Deixar em “{ $property }” só: { $value }
+record-batch-said-clear = Esvaziar “{ $property }”
+record-batch-said-replace = Em “{ $property }”, mudar o texto “{ $from }” para “{ $to }”
+record-batch-said-replace-whole = Em “{ $property }”, mudar o texto “{ $from }” para “{ $to }” onde ele for o texto inteiro
+record-batch-moved = Nada foi mudado: alguns destes registros mudaram depois que você viu o que ia acontecer. Esta é a conta nova. Confira antes de confirmar.
+record-batch-stopped = A mudança parou no meio. Os registros já mudados continuam mudados. Veja de novo o que muda: eles contam como já certos, e o botão muda os que faltam.
+record-batch-none = Nenhum registro foi escolhido, ou os escolhidos não têm nenhum deste tipo.
+record-batch-error-what = Escolha a propriedade e o que fazer com ela.
+record-batch-error-value = Esta propriedade não aceita o valor como foi preenchido. Confira o campo.
+record-batch-error-empty = Preencha o valor primeiro.
+record-batch-error-one = Preencha só um valor.
+record-batch-error-same = Os dois valores são iguais, então nada mudaria.
+record-batch-error-title = Do título, só se corrige o texto.
+record-batch-error-no-text = O texto desta propriedade não se corrige aqui. Troque um valor por outro.
+record-batch-error-long = O texto tem mais de 1.000 caracteres.
+record-batch-result = Lote { $number }
+record-batch-who = Por { $who }, em { $when }
+record-batch-asked = { $count ->
+    [one] O lote era de { $count } registro
+   *[other] O lote era de { $count } registros
+}
+record-batch-changed = { $count ->
+    [0] Nenhum registro mudou
+    [one] { $count } registro mudou
+   *[other] { $count } registros mudaram
+}
+record-batch-was-right = { $count ->
+    [one] { $count } já estava certo
+   *[other] { $count } já estavam certos
+}
+record-batch-midway = { $count ->
+    [one] Este lote parou no meio ou ainda está andando. { $count } registro já estava certo ou não foi alcançado.
+   *[other] Este lote parou no meio ou ainda está andando. { $count } registros já estavam certos ou não foram alcançados.
+}
+record-batch-left-title = Registros que ficaram de fora
+record-batch-why = Motivo
+record-batch-why-changed-meanwhile = Alguém mudou o registro nesse meio-tempo
+record-batch-why-gone = Não estava mais no acervo
+record-batch-why-has-another = Já tinha outro valor, e esta propriedade só aceita um
+record-batch-why-no-title = Ficaria sem título
+record-batch-why-does-not-fit = O valor não combinava com o resto da descrição
+record-batch-why-itself = A obra ficaria ligada a ela mesma
 batch-items-title = Alterar os exemplares das famílias selecionadas
 batch-items-hint = Todos os exemplares de todos os registros das famílias selecionadas são alterados de uma vez, ou nenhum deles é alterado.
 batch-items-keep = Não alterar

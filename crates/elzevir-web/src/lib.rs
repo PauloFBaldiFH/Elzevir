@@ -250,6 +250,8 @@ mod print_sheets;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
+mod record_batch_words;
+mod record_batches;
 mod record_comparing;
 mod record_defaults;
 mod record_duplicates;
@@ -579,6 +581,8 @@ pub struct AppState {
     /// The records that are possibly one (docs/specs/catalog/record-merge.md, section 11);
     /// `None` when not connected.
     record_duplicates: Option<Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>>,
+    /// Reads what a batch of records would do and what one did.
+    record_batches: Option<Arc<dyn elzevir_app::record_batches::RecordBatchReader>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -795,6 +799,7 @@ impl AppState {
             quality_rules: None,
             record_defaults: None,
             record_duplicates: None,
+            record_batches: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1308,6 +1313,17 @@ impl AppState {
         duplicates: Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>,
     ) -> Self {
         self.record_duplicates = Some(duplicates);
+        self
+    }
+
+    /// Connects the change of many records (docs/specs/catalog/record-batches.md, items 26
+    /// to 33). Without it nobody is offered the page.
+    #[must_use]
+    pub fn with_record_batches(
+        mut self,
+        batches: Arc<dyn elzevir_app::record_batches::RecordBatchReader>,
+    ) -> Self {
+        self.record_batches = Some(batches);
         self
     }
 
@@ -2579,6 +2595,7 @@ fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
         .merge(record_merging::routes())
+        .merge(record_batches::routes())
         .merge(record_duplicates::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
@@ -2677,6 +2694,10 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
         .route("/static/elzevir-undo.js", get(assets::undo_script))
+        .route(
+            "/static/elzevir-record-batch.js",
+            get(assets::record_batch_script),
+        )
         .route(
             "/static/elzevir-library-lists.js",
             get(assets::library_lists_script),

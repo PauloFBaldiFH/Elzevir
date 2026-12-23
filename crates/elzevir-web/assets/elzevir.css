@@ -1798,6 +1798,20 @@ a.card-works { text-decoration: none; }
 /* The notice center (docs/specs/circulation/notices.md, items 41 to 50): on a narrow screen each notice is a block, so that nothing scrolls sideways. */
 main:has(.notice-center) { max-width: 72rem; }
 .registries.notice-center { max-width: 68rem; }
+/* The change of a property in many records (docs/specs/catalog/record-batches.md, items 26 to
+   33): the fields of the record form outside a card, and a preview of three columns. */
+main:has(.record-batch) { max-width: 64rem; }
+.registries.record-batch { max-width: 60rem; }
+.record-batch [hidden] { display: none; }
+.record-batch-values { --card-bg: var(--elzevir-color-surface); --card-border: var(--elzevir-color-border-strong); --text-muted: var(--elzevir-color-muted); --text-main: var(--elzevir-color-text); --pill-text: var(--elzevir-tone-catalog); }
+.record-batch-values > fieldset { margin: 0 0 12px; }
+.record-batch-values input[type="text"][data-text] { max-width: 32rem; display: block; }
+.record-batch-what select { max-width: 100%; font: inherit; padding: 6px 9px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; color: inherit; background: var(--elzevir-color-surface); }
+.record-batch-what fieldset { margin: 0 0 12px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; }
+.record-batch-what fieldset label { display: inline-block; margin-right: 14px; white-space: nowrap; }
+.record-batch table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.record-batch :is(th, td) { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--elzevir-color-border); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.record-batch tbody th { font-weight: 600; }
 .notice-runs dl { max-width: 46rem; }
 .notice-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .notice-table th { padding: 4px 12px 4px 0; border-bottom: 1px solid var(--elzevir-color-border); color: var(--elzevir-color-muted); font-size: 12.5px; text-align: left; }

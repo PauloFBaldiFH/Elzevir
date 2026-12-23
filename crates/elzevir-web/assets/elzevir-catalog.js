@@ -1141,7 +1141,7 @@ export function changes(form) {
 }
 
 // A new record sends every filled field, the carried-over ones too (criacao.md, item 18).
-function filled(scope) {
+export function filled(scope) {
   const list = [];
   for (const field of scope.querySelectorAll(".form-field[data-change]")) {
     const value = fieldValue(field);
@@ -1999,6 +1999,14 @@ document.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   const form = event.target instanceof Element ? event.target.closest(".record-form") : null;
   if (!form) return;
+  if (form.dataset.create === "batch") {
+    // Its own script counts what would change (record-batches.md, item 29); nothing is saved here.
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+    return;
+  }
   if (form.querySelector(".photo-station:not([hidden])")) {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -2390,8 +2398,9 @@ document.addEventListener("keydown", (event) => {
       return;
     }
   }
-  // A plain Enter in a one-line field does not send the form: Ctrl+Enter does (item 29).
-  if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && target instanceof HTMLInputElement) {
+  // A plain Enter in a one-line field does not send the form: Ctrl+Enter does (item 29). The
+  // change of many records only counts what would change, so there Enter does it too.
+  if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && target instanceof HTMLInputElement && !target.closest(".record-batch-values")) {
     event.preventDefault();
   }
 }, true);
@@ -3819,6 +3828,8 @@ function showSelection() {
   if (labels) labels.href = `/equipe/acervo/lote/etiquetas?${heads}`;
   const itemBatch = bar.querySelector("a.selection-item-batch");
   if (itemBatch) itemBatch.href = `/equipe/acervo/exemplares/lote?${heads}`;
+  const recordBatch = bar.querySelector("a.selection-record-batch");
+  if (recordBatch) recordBatch.href = `/equipe/acervo/registros/lote?${heads}`;
   const labelBatch = bar.querySelector("a.selection-label-batch");
   if (labelBatch) labelBatch.href = `/equipe/etiquetas/lotes/adicionar?${heads}`;
   const labelPrint = bar.querySelector("a.selection-label-print");

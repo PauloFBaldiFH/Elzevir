@@ -156,6 +156,9 @@ pub struct FacetStrip {
     /// The same search as a list of Items, for who may see it
     /// (docs/specs/catalog/items-as-a-list.md, item 1).
     pub items_url: Option<String>,
+    /// The change of a property in everything shown, for who may catalog
+    /// (docs/specs/catalog/record-batches.md, item 26).
+    pub batch_url: Option<String>,
     /// The advanced rows and filters in force, each with the address that drops it.
     pub active: Vec<ActiveFilter>,
     /// The advanced rows, the filters (`f=facet:value`) and the year range's ends as
