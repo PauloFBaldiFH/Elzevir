@@ -422,6 +422,8 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .assistant-reasons { display: grid; gap: 6px; margin: 6px 0; padding: 0; list-style: none; font-size: 0.82rem; }
 .assistant-reasons li { padding-inline-start: 8px; border-inline-start: 3px solid var(--elzevir-color-border-strong); }
 .assistant-reasons li[data-tone="refused"] { border-color: var(--elzevir-color-out-text); }
+.assistant .assistant-confirm { border-color: var(--elzevir-color-primary); background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+.assistant-outcome { margin: 0 0 6px; }
 .assistant-log .assistant-about { margin: 0 0 4px; text-align: end; font-size: 0.82rem; color: var(--elzevir-color-muted); }
 .assistant-holdings { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.82rem; }
 .assistant-log .assistant-holdings li { padding: 0; border: 0; }

@@ -2115,6 +2115,8 @@ renew-error-exception-not-permitted = Esta conta não tem a permissão Exceçõe
 renew-error-too-soon = Ainda é cedo para renovar este empréstimo.
 renew-error-too-much-owing = O leitor deve mais do que o limite para renovar.
 renew-error-on-hold = Alguém está esperando este exemplar; ele não pode ser renovado.
+renew-error-changed = Este empréstimo mudou depois que foi mostrado, então não foi renovado. Veja de novo os empréstimos do leitor.
+renewal-rehearsal-too-many = Entram mais de 50 empréstimos, e no máximo 50 são preparados de uma vez. Renove na ficha do leitor.
 renew-error-restricted = Leitor com restrição renova no balcão.
 renew-why-too-many = Este empréstimo foi renovado { $count } vezes; a regra permite { $max }.
 renew-why-too-much-owing = O leitor deve { $amount }; o limite para renovar é { $limit }.
@@ -3503,6 +3505,7 @@ trail-return-date-box = com a data da caixa de devolução, { $date }.
 trail-return-date-given = com a data de devolução informada no balcão, { $date }.
 trail-return-date-terminal = com a data de devolução enviada pelo autoatendimento, { $date }.
 trail-circ-renew = Renovado { $barcode }
+trail-circ-rehearse-renewals = Renovação dos empréstimos preparada, ainda sem renovar nada
 trail-circ-pay = Pagamento recebido
 trail-circ-void = Crédito anulado
 trail-circ-manual-charge = Cobrança manual lançada
@@ -9058,6 +9061,32 @@ assistant-patron-holds = { $holds ->
 assistant-patron-enrolment = Cadastro válido até { $date }
 assistant-patron-clear = Nada impede um empréstimo, uma renovação ou uma reserva.
 assistant-patron-read-at = Como estava às { $time }
+assistant-proposal = Proposta do assistente
+assistant-proposal-loading = Abrindo a proposta…
+assistant-proposal-gone = Esta proposta não está mais aqui e não pode mais ser confirmada. Peça de novo.
+assistant-proposal-expired = O tempo para confirmar esta proposta passou, e nada foi mudado. Peça de novo para ver como está agora.
+assistant-proposal-discarded = Descartada. Nada foi mudado.
+assistant-proposal-running = Está sendo feita agora. A ficha do leitor mostra o resultado.
+assistant-proposal-done = Confirmada. O que aconteceu:
+assistant-proposal-discard = Descartar
+assistant-proposal-until = Nada foi mudado ainda. Pode ser confirmada até as { $time }.
+assistant-renewal-title = Renovação de empréstimos:
+assistant-renewal-would = { $count ->
+    [one] 1 empréstimo seria renovado.
+   *[other] { $count } empréstimos seriam renovados.
+}
+assistant-renewal-days = Devolução em { $before }, renovado até { $after }.
+assistant-renewal-fine = Multa pelo atraso: { $amount }.
+assistant-renewal-still-overdue = Continua em atraso depois da renovação, que conta da devolução anterior.
+assistant-renewal-not = Não seria renovado: { $loans }. { $why }
+assistant-renewal-none = Nenhum destes empréstimos pode ser renovado agora, então não há o que confirmar.
+assistant-renewal-confirm = { $count ->
+    [one] Renovar 1 empréstimo
+   *[other] Renovar { $count } empréstimos
+}
+assistant-renewal-changed = Os empréstimos mudaram depois de mostrados, então nenhum foi renovado. Peça de novo para ver como estão agora.
+assistant-renewal-busy = O sistema está ocupado, e nenhum empréstimo foi renovado. Peça de novo daqui a pouco.
+assistant-renewal-unsure = A renovação não terminou como esperado, e alguns empréstimos podem ter sido renovados. Confira as datas na ficha do leitor antes de renovar de novo.
 assistant-key-own = Quem responde aqui é a sua própria chave. Só você a usa, e o gasto vai para a sua conta.
 assistant-key-library = Quem responde aqui é a chave da biblioteca. O gasto vai para a conta da biblioteca.
 assistant-key-use-own = Usar uma chave só minha
@@ -9200,9 +9229,9 @@ ai-center-own-count = { $count ->
 ai-center-own-save = Salvar esta escolha
 ai-center-own-saved = Escolha salva. Já está em vigor.
 ai-center-patrons-heading = Perguntas sobre leitores
-ai-center-patrons-what = Quem opera o balcão pode escolher um leitor e perguntar, por exemplo, se há algo em atraso. Vem desligado.
+ai-center-patrons-what = Quem opera o balcão pode escolher um leitor e perguntar, por exemplo, se há algo em atraso. Também pode pedir para preparar a renovação dos empréstimos, e só o botão na tela renova. Vem desligado.
 ai-center-patrons-offer = Aceitar perguntas sobre leitores
-ai-center-patrons-sends = Envia só números e datas: quantos empréstimos, atrasos, reservas e cobranças em aberto, e quantos motivos impedem um empréstimo. Vale para a chave da biblioteca e para as chaves de cada pessoa.
+ai-center-patrons-sends = Envia só números e datas: quantos empréstimos, atrasos, reservas e cobranças em aberto, quantos motivos impedem um empréstimo, e quantos empréstimos uma renovação renovaria. Vale para a chave da biblioteca e para as chaves de cada pessoa.
 ai-center-patrons-never = Nunca envia o nome, os documentos, o contato, os títulos, os valores nem os motivos. Isso o Elzevir mostra na tela, direto deste servidor. Cada pergunta sobre um leitor fica registrada no histórico dele.
 ai-center-patrons-save = Salvar esta escolha
 ai-center-no-functions = A IA da biblioteca está desligada, porque nenhuma função está ligada. As outras escolhas foram mantidas.

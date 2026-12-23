@@ -264,6 +264,7 @@ mod record_lists;
 mod record_merge;
 mod record_use;
 mod registries;
+mod renewal_rehearsal;
 mod renewals;
 mod reports;
 pub mod repository;

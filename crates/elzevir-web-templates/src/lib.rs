@@ -25,7 +25,8 @@ mod assistant;
 pub use assistant::{
     AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel,
     AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
-    AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
+    AssistantRead, AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow,
+    AssistantSearch, AssistantTurn,
 };
 mod appearance;
 mod board;
