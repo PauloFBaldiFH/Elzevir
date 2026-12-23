@@ -21,7 +21,7 @@
     <summary>{{ group.name }}{% if let Some(text) = group.marked %} <span class="muted">{{ text }}</span>{% endif %}</summary>
     <ul aria-label="{{ group.name }}">
     {% for option in group.options %}
-      <li><label><input type="checkbox" name="regra" value="{{ option.value }}"{% if option.checked %} checked{% endif %}> {{ option.label }}{% if let Some(text) = option.missing %} <span class="muted">· {{ text }}</span>{% endif %}</label></li>
+      <li><label><input type="checkbox" name="regra" value="{{ option.value }}"{% if option.checked %} checked{% endif %}> {{ option.label }}{% if let Some(text) = option.missing %} {% if option.records.is_none() %}<span class="muted">· {{ text }}</span>{% endif %}{% endif %}</label>{% if let Some(url) = option.records %}{% if let Some(text) = option.missing %} · <a href="{{ url }}">{{ text }}</a>{% endif %}{% endif %}</li>
     {% endfor %}
     </ul>
   </details>
