@@ -31,6 +31,7 @@ const password = "synthetic-admin-password";
 const center = "/equipe/admin/ia";
 const shots = process.env.ELZEVIR_SHOTS;
 const kept = new URL("../crates/elzevir/tests/snapshots/assistant-answer-en.html", import.meta.url);
+const edited = readFileSync(new URL("../crates/elzevir/tests/snapshots/assistant-edit-en.html", import.meta.url), "utf8");
 const answer = readFileSync(kept, "utf8");
 
 /** A fictional MARC21 record with this title. */
@@ -309,7 +310,9 @@ async function proposal(page, name, field) {
     }
     const number = path.split("/proposta/")[1].split("/")[0];
     const button = (action, text) => `<button type="button" class="tool-btn assistant-${action}" data-assistant="${action}" data-proposal="${number}">${text}</button>`;
-    const body = waits
+    // The other card is the edit of a record, as the server draws it.
+    const edit = edited.replaceAll('data-proposal="1"', `data-proposal="${number}"`);
+    const body = waits && number === "4" ? edit : waits
       ? `<p><strong>Renewal of loans:</strong> <bdi>Quintanilha, Bento</bdi></p><div class="assistant-actions">${button("confirm", "Renew 2 loans")}${button("discard", "Discard")}</div>`
       : `<div class="assistant-outcome" tabindex="-1"><p>${path.endsWith("/descartar") ? "Discarded. Nothing was changed." : "Confirmed. 2 loans renewed."}</p></div>`;
     return route.fulfill({ status: 200, contentType: "text/html", body });
