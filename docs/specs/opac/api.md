@@ -13,6 +13,7 @@ An app, a municipal website, or another library's dashboard reads the public cat
 3. Errors always use `{"error": "<código>"}` with fixed English codes (the consuming interface translates them):
    - `not_found` (404): route, record, or resource does not exist or is not public;
    - `gone` (410): the record was public and was withdrawn from the catalog ([record bin](../catalog/record-bin.md), item 57);
+   - `merged` (301): the record was merged into another one, whose address is in `Location` ([record merge](../catalog/record-merge.md), item 39);
    - `bad_request` (400): parameter or body is invalid;
    - `policy_not_accepted` (403): the library requires its privacy policy to be accepted, and the patron has not ([its specification](privacy-policy-consent.md), item 6);
    - `password_change_required` (403): the staff set the patron's password, and the library asks for another one first ([patron account](patron-account.md), item 88);
@@ -29,7 +30,7 @@ An app, a municipal website, or another library's dashboard reads the public cat
 6. `GET /api/v1/search?q=&page=`: the OPAC [search and record](search-and-record.md) search with the same bounds: query truncated to 256 characters, 20 results per page, pages 1 to 500, a nonnumeric page read as 1, and an empty query giving an empty list unless an order or a refinement below is asked. Hidden Instances are omitted. It also reads the OPAC's [advanced search](../catalog/advanced-search.md) parameters (item 61): rows (`in`, `m`, and `q2`…`q8` with `in`, `m` and `op` of the same number), filters (`f`, repeatable), years (`year_from`, `year_to`) and order (`sort`), read as the OPAC's Catalog scope reads them; staff-only fields, filters and orders are ignored, and a browse row searches its words. The response:
    - `query`, `total`, `page`, `has_next`;
    - `results`: for each Instance, `instance` (number), `work`, `hub` (or `null`), `title`, `contributor`, `date`, `call_number` (or `null`), `content` and `carrier` (stable `ContentKind` and `CarrierKind` names such as `text` and `print`, or `null`), `items` and `available` (counts).
-7. `GET /api/v1/instances/{id}`: the record for an Instance visible in OPAC. A hidden or missing Instance returns `not_found`, as does a nonnumeric `id`; one that was public and was deleted returns `gone`. The response includes what the record page shows, without MARC or Koha codes:
+7. `GET /api/v1/instances/{id}`: the record for an Instance visible in OPAC. A hidden or missing Instance returns `not_found`, as does a nonnumeric `id`; one that was public and was deleted returns `gone`, and one merged into another returns `merged` with the address of the one that stayed. The response includes what the record page shows, without MARC or Koha codes:
    - `instance`, `work`, `hub`, `title`, `work_title`, `other_titles`, `publisher`, `date`, `classification`, `summary`, `audience`, `genres`, `languages`, `content`, `carrier`;
    - `contributors` and `subjects`: lists of `{kind, name}`, with `kind` in `snake_case` (`person`, `organization`, `topic`, `place`…);
    - `identifiers` and `notes`: lists of `{kind, value}` (`isbn`, `issn`…; `general`, `contents`, `local`);
