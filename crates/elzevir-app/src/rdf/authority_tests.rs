@@ -41,6 +41,7 @@ fn form(kind: SubjectKind, heading: &str, parts: &[(NamePartKind, usize)]) -> Ne
 /// An authority made here, with nothing but its form.
 fn made(form: NewSubject) -> StoredAuthority {
     StoredAuthority {
+        withdrawn: Vec::new(),
         position: AuthorityPosition::Subject(5),
         entity: LinkedAuthority::Subject(SubjectId(5)),
         key: key("Elzevir", "subject-5"),

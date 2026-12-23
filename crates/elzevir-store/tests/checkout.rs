@@ -243,6 +243,7 @@ impl Library {
                 confirmed,
                 exception: None,
                 keep_loan_period: false,
+                chosen_due: None,
                 at,
             })),
         ) {
@@ -573,6 +574,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
     assert_eq!(
         back,
         CheckedIn {
+            note: None,
             patron: Some(library.patron),
             loan: LoanOutcome::Ended { overdue: false },
             returned: None,
@@ -1089,6 +1091,7 @@ fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, Void
 /// docs/specs/circulation/account.md, items 28 to 31 and edge cases 8 to 10.
 mod checkout_payments;
 mod checkout_policy_choices;
+mod checkout_restrictions;
 mod checkout_voids;
 
 fn charge_overdues(library: &Library, at: &str) -> OverduesCharged {
@@ -2382,6 +2385,7 @@ fn circulation_keeps_the_category_at_return_after_patron_changes() {
     change(PatronCommand::Update(Box::new(PatronUpdate {
         patron: library.patron,
         row_version: stored.row_version,
+        category_notices: false,
         fields: PatronFields {
             category: new_category,
             reading_history: ReadingHistory::Kept,

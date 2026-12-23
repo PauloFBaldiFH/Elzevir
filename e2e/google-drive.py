@@ -401,7 +401,7 @@ def panel(binary, folder, env, output):
         term.click("Central de backups")
         term.wait_for("Backup verificado")
         term.click("Backup verificado", last=True)
-        term.wait_for("Cópia remota · Sem recibo")
+        term.wait_for("Cópia remota · Ainda não enviada")
         term.click("Ver detalhes", last=True)
         term.wait_for("Copiar para pasta remota")
         Google.full = True

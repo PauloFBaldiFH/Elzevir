@@ -3,11 +3,11 @@
 
 use elzevir_domain::catalog::{IdentifierKind, WorkRelationKind};
 
-use super::Statement;
 use super::joins::{Builder, From, Reached};
 use super::text::{TextOrder, YEAR};
+use super::{Statement, described};
 use crate::reports::definition::Reach;
-use crate::reports::model::{CodeList, FixedList, Kind, Pick, Rows, Source};
+use crate::reports::model::{CodeList, EntryOf, FixedList, Kind, Pick, Rows, Source};
 
 /// A field as expressions. An expression is NULL when the row is not there.
 pub(super) struct FieldSql {
@@ -31,6 +31,14 @@ impl FieldSql {
             guard: None,
             text: None,
             name: None,
+        }
+    }
+
+    /// A text that is never empty: it is there or it is not.
+    fn text(value: String) -> Self {
+        Self {
+            text: Some(TextOrder::Filed),
+            ..Self::plain(value)
         }
     }
 
@@ -143,6 +151,10 @@ impl Builder<'_> {
                 let (year, _) = YEAR;
                 return FieldSql::plain(format!("{year}({}.{column})", row.alias));
             }
+            Source::Entry(entry) => return FieldSql::text(self.entry(&row, entry)),
+            Source::Content => return FieldSql::plain(described::content(&row)),
+            Source::Carrier => return FieldSql::plain(described::carrier(&row)),
+            Source::Note(of) => return FieldSql::text(described::note(&row, of)),
         };
         match kind {
             Kind::Identifier | Kind::Number | Kind::Money => FieldSql::plain(column),
@@ -236,6 +248,35 @@ impl Builder<'_> {
         }
     }
 
+    /// What the first entry of its kind in a list of this row says.
+    fn entry(&mut self, row: &Reached, entry: EntryOf) -> String {
+        let EntryOf {
+            list,
+            kind,
+            is,
+            value,
+        } = entry;
+        // The test of the model finds the list and both fields.
+        let Some(many) = row.entity.many(list) else {
+            return "NULL".to_owned();
+        };
+        let list = many.target.entity();
+        let alias = self.alias();
+        let scope =
+            (self.scope(list, &alias)).map_or_else(String::new, |scope| format!(" AND {scope}"));
+        let order: Vec<_> = (list.key.iter())
+            .map(|column| format!("{alias}.{column}"))
+            .collect();
+        format!(
+            "nullif((SELECT {alias}.{value} FROM {} {alias} WHERE {alias}.{} = {} \
+             AND {alias}.{kind} = {is}{scope} ORDER BY {} LIMIT 1), '')",
+            list.table,
+            many.column,
+            row.key(),
+            order.join(", ")
+        )
+    }
+
     /// The rows of another entity that belong to this one: how many, or whether there is any.
     fn rows(&mut self, row: &Reached, rows: Rows, kind: Kind) -> String {
         let mut tables = Vec::new();
@@ -302,7 +343,9 @@ fn terms(list: FixedList) -> Option<String> {
         FixedList::AgentKind
         | FixedList::SubjectKind
         | FixedList::IdentifierKind
-        | FixedList::WorkRelationKind => return None,
+        | FixedList::WorkRelationKind
+        | FixedList::ContentKind
+        | FixedList::CarrierKind => return None,
     };
     let codes = (0..=u8::MAX).filter(|&code| known(code));
     Some(
