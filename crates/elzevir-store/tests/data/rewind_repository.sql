@@ -1,3 +1,5 @@
+-- Undo migration 288 (`patron_batch_rows`).
+DROP TABLE patron_batch_rows;
 -- Undo migration 287 (the loans by the day they were made).
 DROP INDEX IF EXISTS returned_loans_by_issue_day;
 DROP INDEX IF EXISTS loans_by_issue_day;
