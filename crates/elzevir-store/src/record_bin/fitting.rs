@@ -4,9 +4,10 @@
 //! log says it still names the same thing: once deleted or merged, SQLite may have given it
 //! to another.
 
+use elzevir_app::catalog::NewWorkRelation;
 use elzevir_app::entity_image::{AgentImage, Named, SubjectImage};
 use elzevir_app::record_bin::{MissingLink, Unfit};
-use elzevir_domain::catalog::Vocabulary;
+use elzevir_domain::catalog::{Vocabulary, WorkId};
 use elzevir_domain::statement::{self, Description, EntityKind, Statement, Value};
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -366,6 +367,34 @@ fn standing_statements(
             Value::Literal { .. } | Value::Concept { .. } | Value::Iri(_) => {}
         }
         kept.push(statement);
+    }
+    Ok(kept)
+}
+
+/// The relations of `of` that still name a Work of the catalog. One that was merged since is
+/// the one that stayed (record-merge.md, item 25).
+pub(super) fn relations(
+    connection: &Connection,
+    of: WorkId,
+    was: &[NewWorkRelation],
+    unfits: &mut Unfits,
+) -> Result<Vec<NewWorkRelation>, StoreError> {
+    let mut kept = Vec::with_capacity(was.len());
+    for relation in was {
+        let named = super::entity(EntityKind::Work, relation.work.0);
+        let stands = crate::record_merge::standing(connection, named)?;
+        if current_version(connection, stands)?.is_none() {
+            unfits.add(Unfit::RelatedWorkMissing(relation.work));
+            continue;
+        }
+        let relation = NewWorkRelation {
+            work: WorkId(stands.id),
+            ..*relation
+        };
+        // It went into the very Work that named it, or into another it names too.
+        if relation.work != of && !kept.contains(&relation) {
+            kept.push(relation);
+        }
     }
     Ok(kept)
 }
