@@ -66,6 +66,9 @@ pub(crate) struct MailSettings {
     /// Who is told of the overdue notices that wait on paper; the branch when absent (item
     /// 33e).
     pub(crate) overdue_report_to: Option<Mailbox>,
+    /// The library's own mailbox, which gets a hidden copy of each notice sent; none when
+    /// absent (item 18d).
+    pub(crate) notice_copy_to: Option<Address>,
     /// Who is told of the Items that passed from an expired hold to the next one; the branch
     /// that has them when absent (holds.md, item 18b.6).
     pub(crate) passed_on_report_to: Option<Mailbox>,
@@ -83,6 +86,7 @@ impl std::fmt::Debug for MailSettings {
             .field("reply_to", &self.reply_to)
             .field("return_path", &self.return_path)
             .field("overdue_report_to", &self.overdue_report_to)
+            .field("notice_copy_to", &self.notice_copy_to)
             .field("passed_on_report_to", &self.passed_on_report_to)
             .finish_non_exhaustive()
     }
@@ -341,24 +345,49 @@ fn deliver(
     text: (String, String),
     notice: &PendingNotice,
 ) -> Delivery {
-    // One message to the two addresses when the library sends to both (patrons.md, item 76).
-    let Some(Ok(to)) = notice.to.as_deref().map(str::parse::<Mailboxes>) else {
+    let Some(addresses) = addresses(notice) else {
         return failed(NoticeFailure::BadAddress);
     };
+    deliver_to(transport, settings, text, addresses)
+}
+
+/// Whom the notice goes to and where its answers go; `None` without an address that reads as
+/// one. There are two when the library sends to both of the patron's (patrons.md, item 76),
+/// in one message.
+fn addresses(notice: &PendingNotice) -> Option<(Mailboxes, Option<Mailbox>)> {
+    let to = notice.to.as_deref()?.parse().ok()?;
     let reply_to = notice
         .reply_to
         .as_deref()
-        .and_then(|address| address.parse::<Mailbox>().ok());
-    deliver_to(transport, settings, text, (to, reply_to))
+        .and_then(|address| address.parse().ok());
+    Some((to, reply_to))
 }
 
 /// Sends one text to `to`; answers go to `reply_to`, or to the library's reply address.
 fn deliver_to(
     transport: &SmtpTransport,
     settings: &MailSettings,
+    text: (String, String),
+    addresses: (Mailboxes, Option<Mailbox>),
+) -> Delivery {
+    let Some(message) = compose(settings, text, addresses) else {
+        return failed(NoticeFailure::NotWritten);
+    };
+    match settings.send(transport, &message) {
+        Ok(()) => Delivery::Done(NoticeOutcome::Sent),
+        Err(error) if error.is_permanent() => failed(NoticeFailure::Refused {
+            code: error.status().map(u16::from),
+        }),
+        Err(_) => Delivery::Later,
+    }
+}
+
+/// The message of one text; `None` when it cannot be written.
+fn compose(
+    settings: &MailSettings,
     (subject, body): (String, String),
     (to, reply_to): (Mailboxes, Option<Mailbox>),
-) -> Delivery {
+) -> Option<Message> {
     let mut builder = Message::builder()
         .from(settings.from.clone())
         .subject(subject)
@@ -369,16 +398,30 @@ fn deliver_to(
     if let Some(reply_to) = reply_to.or_else(|| settings.reply_to.clone()) {
         builder = builder.reply_to(reply_to);
     }
-    let Ok(message) = builder.body(body) else {
-        return failed(NoticeFailure::NotWritten);
+    builder.body(body).ok()
+}
+
+/// Sends the hidden copy of a notice that was sent, to the library's mailbox alone, as it
+/// went to `to`; whether it went. It goes on its own, after the notice, so that a wrong
+/// address of the library never stops a notice nor counts as the patron's (item 18d).
+///
+/// Koha: `C4::Letters::_send_message_by_email` (`NoticeBcc`)
+fn send_copy(
+    transport: &SmtpTransport,
+    settings: &MailSettings,
+    text: (String, String),
+    addresses: (Mailboxes, Option<Mailbox>),
+    copy_to: &Address,
+) -> bool {
+    let Some(message) = compose(settings, text, addresses) else {
+        return false;
     };
-    match settings.send(transport, &message) {
-        Ok(()) => Delivery::Done(NoticeOutcome::Sent),
-        Err(error) if error.is_permanent() => failed(NoticeFailure::Refused {
-            code: error.status().map(u16::from),
-        }),
-        Err(_) => Delivery::Later,
-    }
+    let from = settings
+        .return_path
+        .clone()
+        .unwrap_or_else(|| settings.from.email.clone());
+    Envelope::new(Some(from), vec![copy_to.clone()])
+        .is_ok_and(|envelope| transport.send_raw(&envelope, &message.formatted()).is_ok())
 }
 
 /// Tells each branch, once a day, how many of its overdue notices of `today` wait on paper
@@ -476,27 +519,24 @@ fn tell_branch(
     matches!(marked, Ok(Ok(_))).then_some(told)
 }
 
-/// Sends up to [`BATCH`] pending notices and records each outcome; how many were sent and
-/// how many failed, or `None` when the queue or the server could not be reached.
+/// Sends up to [`BATCH`] pending notices and records each outcome; how many were sent, how
+/// many failed and how many copies for the library did not go (item 18d), or `None` when the
+/// queue or the server could not be reached.
 fn send_pending(
     store: &ElzevirStore,
     settings: &MailSettings,
     t: &I18n,
     time_zone: &TimeZone,
-) -> Option<(u64, u64)> {
+) -> Option<(u64, u64, u64)> {
     let pending = store.pending_emails(BATCH).ok()?;
     if pending.is_empty() {
-        return Some((0, 0));
+        return Some((0, 0, 0));
     }
     let transport = settings.transport().ok()?;
-    let (mut sent, mut failed) = (0, 0);
+    let (mut sent, mut failed, mut uncopied) = (0, 0, 0);
     for notice in &pending {
-        let outcome = match deliver(
-            &transport,
-            settings,
-            notice_text(t, notice, time_zone),
-            notice,
-        ) {
+        let text = notice_text(t, notice, time_zone);
+        let outcome = match deliver(&transport, settings, text.clone(), notice) {
             Delivery::Done(outcome) => outcome,
             Delivery::Later => return None,
         };
@@ -520,8 +560,16 @@ fn send_pending(
             NoticeOutcome::Sent => sent += 1,
             NoticeOutcome::Failed | NoticeOutcome::NotDelivered(_) => failed += 1,
         }
+        // After the mark: a notice sent is never sent again for the sake of its copy.
+        if outcome == NoticeOutcome::Sent
+            && let Some(copy_to) = &settings.notice_copy_to
+            && let Some(addresses) = addresses(notice)
+            && !send_copy(&transport, settings, text, addresses, copy_to)
+        {
+            uncopied += 1;
+        }
     }
-    Some((sent, failed))
+    Some((sent, failed, uncopied))
 }
 
 /// Sends the pending e-mail notices now and then every 15 minutes, until `shutdown` turns
@@ -543,13 +591,16 @@ pub(crate) async fn run(
             let notices = send_pending(&store_now, &settings_now, &t_now, &zone_now)?;
             let today = jiff::Timestamp::now().to_zoned(zone_now).date();
             let reports = send_reports(&store_now, &settings_now, &t_now, today)?;
-            Some((notices.0 + reports.0, notices.1 + reports.1))
+            Some(((notices.0 + reports.0, notices.1 + reports.1), notices.2))
         })
         .await;
+        if let Ok(Some((_, copies @ 1..))) = done {
+            logging::emit(&instance, Event::NoticeCopiesFailed { copies });
+        }
         match done {
             // A quiet run leaves no line in the log.
-            Ok(Some((0, 0))) => {}
-            Ok(Some((sent, failed))) => {
+            Ok(Some(((0, 0), _))) => {}
+            Ok(Some(((sent, failed), _))) => {
                 logging::emit(
                     &instance,
                     Event::NoticesSent {
@@ -814,6 +865,7 @@ mod tests {
             reply_to: None,
             return_path: None,
             overdue_report_to: None,
+            notice_copy_to: None,
             passed_on_report_to: None,
         }
     }
@@ -1127,6 +1179,76 @@ mod tests {
             seen.contains("From: Biblioteca <biblioteca@example.org>"),
             "{seen}"
         );
+    }
+
+    /// notices.md, item 18d: the copy goes on its own to the library's mailbox, as the patron
+    /// got it, and neither says so to anyone nor stops anything when it is refused.
+    #[test]
+    fn the_library_gets_a_hidden_copy_of_a_notice() {
+        let copy = |refuse: bool| {
+            let (port, server) = mail_server(refuse);
+            let settings = settings(port);
+            let transport = settings.transport().unwrap();
+            let went = send_copy(
+                &transport,
+                &settings,
+                ("Subject".to_owned(), "Olá, Ana.".to_owned()),
+                addresses(&notice()).unwrap(),
+                &address("avisos@example.org").unwrap(),
+            );
+            drop(transport);
+            (went, server.join().unwrap())
+        };
+        let (went, seen) = copy(false);
+        assert!(went);
+        assert_eq!(seen.matches("RCPT TO:").count(), 1, "{seen}");
+        assert!(seen.contains("RCPT TO:<avisos@example.org>"), "{seen}");
+        let (_, message) = seen.split_once("From: ").unwrap();
+        assert!(message.contains("To: ana@example.org"), "{seen}");
+        assert!(!message.contains("avisos@example.org"), "{seen}");
+        assert!(!copy(true).0);
+    }
+
+    /// The same from the queue: the notice is marked as sent when its copy does not go,
+    /// because the server took one message and was gone.
+    #[test]
+    fn a_copy_that_does_not_go_leaves_the_notice_sent() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("library.db");
+        let store = ElzevirStore::open(
+            &path,
+            &elzevir_store::StoreConfig::default(),
+            elzevir_store::ElzevirHandler,
+        )
+        .unwrap();
+        rusqlite::Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "INSERT INTO branches (id, name) VALUES (1, 'Central');
+                 INSERT INTO patron_categories (id, name, enrolment_months)
+                 VALUES (1, 'Adulto', 12);
+                 INSERT INTO patrons (id, cardnumber, surname, email, branch_id, category_id,
+                                      enrolled, expires)
+                 VALUES (1, '1', 'Fictícia', 'ana@example.org', 1, 1, '2026-01-31',
+                         '2027-01-31');
+                 INSERT INTO notices (patron_id, kind, level, branch_id, transport, to_address, day,
+                                      created_at)
+                 VALUES (1, 'WELCOME', 1, 1, 'email', 'ana@example.org', '2026-11-19',
+                         '2026-11-19T08:00:00-03:00[America/Sao_Paulo]');",
+            )
+            .unwrap();
+        let (port, server) = mail_server(false);
+        let settings = MailSettings {
+            notice_copy_to: address("copias@example.org"),
+            ..settings(port)
+        };
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        let done = send_pending(&store, &settings, &I18n::portuguese().unwrap(), &zone);
+        assert_eq!(done, Some((1, 0, 1)));
+        let seen = server.join().unwrap();
+        assert!(seen.contains("RCPT TO:<ana@example.org>"), "{seen}");
+        assert!(!seen.contains("copias@example.org"), "{seen}");
+        assert!(store.pending_emails(BATCH).unwrap().is_empty());
     }
 
     /// docs/specs/circulation/patrons.md, item 76: `both` is one message to the two.

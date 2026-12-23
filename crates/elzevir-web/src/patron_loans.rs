@@ -57,15 +57,15 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
 }
 
 /// A loan that was not renewed.
-struct NotRenewed {
-    barcode: String,
-    title: String,
-    refusal: CirculationRefusal,
+pub(crate) struct NotRenewed {
+    pub(crate) barcode: String,
+    pub(crate) title: String,
+    pub(crate) refusal: CirculationRefusal,
 }
 
 /// What a batch did, in the order of the record's list.
 #[derive(Default)]
-struct Batch {
+pub(crate) struct Batch {
     /// The new due date of each renewed loan.
     renewed: Vec<Zoned>,
     /// The overdue fines of the loans renewed late.
@@ -87,27 +87,43 @@ fn renew_each(
     (desk, at): (Option<BranchId>, &Zoned),
     which: Which,
 ) -> Result<Batch, CirculationDeskError> {
-    let mut batch = Batch::default();
+    let mut gone = Vec::new();
     let mut chosen = loans.loans(patron)?;
     if let Which::Marked(marked) = which {
-        batch.gone = marked
+        gone = marked
             .iter()
             .filter(|barcode| !chosen.iter().any(|loan| &loan.barcode == *barcode))
             .cloned()
             .collect();
         chosen.retain(|loan| marked.contains(&loan.barcode));
     }
-    let total = chosen.len();
-    for (done, loan) in chosen.into_iter().enumerate() {
-        let command = CirculationCommand::Renew(RenewRequest {
-            barcode: loan.barcode.clone(),
+    let requests = chosen.into_iter().map(|loan| {
+        let request = RenewRequest {
+            barcode: loan.barcode,
             override_limit: false,
             exception: None,
             desk,
             at: at.clone(),
             by_patron: None,
-        });
-        match loans.circulate(actor, command) {
+            as_shown: None,
+        };
+        (loan.title, request)
+    });
+    let batch = renew_all(loans, actor, requests.collect())?;
+    Ok(Batch { gone, ..batch })
+}
+
+/// Sends each renewal, with the title of what it renews, as a command of its own.
+pub(crate) fn renew_all(
+    loans: &dyn LoanDesk,
+    actor: StaffId,
+    requests: Vec<(String, RenewRequest)>,
+) -> Result<Batch, CirculationDeskError> {
+    let mut batch = Batch::default();
+    let total = requests.len();
+    for (done, (title, request)) in requests.into_iter().enumerate() {
+        let barcode = request.barcode.clone();
+        match loans.circulate(actor, CirculationCommand::Renew(request)) {
             Ok(CirculationOutput::Renewed(renewed)) => {
                 batch.fines += renewed.fine.map_or(0, |fine| fine.0);
                 batch.fees += renewed.rental.total().map_or(0, |fee| fee.0);
@@ -115,8 +131,8 @@ fn renew_each(
             }
             Ok(_) => {}
             Err(CirculationDeskError::Refused(refusal)) => batch.not_renewed.push(NotRenewed {
-                barcode: loan.barcode,
-                title: loan.title,
+                barcode,
+                title,
                 refusal,
             }),
             // What was renewed stays renewed, so the answer says how far it went.
@@ -163,9 +179,33 @@ fn group(groups: &mut Vec<(String, Vec<String>)>, key: String, item: String) {
     }
 }
 
+/// Each reason not to renew, with the loans that have it. Loans refused for the same reason
+/// share its line, which names them all.
+pub(crate) async fn reasons(
+    state: &AppState,
+    session: &ActiveSession,
+    refused: Vec<NotRenewed>,
+) -> Vec<(String, String)> {
+    let mut reasons = Vec::new();
+    for loan in refused {
+        let why = crate::loan_refusals::explained(state, session, &loan.refusal)
+            .await
+            .into_iter()
+            .map(|notice| notice.text)
+            .collect::<Vec<_>>()
+            .join(" ");
+        let named = format!("{} ({})", loan.title, loan.barcode);
+        group(&mut reasons, why, named);
+    }
+    let reasons = reasons.into_iter();
+    reasons
+        .map(|(why, loans)| (why, loans.join("; ")))
+        .collect()
+}
+
 /// The lines of a batch: how many were renewed until each date, then why each of the
-/// others was not. Loans refused for the same reason share its line, which names them all.
-async fn lines(state: &AppState, session: &ActiveSession, batch: Batch) -> Vec<Notice> {
+/// others was not.
+pub(crate) async fn lines(state: &AppState, session: &ActiveSession, batch: Batch) -> Vec<Notice> {
     let t = &state.inner.i18n;
     let mut notices = Vec::new();
     let mut dates: Vec<(String, u64)> = Vec::new();
@@ -186,24 +226,11 @@ async fn lines(state: &AppState, session: &ActiveSession, batch: Batch) -> Vec<N
     notices.extend(fined(t, (batch.fines > 0).then_some(Money(batch.fines))));
     let fees = (batch.fees > 0).then_some(Money(batch.fees));
     notices.extend(crate::rental_fee_texts::renewed(t, fees));
-    let mut reasons = Vec::new();
-    for loan in batch.not_renewed {
-        let why = crate::loan_refusals::explained(state, session, &loan.refusal)
-            .await
-            .into_iter()
-            .map(|notice| notice.text)
-            .collect::<Vec<_>>()
-            .join(" ");
-        group(
-            &mut reasons,
-            why,
-            format!("{} ({})", loan.title, loan.barcode),
-        );
-    }
+    let reasons = reasons(state, session, batch.not_renewed).await;
     for (why, loans) in reasons {
         notices.push(refused(t.get_texts(
             "loans-batch-not-renewed",
-            &[("loans", &loans.join("; ")), ("why", &why)],
+            &[("loans", &loans), ("why", &why)],
         )));
     }
     notices.extend(

@@ -377,6 +377,7 @@ fn renewal(
         desk: Some(session.terminal.unit),
         at: now.clone(),
         by_patron: None,
+        as_shown: None,
     });
     match circulate(session, command)? {
         Ok(CirculationOutput::Renewed(renewed)) => Ok(Ok(Some(renewed))),
