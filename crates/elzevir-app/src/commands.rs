@@ -732,6 +732,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::Consult(_) => "patrons.consult",
         PatronCommand::EndService(_) => "patrons.end_service",
         PatronCommand::RevealCpf(_) => "patrons.reveal_cpf",
+        PatronCommand::CountSignIn { .. } => "patrons.count_sign_in",
         PatronCommand::ViewWaitingHolds { .. } => "patrons.view_waiting_holds",
         PatronCommand::ViewHoldQueue { .. } => "patrons.view_hold_queue",
         PatronCommand::ViewNotices { .. } => "patrons.view_notices",
@@ -985,6 +986,10 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::ImportSheet(import)) => AuditPayload::Registration {
                 rows: import.lines.len() + import.refused.len(),
             },
+            // Whoever signed in stays out of the audit log (lgpd.md, item 33b).
+            Self::Patrons(PatronCommand::CountSignIn { .. }) => {
+                AuditPayload::Registration { rows: 1 }
+            }
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
             Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
             Self::ConfirmCapture(c) => AuditPayload::Capture {

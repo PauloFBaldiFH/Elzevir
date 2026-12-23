@@ -20,24 +20,33 @@ pub enum Ready {
     Circulation,
     /// Registered and active patrons by category, as the fixed report of patrons.
     Patrons,
+    /// The lost Items, by branch and by when they were lost, with what replacing them costs.
+    Lost,
+    /// The desk exceptions of a period, by branch, reason, and operation.
+    Exceptions,
+    /// How many times patrons signed in to the OPAC in a period, by branch and category.
+    SignIns,
 }
 
 impl Ready {
     /// Every one, in the order they are offered.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 8] = [
         Self::Collection,
         Self::Authors,
         Self::Publishers,
         Self::Circulation,
         Self::Patrons,
+        Self::Lost,
+        Self::Exceptions,
+        Self::SignIns,
     ];
 
     /// What an account needs to run it, beyond the Studio.
     #[must_use]
     pub const fn needs(self) -> Option<Permission> {
         match self {
-            Self::Collection | Self::Authors | Self::Publishers => None,
-            Self::Circulation => Some(Permission::OperateDesk),
+            Self::Collection | Self::Authors | Self::Publishers | Self::Lost => None,
+            Self::Circulation | Self::Exceptions | Self::SignIns => Some(Permission::OperateDesk),
             Self::Patrons => Some(Permission::SeePatrons),
         }
     }
@@ -51,6 +60,9 @@ impl Ready {
             Self::Publishers => "publishers",
             Self::Circulation => "circulation",
             Self::Patrons => "patrons",
+            Self::Lost => "lost",
+            Self::Exceptions => "exceptions",
+            Self::SignIns => "sign-ins",
         }
     }
 
@@ -69,6 +81,9 @@ impl Ready {
             Self::Publishers => "studio-ready-publishers",
             Self::Circulation => "studio-ready-circulation",
             Self::Patrons => "studio-ready-patrons",
+            Self::Lost => "studio-ready-lost",
+            Self::Exceptions => "studio-ready-exceptions",
+            Self::SignIns => "studio-ready-sign-ins",
         }
     }
 
@@ -158,6 +173,64 @@ impl Ready {
                     }}
                 }"#
             }
+            Self::Lost => {
+                r#"{
+                    "version": 2, "entity": "item",
+                    "show": {"rows": {
+                        "columns": [
+                            {"field": "home_branch.name"},
+                            {"field": "lost_on"},
+                            {"field": "lost_status"},
+                            {"field": "barcode"},
+                            {"field": "instance.title"},
+                            {"field": "replacement_price"}
+                        ],
+                        "order": [
+                            {"by": "home_branch.name"},
+                            {"by": "lost_on", "descending": true}
+                        ],
+                        "totals": [6]
+                    }},
+                    "filter": {"where": {"field": "lost", "is": "yes"}}
+                }"#
+            }
+            Self::Exceptions => {
+                r#"{
+                    "version": 2, "entity": "desk_exception",
+                    "questions": [
+                        {"name": "from", "title": "studio-ready-from"},
+                        {"name": "to", "title": "studio-ready-to"}
+                    ],
+                    "show": {"summary": {
+                        "groups": [{"field": "branch.name"}, {"field": "reason"}],
+                        "across": "kind",
+                        "measures": [{"of": {"count": "kind"}}],
+                        "totals": true
+                    }},
+                    "filter": {"all": [
+                        {"where": {"field": "opened_on", "is": {"at_least": {"question": "from"}}}},
+                        {"where": {"field": "opened_on", "is": {"at_most": {"question": "to"}}}}
+                    ]}
+                }"#
+            }
+            Self::SignIns => {
+                r#"{
+                    "version": 2, "entity": "opac_sign_ins",
+                    "questions": [
+                        {"name": "from", "title": "studio-ready-from"},
+                        {"name": "to", "title": "studio-ready-to"}
+                    ],
+                    "show": {"summary": {
+                        "groups": [{"field": "branch.name"}, {"field": "category"}],
+                        "measures": [{"of": {"sum": "sign_ins"}}],
+                        "totals": true
+                    }},
+                    "filter": {"all": [
+                        {"where": {"field": "day", "is": {"at_least": {"question": "from"}}}},
+                        {"where": {"field": "day", "is": {"at_most": {"question": "to"}}}}
+                    ]}
+                }"#
+            }
         }
     }
 
@@ -201,7 +274,7 @@ mod tests {
             let written = ready.written(|key| format!("<{key}>")).unwrap();
             assert_eq!(
                 written.matches("\"title\":\"<").count(),
-                written.matches("title").count()
+                written.matches("\"title\":").count()
             );
             assert!(open(&written).is_ok());
             assert_eq!(Ready::by_name(ready.name()), Some(ready));

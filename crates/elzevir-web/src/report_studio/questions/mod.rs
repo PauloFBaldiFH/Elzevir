@@ -133,6 +133,11 @@ async fn open(
     let from = Arc::clone(&reader);
     let operator = account.id;
     let words = state.clone();
+    // A list whose field is not for this account is not shown to it, and the report is refused
+    // when it runs.
+    let permissions = account.permissions.clone();
+    let named = move |asked: &Asked| asked.field.exposure.open_to(&permissions);
+    let listed = named.clone();
     let loaded = tokio::task::spawn_blocking(move || {
         let Some(draft) = saved.load(from.as_ref(), operator)? else {
             return Ok(None);
@@ -144,7 +149,7 @@ async fn open(
         };
         let lists = (report.questions())
             .filter_map(|(_, asked)| match asked.choice {
-                Some(Choice::Named(list)) => Some(list),
+                Some(Choice::Named(list)) if listed(&asked) => Some(list),
                 _ => None,
             })
             .collect();
@@ -170,7 +175,8 @@ async fn open(
     let offered = report
         .questions()
         .map(|(_, asked)| match asked.choice? {
-            Choice::Named(_) => lists.next(),
+            Choice::Named(_) if named(&asked) => lists.next(),
+            Choice::Named(_) => None,
             Choice::Fixed(list) => Some(lines::fixed(t, list)),
             Choice::YesNo => Some(lines::yes_or_no(t)),
         })

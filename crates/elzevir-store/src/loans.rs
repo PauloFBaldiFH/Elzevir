@@ -4,7 +4,7 @@
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{
-    CheckedOut, CheckoutRefusal, CheckoutRequest, LoanId, RecentLoan, checked_barcode,
+    CheckedOut, CheckoutRefusal, CheckoutRequest, LoanId, MovementKind, RecentLoan, checked_barcode,
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::undo_checkout::BeforeCheckout;
@@ -551,13 +551,17 @@ pub(crate) fn checkout(
         (auto_renew, policy),
     )
     .map_err(storage)?;
+    let used = (MovementKind::Checkout, item.id, request.desk.0);
+    let at = request.at.to_string();
+    crate::desk_exceptions::note(connection, request.exception.as_ref(), used, &at, actor)
+        .map_err(storage)?;
     before.hold = fill_at_checkout(
         connection,
         &rules,
         (&hold_item, item.instance),
         request.patron,
         answered,
-        &request.at.to_string(),
+        &at,
     )
     .map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(

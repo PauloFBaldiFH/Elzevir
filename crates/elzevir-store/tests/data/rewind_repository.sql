@@ -1,3 +1,6 @@
+-- Undo migration 290 (the desk exceptions and the sign-ins to the OPAC).
+DROP TABLE opac_sign_ins;
+DROP TABLE desk_exceptions;
 -- Undo migration 289 (each renewal of a loan).
 DROP TABLE loan_renewals;
 -- Undo migration 288 (the channel of a hold).

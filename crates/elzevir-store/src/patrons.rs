@@ -42,6 +42,22 @@ fn opening(
     })
 }
 
+/// Adds one to the sign-ins of the day at the home branch and in the category of the patron. A
+/// patron who is gone since counts for nothing.
+fn count_sign_in(
+    connection: &Connection,
+    patron: PatronId,
+    day: Date,
+) -> rusqlite::Result<PatronOutput> {
+    connection.execute(
+        "INSERT INTO opac_sign_ins (day, branch_id, category_id, sign_ins)
+         SELECT ?2, branch_id, category_id, 1 FROM patrons WHERE id = ?1
+         ON CONFLICT (day, branch_id, category_id) DO UPDATE SET sign_ins = sign_ins + 1",
+        params![patron.0, day.to_string()],
+    )?;
+    Ok(PatronOutput::SignInCounted)
+}
+
 /// Applies one patron command inside the writer's transaction.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
     let connection = tx.connection();
@@ -59,6 +75,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         | PatronCommand::EndService(patron)
         | PatronCommand::RevealCpf(patron)
         | PatronCommand::Export(patron) => opening(connection, command, *patron)?,
+        PatronCommand::CountSignIn { patron, day } => {
+            count_sign_in(connection, *patron, *day).map_err(StoreError::from)?
+        }
         // The list was read before the page left; the entry only records who saw it.
         PatronCommand::ViewWaitingHolds { .. } => PatronOutput::WaitingHoldsViewed,
         PatronCommand::ViewHoldQueue { .. } => PatronOutput::HoldQueueViewed,

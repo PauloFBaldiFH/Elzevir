@@ -179,6 +179,16 @@ fn an_overdue_loan_renews_only_through_an_exception() {
     )
     .unwrap();
     assert_eq!(renewed.renewals, 1);
+    // The exception is a row of its own for the reports: a renewal, by this account.
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let kept: (i64, i64, i64) = connection
+        .query_row(
+            "SELECT kind, staff_id, reason_id FROM desk_exceptions",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(kept, (3, head, 1));
     // The one renewal allowed is spent: the exception does not pass the count.
     assert!(matches!(
         renew_as(

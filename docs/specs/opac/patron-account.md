@@ -18,6 +18,7 @@
 6. **Identical rejection.** An unknown card number, a patron without a password, and a wrong password receive the same rejection, "Incorrect card number or password." Response time is also the same because the server checks a dummy hash when there is no real hash. This keeps OPAC from revealing which card numbers exist.
 7. **Attempts.** After **5 consecutive rejections** for the same card number in 15 minutes, that number is locked for 15 minutes even with the correct password, with the message "Too many attempts. Try again later." The counter is in server memory and disappears on restart. A successful sign-in resets it. REST API rejections count toward the same limit ([API](api.md), item 13).
 8. **Expired enrollment or suspension** does not prevent sign-in. The patron needs to see their own status. Blocks apply to actions (parts c and d) with the same rejections as at the desk.
+8a. **Counted without the name.** A sign-in adds one to the count of the day for the patron's home branch and category, and nothing keeps who it was ([LGPD](../circulation/lgpd.md), item 33b). The patron is not kept waiting for it, and a count that cannot be written does not keep them out.
 
 ### Session (part a)
 

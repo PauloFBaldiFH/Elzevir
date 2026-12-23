@@ -1243,6 +1243,10 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 289: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
+    // 290: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // exceptions and OPAC sign-ins in a report"), the first filled in by
+    // `desk_exceptions::migrate`.
+    include_str!("desk_counts.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1370,6 +1374,8 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 const HOLD_CHANNEL_VERSION: i64 = 288;
 /// The migration that keeps each renewal of a loan (RS4-06).
 const LOAN_RENEWALS_VERSION: i64 = 289;
+/// The migration that keeps each desk exception (RS5-04).
+const DESK_COUNTS_VERSION: i64 = 290;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1658,6 +1664,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
         LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
+        DESK_COUNTS_VERSION => crate::desk_exceptions::migrate(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,

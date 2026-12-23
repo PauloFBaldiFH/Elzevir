@@ -14,9 +14,9 @@ use super::run::page;
 /// Lends and receives at the two branches granted to it.
 pub(super) const BOTH: i64 = 7;
 /// Has only the second branch.
-const WEST: i64 = 8;
+pub(super) const WEST: i64 = 8;
 /// Opens the Studio and not the desk.
-const CATALOGER: i64 = 9;
+pub(super) const CATALOGER: i64 = 9;
 
 pub(super) struct Desk {
     dir: tempfile::TempDir,
@@ -108,7 +108,7 @@ impl Desk {
     }
 
     /// Each line as its cells, `-` for one with no value.
-    fn lines(&self, operator: i64, body: &Value) -> Vec<String> {
+    pub(super) fn lines(&self, operator: i64, body: &Value) -> Vec<String> {
         let page = self.page(operator, body).unwrap();
         assert_eq!(page.total, page.lines.len() as u64);
         page.lines
@@ -128,7 +128,7 @@ impl Desk {
     }
 }
 
-fn rows(entity: &str, columns: &[&str], filter: Value) -> Value {
+pub(super) fn rows(entity: &str, columns: &[&str], filter: Value) -> Value {
     let columns: Vec<_> = (columns.iter())
         .map(|field| json!({ "field": field }))
         .collect();

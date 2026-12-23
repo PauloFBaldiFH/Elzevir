@@ -647,7 +647,7 @@ The whole report as a file, from its result page, for an account that may export
 
 ## Ready reports
 
-> Status: `RS2-06` and `RS4-06`.
+> Status: `RS2-06`, `RS4-06`, and `RS5-04`.
 
 Reports the product brings written, on the page of templates (`/equipe/relatorios/estudio/modelos`). They are definitions of version 2, like one an operator writes.
 
@@ -656,7 +656,10 @@ Reports the product brings written, on the page of templates (`/equipe/relatorio
 3. **Publishers with the most titles.** The 50 publishers with the most Instances, the largest count first. An Instance with no publisher does not count (corpus `C-24`).
 4. **Checkouts, returns, renewals, and in-house uses by branch.** The fixed report of [circulation](#circulation), rebuilt: branches and patron categories down the side and each kind of movement along the top, for the days asked, with totals. It has the same counts for the account's report branches, and the renewals besides. A movement of nobody's category, as every in-house use, is in the line with no category. It is offered to whoever operates the desk.
 5. **Registered and active patrons by category.** The fixed report of patrons, rebuilt: each category with its patrons in the branches picked, and how many of them borrowed since the day asked, with totals. It has the same counts for the account's report branches, and a category without patrons shows zero. It is offered to whoever sees patrons. Both fixed reports stay on their page, for accounts without the Studio.
-6. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
+6. **Lost Items and what replacing them costs.** Each lost Item by owning branch, with when it was lost, the status the library names, its barcode, title, and replacement cost, the latest first, and the total of the costs. It is of the whole collection, as every report of the catalog.
+7. **Desk exceptions by reason.** Branches and reasons down the side, checkouts and renewals along the top, for the days asked, with totals ([below](#desk-exceptions-and-opac-sign-ins-in-a-report)). It is offered to whoever operates the desk.
+8. **Sign-ins to the OPAC by category.** How many times patrons signed in, by home branch and patron category, for the days asked, with the total. It is offered to whoever operates the desk.
+9. **Opening one** saves a copy under its title in the operator's library and opens it where it runs. The copy is the operator's: it can be shared and downloaded, and a later version of the product does not change it. When the library already has a report with that title, or is full, nothing is saved and the page says so.
 
 ## Report in the editor
 
@@ -887,6 +890,21 @@ Blocks over the catalog run on the whole collection, from the editor as from the
    - The patron who made a suggestion is a patron ("Patrons in a report"), with the permission, the declaration, and the note in the History of any other.
 5. **The report of funds of version 1.** A saved report of source 103 opens as a report of the funds, in the order of their codes. The budget, which was chosen beside the report, becomes its first question. The beginning of the code, which was also typed beside it, is not kept: it is a filter anyone can add to the report. Amounts are compared to the cent, where version 1 compared the millionths that nobody saw.
 6. **Not here.** The contacts of a vendor, which are people, and its addresses. What a patron wrote in a suggestion, personal data that a purchase does not need. Who created or decided something, which the History tells. The discount and the tax rate, whose effect is in the prices.
+
+## Desk exceptions and OPAC sign-ins in a report
+
+> Status: `RS5-04`. Entities `desk_exception` and `opac_sign_ins` of the report model; migration 290.
+
+What the fixed reports and the wizards of Koha leave to SQL: which rules the desk passes over, and whether the OPAC is being used.
+
+1. **A desk exception is one row:** the operation it was used in (a checkout or a renewal), when, the reason the library picked, the branch of the desk, the Item, and the staff account that opened it. One exception covers every situation of its operation ([desk exceptions](../circulation/desk-exceptions.md), item 13), so it counts once.
+2. **It never says for whom.** The patron and the note the desk wrote are not in the table: the note is free text about a person. Both stay in the History, for whoever may read it there.
+3. **An exception with no reason** is one written while the register was empty. It shows with no value, and "missing" finds it.
+4. **The account that opened it** is offered to an account with the "staff accounts" permission, as each colleague's work is not for everyone at the desk. A question about it shows no names to the others, and the report is refused when it runs, saying which permission it asks for.
+5. **Where it comes from.** The checkout and the renewal write the row in the same transaction as the operation. Migration 290 fills in those from before from the audit log, whose entry keeps the exception whole. A renewal logged before the desk was recorded takes the branch of its own row. An exception whose branch cannot be known is left out, and stays in the log. A checkout undone later keeps its exception, as the log does.
+6. **Sign-ins to the OPAC are a count** (corpus `C-15`, Paulo, 2026-12-23): how many times patrons of a branch and of a category signed in on a day. No table says who, so no report can ([LGPD](../circulation/lgpd.md), item 33b). It starts counting with the version that brings it, because nothing recorded sign-ins before.
+7. **Who sees them.** Both need the permission to operate the desk and are limited to the account's report branches: the branch of the desk for an exception, the home branch of the patrons for a sign-in.
+8. **Lost Items need no entity of their own.** They are Items with "lost" set: the Item has the status, the day, the owning branch, and the replacement cost, and a test compares the ready report with the table.
 
 ## Reporting Studio • first analytical surface
 

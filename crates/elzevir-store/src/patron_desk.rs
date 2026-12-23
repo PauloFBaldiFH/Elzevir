@@ -658,6 +658,16 @@ impl PatronAccounts for ElzevirStore {
         }
     }
 
+    fn count_sign_in(&self, id: PatronId, day: Date) -> Result<(), PatronAccountError> {
+        // Nobody waits for a count: the patron is in already.
+        self.submit(WriteCommand::Patrons(PatronCommand::CountSignIn {
+            patron: id,
+            day,
+        }))
+        .map(|_unread| ())
+        .map_err(|error| PatronAccountError(error.to_string()))
+    }
+
     fn upgrade_password(
         &self,
         id: PatronId,

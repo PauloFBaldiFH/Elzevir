@@ -25,6 +25,16 @@ const RETAIL: &str = "the list price before the discount, in the currency of the
 const LEFT_OUT: &[(&str, &str, &str)] = &[
     ("items", "row_version", "edit control"),
     (
+        "desk_exceptions",
+        "id",
+        "the number of its row, which nothing else shows",
+    ),
+    (
+        "opac_sign_ins",
+        "id",
+        "the number of its row, which nothing else shows",
+    ),
+    (
         "local_uses",
         "id",
         "the number of its row, which nothing else shows",

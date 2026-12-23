@@ -354,6 +354,14 @@ pub trait PatronAccounts: Send + Sync {
         kept_from: Option<Date>,
     ) -> Result<Option<EndedHoldsPage>, PatronAccountError>;
 
+    /// Counts that this patron signed in on this day, without keeping who
+    /// (docs/specs/circulation/lgpd.md, item 33b). It does not wait for the count to be
+    /// written.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when the count cannot be asked for.
+    fn count_sign_in(&self, id: PatronId, day: Date) -> Result<(), PatronAccountError>;
+
     /// Records the patron's own choice about the reading history; no staff member acts.
     ///
     /// # Errors
@@ -537,6 +545,10 @@ mod tests {
             _: PatronId,
             _: elzevir_domain::guarantor::GuarantorView,
         ) -> Result<(), PatronAccountError> {
+            Ok(())
+        }
+
+        fn count_sign_in(&self, _: PatronId, _: Date) -> Result<(), PatronAccountError> {
             Ok(())
         }
 

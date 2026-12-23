@@ -9,6 +9,8 @@
 mod acquisitions;
 mod entities;
 
+use std::collections::BTreeSet;
+
 use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -48,6 +50,10 @@ pub enum EntityId {
     Loan,
     /// One checkout, return, renewal, or in-house use of an Item.
     Movement,
+    /// One desk exception that was used.
+    DeskException,
+    /// The sign-ins to the OPAC of one day, by branch and patron category.
+    OpacSignIns,
     /// One of the categories the library puts its patrons in.
     PatronCategory,
     /// A person registered at the library, anonymized or not.
@@ -84,7 +90,7 @@ pub enum EntityId {
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 30] = [
+    pub const ALL: [Self; 32] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -99,6 +105,8 @@ impl EntityId {
         Self::Branch,
         Self::Loan,
         Self::Movement,
+        Self::DeskException,
+        Self::OpacSignIns,
         Self::PatronCategory,
         Self::Patron,
         Self::PatronFieldValue,
@@ -135,6 +143,8 @@ impl EntityId {
             Self::Branch => &entities::BRANCH,
             Self::Loan => &entities::LOAN,
             Self::Movement => &entities::MOVEMENT,
+            Self::DeskException => &entities::DESK_EXCEPTION,
+            Self::OpacSignIns => &entities::OPAC_SIGN_INS,
             Self::PatronCategory => &entities::PATRON_CATEGORY,
             Self::Patron => &entities::PATRON,
             Self::PatronFieldValue => &entities::PATRON_FIELD_VALUE,
@@ -471,6 +481,17 @@ pub enum Exposure {
     /// Personal data of a patron (docs/specs/circulation/lgpd.md, item 32), only for an
     /// account with this permission as well.
     Personal(Permission),
+}
+
+impl Exposure {
+    /// Whether an account that may open the entity, with these permissions, may see it.
+    #[must_use]
+    pub fn open_to(self, permissions: &BTreeSet<Permission>) -> bool {
+        match self {
+            Self::Open => true,
+            Self::Restricted(needed) | Self::Personal(needed) => permissions.contains(&needed),
+        }
+    }
 }
 
 /// One field of an entity.

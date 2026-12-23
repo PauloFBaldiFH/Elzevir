@@ -9,7 +9,7 @@ use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::Response;
 use elzevir_app::reports::definition::{Answer, Choice};
-use elzevir_app::reports::model::{EntityId, Exposure, Field, Kind};
+use elzevir_app::reports::model::{EntityId, Field, Kind};
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::I18n;
@@ -210,10 +210,7 @@ fn entity(
     offered: &mut Vec<Choice>,
 ) -> Value {
     let entity = id.entity();
-    let shown = |field: &&Field| match field.exposure {
-        Exposure::Open => true,
-        Exposure::Restricted(needed) | Exposure::Personal(needed) => permissions.contains(&needed),
-    };
+    let shown = |field: &&Field| field.exposure.open_to(permissions);
     let mut place = |choice: Choice| {
         let known = offered.iter().position(|other| *other == choice);
         known.unwrap_or_else(|| {
