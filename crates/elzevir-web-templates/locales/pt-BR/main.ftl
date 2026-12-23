@@ -4757,7 +4757,13 @@ draft-found = { $total ->
    *[other] { $total } achados
 }
 draft-nothing = Nada achado.
-draft-no-response = Sem resposta.
+draft-no-address = Sem resposta: nenhum computador da rede responde pelo nome do servidor.
+draft-not-listening = Sem resposta: nada responde na porta do servidor.
+draft-insecure = Sem resposta: o certificado do servidor não é válido.
+draft-broken = Sem resposta: o servidor fechou a conexão.
+draft-slow-name = Sem resposta: o nome do servidor não foi encontrado em { $limit } s.
+draft-slow-connection = Sem resposta: a conexão não abriu em { $limit } s.
+draft-slow-answer = Sem resposta: a resposta não chegou em { $limit } s.
 draft-refused = Recusa:
 draft-unreadable = Registros ilegíveis:
 draft-missing = Registros que o servidor não enviou:
@@ -9178,7 +9184,8 @@ sources-test-step-search = Buscar
 sources-test-step-record = Ler um registro
 sources-test-no-address = Nenhum computador da rede atende pelo nome “{ $address }”. Próximo passo: confira o endereço com o que a outra biblioteca publica.
 sources-test-timed-out = O servidor não respondeu dentro do tempo limite dele, de { $limit } s. Próximo passo: tente de novo mais tarde ou aumente o tempo limite.
-sources-test-timed-out-connection = O servidor não respondeu dentro do tempo limite dele, de { $limit } s. Próximo passo: confira o endereço e a porta. Se estiverem certos, pergunte a quem cuida da rede da sua biblioteca se ela bloqueia esta porta.
+sources-test-timed-out-name = O endereço do nome do servidor não chegou em { $limit } s. Próximo passo: tente de novo. Se repetir, avise quem cuida da rede da sua biblioteca.
+sources-test-timed-out-connection = A conexão não abriu em { $limit } s. Próximo passo: confira o endereço e a porta. Se estiverem certos, pergunte a quem cuida da rede da sua biblioteca se ela bloqueia esta porta.
 sources-test-not-listening = O computador de “{ $address }” existe, e nada responde nesta porta. Próximo passo: confira a porta com o que a outra biblioteca publica.
 sources-test-broken = O servidor fechou a conexão sem responder. Próximo passo: confira se o protocolo e a porta são os que a outra biblioteca publica e tente de novo mais tarde.
 sources-test-insecure = O certificado de “{ $address }” não é válido, por isso a conexão não foi usada. Próximo passo: avise a biblioteca que mantém o servidor.

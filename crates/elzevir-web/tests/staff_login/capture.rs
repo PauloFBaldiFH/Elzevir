@@ -7,6 +7,8 @@ use elzevir_app::capture_lookup::{CaptureLookup, IsbnEvidence, LocalCandidates, 
 use elzevir_app::capture_matches::{CaptureMatches, FinalIsbns, MatchSnapshot};
 use elzevir_app::capture_selection::{Choice, FieldChoices};
 use elzevir_app::drafts::{DraftSummary, SourceOutcome, SourceResult};
+use elzevir_app::source_search::{AskedServer, NoAnswer};
+use elzevir_app::source_servers::ServerId;
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_web::CaptureApprovalError;
 
@@ -523,8 +525,8 @@ async fn staff_check_only_the_selected_isbn_in_their_own_reading() {
 
 struct Sources;
 impl elzevir_app::drafts::DraftSource for Sources {
-    fn sources(&self) -> Vec<String> {
-        vec!["North".into(), "South".into()]
+    fn sources(&self) -> Vec<AskedServer> {
+        Vec::new()
     }
     fn search(&self, query: &elzevir_app::drafts::DraftQuery, page: u32) -> Vec<SourceResult> {
         assert_eq!(
@@ -542,13 +544,13 @@ impl elzevir_app::drafts::DraftSource for Sources {
             },
             SourceResult {
                 source: "South".into(),
-                outcome: SourceOutcome::NoResponse,
+                outcome: SourceOutcome::NoResponse(NoAnswer::Broken),
             },
         ]
     }
     fn search_one(
         &self,
-        _: usize,
+        _: ServerId,
         _: &elzevir_app::drafts::DraftQuery,
         _: u32,
     ) -> Option<SourceResult> {

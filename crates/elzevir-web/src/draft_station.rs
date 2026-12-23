@@ -13,6 +13,9 @@ use elzevir_app::drafts::{
     DRAFTS_PER_PAGE, Draft, DraftQuery, DraftQueryError, DraftSource, MAX_DRAFT_PAGE,
     SourceOutcome, TypedQuery,
 };
+use elzevir_app::server_test::TestStep;
+use elzevir_app::source_search::NoAnswer;
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{DraftAnswer, DraftLine, DraftOutcome, I18n};
 use serde::Deserialize;
@@ -98,11 +101,11 @@ pub(crate) struct StationParams {
     page: Option<u32>,
 }
 
-/// `GET /equipe/acervo/fontes/{n}`: what source `n` answers (items 4, 5 and 7).
+/// `GET /equipe/acervo/fontes/{id}`: what one server answers (items 5 and 7).
 pub(crate) async fn answer(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path(index): Path<usize>,
+    Path(server): Path<i64>,
     Query(params): Query<StationParams>,
 ) -> Response {
     let Some(drafts) = state.drafts.clone() else {
@@ -133,28 +136,47 @@ pub(crate) async fn answer(
         }
     };
     let page = params.page.unwrap_or(1).clamp(1, MAX_DRAFT_PAGE);
-    match ask(&drafts, t, staff, index, query, page).await {
+    match ask(&drafts, t, staff, ServerId(server), query, page).await {
         Ok(Some(outcome)) => render(&DraftAnswer { t, outcome }),
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(()) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }
 
-/// What source `index` of those `staff` asks answers to `query`, its drafts kept for
-/// approval; `None` when there is no such source.
+/// What `server`, one of those `staff` asks, answers to `query`, its drafts kept for
+/// approval; `None` when it is not one of them.
 pub(crate) async fn ask(
     drafts: &Drafts,
     t: &I18n,
     staff: StaffId,
-    index: usize,
+    server: ServerId,
     query: DraftQuery,
     page: u32,
 ) -> Result<Option<DraftOutcome>, ()> {
     let source = drafts.of(staff);
-    let result = tokio::task::spawn_blocking(move || source.search_one(index, &query, page))
+    let result = tokio::task::spawn_blocking(move || source.search_one(server, &query, page))
         .await
         .map_err(drop)?;
     Ok(result.map(|result| shown(drafts, t, result.outcome, page)))
+}
+
+/// Why a server did not answer, in the operator's words (docs/specs/catalog/
+/// copy-cataloging.md, item 14).
+pub(crate) fn silence(t: &I18n, why: NoAnswer) -> String {
+    match why {
+        NoAnswer::NoAddress => t.get("draft-no-address"),
+        NoAnswer::NotListening => t.get("draft-not-listening"),
+        NoAnswer::Insecure => t.get("draft-insecure"),
+        NoAnswer::Broken => t.get("draft-broken"),
+        NoAnswer::TimedOut { step, limit } => {
+            let key = match step {
+                TestStep::Name => "draft-slow-name",
+                TestStep::Connection | TestStep::Security => "draft-slow-connection",
+                TestStep::Greeting | TestStep::Search | TestStep::Record => "draft-slow-answer",
+            };
+            t.get_numbers(key, &[("limit", NoAnswer::seconds(limit))])
+        }
+    }
 }
 
 /// The station's view of an answer, keeping each draft for "Approve".
@@ -197,7 +219,7 @@ fn shown(drafts: &Drafts, t: &I18n, outcome: SourceOutcome, page: u32) -> DraftO
                 next_page: (shown_so_far < total && page < MAX_DRAFT_PAGE).then_some(page + 1),
             }
         }
-        SourceOutcome::NoResponse => DraftOutcome::NoResponse,
+        SourceOutcome::NoResponse(why) => DraftOutcome::NoResponse(silence(t, why)),
         SourceOutcome::Refused(message) => DraftOutcome::Refused(message),
     }
 }

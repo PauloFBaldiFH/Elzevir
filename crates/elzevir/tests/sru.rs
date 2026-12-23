@@ -28,6 +28,7 @@ use elzevir_app::drafts::{DraftField, DraftQuery, DraftSource, SourceOutcome, Ty
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::sru::SruSettings;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_search::TantivyIndex;
@@ -536,7 +537,7 @@ impl Dialer for NoDialer {
         Ok(vec![SocketAddr::from(([192, 0, 2, 1], port))])
     }
 
-    fn connect(&self, _: &[SocketAddr], _: Instant) -> std::io::Result<Self::Stream> {
+    fn connect(&self, _: &[SocketAddr], _: Instant, _: Instant) -> std::io::Result<Self::Stream> {
         Err(std::io::ErrorKind::ConnectionRefused.into())
     }
 }
@@ -561,7 +562,10 @@ fn elzevirs_own_client_finds_the_records() {
         })
     };
     let sources = DraftSources::new(
-        vec![server(SruVersion::V1_2), server(SruVersion::V2_0)],
+        vec![
+            (ServerId(1), server(SruVersion::V1_2)),
+            (ServerId(2), server(SruVersion::V2_0)),
+        ],
         Routed(app),
         NoDialer,
     );

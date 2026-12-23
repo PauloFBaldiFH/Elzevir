@@ -41,7 +41,7 @@ use elzevir_domain::serial::cover_code::{CoverCode, Issn};
 use elzevir_web_templates::{
     AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, FacetStrip, FamilyLine,
     HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PillLine, ScanLine, SignalCountLine,
-    StaffCatalog, WorkLine, url_encode,
+    SourceSlot, StaffCatalog, WorkLine, url_encode,
 };
 use serde::Deserialize;
 
@@ -649,7 +649,7 @@ pub(crate) async fn catalog(
         strip,
         batch,
         zoom,
-        authority_sources: source_names(&state, session.identity.id),
+        authority_sources: asked_servers(&state, session.identity.id),
         notice_key,
         headings: shown.headings,
         suggestion: suggestion
@@ -779,13 +779,19 @@ async fn read_with_covers(
     .flatten()
 }
 
-/// The names of the authority sources a form row searches (editing.md, item 51).
-fn source_names(state: &AppState, staff: elzevir_app::staff::StaffId) -> Vec<String> {
+/// The authority servers a form row searches (editing.md, item 51).
+fn asked_servers(state: &AppState, staff: elzevir_app::staff::StaffId) -> Vec<SourceSlot> {
     state
         .authority_sources
         .as_ref()
         .map(|sources| sources(staff).authority_sources())
         .unwrap_or_default()
+        .into_iter()
+        .map(|server| SourceSlot {
+            server: server.id.0,
+            name: server.name,
+        })
+        .collect()
 }
 
 /// The search form swaps the whole list and picks it from a full page; the next-page loader

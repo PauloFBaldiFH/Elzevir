@@ -6,7 +6,7 @@ use elzevir_web::CaptureApprovalError;
 struct PartialSource;
 
 impl DraftSource for PartialSource {
-    fn sources(&self) -> Vec<String> {
+    fn sources(&self) -> Vec<AskedServer> {
         Sources.sources()
     }
 
@@ -26,8 +26,10 @@ impl DraftSource for PartialSource {
         results
     }
 
-    fn search_one(&self, index: usize, query: &DraftQuery, page: u32) -> Option<SourceResult> {
-        self.search(query, page).into_iter().nth(index)
+    fn search_one(&self, server: ServerId, query: &DraftQuery, page: u32) -> Option<SourceResult> {
+        self.search(query, page)
+            .into_iter()
+            .nth(usize::try_from(server.0).ok()?)
     }
 }
 
