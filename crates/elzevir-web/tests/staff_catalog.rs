@@ -2417,6 +2417,7 @@ impl DraftSource for Sources {
                 "Exemplo",
                 SourceOutcome::Found {
                     kept: None,
+                    loosened: Vec::new(),
                     total: 25,
                     drafts: vec![Draft {
                         origin: "sru:Exemplo".to_owned(),
@@ -2761,6 +2762,7 @@ impl AuthoritySource for Authorities {
             source: "Nomes".to_owned(),
             outcome: SourceOutcome::Found {
                 kept: None,
+                loosened: Vec::new(),
                 total: 1,
                 drafts: vec![AuthorityDraft {
                     origin: "sru:Nomes".to_owned(),

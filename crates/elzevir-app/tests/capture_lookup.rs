@@ -100,6 +100,7 @@ impl DraftSource for Sources {
                 source: "North".into(),
                 outcome: SourceOutcome::Found {
                     kept: None,
+                    loosened: Vec::new(),
                     total: 45,
                     skipped: 1,
                     missing: 4,

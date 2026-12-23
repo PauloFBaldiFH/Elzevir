@@ -138,8 +138,12 @@ pub(crate) fn run(args: &DraftSearchArgs) -> Result<(), String> {
                 missing,
                 // The command line keeps no answers.
                 kept: _,
+                loosened,
             } => {
                 println!("{}: {total} found", result.source);
+                for field in loosened {
+                    println!("  looked for in any field: {}", field.name());
+                }
                 for draft in drafts {
                     let summary = draft.summary;
                     let parts: Vec<&str> = [
@@ -224,8 +228,12 @@ pub(crate) fn run_authorities(args: &AuthoritySearchArgs) -> Result<(), String> 
                 missing,
                 // The command line keeps no answers.
                 kept: _,
+                loosened,
             } => {
                 println!("{}: {total} found", result.source);
+                for field in loosened {
+                    println!("  looked for in any field: {}", field.name());
+                }
                 for draft in drafts {
                     let heading = draft.heading;
                     let class = CLASSES

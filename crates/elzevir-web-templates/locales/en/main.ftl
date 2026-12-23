@@ -1751,6 +1751,7 @@ draft-missing = Records the server did not send:
 draft-next = Next page
 draft-kept = Kept answer: the server sent it on { $when }.
 draft-again = Ask again
+draft-loosened = This server does not search by: { $fields }. The words were looked for in any field.
 draft-approve = ✓ Approve
 draft-from = Draft from
 draft-duplicate = This catalog already has ISBN

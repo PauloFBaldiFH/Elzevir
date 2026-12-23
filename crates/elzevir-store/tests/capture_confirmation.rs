@@ -53,6 +53,7 @@ fn review() -> CaptureReview {
             source: "test".into(),
             outcome: SourceOutcome::Found {
                 kept: None,
+                loosened: Vec::new(),
                 total: 1,
                 skipped: 0,
                 missing: 0,

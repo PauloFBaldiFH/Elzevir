@@ -284,6 +284,18 @@ pub(crate) fn silence(t: &I18n, why: NoAnswer) -> String {
     }
 }
 
+/// The words that say which fields the server does not search by, so that their words were
+/// looked for in any field (copy-cataloging.md, item 16e).
+pub(crate) fn loosened_words(t: &I18n, fields: &[DraftField]) -> Option<String> {
+    let names: Vec<_> = fields.iter().map(|field| field_name(t, *field)).collect();
+    (!names.is_empty()).then(|| t.get_with("draft-loosened", "fields", &names.join(", ")))
+}
+
+/// The name of a search field.
+pub(crate) fn field_name(t: &I18n, field: DraftField) -> String {
+    t.get(&format!("sources-index-{}", field.name().replace('_', "-")))
+}
+
 /// The words that say when a kept answer came.
 pub(crate) fn kept_since(t: &I18n, zone: &TimeZone, kept: Option<Timestamp>) -> Option<String> {
     kept.map(|at| t.get_with("draft-kept", "when", &saved_text(t, zone, at)))
@@ -303,10 +315,12 @@ fn shown(
             skipped,
             missing,
             kept,
+            loosened,
         } => {
             let kept = kept_since(t, zone, kept);
+            let loosened = loosened_words(t, &loosened);
             if total == 0 && found.is_empty() && skipped == 0 {
-                return DraftOutcome::Nothing { kept };
+                return DraftOutcome::Nothing { kept, loosened };
             }
             let lines = found
                 .into_iter()
@@ -334,6 +348,7 @@ fn shown(
                 skipped,
                 missing,
                 kept,
+                loosened,
                 next_page: (shown_so_far < total && page < MAX_DRAFT_PAGE).then_some(page + 1),
             }
         }
