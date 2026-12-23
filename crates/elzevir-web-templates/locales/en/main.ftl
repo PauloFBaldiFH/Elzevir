@@ -2533,7 +2533,6 @@ koha-left-table = { $table }: { koha-left-count-rows }
 koha-left-topic-offline-operations = offline operations not processed
 koha-left-topic-patron-changes = patron changes and registrations waiting for approval
 koha-left-topic-unsent-notices = notices written and not sent
-koha-left-topic-open-return-claims = open claims that an item was returned
 koha-left-topic-record-servers = Z39.50 and SRU servers to search records in
 koha-left-topic-mail-servers = mail servers
 koha-left-topic-sip-accounts = SIP2 terminal accounts

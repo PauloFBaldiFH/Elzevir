@@ -1181,7 +1181,6 @@ koha-left-table = { $table }: { koha-left-count-rows }
 koha-left-topic-offline-operations = operações feitas sem conexão e ainda não processadas
 koha-left-topic-patron-changes = alterações de cadastro e inscrições de leitores à espera de aprovação
 koha-left-topic-unsent-notices = avisos escritos e não enviados
-koha-left-topic-open-return-claims = alegações em aberto de que um exemplar foi devolvido
 koha-left-topic-record-servers = servidores Z39.50 e SRU para buscar registros
 koha-left-topic-mail-servers = servidores de e-mail
 koha-left-topic-sip-accounts = contas de terminais SIP2

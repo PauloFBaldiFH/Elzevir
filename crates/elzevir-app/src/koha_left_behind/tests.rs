@@ -59,7 +59,6 @@ fn every_subject_is_counted_by_a_table() {
         Topic::RecordSources,
         Topic::UnsentNotices,
         Topic::SentNotices,
-        Topic::OpenReturnClaims,
         Topic::ResolvedReturnClaims,
         Topic::PatronConsents,
         Topic::Statistics,
@@ -250,7 +249,6 @@ fn rows_are_told_apart_by_what_they_say() {
         left.lines,
         [
             counted(Topic::UnsentNotices, 1),
-            counted(Topic::OpenReturnClaims, 1),
             counted(Topic::ChargeTypes, 2),
             counted(Topic::ResolvedReturnClaims, 1),
             counted(Topic::SentNotices, 2),
