@@ -347,7 +347,7 @@ date: 2026-12-21
 
 With `PlaceHoldsOnOrdersFromSuggestions`, Koha calls `AddReserve` when a suggestion is ordered: it checks no rule, so a restricted patron gets a hold too, and it never tries again. In Elzevir the same choice places the hold only when the rules of every other hold allow it, on ordering or, when there was no Item to hold yet, on the receipt (card `W3-24` of the evolution roadmap; [purchase suggestions](specs/acquisitions/suggestions.md), item 24a). The library sees fewer holds that nobody could fill, and a reader without the hold still hears that the title arrived.
 
-## DEV-0023: The `T-prefix` filter leaves alone what is not a number
+## DEV-0025: The `T-prefix` filter leaves alone what is not a number
 
 ```deviation
 id: DEV-0023
