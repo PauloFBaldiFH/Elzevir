@@ -1268,7 +1268,9 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 296: records with a number in common that are not one (record-merge.md, item 46).
     include_str!("records_apart.sql"),
-    // 297: what patrons say they already returned (return-claims.md), and its two choices,
+    // 297: the batches that change one property in many records (record-batches.md).
+    include_str!("record_batches.sql"),
+    // 298: what patrons say they already returned (return-claims.md), and its two choices,
     // columns added by `circulation_settings::add_return_claim_columns` when missing.
     include_str!("return_claims.sql"),
 ];
