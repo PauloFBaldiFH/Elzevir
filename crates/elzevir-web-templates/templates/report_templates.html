@@ -5,6 +5,15 @@
 <div class="report-studio">
 <nav><a href="/equipe/relatorios/estudio">{{ t.get("studio-new") }}</a></nav>
 <h1>{{ t.get("studio-templates") }}</h1>
+{% if let Some(why) = refused %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ t.get(why) }} <a href="/equipe/relatorios/estudio">{{ t.get("studio-mine") }}</a></p>{% endif %}
+<form method="post" action="/equipe/relatorios/estudio/modelos" aria-labelledby="studio-ready">
+<h2 id="studio-ready">{{ t.get("studio-ready") }}</h2>
+<p class="form-hint">{{ t.get("studio-ready-hint") }}</p>
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<div class="studio-bar">
+{% for (name, title) in ready %}<button name="report" value="{{ name }}">{{ t.get(title) }}</button>
+{% endfor %}</div>
+</form>
 <div id="studio-template-tools" hidden>
 <label for="studio-template-search"><strong>{{ t.get("studio-template-search") }}</strong></label>
 <div class="studio-bar">

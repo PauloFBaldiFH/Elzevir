@@ -45,5 +45,23 @@
     <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>
   </div>
 </form>
+{% if let Some(on_order) = on_order %}
+<form method="post" action="/equipe/admin/visibilidade/a-caminho" class="policy-choice" id="a-caminho">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ on_order.row_version }}">
+  <h2>{{ t.get("opac-on-order-title") }}</h2>
+  <fieldset aria-describedby="opac-on-order-titles">
+    <legend>{{ t.get("choice-opac-on-order") }}</legend>
+    <label><input type="radio" name="mostra" value="nao"{% if !on_order.on %} checked{% endif %}> {{ t.get("opac-on-order-no") }}</label>
+    <label><input type="radio" name="mostra" value="sim"{% if on_order.on %} checked{% endif %}> {{ t.get("opac-on-order-yes") }}</label>
+  </fieldset>
+  <p class="form-hint" id="opac-on-order-titles">{{ on_order.titles }}</p>
+  <div class="form-actions">
+    <button type="submit" name="acao" value="salvar">{{ t.get("choices-save") }}</button>
+  </div>
+  {% if let Some(text) = &on_order.last %}<p class="policy-choice-last">{{ text }}
+  <button type="submit" name="acao" value="desfazer">{{ t.get("choices-undo") }}</button></p>{% endif %}
+</form>
+{% endif %}
 </div>
 {% endblock %}
