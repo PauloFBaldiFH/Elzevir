@@ -161,6 +161,7 @@ async function wholeShelf(name, browser, base, dir) {
   // With the shelf read, the person leaves with the list of what is missing.
   await page.locator(".shelf-links a").first().click();
   await page.waitForURL(/faltantes$/);
+  await page.locator(".inventory-lines tbody tr").first().waitFor();
   const missing = await page.locator(".inventory-lines tbody tr td:first-child").allTextContents();
   assert.deepEqual(missing, GONE.map(barcode), name);
   const file = await context.request.get(`${page.url()}?formato=csv`);
@@ -169,6 +170,7 @@ async function wholeShelf(name, browser, base, dir) {
   await page.goto(address);
   await page.locator(".shelf-links a").nth(1).click();
   await page.waitForURL(/atencao$/);
+  await page.locator(".inventory-lines tbody tr").first().waitFor();
   assert.deepEqual(await page.locator(".inventory-lines tbody tr td:first-child").allTextContents(), [51, 160].map(barcode), name);
   await context.close();
   return { address, seconds };
