@@ -1167,6 +1167,10 @@ const MIGRATIONS: &[&str] = &[
     // 265: the identifiers a library gives or takes from an authority (authorities.md,
     // items 65 to 73).
     include_str!("authority_own_identifiers.sql"),
+    // 266: the loans by the day they were made, for reports of a period (reports.md, "Loans in
+    // a report", item 7).
+    "CREATE INDEX loans_by_issue_day ON loans (substr(issued_at, 1, 10));
+     CREATE INDEX returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
 ];
 
 /// The migration that creates `match_keys`.

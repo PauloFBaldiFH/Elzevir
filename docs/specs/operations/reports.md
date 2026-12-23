@@ -620,7 +620,7 @@ Blocks over the catalog run on the whole collection, from the editor as from the
 
 ## Loans in a report
 
-> Status: `RS4-01`, first part. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. The index by day of issue is the second part. The patron of a loan comes with `RS4-02`.
+> Status: `RS4-01`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. The patron of a loan comes with `RS4-02`.
 
 1. **One row for each loan**, open or returned. The desk keeps the open ones in a table and moves each to another when it comes back; a report reads the two one after the other, so a loan is there once before and after. A loan declared lost and closed is a returned one, as in the History of the Item.
 2. **Fields.**
@@ -641,7 +641,7 @@ Blocks over the catalog run on the whole collection, from the editor as from the
 4. **Who reads them.** Whoever operates the desk, and only the loans that one of the account's [report branches](#report-branches) lent or received: the rules of the lists of [open loans](#individual-open-loans) and of [daily returns](#daily-returns), together. The page names those branches ("Report result", item 6).
 5. **On an Item.** "On loan" and "times lent" are facts of the Item: every branch counts and no permission of the desk is asked, as the catalog already shows whether an Item is out. The list of an Item's loans, which a filter can look into ("lent since March", "never lent"), has only the loans of item 4 and asks for the desk. So "never lent" by the list means never by these branches, and "times lent" equal to zero means never.
 6. **The count agrees.** Tests compare the loans of a period with the two tables counted by hand, before and after a return.
-7. **Cost.** Each table is read once, and a test of the loans of an Item uses the index each table has by Item, without going through the whole history. A test reads the plan.
+7. **Cost.** Each table is read once, and a test of the loans of an Item uses the index each table has by Item, without going through the whole history. Each table also has an index by the day of issue, so a report of a period reads the loans of that period and no others. A test reads the plan of each.
 
 ## Reporting Studio • first analytical surface
 

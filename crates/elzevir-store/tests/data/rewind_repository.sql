@@ -1,3 +1,6 @@
+-- Undo migration 266 (the loans by the day they were made).
+DROP INDEX IF EXISTS returned_loans_by_issue_day;
+DROP INDEX IF EXISTS loans_by_issue_day;
 -- Undo migration 265 (the identifiers a library gives to an authority or takes from it).
 DROP TABLE authority_withdrawn_identifiers;
 DROP TABLE agent_own_identifiers;
