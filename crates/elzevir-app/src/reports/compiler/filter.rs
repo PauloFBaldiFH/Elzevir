@@ -25,19 +25,29 @@ impl Builder<'_> {
                 let field = self.field(from, field);
                 self.test(&field, is)
             }
-            Filter::Some(Related { of, filter }) => {
-                let row = self.follow(from, &of.steps);
-                let mut list = self.list(of.many.target, of.many.column, &row.key());
-                let filter = filter.as_ref().map(|filter| self.filter(&mut list, filter));
-                let conditions: Vec<_> = list.within().into_iter().chain(filter).collect();
-                let passing = if conditions.is_empty() {
-                    String::new()
-                } else {
-                    format!(" WHERE {}", conditions.join(" AND "))
-                };
-                format!("(EXISTS (SELECT 1 FROM {}{passing}))", list.sql())
+            Filter::Some(list) => {
+                let row = self.follow(from, &list.of.steps);
+                let mut rows = self.list(list.of.many, &row);
+                format!("(EXISTS (SELECT 1 {}))", self.belonging(&mut rows, list))
             }
         }
+    }
+
+    /// The rows of a list ([`Builder::list`]) that pass its filter. It comes last, once what
+    /// is read of them has joined what it needs.
+    pub(super) fn belonging(
+        &mut self,
+        rows: &mut From,
+        list: &Related<Reach, ReachMany>,
+    ) -> String {
+        let filter = (list.filter.as_ref()).map(|filter| self.filter(rows, filter));
+        let conditions: Vec<_> = rows.within().into_iter().chain(filter).collect();
+        let passing = if conditions.is_empty() {
+            String::new()
+        } else {
+            format!(" WHERE {}", conditions.join(" AND "))
+        };
+        format!("FROM {}{passing}", rows.sql())
     }
 
     fn group(&mut self, from: &mut From, parts: &[Filter<Reach, ReachMany>], with: &str) -> String {
