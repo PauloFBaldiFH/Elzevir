@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::authority_sources::{AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, TypedQuery};
+use elzevir_app::source_servers::QuerySettings;
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_sources::ber;
@@ -137,6 +138,7 @@ fn server(name: &str, host: &str) -> DraftServer {
         databases: vec!["catalogo".to_owned()],
         syntax: RecordSyntax::Usmarc,
         charset: RecordCharset::Auto,
+        query: QuerySettings::default(),
         timeout: DEFAULT_TIMEOUT,
     })
 }

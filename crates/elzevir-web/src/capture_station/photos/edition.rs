@@ -2,6 +2,7 @@
 //! Staff selection from one server-held ISBN page. No catalog write or source query.
 
 use super::{AppState, access, contributors, failed};
+use crate::concepts::language_names;
 use axum::{
     Json,
     extract::{Path, State},
@@ -11,6 +12,7 @@ use axum::{
 use elzevir_app::capture_lookup::PhotographicLookup;
 use elzevir_app::capture_review::{CaptureReview, EditionOrigin, FieldStatus, ReviewError};
 use elzevir_app::catalog::CatalogReader;
+use elzevir_domain::capture::{CaptureFields, StatedText};
 use elzevir_web_templates::I18n;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -103,50 +105,98 @@ pub(super) async fn compare(
     }
 }
 
+/// The name of a stated text on the screen.
+pub(crate) const fn stated_label(text: StatedText) -> &'static str {
+    match text {
+        StatedText::Edition => "staff-fields-edition",
+        StatedText::Place => "staff-fields-place",
+        StatedText::Publisher => "staff-fields-publisher",
+        StatedText::Date => "staff-fields-date",
+        StatedText::Extent => "staff-fields-extent",
+        StatedText::Series => "staff-fields-series",
+    }
+}
+
+fn field(
+    t: &I18n,
+    (property, name): (&str, &str),
+    status: FieldStatus,
+    photo: &[String],
+    edition: &[String],
+) -> Value {
+    let key = match status {
+        FieldStatus::Missing => "capture-both-missing",
+        FieldStatus::PhotographOnly => "capture-photo-only",
+        FieldStatus::EditionOnly => "capture-edition-only",
+        FieldStatus::Agrees => "capture-agrees",
+        FieldStatus::NeedsReview => "capture-needs-review",
+    };
+    json!({"property": property, "name": t.get(name), "status": t.get(key),
+        "differs": status == FieldStatus::NeedsReview, "photo": photo, "edition": edition})
+}
+
 fn comparison(t: &I18n, review: &CaptureReview, key: Option<[u8; 16]>) -> Value {
     let origin = match &review.origin {
         EditionOrigin::Local(id, _) => format!("{} #{}", t.get("capture-local"), id.0),
         EditionOrigin::Draft { origin, .. } => origin.clone(),
     };
-    let field = |property: &str,
-                 name: &str,
-                 status: FieldStatus,
-                 photo: &[String],
-                 edition: &[String]| {
-        let key = match status {
-            FieldStatus::Missing => "capture-both-missing",
-            FieldStatus::PhotographOnly => "capture-photo-only",
-            FieldStatus::EditionOnly => "capture-edition-only",
-            FieldStatus::Agrees => "capture-agrees",
-            FieldStatus::NeedsReview => "capture-needs-review",
-        };
-        json!({"property":property,"name": t.get(name), "status": t.get(key), "photo":photo, "edition":edition})
-    };
     let photo = &review.photograph;
     let edition = &review.edition;
-    let fields = [
+    let mut fields = vec![
         field(
-            "title",
-            "draft-title",
+            t,
+            ("title", "draft-title"),
             review.title,
             photo.work_title.as_slice(),
             edition.work_title.as_slice(),
         ),
         field(
-            "contributions",
-            "staff-fields-contributions",
+            t,
+            ("contributions", "staff-fields-contributions"),
             review.contributions,
             &contributors(t, photo),
             &contributors(t, edition),
         ),
         field(
-            "isbns",
-            "draft-isbn",
+            t,
+            ("isbns", "draft-isbn"),
             review.isbns,
             &photo.isbns,
             &edition.isbns,
         ),
     ];
+    let mut later = |mut field: Value, suggested: bool| {
+        // Nothing to decide when neither side has a value, and a value that the model
+        // judged is not one that the page states.
+        if let Value::Object(field) = &mut field {
+            field.insert("optional".into(), json!(true));
+            field.insert("suggested".into(), json!(suggested));
+        }
+        fields.push(field);
+    };
+    for (text, status) in &review.stated {
+        let values = |fields: &CaptureFields| fields.observed(*text).cloned();
+        later(
+            field(
+                t,
+                (text.name(), stated_label(*text)),
+                *status,
+                values(photo).as_slice(),
+                values(edition).as_slice(),
+            ),
+            false,
+        );
+    }
+    later(
+        field(
+            t,
+            ("languages", "staff-fields-languages"),
+            review.languages,
+            &language_names(t, &photo.languages),
+            &language_names(t, &edition.languages),
+        ),
+        true,
+    );
     let Some(key) = key else {
         return json!({"origin":origin, "fields":fields});
     };
@@ -154,7 +204,11 @@ fn comparison(t: &I18n, review: &CaptureReview, key: Option<[u8; 16]>) -> Value 
         .iter()
         .map(|&kind| (kind, t.get(crate::record_fields::agent_key(kind))))
         .collect();
-    json!({"origin":origin, "fields":fields,"kinds":kinds,
+    let languages: Vec<_> = crate::concepts::languages(t, &photo.languages)
+        .into_iter()
+        .map(|option| (option.value, option.label))
+        .collect();
+    json!({"origin":origin, "fields":fields,"kinds":kinds,"languages":languages,
         "comparison":format!("{:032x}",u128::from_be_bytes(key))})
 }
 

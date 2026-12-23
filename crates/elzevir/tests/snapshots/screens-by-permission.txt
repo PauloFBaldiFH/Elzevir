@@ -7,6 +7,7 @@
 /equipe/acervo/autoridades/ligar: cataloguing
 /equipe/acervo/autoridades/sem-registro: cataloguing
 /equipe/acervo/autoridades/sem-uso: cataloguing
+/equipe/acervo/duplicados: merge_records
 /equipe/acervo/exemplares: cataloguing
 /equipe/acervo/exemplares/lote: cataloguing delete_items
 /equipe/acervo/importar: cataloguing
@@ -38,6 +39,7 @@
 /equipe/admin/regras: circulation_policy money_policy
 /equipe/admin/regras/historico: circulation_policy money_policy
 /equipe/admin/servidores: catalog_servers
+/equipe/admin/servidores/importar: catalog_servers
 /equipe/admin/servidores/novo: catalog_servers
 /equipe/admin/troca-koha: system
 /equipe/admin/valores-padrao: catalog_policy
@@ -110,6 +112,7 @@
 /equipe/leitores/lotes/novo: edit_patrons
 /equipe/leitores/novo: edit_patrons
 /equipe/leitores/planilha: edit_patrons
+/equipe/leitores/vencimentos: edit_patrons
 /equipe/listas: public_lists
 /equipe/mapa: everyone
 /equipe/modulo/aquisicoes: purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive basket_groups
