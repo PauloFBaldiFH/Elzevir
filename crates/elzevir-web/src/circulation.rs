@@ -779,14 +779,13 @@ pub(crate) async fn page(
     };
     let routing_lists = crate::serials::routing_patron::patron_rows(state, session, id).await;
     let sent_notices = crate::notice_center::patron_rows(state, id).await;
+    let unsent = sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty();
     let may_hold = session.identity.can(Permission::Holds);
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
         PatronSection::Loans => !current.is_empty(),
         PatronSection::Holds => may_hold || !holds.is_empty(),
         PatronSection::Account => !account.is_empty(),
-        PatronSection::Notices => {
-            !(sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty())
-        }
+        PatronSection::Notices => !unsent,
         PatronSection::History | PatronSection::Registration => true,
     });
     let (t, config) = (&state.inner.i18n, &state.inner.config);
