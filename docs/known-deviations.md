@@ -333,3 +333,16 @@ date: 2026-12-23
 ```
 
 Koha joins the comments of all the patron's restrictions and the terminal shows them. The restriction of an overdue notice has the comment `OVERDUES_PROCESS` and a date, and the one of a failed e-mail `Email address invalid`: an internal code and an English sentence, which do not tell the patron what to do. Elzevir shows the text the staff wrote for the patron, as Koha does, and for a restriction a rule made only blocks the patron, with the same flags as Koha ([SIP2](specs/circulation/sip2.md), item 21a).
+
+## DEV-0024: The hold for who suggested a purchase follows the hold rules
+
+```deviation
+id: DEV-0024
+area: reservas
+koha: Koha::Suggestion::place_hold
+scenarios: crates/elzevir-store/tests/hold_rules/suggester_hold.rs
+decided_by: Paulo
+date: 2026-12-21
+```
+
+With `PlaceHoldsOnOrdersFromSuggestions`, Koha calls `AddReserve` when a suggestion is ordered: it checks no rule, so a restricted patron gets a hold too, and it never tries again. In Elzevir the same choice places the hold only when the rules of every other hold allow it, on ordering or, when there was no Item to hold yet, on the receipt (card `W3-24` of the evolution roadmap; [purchase suggestions](specs/acquisitions/suggestions.md), item 24a). The library sees fewer holds that nobody could fill, and a reader without the hold still hears that the title arrived.
