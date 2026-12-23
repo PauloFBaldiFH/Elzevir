@@ -1,25 +1,28 @@
--- Undo migration 305 (the reports that answer by address).
+-- Undo migration 306 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 304 (the results of reports that are kept).
+-- Undo migration 305 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 303 (the groups of the reports of the institution; its columns go with
+-- Undo migration 304 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 302 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 303 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 301 (each renewal of a loan).
+-- Undo migration 302 (each renewal of a loan).
 DROP TABLE loan_renewals;
--- Undo migration 300 (the channel of a hold).
+-- Undo migration 301 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
 ALTER TABLE holds DROP COLUMN channel;
+-- Undo migration 300 (what undoes a merge of authorities).
+DROP TABLE authority_merge_works;
+DROP TABLE authority_merge_undo;
 -- Undo migration 299 (the login of the servers records are copied from).
 DROP TABLE source_server_logins;
 -- Undo migration 298 (the claims; its choices go with `circulation_settings` below).

@@ -3730,6 +3730,7 @@ trail-catalog-back = Voltar ao acervo
 trail-catalog-unlink-authority = Desvinculada de registros
 trail-catalog-name-in-work = Nome corrigido só em uma obra
 trail-catalog-merge-authorities = Fundida com outra autoridade
+trail-catalog-undo-authority-merge = Desfez uma fusão de autoridades
 trail-catalog-mark-distinct-authorities = Marcada como não duplicada
 trail-catalog-delete-authorities = Apagada
 trail-catalog-link-to-authority-records = Ligada a registros de autoridade
@@ -10250,7 +10251,7 @@ ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
 ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
-ai-sends-photos = Envia as imagens das páginas que o catalogador escolher.
+ai-sends-photos = Envia as imagens do livro que o catalogador escolher, de páginas ou capas.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
 ai-proof-tool-untested = Precisa de um modelo que saiba pedir dados ao Elzevir. Este ainda não foi testado.
@@ -13304,6 +13305,41 @@ capture-omitted = Omitido
 capture-stale = Esta revisão expirou ou mudou. Abra uma nova prévia.
 capture-retry = Esta revisão já foi enviada. Uma nova tentativa recupera o resultado sem criar outro registro.
 capture-repeat = Tentar a confirmação novamente
+photo-subjects-menu = Assuntos por fotografia
+photo-subjects-title = Assuntos por fotografia
+photo-subjects-now = Assuntos que ela tem agora: { $subjects }
+photo-subjects-read = Ler o sumário ou a quarta capa
+photo-subjects-notice = O envio compartilha as imagens com o provedor de IA da biblioteca, e nada mais da ficha. Deixe informações pessoais fora do enquadramento. A resposta pode levar até um minuto.
+photo-subjects-send = Enviar e sugerir assuntos
+photo-subjects-found = Assuntos que a biblioteca já tem
+photo-subjects-found-about = O modelo sugeriu as palavras, e o Elzevir as procurou nos assuntos da biblioteca. Marque os que servem para este livro.
+photo-subjects-term = Sugerido pelo modelo: { $heading }
+photo-subjects-already = esta obra já tem
+photo-subjects-works = { $count ->
+    [one] { $count } obra
+   *[other] { $count } obras
+}
+photo-subjects-editions = { $count ->
+    [one] { $count } edição desta obra vai mostrá-los.
+   *[other] As { $count } edições desta obra vão mostrá-los.
+}
+photo-subjects-add = Acrescentar os assuntos marcados
+photo-subjects-unknown = Palavras sem assunto na biblioteca
+photo-subjects-unknown-about = São só palavras a conferir. Nada aqui cria um assunto: procure outra forma, ou crie o assunto no formulário da ficha.
+photo-subjects-search = Procurar nas autoridades
+photo-subjects-added = { $count ->
+    [one] { $count } assunto foi acrescentado.
+   *[other] { $count } assuntos foram acrescentados.
+}
+photo-subjects-none = O modelo não encontrou assunto nestas fotografias. Tente o sumário ou a quarta capa, com o texto legível.
+photo-subjects-choose = Nenhum assunto foi marcado, então nada foi acrescentado. Envie as fotografias de novo e marque pelo menos um.
+photo-subjects-present = A obra já tem estes assuntos, então nada foi acrescentado.
+photo-subjects-gone = Um dos assuntos não está mais na biblioteca, então nada foi acrescentado. Envie as fotografias de novo.
+photo-subjects-changed = A ficha mudou no mesmo momento, então nada foi acrescentado. Envie as fotografias de novo.
+photo-subjects-invalid = Escolha de 1 a 3 fotografias JPEG legíveis, de até 2 MiB cada e 4 MiB no total. Nada foi enviado ao provedor.
+photo-subjects-denied = A sua conta não tem mais a permissão de catalogar. Nada foi enviado ao provedor.
+photo-subjects-failed = Nenhuma sugestão voltou. Você pode tentar de novo, ou escolher os assuntos no formulário da ficha.
+photo-subjects-unsure = Não terminou como esperado. Confira os assuntos abaixo antes de tentar de novo.
 
 inspect-title = Consultar tabelas de autor
 inspect-help = As contagens mostram as entradas que a geração usa agora: a versão salva selecionada, quando existe, ou o arquivo de inicialização. Pesquise pela entrada de ordenação para ver o número original sem ajustes do perfil ou marca da obra.

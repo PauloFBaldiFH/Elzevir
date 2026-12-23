@@ -2530,6 +2530,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::cover_choices::looks_for_covers,
     },
     Screen {
+        route: "/equipe/acervo/instancia/{id}/assuntos-por-foto",
+        name_key: "photo-subjects-title",
+        hub: "catalog",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::capture_station::suggests_subjects,
+    },
+    Screen {
         route: "/equipe/acervo/instancia/{instance}/deposito",
         name_key: "desk-title",
         hub: "repository",
