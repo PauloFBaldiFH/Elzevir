@@ -7394,6 +7394,25 @@ items-column-collection = Coleção
 items-column-policy = Política de circulação
 items-column-copy = Exemplar
 items-column-price = Preço
+
+## Os exemplares de uma busca em lista (docs/specs/catalog/items-as-a-list.md)
+items-found = Exemplares em lista
+items-found-hint = Uma linha para cada exemplar, com as mesmas palavras e filtros do acervo. Os números dos menus contam títulos.
+items-found-as-items = Ver como exemplares
+items-found-as-titles = Ver como títulos
+items-found-words = Palavras
+items-found-acquired-from = Adquirido de
+items-found-acquired-to = até
+items-found-show = Mostrar
+items-found-title = Título
+items-found-place = Unidade e lugar
+items-found-acquired = Adquirido em
+items-found-total = { $count ->
+    [one] { $count } exemplar
+   *[other] { $count } exemplares
+}
+items-found-none = Nenhum exemplar atende a esta busca. Tire um filtro ou mude as palavras.
+items-found-shelf-limit = A ordem da estante vale para até { $limit } exemplares, por isso estes vieram pelo código de barras. Escolha uma unidade, uma localização ou uma classe para usá-la.
 items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha. Ctrl+V cola um bloco de células copiado de uma planilha.
 items-error-price = Digite o preço como 12,50 ou 12.50.
 items-error-branch = Nenhuma unidade tem esse ID.
