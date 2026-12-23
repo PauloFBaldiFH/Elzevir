@@ -21,7 +21,7 @@ use serde::{Deserialize, Serialize};
 pub use check::{Answer, Asked, Checked, Choice, Flaw, Part, ReadError};
 pub use version_1::{OpenError, Unconverted, convert, open};
 
-use super::model::{EntityId, Field, Many, Relation};
+use super::model::{DayPart, EntityId, Field, Kind, Many, Relation};
 
 /// Characters of a definition, the size of one revision in the library.
 pub const MAX_TEXT: usize = 8192;
@@ -157,6 +157,10 @@ pub struct Summary<F = Path> {
     /// What the rows of a line have in common, shown first. Absent for one line with all.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub groups: Vec<Column<F>>,
+    /// A field whose every value is a column of its own, with the measures of the rows of the
+    /// line that have it. The measures of the whole line stay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub across: Option<F>,
     /// What is measured, in order.
     pub measures: Vec<Measure<F>>,
     /// What lines are sorted by. Lines that tie, or all of them, follow the groups.
@@ -231,7 +235,8 @@ pub enum Measurement<F = Path> {
 }
 
 /// A field as a definition names it: the relations that lead to it from the entity of the
-/// report, then its name, with a dot between them (`instance.work.title`). A field to read
+/// report, then its name, with a dot between them (`instance.work.title`), and after a day the
+/// name of a [`DayPart`] when that is what is read (`acquired_on.year`). A field to read
 /// when this one has no value follows a bar (`call_number|instance.work.classification`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -244,11 +249,19 @@ pub struct Reach {
     pub steps: Vec<&'static Relation>,
     /// The field of the entity they lead to.
     pub field: &'static Field,
+    /// What is read of a day. Absent for the day itself, and for any other field.
+    pub part: Option<DayPart>,
     /// What is read when this has no value: a field of the same type.
     pub fallback: Option<Box<Self>>,
 }
 
 impl Reach {
+    /// The type of what is read here.
+    #[must_use]
+    pub fn kind(&self) -> Kind {
+        self.part.map_or(self.field.kind, DayPart::kind)
+    }
+
     /// Whether a row of the report can have no value here, nor in what is read instead.
     #[must_use]
     pub fn optional(&self) -> bool {

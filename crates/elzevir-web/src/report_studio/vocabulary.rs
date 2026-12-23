@@ -9,7 +9,7 @@ use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::response::Response;
 use elzevir_app::reports::definition::{Answer, Choice};
-use elzevir_app::reports::model::{EntityId, Exposure, Field, Kind};
+use elzevir_app::reports::model::{DayPart, EntityId, Exposure, Field, Kind};
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::I18n;
@@ -29,6 +29,8 @@ const WORDS: &[(&str, &[&str])] = &[
     ("order", &[]),
     ("where", &[]),
     ("groups", &[]),
+    ("across", &[]),
+    ("value", &["field"]),
     ("measures", &[]),
     ("keep", &[]),
     ("totals", &[]),
@@ -179,6 +181,17 @@ fn write(
             (id.entity().name.to_owned(), entity)
         })
         .collect();
+    let parts: Vec<_> = (DayPart::ALL.into_iter())
+        .map(|part| {
+            json!({
+                "name": part.name(),
+                "label": numbered(t, lines::part(part), &["field"]),
+                "kind": group(part.kind()),
+                "joins": part.kind().joins(),
+                "list": Choice::of(EntityId::Item, part.kind()).map(|list| place(&mut offered, list)),
+            })
+        })
+        .collect();
     let kinds: Map<_, _> = (KINDS.into_iter().chain([NAMED]))
         .map(|kind| {
             let offers = json!({
@@ -195,6 +208,7 @@ fn write(
         "words": words(t),
         "library": library(t),
         "kinds": kinds,
+        "parts": parts,
         "order": order,
         "entities": entities,
         "lists": lists(t, reader, &offered)?,
@@ -238,6 +252,15 @@ fn opens(id: EntityId, permissions: &BTreeSet<Permission>) -> bool {
     (id.entity().needs).is_none_or(|needed| permissions.contains(&needed))
 }
 
+/// The place of a list among the ones offered, where it goes once.
+fn place(offered: &mut Vec<Choice>, choice: Choice) -> usize {
+    let known = offered.iter().position(|other| *other == choice);
+    known.unwrap_or_else(|| {
+        offered.push(choice);
+        offered.len() - 1
+    })
+}
+
 /// `offered` gathers the lists the fields pick their values from.
 fn entity(
     t: &I18n,
@@ -250,13 +273,6 @@ fn entity(
         Exposure::Open => true,
         Exposure::Restricted(needed) | Exposure::Personal(needed) => permissions.contains(&needed),
     };
-    let mut place = |choice: Choice| {
-        let known = offered.iter().position(|other| *other == choice);
-        known.unwrap_or_else(|| {
-            offered.push(choice);
-            offered.len() - 1
-        })
-    };
     let fields: Vec<_> = (entity.fields.iter().filter(shown))
         .map(|field| {
             json!({
@@ -265,7 +281,8 @@ fn entity(
                 "kind": group(field.kind),
                 "optional": field.optional,
                 "joins": field.kind.joins(),
-                "list": Choice::of(id, field.kind).map(&mut place),
+                "parts": field.kind == Kind::Date,
+                "list": Choice::of(id, field.kind).map(|list| place(offered, list)),
             })
         })
         .collect();

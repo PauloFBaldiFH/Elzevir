@@ -6,7 +6,7 @@ use serde_json::{Map, Value, json};
 
 use super::reports::compiler::Given;
 use super::reports::definition::Answer;
-use super::reports::model::{EntityId, Field, Kind};
+use super::reports::model::{DayPart, EntityId, Kind};
 
 /// A report and answers to its questions.
 #[derive(Debug)]
@@ -63,8 +63,8 @@ impl Draw<'_> {
         all[self.below(all.len())]
     }
 
-    /// A field, by its path, and whether it can be missing.
-    fn field(&mut self, mut entity: EntityId) -> (String, &'static Field, bool) {
+    /// A field, by its path, its type, and whether it can be missing.
+    fn field(&mut self, mut entity: EntityId) -> (String, Kind, bool) {
         let mut path = String::new();
         let mut optional = false;
         while path.matches('.').count() < 3 && self.below(2) == 1 {
@@ -83,6 +83,10 @@ impl Draw<'_> {
         let own = format!("{path}{}", field.name);
         let far = optional;
         optional |= field.optional;
+        if field.kind == Kind::Date && self.below(2) == 1 {
+            let part = self.one_of(&DayPart::ALL);
+            return (format!("{own}.{}", part.name()), part.kind(), optional);
+        }
         // What is read instead, from the same row.
         let alike: Vec<_> = (fields.iter())
             .filter(|other| other.kind == field.kind && other.name != field.name)
@@ -91,11 +95,11 @@ impl Draw<'_> {
             let next = self.one_of(&alike);
             return (
                 format!("{own}|{path}{}", next.name),
-                field,
+                field.kind,
                 far || next.optional,
             );
         }
-        (own, field, optional)
+        (own, field.kind, optional)
     }
 
     fn heading(&self) -> &'static str {
@@ -158,8 +162,8 @@ impl Draw<'_> {
         let groups = self.columns(entity, 0);
         let mut measures = Vec::<Value>::new();
         for _ in 0..=self.below(4) {
-            let (path, field, _) = self.field(entity);
-            let of = self.measure(&path, field);
+            let (path, kind, _) = self.field(entity);
+            let of = self.measure(&path, kind);
             let adds = of["count"].is_string() || of["sum"].is_string();
             let share = adds && self.below(3) == 1;
             let measure = json!({"of": of, "share": share, "title": self.heading()});
@@ -181,6 +185,12 @@ impl Draw<'_> {
         let mut summary = json!({"groups": groups, "measures": measures, "order": order});
         summary["totals"] = json!(self.below(2) == 1);
         if self.below(3) == 1 {
+            let (path, _, _) = self.field(entity);
+            if groups.iter().all(|group| group["field"] != path.as_str()) {
+                summary["across"] = json!(path);
+            }
+        }
+        if self.below(3) == 1 {
             summary["keep"] = self.keep(entity, 1);
         }
         json!({ "summary": summary })
@@ -200,20 +210,20 @@ impl Draw<'_> {
                 _ => {}
             }
         }
-        let (path, field, _) = self.field(entity);
-        let measure = self.measure(&path, field);
+        let (path, kind, _) = self.field(entity);
+        let measure = self.measure(&path, kind);
         let counts = measure.get("count").or(measure.get("distinct")).is_some();
         let answer = if counts {
             Answer::Number
         } else {
-            field.kind.answer()
+            kind.answer()
         };
         let is = self.test(answer, !counts, false);
         json!({"where": {"field": measure, "is": is}})
     }
 
-    fn measure(&mut self, path: &str, field: &Field) -> Value {
-        let of: &[&str] = match field.kind {
+    fn measure(&mut self, path: &str, kind: Kind) -> Value {
+        let of: &[&str] = match kind {
             Kind::Number | Kind::Money => {
                 &["count", "distinct", "sum", "average", "least", "greatest"]
             }
@@ -230,15 +240,15 @@ impl Draw<'_> {
             return None;
         }
         let many = &many[self.below(many.len())];
-        let (path, field, _) = self.field(many.target);
+        let (path, kind, _) = self.field(many.target);
         let joined = matches!(
-            field.kind,
+            kind,
             Kind::Text | Kind::CallNumber | Kind::Coded(_) | Kind::Number | Kind::Identifier
         );
         let read = if joined && self.below(2) == 1 {
             json!({ "joined": path })
         } else {
-            json!({"measure": self.measure(&path, field)})
+            json!({"measure": self.measure(&path, kind)})
         };
         let mut list = json!({"of": many.name});
         if self.below(2) == 1 {
@@ -270,8 +280,8 @@ impl Draw<'_> {
                 _ => {}
             }
         }
-        let (path, field, optional) = self.field(entity);
-        let is = self.test(field.kind.answer(), optional, field.kind == Kind::YesNo);
+        let (path, kind, optional) = self.field(entity);
+        let is = self.test(kind.answer(), optional, kind == Kind::YesNo);
         json!({"where": {"field": path, "is": is}})
     }
 
