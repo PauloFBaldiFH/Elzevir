@@ -8,8 +8,8 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, PoisonError, RwLock};
 
 use elzevir_app::source_servers::{
-    ServerCommand, ServerEntry, ServerError, ServerId, ServerOutput, ServerRecords, ServerState,
-    SourceServer, SourceServers,
+    MAX_ASKED, ServerCommand, ServerEntry, ServerError, ServerId, ServerOutput, ServerRecords,
+    ServerState, SourceServer, SourceServers,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_sources::DraftServer;
@@ -49,12 +49,13 @@ impl Directory {
     }
 }
 
-/// Of `servers`, those in use that answer with `records`, in order.
+/// Of `servers`, those in use that answer with `records`, in order, at most [`MAX_ASKED`].
 pub(crate) fn asked(servers: &[SourceServer], records: ServerRecords) -> Vec<DraftServer> {
     servers
         .iter()
         .map(|server| &server.entry)
         .filter(|entry| entry.records == records && entry.state == ServerState::InUse)
+        .take(MAX_ASKED)
         .map(DraftServer::from)
         .collect()
 }
@@ -169,6 +170,28 @@ mod tests {
         // A second start with the same file keeps what the library decided.
         let again = Directory::open(store, file).unwrap();
         assert_eq!(names(&again, Bibliographic), ["Off"]);
+    }
+
+    #[test]
+    fn a_search_asks_the_first_twenty_in_use_of_its_kind() {
+        let servers: Vec<SourceServer> = (1..=23)
+            .map(|id| SourceServer {
+                id: ServerId(id),
+                row_version: 1,
+                entry: server(
+                    &format!("s{id}"),
+                    ServerRecords::Bibliographic,
+                    if id == 2 {
+                        ServerState::Listed
+                    } else {
+                        ServerState::InUse
+                    },
+                ),
+            })
+            .collect();
+        let asked = asked(&servers, ServerRecords::Bibliographic);
+        assert_eq!(asked.len(), MAX_ASKED);
+        assert_eq!(asked.last().unwrap().name(), "s21");
     }
 
     #[test]

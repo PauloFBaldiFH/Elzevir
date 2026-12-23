@@ -19,6 +19,7 @@ fn operates(path: &str) -> bool {
         of_record,
         Some(
             "circulacao"
+                | "desfazer"
                 | "emprestimos"
                 | "conta"
                 | "reservas"
