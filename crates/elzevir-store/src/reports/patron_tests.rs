@@ -100,7 +100,9 @@ fn ask_on(
         },
     );
     match (&read, file) {
-        (Ok(page), Ok(personal)) => assert_eq!((&page.lines, &page.personal), (&lines, &personal)),
+        (Ok(page), Ok(whole)) => {
+            assert_eq!((&page.lines, &page.personal), (&lines, &whole.personal));
+        }
         (Err(read), Err(file)) => assert_eq!(*read, file),
         (read, file) => panic!("{read:?}, {file:?}"),
     }

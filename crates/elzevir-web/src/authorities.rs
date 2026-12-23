@@ -18,6 +18,7 @@ use elzevir_app::catalog::{
     AgentChange, AgentUpdate, AuthorityLink, CatalogReadError, SubjectUpdate,
 };
 use elzevir_app::editing::{Edit, FieldError};
+use elzevir_app::source_servers::ServerRecords;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{AgentId, InstanceId, SubjectId, WorkId};
 use elzevir_web_templates::{
@@ -28,6 +29,7 @@ use serde::Deserialize;
 
 use crate::editing::{apply, authorize, invalid};
 use crate::record_form::link_field;
+use crate::source_servers::station_sources;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
@@ -325,6 +327,8 @@ pub(crate) async fn link_form(
     if let Some(refused) = refused(&state, &headers) {
         return refused;
     }
+    let sources = current_session(&state, &headers)
+        .and_then(|session| station_sources(&state, session.identity.id, ServerRecords::Authority));
     let t = &state.inner.i18n;
     render(&NewRecordForm {
         t,
@@ -345,14 +349,10 @@ pub(crate) async fn link_form(
         }],
         station: None,
         draft: None,
-        authority_station: state
-            .authority_sources
-            .as_ref()
-            .map(|sources| AuthorityStation {
-                sources: sources.authority_sources(),
-            })
-            .filter(|station| !station.sources.is_empty()),
+        authority_station: sources.map(|sources| AuthorityStation { sources }),
         relation: None,
+        starts: Vec::new(),
+        keeps_defaults: false,
     })
 }
 

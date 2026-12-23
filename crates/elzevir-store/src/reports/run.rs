@@ -9,7 +9,7 @@ use elzevir_app::reports::compiler::{
 };
 use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::projections::STUDIO;
-use elzevir_app::reports::run::{Asked, MAX_PAGE, Narrow, ReportPage, RunError};
+use elzevir_app::reports::run::{Asked, MAX_PAGE, Narrow, ReportPage, RunError, Totals, Visited};
 use elzevir_app::reports::search_text;
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
@@ -52,12 +52,11 @@ pub(super) fn page_with(
                 ControlFlow::Continue(())
             })?;
             between();
-            let total = tx
-                .prepare(&query.total().sql)?
-                .query_row(params_from_iter(bound(query.total())), |row| row.get(0))?;
+            let (total, totals) = totals(tx, query)?;
             Ok(ReportPage {
                 lines: page,
-                total: super::count(total),
+                total,
+                totals,
                 branches: query.of_branches().then_some(branches),
                 personal: query.personal().to_vec(),
             })
@@ -65,18 +64,45 @@ pub(super) fn page_with(
     )
 }
 
-/// Gives every line to `visit` until it breaks, and the personal fields read.
+/// How many lines there are, and what their columns come to when the report has totals.
+fn totals(db: &Connection, query: &Query) -> rusqlite::Result<(u64, Option<Totals>)> {
+    let statement = query.total();
+    let mut prepared = db.prepare(&statement.sql)?;
+    let width = prepared.column_count();
+    prepared.query_row(params_from_iter(bound(statement)), |row| {
+        let totals = (query.totals())
+            .then(|| (1..width).map(|at| cell(row.get(at)?)).collect())
+            .transpose()?;
+        Ok((super::count(row.get(0)?), totals))
+    })
+}
+
+/// Gives every line to `visit` until it breaks, and returns the totals when it does not, with
+/// the personal fields read.
 pub(super) fn visit(
     db: &mut Connection,
     operator: StaffId,
     filled: Filled<'_>,
     limit: Duration,
     visit: &mut dyn FnMut(Vec<Option<Cell>>) -> ControlFlow<()>,
-) -> Result<Vec<&'static str>, RunError> {
+) -> Result<Visited, RunError> {
     let needed = [STUDIO, &[Permission::ReportExport]].concat();
     reading(db, operator, &needed, filled, limit, |tx, query, _| {
-        read(tx, &query.lines(0, u64::MAX), visit)?;
-        Ok(query.personal().to_vec())
+        let mut whole = true;
+        read(tx, &query.lines(0, u64::MAX), |line| {
+            let next = visit(line);
+            whole = next.is_continue();
+            next
+        })?;
+        let totals = if whole && query.totals() {
+            totals(tx, query)?.1
+        } else {
+            None
+        };
+        Ok(Visited {
+            totals,
+            personal: query.personal().to_vec(),
+        })
     })
 }
 

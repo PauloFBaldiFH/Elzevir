@@ -76,6 +76,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
     ("patrons", "password_hash", "a secret"),
     (
         "patrons",
+        "password_set_by_staff",
+        "whose password the staff know, which is as good as the secret",
+    ),
+    (
+        "patrons",
         "staff_note",
         "what the staff wrote about the person, in free words",
     ),

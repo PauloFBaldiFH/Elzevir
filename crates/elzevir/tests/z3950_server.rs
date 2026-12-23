@@ -14,7 +14,7 @@ mod bin;
 mod common;
 
 use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
 use std::num::NonZeroUsize;
 use std::process::{Child, Command};
 use std::sync::{Arc, Mutex};
@@ -245,8 +245,12 @@ struct Local;
 impl Dialer for Local {
     type Stream = TcpStream;
 
-    fn dial(&self, host: &str, port: u16, _: Instant) -> std::io::Result<TcpStream> {
-        let stream = TcpStream::connect((host, port))?;
+    fn resolve(&self, host: &str, port: u16, _: Instant) -> std::io::Result<Vec<SocketAddr>> {
+        Ok((host, port).to_socket_addrs()?.collect())
+    }
+
+    fn connect(&self, addresses: &[SocketAddr], _: Instant) -> std::io::Result<TcpStream> {
+        let stream = TcpStream::connect(addresses)?;
         stream.set_read_timeout(Some(Duration::from_secs(10)))?;
         Ok(stream)
     }

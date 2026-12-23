@@ -4,6 +4,7 @@
 //! Items, and is the only line not yet received for it.
 
 use elzevir_app::commands::WriteRefusal;
+use elzevir_app::invoices::InvoiceId;
 use elzevir_app::order_lines::{LineChangeRefusal, LineId, PaidLine, SubscriptionOrder};
 use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
@@ -183,21 +184,31 @@ pub(crate) fn subscription_lines(
     subscription: SubscriptionId,
 ) -> rusqlite::Result<Vec<PaidLine>> {
     let mut statement = connection.prepare(
-        "SELECT l.id, b.name FROM order_line_subscriptions s
+        "SELECT l.id, b.name, v.id, v.number FROM order_line_subscriptions s
              JOIN order_lines l ON l.id = s.line_id
              JOIN baskets b ON b.id = l.basket_id
+             LEFT JOIN order_line_receipts r ON r.line_id = l.id
+             LEFT JOIN invoices v ON v.id = r.invoice_id
              WHERE s.subscription_id = ?1
              ORDER BY l.created_on DESC, l.id DESC",
     )?;
     let found = statement
         .query_map([subscription.0], |row| {
-            Ok((LineId(row.get(0)?), row.get::<_, String>(1)?))
+            let invoice = row
+                .get::<_, Option<i64>>(2)?
+                .map(|id| Ok::<_, rusqlite::Error>((InvoiceId(id), row.get(3)?)))
+                .transpose()?;
+            Ok((LineId(row.get(0)?), row.get::<_, String>(1)?, invoice))
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
     let mut paid = Vec::with_capacity(found.len());
-    for (id, basket_name) in found {
+    for (id, basket_name, invoice) in found {
         if let Some(line) = crate::order_lines::read_line(connection, id)? {
-            paid.push(PaidLine { line, basket_name });
+            paid.push(PaidLine {
+                line,
+                basket_name,
+                invoice,
+            });
         }
     }
     Ok(paid)

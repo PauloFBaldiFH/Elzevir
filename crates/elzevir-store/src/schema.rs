@@ -1214,11 +1214,31 @@ const MIGRATIONS: &[&str] = &[
     // (privacy-policy-consent.md), with the columns `account_closing::add_columns` adds when
     // missing.
     include_str!("policy_answers.sql"),
-    // 280: the loans by the day they were made, for reports of a period (reports.md, "Loans in
-    // a report", item 8).
+    // 280: the permission to post manual charges and credits (account.md, item 38).
+    include_str!("manual_charges.sql"),
+    // 281: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    include_str!("charge_reductions.sql"),
+    // 282: whose password the staff set, and whether such a patron has to choose another one
+    // (patron-account.md, items 84 to 90): the two columns
+    // `staff_set_passwords::add_columns` adds when missing.
+    "",
+    // 283: the fields the desk form folds (patron-form.md, item 11), a column added by
+    // `circulation_settings::add_folded_column` when missing.
+    "SELECT 1;",
+    // 284: the methods payments are received in (account.md, items 50 to 53); the column of
+    // the account lines is added by `patron_payment_methods::add_column`.
+    include_str!("patron_payment_methods.sql"),
+    // 285: the choice to require a payment method (account.md, item 54), a column added by
+    // `circulation_settings::add_payment_method_column`.
+    "",
+    // 286: why a rule restricted a patron (suspension.md, items 25 to 27), a column added by
+    // `restrictions::add_origin` when missing.
+    "",
+    // 287: the loans by the day they were made, for reports of a period (reports.md, "Loans in
+    // a report", item 7).
     "CREATE INDEX IF NOT EXISTS loans_by_issue_day ON loans (substr(issued_at, 1, 10));
      CREATE INDEX IF NOT EXISTS returned_loans_by_issue_day ON returned_loans (substr(issued_at, 1, 10));",
-    // 281: the channel each hold was placed through (holds.md, item 7), two columns and an
+    // 288: the channel each hold was placed through (holds.md, item 7), two columns and an
     // index that `hold_channel::migrate` adds when missing.
     "SELECT 1;",
 ];
@@ -1345,7 +1365,7 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 /// The migration that adds the name of the form a payment came from (W2-07).
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
-const HOLD_CHANNEL_VERSION: i64 = 281;
+const HOLD_CHANNEL_VERSION: i64 = 288;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1380,6 +1400,16 @@ const SECOND_EMAIL_VERSION: i64 = 278;
 /// The migration of the patrons' answers to the privacy policy and of the accounts closed
 /// after a refusal (W2-26).
 const POLICY_ANSWERS_VERSION: i64 = 279;
+/// The migration of the passwords the staff set (W2-26).
+const STAFF_PASSWORDS_VERSION: i64 = 282;
+/// The migration that adds the fields the desk form folds.
+const FOLDED_VERSION: i64 = 283;
+/// The migration that adds the method a payment was received in (W2-13).
+const PAYMENT_METHOD_VERSION: i64 = 284;
+/// The migration that adds the choice to require it (W2-13).
+const REQUIRE_PAYMENT_METHOD_VERSION: i64 = 285;
+/// The migration that adds why a rule restricted a patron (W2-32).
+const RESTRICTION_ORIGIN_VERSION: i64 = 286;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1645,11 +1675,18 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::patrons::add_preferred_name(connection)?;
             crate::circulation_settings::add_first_name_column(connection)?;
         }
+        FOLDED_VERSION => crate::circulation_settings::add_folded_column(connection)?,
         SECOND_EMAIL_VERSION => {
             crate::patrons::add_second_email(connection)?;
             crate::circulation_settings::add_notice_email_column(connection)?;
         }
         POLICY_ANSWERS_VERSION => crate::account_closing::add_columns(connection)?,
+        STAFF_PASSWORDS_VERSION => crate::staff_set_passwords::add_columns(connection)?,
+        PAYMENT_METHOD_VERSION => crate::patron_payment_methods::add_column(connection)?,
+        REQUIRE_PAYMENT_METHOD_VERSION => {
+            crate::circulation_settings::add_payment_method_column(connection)?;
+        }
+        RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
         _ => {}
     }
     Ok(())

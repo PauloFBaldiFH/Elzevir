@@ -1,10 +1,26 @@
--- Undo migration 281 (the channel of a hold).
+-- Undo migration 288 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
 ALTER TABLE holds DROP COLUMN channel;
--- Undo migration 280 (the loans by the day they were made).
+-- Undo migration 287 (the loans by the day they were made).
 DROP INDEX IF EXISTS returned_loans_by_issue_day;
 DROP INDEX IF EXISTS loans_by_issue_day;
+-- Undo migration 286 (why a rule restricted a patron).
+ALTER TABLE patron_restrictions DROP COLUMN origin;
+-- Undo migration 285 (the choice to require a payment method).
+ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
+-- Undo migration 284 (the methods payments are received in).
+DROP TABLE IF EXISTS patron_payment_methods;
+ALTER TABLE account_lines DROP COLUMN payment_method;
+-- Undo migration 283 (its column goes with `circulation_settings` below).
+-- Undo migration 282 (its other column goes with `circulation_settings` below).
+ALTER TABLE patrons DROP COLUMN password_set_by_staff;
+-- Undo migration 281 (the permissions to discount and to refund a charge).
+DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
+DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
+-- Undo migration 280 (the permission to post manual charges and credits).
+DELETE FROM staff_permissions WHERE permission = 'manual_charges';
+DELETE FROM staff_profile_permissions WHERE permission = 'manual_charges';
 -- Undo migration 279 (its columns go with `patron_erasure_requests` and
 -- `circulation_settings` below).
 DROP TABLE patron_policy_answers;

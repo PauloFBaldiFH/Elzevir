@@ -656,3 +656,70 @@ fn a_mail_server_that_refuses_records_nothing_and_a_vendor_without_contact_canno
     );
     drop(server);
 }
+
+/// The figure `label` of a subscription's page.
+fn figure(page: &str, label: &str) -> String {
+    page.split(&format!(
+        "<dt>{label}</dt><dd><span class=\"subscription-figure\">"
+    ))
+    .nth(1)
+    .and_then(|rest| rest.split("</span>").next())
+    .unwrap_or_else(|| panic!("no figure {label}: {page}"))
+    .to_owned()
+}
+
+#[test]
+fn the_subscription_page_counts_what_the_claims_page_lists() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    grant_claims(data.path());
+    let (_server, address) = start(data.path());
+    let path = format!("/equipe/periodicos/assinaturas/{}", id.0);
+    let session = sign_in(address, "recebe");
+    let claims = get(address, &session, &format!("{PAGE}?fornecedor=1"));
+    let listed = claims.matches("<td data-label=\"Number\">").count();
+    assert_eq!(listed, 2, "{claims}");
+    let page = get(address, &session, &path);
+    assert_status(&page, 200);
+    assert_eq!(
+        figure(&page, "Issues that did not come"),
+        listed.to_string()
+    );
+    assert_eq!(figure(&page, "Issues that came"), "3");
+    let line = format!(
+        "<span class=\"situation-operation\">{listed} issues to claim</span> <span>From Agência Fictícia de Periódicos.</span> <a class=\"situation-action\" href=\"{PAGE}?fornecedor=1\">Claim issues</a>"
+    );
+    assert!(page.contains(&line), "{page}");
+    // Who may not claim reads the count without the link.
+    let editor = sign_in(address, "editor");
+    let page = get(address, &editor, &path);
+    assert!(page.contains("2 issues to claim"), "{page}");
+    assert!(!page.contains(PAGE), "{page}");
+
+    // Without a vendor both pages agree that nothing can be claimed.
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute("DELETE FROM subscription_vendors", [])
+        .unwrap();
+    let claims = get(address, &session, PAGE);
+    assert!(claims.contains("No issue is late or missing."), "{claims}");
+    let page = get(address, &session, &path);
+    assert!(
+        page.contains("No vendor: its late issues cannot be claimed.")
+            && page.contains("2 issues did not come.")
+            && !page.contains("issues to claim"),
+        "{page}"
+    );
+
+    // Closed, it leaves the work lists, and its page says only that.
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute("UPDATE subscriptions SET closed = 1", [])
+        .unwrap();
+    let page = get(address, &session, &path);
+    assert!(
+        page.contains("Closed: no issue is expected or claimed until it is reopened.")
+            && page.matches("class=\"situation-line").count() == 1,
+        "{page}"
+    );
+}
