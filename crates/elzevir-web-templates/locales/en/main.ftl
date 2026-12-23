@@ -260,6 +260,10 @@ hub-pending-desk-records = { $count ->
         [one] 1 minimal record to review
        *[other] { $count } minimal records to review
     }
+hub-pending-duplicate-records = { $count ->
+    [one] 1 group of records that may be one
+   *[other] { $count } groups of records that may be one
+}
 hub-pending-past-bin = { $count ->
     [one] Bin: 1 deletion past its period
    *[other] Bin: { $count } deletions past their period
@@ -1280,6 +1284,8 @@ history-deletion-restored = Everything deleted together restored from the bin
 history-undone = Undid a change
 history-merged = Merged: { $absorbed } into { $kept }
 history-merge-undone = Undid a merge of records
+history-told-apart = Marked as not the same record
+history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
 history-item-moved = Item moved to another record
 history-cataloging-finished = Cataloging said to be done
@@ -5079,6 +5085,7 @@ trail-catalog-purge-deletion = Deleted for good from the bin
 trail-catalog-undo-save = Undid a change
 trail-catalog-merge-instances = Merged with another record
 trail-catalog-undo-merge = Undid a merge of records
+trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
 trail-line-about = Account line number { $number } of { $patron }
@@ -8998,6 +9005,44 @@ merge-record-done-emptied = Went to the bin, left with nothing in it: { $block }
 merge-record-open-kept = Open the block that stayed
 
 ## Likely duplicate authorities (docs/specs/catalog/authority-merge.md, items 17 and 18)
+record-duplicates-title = Possible duplicates
+record-duplicates-hint = Records with the same ISBN or ISSN. Merge the ones that are the same, or mark the ones that are not: the volumes of a set, for example, may all carry the ISBN of the set.
+record-duplicates-apart-hint = Records with the same number that somebody marked as not the same. “List again” takes that back.
+record-duplicates-view-groups = To review
+record-duplicates-view-apart = Marked as not the same
+record-duplicates-none = No two records share an ISBN or an ISSN.
+record-duplicates-apart-none = Nothing was marked as not the same.
+record-duplicates-total = { $count ->
+    [one] { $count } group
+   *[other] { $count } groups
+}
+record-duplicates-pairs = { $count ->
+    [one] { $count } pair
+   *[other] { $count } pairs
+}
+record-duplicates-same-isbn = Same ISBN { $value }
+record-duplicates-same-issn = Same ISSN { $value }
+record-duplicates-items = { $count ->
+    [0] no Items
+    [one] 1 Item
+   *[other] { $count } Items
+}
+record-duplicates-more = { $count ->
+    [one] And 1 more record with the same number.
+   *[other] And { $count } more records with the same number.
+}
+record-duplicates-wrong-number = So many records with one number usually means that the number is wrong. Correct it in the records instead of merging them.
+record-duplicates-merge = Merge…
+record-duplicates-merge-label = Merge “{ $title }” into the first record of the group
+record-duplicates-first = Most Items
+record-duplicates-apart = Not the same
+record-duplicates-apart-label = Keep this record apart from the others of the group
+record-duplicates-join = List again
+record-duplicates-told-apart = Marked. It is in “Marked as not the same”, where it can be taken back.
+record-duplicates-listed-again = Taken back. The two are possible duplicates again.
+record-duplicates-gone = Nothing was marked: { $record } is no longer in the catalog. The list below is up to date.
+record-duplicates-too-many = Nothing was marked: at most { $limit } records at a time.
+record-duplicates-pages = Pages of possible duplicates
 tool-authority-duplicates = Duplicate authorities
 authority-duplicates-title = Likely duplicate authorities
 authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier. Merge them into the most used one, or mark the ones that are not the same.

@@ -1,3 +1,5 @@
+-- Undo migration 296 (records told apart).
+DROP TABLE records_apart;
 -- Undo migration 295 (the renewal by the patron).
 ALTER TABLE patron_categories DROP COLUMN self_renewal;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_before;
