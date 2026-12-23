@@ -2576,7 +2576,6 @@ koha-left-topic-offline-operations = offline operations not processed
 koha-left-topic-patron-changes = patron changes and registrations waiting for approval
 koha-left-topic-unsent-notices = notices written and not sent
 koha-left-topic-open-return-claims = open claims that an item was returned
-koha-left-topic-record-servers = Z39.50 and SRU servers to search records in
 koha-left-topic-mail-servers = mail servers
 koha-left-topic-sip-accounts = SIP2 terminal accounts
 koha-left-topic-interlibrary-loans = interlibrary loan requests
@@ -7416,6 +7415,22 @@ studio-part-day-of-month = { $field }: day of the month
 studio-part-weekday = { $field }: day of the week
 studio-month = { $month } { $year }
 studio-measure-greatest = { $field }: greatest
+studio-editor-title = Report from blocks
+studio-editor-edit = Change the blocks
+studio-editor-start = Open the first group of blocks and take the one that lists or the one that sums up. The others fit inside it.
+studio-editor-noscript = Building a report with blocks needs JavaScript, which is off in this browser. A saved report runs without it.
+studio-editor-failed = The blocks could not be opened. Load the page again. The saved report has not changed.
+studio-editor-gaps = Not saved: a block has an empty place, or is outside the report. The first one is selected.
+studio-editor-saved = Saved as revision { $revision }.
+studio-editor-source = These are the blocks of revision { $revision }. Saving makes them the latest one.
+studio-editor-refused-name = Not saved: the report needs a name of up to { $limit } characters.
+studio-editor-refused-long = Not saved: the report is too long. Written out it takes { $size } characters, and the limit is { $limit }. Take out columns, conditions, or values.
+studio-editor-refused-invalid = Not saved: the server did not accept this report. Look for a block that says something another one does not allow.
+studio-editor-refused-newer = Not saved: revision { $revision } was saved after you opened this report. Your blocks are still here. Open the report again in another tab to see what changed.
+studio-editor-refused-same-name = Not saved: you already have a report with this name. Choose another name.
+studio-editor-refused-revisions = Not saved: this report has reached the limit of revisions. Build it as a new report.
+studio-editor-refused-reports = Not saved: you have { $limit } reports, which is the limit for each person.
+studio-editor-refused-other = Not saved: the library of reports refused it. Load the page again in another tab and check the report there.
 studio-block-rows = List each { $entity }
 studio-block-summary = Summarize by group each { $entity }
 studio-block-ask = asking
@@ -9375,6 +9390,7 @@ trail-source-server-gone = Server number { $number }, deleted
 trail-source-server-back = Back to the server
 trail-sources-add-server = Server added
 trail-sources-enter-servers-of-file = Server read from the elzevir.toml file
+trail-sources-migrate-koha-servers = Server brought from Koha
 trail-sources-edit-server = Server changed:
 trail-sources-edit-server-whole = Server changed (no earlier entry in the History to compare with)
 trail-sources-set-server-state-in-use = Put in use
@@ -9869,6 +9885,22 @@ opac-rules-error-too-many = Nothing was saved: { $given } rules are marked and t
 opac-rules-error-unregistered = Nothing was saved: a branch, shelving location, collection or circulation policy you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-category = Nothing was saved: a patron category you marked was deleted meanwhile. It is no longer in the list; save again.
 opac-rules-error-no-status = Nothing was saved: number 0 of “{ $status }” means an item with nothing wrong. Mark another number.
+opac-on-order-title = Items on the way
+choice-opac-on-order = Say in the OPAC how many items of a title were ordered and did not come yet?
+choice-opac-on-order-search = opac, on order, ordered, on the way, purchase, acquisition, coming, OPACAcquisitionDetails
+opac-on-order-no = No: the public sees a title only by the items the library has
+opac-on-order-yes = Yes: “On the way”, with how many, in the search and on the record. Never the vendor or the price
+opac-on-order-titles = { $count ->
+    [0] No title of the OPAC has items on the way now.
+    [one] 1 title of the OPAC has items on the way now.
+   *[other] { $count } titles of the OPAC have items on the way now.
+}
+opac-on-order-saved = Saved. It is already in force.
+opac-on-order-error-stale = Nothing was saved: someone changed the catalog settings meanwhile. The choice below is the one in force now; choose again and save.
+opac-on-the-way = { $count ->
+    [one] On the way: 1 item ordered
+   *[other] On the way: { $count } items ordered
+}
 
 ## What waits for the cataloger (docs/specs/catalog/quality-rules.md, section 5).
 to-catalog-title = Titles received to catalog
