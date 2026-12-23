@@ -134,8 +134,11 @@ pub struct LateReturn<'a> {
     pub at: RuleScopeKey,
     /// When the loan was due.
     pub due: &'a Zoned,
-    /// When it was returned.
+    /// When it was returned, from which the suspension runs.
     pub returned: &'a Zoned,
+    /// When it stopped being late: the return, or before it the day the patron claimed they
+    /// had already returned the Item (DEV-0023).
+    pub late_until: &'a Zoned,
     /// The calendar of the control branch.
     pub calendar: &'a Calendar,
     /// The end of the patron's current suspension, while it lasts.
@@ -167,7 +170,7 @@ pub fn suspension_until(late: &LateReturn<'_>, settings: &SuspensionSettings) ->
     let units = overdue_units(
         LengthUnit::Days,
         late.due,
-        late.returned,
+        late.late_until,
         late.calendar,
         settings.fines_calendar,
     );
@@ -246,6 +249,7 @@ mod tests {
                 at: RuleScopeKey::default(),
                 due: &due,
                 returned: &returned,
+                late_until: &returned,
                 calendar,
                 suspended_until: Some(date(2026, 11, 30)),
             },

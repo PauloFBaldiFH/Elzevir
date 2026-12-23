@@ -232,7 +232,8 @@ fn return_policy(rules: &[CirculationRule], item: &Item) -> ReturnPolicy {
 
 /// Suspends the patron of a late return, and returns when their suspension ends.
 ///
-/// The control branch is the desk's: the Item is already there when Koha suspends.
+/// The control branch is the desk's: the Item is already there when Koha suspends. The days
+/// after a claim that the Item was already returned do not count (DEV-0023).
 ///
 /// Koha: `C4::Circulation::_debar_user_on_return`.
 fn suspend_late(
@@ -251,6 +252,8 @@ fn suspend_late(
     let current = suspension(connection, loan.patron)?
         .filter(|current| current.holds_on(today))
         .and_then(|current| current.expires);
+    let claimed =
+        crate::return_claims::claim_of_loan(connection, elzevir_app::loans::LoanId(loan.id))?;
     let late = LateReturn {
         rules,
         at: RuleScopeKey {
@@ -260,6 +263,10 @@ fn suspend_late(
         },
         due: &loan.due,
         returned,
+        late_until: claimed
+            .as_ref()
+            .filter(|made| *made < returned)
+            .unwrap_or(returned),
         calendar: &calendar,
         suspended_until: current,
     };

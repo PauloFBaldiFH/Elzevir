@@ -319,3 +319,16 @@ date: 2026-12-21
 ```
 
 Koha offers a refund on every charge that owes less than its amount, whatever lowered it, so a charge that was only written off can be paid out in cash to a patron who gave nothing. Elzevir counts what was given for the charge and leaves out write-offs, forgiven amounts, discounts and cancellations. And when a charge partly paid is refunded in cash, Koha puts the refund on what the charge still owes and then stops with an error, because the refund has nothing left to pay out; Elzevir records the refund and the payout, and the charge keeps what it owes. Both were seen on the oracle (`tools/koha-parity/manual_account.pl`). Every other step of the recording leaves the same lines and the same balance as Koha ([account](specs/circulation/account.md), items 46 and 47, edge cases 17 and 18).
+
+## DEV-0023: A claim that the Item was already returned stops the suspension too
+
+```deviation
+id: DEV-0023
+area: circulacao
+koha: Koha::Checkout::claim_returned, C4::Circulation::_debar_user_on_return
+scenarios: crates/elzevir-store/tests/return_claims.rs
+decided_by: Paulo
+date: 2026-12-23
+```
+
+In Koha, a patron's claim that they already returned an Item stops the fine but not the suspension: a loan due 8 days ago, claimed at 5 and found at 8, is fined for 5 days and suspends the patron for 8, as seen on the oracle (`tools/koha-parity/return_claims.pl`). The days between are the ones the book spent lost inside the library. Elzevir counts the days late up to the claim for both. The suspension still starts on the day of the check-in, and every other step of the recording is the same as Koha's ([return claims](specs/circulation/return-claims.md), item 18).
