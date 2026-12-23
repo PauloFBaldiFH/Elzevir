@@ -1591,13 +1591,27 @@ document.addEventListener("input", (event) => {
   const rows = (builder) => [...builder.querySelectorAll("li")];
   const used = (row) => row.querySelector('input[type="checkbox"]');
 
+  /** The parts in use stand first, and only they move or have text. */
   function settle(builder) {
     const all = rows(builder);
+    const last = all.filter((row) => used(row).checked).length - 1;
     all.forEach((row, index) => {
-      row.querySelector('[data-move="up"]').disabled = index === 0;
-      row.querySelector('[data-move="down"]').disabled = index === all.length - 1;
-      for (const text of row.querySelectorAll('input:not([type="checkbox"])')) text.disabled = !used(row).checked;
+      const on = used(row).checked;
+      row.querySelector('[data-move="up"]').disabled = !on || index === 0;
+      row.querySelector('[data-move="down"]').disabled = !on || index === last;
+      for (const text of row.querySelectorAll('input:not([type="checkbox"])')) text.disabled = !on;
     });
+  }
+
+  /** Puts a part just marked where shelves usually have it, and one just left out last. */
+  function place(builder, row) {
+    const usual = [...document.getElementById("call-builder").content.querySelectorAll("li")].map((part) => part.dataset.part);
+    const rank = usual.indexOf(row.dataset.part);
+    const others = rows(builder).filter((other) => other !== row && used(other).checked);
+    const before = used(row).checked ? others.findLast((other) => usual.indexOf(other.dataset.part) < rank) : others.at(-1);
+    if (before) before.after(row);
+    else builder.querySelector("ol").prepend(row);
+    used(row).focus();
   }
 
   /** Shows the written layout in the rows: its parts in order, then the ones left out. */
@@ -1660,7 +1674,10 @@ document.addEventListener("input", (event) => {
     const builder = form?.querySelector(".call-builder");
     if (!builder) return;
     if (event.target === form.elements.layout) read(builder, form.elements.layout);
-    else if (builder.contains(event.target)) write(builder, form.elements.layout);
+    else if (builder.contains(event.target)) {
+      if (event.target.type === "checkbox") place(builder, event.target.closest("li"));
+      write(builder, form.elements.layout);
+    }
   });
 
   document.addEventListener("click", (event) => {

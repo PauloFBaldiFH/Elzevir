@@ -165,12 +165,19 @@ async function buildLayout(context, base, name) {
   await until(page, async () => (await form.locator("output").textContent()).includes("v. 3 005.1"), `${name}: the examples of the new order`);
 
   await form.getByRole("checkbox", { name: "Copy number" }).check();
+  assert.equal(await page.evaluate(() => document.activeElement.closest("li")?.dataset.part), "copy", `${name}: the focus stays on the part marked`);
   await form.getByRole("textbox", { name: "Text before: Copy number" }).fill("ex. ");
   assert.equal(await layout.inputValue(), "v. {volume};{class};ex. {copy}", `${name}: a part added`);
   await form.getByRole("textbox", { name: "Text after: Copy number" }).fill(";");
   assert.equal(await layout.inputValue(), "v. {volume};{class};ex. {copy}", `${name}: a semicolon is refused`);
   assert.equal(await form.evaluate((form) => form.checkValidity()), false, `${name}: and the form does not go`);
   await form.getByRole("textbox", { name: "Text after: Copy number" }).fill("");
+
+  // A part marked later goes where shelves usually have it, before the copy.
+  await form.getByRole("checkbox", { name: "Year of publication" }).check();
+  assert.equal(await layout.inputValue(), "v. {volume};{class};{year};ex. {copy}", `${name}: the usual place`);
+  await form.getByRole("checkbox", { name: "Year of publication" }).uncheck();
+  assert.equal(await layout.inputValue(), "v. {volume};{class};ex. {copy}", `${name}: a part left out`);
 
   // The written layout is read back, and a mistake in it is said.
   await layout.fill("{class};{nothing}");
