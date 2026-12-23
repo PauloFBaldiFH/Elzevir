@@ -471,18 +471,18 @@ mod tests {
     }
 
     #[test]
-    fn the_declared_effects_count_42_shown_3_stored_and_12_hidden() {
+    fn the_declared_effects_count_44_shown_1_stored_and_12_hidden() {
         let effects: Vec<RuleEffect> = RuleKind::ALL
             .iter()
             .map(|kind| rule_effect(*kind))
             .collect();
         let count = |wanted: fn(&RuleEffect) -> bool| effects.iter().filter(|e| wanted(e)).count();
         assert_eq!(effects.len(), 57);
-        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 41);
+        assert_eq!(count(|e| matches!(e, RuleEffect::Decides)), 43);
         assert_eq!(count(|e| matches!(e, RuleEffect::Note)), 1);
         assert_eq!(
             count(|e| matches!(e, RuleEffect::StoredWithoutEffect(_))),
-            3
+            1
         );
         assert_eq!(count(|e| matches!(e, RuleEffect::Hidden(_))), 12);
     }
