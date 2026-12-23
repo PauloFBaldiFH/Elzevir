@@ -763,7 +763,6 @@ pub(crate) async fn page(
         };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
-    let chosen_due = crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due));
     // The patron's own branch stands in only without branches to read.
     let desks = match desks(state, at.or(Some(patron.fields.branch))).await {
         Ok(desks) => desks,
@@ -778,14 +777,13 @@ pub(crate) async fn page(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let sent_notices = crate::notice_center::patron_rows(state, id).await;
+    let unsent = sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty();
     let may_hold = session.identity.can(Permission::Holds);
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
         PatronSection::Loans => !current.is_empty(),
         PatronSection::Holds => may_hold || !holds.is_empty(),
         PatronSection::Account => !account.is_empty(),
-        PatronSection::Notices => {
-            !(sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty())
-        }
+        PatronSection::Notices => !unsent,
         PatronSection::History | PatronSection::Registration => true,
     });
     let (t, config) = (&state.inner.i18n, &state.inner.config);
@@ -816,7 +814,7 @@ pub(crate) async fn page(
         desks,
         due_preview,
         due_awaiting,
-        chosen_due,
+        chosen_due: crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due)),
         lent_now: crate::undo_checkout::rows(state, session, headers, (id, &current)),
         barcode: outcome.barcode,
         codes: crate::code_list::shown(outcome.codes, &current),
