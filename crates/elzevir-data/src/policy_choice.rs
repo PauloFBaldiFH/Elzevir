@@ -431,7 +431,9 @@ mod tests {
         use crate::{KOHA_SYSPREFS, SysprefDestination};
         let origins: Vec<&str> = ChoiceKey::ALL
             .iter()
-            .flat_map(|choice| choice.info().koha_origin.iter().copied())
+            .map(|choice| choice.info())
+            .chain(CatalogChoiceKey::ALL.iter().map(|choice| choice.info()))
+            .flat_map(|info| info.koha_origin.iter().copied())
             .collect();
         for syspref in KOHA_SYSPREFS {
             assert_eq!(
