@@ -337,7 +337,7 @@ With `PlaceHoldsOnOrdersFromSuggestions`, Koha calls `AddReserve` when a suggest
 ## DEV-0025: The `T-prefix` filter leaves alone what is not a number
 
 ```deviation
-id: DEV-0023
+id: DEV-0025
 area: circulacao
 koha: C4::Circulation::barcodedecode
 scenarios: crates/elzevir-domain/tests/data/koha-barcode-filter-oracle.tsv
@@ -350,7 +350,7 @@ With `itemBarcodeInputFilter` set to `T-prefix`, Koha turns any text that is not
 ## DEV-0026: An item type's price of zero is no price
 
 ```deviation
-id: DEV-0024
+id: DEV-0026
 area: circulacao
 koha: C4::Overdues::CalcFine
 scenarios: crates/elzevir-store/tests/data/koha-default-replacement-cost-oracle.tsv
