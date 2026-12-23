@@ -112,6 +112,9 @@ pub enum CatalogCommand {
     /// Brings back everything one command deleted (docs/specs/catalog/record-bin.md,
     /// item 36).
     RestoreDeletion(crate::record_bin::RestoreDeletion),
+    /// Takes a title off the list of the ones that wait for cataloging
+    /// (docs/specs/catalog/quality-rules.md, item 26).
+    FinishCataloging(InstanceId),
     /// Deletes for good what one deletion still has in the bin
     /// (docs/specs/catalog/record-bin.md, item 42).
     PurgeDeletion(crate::record_bin::PurgeDeletion),
@@ -1270,6 +1273,8 @@ pub enum CatalogOutput {
     /// An entity came back from the bin, with what came along and what no longer fits
     /// (docs/specs/catalog/record-bin.md, item 13).
     Restored(crate::record_bin::Restored),
+    /// The title is off the list of the ones that wait for cataloging.
+    CatalogingFinished(InstanceId),
     /// What a deletion had in the bin went for good (docs/specs/catalog/record-bin.md, item
     /// 42).
     Purged(crate::record_bin::Purged),
@@ -1393,6 +1398,10 @@ pub enum CatalogRefusal {
     /// Nothing came back from the bin (docs/specs/catalog/record-bin.md, item 16).
     #[error("restore refused: {0}")]
     Restore(crate::record_bin::RestoreRefusal),
+    /// The title does not wait for cataloging (docs/specs/catalog/quality-rules.md,
+    /// item 28).
+    #[error("Instance {} does not wait for cataloging", .0.0)]
+    NotWaitingForCataloging(InstanceId),
     /// Nothing of the bin was deleted for good (docs/specs/catalog/record-bin.md, item 43).
     #[error("purge refused: {0}")]
     Purge(crate::record_bin::PurgeRefusal),

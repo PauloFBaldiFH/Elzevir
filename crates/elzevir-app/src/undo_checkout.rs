@@ -143,6 +143,8 @@ impl UndoRefusal {
             Self::Happened(HappenedSince::ItemChanged) => "undo-checkout-error-item-changed",
             Self::LossSettled => "undo-checkout-error-loss-settled",
             Self::NotPermitted => "undo-checkout-error-not-permitted",
+            Self::Reason(DeskExceptionRefusal::ReasonRequired) => "undo-checkout-error-reason",
+            Self::Reason(DeskExceptionRefusal::NoteRequired) => "undo-checkout-error-note",
             Self::Reason(refusal) => refusal.message_key(),
         }
     }
