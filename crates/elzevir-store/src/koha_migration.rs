@@ -3,6 +3,8 @@
 //! (docs/specs/migration/koha-patrons.md). Koha's codes go only to the edge tables
 //! `koha_codes` (branches) and `koha_keys` (categories, patrons).
 
+use std::collections::BTreeMap;
+
 use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{
@@ -254,6 +256,7 @@ fn add_patron(
         let (kind, type_name, comment) = match &restriction.kind {
             KohaRestrictionKind::Suspension => ("SUSPENSION", None, None),
             KohaRestrictionKind::Overdues => ("OVERDUES", None, None),
+            KohaRestrictionKind::FailedNotice => ("NOTICE_FAILURE_SUSPENSION", None, None),
             KohaRestrictionKind::Manual { type_name, comment } => {
                 ("MANUAL", type_name.as_deref(), comment.as_deref())
             }
@@ -276,6 +279,7 @@ fn add_patron(
         done.restrictions += 1;
     }
     done.messages += crate::patron_messages::migrate(connection, id, &patron.messages)?;
+    done.policy_answers += crate::policy_answers::migrate(connection, id, patron.policy_answer)?;
     done.patrons_added += 1;
     Ok(())
 }
@@ -312,8 +316,11 @@ fn set_password(
     };
     // `condition` is one of two constants above, never input.
     Ok(connection.execute(
-        &format!("UPDATE patrons SET password_hash = ?1 WHERE id = ?2 AND {condition}"),
-        params![hash, id],
+        &format!(
+            "UPDATE patrons SET password_hash = ?1, password_set_by_staff = ?3
+              WHERE id = ?2 AND {condition}"
+        ),
+        params![hash, id, patron.password_set_by_staff],
     )?)
 }
 
@@ -334,6 +341,21 @@ impl crate::ElzevirStore {
                 )
             })
             .map_err(StoreError::from)
+    }
+
+    /// Each patron category of Koha the switch brought, by its code.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot be read.
+    pub fn koha_patron_categories(&self) -> Result<BTreeMap<String, PatronCategoryId>, StoreError> {
+        Ok(self.readers().read(|c| {
+            c.prepare("SELECT koha_key, local_id FROM koha_keys WHERE kind = ?1")?
+                .query_map([Keyed::Category as i64], |row| {
+                    Ok((row.get(0)?, PatronCategoryId(row.get(1)?)))
+                })?
+                .collect::<Result<_, rusqlite::Error>>()
+        })?)
     }
 
     /// The Instances whose statements hold an address of Koha's `opac-retrieve-file.pl`,

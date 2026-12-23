@@ -417,7 +417,7 @@ fn standing_of(owner: i64, patron: PatronId) -> ListStanding {
 
 /// The lists that `patron` owns or shares; the owner's name only on shared ones.
 const PATRON_LISTS: &str = "
-    SELECT l.id, l.name, l.sort, l.patron_id, o.first_name,
+    SELECT l.id, l.name, l.sort, l.patron_id, coalesce(o.preferred_name, o.first_name),
            l.sharees_change,
            (SELECT count(*) FROM record_list_entries e WHERE e.list_id = l.id)
     FROM record_lists l JOIN patrons o ON o.id = l.patron_id
@@ -458,7 +458,7 @@ fn read_list(
         return Ok(None);
     }
     let (name, sort_code, owner_name, created_at, changed_at) = connection.query_row(
-        "SELECT l.name, l.sort, o.first_name, l.created_at, l.changed_at
+        "SELECT l.name, l.sort, coalesce(o.preferred_name, o.first_name), l.created_at, l.changed_at
          FROM record_lists l JOIN patrons o ON o.id = l.patron_id WHERE l.id = ?1",
         [id.0],
         |row| {
@@ -492,9 +492,9 @@ fn read_list(
 /// The patrons `list` is shared with, by given name (item 24).
 fn read_sharees(connection: &Connection, list: ListId) -> rusqlite::Result<Vec<ListSharee>> {
     let mut statement = connection.prepare_cached(
-        "SELECT s.patron_id, p.first_name, s.accepted_at
+        "SELECT s.patron_id, coalesce(p.preferred_name, p.first_name), s.accepted_at
          FROM record_list_sharees s JOIN patrons p ON p.id = s.patron_id
-         WHERE s.list_id = ?1 ORDER BY p.first_name COLLATE NOCASE, s.patron_id",
+         WHERE s.list_id = ?1 ORDER BY coalesce(p.preferred_name, p.first_name) COLLATE NOCASE, s.patron_id",
     )?;
     statement
         .query_map([list.0], |row| {
@@ -532,7 +532,7 @@ fn read_invitation(
 ) -> rusqlite::Result<Option<Invitation>> {
     connection
         .query_row(
-            "SELECT l.id, l.name, o.first_name FROM record_list_invitations i
+            "SELECT l.id, l.name, coalesce(o.preferred_name, o.first_name) FROM record_list_invitations i
              JOIN record_lists l ON l.id = i.list_id JOIN patrons o ON o.id = l.patron_id
              WHERE i.key_hash = ?1 AND i.expires_at > ?2",
             params![key_hash, at.as_second()],

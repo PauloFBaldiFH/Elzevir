@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `patron_restrictions`: suspensions of a patron, restrictions for overdue notices and the
-//! ones the staff place (docs/specs/circulation/suspension.md,
-//! docs/specs/circulation/notices.md; the staff's commands are in `manual_restrictions`).
+//! `patron_restrictions`: suspensions of a patron, restrictions for overdue notices and for
+//! notices that failed, and the ones the staff place
+//! (docs/specs/circulation/suspension.md, docs/specs/circulation/notices.md; the staff's
+//! commands are in `manual_restrictions`).
 
+use elzevir_app::circulation_settings::Impact;
 use elzevir_app::restrictions::{
     HeldRestriction, RestrictionCause, RestrictionId, StaffRestriction,
 };
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd, restricted_until};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -181,6 +184,57 @@ pub(crate) fn restrict_for_overdues(
         params![patron.0, created_at],
     )?;
     Ok(())
+}
+
+/// Restricts the patron whose notice just failed because of their own address, until the
+/// staff lift it, when the library chose so; a patron already restricted for it stays as is
+/// (docs/specs/circulation/notices.md, items 17a to 17c).
+///
+/// Koha: `Koha::Patron::Debarments::AddUniqueDebarment` with type
+/// `NOTICE_FAILURE_SUSPENSION`, from `misc/cronjobs/restrict_patrons_with_failed_notices.pl`
+/// and `Koha::Notice::Message::restrict_patron_when_notice_fails`.
+pub(crate) fn restrict_for_failed_notice(
+    connection: &Connection,
+    patron: PatronId,
+    created_at: &str,
+) -> rusqlite::Result<()> {
+    // `elzevir.toml` has no key for this choice, so the saved row decides alone.
+    let row = crate::policy::circulation_row(connection)?;
+    let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
+    if !policy.restrict_failed_notices().value {
+        return Ok(());
+    }
+    connection.execute(
+        "INSERT OR IGNORE INTO patron_restrictions (patron_id, kind, expires, created_at)
+         VALUES (?1, ?2, NULL, ?3)",
+        params![patron.0, RestrictionKind::FailedNotice.as_str(), created_at],
+    )?;
+    Ok(())
+}
+
+/// The patrons whom the choice would restrict at their next notice: they asked for one by
+/// e-mail or on the phone, and their record has no address for it.
+pub(crate) fn impact(connection: &Connection) -> rusqlite::Result<Impact> {
+    // The address is the one the library's choice picks among the two (patrons.md, item 76).
+    let choice = crate::notice_destinations::notice_email(connection)?;
+    let mut statement = connection.prepare_cached(
+        "SELECT max(w.email), max(w.sms), p.email, p.second_email,
+                trim(coalesce(p.mobile_number, '')) = ''
+           FROM due_notice_preferences w JOIN patrons p ON p.id = w.patron_id
+          GROUP BY p.id",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut patrons = 0;
+    while let Some(row) = rows.next()? {
+        let (by_email, by_phone): (bool, bool) = (row.get(0)?, row.get(1)?);
+        let (first, second): (Option<String>, Option<String>) = (row.get(2)?, row.get(3)?);
+        let no_phone: bool = row.get(4)?;
+        let no_email = choice.pick(first.as_deref(), second.as_deref()).is_none();
+        if (by_email && no_email) || (by_phone && no_phone) {
+            patrons += 1;
+        }
+    }
+    Ok(Impact::PatronsWithoutAddress { patrons })
 }
 
 /// Lifts the patron's restriction of this kind; whether there was one.

@@ -21,7 +21,7 @@
 ### Patrons
 
 8. **Active patrons.** For each home branch and category, count non-anonymized patrons and, within that group, active patrons who checked out an item on or after the given date.
-9. Each patron stores the date of their last checkout (`patrons.last_issued_on`, migration 68, as a checkout marks Koha's `borrowers.lastseen`). Each checkout updates it, including desk, self-checkout, and Koha migration. Migration fills the date from checkouts that still had a patron. "Active since a date" means the last checkout occurred on or after that date, so the count is exact without retaining history.
+9. Each patron stores the date of their last checkout (`patrons.last_issued_on`, migration 68, as a checkout marks Koha's `borrowers.lastseen`). Each checkout updates it, including desk, self-checkout, and Koha migration. Migration fills the date from checkouts that still had a patron. "Active since a date" means the last checkout occurred on or after that date, so the count is exact without retaining history. A checkout that was undone ([checkout](../circulation/checkout.md), items 38 to 43) counts nowhere, and gives the date back.
 
 ### Payments
 
@@ -417,7 +417,7 @@ sources, inventory operations, handwritten SQL and SQL conversion.
 
 ## Report model
 
-> Status: `RS1-01` and `RS1-02` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. No screen reads the model yet: the Studio keeps the sources described in the next section until `RS1-08`.
+> Status: `RS1-01`, `RS1-02`, and `RS1-08` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. Every report of blocks over the catalog reads it. Reports written in SQL, and those of circulation and funds, keep the sources of "Reporting Studio".
 
 The report model is one declaration, in `elzevir_app::reports::model`, of what a report can read. The compiler of block reports (`RS1-03`) takes every identifier of a query from it, so no text written by an operator can become part of a statement.
 
@@ -431,19 +431,22 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
    - A day is written `YYYY-MM-DD`. An imported acquisition date may hold another text; it is shown as written and is no day, as in the catalog search ([advanced search](../catalog/advanced-search.md), item 47).
    - Yes or no is no for zero and yes for any other number, as `inventory_v1` does with the withdrawal code.
    - A coded value is a number the library names in a list of its own: a circulation policy, a shelving location, a collection, a classification scheme, a thesaurus, or an Item status. An Item status of zero is no status, so the value is missing.
-   - A fixed list is one the product defines, whose names are interface text in both languages: the class of an Agent and of a Subject, and the type of an identifier and of a relationship between Works. These last two are also offered by their BIBFRAME class and property.
+   - A fixed list is one the product defines, whose names are interface text in both languages: the class of an Agent and of a Subject, the type of an identifier and of a relationship between Works, and the content and the carrier of an Instance. The types of an identifier and of a relationship are also offered by their BIBFRAME class and property.
+   - The content and the carrier are what the catalog shows beside a title (text, audio; print, disc), by the same rule, from the classes and the RDA statements of the Work and the Instance. A record that says neither has none.
+   - The ISBN and the ISSN of an Instance are the first of each in the record. The others are rows of the Identifier entity.
+   - The notes of an Item are the two its form has ([item batches](../catalog/item-batches.md), item 19). A note of any other type is neither.
    - A number or a yes or no can be computed from the rows that belong to this one: how many Items a Work has, whether an Agent is credited anywhere. Each row counts once, whatever the way to it. Withdrawn Items are counted, and also apart.
    - "First on the record" is yes for the entry with the lowest position in the list, whatever the filter leaves out.
-4. **Who may see a field.** Whoever may open the entity; or only an account with one more permission; or, for personal data of a patron, only an account with a permission that sees patrons. The declaration has no way to mark a field as personal without naming the permission it needs. No field of the catalog is personal.
+4. **Who may see a field.** Whoever may open the entity; or only an account with one more permission; or, for personal data of a patron, only an account with a permission that sees patrons. The declaration has no way to mark a field as personal without naming the permission it needs. No field of the catalog is personal. The staff note of an Item needs the cataloguing permission, as the form that writes it does.
 5. **Relation.** A link to at most one row of another entity: an Item's Instance, home branch, and current branch; an Instance's Work; a Work's Hub and main entry. It never multiplies rows, so columns, filters, and groups may follow it freely.
    - The main entry is the Agent of the Work's first contribution marked as primary, in the order of the record. A Work without a primary contribution has none: no other contributor takes its place ([authorities](../catalog/authorities.md), item 21).
-6. **Link to many rows.** A Hub's Works; a Work's Instances, contributions, subjects, languages, and relationships; an Instance's Items and identifiers; the contributions of an Agent; the Works with a subject. No column, sorting, or test of one field can follow it. A filter asks whether some of its rows pass, and a computed field counts them. The author's own measures over them come with `RS2-02`.
+6. **Link to many rows.** A Hub's Works; a Work's Instances, contributions, subjects, languages, and relationships; an Instance's Items and identifiers; the contributions of an Agent; the Works with a subject. No column, sorting, or test of one field can follow it. A filter asks whether some of its rows pass, and a computed field counts them. A column of the author measures them or joins one of their fields in one text ("Report definition", item 3).
 7. **Fields offered.**
 
    | Entity | Fields |
    |---|---|
-   | Item | identifier, barcode, inventory number, call number, copy number, circulation policy, shelving location, collection, acquisition date, day last seen, price, replacement price; lost, damaged, withdrawn, and not for loan, each as yes or no and as the library's own status, the first three with their day; restricted |
-   | Instance | identifier, title, edition, place, publisher, publication date as written, publication year, extent, series statement, hidden from the OPAC, number of Items, withdrawn Items, has Items |
+   | Item | identifier, barcode, inventory number, call number, copy number, circulation policy, shelving location, collection, acquisition date, day last seen, price, replacement price; lost, damaged, withdrawn, and not for loan, each as yes or no and as the library's own status, the first three with their day; restricted; public note, staff note |
+   | Instance | identifier, title, edition, place, publisher, publication date as written, publication year, extent, series statement, ISBN, ISSN, content, carrier, hidden from the OPAC, number of Items, withdrawn Items, has Items |
    | Work | identifier, preferred title, classification and its scheme, summary, audience as written, number of Instances, number of Items, withdrawn Items, has Items |
    | Hub | identifier, title, number of Works, of Instances, and of Items, withdrawn Items, has Works, has Items |
    | Agent | identifier, heading, class, credited on a Work |
@@ -456,11 +459,11 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
    | Branch | identifier, name, address, phone, e-mail, web page |
 
 8. **What holds the model together.** Tests compare it with the migrated schema: every table, column, and link exists with the declared type, and a value is optional exactly when the column can be empty. A column of these tables that no field or relation offers must have its reason written in the test, so a column added to the catalog is not forgotten by reports in silence. Another test compares the fields with the declaration of personal data (`data/elzevir/personal-data.json`): a personal column that is not marked as personal fails, and so does a mark on a column that is not personal. A third finds every label in both languages, and no two alike in one entity.
-9. **Not here yet.** Values kept outside the row (notes of an Item, content and carrier, the one ISBN shown beside a title) enter with the cards that use them.
+9. **What it can already answer.** The eight reports of the [acceptance corpus](report-acceptance-corpus.md) that phase R1 delivers are written as definitions in a test, which runs each over a small fictional library and compares every line.
 
 ## Report definition
 
-> Status: `RS1-02` and `RS1-07`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3. The editor of the Studio saves version 1 until it changes, and version 1 stays readable forever; a definition file brings version 2 ("Report questions", item 9).
+> Status: `RS1-02`, `RS1-07`, `RS2-01`, and `RS2-02`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 3. The editor of the Studio saves version 1 until it changes, and version 1 stays readable forever; a definition file brings version 2 ("Report questions", item 9).
 
 A definition is what the author of a block report wrote. Format version 2, read by `elzevir_app::reports::definition`, names what one row is and then says what to show, which rows count, and how many lines of the result to keep.
 
@@ -489,8 +492,9 @@ A definition is what the author of a block report wrote. Format version 2, read 
    - **One field in the absence of another.** A bar gives what to read when a row has no value there, up to four fields in all: `call_number|instance.work.classification`. It is one field wherever a field goes: a column, a level of sorting, a group, a measure, a test. All must have the same type, and identifiers must be of the same entity. A field after one that always has a value would never be read and is refused. A day that is not of the calendar is a value, so nothing stands in for it.
 3. **What is shown.** The rows, or a summary of them, never both.
    - Of rows, the columns: each a field and, if the author wants, a heading of up to 100 characters. The same field cannot be a column twice.
-   - Of a summary, the groups, which are columns, and the measures, each with a heading if wanted. Without groups the summary is one line, even when no row counts. Rows with no value in a group form a line of their own, before the others; the lines follow the groups in their order.
-   - A measure reads the rows that have a value in its field: how many, how many different values, the sum, the mean, the least, the greatest. Sum and mean are of numbers and amounts, least and greatest also of days; an identifier or a coded value has only the first two. The same measure cannot be asked twice. Sorting by a measure and the first lines of a ranking come with `RS2-01`.
+   - A column can also say what a list of the row comes to, with one line for each row whatever the size of the list: `{"list": {"of": "contributions"}, "read": {"joined": "agent.heading"}}`. The list is named and filtered as in a test of a list (item 4), questions included. What is read of it is a measure, as in a summary, or one of its fields joined in one text, in the order of the list, each value once, with "; " between them. A text, a call number, a coded value, a number, and an identifier can be joined; a day, an amount, a yes or no, and a class of the product cannot, because the page writes them in the words of its language. Its heading is the name of the list, then of the field or the measure.
+   - Of a summary, the groups, which are columns, and the measures, each with a heading if wanted. Without groups the summary is one line, even when no row counts. Rows with no value in a group form a line of their own. The lines follow the order the author gives, and then the groups in theirs (item 7).
+   - A measure reads the rows that have a value in its field: how many, how many different values, the sum, the mean, the least, the greatest. Sum and mean are of numbers and amounts, least and greatest also of days; an identifier or a coded value has only the first two. The same measure cannot be asked twice.
 4. **Filter.** Groups where all the parts, or any part, must be true, the denial of a part, tests of one field, and tests of a list. Each part is true or false for a row, never unknown: a row with no value fails every test except "missing". So "the location is not the reading room" does not show an Item without a location, and the denial of "the location is the reading room" does. Version 1 left it out of both (item 11).
    - A test of a list names a link to many rows, after any relations that lead to it, and is true when some row there passes the conditions given, all in the same row: "some contribution whose Agent is this one and whose role is translator". Its conditions name their fields from the entity of the list. Without conditions, any row will do. "Has none" is its denial.
 5. **Tests.** Equal, different, less, at most, more, at least, one of several values, starts with, contains, missing, present, yes, no.
@@ -500,8 +504,12 @@ A definition is what the author of a block report wrote. Format version 2, read 
    - Less, at most, more, and at least compare a text by the order its field sorts by ("Report query", item 8), so a range of call numbers is a stretch of the shelf: from 800 to 869.9 takes 869.12.
    - A day can be counted from the day of the run, in the time zone of the library: so many days after or before it (`{"today": -30}`), or the first day of its month or its year, or of one so many months or years away (`{"month": -1}`, `{"year": 0}`). "Last month" is at least the first day of the month before, and less than the first day of this one. The furthest is 100 years.
    - "Missing" and "present" are refused on a field that always has a value, and "yes" and "no" on a field that is neither.
-6. **Question.** Something asked each time the report runs. The author gives a name and, if wanted, the words shown. The kind of answer, and whether there can be several, come from the fields the question is compared with. A question that would need two kinds of answer, that no filter uses, or that a filter uses without asking, is refused. How each kind is asked is in "Report questions".
-7. **Order and limit.** Rows are sorted by up to 8 levels, each on a field that may or may not be a column, smallest or earliest first unless the author says otherwise. Rows that tie follow the identifier of the entity, so two runs over the same data give the same order. The limit is the number of lines to keep, from 1 up; without it the report has them all.
+6. **Question.** Something asked each time the report runs. The author gives a name and, if wanted, the words shown. The kind of answer, and whether there can be several, come from the fields the question is compared with. A question that would need two kinds of answer, that no filter uses, or that a filter uses without asking, is refused. The filter of a list in a column counts as one. How each kind is asked is in "Report questions".
+7. **Order and limit.** Rows are sorted by up to 8 levels, each on a field that may or may not be a column, smallest or earliest first unless the author says otherwise. Rows that tie follow the identifier of the entity, so two runs over the same data give the same order. A column over a list has no name, so it is sorted by its place among the columns, from 1: `{"by": {"column": 3}}`. A measure is sorted by its size and a joined text as a title is.
+   - A summary is sorted by its own groups and measures, also up to 8 levels: `"order": [{"by": {"measure": {"count": "id"}}, "descending": true}]`, or `{"by": {"group": "subject.heading"}}`. A level that the summary does not show is refused, because nobody could see what the lines follow. Lines that tie, or all of them without an order, follow the groups from the first to the last, so the lines of a ranking are always the same.
+   - With a limit, a summary in the order of a measure is a ranking: the ten most used subjects are the first 10 lines, the largest count first. Lines that tie with the last one kept are not added, and which of them stay is decided by the groups.
+
+   The limit is the number of lines to keep, from 1 up; without it the report has them all.
 8. **Limits.** A definition has at most 8,192 characters, the size of a revision in the library; 64 columns, or groups and measures together; 16 questions; and a filter of 96 parts, 12 levels deep, enough for the largest filter of version 1 after its conversion. A longer list of values is an answer to a question, not part of the definition.
 9. **Refusal.** The check stops at the first mistake and says what it is and which field, question, or title has it. The text the operator reads comes with the screen that uses it.
 10. **Opening version 1.** A stored revision is never rewritten. It is converted each time it opens, by a pure function, and is saved as version 2 only when its author saves it again. The result has the same rows and the same measures for the same number asked. The number becomes one question, named `value`.
@@ -514,7 +522,7 @@ A definition is what the author of a block report wrote. Format version 2, read 
 
 ## Report query
 
-> Status: `RS1-03`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decisions 1 and 4. Nothing runs these queries yet; the executor is `RS1-04`.
+> Status: `RS1-03`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decisions 1 and 4. The executor is "Report run".
 
 `elzevir_app::reports::compiler` turns a checked definition, the answers to its questions, and what the account may read into two SQL statements and their values: one reads the lines of the report, page by page, and one counts them all. It is a pure function.
 
@@ -522,20 +530,20 @@ A definition is what the author of a block report wrote. Format version 2, read 
 2. **Answers.** One list of values for each question, in the order of the questions, each value of the kind the question asks for. A question that takes one answer refuses none or several. A question that takes several accepts none, and then no row passes its test.
 3. **A list of values is one parameter**, whatever its size. A pasted list of 1,000 barcodes neither changes the statement nor meets the database's limit on parameters.
 4. **Relations.** Each relation is joined once, however many fields use it. A relation that may lead nowhere never removes a row: the Item of a Work without a Hub stays, with the Hub's fields empty.
-5. **What a cell holds.** Text, or nothing when the text is empty; a day as it is written, even when it is not a day of the calendar; the name of a coded value, or its number when the library has not named it; for a value of a fixed list, its number, which the screen names. A count of a row that is not there is nothing, not zero.
+5. **What a cell holds.** Text, or nothing when the text is empty; a day as it is written, even when it is not a day of the calendar; the name of a coded value, or its number when the library has not named it; for a value of a fixed list, its number, which the screen names. A count of a row that is not there is nothing, not zero, and so is the list of one. A joined list with no value is nothing, and a count of an empty list is zero.
 6. **What passes a test.** What item 4 of the [report definition](#report-definition) says. A day compares only when it is a day of the calendar: "2023" is present and is neither before nor after any day.
-7. **Same rows as before.** A test runs the filters version 1 offers on each of its fifteen catalog sources, plain and denied, on today's engine and on this one over the same fictional catalog, and compares every row.
-8. **Order.** By what the author asked for, then by the identifier of the entity. Rows with no value come first, and last when the order is turned. A coded value is sorted by the name shown. A summary follows its groups. A text or a name is sorted as the lists of the catalog sort a title, without regard to accents, capitals, or punctuation; a call number, as the inventory lists the shelf. Two different texts in the same place stay apart, in a summary too.
+7. **Same rows as before.** A test runs the filters version 1 offers on each of its fifteen catalog sources, plain and denied, on today's engine and on this one over the same fictional catalog, and compares every row. Another asks the questions of the old population tests of a catalog of more than 1,000 rows of each kind, more than the old sample held, and compares lines and totals with statements written by hand.
+8. **Order.** By what the author asked for, then by the identifier of the entity. Rows with no value come first, and last when the order is turned. A coded value is sorted by the name shown. A summary follows the order of its author, and then its groups. A measure of a line with no value to measure is absent and sorts as such. A text or a name is sorted as the lists of the catalog sort a title, without regard to accents, capitals, or punctuation; a call number, as the inventory lists the shelf. Two different texts in the same place stay apart, in a summary too.
 9. **Limit and pages.** The limit is the end of the last page, and the total never passes it. The total joins only what the filter and the groups need.
 10. **Summaries.** Rows fall into the same line when they have the same value, not the same name: two values the library named alike stay apart. A measure counts a row once, because no relation multiplies rows. Measures by size, and the sum and the mean, leave out a day that is not one of the calendar.
-11. **Branches.** A row of an entity that belongs to a branch is read only when the account has that branch granted for reports. This holds wherever the entity is: the rows of the report, the end of a relation, a list in a filter, and what a count adds up. A row in reach that points to one out of reach stays, and shows nothing of it. An account with no branch granted gets no row of such an entity. No entity of the catalog belongs to a branch, by its owner's declaration, so the tests declare it for six of them and look at every table of any report drawn; loans will be the first real one (`RS4-01`).
+11. **Branches.** A row of an entity that belongs to a branch is read only when the account has that branch granted for reports. This holds wherever the entity is: the rows of the report, the end of a relation, a list in a filter or in a column, and what a count adds up. A row in reach that points to one out of reach stays, and shows nothing of it. An account with no branch granted gets no row of such an entity. No entity of the catalog belongs to a branch, by its owner's declaration, so the tests declare it for six of them and look at every table of any report drawn; loans will be the first real one (`RS4-01`).
 12. **Permissions.** A report that uses a field the account may not see is refused, naming the field and the permission, also when the field is only in the filter, the order, or a measure.
-13. **Rules lent to the database.** Looking for a text, its order, the order of the shelf, and the year of a publication are rules of Elzevir, written once and used by its other screens. The store lends each to the connection of the run as a function of one text, so a report never has a second version of them. They read no clock and no table: the day a relative day counts from is given to the compiler, and is a value of the statement like any other.
+13. **Rules lent to the database.** Looking for a text, its order, the order of the shelf, the year of a publication, and the content and carrier of a record are rules of Elzevir, written once and used by its other screens. The store lends each to the connection of the run as a function of the texts it is given, so a report never has a second version of them. They read no clock and no table: the day a relative day counts from is given to the compiler, and is a value of the statement like any other.
 14. **What they cost.** An index cannot answer them, so such a test reads the rows the rest of the report leaves. A test reads the plan of each: it adds no second pass over a table, and a filter an index answers still uses it. The deadline of the run holds for them too.
 
 ## Report run
 
-> Status: `RS1-04`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 1. The page that asks the questions of a report runs it this way ("Report questions"); the other screens of the Studio come with `RS1-06`.
+> Status: `RS1-04`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 1. The page that asks the questions of a report runs it this way ("Report questions"), and so does the editor ("Report in the editor").
 
 `ReportReader::run_report` answers with one page of a report and the number of its lines in all.
 
@@ -572,7 +580,7 @@ A report can ask something each time it runs ("Report definition", item 6). `elz
 6. **Bound.** An answer is a value of the statement, never part of its text, and a list is one value whatever its length ("Report query").
 
 7. **The screen.** `/equipe/relatorios/estudio/{id}/rodar` asks the questions of a report of the operator's library and, once they are answered, shows its lines under them ("Report result"). The answers stay on the page to be changed and run again. It is a form of plain HTML and needs no script. A report shared with the operator is asked and run the same way at the address it is received.
-8. **Which reports.** Any report of blocks that opens in format version 2, so one of version 1 too. The library and the received reports lead there for a definition of version 2, which the editor of today cannot show; one of version 1 still opens in the editor until `RS1-08`. What has no version 2 yet goes to the editor.
+8. **Which reports.** Any report of blocks that opens in format version 2, so one of version 1 too. The library and the received reports lead there for a definition of version 2, which the editor of today cannot show; one of version 1 opens in the editor, which runs it too. What has no version 2 yet goes to the editor.
 9. **How a definition of version 2 gets in.** By its definition file, until the block editor writes it. It is checked and saved under its title at once, because there is no editor to show it first, and then opens where it runs. A title already in the library is refused. It can be downloaded, shared, and marked like any other, and its revisions are listed; it cannot be changed or copied before the block editor.
 10. **What is kept.** The run is listed under "My recent runs" with the report and its revision, and shown only once it is noted. The answers are kept nowhere.
 11. **When it does not run.** The page says why, with the answers still on it: stopped by the deadline, with what to narrow; a field that needs a permission, with both; an account that lost the Studio; two reports running already; a report changed meanwhile; answers over 512 KiB.
@@ -585,8 +593,9 @@ A report can ask something each time it runs ("Report definition", item 6). `elz
 The lines of a report, on the page that asks its questions.
 
 1. **A page of it.** 50 lines, or 20, 100, or 200 as the operator picks, with the number of lines of the whole report, which page it is, and how many there are. Nothing is a sample and nothing is cut without being said. If lines went away meanwhile and the page asked for is past the end, the last page is shown.
-2. **Sorting.** The heading of a column sorts the report by it, smallest or earliest first, and again for the other way round. Lines that tie follow the order the author gave. A class of the product follows the order of its list, not of its names. The whole report is sorted, not the page, and it goes back to its first page. The saved report does not change.
-   - A report that keeps only its first lines has no such headings: another order would keep other lines. A summary has none either until `RS2-01`, which brings sorting by a measure.
+2. **Sorting.** The heading of a column sorts the report by it, smallest or earliest first, and again for the other way round. Lines that tie follow the order the author gave. A class of the product follows the order of its list, not of its names. The whole report is sorted, not the page, and it goes back to its first page. The saved report does not change. The order stays when the operator goes to another page, changes the size of the page, or downloads the file.
+   - The headings of a summary sort it too, by a group or by a measure, so the largest count is two presses away. A summary without groups is one line and has none.
+   - A report that keeps only its first lines has no such headings: another order would keep other lines.
 3. **The same answers.** Pages and headings use the answers the report ran with, not what was typed over them since. Only **Run report** takes new ones.
 4. **Address.** The page, the order, and the answers are sent in the form and are not in the address, unlike other lists ([interaction patterns](../interface/interaction-patterns.md), 1.1): a pasted list does not fit there, and an address stays in the browser's history and in logs, where an answer may not.
 5. **Each page is a run**, checked, limited, and noted as one ("Report run").
@@ -604,7 +613,26 @@ The whole report as a file, from its result page, for an account that may export
 5. **Memory.** Lines are written to a temporary file as they are read, and the file is sent from there, so the memory used does not grow with the report. A sort of many lines goes to a temporary file of the database for the same reason. The file is deleted when it was sent or given up.
 6. **Limits.** 60 seconds to read and write it; 512 MB for CSV, TSV, and JSON, and 3 GB before compression for the others. A spreadsheet has 1,048,576 rows, headings included, and 32,767 characters in an XLSX or ODS cell. Over a limit there is no file, never part of one, and the page says which limit and what to choose instead.
 
+## Report in the editor
+
+> Status: `RS1-08`. The editor of today writes version 1 until the block editor replaces it (`RS3-02`).
+
+Blocks over the catalog run on the whole collection, from the editor as from the page of a saved report. Nothing of them reads a sample any more.
+
+1. **Run report** shows the lines under the editor as "Report result" says: exact, with the total, in pages, and sorted by a heading. The blocks do not have to be saved, and the title on the page names the file.
+2. **The whole report as a file**, for an account that may export, is under the lines in the five formats of "Report files". There is one export: what was on the screen as "sample", "all matches", and "full collection summary" is now the same report.
+3. **Summaries** count, add up, and compare every row the filter lets in. A total is never of a part of the collection, and there is no limit of groups other than the pages.
+4. **Count all matching** stays: how many rows the blocks let in, divided by withdrawal, or by what tells the rows of the source apart, with its chart. It applies to rows. A calculation already says how many rows it reads if asked to, so the action is refused there, with that reason.
+5. **What a value looks like.** As in "Report result", 12: names, not codes. A summary by owning or holding branch shows the number of the branch, as the author chose, and its name beside it, also in the file.
+6. **After an edit**, the lines say they belong to the run before, and their buttons wait until the blocks and the parameter are as they were. Running again starts at the first page.
+7. **Limits and refusals** are those of a run: 5 seconds for a page, 60 for a file, two jobs at a time, and the reason on the page with the draft untouched. The count is a run too.
+8. **What stays on a sample.** A report written in SQL, whose first 1,000 rows are copied apart ([ADR 0009](../../adr/0009-report-studio.md)); the page says so, and its files are of that preview.
+
 ## Reporting Studio • first analytical surface
+
+The fields and sources below are those of format version 1 and of the SQL
+mode. Where the text says **preview sample**, it speaks of a query written in
+SQL. Blocks run as "Report in the editor" says.
 
 The v1 inventory dictionary is the shared catalog for the block palette,
 SQL field lookup, isolated projection and its permitted integer operations.
@@ -620,8 +648,8 @@ nonzero withdrawal code to 1, including imported codes, so filters, charts
 and exports use the same flag. The sample contains
 at most the first 1,000 items in ID order. The page reports when the collection
 extends beyond the sample. A run returns up to 100 rows and indicates
-truncation. Preview aggregates count only the sample. Count blocks also offer
-a separate full collection action with no partial totals.
+truncation. Preview aggregates count only the sample. All of this is of a
+query written in SQL.
 
 The **Item bibliographic relationships** template starts a version 2 block draft.
 Its `inventory_v2` source adds a required `work_id` and a nullable `hub_id`
@@ -637,8 +665,7 @@ required `hub_id` identifies one catalog Hub. `has_works` is 1 when any
 Work refers to that Hub through the catalog's expression relationship, and 0
 otherwise. The template starts with `has_works = :value` and value 0. Clearing
 the filter includes every Hub, once per ID, regardless of the number of Works
-or Items. Full block JSON uses the scope `full_hubs`; the full-count chart
-groups matching Hubs by the presence of Works.
+or Items. The count chart groups matching Hubs by the presence of Works.
 
 **Holdings by Hub** opens version 15 on `hub_holdings_v1`. Each catalog Hub
 appears once in `hub_id` order. Follow its Works through `works.hub_id`,
@@ -646,9 +673,8 @@ then their Instances and Items. Count each entity once at its own level,
 even when it has no children. Works without a Hub do not contribute.
 The four integer measures are `work_count`, `instance_count`, `item_count`
 and `withdrawn_count`. Total Items include withdrawn Items. Missing
-descendants count as zero. The full count groups Hubs by `has_items`,
-which is 1 for any Item and 0 otherwise. Full JSON uses
-`full_hub_holdings`. The original `hubs_v1` remains unchanged.
+descendants count as zero. The count groups Hubs by `has_items`,
+which is 1 for any Item and 0 otherwise. The original `hubs_v1` remains unchanged.
 
 **Holdings by Work** opens a version 13 block report on
 `work_holdings_v1`. Each row represents one Work, ordered by `work_id`.
@@ -666,8 +692,7 @@ withdrawn Items, mean Items per Work and maximum Items on one Work.
 Include Works without Instances or Items in the denominator. Withdrawn
 Items are already included in the Item total. With no matching Works the
 count is zero and the other five measures are NULL. Opening the template
-requires Studio access alone and neither runs nor saves a report. The
-existing preview and full summary controls keep their scopes and grants.
+requires Studio access alone and neither runs nor saves a report.
 
 For example, compare Works with and without Items in the preview sample.
 
@@ -679,9 +704,8 @@ FROM work_holdings_v1 GROUP BY has_items
 Work filters select whole Works. If one Instance matches an identifier
 type, the totals still include every Instance and Item of that Work.
 Repeated credits, subjects and identifiers never multiply these counts.
-The preview covers up to 1,000 Works and counts all their descendants.
-Full block exports cover all matching Works. The count chart counts Works
-by Item presence. Full JSON uses `full_work_holdings`. For presence
+A SQL preview covers up to 1,000 Works and counts all their descendants.
+The count chart counts Works by Item presence. For presence
 alone, `works_v1` can stop at the first Item.
 
 **Holdings by Instance** opens a version 14 block report on
@@ -690,7 +714,7 @@ alone, `works_v1` can stop at the first Item.
 The same `item_count`, `withdrawn_count` and `has_items` measures apply
 to this Instance alone. An empty Instance has three zeros. A Work with
 no Instances contributes no rows. The chart counts Instances with and
-without Items. Full JSON uses `full_instance_holdings`.
+without Items.
 
 For example, select Instances with an ISBN and more than a given number
 of Items. Two ISBNs on one Instance still produce one row. An ISBN on a
@@ -702,10 +726,9 @@ WHERE has_any_identifier_kind(instance_id, 1) AND item_count > :value ORDER BY i
 ```
 
 Work filters such as subject or contributor apply to the parent Work.
-The preview samples up to 1,000 Instances and counts all their Items.
-Full block exports visit all matching Instances. Compare totals across
-both holdings reports using complete exports, since their samples can
-cover different parts of the catalog.
+A SQL preview samples up to 1,000 Instances and counts all their Items.
+Compare totals across both holdings reports with blocks, since two samples
+can cover different parts of the catalog.
 
 **Works without Items** and **Instances without Items** open editable block reports
 with `has_items = :value` and a starting value of zero. The `works_v1` source
@@ -714,10 +737,8 @@ exposes `work_id, hub_id, has_items`, including Works with no Instances. The
 including Instances without Items. A missing Hub is NULL. The flag is one if
 any Item exists, including a withdrawn Item. The first column identifies each
 source row and determines its order. Filters can use the flag even when omitted
-from the output. The preview samples the first 1,000 source entities. Browsing,
-full counts and block downloads cover every matching entity. The full-count
-chart groups by presence of Items. Full JSON downloads identify these populations
-with `scope` values `full_works` and `full_instances`.
+from the output. A SQL preview samples the first 1,000 source entities. The count
+chart groups by presence of Items.
 
 **Relationships between Works** opens a version 11 block report on
 `work_relations_v1`. Each row represents one stored link from `work_id`
@@ -741,7 +762,7 @@ local name of the corresponding BIBFRAME property.
 An unknown kind retains its number with a NULL property. The count chart
 groups links by `related_has_items`. It is 1 if any Instance of the target
 has an Item, including a withdrawn Item, otherwise 0. Several Items never
-multiply a link. Full JSON uses `full_work_relations`. To compare links with
+multiply a link. To compare links with
 distinct source and target Works in the preview sample, run
 
 ```sql
@@ -857,11 +878,11 @@ SELECT identifier_class, count(*), count(DISTINCT instance_id), count(DISTINCT w
 FROM instance_identifiers_v1 GROUP BY identifier_class
 ```
 
-The full count chart separates the first stored entry on each Instance
+The count chart separates the first stored entry on each Instance
 (`is_first = 1`) from subsequent entries. This flag is set before filtering.
 To count represented Instances in a filtered sample, use
 `count(DISTINCT instance_id)`. To filter by kind, compare
-`identifier_kind` with `:value`. Full JSON uses `full_instance_identifiers`.
+`identifier_kind` with `:value`.
 
 **Works by identifier type** starts from `works_v1`. Choose one or more
 types on the Work's Instances. Repeated identifiers, multiple matching
@@ -906,7 +927,7 @@ Each row represents one ordered content language (`bf:language`), keyed by
 rows. Languages qualified by part, including the original of a translation,
 remain separate. The first stored position for each Work has `is_first = 1`.
 The chart counts first and subsequent entries. Order implies no language
-priority. Full JSON uses `full_work_languages`.
+priority.
 
 `language_id` is the local term ID. `language_code` shows a catalog code such
 as `por` if it consists of three lowercase ASCII letters in the language
@@ -937,8 +958,8 @@ term, 7 organization, 8 meeting, 9 family). The optional `thesaurus_id` and
 the `is_uncontrolled` flag have the same meaning as in subject assignments.
 `has_assignments` is 1 when at least one Work uses this ID as a subject.
 Filter on 0 to find unused subjects. A contribution by a related Agent
-does not count as a subject assignment. The full-count chart groups subjects
-by this flag and full JSON uses `full_subjects`. Heading text and authority
+does not count as a subject assignment. The count chart groups subjects
+by this flag. Heading text and authority
 record identifiers stay outside the projection.
 
 **Subject assignments by Work** opens a version 8 block report on
@@ -949,8 +970,7 @@ assignments and `count(DISTINCT work_id)` counts represented Works. A Work
 with no assigned subjects contributes zero rows. `thesaurus_id` is the optional
 local vocabulary term ID. `is_uncontrolled` is the catalog flag for an
 uncontrolled index term. An ordinary heading can also have no thesaurus.
-The full-count chart groups assignments by this flag. Full JSON uses
-`full_work_subjects`. The source contains only integer identifiers and the flag.
+The count chart groups assignments by this flag. The source contains only integer identifiers and the flag.
 
 **Works by subject**, **Instances by Work subject** and **Items by Work subject**
 start with a membership filter. In **Find a subject**, type at least two
@@ -1076,17 +1096,15 @@ row represents one stored catalog Agent, ordered by `agent_id`, including Agents
 with no Work contribution. `agent_kind` is the catalog's stable integer code
 (1 Person, 2 Organization, 3 Meeting, 4 Family). `has_contributions` is 1 if
 any Work credits the Agent, otherwise 0. Multiple roles or Works still count
-as one Agent. The full-count chart splits Agents by that flag. Full block JSON
-uses the scope `full_agents`. Names and authority record identifiers are outside
+as one Agent. The count chart splits Agents by that flag. Names and authority record identifiers are outside
 this projection.
 
 **Contributions by Work** lists one row per stored contribution in
 `contributions_v1`. Its row key is `work_id, contribution_position` in ascending
 order. Positions are local to a Work. `agent_id` identifies the bibliographic
 Agent, `role_id` is the local controlled role ID, and `is_primary` is 0 or 1.
-A free-text-only role yields NULL for `role_id`. The full-count chart groups
-contributions by primary status. Full block JSON uses `scope: "full_contributions"`.
-The preview samples the first 1,000 contributions, even if they belong to one Work.
+A free-text-only role yields NULL for `role_id`. The count chart groups
+contributions by primary status. A SQL preview samples the first 1,000 contributions, even if they belong to one Work.
 
 For example, this SQL counts distinct participating Agents and contributions
 to the selected Work in the preview sample. The same Agent in two roles adds
@@ -1119,9 +1137,9 @@ Supported fields are `withdrawn`, `has_items`, `has_works`,
 **Withdrawn items** template. The blocks use `is_no` and `is_yes`.
 Keep `= :value` parameterized even when the current value is zero or one.
 Reject fixed comparisons on IDs, amounts and counts, and preserve both
-drafts on conversion failure. Apply the same conditions to preview,
-browsing, full counts and downloads. In a grouped preview, apply both
-the fixed condition and the parameter before counting the sample by group.
+drafts on conversion failure. Apply the same conditions to the lines, the
+count and the files. In a summary, apply both the fixed condition and the
+parameter before counting by group.
 
 **Compare a field** lists only fields with at least one comparison in
 the current source. Choosing one narrows the palette to its supported
@@ -1151,11 +1169,11 @@ undo history and preview unchanged. Removing a measure focuses the selector
 in its place. If the search leaves **Add measure** disabled there, focus
 returns to **Find a column** with the search intact.
 
-For inventory and bibliographic sources, choose **Preview output** in the
+For inventory and bibliographic sources, choose **Output** in the
 column controls. Rows remain the default for existing definitions. The two
 count options apply the same operation separately to each selected field
-after filtering the preview sample (at most 1,000 source rows). Both ignore
-NULL and include zero. Without grouping, an empty sample returns one row of zeros. With three
+after filtering. Both ignore
+NULL and include zero. Without grouping, an empty selection returns one row of zeros. With three
 items linked to two Works, distinct counts of item ID and Work ID return
 3 and 2. Counting present Work IDs returns 3. No joins are introduced.
 
@@ -1166,12 +1184,11 @@ flag and count distinct item IDs and Work IDs. Each combination gets its
 own totals, even if a Work appears at several branches. Never add
 these distinct Work totals to estimate the number of Works in the collection.
 
-Filter the sample first. Show one row per combination, with the keys first
+Filter first. Show one row per combination, with the keys first
 in the chosen order. SQLite sorts each key ascending. Missing values group
 together only when the other keys also match. Counts
 still ignore NULL operands within a group. An empty selection produces no
-groups. The 100-row preview limit applies after grouping, with a separate
-notice for additional groups. Returning to Rows clears grouping in the
+groups. Returning to Rows clears grouping in the
 same undo step. Omit `group_by` without keys. Keep the original field name
 for one key and use an ordered array for several keys.
 
@@ -1183,9 +1200,8 @@ if none were selected. Undo restores the previous projection. Identifiers,
 flags and positions can group results but cannot be measured this way.
 Count zero holdings as zero. Ignore NULL operands. For an empty selection,
 return NULL for each numeric measure without grouping and no grouped rows.
-Average divides the sum by the number of non-NULL observations across all
-pages. Refuse integer sum overflow. A full calculation and its downloads
-use the same source grain, filters and limits as full counts.
+Average divides the sum by the number of non-NULL observations. Refuse
+integer sum overflow.
 
 Choose **By column** to mix operations. Each measure combines one operation
 and one eligible source field. Add, change, move and remove measures by
@@ -1207,32 +1223,8 @@ Blocks support `COUNT(field)`,
 Ungrouped summaries have no ordering. Grouped projections start with bare
 fields that must match GROUP BY and ascending ORDER BY in order and length.
 Aliases, `COUNT(*)` and HAVING stay in SQL.
-Saving, revision transfer and
-preview downloads preserve the operation or its result.
-
-**Calculate across the full collection** is a separate action for
-inventory and bibliographic summary blocks. Apply the same filters to one
-read snapshot and keep the same grouping and measures across pages.
-Show the number of matching source rows. Never add per-page distinct counts.
-A Work repeated across a page boundary counts once per applicable group.
-Return zero counts for an empty ungrouped selection and no grouped rows for
-an empty grouped selection. Refuse the entire result beyond 100 groups,
-100,000 retained distinct values across measures and groups, or the existing
-one-minute deadline. Unique source IDs need no retained set. The preview
-and its downloads still use the sample. Browsing, the distribution chart
-and full detail downloads require Rows. Scoped branch and fund sources
-and free SQL cannot request this action.
-
-With Report export permission, **Export full collection summary** offers
-CSV, TSV and JSON for the same summary blocks. Each request computes a new
-snapshot with the submitted filters. Changes since the on-screen count can
-change the totals. Recheck permission before sending the file. Return no
-attachment on refusal. Files use `<source>-full-summary.<extension>`.
-CSV honors the separator and BOM options. TSV always uses tabs. Both use
-the existing escaping and spreadsheet protection. JSON version 1 identifies
-`scope` as `full_summary` and includes `source`, `matched` (source rows after
-filtering), `columns` and `rows`. Missing keys remain null. An empty grouped
-result has headers and no data rows.
+Saving, revision transfer and downloads preserve the operation or its
+result.
 
 When converting a SQL filter to blocks, evaluate comparisons and presence
 tests first, then `NOT`, then `AND`, then `OR`, as SQLite does. For example,
@@ -1248,11 +1240,6 @@ the filter or the ordering. For a specific token or missing input, the message
 links to its one-based line and column in the SQL draft. With JavaScript enabled,
 following the link places the caret there. Both drafts remain available for editing.
 
-After running a block preview, expand **SQL generated from these blocks** to
-inspect the query. Each clause starts on its own line. **Copy SQL** copies
-the displayed query with its bound `:value` placeholder. If the browser
-cannot write to the clipboard, it selects the query for manual copying.
-
 In the block editor, each integer field can be compared with the run parameter
 using `=`, `<>`, `<`, `<=`, `>`, or `>=`. For example, choose **At most the parameter**
 on **Item ID** to include the item at the cutoff. Converting SQL to blocks also
@@ -1260,7 +1247,7 @@ accepts `!=` for inequality.
 
 Institutional access to the preview requires an explicit grant. A written
 query also requires the SQL grant. Every run checks the account again.
-Blocks and SQL use the same isolated projection, keeping operator SQL away
+SQL uses an isolated projection, keeping what an operator writes away
 from the library database. No patron data is copied. See ADR 0009 and the
 matrix in `docs/evidence/reports-studio/` for coverage and remaining milestones.
 
@@ -1279,8 +1266,7 @@ Choose a branch by name for the two branch-specific detail reports.
 branch** filters on its current holding branch. Each draft uses the selected branch ID
 as its integer run parameter and includes
 active and withdrawn items, ordered by item ID, and shows the instance, owning and
-holding branches, and withdrawal flag. Preview samples the inventory. Browse and
-full block export use the same filter over the entire inventory. Saving records the
+holding branches, and withdrawal flag. Saving records the
 definition. Enter the branch ID again when reopening it.
 
 **Holdings by owning branch** and **Holdings by holding branch** open
@@ -1290,31 +1276,18 @@ branch ID in ascending order with its Item count, distinct Instance count
 and distinct Work count. Include withdrawn Items. An empty inventory yields
 no groups. A shared Work or Instance counts once in each matching branch,
 so adding branch counts can overstate collection-wide distinct totals.
-Use the regular summary preview and full export permissions and limits.
 Neither starting definition needs a branch parameter or SQL permission.
 
 When a visual report groups by `agent_kind`, `subject_kind`,
-`identifier_kind` or `relation_kind`, show each code alongside its localized
-catalog label in HTML previews and full summaries. Resolve the vocabulary
-by field, since the same number means different things across sources.
-Keep unknown codes and NULL unchanged. No headings or identifier values
-are needed. Grouping, ordering, measures, detail rows, SQL results, saved
-definitions and downloads keep the original codes.
+`identifier_kind` or `relation_kind`, or by a yes or no, show the name in
+the language of the interface, on the page and in the file, as every other
+value of a report. An unknown code is shown as it is, and a missing value
+is an empty cell. Results of a query written in SQL, and stored
+definitions, keep the codes.
 
-When a block report groups by the source's binary count dimension, show
-the numeric key and its localized chart category together in HTML previews
-and full summaries. For example, group Works by the presence of Items or
-group Items by withdrawal status within each branch. Only the grouping
-key receives a label. Keep the original values in detail rows, measures,
-SQL results, downloads and stored definitions. Leave NULL and unexpected
-values unchanged.
-
-In HTML block previews and full summaries, show the numeric ID and
-current branch name for every owning or holding branch grouping key,
-including keys after the first. Use the template gallery directory at
-display time. If the name is unavailable, keep the ID alone. Grouping,
-ordering and distinct counts always use IDs. Do not add names to detail
-rows, measure values, SQL results, saved definitions or downloads.
+For every owning or holding branch grouping key, including keys after the
+first, show the number and the name of the branch in two columns, on the
+page and in the file. Grouping and distinct counts always use the number.
 
 **Withdrawn items** requires SQL permission. Its preview lists one row per withdrawn
 item in the sample, ordered by item ID, with the instance and both branches. The
@@ -1351,8 +1324,7 @@ and requires prior interaction. Do not persist drafts in browser storage.
 **My recent runs.** On the new report screen, show up to 20 successful
 Studio operations by the signed-in operator, most recent first by audit
 sequence. Include UTC time, editor, operation and output format. Count
-each prepared preview, live page, full count, full summary and data export
-once. A prepared download does not imply delivery to the browser.
+each prepared preview, page of a report, count and file once. A prepared download does not imply delivery to the browser.
 Opening, converting, saving, downloading a definition and refused requests
 do not count. If the audit write fails, withhold the prepared response.
 
@@ -1484,55 +1456,31 @@ descending order, with an indication of the remaining groups. It is
 computed before creating the synthetic total row. The table and chart use
 the same read.
 
-The blocks' **Browse full inventory** mode can advance beyond the
-sample. Each page reads up to the next 1,000 items in ID order and
-shows up to 100 matches. An empty page may have a continuation if items
-remain. This is a live read, so changes between pages may affect results.
-The next page uses the last source key only as a cursor. It retains the
-report ID and revision separately so that saving after browsing still creates
-a new report or updates the open one.
-Operator SQL and preview downloads use the sample.
-
 In the interactive editor, label the displayed output as belonging to the
 previous run when the method, active draft, parameter, dates or fund inputs
-change. Keep the output readable. Disable **Next page** while those inputs
-differ. Restore the continuation when the original inputs return, including
-through undo. Running **Browse full inventory** again starts at the beginning.
+change. Keep the output readable. Disable the buttons of the result while
+those inputs differ, and restore them when the original inputs return,
+including through undo.
 The choice of operator, report title, inactive SQL draft and CSV settings
 do not change the displayed block results. Carry the current title, SQL
-draft and CSV choices forward on continuation. Keep the original cursor,
-report identity and revision. Editing alone never runs or saves a report.
+draft and CSV choices forward on continuation. Keep the original report
+identity and revision. Editing alone never runs or saves a report.
 
 **Count all matching items** returns the exact number of inventory items that
-match the current blocks and parameter, including matches beyond the preview
-sample. The count uses one snapshot from the start of the collection and
-requires Report Studio access. Its chart divides the matching items by current
+match the current blocks and parameter. It requires Report Studio access. Its chart divides the matching items by current
 withdrawal status, even when the report shows other columns. Both counts
 come from the same snapshot and add up to the displayed total. With no
-matches, both categories show zero. A scan that exceeds the 60-second limit
-returns an error.
-
-In **Download all matches**, choose CSV, TSV, or JSON. The export uses the
-current blocks and parameter value, starts at the first item, and traverses
-pages in ID order. It requires studio and export permissions. Each download
-uses the collection state observed on the first page. Changes committed
-during generation appear in the next export. Preparation allows 60 seconds
-and 32 MiB per file, including headers and delimiters. If it reaches a limit,
-the request reports rejection before the download starts.
+matches, both categories show zero.
 
 CSV defaults to a comma separator and UTF-8 without a byte order mark.
 Under **CSV options**, staff can select a semicolon separator and a UTF-8
-byte order mark independently. These choices apply to both preview and
-full inventory CSV downloads. A mark, when selected, precedes the header
+byte order mark independently. A mark, when selected, precedes the header
 once per file. TSV always uses tabs. Both formats use CRLF.
-A search with no matches produces only a header in those formats. The
-UTF-8 JSON has `version: 1`, `scope: "full_inventory"`,
-`columns` (names in projection order), and `rows` (rows in ID
-order with typed values). With no matches, `rows` is an empty list.
+A search with no matches produces only a header in those formats.
 
 ## Block editor
 
-> Status: `RS3-01` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions", item 1, and the [block editor proof](../../evidence/reports-studio/r0-block-editor-proof.md). No page loads the editor yet: the Studio keeps its form editor until `RS3-05`.
+> Status: `RS3-01` and the first part of `RS3-02` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions", item 1, and the [block editor proof](../../evidence/reports-studio/r0-block-editor-proof.md). No page loads the editor yet: the Studio keeps its form editor until `RS3-05`.
 
 1. **Library.** The editor is Blockly 13.5.1, served by Elzevir itself from `/static/blockly/`, with no outside address. The file is the one the project publishes, unchanged, with its license (Apache-2.0) beside it. It is about 650 KB, so only the page of the editor asks for it.
 2. **Security policy.** The editor works under the policy every staff page has. It needs no exception for inline style, no hash, and no `data:` image. If a new version of the library breaks this, the set-up of the editor changes, never the policy. The set-up is one script, `elzevir-report-blocks.js`, and every editor starts through it.
@@ -1540,3 +1488,19 @@ order with typed values). With no matches, `rows` is an empty list.
    Firefox counts an SVG animation of the radius or the opacity of a shape as inline style, and Chromium does not. The library draws one, a ring where two blocks join, so blocks join without the ring in every browser.
 4. **What is off.** Sounds and the library's free comments on blocks. A comment on a block would have no place in a report definition, and the definition is what is saved.
 5. **Proof.** A browser test, in Chromium and Firefox, builds a report in the editor by keyboard and by pointer, under the policy the server sends, and fails on any policy violation. It also fails when the style sheet is not the one the library would add, and it checks that a page set up without items 2 and 3 is caught, so the test cannot pass by seeing nothing.
+
+### Blocks of a report
+
+> The first part of `RS3-02`: the blocks and the way between them and a definition. The page that opens and saves a report with them is the second part.
+
+1. **One contract.** What is saved is the definition of "Report definition", version 2, and the blocks are a view of it. No position, color, or fold of a block is saved. Opening a definition and reading the blocks back gives the same definition, for every definition the server accepts, except two kinds the editor refuses to open instead of changing them: one with a number over 2^53, which a browser cannot hold, and one with a part that has no block yet, which are the order of a summary and a column over a list.
+2. **From the model.** `GET /equipe/relatorios/estudio/blocos` gives, as data and in the language of the interface, the entities of the report model with their fields, relations, and lists; the tests and measurements of each type of field; the names in each list a value is picked from; and the texts of the blocks. A field or an entity added to the model appears in the editor with no change to it. It needs the permission of the Studio, and it leaves out the fields the account is not permitted to see. A report that names one opens with the name as the definition has it, and says that a field is missing there.
+3. **What there is.** One block is the report, and there is one: the list of its rows, or the summary by group. It names the entity, and holds stacks of the others: questions, columns, levels of sorting, measures, and conditions. A condition tests a field, or is "all of these", "any of these", "not true that", or "has at least one", for the rows of a list. A value is typed, picked by name, a day counted from the run, or the answer to a question.
+4. **What is offered.** Each field offers the tests that say something of it: the order of two locations says nothing, since it would be the order of their numbers. A definition from a file can still use one, and it opens with it. Two or more conditions in one place mean "all of these", with no block to say so.
+5. **Choosing a field.** An Item reaches about 70 fields, its own and those of its Instance, its Work, and its branches. The choice opens a box to type in, which filters by every word typed, whatever the accents and the case, and says how many are left. It works by keyboard alone: arrows, Home and End move, Enter takes, Escape leaves the field as it was. Each field is named with the way to it (`Instance · Work · Preferred title`). A list of up to eight choices opens as a plain list. Values of long lists, such as languages, are chosen the same way.
+6. **The value follows the field.** Once a field is chosen, the place of the value already has a box of its type: a list, a text, a number, a day, or an amount. Another value can be put over it, and it comes back when that one is taken away.
+7. **A field with no value.** The menu of a block that names a field that can be missing adds another to read in its place, up to four in all. Only fields of the same type are offered.
+8. **Questions.** A question is a block with its title. A comparison takes "the answer to" it. The name that joins the two in the definition is made by the editor and is not shown; two questions never share one.
+9. **What is not finished.** Reading the blocks says each place where something is missing (a field not chosen, an empty group, a block left outside the report) with the block it is in, and gives no definition until there is none. `RS3-04` shows it on the block.
+10. **Out of scope.** The messages of the library itself in both languages (`RS3-03`); running, warnings, and undoing across saves (`RS3-04`); the entities of loans and patrons (`RS4`), which come with the model.
+11. **Proof.** A browser test, in Chromium and Firefox, opens and reads back every report of the acceptance corpus that phase R1 delivers, every template of version 1 that converts, and reports drawn at random from the model among those that have a block for every part. It also proves that what has no block is refused, with the report that was there kept. It chooses a field by typing and builds a condition with keys alone, under the policy of the staff pages.

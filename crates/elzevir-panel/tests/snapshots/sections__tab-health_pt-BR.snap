@@ -1,16 +1,16 @@
 ---
 source: crates/elzevir-panel/tests/sections.rs
-expression: "screen(&panel, lang, (120, 34)).join(\"\\n\")"
+expression: "still(&panel, lang)"
 ---
   ▣ ELZEVIR  Biblioteca Horizonte                                                                              ● No ar
     1 Início          2 Saúde          3 Acesso         4 Backup         5 Versões        6 Serviço         7 Ajustes
   Tudo certo com o Elzevir
 
    Verificações                                              Arquivo de suporte
-   ● Banco de dados          Certo                           Reúne o estado do servidor e os eventos recentes em um
-   ● Busca do catálogo       Certo                           arquivo ZIP, sem senhas nem dados de leitores. Envie-o a
-   ● Integridade do banco    Certo                           quem ajuda a sua biblioteca. O arquivo é salvo na pasta
-   ● Catálogo responde       Certo                           em que este painel foi aberto.
+   ● Banco de dados          Certo                           Reúne o estado do servidor e os eventos recentes, sem
+   ● Busca do catálogo       Certo                           senhas nem dados de leitores. Envie-o a quem ajuda a sua
+   ● Integridade do banco    Certo                           biblioteca.
+   ● Catálogo responde       Certo
    ● Pasta da biblioteca     Certo
    ● Disco local             Certo
    ● Espaço livre            50.0 GiB

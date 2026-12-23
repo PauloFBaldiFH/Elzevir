@@ -9,6 +9,9 @@ use elzevir_app::notices::{NoticeFailure, NoticeId, PendingNotice, PlacedHoldAbo
 
 use super::*;
 
+mod failed;
+mod loan_notes;
+
 const DAY: &str = "2026-12-02";
 const ANA: Option<&str> = Some("ana@example.org");
 
