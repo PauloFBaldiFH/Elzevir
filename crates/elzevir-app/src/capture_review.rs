@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Deterministic, transient field comparison for an explicitly selected capture candidate.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use elzevir_domain::capture::{CaptureFields, GapRequest, capture_isbn};
+use elzevir_domain::capture::{CaptureFields, GapRequest, StatedText, capture_isbn};
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 use thiserror::Error;
 
@@ -56,6 +56,10 @@ pub struct CaptureReview {
     pub contributions: FieldStatus,
     /// Comparison of Instance ISBN sets.
     pub isbns: FieldStatus,
+    /// Comparison of each text that the publication states.
+    pub stated: BTreeMap<StatedText, FieldStatus>,
+    /// Comparison of the ordered Work languages.
+    pub languages: FieldStatus,
 }
 
 /// A capture selection cannot be reviewed.
@@ -99,6 +103,34 @@ fn headings(fields: &CaptureFields) -> Option<Vec<(elzevir_domain::catalog::Agen
             .map(|(kind, v)| (*kind, v.trim()))
             .collect()
     })
+}
+
+/// The texts that an edition has.
+pub(crate) fn stated_texts(
+    texts: [(StatedText, Option<String>); 6],
+) -> BTreeMap<StatedText, String> {
+    texts
+        .into_iter()
+        .filter_map(|(text, value)| Some((text, value?)))
+        .collect()
+}
+
+fn compare_stated(
+    photograph: &CaptureFields,
+    edition: &CaptureFields,
+) -> BTreeMap<StatedText, FieldStatus> {
+    let observed = |fields: &CaptureFields, text| -> Option<String> {
+        fields.observed(text).map(|value| value.trim().to_owned())
+    };
+    let status = |text| compare(observed(photograph, text), observed(edition, text));
+    StatedText::ALL
+        .into_iter()
+        .map(|text| (text, status(text)))
+        .collect()
+}
+
+fn languages(fields: &CaptureFields) -> Option<&[String]> {
+    (!fields.languages.is_empty()).then_some(fields.languages.as_slice())
 }
 
 fn isbn_set(fields: &CaptureFields) -> Option<BTreeSet<String>> {
@@ -159,6 +191,15 @@ impl CaptureLookup {
                 .filter(|(k, _)| *k == IdentifierKind::Isbn)
                 .map(|(_, v)| v)
                 .collect(),
+            stated: stated_texts([
+                (StatedText::Edition, view.edition),
+                (StatedText::Place, view.place),
+                (StatedText::Publisher, view.publisher),
+                (StatedText::Date, view.date),
+                (StatedText::Extent, view.extent),
+                (StatedText::Series, view.series),
+            ]),
+            languages: view.languages,
         };
         let mut review =
             self.review(photograph, edition, EditionOrigin::Local(id, view.version))?;
@@ -189,6 +230,8 @@ impl CaptureLookup {
             title: compare(photograph.observed_title(), edition.observed_title()),
             contributions: compare(headings(&photograph), headings(&edition)),
             isbns,
+            stated: compare_stated(&photograph, &edition),
+            languages: compare(languages(&photograph), languages(&edition)),
             photograph,
             edition,
             origin,

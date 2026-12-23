@@ -16,7 +16,7 @@ use elzevir_app::{
     capture_usage::AuditedProposal,
     staff::StaffId,
 };
-use elzevir_domain::catalog::AgentKind;
+use elzevir_domain::{capture::StatedText, catalog::AgentKind};
 use serde::Deserialize;
 use serde_json::json;
 use std::sync::Arc;
@@ -200,6 +200,13 @@ pub(super) struct Fields {
     title: Pick<String>,
     contributions: Pick<Vec<(AgentKind, String)>>,
     isbns: Pick<Vec<String>>,
+    edition: Pick<String>,
+    place: Pick<String>,
+    publisher: Pick<String>,
+    date: Pick<String>,
+    extent: Pick<String>,
+    series: Pick<String>,
+    languages: Pick<Vec<String>>,
 }
 
 impl From<Fields> for FieldChoices {
@@ -208,6 +215,16 @@ impl From<Fields> for FieldChoices {
             title: f.title.into(),
             contributions: f.contributions.into(),
             isbns: f.isbns.into(),
+            stated: [
+                (StatedText::Edition, f.edition.into()),
+                (StatedText::Place, f.place.into()),
+                (StatedText::Publisher, f.publisher.into()),
+                (StatedText::Date, f.date.into()),
+                (StatedText::Extent, f.extent.into()),
+                (StatedText::Series, f.series.into()),
+            ]
+            .into(),
+            languages: f.languages.into(),
         }
     }
 }

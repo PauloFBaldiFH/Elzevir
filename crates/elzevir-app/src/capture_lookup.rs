@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Read-only comparison of one photographic ISBN with institutional and external records.
 
-use elzevir_domain::capture::{CaptureFields, capture_isbn};
+use elzevir_domain::capture::{CaptureFields, StatedText, capture_isbn};
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 use thiserror::Error;
 
-use crate::capture_review::{CaptureReview, ReviewError};
+use crate::capture_review::{CaptureReview, ReviewError, stated_texts};
 use crate::catalog::{CatalogReadError, CatalogReader};
 use crate::drafts::{
     DRAFTS_PER_PAGE, Draft, DraftQuery, DraftSource, DraftSummary, SourceOutcome, SourceResult,
@@ -185,6 +185,15 @@ fn source_candidate(draft: Draft, isbn: &str) -> SourceCandidate {
                     .filter(|id| id.kind == IdentifierKind::Isbn)
                     .map(|id| id.value)
                     .collect(),
+                stated: stated_texts([
+                    (StatedText::Edition, native.instance.edition),
+                    (StatedText::Place, native.instance.place),
+                    (StatedText::Publisher, native.instance.publisher),
+                    (StatedText::Date, native.instance.date),
+                    (StatedText::Extent, native.instance.extent),
+                    (StatedText::Series, native.instance.series),
+                ]),
+                languages: native.languages,
             })
     } else {
         None
