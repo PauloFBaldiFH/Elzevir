@@ -177,9 +177,6 @@ fn four_reasons(data: &Path) -> i64 {
             from: None,
             until: None,
             note: None,
-            from: None,
-            until: None,
-            note: None,
             exception: None,
         }),
     );

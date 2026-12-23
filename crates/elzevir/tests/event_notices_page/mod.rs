@@ -143,9 +143,6 @@ fn renewal_and_hold(data: &Path, patron: PatronId) {
             from: None,
             until: None,
             note: None,
-            from: None,
-            until: None,
-            note: None,
             exception: None,
         }),
     ] {

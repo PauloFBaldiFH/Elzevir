@@ -76,6 +76,7 @@ fn hold(patron: PatronId, pickup: BranchId, at: Zoned) -> WriteCommand {
         from: None,
         until: None,
         note: None,
+        exception: None,
     }))
 }
 
