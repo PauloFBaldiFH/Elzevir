@@ -51,8 +51,13 @@ pub(super) fn account(library: &Library, login: &str, more: &[Permission]) -> i6
     }
 }
 
+/// Lets a debt over the limit pass through an exception.
+pub(super) fn allow_debts(library: &Library) {
+    turn(library, ALLOW, true);
+}
+
 /// A confirmed checkout of `barcode` by `actor` with `exception`.
-fn lend_as(
+pub(super) fn lend_as(
     library: &Library,
     actor: Option<i64>,
     barcode: &str,

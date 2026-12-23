@@ -66,7 +66,7 @@ fn the_desk_renews_an_overdue_loan_only_through_an_exception() {
     let patron = late(data.path());
     let (server, address) = start(data.path());
 
-    // Without the permission: the line says who can renew it, and no button does.
+    // Without the permission: the line says who can renew it, and the form asks for them.
     let at_desk = desk(address, patron, "cir");
     let refused = at_desk("renew%3A0001", "");
     assert!(
@@ -76,14 +76,11 @@ fn the_desk_renews_an_overdue_loan_only_through_an_exception() {
         ),
         "{refused}"
     );
-    assert!(
-        !refused.contains("value=\"renew-except:0001\""),
-        "{refused}"
-    );
-    // A forged exception is refused by the server, and nothing is renewed.
+    assert!(refused.contains("name=\"authorizer_login\""), "{refused}");
+    // An exception that nobody authorized is refused, and nothing is renewed.
     let forged = at_desk("renew-except%3A0001", "&exception_note=forged");
     assert!(
-        forged.contains("This account does not have the Desk exceptions permission"),
+        forged.contains("Nothing was done: the username and the password of who authorizes"),
         "{forged}"
     );
     assert!(!forged.contains("Renewed until"), "{forged}");
@@ -121,5 +118,19 @@ fn the_desk_renews_an_overdue_loan_only_through_an_exception() {
         history.contains("through a desk exception: Coursework."),
         "{history}"
     );
+    drop(server);
+}
+
+/// Someone with the permission authorizes the renewal at the operator's screen (item 39).
+#[test]
+fn an_overdue_loan_is_renewed_by_who_authorizes_it_there() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = late(data.path());
+    let (server, address) = start(data.path());
+    let renewed = desk(address, patron, "cir")(
+        "renew-except%3A0001",
+        "&exception_note=Exam+week&authorizer_login=exc&authorizer_password=synthetic-password",
+    );
+    assert!(renewed.contains("Renewed until"), "{renewed}");
     drop(server);
 }

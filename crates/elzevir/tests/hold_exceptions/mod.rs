@@ -69,14 +69,16 @@ fn a_refused_hold_is_placed_with_a_reason() {
     assert_status(&refused, 422);
     assert!(
         refused.contains("Next: ask someone with the Desk exceptions permission to open one")
-            && !refused.contains("value=\"place-except\""),
+            && refused.contains("name=\"authorizer_password\""),
         "{refused}"
     );
-    // An account without the permission that posts the exception by hand gets no further.
+    // Without who authorizes it, the exception gets no further.
     let refused = ask("bal", "place-except", "&exception_note=Teacher");
     assert_status(&refused, 422);
     assert!(
-        refused.contains("Next: ask someone with the Desk exceptions permission"),
+        refused.contains("Nothing was done: the username and the password of who authorizes")
+            && refused.contains("name=\"barcode\" value=\"0001\"")
+            && refused.contains(">Teacher</textarea>"),
         "{refused}"
     );
 
