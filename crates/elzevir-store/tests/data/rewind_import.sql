@@ -1,3 +1,9 @@
+-- Undo migration 272 (what the library expects of a record).
+DROP TABLE IF EXISTS record_defaults;
+DROP TABLE IF EXISTS instances_to_catalog;
+DROP TABLE IF EXISTS quality_misses;
+DROP TABLE IF EXISTS quality_rules;
+DROP TABLE IF EXISTS quality_settings;
 -- Undo migration 271 (its columns go with `circulation_settings` below).
 -- Undo migration 270 (its column goes with `circulation_settings` below).
 -- Undo migration 269 (its columns go with `circulation_settings` below).

@@ -171,6 +171,7 @@ pub mod print_settings;
 pub mod printing;
 pub mod profiles;
 pub mod purchase_suggestions;
+pub mod quality_rules;
 pub mod rdf;
 mod received_record;
 pub mod record_bin;

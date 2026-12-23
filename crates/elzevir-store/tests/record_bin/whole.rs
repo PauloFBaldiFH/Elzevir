@@ -270,6 +270,14 @@ const FATES: &[(&str, Fate)] = &[
         Elsewhere("records waiting for the index, emptied by it"),
     ),
     (
+        "quality_misses",
+        Computed("SELECT * FROM quality_misses WHERE instance_id = {instance}"),
+    ),
+    (
+        "instances_to_catalog",
+        Elsewhere("the cataloger's list, which a record back from the bin does not enter"),
+    ),
+    (
         "opac_copy_changes",
         Elsewhere("records waiting for the index, emptied by it"),
     ),

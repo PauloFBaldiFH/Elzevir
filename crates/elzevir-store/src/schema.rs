@@ -1183,6 +1183,9 @@ const MIGRATIONS: &[&str] = &[
     // 271: what a change of category gives the patron (patrons.md, item 58), two columns
     // added by `circulation_settings::add_category_move_columns` when missing.
     "SELECT 1;",
+    // 272: what the library expects of a record, and the records that miss it
+    // (docs/specs/catalog/quality-rules.md).
+    include_str!("quality_rules.sql"),
 ];
 
 /// The migration that creates `match_keys`.

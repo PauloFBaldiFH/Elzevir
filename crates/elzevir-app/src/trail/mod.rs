@@ -364,6 +364,12 @@ pub enum What {
         /// How many patron categories see what the rules hide.
         exempt_categories: usize,
     },
+    /// What the library expects of a record was saved (docs/specs/catalog/
+    /// quality-rules.md, item 15).
+    Expects {
+        /// How many properties are expected from then on.
+        properties: usize,
+    },
     /// A policy choice of the catalog was saved, or emptied back to Koha's default
     /// (policy-choices.md, item 30).
     ChoseForCatalog(crate::catalog_settings::CatalogChoice),
@@ -470,21 +476,34 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
         WriteCommand::Staff(crate::commands::StaffCommand::ActiveBranch(change)) => {
             What::ActiveBranch { branch: change.to }
         }
+        WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
+        command => catalog_choice(command).unwrap_or_else(|| done(None)),
+    }
+}
+
+/// The line of what the library chose for its catalog; `None` for any other command.
+fn catalog_choice(command: &WriteCommand) -> Option<What> {
+    match command {
         WriteCommand::OpacRules(crate::opac_rules::OpacRulesCommand::Save {
             rules,
             hide_emptied_records,
             exempt_categories,
             ..
-        }) => What::HidFromPublic {
+        }) => Some(What::HidFromPublic {
             rules: rules.len(),
             hides_emptied_records: hide_emptied_records.unwrap_or(true),
             exempt_categories: exempt_categories.len(),
-        },
-        WriteCommand::CirculationSettings(change) => settings(&entry.kind, change),
+        }),
+        WriteCommand::QualityRules(crate::quality_rules::QualityRulesCommand::Save {
+            rules,
+            ..
+        }) => Some(What::Expects {
+            properties: rules.len(),
+        }),
         WriteCommand::CatalogSettings(
             crate::catalog_settings::CatalogSettingsCommand::Choose { choice, .. },
-        ) => What::ChoseForCatalog(*choice),
-        _ => done(None),
+        ) => Some(What::ChoseForCatalog(*choice)),
+        _ => None,
     }
 }
 
