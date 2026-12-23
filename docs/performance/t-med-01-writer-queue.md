@@ -89,3 +89,20 @@ Three samples of 20 to 30 s on 2026-12-22, release (bench) profile, in a cloud c
 - The other batch that Pass 3 named (confirming a reviewed import page) was not measured. It is measured with this bench when it is built or changed.
 - The desks were measured at the store. HTTP, the page, and the network add their own time on top.
 - The busy answers were retried after 10 ms. A person reading the message and trying again takes longer, so the operator's wait in that case is longer than shown.
+
+## The change of many records (W3-05)
+
+`W3-05` changes one property in up to 5,000 records ([changing many records at once](../specs/catalog/record-batches.md)). Each record costs more than a patron: its image is read before and after, the change goes through the functions of the record form, and the record is indexed and checked against the quality rules again. Four loads were added to the bench, over 5,000 records with the descriptions of the Koha export: a text of the Instances ("text in 500 records", "text in 5,000 records") and a subject of the Works ("subject in 500 records", "subject in 5,000 records"). Each opens a new batch as soon as the last one ends.
+
+One run of 20 s for each load on 2026-12-23, release (bench) profile, in a cloud container with four cores, in milliseconds:
+
+| Load, slices of 50 | Checkouts | p50 | p95 | p99 | Maximum | Busy | One batch, median and longest |
+|---|---|---|---|---|---|---|---|
+| Nothing else | 9,600 | 8.5 | **14.0** | 16.6 | 24.8 | 0 | — |
+| Text in 500 records | 4,728 | 18.3 | **29.7** | 39.5 | 71.0 | 0 | 206 and 339 |
+| Text in 5,000 records | 3,808 | 21.1 | **33.6** | 43.9 | 60.1 | 0 | 2,189 and 2,499 |
+| Subject in 500 records | 4,360 | 19.2 | **33.1** | 43.0 | 62.1 | 0 | 220 and 430 |
+| Subject in 5,000 records | 3,752 | 22.1 | **39.2** | 50.7 | 99.7 | 0 | 2,318 and 2,578 |
+
+- **The batch stays inside the budget** of 50 ms at the 95th percentile, and no desk was told to try again. The size of the batch does not matter much, because the desk waits for a slice.
+- **The slice is of 50 records.** A first run with slices of 100 gave 39.8 ms at the 95th percentile with the text in 500 records, against 29.7 ms with 50, and a batch of 500 took 151 ms instead of 206. The smaller slice leaves room for a slower machine, and 5,000 records still take less than 3 s with eight desks at work.
