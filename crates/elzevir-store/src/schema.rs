@@ -1234,6 +1234,8 @@ const MIGRATIONS: &[&str] = &[
     // 286: why a rule restricted a patron (suspension.md, items 25 to 27), a column added by
     // `restrictions::add_origin` when missing.
     "",
+    // 287: the login of the servers records are copied from (copy-cataloging.md, item 10).
+    include_str!("source_server_logins.sql"),
 ];
 
 /// The migration that creates `match_keys`.

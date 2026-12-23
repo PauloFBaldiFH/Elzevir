@@ -1,3 +1,5 @@
+-- Undo migration 287 (the login of the servers records are copied from).
+DROP TABLE source_server_logins;
 -- Undo migration 286 (why a rule restricted a patron).
 ALTER TABLE patron_restrictions DROP COLUMN origin;
 -- Undo migration 285 (the choice to require a payment method).
