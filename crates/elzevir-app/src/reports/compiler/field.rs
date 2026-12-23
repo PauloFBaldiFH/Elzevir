@@ -7,7 +7,9 @@ use super::joins::{Builder, From, Reached, rows};
 use super::text::{TextOrder, YEAR};
 use super::{Statement, described};
 use crate::reports::definition::Reach;
-use crate::reports::model::{CodeList, DayPart, EntryOf, FixedList, Kind, Pick, Rows, Source, Stored};
+use crate::reports::model::{
+    CodeList, DayPart, EntryOf, FixedList, Kind, Pick, Rows, Source, Stored,
+};
 
 /// A field as expressions. An expression is NULL when the row is not there.
 pub(super) struct FieldSql {
