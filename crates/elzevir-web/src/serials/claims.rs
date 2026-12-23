@@ -39,6 +39,11 @@ pub(crate) fn claims_issues(state: &AppState, session: &ActiveSession) -> bool {
     state.serial_claims.is_some() && session.identity.can(Permission::ClaimIssues)
 }
 
+/// The page on the claimable issues of `vendor`.
+pub(super) fn vendor_url(vendor: VendorId) -> String {
+    format!("{PATH}?fornecedor={}", vendor.0)
+}
+
 /// What the page reads and writes through.
 struct Ports {
     claims: Arc<dyn SerialClaims>,

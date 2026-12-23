@@ -985,7 +985,7 @@ fn serials(values: &mut Values) -> Vec<(&'static str, Setting)> {
 }
 
 /// `[notices]`: where answers and returned mail go (notices.md, items 18a and 18b), and the
-/// report of overdue notices on paper (item 33e). An
+/// report of overdue notices on paper (item 33e), and who gets a copy of them (item 18d). An
 /// address that does not read as one stays in `[koha_legacy]`.
 fn notices(values: &mut Values) -> Option<Section> {
     let mut settings = Vec::new();
@@ -993,6 +993,7 @@ fn notices(values: &mut Values) -> Option<Section> {
         ("ReplytoDefault", "email_reply_to"),
         ("ReturnpathDefault", "email_return_path"),
         ("AddressForFailedOverdueNotices", "overdue_report_to"),
+        ("NoticeBcc", "notice_copy_to"),
     ] {
         let address = values.get(name).trim();
         if elzevir_domain::acquisitions::vendor::Contact::accepts_email(address) {
@@ -1207,20 +1208,59 @@ fn form_fields(
     use elzevir_domain::patron_form::FormField;
     let named: Vec<&str> = text.split('|').map(str::trim).collect();
     let chosen = FormField::ALL.into_iter().filter(|field| {
-        let columns: &[&str] = match field {
-            FormField::FirstName => &["firstname"],
-            FormField::PreferredName => &["preferred_name"],
-            // Koha has no column for them: they are additional fields there.
-            FormField::Cpf | FormField::ExternalId => return false,
-            FormField::DateOfBirth => &["dateofbirth"],
-            FormField::Email => &["email"],
-            FormField::SecondEmail => &["emailpro"],
-            FormField::Phone => &["phone", "mobile", "phonepro"],
-            FormField::Address => crate::patron_sheet::ADDRESS,
-            FormField::StaffNote => &["borrowernotes"],
-        };
+        let columns = form_columns(*field);
         let fed: Vec<(&str, bool)> = columns.iter().map(|c| (*c, named.contains(c))).collect();
-        takes(&fed)
+        !fed.is_empty() && takes(&fed)
+    });
+    OptionSet::of(chosen.map(FormField::name)).map(ChoiceValue::OptionSet)
+}
+
+/// Koha's columns of `borrowers` that make a field of the patron form; none for a field that
+/// is an additional one there.
+const fn form_columns(field: elzevir_domain::patron_form::FormField) -> &'static [&'static str] {
+    use elzevir_domain::patron_form::FormField;
+    match field {
+        FormField::FirstName => &["firstname"],
+        FormField::PreferredName => &["preferred_name"],
+        FormField::Cpf | FormField::ExternalId => &[],
+        FormField::DateOfBirth => &["dateofbirth"],
+        FormField::Email => &["email"],
+        FormField::SecondEmail => &["emailpro"],
+        FormField::Phone => &["phone", "mobile", "phonepro"],
+        FormField::Address => crate::patron_sheet::ADDRESS,
+        FormField::StaffNote => &["borrowernotes"],
+    }
+}
+
+/// The fields the desk form folds, from Koha's two preferences on the same question
+/// (docs/specs/circulation/patron-form.md, item 14): the ones in a section the full form
+/// `collapsed` and, when the library chose what its `quick` form shows, the ones it does not
+/// show there.
+///
+/// Koha: `memberentrygen.tt`, the sections of `CollapseFieldsPatronAddForm` joined by commas
+/// and the columns of `PatronQuickAddFields` joined by bars.
+fn folded_fields(collapsed: &str, quick: &str) -> Option<crate::circulation_settings::ChoiceValue> {
+    use crate::circulation_settings::{ChoiceValue, OptionSet};
+    use elzevir_domain::patron_form::FormField;
+    let sections: Vec<&str> = collapsed.split(',').map(str::trim).collect();
+    let shown: Vec<&str> = quick
+        .split('|')
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .collect();
+    let chosen = FormField::ALL.into_iter().filter(|field| {
+        let section = match field {
+            FormField::FirstName | FormField::PreferredName | FormField::DateOfBirth => "identity",
+            FormField::Email | FormField::SecondEmail | FormField::Phone => "primary_contact",
+            FormField::Address => "primary_address",
+            FormField::StaffNote => "lib_setup",
+            FormField::Cpf | FormField::ExternalId => "additional",
+        };
+        let left_out = !shown.is_empty()
+            && !form_columns(*field)
+                .iter()
+                .any(|column| shown.contains(column));
+        sections.contains(&section) || left_out
     });
     OptionSet::of(chosen.map(FormField::name)).map(ChoiceValue::OptionSet)
 }
@@ -1279,15 +1319,22 @@ fn choice_value(
     values: &Values,
 ) -> Option<crate::circulation_settings::ChoiceValue> {
     use crate::circulation_settings::{ChoiceValue, OptionName};
-    if choice == elzevir_data::policy_choice::ChoiceKey::NoticeEmail {
-        // A preference the dump lacks has Koha's default.
-        let read = |name| {
-            if values.has(name) {
-                values.get(name)
-            } else {
-                koha_syspref(name).map_or("", |syspref| syspref.default)
-            }
-        };
+    use elzevir_data::policy_choice::ChoiceKey;
+    // A preference the dump lacks has Koha's default.
+    let read = |name| {
+        if values.has(name) {
+            values.get(name)
+        } else {
+            koha_syspref(name).map_or("", |syspref| syspref.default)
+        }
+    };
+    if choice == ChoiceKey::PatronFoldedFields {
+        return folded_fields(
+            read("CollapseFieldsPatronAddForm"),
+            read("PatronQuickAddFields"),
+        );
+    }
+    if choice == ChoiceKey::NoticeEmail {
         return koha_notice_email(
             read("EmailFieldPrimary"),
             read("EmailFieldPrecedence"),
@@ -1686,6 +1733,7 @@ mod tests {
             ("ReplytoDefault", " atendimento@example.org"),
             ("ReturnpathDefault", "devolvidos@example.org"),
             ("AddressForFailedOverdueNotices", "avisos@example.org"),
+            ("NoticeBcc", "copias@example.org"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -1742,14 +1790,15 @@ mod tests {
             table(
                 "email_reply_to = \"atendimento@example.org\"\n\
                  email_return_path = \"devolvidos@example.org\"\n\
-                 overdue_report_to = \"avisos@example.org\""
+                 overdue_report_to = \"avisos@example.org\"\n\
+                 notice_copy_to = \"copias@example.org\""
             )
             .into()
         );
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 32);
+        assert_eq!(config.report.placed.len(), 33);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -1842,6 +1891,61 @@ mod tests {
 
     /// patron-form.md, item 9: any column of a field makes it required; only every one of
     /// them leaves it out; the rest has no field here.
+    #[test]
+    fn koha_two_ways_of_shortening_the_form_become_the_folded_fields() {
+        use crate::circulation_settings::ChoiceValue;
+        let folded = |prefs: &[(&str, &str)]| {
+            let config = prefs_config(&preferences(prefs));
+            let found = config
+                .report
+                .policy_choices
+                .iter()
+                .find(|(choice, _)| choice.0.key() == "circulation.enrolment.patron_folded_fields")
+                .map(|(_, value)| *value);
+            match found {
+                Some(ChoiceValue::OptionSet(set)) => {
+                    let mut names = set.names();
+                    names.sort_unstable();
+                    names
+                }
+                other => panic!("not a set: {other:?}"),
+            }
+        };
+        let collapsed = "CollapseFieldsPatronAddForm";
+        let quick = "PatronQuickAddFields";
+        assert_eq!(folded(&[(collapsed, "")]), Vec::<&str>::new());
+        assert_eq!(
+            folded(&[(collapsed, "primary_address,alt_contact,lib_setup,messaging")]),
+            ["address", "staff_note"]
+        );
+        assert_eq!(
+            folded(&[(collapsed, "identity"), (quick, "")]),
+            ["date_of_birth", "first_name", "preferred_name"]
+        );
+        assert_eq!(
+            folded(&[(quick, "firstname|mobile|city|sex")]),
+            [
+                "cpf",
+                "date_of_birth",
+                "email",
+                "external_id",
+                "preferred_name",
+                "second_email",
+                "staff_note"
+            ]
+        );
+        assert_eq!(
+            folded(&[
+                (collapsed, "primary_address"),
+                (
+                    quick,
+                    "firstname|preferred_name|dateofbirth|email|emailpro|phone|address|borrowernotes"
+                )
+            ]),
+            ["address", "cpf", "external_id"]
+        );
+    }
+
     #[test]
     fn the_columns_of_the_patron_form_become_its_fields() {
         use crate::circulation_settings::{Choice, ChoiceKey, ChoiceValue};

@@ -4,12 +4,12 @@
 //! waits on the database for it, and read again after each change, so a search asks the
 //! new list without a restart.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use elzevir_app::source_servers::{
     MAX_ASKED, ServerCommand, ServerEntry, ServerError, ServerId, ServerOutput, ServerRecords,
-    ServerState, SourceServer, SourceServers,
+    SourceServer, SourceServers, asked_by,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_sources::DraftServer;
@@ -19,6 +19,8 @@ use elzevir_sources::DraftServer;
 pub(crate) struct Directory {
     store: Arc<dyn SourceServers>,
     servers: RwLock<Vec<SourceServer>>,
+    /// The marks of each operator who searched since the start.
+    marks: RwLock<HashMap<StaffId, BTreeMap<ServerId, bool>>>,
 }
 
 impl Directory {
@@ -37,26 +39,32 @@ impl Directory {
         Ok(Self {
             store,
             servers: RwLock::new(servers),
+            marks: RwLock::default(),
         })
     }
 
-    /// The servers in use that answer with `records`, in the order they are asked.
-    pub(crate) fn asked(&self, records: ServerRecords) -> Vec<DraftServer> {
+    /// The servers that answer with `records` and that `staff` asks, in order.
+    pub(crate) fn asked(&self, staff: StaffId, records: ServerRecords) -> Vec<DraftServer> {
+        // Marks that cannot be read leave the library's own choice.
+        let marks = self.marks(staff).unwrap_or_default();
         asked(
             &self.servers.read().unwrap_or_else(PoisonError::into_inner),
+            &marks,
             records,
         )
     }
 }
 
-/// Of `servers`, those in use that answer with `records`, in order, at most [`MAX_ASKED`].
-pub(crate) fn asked(servers: &[SourceServer], records: ServerRecords) -> Vec<DraftServer> {
-    servers
-        .iter()
-        .map(|server| &server.entry)
-        .filter(|entry| entry.records == records && entry.state == ServerState::InUse)
+/// Of `servers`, those a search of `records` asks with `marks`, in order, at most
+/// [`MAX_ASKED`].
+pub(crate) fn asked(
+    servers: &[SourceServer],
+    marks: &BTreeMap<ServerId, bool>,
+    records: ServerRecords,
+) -> Vec<DraftServer> {
+    asked_by(servers, marks, records)
         .take(MAX_ASKED)
-        .map(DraftServer::from)
+        .map(|server| DraftServer::from(&server.entry))
         .collect()
 }
 
@@ -83,7 +91,16 @@ impl SourceServers for Directory {
     }
 
     fn marks(&self, staff: StaffId) -> Result<BTreeMap<ServerId, bool>, ServerError> {
-        self.store.marks(staff)
+        let known = self.marks.read().unwrap_or_else(PoisonError::into_inner);
+        if let Some(marks) = known.get(&staff) {
+            return Ok(marks.clone());
+        }
+        drop(known);
+        // Read under the lock, so that a mark made meanwhile is not lost.
+        let mut known = self.marks.write().unwrap_or_else(PoisonError::into_inner);
+        let marks = self.store.marks(staff)?;
+        known.insert(staff, marks.clone());
+        Ok(marks)
     }
 
     fn change_server(
@@ -91,7 +108,15 @@ impl SourceServers for Directory {
         staff: Option<StaffId>,
         command: ServerCommand,
     ) -> Result<ServerOutput, ServerError> {
+        let marks = command.is_mark();
         let output = self.store.change_server(staff, command)?;
+        if marks {
+            if let Some(staff) = staff {
+                let mut known = self.marks.write().unwrap_or_else(PoisonError::into_inner);
+                known.remove(&staff);
+            }
+            return Ok(output);
+        }
         // Read under the lock, so that of two changes the later list stays.
         let mut servers = self.servers.write().unwrap_or_else(PoisonError::into_inner);
         *servers = self.store.servers()?;
@@ -101,7 +126,9 @@ impl SourceServers for Directory {
 
 #[cfg(test)]
 mod tests {
-    use elzevir_app::source_servers::{RecordCharset, RecordSyntax, ServerAccess, Z3950Access};
+    use elzevir_app::source_servers::{
+        RecordCharset, RecordSyntax, ServerAccess, ServerState, Z3950Access,
+    };
     use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
     use super::*;
@@ -125,7 +152,7 @@ mod tests {
 
     fn names(directory: &Directory, records: ServerRecords) -> Vec<String> {
         directory
-            .asked(records)
+            .asked(StaffId(1), records)
             .iter()
             .map(|server| server.name().to_owned())
             .collect()
@@ -141,7 +168,8 @@ mod tests {
         let db = rusqlite::Connection::open(&path).unwrap();
         db.execute_batch(
             "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'keeper', 'x');
-             INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'catalog_servers');",
+             INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'catalog_servers'),
+                 (1, 'cataloguing');",
         )
         .unwrap();
         let file = vec![
@@ -167,6 +195,16 @@ mod tests {
                 .unwrap();
         }
         assert_eq!(names(&directory, Bibliographic), ["Off"]);
+        // The operator's own choice counts from the next search on, and can be taken back.
+        let off = servers[1].id;
+        for (mark, expected) in [(Some(false), &[][..]), (None, &["Off"][..])] {
+            let command = ServerCommand::Mark {
+                id: off,
+                asked: mark,
+            };
+            directory.change_server(Some(StaffId(1)), command).unwrap();
+            assert_eq!(names(&directory, Bibliographic), expected);
+        }
         // A second start with the same file keeps what the library decided.
         let again = Directory::open(store, file).unwrap();
         assert_eq!(names(&again, Bibliographic), ["Off"]);
@@ -189,7 +227,7 @@ mod tests {
                 ),
             })
             .collect();
-        let asked = asked(&servers, ServerRecords::Bibliographic);
+        let asked = asked(&servers, &BTreeMap::new(), ServerRecords::Bibliographic);
         assert_eq!(asked.len(), MAX_ASKED);
         assert_eq!(asked.last().unwrap().name(), "s21");
     }

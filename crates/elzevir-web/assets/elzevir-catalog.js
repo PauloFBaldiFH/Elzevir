@@ -1338,10 +1338,13 @@ async function openNew(url, place) {
   pileStep("check");
 }
 
-async function newFamily(isbn) {
+// `content` starts the family with the default values of that content type, and with
+// nothing of the previous record (record-creation.md, item 41).
+async function newFamily(isbn, content) {
   const params = new URLSearchParams();
   const previous = recalled(PREVIOUS);
-  if (previous) params.set("from", previous);
+  if (content) params.set("comecar", content);
+  else if (previous) params.set("from", previous);
   // A scanned ISBN the catalog does not have (bipe.md, item 10).
   if (isbn) params.set("isbn", isbn);
   const query = params.toString();
@@ -1498,6 +1501,45 @@ async function submitNew(form, options = {}) {
   showAlert(form, form.dataset.failed);
 }
 
+// "Keep as default values": the form's values start the next records of its content type
+// (record-creation.md, items 38 to 40). A type that has a set already asks for a second
+// press, which names the version it replaces.
+async function keepDefaults(form, button) {
+  clearErrors(form);
+  const answered = form.querySelector(".defaults-answer");
+  const say = (text) => {
+    answered.textContent = text;
+    answered.hidden = false;
+  };
+  answered.hidden = true;
+  form.querySelector(".form-alert").hidden = true;
+  const body = createBody(form);
+  if (button.dataset.replaces) body.replaces = Number(button.dataset.replaces);
+  delete button.dataset.replaces;
+  button.textContent = button.dataset.keep;
+  let response;
+  try {
+    response = await fetch("/equipe/acervo/nova/padrao", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": document.querySelector(".catalog")?.dataset.csrf ?? "" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    showAlert(form, form.dataset.failed);
+    return;
+  }
+  const answer = await response.json().catch(() => null);
+  if (response.ok && answer) return say(answer.message);
+  if (response.status === 409 && answer?.replaces) {
+    button.dataset.replaces = String(answer.replaces);
+    button.textContent = button.dataset.replace;
+    return say(answer.message);
+  }
+  if (response.status === 422 && answer?.errors) return showFieldErrors(form, answer);
+  showAlert(form, form.dataset.failed);
+}
+
 // The records the new one may repeat go above the form's buttons, never in its place.
 function showDuplicates(form, html, sent) {
   pendingCreation.set(form, sent);
@@ -1615,11 +1657,78 @@ async function askSource(station, slot, params) {
   slot.dataset.query = params.toString();
 }
 
+// Which servers this operator's search asks (copy-cataloging.md, items 4c to 4f). Each box
+// is kept at once; the servers still asked keep their answers, and one just ticked answers
+// the search already made.
+async function keepChoice(station, change, focused) {
+  const box = station.querySelector(".draft-choice-box");
+  const choice = box.querySelector(".draft-choice");
+  const body = JSON.stringify({ records: choice.dataset.records, ...change });
+  const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
+  let html = null;
+  try {
+    const response = await fetch("/equipe/acervo/servidores-da-busca", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "content-type": "application/json", "x-elzevir-csrf": token },
+      body,
+    });
+    if (response.ok) html = await response.text();
+  } catch {
+    // Said below, as any other failure.
+  }
+  if (html === null) {
+    const ticked = change.server && choice.querySelector(`[data-server="${change.server}"]`);
+    if (ticked) ticked.checked = !change.asked;
+    const said = choice.querySelector(".draft-choice-said");
+    said.textContent = choice.dataset.failed;
+    said.hidden = false;
+    return;
+  }
+  const answer = document.createElement("template");
+  // Server-rendered by Askama, which escapes every value.
+  answer.innerHTML = html;
+  const held = box.contains(document.activeElement);
+  box.replaceChildren(...answer.content.querySelector(".draft-choice-box").childNodes);
+  box.querySelector(".draft-choice").open = true;
+  if (held) (box.querySelector(focused) ?? box.querySelector("summary")).focus();
+  const list = station.querySelector(".draft-sources");
+  const before = new Map([...list.children].map((slot) => [slot.dataset.server, slot]));
+  const added = [];
+  list.replaceChildren(...[...answer.content.querySelectorAll(".draft-source")].map((slot) => {
+    const kept = before.get(slot.dataset.server);
+    if (!kept) {
+      added.push(slot);
+      return slot;
+    }
+    kept.dataset.source = slot.dataset.source;
+    return kept;
+  }));
+  if (station.dataset.asked === undefined) return;
+  for (const slot of added) askSource(station, slot, new URLSearchParams(station.dataset.asked));
+}
+
+// One change after the other, so that the last answer shows them all.
+const choicesWaiting = new WeakMap();
+function changeChoice(station, change, focused) {
+  if (!station) return;
+  const next = (choicesWaiting.get(station) ?? Promise.resolve()).then(() => keepChoice(station, change, focused));
+  choicesWaiting.set(station, next);
+}
+
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || !input.matches(".draft-choice [data-server]")) return;
+  const server = Number(input.dataset.server);
+  changeChoice(input.closest(".draft-station, .authority-station"), { server, asked: input.checked }, `[data-server="${server}"]`);
+});
+
 function searchStation(form) {
   const station = stationOf(form);
   if (!station) return;
   station.querySelector(".draft-query-error").hidden = true;
   const params = stationQuery(station);
+  station.dataset.asked = params.toString();
   for (const slot of station.querySelectorAll(".draft-source")) askSource(station, slot, params);
 }
 
@@ -1647,6 +1756,7 @@ function searchAuthorities(form) {
   const params = new URLSearchParams();
   params.set("name", row.querySelector('[data-name="heading"]').value);
   params.set("class", row.querySelector('[data-name="kind"]').value);
+  station.dataset.asked = params.toString();
   for (const slot of station.querySelectorAll(".draft-source")) askSource(station, slot, params);
 }
 
@@ -1789,6 +1899,12 @@ document.addEventListener("click", (event) => {
         form.querySelector(".form-discard").hidden = true;
         form.querySelector(".form-field :is(input, textarea, select)")?.focus();
         break;
+      case "keep-defaults":
+        keepDefaults(form, action);
+        break;
+      case "start-with":
+        newFamily(null, action.dataset.content);
+        break;
       case "photo-open":
       case "photo-read":
       case "photo-discard":
@@ -1805,6 +1921,9 @@ document.addEventListener("click", (event) => {
         break;
       case "draft-search":
         searchStation(form);
+        break;
+      case "draft-choice-reset":
+        changeChoice(action.closest(".draft-station, .authority-station"), {}, "summary");
         break;
       case "draft-more":
         nextPage(form, action);

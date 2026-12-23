@@ -30,6 +30,14 @@ pub(crate) struct Catalog {
     pub(crate) reads: AtomicUsize,
     /// What [`CatalogReader::deletion_preview`] answers, by its block.
     pub(crate) deletions: Mutex<Vec<elzevir_app::block_deletion::DeletionPreview>>,
+    /// What [`CatalogReader::merge_preview`] answers, by the two blocks: the one that stays
+    /// first.
+    pub(crate) merges: Mutex<
+        Vec<(
+            [elzevir_domain::statement::EntityRef; 2],
+            elzevir_app::record_merge::MergePreview,
+        )>,
+    >,
 }
 
 impl CatalogReader for Catalog {
@@ -235,6 +243,20 @@ impl CatalogReader for Catalog {
             .iter()
             .find(|preview| preview.block == block)
             .cloned())
+    }
+
+    fn merge_preview(
+        &self,
+        kept: elzevir_domain::statement::EntityRef,
+        absorbed: elzevir_domain::statement::EntityRef,
+    ) -> Result<Option<elzevir_app::record_merge::MergePreview>, CatalogReadError> {
+        Ok(self
+            .merges
+            .lock()
+            .unwrap()
+            .iter()
+            .find(|(pair, _)| *pair == [kept, absorbed])
+            .map(|(_, preview)| preview.clone()))
     }
 
     fn codes(&self) -> Result<CodeLists, CatalogReadError> {
@@ -624,6 +646,8 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::Restore(_)
             | Edit::RestoreDeletion(_)
             | Edit::FinishCataloging(_)
+            | Edit::AddDeskRecord(_)
+            | Edit::ReviewDeskRecord(_)
             | Edit::PurgeDeletion(_)
             | Edit::UndoSave(_)
             | Edit::DeleteItems(_) => 1,
@@ -1767,6 +1791,8 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             CatalogOutput::Restored(elzevir_app::record_bin::Restored::default())
         }
         Edit::FinishCataloging(instance) => CatalogOutput::CatalogingFinished(*instance),
+        Edit::AddDeskRecord(_) => desk_record_added(),
+        Edit::ReviewDeskRecord(review) => CatalogOutput::DeskRecordReviewed(review.instance),
         Edit::PurgeDeletion(_) => CatalogOutput::Purged(elzevir_app::record_bin::Purged::default()),
         Edit::UndoSave(_) => CatalogOutput::Undone(elzevir_app::undo::Undone::default()),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
@@ -1794,6 +1820,15 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             instance: InstanceId(902),
         },
         Edit::Inventory(scan) => inventoried(scan.barcodes.len()),
+    }
+}
+
+/// A minimal record of the desk.
+const fn desk_record_added() -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::Record {
+        work: WorkId(1),
+        instance: InstanceId(1),
+        items: Vec::new(),
     }
 }
 
