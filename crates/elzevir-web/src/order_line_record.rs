@@ -126,22 +126,23 @@ pub(crate) fn field_of(error: &FieldError) -> &'static str {
     }
 }
 
-/// The stored records the typed one may repeat, each with the line's form for it
+/// The stored records the new one may repeat, each with the line's form for it, `form`
+/// followed by the record's number
 /// (record-creation.md, items 30 to 32).
 pub(crate) async fn duplicates(
     state: &AppState,
     record: NewRecord,
-    new_line: &str,
+    form: &str,
 ) -> Vec<OrderLineDuplicate> {
     let t = &state.inner.i18n;
     look_up(state, Created::Family(Box::new(record)))
         .await
         .into_iter()
-        .map(|candidate| view(t, &candidate, new_line))
+        .map(|candidate| view(t, &candidate, form))
         .collect()
 }
 
-fn view(t: &I18n, candidate: &Candidate, new_line: &str) -> OrderLineDuplicate {
+fn view(t: &I18n, candidate: &Candidate, form: &str) -> OrderLineDuplicate {
     OrderLineDuplicate {
         title: candidate.title.clone(),
         detail: [candidate.work.agent.clone(), candidate.date.clone()]
@@ -153,7 +154,7 @@ fn view(t: &I18n, candidate: &Candidate, new_line: &str) -> OrderLineDuplicate {
             Likeness::SameIsbn(_) => "duplicates-why-isbn",
             Likeness::SameTitleAndAuthor => "duplicates-why-title",
         }),
-        use_url: format!("{new_line}?registro={}", candidate.instance.0),
+        use_url: format!("{form}{}", candidate.instance.0),
         open_url: page(candidate),
     }
 }
