@@ -14,6 +14,7 @@ use std::path::Path;
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::patron_fields::{FieldChange, FieldKind, FieldOption, PatronFieldSpec};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -158,8 +159,8 @@ fn a_class_is_extended_and_given_back() {
     assert!(preview.contains("name=\"seen\" value=\"60\""));
     assert_eq!(
         preview.matches("Aluno").count(),
-        51,
-        "50 shown and the category"
+        52,
+        "50 shown and the category, to choose who and to give"
     );
     assert!(
         ana.page(LIST).contains("No change of many patrons yet"),
@@ -199,6 +200,150 @@ fn a_class_is_extended_and_given_back() {
     let again = ana.post(&format!("{LIST}/1/desfazer"), "");
     assert_eq!(status(&again), 409, "{again}");
     assert!(again.contains("had already been undone"));
+}
+
+/// Adds a second category and branch, two additional fields and notices of the new category
+/// to the library; the classes are options 1 and 2 of field 1.
+fn grow(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::CreateBranch {
+            name: "Biblioteca Leste".to_owned(),
+        }),
+    );
+    submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Professor".to_owned(),
+            enrolment: Enrolment::Until(date(2099, 6, 30)),
+        })),
+    );
+    let field = |name: &str, kind, unique| {
+        PatronCommand::ChangeField(Box::new(FieldChange::Create(PatronFieldSpec {
+            name: name.to_owned(),
+            kind,
+            repeatable: false,
+            unique,
+            required: false,
+            category: None,
+            opac_shown: false,
+            searchable: false,
+            printed_on_cards: false,
+        })))
+    };
+    let options = ["7A", "8A"].map(|label| FieldOption {
+        id: None,
+        label: label.to_owned(),
+    });
+    for command in [
+        field("Turma", FieldKind::List(options.to_vec()), false),
+        field("Matrícula", FieldKind::Text, true),
+    ] {
+        submit(&store, WriteCommand::Patrons(command));
+    }
+    store.shutdown().unwrap();
+}
+
+/// Items 22, 25 and 26: the category asks once what the patrons take from it, the preview
+/// and the History name everything, and the undoing gives it back.
+#[test]
+fn a_category_asks_once_and_is_said_by_its_name() {
+    let dir = tempfile::tempdir().unwrap();
+    library(dir.path());
+    grow(dir.path());
+    let (_server, address) = start(dir.path());
+    let ana = Desk::new(address, "ana");
+    let who = "way=cards&cards=1%0D%0A2&what=category";
+    for (new, why) in [("", "The new category is missing"), ("9", "category")] {
+        let refused = ana.post(NEW, &format!("{who}&new_category={new}"));
+        assert_eq!(status(&refused), 422, "{refused}");
+        assert!(refused.contains(why), "{refused}");
+    }
+
+    let asked = ana.post(NEW, &format!("{who}&new_category=2"));
+    assert_eq!(status(&asked), 200, "{asked}");
+    assert!(asked.contains("End the enrolment on 2099-06-30"), "{asked}");
+    assert!(asked.contains("Use the notices of the category in place of each"));
+    assert!(
+        !asked.contains("name=\"seen\""),
+        "no preview before the answer"
+    );
+
+    let answered = format!("{who}&new_category=2&moved_to=2&take_expiry=1");
+    let preview = ana.post(NEW, &answered);
+    assert!(preview.contains("Change 2 patrons"), "{preview}");
+    assert!(preview.contains("Aluno, enrolled until 2098-12-31"));
+    assert!(preview.contains("Professor, enrolled until 2099-06-30"));
+    let again = between(&preview, "name=\"take_expiry\" value=\"1\"", '>');
+    assert_eq!(again, "", "the button sends the answer again");
+    assert!(
+        preview.contains("name=\"take_expiry\" value=\"1\" checked"),
+        "and the question stays, to answer otherwise"
+    );
+
+    let done = ana.post(NEW, &format!("{answered}&seen=2"));
+    assert_eq!(status(&done), 303, "{done}");
+    let batch = ana.page(&format!("{LIST}/1"));
+    assert!(
+        batch.contains("Category: Professor, with the enrolment until 2099-06-30"),
+        "{batch}"
+    );
+    let history = ana.page("/equipe/leitores/1/historico");
+    assert!(history.contains("Changed in batch 1:"), "{history}");
+    for said in ["Aluno", "Professor", "2098-12-31", "2099-06-30"] {
+        assert!(history.contains(said), "{said}: {history}");
+    }
+    assert_eq!(status(&ana.post(&format!("{LIST}/1/desfazer"), "")), 303);
+    let preview = ana.post(NEW, &answered);
+    assert!(preview.contains("Aluno, enrolled until 2098-12-31"));
+}
+
+/// Items 21, 23 and 24: only the option marked counts, a field with a value of each patron
+/// is not offered, and leaving a field empty is said on purpose.
+#[test]
+fn a_branch_and_a_field_change_by_their_names() {
+    let dir = tempfile::tempdir().unwrap();
+    library(dir.path());
+    grow(dir.path());
+    let (_server, address) = start(dir.path());
+    let ana = Desk::new(address, "ana");
+    let form = ana.page(NEW);
+    assert!(form.contains("value=\"field-1\""), "{form}");
+    assert!(!form.contains("value=\"field-2\""), "{form}");
+
+    let who = "way=cards&cards=1%0D%0A2&expires=2099-12-31&new_category=2";
+    let branch = format!("{who}&what=branch&new_branch=2");
+    let preview = ana.post(NEW, &branch);
+    assert!(preview.contains("Biblioteca Central") && preview.contains("Biblioteca Leste"));
+    assert_eq!(status(&ana.post(NEW, &format!("{branch}&seen=2"))), 303);
+    assert!(ana.page(LIST).contains("Home branch: Biblioteca Leste"));
+
+    let field = format!("{who}&what=field-1");
+    for wrong in ["", "&value-1=2&clear-1=1"] {
+        let refused = ana.post(NEW, &format!("{field}{wrong}"));
+        assert_eq!(status(&refused), 422, "{refused}");
+        assert!(refused.contains("Give Turma a value"), "{refused}");
+    }
+    for (value, said) in [
+        ("&value-1=2", "Turma: 8A"),
+        ("&clear-1=1", "Turma: (blank)"),
+    ] {
+        let done = ana.post(NEW, &format!("{field}{value}&seen=2"));
+        assert_eq!(status(&done), 303, "{done}");
+        assert!(ana.page(LIST).contains(said), "{said}");
+        let history = ana.page("/equipe/leitores/1/historico");
+        assert!(history.contains(said), "{history}");
+    }
+    for unknown in ["field-2", "field-9", "field-x", "other"] {
+        let refused = ana.post(NEW, &format!("{who}&what={unknown}&value-2=x"));
+        assert_eq!(status(&refused), 422, "{unknown}: {refused}");
+    }
 }
 
 /// A list says who was not found; the preview that moved comes back; and what is out of
