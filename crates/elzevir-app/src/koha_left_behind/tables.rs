@@ -97,8 +97,6 @@ topics! {
         OpenReturnClaims,
     }
     SetUpAgain {
-        /// The Z39.50 and SRU servers records are searched in.
-        RecordServers,
         /// The mail servers set on Koha's screens.
         MailServers,
         /// The self-check and gate accounts.
@@ -378,7 +376,9 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "user_permissions"
         | "virtualshelfcontents"
         | "virtualshelfshares"
-        | "virtualshelves" => Place::Switch,
+        | "virtualshelves"
+        | "z3950servers"
+        | "z3950servers_branches" => Place::Switch,
 
         "borrower_attribute_types" => Place::Read(Table::AttributeTypes),
         "authorised_values" => Place::Read(Table::AuthorisedValues),
@@ -518,13 +518,11 @@ pub(super) fn place(table: &str) -> Option<Place> {
         | "tags"
         | "tags_approval"
         | "tags_index"
-        | "ticket_updates"
-        | "z3950servers_branches" => Place::Detail,
+        | "ticket_updates" => Place::Detail,
 
         "pending_offline_operations" => counted(Topic::OfflineOperations),
         "borrower_modifications" => counted(Topic::PatronChanges),
 
-        "z3950servers" => counted(Topic::RecordServers),
         "smtp_servers" => counted(Topic::MailServers),
         "sip_accounts" => counted(Topic::SipAccounts),
 

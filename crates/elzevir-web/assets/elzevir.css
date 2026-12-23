@@ -422,6 +422,8 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .assistant-reasons { display: grid; gap: 6px; margin: 6px 0; padding: 0; list-style: none; font-size: 0.82rem; }
 .assistant-reasons li { padding-inline-start: 8px; border-inline-start: 3px solid var(--elzevir-color-border-strong); }
 .assistant-reasons li[data-tone="refused"] { border-color: var(--elzevir-color-out-text); }
+.assistant .assistant-confirm { border-color: var(--elzevir-color-primary); background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+.assistant-outcome { margin: 0 0 6px; }
 .assistant-log .assistant-about { margin: 0 0 4px; text-align: end; font-size: 0.82rem; color: var(--elzevir-color-muted); }
 .assistant-holdings { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.82rem; }
 .assistant-log .assistant-holdings li { padding: 0; border: 0; }
@@ -1419,6 +1421,7 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .item-pill[data-level]:focus-visible { outline: 3px solid var(--work-accent); outline-offset: 2px; }
 .choosing-source { outline: 2px dashed var(--work-accent); outline-offset: 2px; }
 .keys-status { margin: 0.25rem 0; padding: 0.35rem 0.6rem; border-left: 3px solid var(--work-accent); }
+.keys-status.floating { position: fixed; bottom: 16px; left: 50%; z-index: 30; transform: translateX(-50%); margin: 0; background: var(--hub-bg); box-shadow: var(--shadow-card); pointer-events: none; }
 .card.focused { border-color: var(--pill-text); box-shadow: 0 26px 52px -12px rgba(15, 23, 42, 0.24), 0 0 0 2.5px color-mix(in srgb, var(--pill-text) 32%, transparent); }
 .dimmed { opacity: 0.35; }
 /* A lit chain (listagem.md, item 45j): at once, with no transition. */
@@ -1760,6 +1763,17 @@ a.card-works { text-decoration: none; }
 .call-profile label { display: grid; gap: 4px; align-content: end; }
 .call-profile :is(input, select) { width: 100%; min-width: 0; box-sizing: border-box; }
 .call-profile .call-wide { grid-column: 1 / -1; }
+/* These fields have no type, so the rule of the form's text fields misses them. */
+.call-profile input:not([type=checkbox]) { padding: 8px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); }
+.call-builder { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
+.call-builder ol { list-style: none; margin: 0; padding: 0; }
+.call-builder li { display: grid; grid-template-columns: minmax(11rem, 1.4fr) 1fr 1fr auto; gap: 8px; align-items: end; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
+.call-profile .call-part-use { display: flex; align-items: center; gap: 8px; min-height: 32px; }
+.call-profile .call-part-use input { width: auto; }
+.call-part-moves { display: flex; gap: 4px; }
+.call-part-moves button { min-width: 32px; min-height: 32px; }
+.call-builder li:not(:has(:checked)) > :not(.call-part-use) { display: none; }
+@media (max-width: 40rem) { .call-builder li { grid-template-columns: 1fr 1fr; } .call-part-use { grid-column: 1 / -1; } }
 .grid-suggestion { margin: 0 0 8px; }
 .item-grid .grid-signal { min-width: 0; width: 1.2rem; }
 .item-grid .grid-signal .signal-icon { margin-right: 0; }
@@ -2514,8 +2528,11 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 .moving-item .family-grid[data-lit] .card-auth.drop-ready { opacity: 1; }
 .moving-item .card-auth.drop-ready { outline: 2px dashed var(--work-accent); outline-offset: 3px; }
 .moving-item .card-auth.drop-over { outline-style: solid; }
-.card-instance > .card-top[draggable="true"] { cursor: grab; }
-.card-instance > .card-top[draggable="true"]:active { cursor: grabbing; }
+.moving-item .family-grid[data-lit] .card-hub.drop-ready { opacity: 1; }
+.moving-item .card-hub.drop-ready { outline: 2px dashed var(--hub-accent); outline-offset: 3px; }
+.moving-item .card-hub.drop-over { outline-style: solid; box-shadow: 0 0 0 6px var(--hub-pill), var(--shadow-card); }
+.card > .card-top[draggable="true"] { cursor: grab; }
+.card > .card-top[draggable="true"]:active { cursor: grabbing; }
 .work-empty { margin: 8px 0 6px; font-size: 0.82rem; }
 .work-empty-add { padding: 2px 10px; border: 1px dashed var(--inst-border); border-radius: 6px; background: transparent; color: var(--inst-accent); font: inherit; font-size: 0.75rem; font-weight: 700; cursor: pointer; }
 .move-emptied { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--work-border); border-radius: 8px; background: var(--work-bg); font-size: 0.88rem; }
@@ -2548,6 +2565,25 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 .delete-form h3 { margin: 10px 0 4px; font-size: 0.9rem; }
 .delete-form ul { display: grid; gap: 4px; margin: 0; padding-left: 1.2rem; font-size: 0.88rem; }
 .delete-going p, .delete-withheld, .delete-done p { margin: 8px 0 0; font-size: 0.88rem; }
+/* Merging two blocks (docs/specs/catalog/record-merge.md, section 8). */
+.move-dialog:has(.record-merge-form) { width: min(720px, calc(100vw - 32px)); max-height: min(90dvh, 48rem); overflow-y: auto; }
+/* The buttons stay in view: the focus on Cancel must not scroll the choices away. */
+.record-merge-form .move-actions { position: sticky; bottom: -20px; padding: 12px 0; background: var(--card-bg); }
+.record-merge-form h3 { margin: 14px 0 4px; font-size: 0.9rem; }
+.record-merge-form section p, .record-merge-form section ul, .record-merge-form section dl { margin: 0 0 6px; font-size: 0.88rem; overflow-wrap: anywhere; }
+.record-merge-form section ul { display: grid; gap: 4px; padding-left: 1.2rem; }
+.merge-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; font-size: 0.88rem; }
+.merge-choice legend { padding: 0 4px; font-weight: 600; }
+.merge-choice label { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.merge-side { color: var(--text-muted); font-size: 0.78rem; }
+.merge-gains dt { color: var(--text-muted); font-weight: 600; }
+.merge-gains dd { margin: 0 0 4px; }
+.merge-whole { margin: 12px 0 0; font-size: 0.85rem; }
+.merge-whole table { width: 100%; margin-top: 8px; border-collapse: collapse; table-layout: fixed; }
+.merge-whole th, .merge-whole td { padding: 6px 8px; border-top: 1px solid var(--elzevir-color-border); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.merge-whole p { margin: 0; }
+.merge-whole .merge-differs > th { font-weight: 700; text-decoration: underline; }
+@media (max-width: 560px) { .merge-choice { grid-template-columns: 1fr; } }
 /* Turning a Hub into a series (series.md, items 4 to 6). */
 .hub-warning { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; padding: 6px 8px; border-radius: 8px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.78rem; line-height: 1.35; }
 .hub-warning .badge-icon { flex: none; width: 14px; height: 14px; margin-top: 1px; }

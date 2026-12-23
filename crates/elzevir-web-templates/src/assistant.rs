@@ -3,7 +3,7 @@
 
 use askama::Template;
 
-use crate::{I18n, SituationRow};
+use crate::{I18n, Notice, SituationRow};
 
 /// A record under an answer.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
@@ -109,6 +109,8 @@ pub struct AssistantTurn {
     /// The numbers of the cards of the patrons it read. The page asks for each card by its
     /// own route (section 5.6, item 7).
     pub patrons: Vec<u64>,
+    /// The numbers of the cards of what it prepared, by a route of their own too.
+    pub proposals: Vec<u64>,
 }
 
 /// A patron the search of the panel found.
@@ -166,6 +168,159 @@ pub struct AssistantPatronCard<'a> {
     pub situation: Vec<SituationRow>,
     /// The hour of the reading.
     pub read_at: String,
+}
+
+/// A loan that would be renewed.
+#[derive(Clone, Eq, PartialEq)]
+pub struct AssistantRenewalRow {
+    /// The title.
+    pub title: String,
+    /// The Item's barcode.
+    pub barcode: String,
+    /// When it is due.
+    pub before: String,
+    /// The new due day.
+    pub after: String,
+    /// The fine of the period that ends.
+    pub fine: Option<String>,
+    /// Whether the new due day is past too.
+    pub still_overdue: bool,
+}
+
+/// The renewal of a patron's loans, as it was prepared.
+#[derive(Clone, Eq, PartialEq)]
+pub struct AssistantRenewalCard {
+    /// The patron's record.
+    pub href: String,
+    /// Name.
+    pub name: String,
+    /// Library card number.
+    pub cardnumber: String,
+    /// The loans that would be renewed.
+    pub rows: Vec<AssistantRenewalRow>,
+    /// Why the others would not, each reason with its loans.
+    pub not_renewed: Vec<(String, String)>,
+    /// The hour until which it may be confirmed.
+    pub until: String,
+}
+
+/// A prepared renewal where it is now.
+#[derive(Template)]
+#[template(path = "staff_assistant_renewal.html")]
+pub struct AssistantRenewal<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Its number in the conversation.
+    pub number: u64,
+    /// The card.
+    pub card: &'a AssistantRenewalCard,
+    /// Why it can no longer be confirmed, unless it can.
+    pub standing: Option<String>,
+    /// What it did.
+    pub outcome: &'a [Notice],
+}
+
+impl AssistantRenewal<'_> {
+    /// `key` with the number of loans that would be renewed.
+    fn count(&self, key: &str) -> String {
+        let count = u64::try_from(self.card.rows.len()).unwrap_or(u64::MAX);
+        self.t.get_numbers(key, &[("count", count)])
+    }
+
+    fn days(&self, row: &AssistantRenewalRow) -> String {
+        let days = [("before", row.before.as_str()), ("after", &row.after)];
+        self.t.get_texts("assistant-renewal-days", &days)
+    }
+
+    fn not_renewed(&self, loans: &str, why: &str) -> String {
+        let texts = [("loans", loans), ("why", why)];
+        self.t.get_texts("assistant-renewal-not", &texts)
+    }
+}
+
+/// A field that would change.
+#[derive(Clone, Eq, PartialEq)]
+pub struct AssistantEditRow {
+    /// Its name in the form.
+    pub label: String,
+    /// Its value now.
+    pub before: Option<String>,
+    /// Its value after.
+    pub after: Option<String>,
+}
+
+/// A subject that would be added.
+#[derive(Clone, Eq, PartialEq)]
+pub struct AssistantSubject {
+    /// Its heading.
+    pub heading: String,
+    /// What it names and its thesaurus.
+    pub detail: String,
+}
+
+/// What an edit of a record would change.
+#[derive(Clone, Eq, PartialEq)]
+pub enum AssistantEdits {
+    /// Fields of one text.
+    Fields(Vec<AssistantEditRow>),
+    /// More subjects.
+    Subjects {
+        /// The ones that would be added.
+        added: Vec<AssistantSubject>,
+        /// The headings the work has now.
+        existing: Vec<String>,
+    },
+}
+
+/// The edit of a record, as it was prepared.
+#[derive(Clone, Eq, PartialEq)]
+pub struct AssistantEditCard {
+    /// The record in the catalog.
+    pub href: String,
+    /// Its title.
+    pub title: String,
+    /// What changes.
+    pub edits: AssistantEdits,
+    /// How many editions show it, when it is of the work.
+    pub editions: Option<usize>,
+    /// The hour until which it may be confirmed.
+    pub until: String,
+}
+
+/// A prepared edit where it is now.
+#[derive(Template)]
+#[template(path = "staff_assistant_edit.html")]
+pub struct AssistantEdit<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Its number in the conversation.
+    pub number: u64,
+    /// The card.
+    pub card: &'a AssistantEditCard,
+    /// Why it can no longer be confirmed, unless it can.
+    pub standing: Option<String>,
+    /// What it did.
+    pub outcome: &'a [Notice],
+    /// The page that undoes it.
+    pub undo: Option<&'a str>,
+}
+
+impl AssistantEdit<'_> {
+    fn count(&self, key: &str, count: usize) -> String {
+        let count = u64::try_from(count).unwrap_or(u64::MAX);
+        self.t.get_numbers(key, &[("count", count)])
+    }
+
+    fn editions(&self) -> Option<String> {
+        let editions = self.card.editions?;
+        Some(self.count("assistant-edit-editions", editions))
+    }
+
+    /// A value in the message `key`, or that there is none.
+    fn value(&self, key: &str, value: Option<&str>) -> String {
+        let empty = self.t.get("assistant-edit-empty");
+        self.t.get_with(key, "value", value.unwrap_or(&empty))
+    }
 }
 
 /// The turns of a conversation.

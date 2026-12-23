@@ -1,10 +1,22 @@
--- Undo migration 289 (the renewal by the patron).
+-- Undo migration 291 (the renewal by the patron).
 ALTER TABLE patron_categories DROP COLUMN self_renewal;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_before;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_after;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_debt;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_questions;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_refusal;
+-- Undo migration 290 (the loan, enrolment and hold choices that elzevir.toml could already set).
+ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
+ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;
+ALTER TABLE circulation_settings DROP COLUMN patrons_suspend_holds;
+ALTER TABLE circulation_settings DROP COLUMN enrolment_renewal_base;
+ALTER TABLE circulation_settings DROP COLUMN record_local_use;
+ALTER TABLE circulation_settings DROP COLUMN on_site_checkouts;
+ALTER TABLE circulation_settings DROP COLUMN patrons_control_automatic_renewal;
+ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_notices;
+ALTER TABLE circulation_settings DROP COLUMN automatic_renewal_base;
+ALTER TABLE circulation_settings DROP COLUMN renewal_base;
+-- Undo migration 289 (its column goes with `circulation_settings` below).
 -- Undo migration 288 (`patron_batch_rows`).
 DROP TABLE patron_batch_rows;
 -- Undo migration 287 (the loans by the day they were made).

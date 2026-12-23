@@ -221,8 +221,9 @@ impl Counts {
 /// to who answers any of its three kinds, and shows each its own.
 fn answers(count: Count, state: &AppState, session: &ActiveSession) -> bool {
     match count {
-        Count::DetailRequests => crate::staff_bar::manages_patrons(state, session),
-        Count::EnrolmentsEnding => crate::staff_bar::manages_patrons(state, session),
+        Count::DetailRequests | Count::EnrolmentsEnding => {
+            crate::staff_bar::manages_patrons(state, session)
+        }
         // A library that takes no registration has no such list.
         Count::SelfRegistrations => {
             state.registration.is_some() && crate::staff_bar::manages_patrons(state, session)
