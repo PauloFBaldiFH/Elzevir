@@ -12,9 +12,8 @@
       "nota": "A page of another site cannot read the API in the browser (api.md, item 5), while a program can. Which sites may comes with the accounts for other systems."
     },
     "AccountAutoReconcile": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Today a credit waits until staff use it to pay a charge (account.md). Using it by itself changes what the patron owes, so each institution chooses, among the choices about money."
+      "destino": "escolha",
+      "nota": "`circulation.debt.auto_use_credits` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/account.md, item 40), set under Administration."
     },
     "AcqCreateItem": {
       "destino": "config",
@@ -421,9 +420,8 @@
       "nota": "A sign-in that works is not recorded today; a refused one is (staff-profiles.md, item 25). Who entered and when is personal data of staff, so keeping it is a choice of the group \"Staff and access\"."
     },
     "AutoApprovePatronProfileSettings": {
-      "destino": "config",
-      "campo": "[opac] approve_details",
-      "nota": "1 becomes true. See docs/specs/opac/patron-account.md, item 50."
+      "destino": "escolha",
+      "nota": "`opac.account.approve_details` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 50), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "autoBarcode": {
       "destino": "config",
@@ -2052,14 +2050,12 @@
       "nota": "Content and carrier are shown with an icon and its name together (listing.md), so there is no icon alone to hide."
     },
     "NoRefundOnLostFinesPaidAge": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A lost item that comes back is refunded however long it took, as in Koha by default (lost-items.md, item 16). A term for the refund, once the copy was already replaced, becomes a choice of the debt rules."
+      "destino": "escolha",
+      "nota": "`circulation.debt.paid_lost_refund_days` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/lost-items.md, item 16), set under Administration."
     },
     "NoRefundOnLostReturnedItemsAge": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A lost item that comes back is refunded however long it took, as in Koha by default (lost-items.md, item 16). A term for the refund, once the copy was already replaced, becomes a choice of the debt rules."
+      "destino": "escolha",
+      "nota": "`circulation.debt.lost_refund_days` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/lost-items.md, item 16), set under Administration."
     },
     "NoRenewalBeforePrecision": {
       "destino": "fixo",
@@ -2515,14 +2511,12 @@
       "nota": "Each platform has its own contract and its own way of lending. The title may be in the catalog with its link, which already counts as available (search-and-record.md, item 24)."
     },
     "OpacPasswordChange": {
-      "destino": "config",
-      "campo": "[opac] password_change",
-      "nota": "0 becomes false; on is the default. The per-category categories.change_password is not carried. See docs/specs/opac/patron-account.md, item 59."
+      "destino": "escolha",
+      "nota": "`opac.account.password_change` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 59), set under Administration > Policy choices; the switch saves the value Koha had. The per-category categories.change_password is not carried."
     },
     "OPACPatronDetails": {
-      "destino": "config",
-      "campo": "[opac] patron_details",
-      "nota": "0 becomes false; on is the default. See docs/specs/opac/patron-account.md, item 47."
+      "destino": "escolha",
+      "nota": "`opac.account.patron_details` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 47), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "OPACpatronimages": {
       "destino": "fora-v1",
@@ -4095,14 +4089,12 @@
       "nota": "It belongs to self-service in the browser. Self-service terminals work through SIP2 today (sip2.md)."
     },
     "WhenLostChargeReplacementFee": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Marking an item on loan as lost charges its replacement price, as in Koha by default (lost-items.md, item 4). A school that asks for another copy instead of money needs it off, so it becomes a choice of the debt rules."
+      "destino": "escolha",
+      "nota": "`circulation.debt.charge_lost_items` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/lost-items.md, item 4), set under Administration."
     },
     "WhenLostForgiveFine": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "The overdue fine stays when the item is declared lost, as in Koha by default (lost-items.md, item 4). Charging only the replacement becomes a choice of the debt rules (decision D2)."
+      "destino": "escolha",
+      "nota": "`circulation.debt.forgive_lost_item_fine` of data/elzevir/policy-choices.json, in the group \"Debt and fines\" (docs/specs/circulation/lost-items.md, item 4), set under Administration."
     },
     "XSLTDetailsDisplay": {
       "destino": "plataforma",

@@ -252,9 +252,10 @@ async fn end(
 mod tests {
     use elzevir_app::circulation_settings::{
         ChoiceKey, ChoiceValue, CirculationSettingsCommand, CirculationSettingsError, Impact,
-        LoggedChange,
+        LoggedChange, Policies, PolicyRows,
     };
     use elzevir_app::desk_exceptions::ExceptionReason;
+    use elzevir_domain::opac_policy::{OpacFile, OpacPolicy};
 
     use super::*;
 
@@ -273,21 +274,34 @@ mod tests {
         }
 
         fn policy_in_force(&self) -> Result<CirculationPolicy, CirculationSettingsError> {
+            Ok(self.policies_in_force()?.circulation)
+        }
+
+        fn rows(&self) -> Result<PolicyRows, CirculationSettingsError> {
             let Some(saved) = self.0 else {
                 return Self::unread();
             };
-            let row = CirculationRow {
-                service_idle: Some(saved),
-                ..CirculationRow::EMPTY
-            };
-            Ok(CirculationPolicy::resolve(
-                &CirculationFile::default(),
-                &row,
-            ))
+            Ok(PolicyRows {
+                circulation: CirculationRow {
+                    service_idle: Some(saved),
+                    ..CirculationRow::EMPTY
+                },
+                ..PolicyRows::EMPTY
+            })
         }
 
-        fn file_policy(&self) -> CirculationPolicy {
-            CirculationPolicy::koha_defaults()
+        fn resolved(&self, rows: &PolicyRows) -> Policies {
+            Policies {
+                circulation: CirculationPolicy::resolve(
+                    &CirculationFile::default(),
+                    &rows.circulation,
+                ),
+                opac: OpacPolicy::resolve(&OpacFile::default(), &rows.opac),
+            }
+        }
+
+        fn file_policies(&self) -> Policies {
+            self.resolved(&PolicyRows::EMPTY)
         }
 
         fn impact(
