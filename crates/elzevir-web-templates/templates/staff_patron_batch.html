@@ -1,0 +1,29 @@
+{% extends "staff_base.html" %}
+{% block scope %}leitores{% endblock %}
+{% block title %}{{ t.get_numbers("patron-batch-title", [("batch", batch.id as u64)]) }}{% endblock %}
+{% block content %}
+<div class="registries">
+<p><a href="/equipe/leitores/lotes">{{ t.get("patron-batches-title") }}</a></p>
+<h1>{{ t.get_numbers("patron-batch-title", [("batch", batch.id as u64)]) }}</h1>
+{% if let Some(notice) = notice %}<p class="codes-alert {% if notice.refused %}codes-refused{% else %}codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+<p>{{ batch.change }}</p>
+<p class="muted">{{ batch.about }}</p>
+<p>{{ batch.state }}</p>
+{% if let Some(line) = undone %}<p>{{ line }}</p>{% endif %}
+{% if let Some(text) = changed_since %}<p>{{ text }}</p>{% endif %}
+{% if to_undo > 0 %}
+<details class="patron-batch-undo">
+  <summary>{{ t.get("patron-batch-undo") }}</summary>
+  <p>{{ t.get_numbers("patron-batch-undo-hint", [("count", to_undo as u64)]) }}</p>
+  <form method="post" action="/equipe/leitores/lotes/{{ batch.id }}/desfazer">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit">{{ t.get_numbers("patron-batch-undo-do", [("count", to_undo as u64)]) }}</button>
+  </form>
+</details>
+{% endif %}
+{% if rows.is_empty() %}<p class="muted">{{ t.get("patron-batch-nobody") }}</p>{% else %}
+{% include "patron_batch_rows.html" %}
+{% include "patron_batch_pages.html" %}
+{% endif %}
+</div>
+{% endblock %}

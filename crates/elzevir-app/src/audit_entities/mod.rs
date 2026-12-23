@@ -485,6 +485,8 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::Restore(_)
         | CatalogCommand::RestoreDeletion(_)
         | CatalogCommand::FinishCataloging(_)
+        | CatalogCommand::AddDeskRecord(_)
+        | CatalogCommand::ReviewDeskRecord(_)
         | CatalogCommand::PurgeDeletion(_)
         | CatalogCommand::ConfirmIdentifier(_)
         | CatalogCommand::ConfirmIdentifiers(_)
@@ -658,6 +660,14 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
                     .flat_map(|closed| closed.holds.iter().map(|hold| hold.0)),
             )
             .or(Untouched::Run),
+        PatronCommand::Batch(_) => as_variant!(output, PatronOutput::Batch).map_or(
+            Touched::Nothing(Untouched::Run),
+            |slice| {
+                Touches::default()
+                    .ids(E::Patron, slice.changed.iter().map(|id| id.0))
+                    .or(Untouched::Run)
+            },
+        ),
     }
 }
 
