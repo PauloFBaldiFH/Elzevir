@@ -586,7 +586,7 @@ A report can ask something each time it runs ("Report definition", item 6). `elz
 The lines of a report, on the page that asks its questions.
 
 1. **A page of it.** 50 lines, or 20, 100, or 200 as the operator picks, with the number of lines of the whole report, which page it is, and how many there are. Nothing is a sample and nothing is cut without being said. If lines went away meanwhile and the page asked for is past the end, the last page is shown.
-2. **Sorting.** The heading of a column sorts the report by it, smallest or earliest first, and again for the other way round. Lines that tie follow the order the author gave. A class of the product follows the order of its list, not of its names. The whole report is sorted, not the page, and it goes back to its first page. The saved report does not change.
+2. **Sorting.** The heading of a column sorts the report by it, smallest or earliest first, and again for the other way round. Lines that tie follow the order the author gave. A class of the product follows the order of its list, not of its names. The whole report is sorted, not the page, and it goes back to its first page. The saved report does not change. The order stays when the operator goes to another page, changes the size of the page, or downloads the file.
    - The headings of a summary sort it too, by a group or by a measure, so the largest count is two presses away. A summary without groups is one line and has none.
    - A report that keeps only its first lines has no such headings: another order would keep other lines.
 3. **The same answers.** Pages and headings use the answers the report ran with, not what was typed over them since. Only **Run report** takes new ones.

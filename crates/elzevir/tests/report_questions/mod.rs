@@ -4,6 +4,7 @@
 
 mod blocks;
 mod files;
+mod pressed;
 
 use std::fmt::Write as _;
 use std::net::SocketAddr;
@@ -285,7 +286,7 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
     assert_eq!(barcodes(&last)[..2], ["C1200", "C1196"]);
     assert!(last.contains(r#"aria-sort="descending"><button name="sort" value="1">Barcode"#));
     assert!(last.contains(r#"<input type="hidden" name="q.branch" value="72">"#));
-    assert!(last.contains(r#"<input type="hidden" name="sort" value="-1">"#));
+    assert!(last.contains(r#"<input type="hidden" name="sorted" value="-1">"#));
     assert!(last.contains("<option selected>20</option>"));
     // Every line ties, so they follow the author's order.
     assert_eq!(barcodes(&page("sort=2"))[..2], ["C0004", "C0008"]);

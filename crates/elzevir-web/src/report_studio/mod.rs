@@ -86,7 +86,10 @@ pub(crate) struct Input {
     csv_bom: bool,
     page: String,
     size: String,
+    /// The heading that was pressed.
     sort: String,
+    /// The order the lines had, which stays when another button is pressed.
+    sorted: String,
 }
 
 impl Default for Input {
@@ -112,6 +115,7 @@ impl Default for Input {
             page: String::new(),
             size: String::new(),
             sort: String::new(),
+            sorted: String::new(),
         }
     }
 }
