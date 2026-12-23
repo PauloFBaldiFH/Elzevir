@@ -846,13 +846,7 @@ pub fn plan_with(
     serials::subscriptions::routing::read(&tables.rows, &mut plan);
     serials::issues::read(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
-    currencies::read(&tables.rows, &mut plan);
-    budgets::read(&tables.rows, &mut plan);
-    vendors::read(&tables.rows, &mut plan);
-    invoices::read(&tables.rows, &mut plan);
-    baskets::read(&tables.rows, &mut plan);
-    order_lines::read(&tables.rows, &mut plan);
-    order_claims::read(&tables.rows, &mut plan);
+    acquisitions(&tables.rows, &mut plan);
     lists::read(&tables.rows, zone, &mut plan);
     print_settings::read(&tables.rows, &mut plan);
     label_layouts::read(&tables.rows, &mut plan);
@@ -872,6 +866,17 @@ pub fn plan_with(
     place_names::read(&tables.rows, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
     Ok(plan)
+}
+
+/// The tables of the acquisitions module. The orders name the vendors and the funds.
+fn acquisitions(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    currencies::read(rows, plan);
+    budgets::read(rows, plan);
+    vendors::read(rows, plan);
+    invoices::read(rows, plan);
+    baskets::read(rows, plan);
+    order_lines::read(rows, plan);
+    order_claims::read(rows, plan);
 }
 
 /// The cell `column` as trimmed text; `None` when NULL, empty or not UTF-8.
