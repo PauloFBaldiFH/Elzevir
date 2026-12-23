@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The tools of the assistant over a real database and a real index, with a fictional
-//! catalog (docs/specs/interface/assistant.md, sections 5.2 and 5.3).
+//! catalog (docs/specs/interface/assistant.md, sections 5.2 to 5.8).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -11,9 +11,11 @@
 mod fictional_catalog;
 
 use elzevir_app::advanced_search::Mode;
-use elzevir_app::assistant::guide::{Opening, Place, ScreenEntry, SystemGuide, Topic, TopicKind};
+use elzevir_app::assistant::guide::{
+    DeskCount, DeskCounts, Opening, Place, ScreenEntry, SystemGuide, Topic, TopicKind,
+};
 use elzevir_app::assistant::tools::{Tool, Toolbox};
-use elzevir_app::assistant::{Call, References, SearchShown, Shown};
+use elzevir_app::assistant::{Call, ItemSide, References, SearchShown, Shown};
 use elzevir_app::catalog::{CatalogCommand, CatalogReader as _, NewInstance, NewInstanceOfWork};
 use elzevir_app::search::Sort;
 use elzevir_domain::catalog::InstanceId;
@@ -43,6 +45,18 @@ impl SystemGuide for Registries {
             ),
             screen("Etiquetas", "imprimir", Opening::Closed(Vec::new())),
         ]
+    }
+
+    fn desk(&self) -> DeskCounts {
+        DeskCounts {
+            branch: Some("Sucursal do Cais".to_owned()),
+            counts: vec![DeskCount {
+                text: "Nenhuma reserva para separar".to_owned(),
+                count: 0,
+                list: calendar(),
+            }],
+            ..DeskCounts::default()
+        }
     }
 
     fn topics(&self) -> Vec<Topic> {
@@ -78,6 +92,8 @@ struct Library {
     _dir: tempfile::TempDir,
     store: ElzevirStore,
     index: TantivyIndex,
+    /// Whether the operator may open the hold queues.
+    sees_holds: bool,
 }
 
 fn library() -> Library {
@@ -93,6 +109,7 @@ fn library() -> Library {
         _dir: dir,
         store,
         index,
+        sees_holds: true,
     }
 }
 
@@ -110,7 +127,10 @@ impl Library {
             listing: &self.store,
             guide: &Registries,
             patrons: None,
-            items: None,
+            items: Some(ItemSide {
+                loans: &self.store,
+                sees_holds: self.sees_holds,
+            }),
         };
         let call = Call {
             id: "call-1".to_owned(),
@@ -283,6 +303,61 @@ fn a_record_is_read_by_a_reference_of_the_conversation_only() {
     };
     assert_eq!((shown.line.items, shown.line.available), (3, 2));
     assert_eq!(shown.holdings.len(), 2);
+}
+
+#[test]
+fn an_item_is_read_by_its_barcode_and_the_queue_only_by_whoever_may_open_it() {
+    let mut library = library();
+    let mut references = References::default();
+    for unknown in ["FIC99", "Varanda", "", &"9".repeat(65)] {
+        let asked = json!({ "barcode": unknown });
+        let (refused, read, shown) = library.call(&mut references, Tool::ItemSituation, &asked);
+        assert!(refused && shown.is_none(), "{unknown}: {read}");
+    }
+    let asked = json!({ "barcode": " FIC00 " });
+    let (refused, read, shown) = library.call(&mut references, Tool::ItemSituation, &asked);
+    assert!(!refused, "{read}");
+    assert_eq!(
+        read,
+        json!({
+            "record": "r1", "title": read["title"], "date": read["date"], "can_be_lent": true,
+            "statuses": [], "due": null, "home_branch": "Biblioteca Fictícia",
+            "branch_where_it_is": "Biblioteca Fictícia", "location": "FICA",
+            "call_number": read["call_number"], "holds_in_queue": { "of_the_title": 0 },
+        })
+    );
+    let Some(Shown::Record(shown)) = shown else {
+        panic!("no record for the screen");
+    };
+    // The card counts the title's Items and shows the one that was asked for.
+    assert_eq!(read["title"], shown.line.title);
+    assert!(shown.line.items > 1);
+    assert_eq!(shown.holdings.iter().map(|one| one.items).sum::<usize>(), 1);
+
+    library.sees_holds = false;
+    let (_, read, _) = library.call(&mut references, Tool::ItemSituation, &asked);
+    assert!(read["holds_in_queue"]["of_the_title"].is_null(), "{read}");
+    assert!(read["holds_in_queue"]["not_shown"].is_string(), "{read}");
+}
+
+#[test]
+fn a_counter_of_zero_is_an_answer_with_its_list() {
+    let library = library();
+    let mut references = References::default();
+    let (refused, read, _) = library.call(&mut references, Tool::DeskCounts, &json!({}));
+    assert!(!refused);
+    assert_eq!(
+        read,
+        json!({
+            "branch": "Sucursal do Cais", "incomplete": false,
+            "counters": [
+                { "text": "Nenhuma reserva para separar", "count": 0, "name": "Calendário", "reference": "s1" },
+            ],
+        })
+    );
+    assert_eq!(references.place("s1"), Some(&calendar()));
+    let extra = json!({ "branch": "outra" });
+    assert!(library.call(&mut references, Tool::DeskCounts, &extra).0);
 }
 
 #[test]

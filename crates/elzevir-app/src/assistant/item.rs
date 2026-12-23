@@ -2,6 +2,7 @@
 //! `item_situation`: one Item by its barcode (docs/specs/interface/assistant.md, section
 //! 5.7). It never says who has the Item or who waits for it.
 
+use elzevir_domain::catalog::InstanceId;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -15,9 +16,11 @@ use crate::loans::LoanDesk;
 
 /// Longest title told, in characters.
 const MAX_TITLE: usize = 200;
+/// Longest date of publication told, in characters.
+const MAX_DATE: usize = 40;
 
 pub(super) const DESCRIPTION: &str = "Reads one Item (one physical copy) by its barcode: whether \
-it can be lent, its statuses, when it is due, where it belongs and where it is, and how many holds \
+it can be lent, its statuses (an empty list when there is nothing to note), when it is due, where it belongs and where it is, and how many holds \
 wait for the title. Use it only with a barcode that the person wrote. It never says who has it.";
 
 pub(super) fn schema() -> Value {
@@ -75,29 +78,27 @@ pub(super) fn run(tools: &Toolbox<'_>, references: &mut References, asked: &Aske
         .find(|item| Some(item.id) == owner.item)
         .ok_or_else(unknown)?;
     let codes = tools.catalog.codes().map_err(unavailable)?;
-    let mut told = json!({
-        "record": references.of_record(owner.instance),
+    // Without circulation there is neither a place other than the home branch nor a hold.
+    let (at, holds) = match tools.items {
+        Some(side) => (
+            side.loans.holding_branch(item.id).map_err(unavailable)?,
+            waiting(&side, owner.instance)?,
+        ),
+        None => (None, Value::Null),
+    };
+    let told = json!({
+        "record": references.of(owner.instance),
         "title": cut(&view.title, MAX_TITLE),
+        "date": view.date.as_deref().map(|date| cut(date, MAX_DATE)),
         "can_be_lent": item.state().is_available(),
         "statuses": item.statuses(),
         "due": item.due,
         "home_branch": codes.branch(item.home_branch),
+        "branch_where_it_is": at.map(|id| codes.branch(id)),
         "location": item.location.map(|id| codes.location(id)),
         "call_number": item.call_number,
+        "holds_in_queue": holds,
     });
-    if let Some(side) = tools.items {
-        let at = side.loans.holding_branch(item.id).map_err(unavailable)?;
-        told["branch_where_it_is"] = json!(at.map(|id| codes.branch(id)));
-        told["holds_in_queue"] = if side.sees_holds {
-            let queue = side.loans.title_queue(owner.instance);
-            let queued = queue
-                .map_err(unavailable)?
-                .map_or(0, |queue| queue.queued());
-            json!({ "of_the_title": queued })
-        } else {
-            json!({ "not_shown": "this account may not open the hold queues" })
-        };
-    }
     let shown = RecordShown {
         line: line(&view, &items),
         publisher: view.publisher.clone(),
@@ -105,4 +106,14 @@ pub(super) fn run(tools: &Toolbox<'_>, references: &mut References, asked: &Aske
         editions: Vec::new(),
     };
     Ok((told, Some(Shown::Record(Box::new(shown)))))
+}
+
+/// How many holds wait for the title, for whoever may open its queue. A hold may be for any
+/// of its Items, so the number is the title's.
+fn waiting(side: &ItemSide<'_>, title: InstanceId) -> Result<Value, Stopped> {
+    if !side.sees_holds {
+        return Ok(json!({ "not_shown": "this account may not open the hold queues" }));
+    }
+    let queue = side.loans.title_queue(title).map_err(unavailable)?;
+    Ok(json!({ "of_the_title": queue.map_or(0, |queue| queue.queued()) }))
 }

@@ -217,6 +217,20 @@ impl Counts {
     }
 }
 
+/// Whether what `count` counts is this operator's: the list of the patrons' requests opens
+/// to who answers any of its three kinds, and shows each its own.
+fn answers(count: Count, state: &AppState, session: &ActiveSession) -> bool {
+    match count {
+        Count::DetailRequests => crate::staff_bar::manages_patrons(state, session),
+        // A library that takes no registration has no such list.
+        Count::SelfRegistrations => {
+            state.registration.is_some() && crate::staff_bar::manages_patrons(state, session)
+        }
+        Count::ErasureRequests => crate::patron_erasure::answers(state, session),
+        _ => true,
+    }
+}
+
 /// The size of `line`'s list as it opens, and the address that lists exactly what was
 /// counted when it is not the list's own (§22 item 19). Each count is read through the
 /// port of the domain that owns the list, the one the list itself reads.
@@ -237,7 +251,9 @@ async fn count(
             (count, href)
         })
     };
-    let edits = crate::staff_bar::manages_patrons(state, session);
+    if !answers(line.count, state, session) {
+        return None;
+    }
     match line.count {
         Count::HoldsToPull => at_branch(counts.circulation.map(|work| work.holds_to_pull)),
         // The list is always the active branch's, so its address names none.
@@ -245,11 +261,8 @@ async fn count(
         Count::WaitingHolds => at_branch(counts.circulation.map(|work| work.waiting_holds)),
         Count::LoanNotes => at_branch(counts.circulation.map(|work| work.loan_notes)),
         Count::NoticesToPrint => own(counts.circulation.map(|work| work.notices_to_print)),
-        // The list opens to who answers any of its three kinds, and shows each its own.
-        Count::DetailRequests | Count::SelfRegistrations if !edits => None,
         Count::DetailRequests => own(counts.patrons.map(|work| work.detail_requests)),
         Count::SelfRegistrations => own(crate::waiting_registrations::opening_count(state).await),
-        Count::ErasureRequests if !crate::patron_erasure::answers(state, session) => None,
         Count::ErasureRequests => own(counts.patrons.map(|work| work.erasure_requests)),
         Count::PendingSuggestions => own(crate::suggestion_worklist::opening_count(state).await),
         Count::LateOrderLines => own(crate::late_orders::opening_count(state).await),
@@ -307,7 +320,7 @@ pub(crate) async fn desk_counts(state: &AppState, session: &ActiveSession) -> De
     let t = &state.inner.i18n;
     let desk = || PENDING.iter().filter(|line| DESK.contains(&line.hub));
     let lines: Vec<&PendingEntry> = desk()
-        .filter(|line| (line.allowed)(state, session))
+        .filter(|line| (line.allowed)(state, session) && answers(line.count, state, session))
         .collect();
     if lines.is_empty() {
         let needs = crate::refusal::opened_by(session, |session| {
@@ -330,12 +343,11 @@ pub(crate) async fn desk_counts(state: &AppState, session: &ActiveSession) -> De
         .map(|one| one.name);
     let mut work = DeskCounts {
         branch: named,
-        // The other lists of this hub leave a kind out for who does not answer it.
-        incomplete: counts.circulation.is_none() && lines.iter().any(|line| line.hub == DESK[0]),
         ..DeskCounts::default()
     };
     for line in lines {
         let Some((count, href)) = count(line, &counts, state, session).await else {
+            work.incomplete = true;
             continue;
         };
         let name = |key: Option<&str>| key.map(|key| t.get(key)).unwrap_or_default();

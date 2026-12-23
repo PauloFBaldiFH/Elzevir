@@ -190,7 +190,7 @@ same text the privacy policy carries.
 | --- | --- | --- |
 | Reading photographs | The page images the cataloger chose | on `main` |
 | Cataloging suggestions | The chosen ISBN and the names of the missing fields | on `main` |
-| Conversation about the catalog and the system | The question, and catalog and help data the tools return | E4 |
+| Conversation about the catalog and the system | The question, and catalog and help data the tools return, with the status of an Item and the counters of the desk (items 5.7 and 5.8) | E4, E5 |
 | Questions about a patron | The question, an opaque reference, counts and dates (item 2.12) | E5 |
 | Proposals | The same as the conversation; the values of a proposal stay on the server | E6 |
 | Reports | The question and the names of reports and of their fields | E8 |
@@ -663,8 +663,8 @@ Item or who waits for it.
    It is looked up as written, as the search field of the staff area does
    with a scan, and the model never makes one up. A text that is no Item's
    barcode returns to the model as a refusal that says so.
-2. To the model: the record's reference and title, whether the Item can
-   be lent, its statuses (the names of the item status facet), the day it
+2. To the model: the record's reference, title and date, whether the
+   Item can be lent, its statuses (the names of the item status facet), the day it
    is due, its home branch, the branch where it is, its location and its
    call number.
 3. `holds_in_queue`, how many holds wait for the title, goes only when the
@@ -681,17 +681,18 @@ Answers "how many holds are there to pull today?". The privacy class is
 system: only counts, and no person is named.
 
 1. No arguments. The counters are the work lists that the Circulation and
-   Patrons hubs count (interface specification, section 22, item 19): holds
-   to pull, overdue loans, holds waiting for pickup, notices to print, and
-   the requests of patrons that wait for the staff.
+   Patrons hubs count (interface specification, section 22, item 19), such
+   as holds to pull, overdue loans, holds waiting for pickup, notices to
+   print, and the requests of patrons that wait for the staff. A counter
+   added to one of these hubs comes here too.
 2. Each counter comes only when the operator may open its list, by the
    same test as the hub. Here a zero also comes, because "nothing to
    pull" is an answer. When a counter could not be read, it is left out
    and the outcome says that the list is incomplete.
 3. The counts are those of the active branch, which the outcome names,
    where the hub counts by branch.
-4. Each counter has the reference of its list, which the answer shows as
-   a link, opened with exactly what was counted.
+4. Each counter has the name and the reference of its list, which the
+   answer shows as a link, opened with exactly what was counted.
 5. Without any list open to the account, the outcome says which
    permission opens one.
 

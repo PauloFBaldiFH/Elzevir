@@ -326,6 +326,7 @@ pub(super) fn desk(work: DeskCounts, references: &mut References) -> (Value, Opt
             json!({
                 "text": one.text,
                 "count": one.count,
+                "name": one.list.name.clone(),
                 "reference": references.of_place(one.list),
             })
         })

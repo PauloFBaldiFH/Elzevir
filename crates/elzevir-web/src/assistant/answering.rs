@@ -344,7 +344,7 @@ fn draw(
         stopped: turn.answer == Err(NoAnswer::Stopped),
         records: records
             .iter()
-            .map(|line| record(line, read(turn, line), t))
+            .map(|line| record(line, read(turn, line).as_ref(), t))
             .collect(),
         places: cited.places.into_iter().map(place).collect(),
         searches: searches.collect(),
@@ -391,12 +391,32 @@ const fn problem(why: &NoAnswer, own_key: bool) -> Option<&'static str> {
     })
 }
 
-/// The record as this turn read it in full, if it did.
-fn read<'a>(turn: &'a Turn, line: &RecordLine) -> Option<&'a RecordShown> {
-    turn.shown.iter().rev().find_map(|shown| match shown {
+/// The record as this turn read it, if it did: whole when it was read whole, or else with
+/// each of the Items that were asked for one by one.
+fn read(turn: &Turn, line: &RecordLine) -> Option<RecordShown> {
+    let mut readings = turn.shown.iter().rev().filter_map(|shown| match shown {
         Shown::Record(record) if record.line.instance == line.instance => Some(&**record),
         _ => None,
-    })
+    });
+    let mut read = readings.next()?.clone();
+    for other in readings {
+        if whole(&read) {
+            break;
+        }
+        if whole(other) {
+            return Some(other.clone());
+        }
+        for holding in &other.holdings {
+            if !read.holdings.contains(holding) {
+                read.holdings.push(holding.clone());
+            }
+        }
+    }
+    Some(read)
+}
+
+fn whole(read: &RecordShown) -> bool {
+    read.holdings.iter().map(|one| one.items).sum::<usize>() >= read.line.items
 }
 
 fn holdings(record: &RecordShown, t: &I18n) -> AssistantRead {
