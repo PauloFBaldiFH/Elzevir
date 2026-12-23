@@ -293,7 +293,8 @@ impl Checked {
     }
 
     /// The same report sorted by one of its columns, from 0, and then as its author sorted
-    /// it. The columns of a summary are its groups and then its measures. Nothing when it does not sort or has no such column.
+    /// it. The columns of a summary are its groups and then its measures, over the whole line.
+    /// Nothing when it does not sort or has no such column.
     #[must_use]
     pub fn sorted(&self, column: usize, descending: bool) -> Option<Self> {
         if !self.sorts() {
@@ -603,6 +604,7 @@ impl Check {
     fn summary(&mut self, entity: EntityId, summary: Summary) -> Result<Summary<Reach>, Flaw> {
         let Summary {
             groups,
+            across,
             measures,
             order,
             keep,
@@ -614,6 +616,15 @@ impl Check {
             return Err(Flaw::NothingShown);
         }
         let order = order_of(entity, order, &groups, &measures)?;
+        let across = across
+            .map(|path| {
+                // Each line would have a value in one column only.
+                if groups.iter().any(|group| group.field == path) {
+                    return Err(Flaw::Repeated(path.0));
+                }
+                reach(entity, &path)
+            })
+            .transpose()?;
         let groups = columns_of(entity, groups)?;
         for (at, measure) in measures.iter().enumerate() {
             if (measures.iter().take(at))
@@ -637,6 +648,7 @@ impl Check {
         let keep = keep.map(|keep| self.keep(entity, keep, 1)).transpose()?;
         Ok(Summary {
             groups,
+            across,
             measures,
             order,
             keep,

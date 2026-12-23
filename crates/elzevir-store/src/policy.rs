@@ -9,6 +9,8 @@ use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::category_move::OnCategoryChange;
+use elzevir_domain::checkout::LostItemCheckout;
+use elzevir_domain::checkout::OverduesBlockCheckout;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
@@ -107,29 +109,35 @@ fn named<T>(
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
     Ok(connection
         .query_row(
-            "SELECT return_before_expiry, checkout_debt_limit, renewal_debt_limit, hold_debt_limit,
-                    overdue_fine_cap, row_version, allow_fine_override, all_fines_need_override,
-                    overdues_block_renewing, fines_calendar, fines_include_grace_period,
-                    charge_fines_on_closed_days, suspensions_calendar,
-                    cumulative_restriction_periods, overdue_notice_calendar,
-                    decrease_loan_high_holds, decrease_loan_high_holds_control,
-                    decrease_loan_high_holds_value, decrease_loan_high_holds_duration,
-                    decrease_loan_high_holds_ignore_statuses, membership_expiry_days_notice,
-                    hold_reminder_days, welcome_email, password_change_email,
-                    payment_receipt_email, patron_required_fields, patron_hidden_fields,
-                    notify_borrower_departure, cardnumber_shortest, cardnumber_longest,
-                    dependent_prefill_fields, update_expiry_date_on_category_change,
+            "SELECT return_before_expiry, checkout_debt_limit, renewal_debt_limit,
+                    hold_debt_limit, overdue_fine_cap, row_version, allow_fine_override,
+                    all_fines_need_override, overdues_block_renewing, fines_calendar,
+                    fines_include_grace_period, charge_fines_on_closed_days,
+                    suspensions_calendar, cumulative_restriction_periods,
+                    overdue_notice_calendar, decrease_loan_high_holds,
+                    decrease_loan_high_holds_control, decrease_loan_high_holds_value,
+                    decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
+                    membership_expiry_days_notice, hold_reminder_days, welcome_email,
+                    password_change_email, payment_receipt_email, patron_required_fields,
+                    patron_hidden_fields, notify_borrower_departure, cardnumber_shortest,
+                    cardnumber_longest, dependent_prefill_fields,
+                    update_expiry_date_on_category_change,
                     update_messaging_prefs_on_category_change, service_idle, renewal_notice,
-                    hold_placed_patron_email, hold_placed_library_email, print_notices_max_lines,
-                    email_overdues_no_email, item_barcode_fallback_search, restrict_failed_notices,
+                    hold_placed_patron_email, hold_placed_library_email,
+                    print_notices_max_lines, email_overdues_no_email,
+                    item_barcode_fallback_search, restrict_failed_notices,
                     patron_changes_pickup, patron_loan_notes, patron_age_restriction,
-                    patron_self_registration_age_restriction, show_patron_first_name, notice_email,
-                    policy_consent, unsubscribe_reflection_days, change_staff_password,
-                    patron_folded_fields, require_payment_method, loan_count_fields, renewal_base,
-                    automatic_renewal_base, automatic_renewal_notices,
-                    patrons_control_automatic_renewal, on_site_checkouts, record_local_use,
-                    enrolment_renewal_base, patrons_suspend_holds, expire_waiting_holds,
-                    total_holds_limit, category_change_by_age
+                    patron_self_registration_age_restriction, show_patron_first_name,
+                    notice_email, policy_consent, unsubscribe_reflection_days,
+                    change_staff_password, patron_folded_fields, require_payment_method,
+                    loan_count_fields, renewal_base, automatic_renewal_base,
+                    automatic_renewal_notices, patrons_control_automatic_renewal,
+                    on_site_checkouts, record_local_use, enrolment_renewal_base,
+                    patrons_suspend_holds, expire_waiting_holds, total_holds_limit,
+                    allow_too_many_override, allow_not_for_loan_override, lost_item_checkout,
+                    block_withdrawn_returns, block_lost_returns, overdues_block_checkout,
+                    restriction_blocks_renewing, auto_return_checked_out, hold_for_suggester,
+                    category_change_by_age
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -205,7 +213,16 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patrons_suspend_holds: flag(row, 60)?,
                     expire_waiting_holds: flag(row, 61)?,
                     total_holds_limit: whole(row, 62)?,
-                    category_change_by_age: row.get(63)?,
+                    allow_too_many_override: flag(row, 63)?,
+                    allow_not_for_loan_override: flag(row, 64)?,
+                    lost_item_checkout: named(row, 65, LostItemCheckout::from_koha)?,
+                    block_withdrawn_returns: flag(row, 66)?,
+                    block_lost_returns: flag(row, 67)?,
+                    overdues_block_checkout: named(row, 68, OverduesBlockCheckout::from_koha)?,
+                    restriction_blocks_renewing: flag(row, 69)?,
+                    auto_return_checked_out: flag(row, 70)?,
+                    hold_for_suggester: flag(row, 71)?,
+                    category_change_by_age: row.get(72)?,
                 })
             },
         )

@@ -1,19 +1,33 @@
--- Undo migration 294 (the message of a renewed enrolment). The rebuilt tables stay: run again,
+-- Undo migration 298 (the message of a renewed enrolment). The rebuilt tables stay: run again,
 -- it gives the same ones.
--- Undo migration 293 (the change of category by age).
+-- Undo migration 297 (the change of category by age).
 ALTER TABLE circulation_settings DROP COLUMN category_change_by_age;
--- Undo migration 292 (the ages of the patron categories).
+-- Undo migration 296 (the ages of the patron categories).
 DROP INDEX patrons_by_category_and_birth;
 ALTER TABLE patron_categories DROP COLUMN next_category_id;
 ALTER TABLE patron_categories DROP COLUMN age_from;
 ALTER TABLE patron_categories DROP COLUMN age_to;
--- Undo migration 291 (the renewal by the patron).
+-- Undo migration 295 (the renewal by the patron).
 ALTER TABLE patron_categories DROP COLUMN self_renewal;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_before;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_after;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_debt;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_questions;
 ALTER TABLE patron_categories DROP COLUMN self_renewal_refusal;
+-- Undo migration 294 (what arrived of what a staff member ordered).
+DROP TABLE order_arrivals;
+-- Undo migration 293 (its columns go with `circulation_settings` and `notice_suggestions`
+-- below).
+-- Undo migration 292 (the rows of the block matrix).
+ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
+ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;
+ALTER TABLE circulation_settings DROP COLUMN overdues_block_checkout;
+ALTER TABLE circulation_settings DROP COLUMN block_lost_returns;
+ALTER TABLE circulation_settings DROP COLUMN block_withdrawn_returns;
+ALTER TABLE circulation_settings DROP COLUMN lost_item_checkout;
+ALTER TABLE circulation_settings DROP COLUMN allow_not_for_loan_override;
+ALTER TABLE circulation_settings DROP COLUMN allow_too_many_override;
+-- Undo migration 291 (its column goes with `catalog_settings` below).
 -- Undo migration 290 (the loan, enrolment and hold choices that elzevir.toml could already set).
 ALTER TABLE circulation_settings DROP COLUMN total_holds_limit;
 ALTER TABLE circulation_settings DROP COLUMN expire_waiting_holds;

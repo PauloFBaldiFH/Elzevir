@@ -20,7 +20,7 @@ use crate::baskets::day;
 use crate::patrons::refused;
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
-/// Migration 291: the rule of each category; each column is added when it is missing, so
+/// Migration 295: the rule of each category; each column is added when it is missing, so
 /// the migration may run twice.
 const COLUMNS: [(&str, &str); 6] = [
     (

@@ -8,13 +8,14 @@
 use elzevir_app::account_messages::{PaymentAbout, PaymentLine};
 use elzevir_app::notices::{
     CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, PendingNotice,
-    PhoneChannel, PhoneReach, PlacedHoldAbout, SerialIssueAbout, SuggestionAbout,
+    PhoneChannel, PhoneReach, PlacedHoldAbout, SerialIssueAbout, SuggestionAbout, SuggestionHold,
 };
 use elzevir_domain::account::{DebitType, PaymentKind};
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill, uses};
+use elzevir_domain::suggestion::SuggestionDecision;
 use elzevir_web_templates::{I18n, NoticePreview, NoticePreviewCase, NoticePreviewMessage};
 use jiff::{ToSpan, Zoned};
 
@@ -284,6 +285,10 @@ impl Sample<'_> {
                 title: self.t.get("notices-sample-title-1"),
                 author: given("notices-sample-author"),
                 reason: given("notices-sample-reason"),
+                hold: complete.then_some(match decision {
+                    SuggestionDecision::Ordered => SuggestionHold::Placed,
+                    _ => SuggestionHold::Offered,
+                }),
             }),
             NoticeTextKind::SerialAlert => NoticeAbout::SerialIssue(SerialIssueAbout {
                 title: self.t.get("notices-sample-periodical"),

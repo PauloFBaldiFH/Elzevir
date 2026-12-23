@@ -47,7 +47,8 @@ pub fn short_notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone)
         .iter()
         .map(|(name, value)| (*name, value.as_str()))
         .collect::<Vec<_>>();
-    fill(&text, &values)
+    // A value with nothing to say at the end leaves no space behind it.
+    fill(&text, &values).trim_end().to_owned()
 }
 
 /// The built-in short text of `kind` in the language of `t`, with its placeholders, which a
@@ -99,6 +100,7 @@ pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
                     ("library", "{library}"),
                     ("title", "{title}"),
                     ("reason", "{reason}"),
+                    ("hold", "{hold}"),
                 ],
             );
         }
@@ -245,6 +247,7 @@ mod tests {
                     title: "Rios do interior".to_owned(),
                     author: author.map(str::to_owned),
                     reason: reason.map(str::to_owned),
+                    hold: None,
                 }),
                 Vec::new(),
             )
@@ -277,6 +280,40 @@ mod tests {
             short_notice_text(&english, &own, &zone),
             "Central: Rios do interior (not given)"
         );
+    }
+
+    #[test]
+    fn an_arrival_says_what_there_is_to_say_of_the_hold() {
+        use elzevir_app::notices::{SuggestionAbout, SuggestionHold};
+        use elzevir_domain::suggestion::SuggestionDecision;
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        let english = I18n::english().unwrap();
+        let said = |hold| {
+            let notice = notice(
+                NoticeAbout::Suggestion(SuggestionAbout {
+                    decision: SuggestionDecision::Available,
+                    title: "Rios do interior".to_owned(),
+                    author: None,
+                    reason: None,
+                    hold,
+                }),
+                Vec::new(),
+            );
+            let (_, body) = crate::notice_text(&english, &notice, &zone);
+            (body, short_notice_text(&english, &notice, &zone))
+        };
+        let plain = "Central: your suggestion Rios do interior is available for loan.";
+        let (body, short) = said(None);
+        assert_eq!(short, plain);
+        assert!(!body.contains("hold") && !body.contains('{'), "{body}");
+        for (hold, words) in [
+            (SuggestionHold::Offered, "place a hold in your account"),
+            (SuggestionHold::Placed, "You already have a hold on it"),
+        ] {
+            let (body, short) = said(Some(hold));
+            assert!(body.contains(words), "{body}");
+            assert!(short.starts_with(plain) && short.contains(words), "{short}");
+        }
     }
 
     #[test]

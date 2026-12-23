@@ -15,7 +15,7 @@ use elzevir_app::notice_center::{DailyRun, NoticeAsk, NoticesPage};
 use elzevir_app::notices::{
     CancelledHoldAbout, LoanNoteAbout, NoticeAbout, NoticeId, NoticeItem, NoticeOutcome,
     NoticeQueue, NoticeQueueError, OverdueReport, PendingNotice, PlacedHoldAbout, SerialIssueAbout,
-    SuggestionAbout,
+    SuggestionAbout, SuggestionHold,
 };
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
@@ -541,7 +541,7 @@ fn pending(
                 n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
                 g.reason, a.title, a.issue, a.published, a.branch, n.expires,
                 c.title, c.reason, p.cardnumber, q.title, q.pickup, o.title, o.barcode, o.note,
-                coalesce(nullif(trim(p.email), ''), p.second_email)
+                coalesce(nullif(trim(p.email), ''), p.second_email), g.hold
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
@@ -573,6 +573,10 @@ fn pending(
             let kind: String = row.get(11)?;
             let kept = Kept {
                 suggestion: (row.get(14)?, row.get(15)?, row.get(16)?),
+                hold: row
+                    .get::<_, Option<String>>(31)?
+                    .as_deref()
+                    .and_then(SuggestionHold::from_name),
                 serial: serial_issue(row.get(17)?, row.get(18)?, row.get(19)?, row.get(20)?),
                 expires: row.get(21)?,
                 cancelled: (row.get(22)?, row.get(23)?),
@@ -634,12 +638,13 @@ fn pending(
 }
 
 /// What a notice keeps of what it is about, as it was when queued: a decision notice its
-/// suggestion's title, author and reason, an alert its serial issue, the notice of an
+/// suggestion's title, author, reason and what it says of the hold, an alert its serial issue, the notice of an
 /// enrolment that ends its last day, that of a cancelled hold its title and reason, that
 /// of a hold placed its title and pickup branch, that of a note its loan and text, and a
 /// receipt its payment; `None` for other notices. The card number is the patron's of now.
 struct Kept {
     suggestion: (Option<String>, Option<String>, Option<String>),
+    hold: Option<SuggestionHold>,
     serial: Option<SerialIssueAbout>,
     expires: Option<String>,
     cancelled: (Option<String>, Option<String>),
@@ -681,6 +686,7 @@ fn about(
                 title: title?,
                 author,
                 reason,
+                hold: kept.hold,
             }));
         }
         Some(NoticeTextKind::SerialAlert) => return kept.serial.map(NoticeAbout::SerialIssue),

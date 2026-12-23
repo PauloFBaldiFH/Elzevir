@@ -179,6 +179,9 @@ impl NoticeTextKind {
             | Self::Renewed
             | Self::Checkin => &["name", "library", "items"],
             Self::Hold | Self::HoldReminder => &["name", "library", "items", "date"],
+            Self::Suggestion(SuggestionDecision::Ordered | SuggestionDecision::Available) => {
+                &["name", "library", "title", "author", "reason", "hold"]
+            }
             Self::Suggestion(_) => &["name", "library", "title", "author", "reason"],
             Self::Claim => &["vendor", "contact", "issues"],
             Self::SerialAlert => &["name", "library", "title", "issue", "published", "branch"],
@@ -208,6 +211,9 @@ impl NoticeTextKind {
     #[must_use]
     pub const fn may_be_missing(self) -> &'static [&'static str] {
         match self {
+            Self::Suggestion(SuggestionDecision::Ordered | SuggestionDecision::Available) => {
+                &["author", "reason", "hold"]
+            }
             Self::Suggestion(_) => &["author", "reason"],
             Self::SerialAlert => &["published"],
             Self::Claim | Self::Order | Self::OrderClaim => &["contact"],
