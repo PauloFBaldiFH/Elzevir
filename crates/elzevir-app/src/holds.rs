@@ -22,6 +22,78 @@ pub enum HoldLevel {
     Record,
 }
 
+/// Where a hold stands, for the lists that name it (docs/specs/operations/reports.md, "Holds
+/// in a report", item 2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldStanding {
+    /// In the queue of its title.
+    Queued,
+    /// In the queue and passed over until it is resumed.
+    Suspended,
+    /// Its Item is on the way to the pickup branch.
+    InTransit,
+    /// Its Item waits on the shelf of the pickup branch.
+    Waiting,
+    /// The patron took the Item.
+    Filled,
+    /// Cancelled by anyone, or by the end of the pickup days.
+    Cancelled,
+}
+
+impl HoldStanding {
+    /// Every standing, in the order a hold goes through them.
+    pub const ALL: &[Self] = &[
+        Self::Queued,
+        Self::Suspended,
+        Self::InTransit,
+        Self::Waiting,
+        Self::Filled,
+        Self::Cancelled,
+    ];
+
+    /// The number a report has for it.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Queued => 1,
+            Self::Suspended => 2,
+            Self::InTransit => 3,
+            Self::Waiting => 4,
+            Self::Filled => 5,
+            Self::Cancelled => 6,
+        }
+    }
+}
+
+/// The channel a hold was placed through (holds.md, item 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldChannel {
+    /// The staff, on the patron record.
+    Staff,
+    /// The patron, on the OPAC or through the API.
+    Patron,
+    /// The routing list of a subscription.
+    RoutingList,
+    /// It came from another system, which does not say.
+    Imported,
+}
+
+impl HoldChannel {
+    /// Every channel.
+    pub const ALL: &[Self] = &[Self::Staff, Self::Patron, Self::RoutingList, Self::Imported];
+
+    /// The number stored with the hold.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Staff => 1,
+            Self::Patron => 2,
+            Self::RoutingList => 3,
+            Self::Imported => 4,
+        }
+    }
+}
+
 /// A hold asked for at the desk.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HoldRequest {

@@ -312,6 +312,12 @@ pub(super) static INSTANCE: Entity = Entity {
             target: EntityId::Identifier,
             column: "instance_id",
         },
+        Many {
+            name: "holds",
+            label: "studio-many-holds",
+            target: EntityId::Hold,
+            column: "instance_id",
+        },
     ],
 };
 
@@ -871,10 +877,171 @@ pub(super) static PATRON: Entity = Entity {
         optional: false,
         whole: false,
     }],
-    many: &[Many {
-        name: "loans",
-        label: "studio-many-loans",
-        target: EntityId::Loan,
-        column: "patron_id",
-    }],
+    many: &[
+        Many {
+            name: "loans",
+            label: "studio-many-loans",
+            target: EntityId::Loan,
+            column: "patron_id",
+        },
+        Many {
+            name: "holds",
+            label: "studio-many-holds",
+            target: EntityId::Hold,
+            column: "patron_id",
+        },
+    ],
+};
+
+/// Active holds are in one table and ended ones in another, so a hold is a row of either.
+pub(super) static HOLD: Entity = Entity {
+    name: "hold",
+    label: "studio-entity-hold",
+    owner: Owner::Circulation,
+    // Of the branch where it is picked up, which works on it.
+    scope: Scope::GrantedBranch(&["pickup_id"]),
+    needs: Some(Permission::Holds),
+    stored: Stored::Arms(&[
+        Arm {
+            table: "holds",
+            columns: &[
+                ("id", "id"),
+                ("active", "1"),
+                ("patron_id", "patron_id"),
+                ("instance_id", "instance_id"),
+                ("item_id", "item_id"),
+                ("pickup_id", "pickup_id"),
+                (
+                    "standing",
+                    "CAST(CASE WHEN found = 'W' THEN 4 WHEN found = 'T' THEN 3 \
+                     WHEN suspended <> 0 THEN 2 ELSE 1 END AS INTEGER)",
+                ),
+                // Set aside for the patron, it has left the queue.
+                ("position", "CAST(nullif(priority, 0) AS INTEGER)"),
+                ("item_level", "item_level"),
+                ("channel", "channel"),
+                ("placed_on", "placed_on"),
+                ("suspended_until", "suspended_until"),
+                ("waiting_since", "waiting_since"),
+                ("expires_on", "expires_on"),
+                (
+                    "cancel_requested",
+                    "CAST(EXISTS (SELECT 1 FROM hold_cancellation_requests r \
+                     WHERE r.hold_id = holds.id) AS INTEGER)",
+                ),
+                ("ended_at", "NULL"),
+                ("cancellation_reason", "NULL"),
+            ],
+        },
+        Arm {
+            table: "ended_holds",
+            columns: &[
+                // The numbers of the two tables are apart, so an ended hold's is negative.
+                ("id", "-id"),
+                ("active", "0"),
+                ("patron_id", "patron_id"),
+                ("instance_id", "instance_id"),
+                ("item_id", "item_id"),
+                ("pickup_id", "pickup_id"),
+                (
+                    "standing",
+                    "CAST(CASE WHEN outcome = 'FILLED' THEN 5 ELSE 6 END AS INTEGER)",
+                ),
+                ("position", "NULL"),
+                ("item_level", "NULL"),
+                ("channel", "channel"),
+                ("placed_on", "placed_on"),
+                ("suspended_until", "NULL"),
+                ("waiting_since", "NULL"),
+                ("expires_on", "NULL"),
+                ("cancel_requested", "NULL"),
+                ("ended_at", "ended_at"),
+                ("cancellation_reason", "cancellation_reason"),
+            ],
+        },
+    ]),
+    key: &["id"],
+    erased: None,
+    fields: &[
+        Field::new("id", "studio-field-hold-id", Kind::Identifier),
+        Field::new("active", "studio-field-hold-active", Kind::YesNo),
+        Field::new(
+            "standing",
+            "studio-field-hold-standing",
+            Kind::Fixed(FixedList::HoldStanding),
+        ),
+        Field::new(
+            "channel",
+            "studio-field-hold-channel",
+            Kind::Fixed(FixedList::HoldChannel),
+        )
+        .optional(),
+        Field::new("placed_on", "studio-field-placed-on", Kind::Date),
+        Field::new("position", "studio-field-hold-position", Kind::Number).optional(),
+        Field::new("item_level", "studio-field-item-level", Kind::YesNo).optional(),
+        Field::new(
+            "suspended_until",
+            "studio-field-suspended-until",
+            Kind::Date,
+        )
+        .optional(),
+        Field::new("waiting_since", "studio-field-waiting-since", Kind::Date).optional(),
+        Field::new("expires_on", "studio-field-pickup-by", Kind::Date).optional(),
+        Field::new(
+            "cancel_requested",
+            "studio-field-cancel-requested",
+            Kind::YesNo,
+        )
+        .optional(),
+        Field::new("ended_on", "studio-field-hold-ended-on", Kind::Date)
+            .clock("ended_at")
+            .optional(),
+        Field::new("ended_at", "studio-field-hold-ended-at", Kind::Moment)
+            .clock("ended_at")
+            .optional(),
+        Field::new(
+            "cancellation_reason",
+            "studio-field-cancellation-reason",
+            Kind::Text,
+        )
+        .optional(),
+    ],
+    relations: &[
+        // An ended hold stays when its title or its Item leaves the catalog.
+        Relation {
+            name: "instance",
+            label: "studio-entity-instance",
+            link: Link::Column("instance_id"),
+            target: EntityId::Instance,
+            optional: true,
+            whole: false,
+        },
+        Relation {
+            name: "item",
+            label: "studio-entity-item",
+            link: Link::Column("item_id"),
+            target: EntityId::Item,
+            optional: true,
+            whole: false,
+        },
+        // The branch where the Item is picked up calls the patron, wherever they are
+        // registered.
+        Relation {
+            name: "patron",
+            label: "studio-entity-patron",
+            link: Link::Column("patron_id"),
+            target: EntityId::Patron,
+            optional: true,
+            whole: true,
+        },
+        Relation {
+            name: "pickup_branch",
+            label: "studio-relation-pickup-branch",
+            link: Link::Column("pickup_id"),
+            target: EntityId::Branch,
+            optional: false,
+            whole: false,
+        },
+    ],
+    many: &[],
 };

@@ -200,3 +200,28 @@ pub(super) fn c_05() -> Value {
         "filter": {"where": {"field": "overdue", "is": "yes"}}
     })
 }
+
+/// The active holds patrons placed themselves, by title and place in the queue.
+pub(super) fn c_06() -> Value {
+    let shown = [
+        "patron.name",
+        "patron.card_number",
+        "instance.title",
+        "item.barcode",
+        "pickup_branch.name",
+        "standing",
+        "expires_on",
+        "position",
+    ];
+    json!({
+        "version": 2, "entity": "hold",
+        "show": {"rows": {
+            "columns": columns(&shown),
+            "order": [{"by": "instance.title"}, {"by": "position"}]
+        }},
+        "filter": {"all": [
+            {"where": {"field": "active", "is": "yes"}},
+            {"where": {"field": "channel", "is": {"equal": {"number": 2}}}}
+        ]}
+    })
+}

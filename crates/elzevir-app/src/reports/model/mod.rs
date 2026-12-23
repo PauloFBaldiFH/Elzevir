@@ -45,11 +45,13 @@ pub enum EntityId {
     Loan,
     /// A person registered at the library, anonymized or not.
     Patron,
+    /// One hold, active or ended.
+    Hold,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 15] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -64,6 +66,7 @@ impl EntityId {
         Self::Branch,
         Self::Loan,
         Self::Patron,
+        Self::Hold,
     ];
 
     /// The declaration of this entity.
@@ -84,6 +87,7 @@ impl EntityId {
             Self::Branch => &entities::BRANCH,
             Self::Loan => &entities::LOAN,
             Self::Patron => &entities::PATRON,
+            Self::Hold => &entities::HOLD,
         }
     }
 }
@@ -228,6 +232,10 @@ pub enum FixedList {
     ContentKind,
     /// `crate::material::CarrierKind`.
     CarrierKind,
+    /// `crate::holds::HoldStanding`.
+    HoldStanding,
+    /// `crate::holds::HoldChannel`.
+    HoldChannel,
 }
 
 /// The list that names the values of a coded field.
