@@ -15,6 +15,7 @@ fn late() -> LateSuspension {
         until: date(2027, 1, 5),
         due: date(2026, 12, 27),
         returned: date(2026, 12, 30),
+        claimed: None,
         days_late: 3,
         grace: 0,
         days: 2,
@@ -100,6 +101,33 @@ fn what_shaped_the_end_is_said() {
     }
     assert!(
         for_patron(&t, &made).contains("Every 2 days late suspend for 1 day."),
+        "{}",
+        for_patron(&t, &made)
+    );
+}
+
+#[test]
+fn the_day_of_a_claim_is_said_with_the_days_late_it_stopped() {
+    let made = made(Some(RestrictionOrigin::LateReturn(LateSuspension {
+        returned: date(2027, 1, 4),
+        claimed: Some(date(2026, 12, 30)),
+        ..late()
+    })));
+    let t = I18n::english().unwrap();
+    assert!(
+        for_staff(&t, &made, &names()).contains(
+            "came back on 2027-01-04, 3 days late. The patron claimed on 2026-12-30 that they \
+             had returned it, and the days after that do not count."
+        ),
+        "{}",
+        for_staff(&t, &made, &names())
+    );
+    let t = I18n::portuguese().unwrap();
+    assert!(
+        for_patron(&t, &made).contains(
+            "com 3 dias de atraso. Você avisou em 30/12/2026 que já tinha devolvido, e os dias \
+             depois disso não contam."
+        ),
         "{}",
         for_patron(&t, &made)
     );
