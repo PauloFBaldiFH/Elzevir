@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 
 use super::guide::SystemGuide;
 use super::{
-    Call, Output, Ran, References, Shown, ToolsFailure, edit, guide, item, patron, record, renewal,
-    search, subjects,
+    Call, Output, Ran, References, Shown, ToolsFailure, deposit, edit, guide, item, name, patron,
+    record, renewal, search, subjects,
 };
 use crate::catalog::CatalogReader;
 use crate::listing::CatalogListing;
@@ -40,6 +40,13 @@ pub enum Tool {
     PrepareEdit,
     /// Says what more subjects of a Work would change, for the person to confirm.
     PrepareSubjects,
+    /// Finds the contributors the library already has.
+    FindNames,
+    /// Says what the correction of an authority's name would change, for the person to
+    /// confirm.
+    PrepareNameCorrection,
+    /// Says whether the digital files of a record can go public, for the person to confirm.
+    PreparePublication,
 }
 
 /// What of a tool's outcome may return to the model (section 6 of the specification).
@@ -65,7 +72,7 @@ pub struct ToolOffer {
 
 impl Tool {
     /// Every tool.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 14] = [
         Self::SearchCatalog,
         Self::ReadRecord,
         Self::FindScreen,
@@ -77,6 +84,9 @@ impl Tool {
         Self::FindSubjects,
         Self::PrepareEdit,
         Self::PrepareSubjects,
+        Self::FindNames,
+        Self::PrepareNameCorrection,
+        Self::PreparePublication,
     ];
 
     /// The tools of a conversation, with the ones about patrons only when the library
@@ -102,6 +112,9 @@ impl Tool {
             Self::FindSubjects => "find_subjects",
             Self::PrepareEdit => "prepare_edit",
             Self::PrepareSubjects => "prepare_subjects",
+            Self::FindNames => "find_names",
+            Self::PrepareNameCorrection => "prepare_name_correction",
+            Self::PreparePublication => "prepare_publication",
         }
     }
 
@@ -111,18 +124,22 @@ impl Tool {
         match self {
             // The staff catalog opens to every account of the staff interface, and the
             // guide and the counters have only what the account may see. The forms suggest
-            // subjects to every account too.
+            // subjects and names to every account too.
             Self::SearchCatalog
             | Self::ReadRecord
             | Self::FindScreen
             | Self::Explain
             | Self::ItemSituation
             | Self::DeskCounts
-            | Self::FindSubjects => Permission::StaffInterface,
+            | Self::FindSubjects
+            | Self::FindNames => Permission::StaffInterface,
             // As the patron's record.
             Self::PatronSituation | Self::PrepareRenewal => Permission::OperateDesk,
-            // As the form of the record.
-            Self::PrepareEdit | Self::PrepareSubjects => Permission::Cataloguing,
+            // As the form of the record, the block of the authority and the deposit.
+            Self::PrepareEdit
+            | Self::PrepareSubjects
+            | Self::PrepareNameCorrection
+            | Self::PreparePublication => Permission::Cataloguing,
         }
     }
 
@@ -135,7 +152,10 @@ impl Tool {
             | Self::ItemSituation
             | Self::FindSubjects
             | Self::PrepareEdit
-            | Self::PrepareSubjects => Privacy::Bibliographic,
+            | Self::PrepareSubjects
+            | Self::FindNames
+            | Self::PrepareNameCorrection
+            | Self::PreparePublication => Privacy::Bibliographic,
             Self::FindScreen | Self::Explain | Self::DeskCounts => Privacy::System,
             Self::PatronSituation | Self::PrepareRenewal => Privacy::Patron,
         }
@@ -153,9 +173,12 @@ impl Tool {
             Self::ItemSituation => (item::DESCRIPTION, item::schema()),
             Self::DeskCounts => (guide::DESK_COUNTS, guide::desk_schema()),
             Self::PrepareRenewal => (renewal::DESCRIPTION, renewal::schema()),
-            Self::FindSubjects => (subjects::DESCRIPTION, subjects::schema()),
+            Self::FindSubjects => (subjects::SUBJECTS, subjects::schema()),
             Self::PrepareEdit => (edit::EDIT, edit::edit_schema()),
             Self::PrepareSubjects => (edit::SUBJECTS, edit::subjects_schema()),
+            Self::FindNames => (subjects::NAMES, subjects::schema()),
+            Self::PrepareNameCorrection => (name::DESCRIPTION, name::schema()),
+            Self::PreparePublication => (deposit::DESCRIPTION, deposit::schema()),
         };
         ToolOffer {
             name: self.name(),
@@ -204,6 +227,8 @@ pub struct Toolbox<'a> {
     pub items: Option<item::ItemSide<'a>>,
     /// What the edits of a record need.
     pub editing: edit::EditSide<'a>,
+    /// The digital files, in a library that keeps them, for who may manage them.
+    pub deposits: Option<deposit::DepositSide<'a>>,
 }
 
 impl Toolbox<'_> {
@@ -253,13 +278,21 @@ impl Toolbox<'_> {
                 decoded(arguments).and_then(|asked| renewal::run(self, references, &asked))
             }
             Tool::FindSubjects => {
-                decoded(arguments).and_then(|asked| subjects::run(self, references, &asked))
+                decoded(arguments).and_then(|asked| subjects::subjects(self, references, &asked))
             }
             Tool::PrepareEdit => {
                 decoded(arguments).and_then(|asked| edit::edit(self, references, &asked))
             }
             Tool::PrepareSubjects => {
                 decoded(arguments).and_then(|asked| edit::subjects(self, references, &asked))
+            }
+            Tool::FindNames => decoded(arguments)
+                .and_then(|asked| subjects::contributors(self, references, &asked)),
+            Tool::PrepareNameCorrection => {
+                decoded(arguments).and_then(|asked| name::run(self, references, &asked))
+            }
+            Tool::PreparePublication => {
+                decoded(arguments).and_then(|asked| deposit::run(self, references, &asked))
             }
             Tool::DeskCounts => decoded(arguments)
                 .map(|guide::Nothing {}| guide::desk(self.guide.desk(), references)),
