@@ -6,7 +6,7 @@ A cataloger with a book the library lacks finds it in another catalog, compares 
 
 ## 1. The list of servers (`CC2-01`, `CC2-02`)
 
-`CC2-01` brings the list, its commands and the entry of `elzevir.toml`. `CC2-02` is delivered in two parts: the screen, with the ceiling of item 6; then the test of a server (item 5) and the search that honours each operator's marks (item 4a), with where they are made.
+`CC2-01` brings the list, its commands and the entry of `elzevir.toml`. `CC2-02` is delivered in three parts: the screen, with the ceiling of item 6; the test of a server (items 5 to 5e); then the search that honours each operator's marks (item 4a), with where they are made.
 
 1. A server has a name, a protocol (Z39.50 or SRU) with its address, what it holds (bibliographic or authority records), a time limit, a position, a country, and one state: **in use** (asked by a search), **listed** (kept, not asked) or **hidden** (kept out of the everyday list). One state and not two marks, so a hidden server is never asked. A Z39.50 server also has its databases, a record format and a character set; an SRU server has its version, record schema and search indexes.
 2. The name is unique among servers of the same protocol, because it is the origin written in the record (`z3950:<name>`, `sru:<name>`). Renaming a server does not rewrite the origins of records already brought. The rules for each field are those of [draft sources](draft-sources.md), items 16 and 17, and the [Z39.50 client](z3950-client.md), item 16, wherever the server is written.
@@ -15,6 +15,11 @@ A cataloger with a book the library lacks finds it in another catalog, compares 
 4a. Marking which servers a search asks belongs to whoever catalogs and is kept per operator; the library's list is the starting point, and taking the mark away returns to it. A mark is a preference of a person: it needs cataloguing, not `catalog_servers`, and is not in the server's History.
 4b. A change takes effect in the next search, without a restart. The number of a removed server is never given to another.
 5. **Test** runs one search and reads one record. It states the step that failed and how long each step took.
+5a. It is on the page of a server, where it uses the fields as typed and saves nothing, and on each row of the list, where it uses what is kept and opens that page with the result. A server need not be in use, or be in the list yet. The operator may choose the word looked for. Left blank, the word is a common one of the language of the interface. A bibliographic server is searched by title and an authority one by name of person.
+5b. The steps are the address of the name, the connection, the greeting (Z39.50 only), the search, and the record. An SRU server sends the record with the answer of the search, so the two share one time, and its certificate is a step only when it fails. All of them run within the time limit of the server, and the first failure ends the test.
+5c. A failure states the step, the reason and what to do: no address for the name, no answer in time, nothing on that port, connection closed, certificate not valid, a refusal in the words of the server, no record sent, or a record that a search could not use. Time running out while connecting mentions the network of the library, because a blocked port looks like that.
+5d. A search that finds nothing is not a failure. The page says that the server answered, that no record was read, and that another word may tell more.
+5e. When the computer reaches the web through a proxy, the proxy finds and reaches an SRU server. The name and the connection are then not tested apart, since the computer may be unable to do it.
 6. The screen warns above 20 servers in use, because each one costs time and courtesy. A search asks at most 20: the first 20 in the order of the list, counted apart for bibliographic and for authority records. The warning says which ones are left out, by their number in the order.
 6a. Until `CC3-01`, the page names the servers of one search by their position in the list. A search under way while somebody changes the list may therefore show the wrong name, or ask the wrong server, for the answers still to come; the origin written in a draft is always right, because it comes from the server that answered.
 
@@ -28,7 +33,7 @@ A cataloger with a book the library lacks finds it in another catalog, compares 
 6g. When somebody changed the server meanwhile, nothing is saved. The page says who saved, when, and what differs, field by field, between what is kept and what was typed. Saving again keeps what was typed; a link takes the version kept. Joining the two is left out: the difference is on the page and each field can be retyped.
 6h. Removing asks for a confirmation, which says that hiding keeps the server's settings and that records already brought keep their origin.
 
-Tests: `crates/elzevir/tests/source_servers_page.rs` (the screen through the running server), `crates/elzevir-app/src/source_servers.rs` (rules of each field), `crates/elzevir-store/tests/source_servers.rs` (commands, refusals, permissions, History, the single entry of the file, the migration), `crates/elzevir/src/source_directory.rs` (a search asks the list as it is now) and `crates/elzevir/tests/draft_search.rs` (the command line asks the list).
+Tests: `crates/elzevir/tests/source_servers_page.rs` (the screen through the running server), `crates/elzevir-sources/tests/server_test.rs` (each step of the test and each way it fails, against recorded answers), `crates/elzevir-app/src/source_servers.rs` (rules of each field), `crates/elzevir-store/tests/source_servers.rs` (commands, refusals, permissions, History, the single entry of the file, the migration), `crates/elzevir/src/source_directory.rs` (a search asks the list as it is now) and `crates/elzevir/tests/draft_search.rs` (the command line asks the list).
 
 ## 2. Import, export, and Koha (`CC2-03`)
 

@@ -52,6 +52,10 @@
         <input type="hidden" name="row_version" value="{{ row.row_version }}">
         {% for action in row.actions %}<button type="submit" class="tool-btn" name="situacao" value="{{ action.value }}" aria-label="{{ action.label }}"{% if action.focus %} autofocus{% endif %}>{{ action.text }}</button>{% endfor %}
       </form>
+      {% if let Some(label) = row.test %}<form method="post" action="{{ row.url }}">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" class="tool-btn" name="testar" value="guardado" aria-label="{{ label }}">{{ t.get("sources-test-do") }}</button>
+      </form>{% endif %}
       {% if !row.moves.is_empty() %}<form method="post" action="{{ row.url }}/mover?{{ query }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
         {% for action in row.moves %}<button type="submit" class="tool-btn" name="passo" value="{{ action.value }}" aria-label="{{ action.label }}"{% if action.focus %} autofocus{% endif %}>{{ action.text }}</button>{% endfor %}
