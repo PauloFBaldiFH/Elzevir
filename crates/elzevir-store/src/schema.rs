@@ -1193,9 +1193,12 @@ const MIGRATIONS: &[&str] = &[
     ),
     // 273: questions about patrons to the assistant (assistant.md, item 2.12).
     include_str!("ai_patrons.sql"),
-    // 274: the permission to post manual charges and credits (account.md, item 38).
+    // 274: what the library expects of a record, and the records that miss it
+    // (docs/specs/catalog/quality-rules.md).
+    include_str!("quality_rules.sql"),
+    // 275: the permission to post manual charges and credits (account.md, item 38).
     include_str!("manual_charges.sql"),
-    // 275: the permissions to discount and to refund a charge (account.md, items 45 and 46).
+    // 276: the permissions to discount and to refund a charge (account.md, items 45 and 46).
     include_str!("charge_reductions.sql"),
 ];
 
