@@ -355,6 +355,11 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .shelf-list li { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .shelf-end { margin-top: 18px; }
 .shelf-links { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
+.items-found-form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin: 12px 0; }
+.items-found-status { font-weight: 600; }
+.items-found-lines .amount { text-align: right; font-variant-numeric: tabular-nums; }
+.items-found-lines th a { color: inherit; }
+.items-found-apart { font-weight: 600; }
 .inventory-marks { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 8px 0; }
 .strip-action button, a.strip-action { padding: 2px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--elzevir-color-soft); color: inherit; font-size: 12px; }
 .strip-count { margin: 6px 0 0; color: var(--elzevir-color-muted); }
@@ -417,6 +422,8 @@ summary.branch-chip::-webkit-details-marker { display: none; }
 .assistant-reasons { display: grid; gap: 6px; margin: 6px 0; padding: 0; list-style: none; font-size: 0.82rem; }
 .assistant-reasons li { padding-inline-start: 8px; border-inline-start: 3px solid var(--elzevir-color-border-strong); }
 .assistant-reasons li[data-tone="refused"] { border-color: var(--elzevir-color-out-text); }
+.assistant .assistant-confirm { border-color: var(--elzevir-color-primary); background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+.assistant-outcome { margin: 0 0 6px; }
 .assistant-log .assistant-about { margin: 0 0 4px; text-align: end; font-size: 0.82rem; color: var(--elzevir-color-muted); }
 .assistant-holdings { display: grid; gap: 2px; margin: 4px 0 0; padding: 0; list-style: none; font-size: 0.82rem; }
 .assistant-log .assistant-holdings li { padding: 0; border: 0; }
@@ -2561,6 +2568,25 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 .delete-form h3 { margin: 10px 0 4px; font-size: 0.9rem; }
 .delete-form ul { display: grid; gap: 4px; margin: 0; padding-left: 1.2rem; font-size: 0.88rem; }
 .delete-going p, .delete-withheld, .delete-done p { margin: 8px 0 0; font-size: 0.88rem; }
+/* Merging two blocks (docs/specs/catalog/record-merge.md, section 8). */
+.move-dialog:has(.record-merge-form) { width: min(720px, calc(100vw - 32px)); max-height: min(90dvh, 48rem); overflow-y: auto; }
+/* The buttons stay in view: the focus on Cancel must not scroll the choices away. */
+.record-merge-form .move-actions { position: sticky; bottom: -20px; padding: 12px 0; background: var(--card-bg); }
+.record-merge-form h3 { margin: 14px 0 4px; font-size: 0.9rem; }
+.record-merge-form section p, .record-merge-form section ul, .record-merge-form section dl { margin: 0 0 6px; font-size: 0.88rem; overflow-wrap: anywhere; }
+.record-merge-form section ul { display: grid; gap: 4px; padding-left: 1.2rem; }
+.merge-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; font-size: 0.88rem; }
+.merge-choice legend { padding: 0 4px; font-weight: 600; }
+.merge-choice label { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.merge-side { color: var(--text-muted); font-size: 0.78rem; }
+.merge-gains dt { color: var(--text-muted); font-weight: 600; }
+.merge-gains dd { margin: 0 0 4px; }
+.merge-whole { margin: 12px 0 0; font-size: 0.85rem; }
+.merge-whole table { width: 100%; margin-top: 8px; border-collapse: collapse; table-layout: fixed; }
+.merge-whole th, .merge-whole td { padding: 6px 8px; border-top: 1px solid var(--elzevir-color-border); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.merge-whole p { margin: 0; }
+.merge-whole .merge-differs > th { font-weight: 700; text-decoration: underline; }
+@media (max-width: 560px) { .merge-choice { grid-template-columns: 1fr; } }
 /* Turning a Hub into a series (series.md, items 4 to 6). */
 .hub-warning { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; padding: 6px 8px; border-radius: 8px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.78rem; line-height: 1.35; }
 .hub-warning .badge-icon { flex: none; width: 14px; height: 14px; margin-top: 1px; }
