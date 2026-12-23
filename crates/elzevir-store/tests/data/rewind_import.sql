@@ -1,23 +1,27 @@
--- Undo migration 308 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
+-- Undo migration 309 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
 ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
 ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;
 ALTER TABLE staff_settings DROP COLUMN session_minutes;
 ALTER TABLE staff_settings DROP COLUMN wrong_passwords_before_wait;
 ALTER TABLE circulation_settings DROP COLUMN allow_held_item_checkout;
--- Undo migration 307 (the choices about closed days, overdue restrictions, renewals and withdrawing).
+-- Undo migration 308 (the choices about closed days, overdue restrictions, renewals and withdrawing).
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
 ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
 ALTER TABLE circulation_settings DROP COLUMN overdue_restriction_end;
 ALTER TABLE circulation_settings DROP COLUMN debt_blocks_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN expire_holds_on_closed_days;
 ALTER TABLE circulation_settings DROP COLUMN pickup_skips_closed_days;
--- Undo migration 306 (the choices about staff accounts).
+-- Undo migration 307 (the choices about staff accounts).
 DROP TABLE staff_settings;
--- Undo migration 305 (the second copy of a title, holds filled at check-in and what may be held).
+-- Undo migration 306 (the second copy of a title, holds filled at check-in and what may be held).
 ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
 ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
 ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
 ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
+-- Undo migration 305 (the channel of a hold).
+DROP INDEX IF EXISTS ended_holds_by_instance;
+ALTER TABLE ended_holds DROP COLUMN channel;
+ALTER TABLE holds DROP COLUMN channel;
 -- Undo migration 304 (the choices about the money of a lost Item and about credits).
 ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
 ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
