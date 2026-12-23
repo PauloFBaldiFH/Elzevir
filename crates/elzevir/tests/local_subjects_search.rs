@@ -69,6 +69,7 @@ fn found(index: &TantivyIndex, parameters: &str) -> BTreeSet<i64> {
         years: YearRange::parse(last(&pairs, "year_from"), last(&pairs, "year_to")),
         sort: None,
         acquired: None,
+        within: None,
     };
     index
         .search(&query, SearchScope::Staff, 0, 200)

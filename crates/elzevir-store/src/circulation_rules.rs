@@ -15,10 +15,11 @@ use rusqlite::{Connection, params};
 use crate::catalog::exists;
 use crate::hold_suspension::{resume_suspended_holds, suspend_hold};
 use crate::overdue_fines::charge_overdues;
+use crate::undo_checkout::undo;
 use crate::{
-    CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages, due_notices,
-    hold_pickup, hold_reasons, holds, loan_notes, loans, notice_center, notices, renewals, returns,
-    transfers, waiting_holds,
+    CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages,
+    account_reductions, accounts, due_notices, hold_pickup, hold_reasons, holds, item_status,
+    loan_notes, loans, notice_center, notices, renewals, returns, transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -63,18 +64,20 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::Checkout(request) => {
             loans::checkout(connection, (request, tx.actor()), &policy)
         }
+        CirculationCommand::UndoCheckout(request) => undo(connection, (request, tx.actor())),
         CirculationCommand::Checkin(request) => returns::checkin(connection, request, &policy),
         CirculationCommand::Renew(request) => {
             renewals::renew(connection, (request, tx.actor()), &policy)
         }
-        CirculationCommand::Pay(request) => crate::accounts::pay(connection, request, &policy),
-        CirculationCommand::VoidCredit(request) => crate::accounts::void(connection, request),
+        CirculationCommand::Pay(request) => accounts::pay(connection, request, &policy),
+        CirculationCommand::VoidCredit(request) => accounts::void(connection, request),
+        CirculationCommand::PostManual(entry) => accounts::post_manual(connection, entry),
+        CirculationCommand::ReduceCharge(change) => account_reductions::reduce(connection, change),
+        CirculationCommand::UseCredits(request) => accounts::use_credits(connection, request),
         CirculationCommand::SetItemStatus(change) => {
-            crate::item_status::set_status(connection, change, &policy)
+            item_status::set_status(connection, change, &policy)
         }
-        CirculationCommand::ChangeStatusName(change) => {
-            crate::item_status::change_name(connection, change)
-        }
+        CirculationCommand::ChangeStatusName(name) => item_status::change_name(connection, name),
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
         CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),
         CirculationCommand::SetTransferLimits(change) => transfers::set_limits(connection, change),

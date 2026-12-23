@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Undoing a checkout made by mistake: the loan, the Item, the borrower's hold and the
+//! statistics as if it had not been made ([ADR 0024](../../../docs/adr/0024-undoing-a-checkout.md);
+//! docs/specs/circulation/checkout.md, items 38 to 43).
+
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::hold::HoldId;
+use elzevir_domain::patron::PatronId;
+use jiff::Zoned;
+use serde::{Deserialize, Serialize};
+
+use crate::desk_exceptions::{DeskException, DeskExceptionRefusal};
+use crate::loans::LoanId;
+
+/// What a checkout found and changed, so that undoing it can put it back (item 40). The
+/// checkout answers with it, and whoever may offer the undo keeps it: nothing of it is
+/// stored.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BeforeCheckout {
+    /// The branch that held the Item.
+    pub holding_branch: BranchId,
+    /// The Item's lost status, which a checkout clears (0 is none).
+    pub lost: i64,
+    /// Since when it was lost, as stored.
+    pub lost_on: Option<String>,
+    /// Whether finding the lost Item gave money back or charged a fine: such a checkout is
+    /// not undone (item 41).
+    pub settled: bool,
+    /// The day of the patron's latest checkout before this one, as stored.
+    pub last_issued_on: Option<String>,
+    /// The borrower's hold the checkout filled.
+    pub hold: Option<Box<FilledHold>>,
+}
+
+/// A hold a checkout filled, whole, with the row of the ended holds it became.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FilledHold {
+    /// Which hold.
+    pub id: HoldId,
+    /// Its row among the ended holds.
+    pub ended: i64,
+    /// The Instance it is for.
+    pub instance: i64,
+    /// The Item it asked for or was set aside, if any.
+    pub item: Option<i64>,
+    /// Where the patron wanted to pick it up.
+    pub pickup: BranchId,
+    /// Its place in the queue (0 once set aside).
+    pub priority: i64,
+    /// The day it was placed for, as stored.
+    pub placed_on: String,
+    /// When it was placed, as stored.
+    pub created_at: String,
+    /// Whether it asked for that one Item.
+    pub item_level: bool,
+    /// Koha's `found`: `W` waiting, `T` in transit, or still in the queue.
+    pub found: Option<String>,
+    /// Since when it waited for pickup, as stored.
+    pub waiting_since: Option<String>,
+    /// Its last day for pickup, as stored.
+    pub expires_on: Option<String>,
+    /// Whether it was suspended.
+    pub suspended: bool,
+    /// Until when it was suspended, as stored.
+    pub suspended_until: Option<String>,
+}
+
+/// A request to undo a checkout, from the desk only (item 38).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct UndoCheckout {
+    /// Who borrowed.
+    pub patron: PatronId,
+    /// The branch of the desk that undoes, which the account must reach.
+    pub desk: BranchId,
+    /// The Item's barcode.
+    pub barcode: String,
+    /// The loan the checkout made.
+    pub loan: LoanId,
+    /// What the checkout found.
+    pub before: BeforeCheckout,
+    /// Why, from the reasons of the desk exceptions (item 39).
+    pub reason: DeskException,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// A checkout that was undone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CheckoutUndone {
+    /// The borrower's hold that is back in the queue or waiting for pickup.
+    pub hold: Option<HoldId>,
+}
+
+/// What happened to a loan or its Item after the checkout, which leaves the check-in as the
+/// only way back (item 41).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HappenedSince {
+    /// The loan was renewed, or the automatic renewal already tried.
+    Renewed,
+    /// A fine or a fee of the loan is on the account.
+    Charged,
+    /// A notice about the due date went to the patron.
+    Noticed,
+    /// Another operation was made on the Item.
+    ItemChanged,
+}
+
+/// Why a checkout was not undone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum UndoRefusal {
+    /// The loan is not open any more: it was returned, or already undone.
+    #[error("the loan is not open")]
+    NotOnLoan,
+    /// Something else happened after the checkout.
+    #[error("something else happened after the checkout")]
+    Happened(HappenedSince),
+    /// The checkout found a lost Item and settled its charges.
+    #[error("the checkout settled the charges of a lost item")]
+    LossSettled,
+    /// The account did not make the checkout and lacks the desk exception permission.
+    #[error("only who lent, or an account with the desk exception permission, undoes it")]
+    NotPermitted,
+    /// The reason was refused.
+    #[error(transparent)]
+    Reason(#[from] DeskExceptionRefusal),
+}
+
+impl UndoRefusal {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::NotOnLoan => "undo-checkout-error-not-on-loan",
+            Self::Happened(HappenedSince::Renewed) => "undo-checkout-error-renewed",
+            Self::Happened(HappenedSince::Charged) => "undo-checkout-error-charged",
+            Self::Happened(HappenedSince::Noticed) => "undo-checkout-error-noticed",
+            Self::Happened(HappenedSince::ItemChanged) => "undo-checkout-error-item-changed",
+            Self::LossSettled => "undo-checkout-error-loss-settled",
+            Self::NotPermitted => "undo-checkout-error-not-permitted",
+            Self::Reason(DeskExceptionRefusal::ReasonRequired) => "undo-checkout-error-reason",
+            Self::Reason(DeskExceptionRefusal::NoteRequired) => "undo-checkout-error-note",
+            Self::Reason(refusal) => refusal.message_key(),
+        }
+    }
+}

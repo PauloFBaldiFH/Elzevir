@@ -493,6 +493,7 @@ pub(crate) fn statement_field(
         ontology_label: property.label,
         term: property.name,
         inherited: None,
+        expected: false,
     }
 }
 

@@ -968,6 +968,10 @@ pub struct SearchQuery<'a> {
     pub acquired: Option<DayRange>,
     /// The order asked for; `None` is relevance with words or rows and title without.
     pub sort: Option<Sort>,
+    /// The Instances kept, whatever else is asked, when the database says which: those that
+    /// miss what the library expects (docs/specs/catalog/quality-rules.md, items 19 and 20).
+    /// Staff only.
+    pub within: Option<&'a [InstanceId]>,
 }
 
 impl<'a> SearchQuery<'a> {
@@ -981,6 +985,7 @@ impl<'a> SearchQuery<'a> {
             years: None,
             acquired: None,
             sort: None,
+            within: None,
         }
     }
 
@@ -1009,6 +1014,7 @@ impl<'a> SearchQuery<'a> {
             && self.filters.is_empty()
             && self.years.is_none()
             && self.acquired.is_none()
+            && self.within.is_none()
     }
 }
 

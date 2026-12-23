@@ -120,6 +120,8 @@ fn library(data: &Path) {
             cardnumber: "000123".to_owned(),
             surname: "Silva".to_owned(),
             first_name: Some("Ana".to_owned()),
+            preferred_name: None,
+            second_email: None,
             external_id: None,
             cpf: None,
             date_of_birth: None,
@@ -480,6 +482,80 @@ fn with_verification_the_account_waits_for_the_mailed_link() {
         303,
     );
     assert_status(&request(address, "GET", &path, "", ""), 410);
+}
+
+/// While the library asks for its privacy policy to be accepted, the form has a required box,
+/// and the answer becomes the patron's when the account is made, at once or by the mailed
+/// link (privacy-policy-consent.md, item 8).
+#[test]
+fn a_new_patron_accepts_the_policy_of_a_library_that_asks() {
+    for verified in [false, true] {
+        let data = tempfile::tempdir().unwrap();
+        library(data.path());
+        let (mail_port, mail) = mail_server();
+        if verified {
+            configure_verify(data.path(), mail_port);
+        } else {
+            configure(data.path(), "Visitante");
+        }
+        let config = data.path().join("elzevir.toml");
+        let mut text = std::fs::read_to_string(&config).unwrap();
+        text.push_str("[privacy]\npolicy_url = \"https://example.org/privacy\"\n");
+        std::fs::write(config, text).unwrap();
+        let database = Connection::open(data.path().join("elzevir.db")).unwrap();
+        database
+            .execute(
+                "UPDATE circulation_settings SET policy_consent = 'Permissive'",
+                [],
+            )
+            .unwrap();
+        let (_server, address) = start(data.path());
+        let form = request(address, "GET", "/conta/cadastro", "", "");
+        assert!(
+            form.contains("name=\"politica\"")
+                && form.contains("href=\"https://example.org/privacy\""),
+            "{form}"
+        );
+        let good = ("leitura-segura", "leitura-segura");
+        let bia = person(first_branch(&form), "Souza", good);
+        let refused = send(address, "/conta/cadastro", &bia);
+        assert_status(&refused, 422);
+        assert!(
+            refused.contains("you need to accept the library") && patrons(data.path()) == 1,
+            "{refused}"
+        );
+        let sent = send(address, "/conta/cadastro", &format!("politica=1&{bia}"));
+        assert_status(&sent, 200);
+        if verified {
+            let key = key_in(&mail.recv_timeout(Duration::from_secs(5)).unwrap());
+            let path = format!("/conta/cadastro/confirmar?chave={key}");
+            let button = request(address, "GET", &path, "", "");
+            let done = request(
+                address,
+                "POST",
+                "/conta/cadastro/confirmar",
+                &format!("{}{FORM}", cookie(&button)),
+                &format!("csrf={}&chave={key}", csrf(&button)),
+            );
+            assert_status(&done, 200);
+        }
+        let answer: (String, bool, String) = database
+            .query_row(
+                "SELECT p.cardnumber, a.accepted, a.policy_url
+                 FROM patron_policy_answers a JOIN patrons p ON p.id = a.patron_id",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
+        assert_eq!(
+            answer,
+            (
+                "124".to_owned(),
+                true,
+                "https://example.org/privacy".to_owned()
+            )
+        );
+    }
 }
 
 #[test]

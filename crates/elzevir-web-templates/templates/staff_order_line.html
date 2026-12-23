@@ -14,6 +14,7 @@
 {% for moved in moves %}<div><dt>{{ moved.label }}</dt><dd><a class="currency-link" href="{{ moved.href }}">{{ moved.text }}</a></dd></div>{% endfor %}
 </dl>
 {% endif %}
+{{ relations|safe }}
 {% if let Some(form) = form %}
 <form class="currency-form basket-form order-line-form" method="post" action="{{ form.action }}" aria-labelledby="order-line-form-title">
   <h2 id="order-line-form-title">{{ t.get("order-line-header") }}</h2>
