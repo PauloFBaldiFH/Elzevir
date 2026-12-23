@@ -740,6 +740,7 @@ Blocks over the catalog run on the whole collection, from the editor as from the
    | Outstanding | what is left of it: to pay, or, below zero, of a credit not yet used |
    | Owed | what is left to pay of a debit, and zero for a credit |
    | Posted on, last changed on | the days; the first also with its time |
+   | Payment method | the method of a payment, by the name it had when it was received ([account](../circulation/account.md), items 50 to 53); a line without one has none |
 
    It leads to the patron, to the Item it is about, and to the branch that made it.
 3. **Money is cents** from the table to the last step, where the screen writes it in the way of the language and a file in digits. A sum of amounts is exact.
