@@ -1387,6 +1387,12 @@ choice-patron-required-fields-second_email = Segundo e-mail
 choice-patron-required-fields-phone = Telefone
 choice-patron-required-fields-address = Endereço
 choice-patron-required-fields-staff_note = Observação interna
+choice-change-staff-password = Quando a equipe cria a senha do leitor, ele precisa escolher outra na primeira vez que entra?
+choice-change-staff-password-search = senha, primeiro acesso, trocar, obrigar, equipe, OPAC, leitor, ForcePasswordResetWhenSetByStaff
+choice-preview-staff-passwords = { $patrons ->
+    [one] Um leitor usa a senha criada pela equipe e teria de escolher outra na próxima vez que usar a conta.
+   *[other] { $patrons } leitores usam a senha criada pela equipe e teriam de escolher outra na próxima vez que usarem a conta.
+}
 choice-patron-hidden-fields = Quais campos a biblioteca deixa fora do formulário de leitor? O que já está no cadastro fica, e um campo deixado de fora nunca é obrigatório.
 choice-patron-hidden-fields-search = formulário de leitor, cadastro, campos, esconder, oculto, deixar de fora, BorrowerUnwantedField
 choice-patron-hidden-fields-first_name = Nome
@@ -4108,6 +4114,8 @@ opac-password-done = Sua senha foi trocada. Você já pode entrar com ela.
 opac-password-change = Trocar a senha
 opac-password-current = Senha atual
 opac-password-wrong-current = A senha atual não está certa.
+opac-password-staff-set = Esta senha foi criada pela biblioteca. Escolha uma que só você conheça para continuar na sua conta.
+opac-password-unchanged = A senha nova é igual à atual. Escolha outra.
 opac-password-changed = Sua senha foi trocada. Os outros lugares em que você estava conectado saíram da conta.
 opac-policy = Política de privacidade
 opac-policy-read = Ler a política de privacidade da biblioteca (abre em outra aba)
@@ -4478,6 +4486,7 @@ patron-password-none = Este leitor não tem senha e não entra no OPAC.
 patron-password-set = Este leitor entra no OPAC com o número do cartão e uma senha.
 patron-password-new = Nova senha
 patron-password-hint = Pelo menos 8 caracteres, diferente do número do cartão e do CPF. Informe ao leitor pessoalmente; ela não aparece de novo.
+patron-password-first = Na primeira vez que entrar, o leitor terá de escolher outra.
 patron-password-save = Definir senha
 patron-password-remove = Tirar o acesso ao OPAC
 patron-password-saved = A senha do OPAC foi salva.
@@ -4705,6 +4714,31 @@ shelf-offline = Sem conexão. Continue lendo: elas são enviadas sozinhas quando
 shelf-sign-in = Sua entrada expirou. Carregue esta página de novo e entre: elas são enviadas então.
 shelf-ended-waiting = A sessão foi encerrada antes de elas chegarem. Elas continuam neste aparelho.
 shelf-unsaved = Este navegador não guarda dados, então não feche esta página antes do envio.
+shelf-missing = Faltantes
+shelf-missing-hint = Livros que esta sessão espera nas suas estantes e ninguém leu nela, na ordem da estante.
+shelf-missing-total = { $count ->
+    [0] Não falta nada.
+    [one] Falta um livro
+   *[other] Faltam { $count } livros
+}
+shelf-attention = Pedem atenção
+shelf-attention-hint = Leituras desta sessão com algo a resolver, na ordem em que foram feitas. A linha continua depois que o caso é resolvido.
+shelf-attention-total = { $count ->
+    [0] Nenhuma leitura pede atenção.
+    [one] Uma leitura
+   *[other] { $count } leituras
+}
+shelf-page = página { $page } de { $pages }
+shelf-csv = Baixar tudo em CSV
+shelf-check-in = Devolver no balcão
+shelf-is-on-loan = emprestado
+shelf-last-seen = Visto pela última vez
+shelf-when-read = Lido
+shelf-read-at = { $when }, { $who }
+shelf-read-at-unknown = { $when }
+shelf-sound = Som quando um livro pede atenção
+inventory-only-with = Só algumas políticas ou situações
+inventory-only-with-hint = Sem marcas, todo livro é esperado. Com marcas, o livro precisa ter uma das marcas de cada grupo.
 shelf-end = Encerrar a sessão
 shelf-end-hint = Nenhum livro mais pode ser lido nela. O que foi marcado como visto continua marcado.
 shelf-end-confirm = Encerrar agora
@@ -8705,19 +8739,53 @@ sources-index-subject = Assunto
 sources-remove = Apagar este servidor
 sources-remove-warning = O endereço e as configurações dele deixam de existir. Os registros já copiados dele mantêm a origem. Para parar de usar e guardar as configurações, oculte o servidor na lista.
 sources-remove-confirm = Apagar o servidor
-sources-error-name = Não foi salvo: o nome precisa ter de 1 a { $limit } caracteres. Escreva o nome da biblioteca ou do catálogo.
-sources-error-taken = Não foi salvo: a lista já tem um servidor { $protocol } chamado “{ $name }”, e o nome diz a origem do registro. Escolha outro nome, como o da biblioteca com a cidade.
-sources-error-timeout = Não foi salvo: o tempo limite “{ $value }” não é um número inteiro de 1 a { $limit }. Escreva quantos segundos o servidor tem para responder.
-sources-error-country = Não foi salvo: “{ $value }” não é um país em duas letras. Escreva as duas letras, como BR, ou deixe em branco.
-sources-error-url = Não foi salvo: “{ $value }” não é um endereço SRU. Ele começa com http:// ou https:// e vai sem a parte depois do ponto de interrogação.
-sources-error-schema = Não foi salvo: o esquema do registro precisa ter de 1 a { $limit } caracteres. Escreva o que o servidor oferece, como marcxml.
-sources-error-index = Não foi salvo: este índice de busca não serve para o servidor ou passa de { $limit } caracteres. Confira com a biblioteca que mantém o servidor.
-sources-error-host = Não foi salvo: “{ $value }” não é o endereço de um servidor Z39.50. Escreva só o nome, como z3950.example.org; a porta tem o campo dela.
-sources-error-port = Não foi salvo: a porta “{ $value }” não é um número de 1 a 65535. A maioria dos servidores Z39.50 usa a 210.
-sources-error-databases = Não foi salvo: cada base de dados precisa de um nome de 1 a { $limit } caracteres. A biblioteca que mantém o servidor informa qual é.
-sources-error-authority-syntax = Não foi salvo: o Elzevir lê registros de autoridade só em MARC 21. Escolha MARC 21 como formato.
-sources-error-charset = Não foi salvo: o conjunto de caracteres { $charset } não combina com { $format }. Escolha “O que o registro disser” ou UTF-8.
-sources-error-choice = Não foi salvo: uma das escolhas não está entre as oferecidas. Escolha de novo e salve.
+sources-error-name = o nome precisa ter de 1 a { $limit } caracteres. Escreva o nome da biblioteca ou do catálogo.
+sources-error-taken = a lista já tem um servidor { $protocol } chamado “{ $name }”, e o nome diz a origem do registro. Escolha outro nome, como o da biblioteca com a cidade.
+sources-error-timeout = o tempo limite “{ $value }” não é um número inteiro de 1 a { $limit }. Escreva quantos segundos o servidor tem para responder.
+sources-error-country = “{ $value }” não é um país em duas letras. Escreva as duas letras, como BR, ou deixe em branco.
+sources-error-url = “{ $value }” não é um endereço SRU. Ele começa com http:// ou https:// e vai sem a parte depois do ponto de interrogação.
+sources-error-schema = o esquema do registro precisa ter de 1 a { $limit } caracteres. Escreva o que o servidor oferece, como marcxml.
+sources-error-index = este índice de busca não serve para o servidor ou passa de { $limit } caracteres. Confira com a biblioteca que mantém o servidor.
+sources-error-host = “{ $value }” não é o endereço de um servidor Z39.50. Escreva só o nome, como z3950.example.org; a porta tem o campo dela.
+sources-error-port = a porta “{ $value }” não é um número de 1 a 65535. A maioria dos servidores Z39.50 usa a 210.
+sources-error-databases = cada base de dados precisa de um nome de 1 a { $limit } caracteres. A biblioteca que mantém o servidor informa qual é.
+sources-error-authority-syntax = o Elzevir lê registros de autoridade só em MARC 21. Escolha MARC 21 como formato.
+sources-error-charset = o conjunto de caracteres { $charset } não combina com { $format }. Escolha “O que o registro disser” ou UTF-8.
+sources-error-choice = uma das escolhas não está entre as oferecidas. Escolha de novo.
+sources-test = Testar este servidor
+sources-test-do = Testar
+sources-test-do-named = Testar: { $name }
+sources-test-word = Palavra procurada
+sources-test-hint = O teste faz uma busca e lê um registro, com os campos como estão nesta página, e não salva nada. Com a palavra em branco, procura por “{ sources-test-word-title }” nos títulos, ou por “{ sources-test-word-person }” nos nomes de pessoas.
+sources-test-word-title = vida
+sources-test-word-person = Silva
+sources-test-read = Funciona. A busca por “{ $word }” encontrou { $count } { $count ->
+    [one] registro
+   *[other] registros
+}, e o primeiro foi lido: “{ $record }”.
+sources-test-nothing = O servidor respondeu, e a busca por “{ $word }” não encontrou nada, então nenhum registro foi lido. Próximo passo: teste com uma palavra que com certeza está no catálogo dele.
+sources-test-failed = O teste parou em “{ $step }”.
+sources-test-stopped = parou aqui
+sources-test-unsaved = O teste usou o que está digitado abaixo, que ainda não foi salvo.
+sources-test-millis = { $count } ms
+sources-test-step-name = Achar o endereço
+sources-test-step-connection = Conectar
+sources-test-step-security = Conferir o certificado
+sources-test-step-greeting = Começar a conversa
+sources-test-step-search = Buscar
+sources-test-step-record = Ler um registro
+sources-test-no-address = Nenhum computador da rede atende pelo nome “{ $address }”. Próximo passo: confira o endereço com o que a outra biblioteca publica.
+sources-test-timed-out = O servidor não respondeu dentro do tempo limite dele, de { $limit } s. Próximo passo: tente de novo mais tarde ou aumente o tempo limite.
+sources-test-timed-out-connection = O servidor não respondeu dentro do tempo limite dele, de { $limit } s. Próximo passo: confira o endereço e a porta. Se estiverem certos, pergunte a quem cuida da rede da sua biblioteca se ela bloqueia esta porta.
+sources-test-not-listening = O computador de “{ $address }” existe, e nada responde nesta porta. Próximo passo: confira a porta com o que a outra biblioteca publica.
+sources-test-broken = O servidor fechou a conexão sem responder. Próximo passo: confira se o protocolo e a porta são os que a outra biblioteca publica e tente de novo mais tarde.
+sources-test-insecure = O certificado de “{ $address }” não é válido, por isso a conexão não foi usada. Próximo passo: avise a biblioteca que mantém o servidor.
+sources-test-refused = O servidor recusou e disse: “{ $said }”. Próximo passo: confira as bases de dados, o formato e os índices de busca com a biblioteca que o mantém.
+sources-test-not-sent = A busca encontrou registros, e o servidor não enviou nenhum. Próximo passo: escolha outro formato ou outro esquema do registro.
+sources-test-unreadable = Um registro veio, e não é um que o Elzevir consiga usar. Próximo passo: confira se o servidor responde com registros bibliográficos ou de autoridade, depois o formato e o conjunto de caracteres dele.
+sources-not-saved = Não foi salvo: { $why }
+sources-not-tested = Não foi testado: { $why }
+sources-error-word = a palavra procurada passa de { $limit } caracteres. Escreva uma palavra só.
 trail-source-server-about = Servidor { $name }
 trail-source-server-gone = Servidor número { $number }, apagado
 trail-source-server-back = Voltar ao servidor
@@ -8963,7 +9031,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar e as fichas do acervo encontradas para a pergunta. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas do acervo encontradas para a pergunta e, quando ela pergunta isso, quantas tarefas esperam no balcão. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens das páginas que o catalogador escolher.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
