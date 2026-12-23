@@ -391,23 +391,36 @@ impl ServerEntry {
             }
     }
 
-    /// The `nth` name to try for it when another server has its own: "Example (2)".
+    /// Its name, or the first with a number, "Example (2)", that is not `taken` (item 9b).
     #[must_use]
-    pub fn numbered_name(&self, nth: u32) -> String {
-        let number = format!(" ({nth})");
-        let kept: String = self
-            .name
-            .chars()
-            .take(MAX_NAME_CHARS.saturating_sub(number.len()))
-            .collect();
-        format!("{}{number}", kept.trim_end())
+    pub fn free_name(&self, taken: impl Fn(&str) -> bool) -> String {
+        let mut name = self.name.clone();
+        let mut nth = 1;
+        while taken(&name) {
+            nth += 1;
+            let number = format!(" ({nth})");
+            let kept: String = self
+                .name
+                .chars()
+                .take(MAX_NAME_CHARS.saturating_sub(number.len()))
+                .collect();
+            name = format!("{}{number}", kept.trim_end());
+        }
+        name
     }
 }
 
 /// An SRU address as its scheme and host, whose case does not matter, and its path.
 fn host_and_path(url: &str) -> (&str, &str) {
-    let host = url.find("://").map_or(0, |at| at + 3);
-    let path = url[host..].find('/').map_or(url.len(), |at| host + at);
+    let host = url
+        .split_once("://")
+        .map_or(0, |(scheme, _)| scheme.len() + 3);
+    let path = url
+        .bytes()
+        .enumerate()
+        .skip(host)
+        .find(|(_, byte)| *byte == b'/')
+        .map_or(url.len(), |(at, _)| at);
     url.split_at(path)
 }
 
@@ -823,12 +836,14 @@ mod tests {
     }
 
     #[test]
-    fn a_numbered_name_still_fits() {
+    fn a_taken_name_gains_a_number_and_still_fits() {
         let mut entry = sru(ServerRecords::Bibliographic, &[]);
         entry.name = "Exemplo".to_owned();
-        assert_eq!(entry.numbered_name(2), "Exemplo (2)");
+        assert_eq!(entry.free_name(|_| false), "Exemplo");
+        let taken = ["Exemplo", "Exemplo (2)"];
+        assert_eq!(entry.free_name(|name| taken.contains(&name)), "Exemplo (3)");
         entry.name = "é".repeat(MAX_NAME_CHARS);
-        let long = entry.numbered_name(12);
+        let long = entry.free_name(|name| !name.ends_with("(12)"));
         assert_eq!(long.chars().count(), MAX_NAME_CHARS);
         assert!(long.ends_with("é (12)"));
     }

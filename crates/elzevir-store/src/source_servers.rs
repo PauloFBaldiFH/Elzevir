@@ -310,19 +310,15 @@ fn bring(db: &Connection, entries: &[ServerEntry]) -> Result<Brought, Failed> {
             brought.listed.push(entry.name);
             continue;
         }
-        let same_name = |name: &str| {
+        let kind = entry.access.kind();
+        let name = entry.free_name(|name| {
             listed
                 .iter()
-                .any(|server| server.access.kind() == entry.access.kind() && server.name == name)
-        };
-        if same_name(&entry.name) {
-            if let Some(name) = (2..)
-                .map(|nth| entry.numbered_name(nth))
-                .find(|name| !same_name(name))
-            {
-                brought.renamed.push((entry.name.clone(), name.clone()));
-                entry.name = name;
-            }
+                .any(|server| server.access.kind() == kind && server.name == name)
+        });
+        if name != entry.name {
+            brought.renamed.push((entry.name, name.clone()));
+            entry.name = name;
         }
         brought.entered.push(add(db, &entry)?);
         brought.in_use += usize::from(entry.state == ServerState::InUse);

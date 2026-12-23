@@ -109,7 +109,7 @@ fn each_server_is_asked_as_koha_asked_it() {
             .collect();
         let names = |servers: Vec<&str>| servers.join(", ");
         assert_eq!(
-            names(servers.iter().map(|s| &s.name[..]).collect()),
+            names(servers.iter().map(|s| s.name.as_str()).collect()),
             names(offered.iter().map(|s| s.name).collect()),
         );
         for (server, koha) in servers.into_iter().zip(offered) {

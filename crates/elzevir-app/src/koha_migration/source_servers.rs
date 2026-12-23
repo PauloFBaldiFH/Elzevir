@@ -270,9 +270,7 @@ fn sru(
             ("sru_version", version) => {
                 access.version = SruVersion::from_name(version).unwrap_or_default();
             }
-            ("schema", schema) if !schema.is_empty() => {
-                schema.clone_into(&mut access.record_schema)
-            }
+            ("schema", asked) if !asked.is_empty() => asked.clone_into(&mut access.record_schema),
             ("user" | "password", _) => {
                 notes.insert(ServerNote::Password);
             }
@@ -414,7 +412,10 @@ mod tests {
         let (entry, notes) = one(&[("port", ""), ("db", ""), ("checked", "0")]);
         assert_eq!((notes, entry.state), (vec![], ServerState::Listed));
         let access = of_z3950(&entry);
-        assert_eq!((access.port, &access.databases[0][..]), (210, "Default"));
+        assert_eq!(
+            (access.port, access.databases[0].as_str()),
+            (210, "Default")
+        );
         let (entry, _) = one(&[("db", "livros+teses"), ("syntax", "unimarc")]);
         let access = of_z3950(&entry);
         assert_eq!(access.databases, ["livros", "teses"]);
@@ -533,16 +534,16 @@ mod tests {
 
     #[test]
     fn the_order_is_the_one_of_koha_s_search_page() {
-        let named = |name: &str, rank: &str, id: &str| {
+        let at = |name: &str, rank: &str, id: &str| {
             row(&[("servername", name), ("rank", rank), ("id", id)])
         };
         let read = read_rows(
             vec![
-                named("Zeta", "1", "1"),
-                named("beta", "10", "2"),
-                named("Álamo", "2", "3"),
-                named("Beco", "2", "4"),
-                named("Sem posição", "", "5"),
+                at("Zeta", "1", "1"),
+                at("beta", "10", "2"),
+                at("Álamo", "2", "3"),
+                at("Beco", "2", "4"),
+                at("Sem posição", "", "5"),
             ],
             &[],
         );
@@ -553,10 +554,11 @@ mod tests {
     #[test]
     fn names_are_one_line_and_never_empty() {
         let long = "é".repeat(MAX_NAME_CHARS + 1);
+        let cut = "é".repeat(MAX_NAME_CHARS);
         for (written, kept, noted) in [
             ("Duas\nlinhas", "Duas linhas", false),
             ("", "z.example.org", true),
-            (&long[..], &long[..MAX_NAME_CHARS * 2], true),
+            (long.as_str(), cut.as_str(), true),
         ] {
             let (entry, notes) = one(&[("servername", written)]);
             assert_eq!(entry.name, kept);
