@@ -246,6 +246,33 @@ pub(crate) fn lost_in_batch(
     Ok(done)
 }
 
+/// What the desk giving up a claimed Item does after its status is written
+/// (docs/specs/circulation/return-claims.md, item 11).
+pub(crate) fn declare_lost(
+    connection: &Connection,
+    item: ItemId,
+    (at, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<ItemStatusChanged> {
+    let mut done = ItemStatusChanged::default();
+    if let Some(found) = find_item(connection, item, StatusKind::Lost)? {
+        let change = ItemStatusChange {
+            item,
+            kind: StatusKind::Lost,
+            from: found.current,
+            to: found.current,
+            at: at.clone(),
+        };
+        lose(
+            connection,
+            &change,
+            &found,
+            (&at.to_string(), policy),
+            &mut done,
+        )?;
+    }
+    Ok(done)
+}
+
 /// What Koha's `LostItem` does when the desk changes the lost status (item 4): with a loan
 /// and a status above 0, the fine stops, the patron is charged and the loan ends; the open
 /// transfer is cancelled on any change, as `moredetail` calls `LostItem` on any change.
@@ -294,6 +321,9 @@ fn lose(
         };
         close_loan(connection, loan, &end)?;
         done.loan_ended = true;
+    }
+    if change.to > 0 {
+        crate::return_claims::item_given_up(connection, change.item, at)?;
     }
     // Koha keeps the cancelled transfer with its reason (`ItemLost`); the Elzevir keeps no
     // cancelled transfers.

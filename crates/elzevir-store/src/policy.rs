@@ -31,6 +31,7 @@ use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
+use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
@@ -163,17 +164,17 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     total_holds_limit, allow_too_many_override, allow_not_for_loan_override,
                     lost_item_checkout, block_withdrawn_returns, block_lost_returns,
                     overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out,
-                    hold_for_suggester, charge_lost_items, forgive_lost_item_fine,
-                    lost_refund_days, paid_lost_refund_days, auto_use_credits,
-                    allow_several_copies, fill_holds_at_checkin, holds_on_damaged_items,
-                    holds_on_own_loans, pickup_skips_closed_days, expire_holds_on_closed_days,
-                    overdue_restriction_end, debt_blocks_automatic_renewal,
-                    renew_when_copies_fill_holds, block_withdrawing_when, allow_held_item_checkout,
-                    barcode_filter, default_pickup, default_end, default_end_after,
-                    default_end_unit, later_day, patrons_choose_later_day, required_days,
-                    count_days_ahead, later_day_blocks_renewal, expired_patron_may_not,
-                    credits_lower_renewal_debt, staff_set_automatic_renewal,
-                    renew_when_fine_is_paid
+                    hold_for_suggester, claim_returned_charge_fee, claim_returned_lost_value,
+                    charge_lost_items, forgive_lost_item_fine, lost_refund_days,
+                    paid_lost_refund_days, auto_use_credits, allow_several_copies,
+                    fill_holds_at_checkin, holds_on_damaged_items, holds_on_own_loans,
+                    pickup_skips_closed_days, expire_holds_on_closed_days, overdue_restriction_end,
+                    debt_blocks_automatic_renewal, renew_when_copies_fill_holds,
+                    block_withdrawing_when, allow_held_item_checkout, barcode_filter,
+                    default_pickup, default_end, default_end_after, default_end_unit, later_day,
+                    patrons_choose_later_day, required_days, count_days_ahead,
+                    later_day_blocks_renewal, expired_patron_may_not, credits_lower_renewal_debt,
+                    staff_set_automatic_renewal, renew_when_fine_is_paid
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -258,42 +259,44 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     restriction_blocks_renewing: flag(row, 69)?,
                     auto_return_checked_out: flag(row, 70)?,
                     hold_for_suggester: flag(row, 71)?,
-                    charge_lost_items: flag(row, 72)?,
-                    forgive_lost_item_fine: flag(row, 73)?,
-                    lost_refund_days: whole(row, 74)?,
-                    paid_lost_refund_days: whole(row, 75)?,
-                    auto_use_credits: flag(row, 76)?,
-                    allow_several_copies: flag(row, 77)?,
-                    fill_holds_at_checkin: flag(row, 78)?,
-                    holds_on_damaged_items: flag(row, 79)?,
-                    holds_on_own_loans: flag(row, 80)?,
-                    pickup_skips_closed_days: flag(row, 81)?,
-                    expire_holds_on_closed_days: flag(row, 82)?,
-                    overdue_restriction_end: named(row, 83, OverdueRestrictionEnd::from_koha)?,
-                    debt_blocks_automatic_renewal: flag(row, 84)?,
-                    renew_when_copies_fill_holds: flag(row, 85)?,
+                    claim_returned_charge_fee: named(row, 72, ClaimCharge::from_koha)?,
+                    claim_returned_lost_value: whole(row, 73)?,
+                    charge_lost_items: flag(row, 74)?,
+                    forgive_lost_item_fine: flag(row, 75)?,
+                    lost_refund_days: whole(row, 76)?,
+                    paid_lost_refund_days: whole(row, 77)?,
+                    auto_use_credits: flag(row, 78)?,
+                    allow_several_copies: flag(row, 79)?,
+                    fill_holds_at_checkin: flag(row, 80)?,
+                    holds_on_damaged_items: flag(row, 81)?,
+                    holds_on_own_loans: flag(row, 82)?,
+                    pickup_skips_closed_days: flag(row, 83)?,
+                    expire_holds_on_closed_days: flag(row, 84)?,
+                    overdue_restriction_end: named(row, 85, OverdueRestrictionEnd::from_koha)?,
+                    debt_blocks_automatic_renewal: flag(row, 86)?,
+                    renew_when_copies_fill_holds: flag(row, 87)?,
                     block_withdrawing_when: row
-                        .get::<_, Option<String>>(86)?
+                        .get::<_, Option<String>>(88)?
                         .as_deref()
                         .map(WithdrawalBlocks::from_koha),
-                    allow_held_item_checkout: flag(row, 87)?,
-                    barcode_filter: named(row, 88, BarcodeFilter::from_koha)?,
-                    default_pickup: named(row, 89, HoldPickup::from_koha)?,
-                    default_hold_end: flag(row, 90)?,
-                    default_hold_end_after: whole(row, 91)?,
-                    default_hold_end_unit: named(row, 92, HoldEndUnit::from_koha)?,
-                    holds_for_later_day: flag(row, 93)?,
-                    patrons_choose_later_day: flag(row, 94)?,
-                    required_hold_days: named(row, 95, RequiredHoldDays::from_name)?,
-                    count_holds_days_ahead: whole(row, 96)?,
-                    later_day_blocks_renewal: flag(row, 97)?,
+                    allow_held_item_checkout: flag(row, 89)?,
+                    barcode_filter: named(row, 90, BarcodeFilter::from_koha)?,
+                    default_pickup: named(row, 91, HoldPickup::from_koha)?,
+                    default_hold_end: flag(row, 92)?,
+                    default_hold_end_after: whole(row, 93)?,
+                    default_hold_end_unit: named(row, 94, HoldEndUnit::from_koha)?,
+                    holds_for_later_day: flag(row, 95)?,
+                    patrons_choose_later_day: flag(row, 96)?,
+                    required_hold_days: named(row, 97, RequiredHoldDays::from_name)?,
+                    count_holds_days_ahead: whole(row, 98)?,
+                    later_day_blocks_renewal: flag(row, 99)?,
                     expired_patron_may_not: row
-                        .get::<_, Option<String>>(98)?
+                        .get::<_, Option<String>>(100)?
                         .as_deref()
                         .map(ExpiredPatronBlocks::from_koha),
-                    credits_lower_renewal_debt: flag(row, 99)?,
-                    staff_set_automatic_renewal: flag(row, 100)?,
-                    renew_when_fine_is_paid: flag(row, 101)?,
+                    credits_lower_renewal_debt: flag(row, 101)?,
+                    staff_set_automatic_renewal: flag(row, 102)?,
+                    renew_when_fine_is_paid: flag(row, 103)?,
                 })
             },
         )
