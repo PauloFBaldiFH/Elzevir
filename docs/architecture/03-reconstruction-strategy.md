@@ -1414,7 +1414,7 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 | `CC2-01`, merged | The list of servers in the database, with its commands and the entry of `elzevir.toml` | — | `ADR 0032` | N2 |
 | `CC2-02`, merged | The screen of servers: create, edit, test, hide, filter, and mark | `CC2-01` | — | N2, awaiting N4 |
 | `CC2-03`, merged | Import and export of lists, and Koha's `z3950servers` in the switch | `CC2-01` | — | N3 for the migration; N2 for the rest |
-| `CC2-04` | Passwords and settings per server | `CC2-02` | — | N3 for the query; N2 for the rest |
+| `CC2-04`, merged | Passwords and settings per server | `CC2-02` | — | N3 for the query; N2 for the rest |
 | `CC3-01` | One search as one job, with limits, answers as they arrive, and Stop | `CC2-01` | — | N2, awaiting N4 |
 | `CC3-02` | Automatic pause, pace per provider, and the health of the servers | `CC3-01` | — | N2 |
 | `CC3-03` | Kept answers, the search fields Koha has and Elzevir lacks, and the profile of each server | `CC3-01` | — | N3 for the query; N2 for the rest |
@@ -1445,7 +1445,7 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 | `CC6-01` | The same input gives the same file; no test uses the network; a server that finds everything or nothing is refused. |
 | `CC6-02` | A restart in the middle resumes where it stopped; nothing enters use without a mark. |
 
-**Migrations.** Three, numbered in the common queue: the servers (`CC2-01`), their health (`CC3-02`), and the origin of a Work (`CC4-03`).
+**Migrations.** Four, numbered in the common queue: the servers (`CC2-01`), their logins (`CC2-04`), their health (`CC3-02`), and the origin of a Work (`CC4-03`).
 
 **Points of contact.** `X-03` and `W4-17` keep what Elzevir's own servers still lack. `W3-10` uses this search: whichever of it and `CC3-01` comes second adapts to the first. The assistant and the capture station by photograph keep using the `DraftSource` port. `CC2-04` reuses the secret file of ADR 0028.
 
