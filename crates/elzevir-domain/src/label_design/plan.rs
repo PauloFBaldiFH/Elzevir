@@ -91,7 +91,8 @@ pub enum PlanWarning {
         /// Why.
         refusal: SymbolRefusal,
     },
-    /// Some lines of the label at `label` pass the bottom of its text area.
+    /// Some lines of the label at `label` pass the bottom of its text area or the label's
+    /// own sides.
     Cut {
         /// The label, counted from 0 among the values given.
         label: usize,
@@ -117,6 +118,42 @@ pub struct Plan {
     pub pages: usize,
     /// Warnings, each once except per-label ones.
     pub warnings: Vec<PlanWarning>,
+}
+
+impl Plan {
+    /// The first label by itself, on a page of its own size, for a picture of one label
+    /// (item 81).
+    #[must_use]
+    pub fn first_alone(self) -> Option<Self> {
+        let mut label = self.labels.into_iter().next()?;
+        let (left, top) = (label.frame.x.micrometres(), label.frame.y.micrometres());
+        let across = |at: Length| micrometres(at.micrometres() - left);
+        let down = |at: Length| micrometres(at.micrometres() - top);
+        label.page = 0;
+        label.frame.x = across(label.frame.x);
+        label.frame.y = down(label.frame.y);
+        for line in &mut label.lines {
+            line.x = across(line.x);
+            line.baseline = down(line.baseline);
+        }
+        if let Some(barcode) = &mut label.barcode {
+            for (start, _) in &mut barcode.bars {
+                *start = across(*start);
+            }
+            barcode.x = across(barcode.x);
+            barcode.top = down(barcode.top);
+            barcode.text_baseline = down(barcode.text_baseline);
+        }
+        Some(Self {
+            page_width: label.frame.width,
+            page_height: label.frame.height,
+            labels: vec![label],
+            pages: 1,
+            // The edge of the page is already the label's.
+            outlines: false,
+            ..self
+        })
+    }
 }
 
 /// The starting position is not on the sheet.
@@ -351,10 +388,13 @@ impl<'a, M: Measure + ?Sized> Layout<'a, M> {
             Down::Middle => top + (bottom - top - block) / 2 + ascent,
             Down::Bottom => bottom - block + ascent,
         };
-        if !set.is_empty() && first - ascent + block > bottom {
-            warnings.push(PlanWarning::Cut { label: index });
-        }
-        set.into_iter()
+        let (edge, end) = (
+            self.frame.x.micrometres(),
+            self.frame.x.micrometres() + self.frame.width.micrometres(),
+        );
+        let mut cut = !set.is_empty() && first - ascent + block > bottom;
+        let lines = set
+            .into_iter()
             .zip(0..)
             .map(|((face, text), row)| {
                 let width = self.measure.width(face, design.size, &text).micrometres();
@@ -363,6 +403,8 @@ impl<'a, M: Measure + ?Sized> Layout<'a, M> {
                     Across::Centre => left + (right - left - width) / 2,
                     Across::Right => right - width,
                 };
+                // A piece of a split call number is never wrapped, so it may be too long.
+                cut |= x < edge || x + width > end;
                 PlannedLine {
                     face,
                     size: design.size,
@@ -371,7 +413,11 @@ impl<'a, M: Measure + ?Sized> Layout<'a, M> {
                     text,
                 }
             })
-            .collect()
+            .collect();
+        if cut {
+            warnings.push(PlanWarning::Cut { label: index });
+        }
+        lines
     }
 }
 
