@@ -3,6 +3,7 @@
 //! (docs/specs/operations/reports.md, "Report questions").
 
 mod blocks;
+mod converted;
 mod editor;
 mod files;
 mod pressed;
@@ -62,6 +63,13 @@ fn shelve(db: &rusqlite::Connection, items: usize) {
     .unwrap();
 }
 
+/// Saves a new report as the page of the blocks does.
+fn keep(addr: SocketAddr, who: &str, name: &str, definition: &Value) -> String {
+    let form = editor::form(0, name, &definition.to_string());
+    run(addr, who, &format!("{STUDIO}/montar"), &form)
+}
+
+/// Sends the definition file of a report.
 fn import(addr: SocketAddr, who: &str, name: &str, definition: &Value) -> String {
     let token = csrf(&request(addr, "GET", STUDIO, who, "")).to_owned();
     let file = json!({"version": 1, "name": name, "definition": {"blocks": definition}});
@@ -88,10 +96,13 @@ fn a_saved_report_asks_and_runs_with_a_plain_form() {
     stacks(&db);
     let (_server, addr) = start(data.path());
     let sender = sign_in(addr, "sender");
-    let opened = import(addr, &sender, "By barcode", &by_barcodes());
+    let opened = keep(addr, &sender, "By barcode", &by_barcodes());
     assert_status(&opened, 303);
     let path = format!("{STUDIO}/1/rodar");
-    assert!(opened.contains(&format!("location: {path}")), "{opened}");
+    assert!(
+        opened.contains(&format!("location: {STUDIO}/1/montar")),
+        "{opened}"
+    );
 
     let form = request(addr, "GET", &path, &sender, "");
     assert_status(&form, 200);
@@ -151,7 +162,7 @@ fn a_wrong_answer_is_refused_at_its_field_and_nothing_runs() {
     stacks(&db);
     let (_server, addr) = start(data.path());
     let sender = sign_in(addr, "sender");
-    assert_status(&import(addr, &sender, "By barcode", &by_barcodes()), 303);
+    assert_status(&keep(addr, &sender, "By barcode", &by_barcodes()), 303);
     let path = format!("{STUDIO}/1/rodar");
 
     let wrong = "q.codes=C0001&q.branch=73&q.since=2026-02-30&q.price=ten";
@@ -205,24 +216,25 @@ fn a_report_of_version_2_is_kept_shared_and_opened_where_it_runs() {
             "measures": [{"of": {"count": "id"}}, {"of": {"sum": "price"}}]
         }}
     });
-    assert_status(&import(addr, &sender, "Shelf value", &lost), 303);
+    assert_status(&keep(addr, &sender, "Shelf value", &lost), 303);
     // The title is taken, and a field that does not exist is not a definition.
-    assert_status(&import(addr, &sender, "Shelf value", &lost), 409);
+    assert_status(&keep(addr, &sender, "Shelf value", &lost), 409);
     let mut unknown = lost.clone();
     unknown["show"]["summary"]["groups"][0]["field"] = "home_branch.rowid".into();
-    assert_status(&import(addr, &sender, "Other", &unknown), 422);
+    assert_status(&keep(addr, &sender, "Other", &unknown), 422);
 
     let get = |who: &str, path: &str| request(addr, "GET", &format!("{STUDIO}{path}"), who, "");
     let runs_at = format!("location: {STUDIO}/1/rodar");
-    for editor in ["?id=1", "?id=1&copy_revision=1"] {
-        assert!(get(&sender, editor).contains(&runs_at), "{editor}");
-    }
+    assert!(get(&sender, "?id=1").contains(&runs_at));
+    let copy = get(&sender, "?id=1&copy_revision=1");
+    assert!(copy.contains("the blocks of “Shelf value”, revision 1."));
+    assert!(copy.contains(r#"name="revision" value="0""#) && copy.contains("home_branch.name"));
     let blocks = format!("location: {STUDIO}/1/montar?revision=1");
     assert!(get(&sender, "/1/historico?edit=true").contains(&blocks));
     let library = get(&sender, "");
-    assert!(library.contains("/1/rodar\">Run report</a>") && !library.contains("copy_revision"));
+    assert!(library.contains("/1/rodar\">Run report</a>") && library.contains("copy_revision=1"));
     let history = get(&sender, "/1/historico");
-    assert!(history.contains("home_branch.name") && !history.contains("copy_revision"));
+    assert!(history.contains("home_branch.name") && history.contains("copy_revision=1"));
     assert!(get(&sender, "/1/definicao").contains(r#""entity":"item""#));
 
     let own = run(addr, &sender, &format!("{STUDIO}/1/rodar"), "");
@@ -242,6 +254,9 @@ fn a_report_of_version_2_is_kept_shared_and_opened_where_it_runs() {
     let page = run(addr, &recipient, &received, "");
     assert_status(&page, 200);
     assert!(page.contains("<td>East</td><td>900</td>"));
+    assert!(page.contains("/recebido/1/1?copy=true\">Make a copy</a>"));
+    let copy = get(&recipient, "/recebido/1/1?copy=true");
+    assert!(copy.contains(r#"value="Shelf value""#) && copy.contains("home_branch.name"));
     assert_status(&get(&recipient, "/1/rodar"), 404);
 }
 
@@ -259,7 +274,7 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
         }},
         "filter": {"where": {"field": "home_branch.id", "is": {"equal": {"question": "branch"}}}}
     });
-    assert_status(&import(addr, &sender, "West", &west), 303);
+    assert_status(&keep(addr, &sender, "West", &west), 303);
     let path = format!("{STUDIO}/1/rodar");
     let page = |view: &str| {
         let page = run(addr, &sender, &path, &format!("q.branch=72&{view}"));
@@ -304,7 +319,7 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
     copied["show"] = json!({"summary": {
         "groups": [{"field": "barcode"}], "measures": [{"of": {"count": "id"}, "title": "Copies"}]
     }});
-    assert_status(&import(addr, &sender, "Copies by code", &copied), 303);
+    assert_status(&keep(addr, &sender, "Copies by code", &copied), 303);
     let ranking = |view: &str| {
         let path = format!("{STUDIO}/2/rodar");
         run(addr, &sender, &path, &format!("q.branch=72&{view}"))
@@ -319,7 +334,7 @@ fn every_line_is_reached_by_pages_and_a_column_sorts_the_whole_report() {
 
     let mut first = west;
     first["limit"] = 5.into();
-    assert_status(&import(addr, &sender, "First five", &first), 303);
+    assert_status(&keep(addr, &sender, "First five", &first), 303);
     let five = run(
         addr,
         &sender,
@@ -358,7 +373,7 @@ fn a_shelf_list_finds_and_sorts_texts_as_the_library_reads_them() {
     });
     let (_server, addr) = start(data.path());
     let sender = sign_in(addr, "sender");
-    assert_status(&import(addr, &sender, "Shelf", &list), 303);
+    assert_status(&keep(addr, &sender, "Shelf", &list), 303);
     let path = format!("{STUDIO}/1/rodar");
     let lines = run(addr, &sender, &path, "q.title=acoes");
     assert!(lines.contains(">Call number, or Work · Classification</button></th>"));
@@ -397,7 +412,7 @@ fn a_list_is_one_column_with_its_name_and_sorts_the_report() {
     });
     let (_server, addr) = start(data.path());
     let sender = sign_in(addr, "sender");
-    assert_status(&import(addr, &sender, "Works", &works), 303);
+    assert_status(&keep(addr, &sender, "Works", &works), 303);
     let sorted = |by: &str| {
         let page = run(addr, &sender, &format!("{STUDIO}/1/rodar"), by);
         assert_status(&page, 200);

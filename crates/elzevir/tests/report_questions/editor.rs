@@ -9,16 +9,16 @@ use serde_json::{Value, json};
 
 use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, csrf, request, sign_in, start};
-use super::{STUDIO, by_barcodes, import, run, stacks};
+use super::{STUDIO, by_barcodes, keep, run, stacks};
 
-fn shown(definition: &Value) -> String {
+pub(super) fn shown(definition: &Value) -> String {
     let text = definition.to_string();
     // As the page writes it inside the form.
     text.replace('&', "&#38;").replace('"', "&#34;")
 }
 
 /// The form as the page sends it.
-fn form(revision: i64, name: &str, definition: &str) -> String {
+pub(super) fn form(revision: i64, name: &str, definition: &str) -> String {
     let mut form = format!("revision={revision}");
     for (field, value) in [("name", name), ("definition", definition)] {
         write!(form, "&{field}=").unwrap();
@@ -192,13 +192,12 @@ fn blocks_that_are_not_saved_come_back_with_the_reason() {
 }
 
 #[test]
-fn only_the_owner_opens_the_blocks_and_only_of_this_format() {
+fn only_the_owner_opens_the_blocks() {
     let data = sharing_accounts();
     let (_server, addr) = start(data.path());
     let sender = sign_in(addr, "sender");
     let other = sign_in(addr, "other");
-    let old = json!({"version": 1, "columns": ["item_id"], "filter": null});
-    assert_status(&import(addr, &sender, "By barcode", &by_barcodes()), 303);
+    assert_status(&keep(addr, &sender, "By barcode", &by_barcodes()), 303);
     let own = format!("{STUDIO}/1/montar");
     let body = titles().to_string();
 
@@ -215,20 +214,6 @@ fn only_the_owner_opens_the_blocks_and_only_of_this_format() {
     let blank = format!("{STUDIO}/montar");
     assert_status(&save(addr, &sender, &blank, &form(3, "Mine", &body)), 400);
     assert_status(&request(addr, "GET", &own, "", ""), 303);
-
-    // A report of version 1 is still changed in the form editor.
-    let encoded = old
-        .to_string()
-        .bytes()
-        .fold(String::new(), |mut text, byte| {
-            write!(text, "%{byte:02X}").unwrap();
-            text
-        });
-    let form = format!("mode=blocks&name=Old&definition={encoded}&format=save");
-    assert_status(&run(addr, &sender, STUDIO, &form), 303);
-    let sent = request(addr, "GET", &format!("{STUDIO}/2/montar"), &sender, "");
-    assert_status(&sent, 303);
-    assert!(sent.contains(&format!("location: {STUDIO}?id=2")), "{sent}");
 }
 
 #[test]

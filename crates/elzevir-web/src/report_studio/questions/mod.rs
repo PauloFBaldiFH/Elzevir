@@ -62,9 +62,9 @@ impl Saved {
     }
 }
 
-/// Whether the block editor, which writes version 1, cannot open this text.
+/// Whether the report engine runs this report, which then opens in the block editor.
 pub(super) fn runs_here(draft: &Draft) -> bool {
-    draft.mode == "blocks" && definition::Definition::read(&draft.body).is_ok()
+    draft.mode == "blocks" && definition::open(&draft.body).is_ok()
 }
 
 /// What was answered: the values of each field of the form.
@@ -166,7 +166,7 @@ async fn open(
         _ => return Err(refuse(StatusCode::SERVICE_UNAVAILABLE)),
     };
     let Some((report, lists)) = report else {
-        // It adds up loans, patrons, or funds, and still runs in the editor.
+        // It adds up loans, patrons, or funds, and still runs in the form.
         let editor = format!("/equipe/relatorios/estudio?id={}", draft.id);
         return Err(match saved {
             Saved::Own(_) => Box::new(Redirect::to(&editor).into_response()),
@@ -415,6 +415,7 @@ impl Opened {
                 Saved::Own(id) => Some(id),
                 Saved::Received(..) | Saved::Unsaved => None,
             },
+            received: matches!(self.saved, Saved::Received(..)),
             part,
             questions,
             refusal,

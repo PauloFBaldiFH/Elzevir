@@ -3,14 +3,13 @@
 
 use std::sync::Arc;
 
-use super::questions::Saved;
 use super::{HistoryQuery, Input, access, screen};
 use crate::{AppState, render};
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::definition;
-use elzevir_app::reports::studio::{Definition, Draft, PreviewError};
+use elzevir_app::reports::studio::Definition;
 use elzevir_app::staff::Permission;
 use serde::{Deserialize, Serialize};
 
@@ -145,7 +144,6 @@ pub(super) async fn import(
         ..Input::default()
     };
     match file.definition {
-        // The editor cannot show it, so it goes to the library and opens from there.
         Body::Blocks(Blocks::Version2(report)) => {
             let Ok(body) = serde_json::to_string(&report) else {
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -153,21 +151,7 @@ pub(super) async fn import(
             if definition::Definition::read(&body).is_err() {
                 return invalid(StatusCode::UNPROCESSABLE_ENTITY);
             }
-            let draft = Draft {
-                id: 0,
-                name: input.name,
-                revision: 0,
-                mode: "blocks".into(),
-                body,
-            };
-            let saved = tokio::task::spawn_blocking(move || reader.save_draft(account.id, draft));
-            return match saved.await {
-                Ok(Ok(id)) => Redirect::to(&Saved::Own(id).address()).into_response(),
-                Ok(Err(PreviewError::Refused)) => {
-                    refused(StatusCode::CONFLICT, "studio-import-not-saved")
-                }
-                _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
-            };
+            input.definition = body;
         }
         Body::Blocks(Blocks::Version1(blocks)) => {
             if blocks.branch_sql().is_some() {
@@ -202,9 +186,5 @@ pub(super) async fn import(
             input.mode = "sql".into();
         }
     }
-    let page = match super::editor(&state, &session, &account, &input).await {
-        Ok(page) => page,
-        Err(status) => return status.into_response(),
-    };
-    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+    super::start(&state, &session, &account, &input, None).await
 }

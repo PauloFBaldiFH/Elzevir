@@ -574,7 +574,7 @@ A report can ask something each time it runs ("Report definition", item 6). `elz
 
 7. **The screen.** `/equipe/relatorios/estudio/{id}/rodar` asks the questions of a report of the operator's library and, once they are answered, shows its lines under them ("Report result"). The answers stay on the page to be changed and run again. It is a form of plain HTML and needs no script. A report shared with the operator is asked and run the same way at the address it is received.
 8. **Which reports.** Any report of blocks that opens in format version 2, so one of version 1 too. The library and the received reports lead there for a definition of version 2, which the form editor cannot show; one of version 1 opens in the editor, which runs it too. What has no version 2 yet goes to the form editor.
-9. **How a definition of version 2 gets in.** From the block editor ("Page of the block editor"), or by its definition file. A file is checked and saved under its title at once, and then opens where it runs, with a link to its blocks. A title already in the library is refused. It can be downloaded, shared, and marked like any other, and its revisions are listed. It is changed in the block editor. It cannot be copied yet (`RS3-05`).
+9. **How a definition of version 2 gets in.** From the block editor ("Page of the block editor"), or by its definition file. A file is checked and opens in the block editor, not saved yet, so its title can be changed first. It can be downloaded, shared, and marked like any other, and its revisions are listed. It is changed and copied in the block editor.
 10. **What is kept.** The run is listed under "My recent runs" with the report and its revision, and shown only once it is noted. The answers are kept nowhere.
 11. **When it does not run.** The page says why, with the answers still on it: stopped by the deadline, with what to narrow; a field that needs a permission, with both; an account that lost the Studio; two reports running already; a report changed meanwhile; answers over 512 KiB.
 12. **How a line reads.** A heading is the author's, or the name of the field after the relation that leads to it, because an Item has two branches; a field with another read instead has both names. Amounts and days are written as the language writes them, a day that is not one of the calendar as it is stored, yes and no in words, a class of the product by its name, and a term of BIBFRAME as the ontology has it. No value is an empty cell.
@@ -1473,7 +1473,7 @@ A search with no matches produces only a header in those formats.
 
 ## Block editor
 
-> Status: `RS3-01` to `RS3-04` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions", item 1, and the [block editor proof](../../evidence/reports-studio/r0-block-editor-proof.md). The Studio keeps its form editor beside it until `RS3-05`.
+> Status: `RS3-01` to `RS3-05` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), "Decisions on the open questions", item 1, and the [block editor proof](../../evidence/reports-studio/r0-block-editor-proof.md). The Studio keeps its form editor beside it until `RS3-05`.
 
 1. **Library.** The editor is Blockly 13.5.1, served by Elzevir itself from `/static/blockly/`, with no outside address. The file is the one the project publishes, unchanged, with its license (Apache-2.0) beside it. It is about 650 KB, so only the page of the editor asks for it.
 2. **Security policy.** The editor works under the policy every staff page has. It needs no exception for inline style, no hash, and no `data:` image. If a new version of the library breaks this, the set-up of the editor changes, never the policy. The set-up is one script, `elzevir-report-blocks.js`, and every editor starts through it.
@@ -1502,14 +1502,14 @@ A search with no matches produces only a header in those formats.
 
 > The second part of `RS3-02`.
 
-1. **Where.** **Report from blocks** on the page of the Studio opens an empty board at `/equipe/relatorios/estudio/montar`. A report of one's own in version 2 of the format opens as blocks at `/equipe/relatorios/estudio/{id}/montar`, from the list of reports, from the page that runs it, and from its history, which can also open an earlier revision. A report in version 1 or in SQL still opens in the form editor, until `RS3-05`. Another person's report is not found.
+1. **Where.** **Report from blocks** on the page of the Studio opens an empty board at `/equipe/relatorios/estudio/montar`. A report of one's own in version 2 of the format opens as blocks at `/equipe/relatorios/estudio/{id}/montar`, from the list of reports, from the page that runs it, and from its history, which can also open an earlier revision. A report in version 1 opens converted ("One editor for the reports of the catalog"), and one in SQL opens in its own box. Another person's report is not found.
 2. **Saving.** The page has the name of the report, one button, and the board. Saving writes the next revision and opens the report again, saying which revision it is. As in the form editor, the report stays private, and saving over one that is shared ends the sharing.
 3. **What is not finished stays.** With an empty place, or a block outside the report, nothing is sent, and the page says what is missing ("Mistakes, result, and unsaved work", item 1).
 4. **Refusals.** The server checks the definition again. A refusal gives back the page with the blocks as they were sent and says the reason: no name or a name over 100 characters, a definition over 8,192 bytes, one the server does not accept, a newer revision than the one that was opened, another report with the same name, or the limits of 100 reports for each person and 100 revisions for each report. Starting from an earlier revision and saving follows the latest one, not that one.
 5. **Without scripts.** The page says that the editor needs them. Running a saved report does not.
 6. **A page of its own.** The links of the staff pages change only the middle of the page. This one is always loaded whole, coming and leaving, because it holds the editor.
 7. **Focus.** A new report starts at its name, a saved one at its first block, and a refusal at its reason.
-8. **Out of scope.** Copying a report, and opening one of version 1 (`RS3-05`).
+8. **Out of scope.** Reports of loans, patrons, and funds, which are not in the report model yet ("One editor for the reports of the catalog", item 4).
 9. **Proof.** An integration test opens, saves, and is refused for each reason. The browser test builds a report on the page, saves it, runs it, and opens it again.
 
 ### Mistakes, result, and unsaved work
@@ -1523,6 +1523,19 @@ A search with no matches produces only a header in those formats.
 5. **Unsaved work.** Leaving the page asks first when the blocks or the name are not as they were opened. Undoing everything ends the question. A save that is refused leaves the work unsaved.
 6. **Two versions.** When a newer revision was saved since the report was opened, the refusal offers two ways: seeing it in another tab, or saving one's own blocks over it, as the next revision. The newer one stays in the history. If yet another one comes in between, the refusal comes again.
 7. **Proof.** The browser test leaves out a field and a value, finds both on their blocks and in the list, fixes them, answers a question, runs without saving, sorts the lines, undoes, is asked before leaving, and saves over a newer revision. An integration test covers the run of unsaved blocks: its refusals, its permission, and its note in the history.
+
+### One editor for the reports of the catalog
+
+> `RS3-05`. The form editor wrote version 1 of the format. What it could say, the blocks say.
+
+1. **Every saved report opens in blocks.** A definition of version 1 over the catalog is converted when it is opened ("Report definition", items 10 to 13), and its one number becomes a question. Saving writes the next revision in version 2. The earlier revisions stay as they were written, and each of them opens in blocks too.
+2. **The title of a report runs it.** From the list, the title opens the page that asks its questions and runs it, whatever its version, with no script needed. **Change the blocks** opens the editor.
+3. **What starts a report.** An empty board, a template, a copy of a revision of one's own, a definition file, and a query in SQL turned into blocks all open the same page, unsaved. A template of a branch comes with that branch in its condition. A copy asks for a name of its own.
+4. **What stays in the form.** Circulation by branch, patrons by branch, and balances by fund: the rows they add up are not in the report model yet. Each leaves the form with its own card (`RS4-06`, `RS4-07`). A saved report of one of them opens in the form, as before. A query in SQL has its own box, for the accounts with that permission.
+5. **What was in the form only.**
+   - **Count all matching.** Every run already says how many lines the whole report has. The division by withdrawal is a summary with one line for each value of that field, which can then be saved, sorted, and downloaded, and covers any field, not one for each source. Its bar chart comes back with the charts of phase R5.
+   - **Blocks to SQL.** A query in SQL reads one source of integers at a time, from the first 1,000 rows. A report of blocks reads fields of several entities, as text, dates, and names, from the whole collection, and no source holds that. The other way stays: SQL that has blocks opens as blocks.
+6. **Proof.** An integration test opens in blocks every template of the catalog, a saved report of version 1 of each source, its earlier revision, its copy, and its file, and runs each saved one with the form of the page alone. The browser test opens one of them, saves it, and runs it, and answers its question with scripts off.
 
 ### Texts of the library
 

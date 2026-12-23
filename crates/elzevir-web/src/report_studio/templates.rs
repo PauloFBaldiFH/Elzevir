@@ -9,6 +9,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::catalog::{
     Aggregation, BlockSource, BranchSource, ColumnAggregate, Field, InventorySource, Membership,
 };
+use elzevir_app::reports::definition::{self, Condition, Filter, Operand, Test};
 use elzevir_app::reports::studio::{Definition, Predicate};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::I18n;
@@ -139,11 +140,7 @@ pub(super) async fn open(
         Ok(input) => input,
         Err(status) => return status.into_response(),
     };
-    let page = match super::editor(&state, &session, &account, &input).await {
-        Ok(page) => page,
-        Err(status) => return status.into_response(),
-    };
-    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+    super::start(&state, &session, &account, &input, None).await
 }
 
 async fn template_input(
@@ -291,12 +288,27 @@ async fn branch_template(
     } else {
         ("studio-template-holding", Field::HoldingBranchId)
     };
+    let definition = of_branch(field, branch).ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Input {
         name: state.inner.i18n.get(title),
-        definition: branch_blocks(field),
-        value: branch,
+        definition,
         ..Input::default()
     })
+}
+
+/// The report of a branch, which asks for none.
+fn of_branch(field: Field, branch: i64) -> Option<String> {
+    let old = serde_json::from_str(&branch_blocks(field)).ok()?;
+    let mut report = definition::convert(&old).ok()?;
+    report.questions.clear();
+    if let Some(Filter::Where(Condition {
+        is: Test::Equal(value),
+        ..
+    })) = &mut report.filter
+    {
+        *value = Operand::Number(branch);
+    }
+    serde_json::to_string(&report).ok()
 }
 
 fn branch_blocks(field: Field) -> String {

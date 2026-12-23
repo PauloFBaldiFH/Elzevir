@@ -403,6 +403,26 @@ async fn editor<'a>(
     Ok(page)
 }
 
+/// Opens a report that is not saved as it is here: as blocks when it has them, or in the form.
+async fn start(
+    state: &AppState,
+    session: &ActiveSession,
+    account: &StaffAccount,
+    input: &Input,
+    copied: Option<(String, i64)>,
+) -> Response {
+    if let Some(shown) = editor::Shown::unsaved(input, copied.clone()) {
+        return shown.answer(StatusCode::OK, &state.inner.i18n, &session.csrf);
+    }
+    match editor(state, session, account, input).await {
+        Ok(mut page) => {
+            page.copy_source = copied;
+            ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+        }
+        Err(status) => status.into_response(),
+    }
+}
+
 #[derive(Default, Deserialize, serde::Serialize)]
 #[serde(default)]
 pub(crate) struct Open {
@@ -525,17 +545,18 @@ pub(crate) async fn page(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let mut input = Input::default();
-    let mut copy_source = None;
     if let Some(d) = draft {
+        if open.copy_revision.is_some() {
+            let mut input = Input::from(d);
+            let copied = (std::mem::take(&mut input.name), input.revision);
+            input.id = 0;
+            input.revision = 0;
+            return start(&state, &session, &account, &input, Some(copied)).await;
+        }
         if questions::runs_here(&d) {
             return Redirect::to(&questions::Saved::Own(d.id).address()).into_response();
         }
         input = d.into();
-        if open.copy_revision.is_some() {
-            copy_source = Some((std::mem::take(&mut input.name), input.revision));
-            input.id = 0;
-            input.revision = 0;
-        }
     } else if open.id != 0 {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -545,7 +566,6 @@ pub(crate) async fn page(
     };
     page.received = received;
     page.runs = recent.into_iter().map(runs::display).collect();
-    page.copy_source = copy_source;
     if let Err(status) = populate_library(&mut page, open, library, sql) {
         return status.into_response();
     }
@@ -653,11 +673,7 @@ async fn history(
                 input.source_revision = Some(input.revision);
                 // Save against the head observed in the same snapshot as the source.
                 input.revision = latest_revision;
-                let page = match editor(&state, &session, &account, &input).await {
-                    Ok(page) => page,
-                    Err(status) => return status.into_response(),
-                };
-                return ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response();
+                return start(&state, &session, &account, &input, None).await;
             }
             let page = ReportHistory {
                 csrf: &session.csrf,
@@ -694,6 +710,9 @@ fn convert(
                 };
                 input.definition = json;
                 input.mode = "blocks".into();
+                if let Some(shown) = editor::Shown::unsaved(input, None) {
+                    return shown.answer(StatusCode::OK, &state.inner.i18n, &session.csrf);
+                }
                 None
             }
             Err(diagnostic) => {
