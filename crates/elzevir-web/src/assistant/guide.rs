@@ -109,6 +109,7 @@ impl Guide<'_> {
             CatalogChoiceKey::BinAutoPurge => {
                 &["bin-auto-purge-option-no", "bin-auto-purge-option-yes"]
             }
+            CatalogChoiceKey::OpacOnOrder => &["opac-on-order-no", "opac-on-order-yes"],
         };
         for line in said {
             text.push('\n');
@@ -118,7 +119,11 @@ impl Guide<'_> {
             Opening::Open(Place {
                 name: t.get(info.question),
                 area: t.get(info.group),
-                href: bin_period::PAGE.to_owned(),
+                href: match key {
+                    CatalogChoiceKey::BinDays | CatalogChoiceKey::BinAutoPurge => bin_period::PAGE,
+                    CatalogChoiceKey::OpacOnOrder => crate::opac_rules::PAGE,
+                }
+                .to_owned(),
             })
         } else {
             let needed = (!self.session.identity.can(Permission::CatalogPolicy))
@@ -131,6 +136,7 @@ impl Guide<'_> {
                 CatalogChoiceKey::BinAutoPurge => {
                     CatalogChoice::BinAutoPurge(settings.bin_auto_purge)
                 }
+                CatalogChoiceKey::OpacOnOrder => CatalogChoice::OpacOnOrder(settings.opac_on_order),
             };
             bin_period::value_text(t, choice)
         });
