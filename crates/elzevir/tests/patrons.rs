@@ -1847,7 +1847,7 @@ fn api_token(address: SocketAddr) -> String {
 }
 
 /// Lends 0001 now, as the server reads the real clock: the loan is not overdue.
-fn lend_now(store: &ElzevirStore, patron: i64) {
+fn lend_now(store: &elzevir_store::ElzevirStore, patron: i64) {
     submit(
         store,
         WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
