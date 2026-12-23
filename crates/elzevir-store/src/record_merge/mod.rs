@@ -1,24 +1,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `catalog.merge_instances`: two records of the same resource become one, whole, with what
 //! it takes to undo it (docs/specs/catalog/record-merge.md; ADR 0026, decisions 7 to 12).
+//! `titles` has the merges of Works and Hubs.
 //! Koha: `Koha::Biblio::merge_with`.
 
 mod moving;
+mod preview;
+mod titles;
 mod undo;
+mod undo_titles;
 
 use elzevir_app::block_deletion::{Emptied, EmptiedAbove};
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::entity_image::InstanceImage;
+use elzevir_app::hosts::ControlNumber;
 use elzevir_app::record_bin::RestoreRefusal;
 use elzevir_app::record_merge::{
-    FORMAT, InstanceMerge, Manifest, MergeRefusal, Merged, NamedBy, ReadInstance, renamed, union,
+    FORMAT, InstanceMerge, Manifest, MergeRefusal, Merged, NamedBy, renamed, union,
 };
 use elzevir_app::undo::{InstancePart, instance_parts};
-use elzevir_domain::catalog::{BatchId, HubId, InstanceId, ItemId, WorkId};
+use elzevir_domain::catalog::{BatchId, HubId, InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params};
+use serde::Serialize;
 
+pub(crate) use preview::preview;
+pub(crate) use titles::{merge_hubs, merge_works};
 pub(crate) use undo::undo_merge;
 
 use crate::cached::CachedStatements;
@@ -52,7 +60,7 @@ pub(crate) fn merge_instances(tx: &WriteTx<'_>, merge: &InstanceMerge) -> Checke
         return Err(stopped(MergeRefusal::Same));
     }
     for read in [merge.kept, merge.absorbed] {
-        as_read(connection, read)?;
+        as_read(connection, read.entity(), read.version)?;
     }
     if related(connection, kept, absorbed)? {
         return Err(stopped(MergeRefusal::Related));
@@ -65,7 +73,7 @@ pub(crate) fn merge_instances(tx: &WriteTx<'_>, merge: &InstanceMerge) -> Checke
     let merged = union(&before, &gone, &merge.decisions).map_err(stopped)?;
     let emptied = leaving(connection, absorbed, merge.emptied)?;
 
-    let batch = open_batch(tx, kept, absorbed)?;
+    let batch = open_batch(tx, record(kept), record(absorbed))?;
     let number = host_links::stored_number(connection, absorbed.0)?;
     let owners = host_links::owners(connection, absorbed.0, number.as_ref())?;
     let parts = instance_parts(&before, &merged);
@@ -74,26 +82,8 @@ pub(crate) fn merge_instances(tx: &WriteTx<'_>, merge: &InstanceMerge) -> Checke
     let queue = moving::queues(connection, kept, absorbed)?;
     let moved = moving::to_kept(connection, kept, absorbed)?;
     let holds = moving::holds_to_kept(connection, kept, absorbed)?;
-    let named = name_kept(tx, kept, absorbed)?;
-    connection
-        .execute_cached(
-            "INSERT INTO record_merges
-             (batch_id, audit_seq, entity_kind, absorbed_id, kept_id, number, agency)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![
-                batch.0,
-                tx.audit_seq(),
-                kind_number(EntityKind::Instance),
-                absorbed.0,
-                kept.0,
-                number.as_ref().map(|number| &number.number),
-                number
-                    .as_ref()
-                    .and_then(|number| number.agency.as_deref())
-                    .unwrap_or_default()
-            ],
-        )
-        .map_err(StoreError::from)?;
+    let named = name_kept(tx, record(kept), record(absorbed))?;
+    register(tx, batch, record(kept), record(absorbed), number.as_ref())?;
     // Last, so that its image has only what stayed with it.
     host_links::unlink(connection, absorbed.0)?;
     take_instance(tx, absorbed)?;
@@ -109,35 +99,73 @@ pub(crate) fn merge_instances(tx: &WriteTx<'_>, merge: &InstanceMerge) -> Checke
         named,
         moved,
     };
-    connection
-        .execute_cached(
-            "UPDATE record_merges SET manifest = ?2 WHERE batch_id = ?1",
-            params![
-                batch.0,
-                serde_json::to_string(&manifest).map_err(StoreError::from)?
-            ],
-        )
-        .map_err(StoreError::from)?;
+    keep_manifest(connection, batch, &manifest)?;
     Ok(CatalogOutput::Merged(Merged {
         batch,
-        kept,
-        absorbed,
-        work: gone.work,
-        items: manifest.moved.items.into_iter().map(ItemId).collect(),
+        kept: record(kept),
+        absorbed: record(absorbed),
+        above: Some(entity(EntityKind::Work, gone.work.0)),
+        moved: each(EntityKind::Item, manifest.moved.items),
         holds,
         emptied,
         named: manifest.named.iter().map(|named| named.subject).collect(),
     }))
 }
 
-/// Refuses a record that is not there, or that changed since the person read it.
-fn as_read(connection: &Connection, read: ReadInstance) -> Checked<()> {
-    match current_version(connection, record(read.id))? {
-        None => Err(refused(CatalogRefusal::UnknownInstance(read.id))),
-        Some(current) if current != read.version => Err(refused(CatalogRefusal::Stale {
-            read: read.version,
-            current,
+fn each(kind: EntityKind, ids: impl IntoIterator<Item = i64>) -> Vec<EntityRef> {
+    ids.into_iter().map(|id| entity(kind, id)).collect()
+}
+
+/// Says that `absorbed` went into `kept` in `batch`; `number` is the control number that
+/// leads to the kept one from now on.
+fn register(
+    tx: &WriteTx<'_>,
+    batch: BatchId,
+    kept: EntityRef,
+    absorbed: EntityRef,
+    number: Option<&ControlNumber>,
+) -> Result<(), StoreError> {
+    tx.connection().execute_cached(
+        "INSERT INTO record_merges
+             (batch_id, audit_seq, entity_kind, absorbed_id, kept_id, number, agency)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        params![
+            batch.0,
+            tx.audit_seq(),
+            kind_number(kept.entity),
+            absorbed.id,
+            kept.id,
+            number.map(|number| &number.number),
+            number
+                .and_then(|number| number.agency.as_deref())
+                .unwrap_or_default()
+        ],
+    )?;
+    Ok(())
+}
+
+/// Keeps what undoes the merge of `batch` (item 13).
+fn keep_manifest(
+    connection: &Connection,
+    batch: BatchId,
+    manifest: &impl Serialize,
+) -> Result<(), StoreError> {
+    connection.execute_cached(
+        "UPDATE record_merges SET manifest = ?2 WHERE batch_id = ?1",
+        params![batch.0, serde_json::to_string(manifest)?],
+    )?;
+    Ok(())
+}
+
+/// Refuses a block that is not there, or that changed since the person read it.
+fn as_read(connection: &Connection, block: EntityRef, read: i64) -> Checked<()> {
+    match current_version(connection, block)? {
+        None => Err(refused(match block.entity {
+            EntityKind::Hub => CatalogRefusal::UnknownHub(HubId(block.id)),
+            EntityKind::Work => CatalogRefusal::UnknownWork(WorkId(block.id)),
+            _ => CatalogRefusal::UnknownInstance(InstanceId(block.id)),
         })),
+        Some(current) if current != read => Err(refused(CatalogRefusal::Stale { read, current })),
         Some(_) => Ok(()),
     }
 }
@@ -209,11 +237,16 @@ fn take_above(tx: &WriteTx<'_>, emptied: &[EntityRef]) -> Result<(), StoreError>
 /// Opens the batch of the merge being written, which ends with it (item 12).
 fn open_batch(
     tx: &WriteTx<'_>,
-    kept: InstanceId,
-    absorbed: InstanceId,
+    kept: EntityRef,
+    absorbed: EntityRef,
 ) -> Result<BatchId, StoreError> {
     let connection = tx.connection();
-    let change = serde_json::json!({ "merge": { "instance": kept.0, "absorbed": absorbed.0 } });
+    let kind = match kept.entity {
+        EntityKind::Hub => "hub",
+        EntityKind::Work => "work",
+        _ => "instance",
+    };
+    let change = serde_json::json!({ "merge": { kind: kept.id, "absorbed": absorbed.id } });
     connection.execute_cached(
         "INSERT INTO operation_batches
              (domain, change, author_id, started_at, finished_at, asked, changed)
@@ -246,16 +279,16 @@ fn naming(connection: &Connection, named: EntityRef) -> Result<Vec<EntityRef>, S
 }
 
 /// Every other entity that named the absorbed record names the kept one (item 5).
-fn name_kept(tx: &WriteTx<'_>, kept: InstanceId, absorbed: InstanceId) -> Checked<Vec<NamedBy>> {
+fn name_kept(tx: &WriteTx<'_>, kept: EntityRef, absorbed: EntityRef) -> Checked<Vec<NamedBy>> {
     let connection = tx.connection();
     let mut named = Vec::new();
-    for subject in naming(connection, record(absorbed))? {
+    for subject in naming(connection, absorbed)? {
         // What it says of itself went to the kept one with the rest (item 2).
-        if subject == record(absorbed) {
+        if subject == absorbed {
             continue;
         }
         let before = read_description(connection, subject)?;
-        let Some(after) = renamed(&before, record(absorbed), record(kept)) else {
+        let Some(after) = renamed(&before, absorbed, kept) else {
             continue;
         };
         store_description(connection, subject, &after)?;

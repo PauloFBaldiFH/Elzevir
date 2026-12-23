@@ -153,6 +153,7 @@ fn circulation_command(permission: Permission, at: jiff::Zoned) -> WriteCommand 
                 lines: Vec::new(),
                 desk: BranchId(1),
                 at,
+                method: None,
                 send: None,
             }))
         }
@@ -228,6 +229,23 @@ fn rules(kinds: &[&str]) -> WriteCommand {
             .map(|kind| ((*kind).to_owned(), Some("1".to_owned())))
             .collect(),
     }))
+}
+
+/// A minimal record with nothing in it, refused by the record itself
+/// (docs/specs/circulation/desk-record.md, item 5).
+fn desk_record_command(on: jiff::civil::Date) -> WriteCommand {
+    WriteCommand::Catalog(CatalogCommand::AddDeskRecord(Box::new(
+        elzevir_app::desk_record::DeskRecord {
+            title: String::new(),
+            author: String::new(),
+            isbn: String::new(),
+            barcode: String::new(),
+            policy: elzevir_domain::catalog::PolicyId(0),
+            branch: BranchId(1),
+            on,
+            confirmed: BTreeSet::new(),
+        },
+    )))
 }
 
 /// Refused as an end without its beginning, once the permission is there.
@@ -312,6 +330,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::Cataloguing => WriteCommand::Catalog(CatalogCommand::CreateBranch {
             name: format!("Unidade {}", author.0),
         }),
+        Permission::FastCataloging => desk_record_command(at.date()),
         Permission::PublicLists => WriteCommand::LibraryLists(LibraryListCommand {
             change: LibraryListChange::Delete { list: ListId(1) },
             at: at.timestamp(),

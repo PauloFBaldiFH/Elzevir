@@ -397,7 +397,14 @@ impl Suite {
         };
         let books: Vec<Book> = BOOKS.into_iter().chain(CLASSICS).collect();
         let site = tokio::task::block_in_place(|| open(observed, connection, t.unwrap(), &books));
-        site.grant(DESK, Permission::EditPatrons);
+        for permission in [
+            Permission::EditPatrons,
+            Permission::OperateDesk,
+            Permission::CirculationBackOffice,
+            Permission::Holds,
+        ] {
+            site.grant(DESK, permission);
+        }
         let desk = site.sign_in(DESK).await;
         Self {
             site,

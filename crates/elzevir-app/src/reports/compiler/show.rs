@@ -12,15 +12,106 @@ use crate::reports::definition::{
 
 type Report = Definition<Reach, ReachMany>;
 
+/// The parts of the statement that reads the lines.
+struct Lines {
+    columns: Vec<String>,
+    /// From `FROM` on, without the order.
+    rows: String,
+    order: Vec<String>,
+}
+
+impl Lines {
+    fn sql(&self) -> String {
+        let Self {
+            columns,
+            rows,
+            order,
+        } = self;
+        let columns = columns.join(", ");
+        if order.is_empty() {
+            format!("SELECT {columns}\n{rows}")
+        } else {
+            format!("SELECT {columns}\n{rows}\nORDER BY {}", order.join(", "))
+        }
+    }
+}
+
 impl Builder<'_> {
-    /// Every line of the report, in its order.
-    pub(super) fn lines(mut self, report: &Report) -> Result<Statement, CompileError> {
+    /// Every line of the report, in its order, and whether the branches of the account limit
+    /// what it reads.
+    pub(super) fn lines(mut self, report: &Report) -> Result<(Statement, bool), CompileError> {
         let mut from = self.from(report.entity);
-        let sql = match &report.show {
+        let lines = match &report.show {
             Show::Rows(rows) => self.of_rows(&mut from, rows, report),
             Show::Summary(summary) => self.of_summary(&mut from, summary, report),
         };
-        self.finish(sql)
+        let limited = self.limited();
+        Ok((self.finish(lines.sql())?, limited))
+    }
+
+    /// The number of lines and what their columns come to. It reads the very lines of the
+    /// report, so a total is of what is shown, first lines and lines kept included.
+    pub(super) fn totals(
+        mut self,
+        report: &Report,
+        limit: Option<u32>,
+    ) -> Result<Statement, CompileError> {
+        let mut from = self.from(report.entity);
+        let (mut lines, totals) = match &report.show {
+            Show::Rows(rows) => {
+                let lines = self.of_rows(&mut from, rows, report);
+                let totals = (1..=lines.columns.len())
+                    .map(|place| {
+                        if rows.totals.contains(&place) {
+                            format!("sum(c{place})")
+                        } else {
+                            "NULL".to_owned()
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                (lines, totals)
+            }
+            Show::Summary(summary) => {
+                // The mean of the whole is not that of the means: it takes what they are made of.
+                let mut parts = Vec::new();
+                let mut next = summary.groups.len() + summary.measures.len();
+                let mut totals = vec!["NULL".to_owned(); summary.groups.len()];
+                for measure in &summary.measures {
+                    let place = totals.len() + 1;
+                    totals.push(match &measure.of {
+                        Measurement::Count(_) | Measurement::Sum(_) => format!("sum(c{place})"),
+                        Measurement::Least(_) => format!("min(c{place})"),
+                        Measurement::Greatest(_) => format!("max(c{place})"),
+                        // A value in two lines would count twice.
+                        Measurement::Distinct(_) => "NULL".to_owned(),
+                        Measurement::Average(reach) => {
+                            let value = self.field(&mut from, reach).compared();
+                            parts.extend([format!("sum({value})"), format!("count({value})")]);
+                            next += 2;
+                            format!("1.0 * sum(c{}) / sum(c{next})", next - 1)
+                        }
+                    });
+                }
+                let mut lines = self.of_summary(&mut from, summary, report);
+                lines.columns.extend(parts);
+                (lines, totals)
+            }
+        };
+        let last = if let Some(limit) = limit {
+            format!("\nLIMIT {}", self.bind(Bound::Integer(limit.into())))
+        } else {
+            lines.order.clear();
+            String::new()
+        };
+        let columns: Vec<_> = (1..=lines.columns.len())
+            .map(|place| format!("c{place}"))
+            .collect();
+        self.finish(format!(
+            "WITH line({}) AS ({}{last})\nSELECT count(*), {} FROM line",
+            columns.join(", "),
+            lines.sql(),
+            totals.join(", ")
+        ))
     }
 
     /// The number of lines. It joins only what decides them.
@@ -59,7 +150,7 @@ impl Builder<'_> {
         from: &mut From,
         rows: &Rows<Reach, ReachMany>,
         report: &Report,
-    ) -> String {
+    ) -> Lines {
         let columns: Vec<_> = rows
             .columns
             .iter()
@@ -91,15 +182,14 @@ impl Builder<'_> {
             order.push(if by.descending { what + " DESC" } else { what });
         }
         order.extend(from.key());
-        let rows = self.passing(from, report);
-        format!(
-            "SELECT {}\n{rows}\nORDER BY {}",
-            columns.join(", "),
-            order.join(", ")
-        )
+        Lines {
+            columns,
+            rows: self.passing(from, report),
+            order,
+        }
     }
 
-    fn of_summary(&mut self, from: &mut From, summary: &Summary<Reach>, report: &Report) -> String {
+    fn of_summary(&mut self, from: &mut From, summary: &Summary<Reach>, report: &Report) -> Lines {
         let groups: Vec<_> = summary
             .groups
             .iter()
@@ -107,7 +197,12 @@ impl Builder<'_> {
             .collect();
         let mut shown: Vec<_> = groups.iter().map(FieldSql::shown).collect();
         for measure in &summary.measures {
-            shown.push(self.measured(from, &measure.of));
+            let value = self.measured(from, &measure.of);
+            shown.push(if measure.share {
+                format!("100.0 * {value} / {}", self.whole(&measure.of, report))
+            } else {
+                value
+            });
         }
         let keys: Vec<_> = groups.iter().map(FieldSql::held).collect();
         let mut order = Vec::new();
@@ -145,16 +240,18 @@ impl Builder<'_> {
         order.extend(ties);
         let kept = self.having(from, summary);
         let rows = self.passing(from, report);
-        let order = if order.is_empty() {
-            String::new()
-        } else {
-            format!("\nORDER BY {}", order.join(", "))
-        };
-        format!(
-            "SELECT {}\n{rows}{}{kept}{order}",
-            shown.join(", "),
-            grouped(&keys)
-        )
+        Lines {
+            columns: shown,
+            rows: format!("{rows}{}{kept}", grouped(&keys)),
+            order,
+        }
+    }
+
+    /// A measure of every row that passes the filter, read apart, before any line is left out.
+    fn whole(&mut self, of: &Measurement<Reach>, report: &Report) -> String {
+        let mut from = self.from(report.entity);
+        let value = self.measured(&mut from, of);
+        format!("(SELECT {value} {})", self.passing(&mut from, report))
     }
 
     /// Which lines of the summary stay.
@@ -169,21 +266,18 @@ impl Builder<'_> {
     fn of_list(&mut self, from: &mut From, column: &ListColumn<Reach, ReachMany>) -> String {
         let ListColumn { list, read, .. } = column;
         let row = self.follow(from, &list.of.steps);
-        let mut rows = self.from(list.of.many.target);
+        let mut rows = self.list(list.of.many, &row);
         let value = match read {
             Read::Measure(measure) => {
                 let measure = self.measured(&mut rows, measure);
-                format!(
-                    "(SELECT {measure} {})",
-                    self.belonging(&mut rows, list, &row)
-                )
+                format!("(SELECT {measure} {})", self.belonging(&mut rows, list))
             }
             Read::Joined(field) => {
                 let text = self.field(&mut rows, field).shown();
                 let place = rows.key().last().unwrap_or_default();
                 let values = format!(
                     "SELECT {text} AS value, min({place}) AS place {} GROUP BY 1",
-                    self.belonging(&mut rows, list, &row)
+                    self.belonging(&mut rows, list)
                 );
                 format!("(SELECT group_concat(value, '; ' ORDER BY place) FROM ({values}))")
             }

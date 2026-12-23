@@ -14,7 +14,9 @@ use rusqlite::{Connection, params};
 
 use crate::catalog::exists;
 use crate::hold_suspension::{resume_suspended_holds, suspend_hold};
+use crate::item_status::set_status;
 use crate::overdue_fines::charge_overdues;
+use crate::patron_payment_methods::change as change_method;
 use crate::undo_checkout::undo;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages,
@@ -78,9 +80,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::UseCredits(request) => {
             accounts::use_credits(connection, request, &policy)
         }
-        CirculationCommand::SetItemStatus(change) => {
-            item_status::set_status(connection, change, &policy)
-        }
+        CirculationCommand::ChangePaymentMethod(change) => change_method(connection, change),
+        CirculationCommand::SetItemStatus(change) => set_status(connection, change, &policy),
         CirculationCommand::ReturnClaim(command) => return_claims::apply(tx, command),
         CirculationCommand::ChangeStatusName(name) => item_status::change_name(connection, name),
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),

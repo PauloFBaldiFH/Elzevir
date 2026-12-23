@@ -212,6 +212,7 @@ fn dispatch(
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
         WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
+        WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),
         WriteCommand::CirculationSettings(command) => {
             crate::circulation_settings::apply(tx, command)
         }

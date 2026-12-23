@@ -9,14 +9,16 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::catalog::{BRANCH_CIRCULATION_MEASURES, CountMeasure, PATRON_MEASURES};
 use elzevir_app::reports::{
-    CirculationLine, CollectionLine, OPEN_LOANS_PER_PAGE, PatronGroup, PatronsLine, Period,
-    ReportError, ReportReader,
+    CirculationLine, CollectionLine, MoneyLine, OPEN_LOANS_PER_PAGE, PatronGroup, PatronsLine,
+    PaymentsLine, Period, ReportError, ReportReader,
 };
+use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, ReportChart, ReportTable, StaffReports};
 use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use crate::circulation::money;
 use crate::icons::content_badge;
 use crate::inventory::cell;
 use crate::patrons::today;
@@ -48,6 +50,7 @@ enum Asked {
     Circulation(Period),
     Collection,
     Patrons(Date),
+    Payments(Period),
 }
 
 pub(super) async fn staff_access(
@@ -83,6 +86,7 @@ pub(crate) async fn page(
     };
     let circulation = account.permissions.contains(&Permission::OperateDesk);
     let studio = account.permissions.contains(&Permission::ReportStudio);
+    let payments = account.permissions.contains(&Permission::ReceivePayments);
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -92,10 +96,18 @@ pub(crate) async fn page(
     let since = or_default(&params.desde, today.saturating_sub(1.year()));
     let t = &state.inner.i18n;
     let asked = match asked(&params) {
+        Ok(Some(Asked::Payments(_))) if !payments => {
+            Err((StatusCode::FORBIDDEN, Some("reports-payments-refused")))
+        }
+        Ok(asked) => Ok(asked),
+        Err(refused) => Err((StatusCode::UNPROCESSABLE_ENTITY, refused)),
+    };
+    let asked = match asked {
         Ok(asked) => asked,
-        Err(refused) => {
+        Err((status, refused)) => {
             let page = StaffReports {
                 circulation,
+                payments,
                 studio,
                 t,
                 report: &params.relatorio,
@@ -106,7 +118,7 @@ pub(crate) async fn page(
                 table: None,
                 csv_url: None,
             };
-            return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
+            return (status, render(&page)).into_response();
         }
     };
     let table = match asked {
@@ -125,6 +137,7 @@ pub(crate) async fn page(
     let csv_url = table.as_ref().map(|_| csv_url(&params));
     render(&StaffReports {
         circulation,
+        payments,
         studio,
         t,
         report: &params.relatorio,
@@ -308,11 +321,12 @@ fn or_default(typed: &str, day: Date) -> String {
 /// The report asked for, `None` for none, or the key of why it is refused.
 fn asked(params: &ReportParams) -> Result<Option<Asked>, Option<&'static str>> {
     let day = |text: &str| text.parse::<Date>().map_err(|_| Some("reports-bad-day"));
+    let period =
+        || Period::new(day(&params.de)?, day(&params.ate)?).ok_or(Some("reports-bad-period"));
     Ok(Some(match params.relatorio.as_str() {
         "" => return Ok(None),
-        "circulacao" => Asked::Circulation(
-            Period::new(day(&params.de)?, day(&params.ate)?).ok_or(Some("reports-bad-period"))?,
-        ),
+        "circulacao" => Asked::Circulation(period()?),
+        "recebido" => Asked::Payments(period()?),
         "acervo" => Asked::Collection,
         "leitores" => Asked::Patrons(day(&params.desde)?),
         _ => return Err(Some("reports-unknown")),
@@ -324,6 +338,7 @@ enum Lines {
     Circulation(Vec<CirculationLine>),
     Collection(Vec<CollectionLine>),
     Patrons(Vec<PatronsLine>),
+    Payments(Vec<PaymentsLine>),
 }
 
 async fn read(reader: Arc<dyn ReportReader>, asked: Asked) -> Result<Lines, ReportError> {
@@ -331,6 +346,7 @@ async fn read(reader: Arc<dyn ReportReader>, asked: Asked) -> Result<Lines, Repo
         Asked::Circulation(period) => reader.circulation(period).map(Lines::Circulation),
         Asked::Collection => reader.collection().map(Lines::Collection),
         Asked::Patrons(since) => reader.patrons(since).map(Lines::Patrons),
+        Asked::Payments(period) => reader.payments(period).map(Lines::Payments),
     })
     .await
     .map_err(|error| ReportError(error.to_string()))?
@@ -374,6 +390,7 @@ fn table(t: &I18n, lines: &Lines) -> ReportTable {
         Lines::Circulation(lines) => circulation_table(t, lines),
         Lines::Collection(lines) => collection_table(t, lines),
         Lines::Patrons(lines) => patrons_table(t, lines),
+        Lines::Payments(lines) => payments_table(t, lines),
     }
 }
 
@@ -430,6 +447,54 @@ fn collection_table(t: &I18n, lines: &[CollectionLine]) -> ReportTable {
     ReportTable {
         charts,
         headers: headers(t, &["reports-class", "reports-content", "reports-items"]),
+        rows,
+    }
+}
+
+/// Item 9b: what was received and what was handed back stand in columns of their own, so
+/// that neither is written with a sign a spreadsheet would misread.
+fn payments_table(t: &I18n, lines: &[PaymentsLine]) -> ReportTable {
+    let total = |handed: bool| {
+        lines
+            .iter()
+            .filter(|line| (line.what == MoneyLine::HandedBack) == handed)
+            .map(|line| line.amount.0)
+            .sum()
+    };
+    let mut rows: Vec<Vec<String>> = lines
+        .iter()
+        .map(|line| {
+            let amount = money(t, line.amount);
+            let (method, received, handed) = match &line.what {
+                MoneyLine::Received(method) => (method.clone(), amount, String::new()),
+                MoneyLine::NotStated => (t.get("reports-method-none"), amount, String::new()),
+                MoneyLine::HandedBack => (t.get("reports-refunds"), String::new(), amount),
+            };
+            let branch = line.branch.clone();
+            let branch = branch.unwrap_or_else(|| t.get("reports-no-branch"));
+            vec![branch, method, line.entries.to_string(), received, handed]
+        })
+        .collect();
+    let entries: u64 = lines.iter().map(|line| line.entries).sum();
+    rows.push(vec![
+        t.get("reports-total"),
+        String::new(),
+        entries.to_string(),
+        money(t, Money(total(false))),
+        money(t, Money(total(true))),
+    ]);
+    ReportTable {
+        charts: Vec::new(),
+        headers: headers(
+            t,
+            &[
+                "reports-branch",
+                "reports-method",
+                "reports-entries",
+                "reports-received",
+                "reports-handed-back",
+            ],
+        ),
         rows,
     }
 }
@@ -533,6 +598,7 @@ pub(super) fn csv(report: &str, table: &ReportTable) -> Response {
         "circulacao-unidades" => "circulacao-unidades",
         "circulacao-categorias" => "circulacao-categorias",
         "acervo" => "acervo",
+        "recebido" => "recebido",
         "pedidos-por-fundo" => "pedidos-por-fundo",
         "leitores-unidades" => "leitores-unidades",
         _ => "leitores",
