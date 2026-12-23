@@ -11,15 +11,19 @@ use elzevir_app::catalog::{CatalogCommand, CatalogReader};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::patron_batches::{
-    BATCH_PAGE, BatchId, Choice, ChoiceRefusal, MAX_PATRONS, PatronBatchCommand, PatronBatches,
-    PatronChange, PatronFilter, Preview, SAMPLE, SLICE, change_all, undo_all,
+    BATCH_PAGE, BatchId, Choice, ChoiceRefusal, MAX_PATRONS, NewCategory, NewValue, Obstacle,
+    PatronBatchCommand, PatronBatches, PatronChange, PatronFilter, Preview, SAMPLE, SLICE,
+    change_all, undo_all,
 };
+use elzevir_app::patron_fields::{ExtraProblem, ExtraValue};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronDeskError, PatronOutput, PatronRefusal,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::BranchId;
-use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_domain::patron::{
+    Enrolment, PatronCategoryId, PatronFieldId, PatronFieldOptionId, PatronId,
+};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Timestamp;
 use jiff::civil::{Date, date};
@@ -105,14 +109,14 @@ impl Library {
             .unwrap()
     }
 
-    fn preview(&self, choice: &Choice, change: PatronChange) -> Preview {
-        self.store.preview(choice, &change).unwrap().unwrap()
+    fn preview(&self, choice: &Choice, change: &PatronChange) -> Preview {
+        self.store.preview(choice, change).unwrap().unwrap()
     }
 
-    fn open(&self, asked: u32, change: PatronChange) -> BatchId {
+    fn open(&self, asked: u32, change: &PatronChange) -> BatchId {
         let command = PatronBatchCommand::Open {
             asked,
-            change,
+            change: change.clone(),
             at: at(0),
         };
         match self.store.apply(CLERK, PatronCommand::Batch(command)) {
@@ -136,7 +140,7 @@ impl Library {
 fn four_hundred_patrons_change_and_go_back_under_one_number() {
     let library = Library::with(500);
     let change = PatronChange::Expires(NEXT_YEAR);
-    let seen = library.preview(&pupils(), change);
+    let seen = library.preview(&pupils(), &change);
     assert_eq!((seen.changing.len(), seen.right), (400, 100));
     assert_eq!(seen.sample.len(), SAMPLE);
     let first = seen.sample.first().unwrap();
@@ -150,7 +154,7 @@ fn four_hundred_patrons_change_and_go_back_under_one_number() {
     );
     assert_eq!(library.count("SELECT count(*) FROM operation_batches"), 0);
 
-    let batch = change_all(&library.store, CLERK, &seen.changing, change, at(0))
+    let batch = change_all(&library.store, CLERK, &seen.changing, change.clone(), at(0))
         .unwrap()
         .unwrap();
     assert_eq!(batch, BatchId(1));
@@ -166,7 +170,7 @@ fn four_hundred_patrons_change_and_go_back_under_one_number() {
         ),
         400
     );
-    let again = library.preview(&pupils(), change);
+    let again = library.preview(&pupils(), &change);
     assert_eq!((again.changing.len(), again.right), (0, 500));
     let page = library.store.batch(batch, 8).unwrap().unwrap();
     assert_eq!(
@@ -206,9 +210,9 @@ fn four_hundred_patrons_change_and_go_back_under_one_number() {
 fn a_batch_goes_in_slices_and_one_that_stopped_can_be_undone() {
     let library = Library::with(1_300);
     let change = PatronChange::Expires(NEXT_YEAR);
-    let ids = library.preview(&pupils(), change).changing;
+    let ids = library.preview(&pupils(), &change).changing;
     assert_eq!(ids.len(), 1_040);
-    let batch = change_all(&library.store, CLERK, &ids, change, at(0))
+    let batch = change_all(&library.store, CLERK, &ids, change.clone(), at(0))
         .unwrap()
         .unwrap();
     assert_eq!(
@@ -230,7 +234,7 @@ fn a_batch_goes_in_slices_and_one_that_stopped_can_be_undone() {
         1_040
     );
 
-    let opened = library.open(1_040, change);
+    let opened = library.open(1_040, &change);
     let slice = |last| PatronBatchCommand::Change {
         batch: opened,
         patrons: ids.iter().copied().take(SLICE).collect(),
@@ -263,11 +267,11 @@ fn undoing_leaves_what_changed_since() {
     let library = Library::with(4);
     let ids: Vec<PatronId> = (1..=4).map(PatronId).collect();
     let change = PatronChange::Expires(NEXT_YEAR);
-    let first = change_all(&library.store, CLERK, &ids, change, at(0))
+    let first = change_all(&library.store, CLERK, &ids, change.clone(), at(0))
         .unwrap()
         .unwrap();
     let later = PatronChange::Expires(date(2030, 1, 1));
-    let second = change_all(&library.store, CLERK, &[PatronId(2)], later, at(1))
+    let second = change_all(&library.store, CLERK, &[PatronId(2)], later.clone(), at(1))
         .unwrap()
         .unwrap();
     library
@@ -323,13 +327,13 @@ fn patrons_are_chosen_by_a_list_or_a_filter() {
         .unwrap();
     let change = PatronChange::Expires(NEXT_YEAR);
     let list = |cards: &[&str]| Choice::Cards(cards.iter().map(|c| (*c).to_owned()).collect());
-    let seen = library.preview(&list(&["C9", "OLD", "C7", "X1", "C10", "C14"]), change);
+    let seen = library.preview(&list(&["C9", "OLD", "C7", "X1", "C10", "C14"]), &change);
     assert_eq!(seen.changing, [PatronId(7), PatronId(9)]);
     assert_eq!(
         (seen.right, seen.not_found),
         (1, vec!["X1".to_owned(), "C14".to_owned()])
     );
-    let filter = |filter: PatronFilter| library.preview(&Choice::Filter(filter), change).changing;
+    let filter = |filter: PatronFilter| library.preview(&Choice::Filter(filter), &change).changing;
     assert_eq!(
         filter(PatronFilter {
             category: Some(PatronCategoryId(2)),
@@ -371,7 +375,7 @@ fn what_is_out_of_measure_is_refused() {
         library.store.preview(&pupils(), &change).unwrap(),
         Err(ChoiceRefusal::TooMany(MAX_PATRONS + 1))
     );
-    let batch = library.open(1, change);
+    let batch = library.open(1, &change);
     let slice = |patrons| PatronBatchCommand::Change {
         batch,
         patrons,
@@ -392,7 +396,349 @@ fn what_is_out_of_measure_is_refused() {
     );
     assert_eq!(library.store.batch(BatchId(9), 1).unwrap(), None);
     assert_eq!(
-        change_all(&library.store, CLERK, &[], change, at(0)).unwrap(),
+        change_all(&library.store, CLERK, &[], change.clone(), at(0)).unwrap(),
         None
+    );
+}
+
+/// The change of category the tests make, with everything that comes from it.
+fn teachers() -> PatronChange {
+    PatronChange::Category(NewCategory {
+        category: PatronCategoryId(2),
+        expires: Some(NEXT_YEAR),
+        notices: true,
+        waiting: Some(PatronCategoryId(3)),
+    })
+}
+
+impl Library {
+    /// What the change does with a list of patrons, as the preview says it: how many change,
+    /// were right already, and are left out for each reason.
+    fn seen(&self, change: &PatronChange) -> (Vec<i64>, usize, Vec<(Obstacle, usize)>) {
+        let everyone = Choice::Cards((1..=9).map(|i| format!("C{i}")).collect());
+        let seen = self.preview(&everyone, change);
+        (
+            seen.changing.iter().map(|id| id.0).collect(),
+            seen.right,
+            seen.left_out.into_iter().collect(),
+        )
+    }
+
+    fn change(&self, patrons: &[i64], change: &PatronChange) -> BatchId {
+        let ids: Vec<PatronId> = patrons.iter().copied().map(PatronId).collect();
+        change_all(&self.store, CLERK, &ids, change.clone(), at(0))
+            .unwrap()
+            .unwrap()
+    }
+
+    fn undo(&self, batch: BatchId) -> usize {
+        undo_all(&self.store, CLERK, batch, at(60)).unwrap()
+    }
+
+    fn run(&self, sql: &str) {
+        self.connection().execute_batch(sql).unwrap();
+    }
+
+    fn text(&self, sql: &str) -> String {
+        self.connection()
+            .query_row(sql, [], |row| row.get(0))
+            .unwrap()
+    }
+
+    /// The category, the end of the enrolment and the notices of a patron.
+    fn standing(&self, patron: i64) -> String {
+        self.text(&format!(
+            "SELECT category_id || ' ' || expires || ' ' || (
+                 SELECT coalesce(group_concat(kind || '/' || coalesce(days, '-') || '/' || digest
+                                              || '/' || email || '/' || sms, ' '), 'none')
+                 FROM (SELECT * FROM due_notice_preferences WHERE patron_id = {patron}
+                       ORDER BY kind))
+             FROM patrons WHERE id = {patron}"
+        ))
+    }
+
+    /// Nine patrons of the first category with notices of their own, a second category with
+    /// other notices, and a third where registrations wait.
+    fn with_categories() -> Self {
+        let library = Self::with(9);
+        library.run(
+            "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (3, 'Em análise', 12);
+             DELETE FROM due_notice_preferences;
+             INSERT INTO due_notice_preferences (patron_id, kind, days, digest, email, sms)
+                 SELECT id, 'ADVANCE', 3, 1, 0, 1 FROM patrons;
+             INSERT INTO due_notice_preferences (category_id, kind, days, digest, email, sms)
+                 VALUES (2, 'ADVANCE', 7, 0, 1, 0), (2, 'DUE', NULL, 0, 1, 1);",
+        );
+        library
+    }
+}
+
+/// Item 22: the category goes with the end of the enrolment and the notices, and undoing
+/// gives the three back.
+#[test]
+fn a_category_changes_with_what_comes_from_it_and_goes_back() {
+    let library = Library::with_categories();
+    let before = library.standing(1);
+    assert_eq!(before, "1 2026-12-31 ADVANCE/3/1/0/1");
+    let change = teachers();
+    library.run("UPDATE patrons SET category_id = 2 WHERE id = 9");
+    let (changing, right, left) = library.seen(&change);
+    assert_eq!((changing, right, left), ((1..=8).collect(), 1, Vec::new()));
+    let version = "SELECT CAST(row_version AS TEXT) FROM patrons WHERE id = 1";
+    let first = library.text(version);
+
+    let batch = library.change(&[1, 2, 9], &change);
+    assert_eq!(
+        library.standing(1),
+        "2 2027-12-31 ADVANCE/7/0/1/0 DUE/-/0/1/1"
+    );
+    assert_ne!(library.text(version), first);
+    assert_eq!(library.standing(3), before);
+    assert_eq!(
+        library.standing(9),
+        "2 2026-12-31 ADVANCE/3/1/0/1",
+        "a patron who was in the category keeps the end of theirs"
+    );
+    let page = library.store.batch(batch, 1).unwrap().unwrap();
+    assert_eq!((page.total, page.to_undo, page.changed_since), (2, 2, 0));
+
+    // The notices are part of what the batch wrote: another choice since stays.
+    library.run("UPDATE due_notice_preferences SET sms = 1 WHERE patron_id = 2");
+    let page = library.store.batch(batch, 1).unwrap().unwrap();
+    assert_eq!((page.to_undo, page.changed_since), (1, 1));
+    assert_eq!(library.undo(batch), 1);
+    assert_eq!(library.standing(1), before);
+    assert_eq!(
+        library.standing(2),
+        "2 2027-12-31 ADVANCE/7/0/1/1 DUE/-/0/1/1"
+    );
+}
+
+/// Item 22: what the library does not take from the new category stays, and it neither
+/// counts as changed since nor goes back.
+#[test]
+fn a_category_alone_leaves_the_enrolment_and_the_notices() {
+    let library = Library::with_categories();
+    let change = PatronChange::Category(NewCategory {
+        category: PatronCategoryId(2),
+        expires: None,
+        notices: false,
+        waiting: None,
+    });
+    let batch = library.change(&[1], &change);
+    assert_eq!(library.standing(1), "2 2026-12-31 ADVANCE/3/1/0/1");
+    library.run(
+        "UPDATE patrons SET expires = '2030-01-01' WHERE id = 1;
+         DELETE FROM due_notice_preferences WHERE patron_id = 1;",
+    );
+    assert_eq!(library.undo(batch), 1);
+    assert_eq!(library.standing(1), "1 2030-01-01 none");
+}
+
+/// Item 22: a registration that waits is not accepted, and a patron with a guarantor does
+/// not go where nobody has one, neither when the batch goes nor when it comes back.
+#[test]
+fn a_category_leaves_out_who_waits_and_who_has_a_guarantor() {
+    let library = Library::with_categories();
+    library.run(
+        "UPDATE patrons SET category_id = 3 WHERE id = 7;
+         INSERT INTO patron_guarantors (guarantee_id, name, relationship)
+             VALUES (8, 'Responsável Fictício', 'mãe');",
+    );
+    let change = teachers();
+    let (changing, right, left) = library.seen(&change);
+    assert_eq!(changing, [1, 2, 3, 4, 5, 6, 9]);
+    assert_eq!(right, 0);
+    assert_eq!(left, [(Obstacle::Waiting, 1), (Obstacle::Guarantor, 1)]);
+    let batch = library.change(&(1..=9).collect::<Vec<_>>(), &change);
+    assert!(library.standing(7).starts_with("3 "));
+    assert!(library.standing(8).starts_with("1 "));
+
+    // Once the category has guarantors, the patron goes; but the first one does not.
+    library.run("UPDATE patron_categories SET guarantee = 1 WHERE id = 2");
+    let (changing, _, left) = library.seen(&change);
+    assert_eq!((changing, left), (vec![8], vec![(Obstacle::Waiting, 1)]));
+    library.run(
+        "INSERT INTO patron_guarantors (guarantee_id, name, relationship)
+             VALUES (1, 'Responsável Fictício', 'pai');",
+    );
+    assert_eq!(library.undo(batch), 6);
+    assert!(library.standing(1).starts_with("2 "));
+    assert!(library.standing(2).starts_with("1 "));
+    let page = library.store.batch(batch, 1).unwrap().unwrap();
+    assert_eq!((page.to_undo, page.changed_since), (0, 1));
+}
+
+/// Items 23 and 26: the branch goes and comes back, but not to a branch deleted since.
+#[test]
+fn a_branch_changes_and_goes_back_while_it_exists() {
+    let library = Library::with(9);
+    library.run(
+        "INSERT INTO branches (id, name) VALUES (2, 'Leste'), (3, 'Oeste');
+         UPDATE patrons SET branch_id = 3 WHERE id = 2;
+         UPDATE patrons SET branch_id = 2 WHERE id = 3;",
+    );
+    let change = PatronChange::Branch(BranchId(2));
+    let (changing, right, _) = library.seen(&change);
+    assert_eq!((changing, right), (vec![1, 2, 4, 5, 6, 7, 8, 9], 1));
+    let batch = library.change(&[1, 2, 3], &change);
+    let branches = "SELECT group_concat(branch_id) FROM (SELECT * FROM patrons ORDER BY id)
+                    WHERE id < 4";
+    assert_eq!(library.text(branches), "2,2,2");
+    library.run("DELETE FROM branches WHERE id = 3");
+    assert_eq!(library.undo(batch), 1);
+    assert_eq!(library.text(branches), "1,2,2");
+}
+
+impl Library {
+    /// Nine patrons and four fields: a list, a text for the second category, a repeatable
+    /// text and one with a value of each patron.
+    fn with_fields() -> Self {
+        let library = Self::with(9);
+        library.run(
+            "INSERT INTO patron_fields
+                 (id, name, kind, repeatable, is_unique, required, category_id, opac_shown,
+                  searchable)
+             VALUES (1, 'Turma', 3, 0, 0, 1, NULL, 0, 0), (2, 'Setor', 1, 0, 0, 0, 2, 0, 0),
+                    (3, 'Observação', 1, 1, 0, 0, NULL, 0, 0),
+                    (4, 'Matrícula', 1, 0, 1, 0, NULL, 0, 0);
+             INSERT INTO patron_field_options (id, field_id, label, position)
+                 VALUES (1, 1, '7A', 1), (2, 1, '8A', 2);
+             INSERT INTO patron_field_values (patron_id, field_id, option_id)
+                 VALUES (1, 1, 1), (2, 1, 2), (3, 1, 1);
+             INSERT INTO patron_field_values (patron_id, field_id, text)
+                 VALUES (1, 3, 'um'), (1, 3, 'dois');",
+        );
+        library
+    }
+
+    fn held(&self, patron: i64, field: i64) -> String {
+        self.text(&format!(
+            "SELECT coalesce(group_concat(coalesce(option_id, text)), 'none')
+             FROM (SELECT * FROM patron_field_values
+                   WHERE patron_id = {patron} AND field_id = {field} ORDER BY id)"
+        ))
+    }
+}
+
+const fn field(field: i64, value: Option<ExtraValue>) -> PatronChange {
+    PatronChange::Field(NewValue {
+        field: PatronFieldId(field),
+        value,
+    })
+}
+
+/// Item 24: the value takes the place of every other, a patron of another category is left
+/// out, and undoing brings back all there was.
+#[test]
+fn an_additional_field_is_filled_or_emptied_and_goes_back() {
+    let library = Library::with_fields();
+    let eighth = field(1, Some(ExtraValue::Option(PatronFieldOptionId(2))));
+    let (changing, right, _) = library.seen(&eighth);
+    assert_eq!((changing, right), (vec![1, 3, 4, 5, 6, 7, 8, 9], 1));
+    let batch = library.change(&[1, 2, 3, 4], &eighth);
+    assert_eq!(library.held(1, 1), "2");
+    assert_eq!(library.held(4, 1), "2");
+    library.run("DELETE FROM patron_field_values WHERE patron_id = 3");
+    assert_eq!(library.undo(batch), 2);
+    assert_eq!(
+        (library.held(1, 1), library.held(4, 1)),
+        ("1".into(), "none".into())
+    );
+    assert_eq!(library.held(3, 1), "none");
+
+    let empty = field(3, None);
+    let (changing, right, _) = library.seen(&empty);
+    assert_eq!((changing, right), (vec![1], 8));
+    let batch = library.change(&[1], &empty);
+    assert_eq!(library.held(1, 3), "none");
+    assert_eq!(library.undo(batch), 1);
+    assert_eq!(library.held(1, 3), "um,dois");
+
+    library.run("UPDATE patrons SET category_id = 2 WHERE id < 3");
+    let sector = field(2, Some(ExtraValue::Text("Secretaria".to_owned())));
+    let (changing, _, left) = library.seen(&sector);
+    assert_eq!(
+        (changing, left),
+        (vec![1, 2], vec![(Obstacle::OtherCategory, 7)])
+    );
+}
+
+/// Item 26: a value that no longer fits its field is not given back.
+#[test]
+fn a_value_that_no_longer_fits_is_not_given_back() {
+    let library = Library::with_fields();
+    let eighth = field(1, Some(ExtraValue::Option(PatronFieldOptionId(2))));
+    let batch = library.change(&[1, 4], &eighth);
+    library.run(
+        "DELETE FROM patron_field_values WHERE option_id = 1;
+         DELETE FROM patron_field_options WHERE id = 1;",
+    );
+    assert_eq!(library.undo(batch), 1, "only who had none");
+    assert_eq!(
+        (library.held(1, 1), library.held(4, 1)),
+        ("2".into(), "none".into())
+    );
+
+    let batch = library.change(&[1], &field(3, None));
+    library.run("UPDATE patron_fields SET repeatable = 0 WHERE id = 3");
+    assert_eq!(library.undo(batch), 0);
+    library.run("UPDATE patron_fields SET repeatable = 1, is_unique = 1 WHERE id = 3");
+    let page = library.store.batch(batch, 1).unwrap().unwrap();
+    assert_eq!((page.to_undo, page.changed_since), (0, 1));
+}
+
+/// Item 24 and edge case 8: a change to what does not exist, or a value the field does not
+/// take, opens no batch; one deleted while the batch runs stops it.
+#[test]
+fn a_change_that_cannot_be_is_refused() {
+    let library = Library::with_fields();
+    let refused = |change| {
+        library.refusal(PatronBatchCommand::Open {
+            asked: 1,
+            change,
+            at: at(0),
+        })
+    };
+    let text = || Some(ExtraValue::Text("x".to_owned()));
+    let mut elsewhere = NewCategory {
+        category: PatronCategoryId(8),
+        expires: None,
+        notices: false,
+        waiting: None,
+    };
+    let unknown = PatronChange::Category(elsewhere.clone());
+    assert_eq!(refused(unknown), PatronRefusal::UnknownCategory);
+    assert_eq!(
+        refused(PatronChange::Branch(BranchId(8))),
+        PatronRefusal::UnknownBranch
+    );
+    assert_eq!(refused(field(8, None)), PatronRefusal::UnknownField);
+    for (number, value, problem) in [
+        (1, None, ExtraProblem::Missing),
+        (1, text(), ExtraProblem::Invalid),
+        (4, text(), ExtraProblem::Taken),
+    ] {
+        assert_eq!(
+            refused(field(number, value)),
+            PatronRefusal::BadExtra(PatronFieldId(number), problem)
+        );
+    }
+    assert_eq!(library.count("SELECT count(*) FROM operation_batches"), 0);
+
+    library.run(
+        "INSERT INTO patron_categories (id, name, enrolment_months) VALUES (5, 'De passagem', 1)",
+    );
+    elsewhere.category = PatronCategoryId(5);
+    let batch = library.open(1, &PatronChange::Category(elsewhere));
+    library.run("DELETE FROM patron_categories WHERE id = 5");
+    assert_eq!(
+        library.refusal(PatronBatchCommand::Change {
+            batch,
+            patrons: vec![PatronId(1)],
+            last: true,
+            at: at(1),
+        }),
+        PatronRefusal::UnknownCategory
     );
 }
