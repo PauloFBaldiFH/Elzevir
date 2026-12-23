@@ -134,33 +134,8 @@
     {% if let Some(list) = strip.deletable %}<button type="button" class="saved-list-delete" data-list="{{ list }}" data-confirm="{{ t.get("saved-list-delete-confirm") }}">{{ t.get("saved-list-delete") }}</button>{% endif %}
     {% if !strip.deposits.is_empty() %}<nav class="work-lists deposit-states" aria-label="{{ t.get("facet-deposit") }}">{% for segment in strip.deposits %}<a href="{{ segment.url }}"{% if segment.current %} aria-current="page"{% endif %}>{{ segment.label }}</a>{% endfor %}</nav>{% endif %}
     {% if let Some(text) = strip.families_text(t) %}<span class="facet-families muted">{{ text }}</span>{% endif %}
-    {% for menu in strip.menus %}
-    <details class="facet-menu" data-facet="{{ menu.name }}">
-      <summary>{{ t.get(menu.title_key) }}</summary>
-      <ul class="facet-options">
-        {% for option in menu.options %}
-        <li>{% if let Some(href) = option.add_url %}<a href="{{ href }}">{{ option.label }}</a>{% else %}<strong>{{ option.label }}</strong>{% endif %} <span class="facet-count">{{ option.families }}</span></li>
-        {% endfor %}
-      </ul>
-    </details>
-    {% endfor %}
-    {% if let Some(menu) = strip.incomplete %}
-    <details class="facet-menu" data-menu="incomplete">
-      <summary>{{ t.get("quality-filter") }}</summary>
-      <ul class="facet-options">
-        {% for option in menu.options %}
-        <li>{% if let Some(href) = option.add_url %}<a href="{{ href }}">{{ option.label }}</a>{% else %}<strong>{{ option.label }}</strong>{% endif %}</li>
-        {% endfor %}
-      </ul>
-    </details>
-    {% if menu.measuring %}<span class="muted" role="status">{{ t.get("quality-filter-measuring") }}</span>{% endif %}
-    {% endif %}
-    <span class="facet-chips">
-    {% for filter in strip.active %}
-    <a class="chip chip-filter" href="{{ filter.remove_url }}" title="{{ t.get("facet-remove") }}">{{ t.get(filter.facet_key) }}: {{ filter.label }} <span aria-hidden="true">×</span></a>
-    {% endfor %}
-    {% if let Some(clear) = strip.clear_url %}<a class="facet-clear" href="{{ clear }}">{{ t.get("facet-clear") }}</a>{% endif %}
-    </span>
+    {% if let Some(url) = strip.items_url.as_ref() %}<a class="facet-items" href="{{ url }}">{{ t.get("items-found-as-items") }}</a>{% endif %}
+    {% include "facet_menus.html" %}
     {% if strip.panel.is_some() %}<span class="advanced-stale" role="status" hidden>{{ t.get("advanced-stale") }} <button type="submit" form="advanced-form">{{ t.get("advanced-search") }}</button></span>{% endif %}
   </div>
   {% endif %}

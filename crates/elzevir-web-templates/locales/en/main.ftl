@@ -1606,6 +1606,25 @@ items-column-collection = Collection
 items-column-policy = Circulation policy
 items-column-copy = Copy
 items-column-price = Price
+
+## The Items of a search as a list (docs/specs/catalog/items-as-a-list.md)
+items-found = Items as a list
+items-found-hint = One line for each item, with the same words and filters as the catalog. The numbers in the menus count titles.
+items-found-as-items = See as items
+items-found-as-titles = See as titles
+items-found-words = Words
+items-found-acquired-from = Acquired from
+items-found-acquired-to = to
+items-found-show = Show
+items-found-title = Title
+items-found-place = Branch and place
+items-found-acquired = Acquired on
+items-found-total = { $count ->
+    [one] { $count } item
+   *[other] { $count } items
+}
+items-found-none = No item fits this search. Take a filter away or change the words.
+items-found-shelf-limit = The order of the shelf works for up to { $limit } items, so these came by barcode. Choose a branch, a place or a class to have it.
 items-keys-hint = Arrows move, Enter edits and goes down, F2 edits, Ctrl+D copies the cell above, Esc cancels. A scanned barcode on the last row adds a row. Ctrl+V pastes a block of cells copied from a spreadsheet.
 items-error-price = Write the price as 12,50 or 12.50.
 items-error-branch = No branch has this id.

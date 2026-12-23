@@ -152,6 +152,7 @@ mod item_list;
 mod item_move;
 mod item_status;
 mod items;
+mod items_found;
 mod koha_accounts;
 mod koha_addresses;
 mod koha_attributes;
