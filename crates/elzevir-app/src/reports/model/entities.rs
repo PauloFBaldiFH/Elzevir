@@ -893,6 +893,12 @@ pub(super) static PATRON: Entity = Entity {
             target: EntityId::Hold,
             column: "patron_id",
         },
+        Many {
+            name: "account_lines",
+            label: "studio-many-account-lines",
+            target: EntityId::AccountLine,
+            column: "patron_id",
+        },
     ],
 };
 
@@ -1043,6 +1049,109 @@ pub(super) static HOLD: Entity = Entity {
             link: Link::Column("pickup_id"),
             target: EntityId::Branch,
             optional: false,
+            whole: false,
+        },
+    ],
+    many: &[],
+};
+
+/// One table, read through expressions: a line has its type in one of two columns.
+pub(super) static ACCOUNT_LINE: Entity = Entity {
+    name: "account_line",
+    label: "studio-entity-account-line",
+    owner: Owner::Circulation,
+    // Of the branch that made it, and of the one where the patron is registered: that one has
+    // the whole account, with the lines that name no branch.
+    scope: Scope::GrantedBranch(&["branch_id", "home_branch_id"]),
+    needs: Some(Permission::OperateDesk),
+    stored: Stored::Arms(&[Arm {
+        table: "account_lines",
+        columns: &[
+            ("id", "id"),
+            ("patron_id", "patron_id"),
+            ("item_id", "item_id"),
+            ("branch_id", "branch_id"),
+            (
+                "home_branch_id",
+                "(SELECT p.branch_id FROM patrons p WHERE p.id = account_lines.patron_id)",
+            ),
+            (
+                "debit",
+                "CAST(CASE WHEN debit_type IS NOT NULL THEN 1 ELSE 0 END AS INTEGER)",
+            ),
+            (
+                "kind",
+                "CAST(coalesce(CASE debit_type WHEN 'ACCOUNT' THEN 1 WHEN 'ACCOUNT_RENEW' \
+                 THEN 2 WHEN 'ARTICLE_REQUEST' THEN 3 WHEN 'LOST' THEN 4 WHEN 'MANUAL' THEN 5 \
+                 WHEN 'NEW_CARD' THEN 6 WHEN 'OVERDUE' THEN 7 WHEN 'PAYOUT' THEN 8 WHEN \
+                 'PROCESSING' THEN 9 WHEN 'RENT' THEN 10 WHEN 'RENT_DAILY' THEN 11 WHEN \
+                 'RENT_DAILY_RENEW' THEN 12 WHEN 'RENT_RENEW' THEN 13 WHEN 'RESERVE' THEN 14 \
+                 WHEN 'RESERVE_EXPIRED' THEN 15 WHEN 'VOID' THEN 16 END, CASE credit_type \
+                 WHEN 'CANCELLATION' THEN 101 WHEN 'COMPENSATION' THEN 102 WHEN 'CREDIT' THEN \
+                 103 WHEN 'DISCOUNT' THEN 104 WHEN 'FORGIVEN' THEN 105 WHEN 'LOST_FOUND' THEN \
+                 106 WHEN 'OVERPAYMENT' THEN 107 WHEN 'PAYMENT' THEN 108 WHEN \
+                 'PROCESSING_FOUND' THEN 109 WHEN 'PURCHASE' THEN 110 WHEN 'REFUND' THEN 111 \
+                 WHEN 'REPLACEMENT' THEN 112 WHEN 'WRITEOFF' THEN 113 END) AS INTEGER)",
+            ),
+            (
+                "void",
+                "CAST(CASE WHEN status = 'VOID' THEN 1 ELSE 0 END AS INTEGER)",
+            ),
+            ("amount", "amount"),
+            ("outstanding", "outstanding"),
+            (
+                "owed",
+                "CAST(CASE WHEN debit_type IS NOT NULL THEN outstanding ELSE 0 END AS INTEGER)",
+            ),
+            ("created_at", "created_at"),
+            ("updated_at", "updated_at"),
+        ],
+    }]),
+    key: &["id"],
+    erased: None,
+    fields: &[
+        Field::new("id", "studio-field-line-id", Kind::Identifier),
+        Field::new("debit", "studio-field-line-debit", Kind::YesNo),
+        // A line of a type this version does not know has none, as on the patron record.
+        Field::new(
+            "kind",
+            "studio-field-line-kind",
+            Kind::Fixed(FixedList::AccountLineKind),
+        )
+        .optional(),
+        Field::new("void", "studio-field-line-void", Kind::YesNo),
+        Field::new("amount", "studio-field-line-amount", Kind::Money),
+        Field::new("outstanding", "studio-field-line-outstanding", Kind::Money),
+        Field::new("owed", "studio-field-line-owed", Kind::Money),
+        Field::new("created_on", "studio-field-line-created-on", Kind::Date).clock("created_at"),
+        Field::new("created_at", "studio-field-line-created-at", Kind::Moment).clock("created_at"),
+        Field::new("changed_on", "studio-field-line-changed-on", Kind::Date).clock("updated_at"),
+    ],
+    relations: &[
+        // Whoever has the account, wherever they are registered, as with a loan.
+        Relation {
+            name: "patron",
+            label: "studio-entity-patron",
+            link: Link::Column("patron_id"),
+            target: EntityId::Patron,
+            optional: false,
+            whole: true,
+        },
+        // The Item it is about can be gone from the catalog.
+        Relation {
+            name: "item",
+            label: "studio-entity-item",
+            link: Link::Column("item_id"),
+            target: EntityId::Item,
+            optional: true,
+            whole: false,
+        },
+        Relation {
+            name: "branch",
+            label: "studio-relation-line-branch",
+            link: Link::Column("branch_id"),
+            target: EntityId::Branch,
+            optional: true,
             whole: false,
         },
     ],
