@@ -58,6 +58,10 @@ struct Inner {
     asked: u64,
     /// Every record shown, for the answers that name one again.
     known: BTreeMap<i64, RecordLine>,
+    /// The cards of the patrons, by the numbers the turns name. The conversation itself
+    /// has only the numbers (section 5.6, item 7).
+    cards: BTreeMap<u64, String>,
+    drawn: u64,
 }
 
 impl Inner {
@@ -171,7 +175,12 @@ impl Talk {
     }
 
     /// Takes the dialogue for a question, which shows at once as waiting.
-    pub(super) fn begin(&self, question: &str, about: Option<String>) -> Result<Begun, NotStarted> {
+    pub(super) fn begin(
+        &self,
+        question: &str,
+        about: Option<String>,
+        patron: bool,
+    ) -> Result<Begun, NotStarted> {
         let mut inner = self.lock();
         if inner.running.is_some() {
             return Err(NotStarted::Busy);
@@ -196,10 +205,15 @@ impl Talk {
             number,
             question: question.to_owned(),
             about,
+            patron,
             ..AssistantTurn::default()
         });
-        if inner.turns.len() > TURNS_SHOWN {
-            inner.turns.pop_front();
+        if inner.turns.len() > TURNS_SHOWN
+            && let Some(old) = inner.turns.pop_front()
+        {
+            for card in old.patrons {
+                inner.cards.remove(&card);
+            }
         }
         *self.last_used() = Instant::now();
         Ok(Begun {
@@ -234,6 +248,20 @@ impl Talk {
             .iter()
             .filter_map(|id| known.get(&id.0).cloned())
             .collect()
+    }
+
+    /// Keeps the card of a patron, and gives its number.
+    pub(super) fn keep_card(&self, html: String) -> u64 {
+        let mut inner = self.lock();
+        inner.drawn += 1;
+        let number = inner.drawn;
+        inner.cards.insert(number, html);
+        number
+    }
+
+    /// The card with this number, while its turn is on the screen.
+    pub(super) fn card(&self, number: u64) -> Option<String> {
+        self.lock().cards.get(&number).cloned()
     }
 
     /// Puts an answer in the place of its question. Without a model the next question

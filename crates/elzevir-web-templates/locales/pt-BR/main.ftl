@@ -3287,6 +3287,7 @@ trail-patrons-add-dependent = Cadastrado com fiador
 trail-patrons-update = Cadastro alterado:
 trail-patrons-update-whole = Cadastro alterado (sem cadastro anterior no histórico para comparar)
 trail-patrons-view = Cadastro aberto
+trail-patrons-consult = Consultado pelo assistente de IA
 trail-patrons-end-service = Atendimento encerrado
 trail-patrons-view-notices = Visto na central de avisos
 trail-patrons-reveal-cpf = CPF mostrado
@@ -3512,6 +3513,12 @@ trail-opac-rules-emptied-stay = Um registro que fica sem exemplares continua no 
 trail-opac-rules-exempt = { $count ->
         [one] Os leitores de uma categoria veem o que elas ocultam.
        *[other] Os leitores de { $count } categorias veem o que elas ocultam.
+    }
+trail-quality-rules-about = O que a biblioteca espera de um registro
+trail-quality-rules-save = { $count ->
+        [0] Regras salvas: nada é esperado de um registro.
+        [one] Regras salvas: espera-se { $count } propriedade em cada registro.
+       *[other] Regras salvas: esperam-se { $count } propriedades em cada registro.
     }
 trail-choices-about = Escolhas de política
 trail-choices-back = Voltar às escolhas de política
@@ -5052,7 +5059,8 @@ import-authority-pending-contributions = Contribuições desta origem ainda pend
 import-authority-pending-subjects = Assuntos desta origem ainda pendentes após a confirmação (obras já importadas)
 
 studio-title = Estúdio de relatórios
-studio-scope = Consulte as primeiras 1.000 linhas da fonte selecionada em ordem de chave em toda a instituição. A prévia exibe até 100 linhas. Contagens e filtros se aplicam à amostra.
+studio-scope = Cada execução lê o acervo inteiro da instituição e mostra o total.
+studio-scope-sql = Uma consulta em SQL lê só as primeiras 1.000 linhas da fonte, em ordem de chave, e mostra até 100 resultados.
 studio-all-methods = Todos os editores
 studio-method = Editor
 studio-blocks = Blocos
@@ -5060,7 +5068,7 @@ studio-sql = SQL analítico
 studio-value = Parâmetro inteiro (:value)
 studio-preview = Executar prévia
 studio-noscript = Ative o JavaScript para editar os blocos. O relatório inicial pode ser executado neste formulário.
-studio-output = Resultado da prévia
+studio-output = Resultado
 studio-output-rows = Linhas
 studio-output-present = Contar valores presentes
 studio-output-distinct = Contar valores distintos
@@ -5074,17 +5082,12 @@ studio-output-avg = Média
 studio-output-min = Mínimo
 studio-output-max = Máximo
 studio-measure-hint = Soma, média, mínimo e máximo mantêm apenas quantidades. Se nenhuma estiver selecionada, a primeira será usada. Desfazer restaura as colunas anteriores.
-studio-summary = Calcular no acervo completo
 studio-summary-title = Resumo do acervo completo
-studio-summary-matched = Linhas da fonte que atendem aos filtros
-studio-summary-refused = Nenhum resultado foi exibido. Confira os blocos e restrinja os filtros para respeitar os limites de 100 grupos, 100 mil valores distintos armazenados e um minuto.
-studio-summary-export = Exportar resumo do acervo completo
-studio-summary-export-hint = Cada download usa os filtros atuais. Alterações no acervo podem mudar os resultados.
 studio-output-by-column = Por coluna
 studio-measure = Medida
 studio-add-measure = Adicionar medida
-studio-output-hint = Escolha Por coluna para aplicar operações diferentes ao mesmo campo. Os cálculos ignoram NULL e incluem zero. Os arquivos da prévia usam a amostra.
-studio-count-scope = Escolha Calcular no acervo completo para incluir todas as linhas filtradas. Escolha Linhas para percorrer ou exportar registros individuais.
+studio-output-hint = Escolha Por coluna para aplicar operações diferentes ao mesmo campo. Os cálculos ignoram NULL e incluem zero.
+studio-count-scope = Escolha Linhas para contar as linhas do relatório. Um cálculo já considera o acervo inteiro.
 studio-find-column = Buscar coluna
 studio-column-hint = Busque por nome ou ID do campo. As colunas selecionadas continuam visíveis. Enter leva ao primeiro resultado disponível. Esc limpa a busca.
 studio-column-measures = Em “Por coluna”, a busca filtra apenas “Adicionar medida”.
@@ -5336,10 +5339,6 @@ studio-field-bibframe-property = Propriedade BIBFRAME
 studio-field-bibframe-class = Classe BIBFRAME
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
-studio-copy-sql = Copiar SQL
-studio-sql-copied = SQL copiado.
-studio-sql-selected = SQL selecionado. Use o comando Copiar do seu dispositivo.
-studio-generated = SQL gerado a partir destes blocos
 studio-sampled = Linhas da fonte na amostra
 studio-returned = Linhas de resultado exibidas
 studio-partial-source = A fonte contém outras linhas fora desta amostra.
@@ -5455,7 +5454,7 @@ studio-sort = Ordenar por
 studio-prev = Página anterior
 studio-page-size = Relatórios por página
 studio-outdated = Este resultado é de uma execução anterior. Execute o relatório novamente para aplicar as alterações.
-studio-restart = Para continuar daqui, restaure as opções anteriores. Para recomeçar com os novos filtros, escolha Percorrer acervo completo.
+studio-restart = As páginas, a ordem e os arquivos abaixo são do relatório como foi executado. Restaure as opções anteriores ou execute o relatório de novo.
 studio-next = Próxima página
 studio-matches = { $total ->
     [one] 1 relatório encontrado
@@ -5467,16 +5466,9 @@ studio-retained-items = Não baixados
 studio-withdrawn-items = Baixados
 studio-count = Contar todos os exemplares correspondentes
 studio-matching-items = Exemplares correspondentes:
-studio-count-refused = Não foi possível concluir a contagem. Verifique os blocos e tente novamente.
-studio-browse = Percorrer acervo completo
-studio-browse-hint = Cada página consulta até 1.000 linhas da fonte e exibe até 100 correspondências em ordem de chave. Continue mesmo se uma página não tiver correspondências. Alterações no acervo entre páginas podem afetar o resultado.
-studio-browse-end = Fim do acervo.
 studio-csv-options = Opções de CSV
 studio-csv-semicolon = Usar ponto e vírgula como separador
 studio-csv-bom = Incluir marca de ordem de bytes UTF-8 (BOM)
-studio-full-export = Baixar todas as correspondências
-studio-full-export-hint = Cada download lista as correspondências em ordem de chave e usa o estado do acervo no início da leitura. A preparação é limitada a 60 segundos e 32 MiB.
-studio-full-export-refused = A exportação excedeu seus limites ou a definição de blocos é inválida.
 studio-edit-revision = Editar a partir desta revisão
 studio-edit-source = Editando a partir da revisão
 studio-edit-append = Salve para adicionar uma nova revisão a este relatório.
@@ -8215,6 +8207,43 @@ assistant-you = Você perguntou
 assistant-ask = Pergunte sobre o acervo ou sobre o Elzevir
 assistant-send = Enviar
 assistant-privacy = O que você escreve, o nome da tela aberta e o que se acha no acervo e na ajuda vão para { $provider } ({ $model }). Não escreva nomes nem dados de leitores. A conversa não fica guardada.
+assistant-privacy-patrons = O que você escreve, o nome da tela aberta e o que se acha no acervo e na ajuda vão para { $provider } ({ $model }). Do leitor que você escolher, só vão números e datas. Não escreva nomes nem dados de leitores. A conversa não fica guardada.
+assistant-patron-choose = Escolher leitor
+assistant-patron-chosen = Leitor da pergunta:
+assistant-patron-search = Procurar um leitor
+assistant-patron-hint = Leia a carteirinha, ou digite o número dela, o CPF ou o nome. Esta busca fica na biblioteca.
+assistant-patron-find = Procurar
+assistant-patrons-none = Nenhum leitor encontrado.
+assistant-patrons-more = { $count ->
+    [one] Há mais 1. Digite mais do nome.
+   *[other] Há mais { $count }. Digite mais do nome.
+}
+assistant-about-patron = Sobre o leitor que você escolheu
+assistant-patron-loading = Abrindo a ficha do leitor…
+assistant-patron-gone = Esta ficha não está mais aqui. Pergunte de novo.
+assistant-lost-patrons = Não foi possível ler os leitores. Tente de novo daqui a pouco.
+assistant-patrons-off = A biblioteca não aceita perguntas sobre leitores no assistente. Quem cuida da Central de IA pode mudar isso.
+assistant-failed-patrons = O assistente só responde sobre leitores a quem pode operar o balcão de circulação. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-patron-loans = { $loans ->
+    [0] Nenhum empréstimo
+    [one] 1 empréstimo
+   *[other] { $loans } empréstimos
+}{ $overdue ->
+    [0] {""}
+   *[other] , { $overdue } em atraso
+}
+assistant-patron-next-due = Próxima devolução: { $date }
+assistant-patron-holds = { $holds ->
+    [one] 1 reserva
+   *[other] { $holds } reservas
+}{ $ready ->
+    [0] {""}
+    [one] , 1 pronta para retirar
+   *[other] , { $ready } prontas para retirar
+}
+assistant-patron-enrolment = Cadastro válido até { $date }
+assistant-patron-clear = Nada impede um empréstimo, uma renovação ou uma reserva.
+assistant-patron-read-at = Como estava às { $time }
 assistant-key-own = Quem responde aqui é a sua própria chave. Só você a usa, e o gasto vai para a sua conta.
 assistant-key-library = Quem responde aqui é a chave da biblioteca. O gasto vai para a conta da biblioteca.
 assistant-key-use-own = Usar uma chave só minha
@@ -8272,7 +8301,7 @@ assistant-limit-institution = A biblioteca chegou ao limite diário de pedidos �
 assistant-limit-operator = Você chegou ao seu limite diário de pedidos à IA ({ $limit }), definido para cada pessoa na Central de IA, em Administração. Você pode perguntar de novo depois da meia-noite. A pesquisa do acervo funciona como sempre.
 assistant-failed-ceiling = A resposta demorou demais e foi interrompida. Se algo foi achado, está abaixo. Tente uma pergunta mais simples.
 assistant-failed-permission = A sua conta não tem a permissão de usar o assistente. Quem cuida dos perfis da equipe pode dar essa permissão.
-assistant-failed-catalog = Não foi possível ler o acervo. Tente de novo daqui a pouco.
+assistant-failed-reading = Não foi possível ler os dados da biblioteca. Tente de novo daqui a pouco.
 assistant-failed-network = O provedor de IA não respondeu. Tente de novo em alguns minutos. A pesquisa do acervo funciona como sempre.
 assistant-failed-credit = A conta da biblioteca no provedor de IA está sem crédito ou chegou ao limite. Avise quem cuida da Central de IA.
 assistant-failed-settings = O provedor de IA recusou a chave ou o modelo da biblioteca. Avise quem cuida da Central de IA.
@@ -8356,6 +8385,12 @@ ai-center-own-count = { $count ->
 }
 ai-center-own-save = Salvar esta escolha
 ai-center-own-saved = Escolha salva. Já está em vigor.
+ai-center-patrons-heading = Perguntas sobre leitores
+ai-center-patrons-what = Quem opera o balcão pode escolher um leitor e perguntar, por exemplo, se há algo em atraso. Vem desligado.
+ai-center-patrons-offer = Aceitar perguntas sobre leitores
+ai-center-patrons-sends = Envia só números e datas: quantos empréstimos, atrasos, reservas e cobranças em aberto, e quantos motivos impedem um empréstimo. Vale para a chave da biblioteca e para as chaves de cada pessoa.
+ai-center-patrons-never = Nunca envia o nome, os documentos, o contato, os títulos, os valores nem os motivos. Isso o Elzevir mostra na tela, direto deste servidor. Cada pergunta sobre um leitor fica registrada no histórico dele.
+ai-center-patrons-save = Salvar esta escolha
 ai-center-no-functions = A IA da biblioteca está desligada, porque nenhuma função está ligada. As outras escolhas foram mantidas.
 ai-center-key-remove = Apagar a chave
 ai-center-key-remove-confirm = Apagar a chave do servidor e desligar a IA.
@@ -8373,7 +8408,7 @@ ai-center-functions-heading = 3. O que a IA faz
 ai-center-functions-later = Disponível depois de escolher um modelo.
 ai-center-functions-start = Salvar e ligar a IA
 ai-center-functions-save = Salvar funções
-ai-center-never-sent = O Elzevir nunca envia dados de leitores ao provedor.
+ai-center-never-sent = Nestas funções, o Elzevir não acrescenta nenhum dado de leitor ao que envia.
 ai-center-needs-model = Escolha um modelo no passo 2.
 ai-center-needs-test = O modelo precisa passar no teste de imagem do passo 2.
 ai-center-needs-tool-test = O modelo precisa pedir dados ao Elzevir no teste do passo 2.
@@ -8432,7 +8467,7 @@ ai-refused-need-photos = As sugestões de catalogação são pedidas durante a r
 ai-first-heading = Antes de começar
 ai-first-what = A IA responde a perguntas da equipe sobre o acervo, lê fotografias de um livro e sugere como preencher a ficha. Ela não altera nada: quem cataloga confere tudo antes de salvar.
 ai-first-sends = Para isso, as perguntas, as fichas encontradas, as páginas fotografadas, o ISBN e os nomes dos campos que faltam vão para uma empresa fora da biblioteca, pela internet.
-ai-first-never = Nenhum dado de leitor vai junto. A chave de acesso fica neste servidor.
+ai-first-never = Nenhum dado de leitor vai junto. Perguntas sobre leitores são uma escolha à parte, que vem desligada. A chave de acesso fica neste servidor.
 ai-first-cost = A empresa cobra pelo uso, na conta que você abre com ela. Aqui você pode definir um limite de pedidos por dia.
 ai-center-step-done = Feito
 ai-center-limits-hint = Para segurar o gasto, defina quantos pedidos por dia são permitidos:
@@ -8453,6 +8488,7 @@ ai-diagnosis-photos = Leitura de fotografias
 ai-diagnosis-suggestions = Sugestões de catalogação
 ai-diagnosis-limit = Limite diário da biblioteca
 ai-diagnosis-own-keys = Chaves de cada pessoa
+ai-diagnosis-patrons = Perguntas sobre leitores
 ai-diagnosis-limit-person = Limite diário de cada pessoa
 ai-diagnosis-listing = Última resposta à lista de modelos
 ai-use-title = Uso e limites da IA
@@ -8526,6 +8562,10 @@ trail-ai-functions-conversation-photos-suggestions = Funções ligadas: conversa
 trail-ai-own-keys = { $state ->
     [on] Chaves de cada pessoa aceitas
    *[off] Chaves de cada pessoa deixaram de ser aceitas
+}
+trail-ai-patrons = { $state ->
+    [on] Perguntas sobre leitores aceitas
+   *[off] Perguntas sobre leitores deixaram de ser aceitas
 }
 trail-ai-own-key-saved = Salvou uma chave própria: { $name }
 trail-ai-own-model = Escolheu o modelo da chave própria: { $name }
@@ -8617,6 +8657,36 @@ opac-rules-error-too-many = Nada foi salvo: há { $given } regras marcadas e a b
 opac-rules-error-unregistered = Nada foi salvo: uma unidade, localização, coleção ou política de circulação que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-category = Nada foi salvo: uma categoria de leitores que você marcou foi apagada enquanto isso. Ela já não está na lista; salve de novo.
 opac-rules-error-no-status = Nada foi salvo: o número 0 de “{ $status }” é o exemplar sem problema. Marque outro número.
+
+## O que a biblioteca espera de um registro (docs/specs/catalog/quality-rules.md).
+quality-rules-title = O que a biblioteca espera de um registro
+quality-rules-intro = Marque o que todo registro deveria ter. O registro sem uma das propriedades marcadas conta como incompleto. Isso não esconde nenhum campo, não impede ninguém de salvar e não muda nada para o público.
+quality-rules-now-none = Ainda não se espera nada de um registro.
+quality-rules-now = { $count ->
+        [0] Nenhum registro está incompleto agora.
+        [one] { $count } registro está incompleto agora.
+       *[other] { $count } registros estão incompletos agora.
+    }
+quality-rules-measuring = O catálogo ainda está sendo lido para uma regra salva há pouco, então os números ainda podem subir.
+quality-rules-preview = Prévia, ainda sem salvar: com o que está marcado abaixo, { $count ->
+        [0] nenhum registro de { $total } fica incompleto.
+        [one] { $count } registro de { $total } fica incompleto.
+       *[other] { $count } registros de { $total } ficam incompletos.
+    }
+quality-rules-of-work = Da obra
+quality-rules-of-instance = Da instância
+quality-rules-of-item = De cada exemplar
+quality-rules-marked = { $count ->
+        [one] ({ $count } marcada)
+       *[other] ({ $count } marcadas)
+    }
+quality-rules-missing = { $count ->
+        [0] não falta em nenhum registro
+        [one] falta em { $count } registro
+       *[other] falta em { $count } registros
+    }
+quality-rules-saved = Regras salvas. Já estão valendo.
+quality-rules-error-stale = Nada foi salvo: alguém mudou estas regras enquanto isso. O que você marcou continua aqui; os números acima são das regras salvas agora. Salve de novo para substituí-las.
 
 ## A aparência da biblioteca (docs/specs/interface/appearance.md).
 tool-appearance = Aparência
