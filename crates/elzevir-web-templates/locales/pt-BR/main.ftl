@@ -5389,6 +5389,7 @@ studio-block-gap-entity = Escolha do que o relatório trata.
 studio-block-gap-column = Ponha pelo menos uma coluna em “mostrando”.
 studio-block-gap-measure = Ponha pelo menos uma medida em “medindo”.
 studio-block-gap-field = Escolha um campo.
+studio-block-gap-shown = Escolha um dos grupos ou medidas deste resumo para dar a ordem.
 studio-block-gap-instead = Escolha outro campo para ler quando o primeiro não tem valor.
 studio-block-gap-list = Escolha o que o relatório procura.
 studio-block-gap-test = Escolha como o campo é comparado.

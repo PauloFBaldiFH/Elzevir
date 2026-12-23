@@ -39,6 +39,7 @@ const WORDS: &[(&str, &[&str])] = &[
     ("gap-column", &[]),
     ("gap-measure", &[]),
     ("gap-field", &[]),
+    ("gap-shown", &[]),
     ("gap-instead", &[]),
     ("gap-list", &[]),
     ("gap-test", &[]),
@@ -303,6 +304,19 @@ mod tests {
                     assert!(text.contains(&format!("%{at}")), "{key}: {text}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn each_mistake_the_editor_names_has_its_text() {
+        let editor = include_str!("../../assets/elzevir-report-editor.js");
+        let named: BTreeSet<_> = (editor.split("gap(").skip(1))
+            .filter_map(|call| call.split(')').next()?.split('"').nth(1))
+            .collect();
+        assert!(named.len() > 10, "{named:?}");
+        for gap in named {
+            let word = format!("gap-{gap}");
+            assert!(WORDS.iter().any(|(name, _)| *name == word), "{word}");
         }
     }
 

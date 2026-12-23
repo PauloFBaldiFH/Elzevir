@@ -6682,6 +6682,7 @@ studio-block-gap-entity = Choose what the report is about.
 studio-block-gap-column = Add at least one column under “showing”.
 studio-block-gap-measure = Add at least one measure under “measuring”.
 studio-block-gap-field = Choose a field.
+studio-block-gap-shown = Choose one of the groups or measures of this summary to sort by.
 studio-block-gap-instead = Choose another field to read when the first one has no value.
 studio-block-gap-list = Choose what the report looks for.
 studio-block-gap-test = Choose what the field is compared by.
