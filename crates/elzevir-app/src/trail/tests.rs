@@ -47,6 +47,7 @@ fn update(fields: PatronFields) -> WriteCommand {
         patron: PatronId(5),
         row_version: 1,
         category_notices: false,
+        checked_on: None,
         fields,
     })))
 }

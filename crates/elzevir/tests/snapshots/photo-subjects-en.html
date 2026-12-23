@@ -1,0 +1,41 @@
+<div class="contents-admin photo-subjects">
+<p class="contents-back"><a href="/equipe/acervo?q=1&amp;in=record">Back to the record</a></p>
+<h1>Subjects from a photograph</h1>
+<p class="covers-record"><bdi>Varanda sem fim</bdi></p>
+
+
+<p>Subjects it has now: Botânica</p>
+
+<form method="post" action="/equipe/acervo/instancia/1/assuntos-por-foto/acrescentar">
+  <input type="hidden" name="csrf" value="CSRF">
+  <h2>Subjects the library already has</h2>
+  <p>The model suggested the words, and Elzevir looked for them in the library’s subjects. Mark the ones that fit this book.</p>
+  <fieldset>
+    <legend>Suggested by the model: Botânica</legend>
+    <p>✓ <bdi>Botânica</bdi> <small>this work already has it</small></p>
+
+  </fieldset><fieldset>
+    <legend>Suggested by the model: Educação</legend>
+    <label><input type="checkbox" name="subject" value="2"> <span><bdi>Educação</bdi> <small>topic · 2 works</small></span></label>
+
+  </fieldset>
+
+  <button type="submit">Add the marked subjects</button>
+</form>
+
+
+<h2>Words the library has no subject for</h2>
+<p>These are only words to check. Nothing here creates a subject: search for another form, or create it in the form of the record.</p>
+<ul>
+  <li><bdi>Marés &#60;b&#62;vivas&#60;/b&#62;</bdi> <a href="/equipe/acervo/autoridades?classe=assuntos&#38;q=Mar%C3%A9s%20%3Cb%3Evivas%3C%2Fb%3E">Search the authorities</a></li>
+</ul>
+
+<form method="post" action="/equipe/acervo/instancia/1/assuntos-por-foto" enctype="multipart/form-data" class="cover-upload">
+  <input type="hidden" name="csrf" value="CSRF">
+  <h2>Read the table of contents or the back cover</h2>
+  <p id="photo-subjects-notice">Sending shares the images with the library’s AI provider, and nothing else of the record. Keep personal information out of the frame. The answer can take up to a minute.</p>
+  <label for="photo-subjects-files">Select 1–3 JPEG images, up to 2 MiB each and 4 MiB total</label>
+  <input type="file" id="photo-subjects-files" name="photo" accept="image/jpeg,.jpg,.jpeg" multiple required aria-describedby="photo-subjects-notice">
+  <button type="submit">Send and suggest subjects</button>
+</form>
+</div>

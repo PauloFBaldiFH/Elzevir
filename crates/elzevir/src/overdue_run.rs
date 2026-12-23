@@ -108,6 +108,7 @@ async fn retain(
                         anonymized: count(applied.anonymized + applied.waiting),
                         kept: count(applied.kept),
                         suggestions: count(applied.suggestions),
+                        donors: count(applied.donors),
                     },
                 );
             }
