@@ -382,6 +382,22 @@ pub struct SourceServer {
     pub entry: ServerEntry,
 }
 
+/// Of `servers`, those a search of `records` asks for the operator who made `marks`, in
+/// order (item 4a): the servers in use, less those unmarked, and the listed ones marked. A
+/// hidden server is never among them. A search asks the first [`MAX_ASKED`].
+pub fn asked_by<'a>(
+    servers: &'a [SourceServer],
+    marks: &'a BTreeMap<ServerId, bool>,
+    records: ServerRecords,
+) -> impl Iterator<Item = &'a SourceServer> {
+    servers.iter().filter(move |server| {
+        let library = server.entry.state == ServerState::InUse;
+        server.entry.records == records
+            && server.entry.state != ServerState::Hidden
+            && marks.get(&server.id).copied().unwrap_or(library)
+    })
+}
+
 /// Where a server goes among those with the same kind of records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Step {
@@ -591,6 +607,42 @@ mod tests {
             access: ServerAccess::Z3950(access),
             ..sru(records, &[])
         }
+    }
+
+    #[test]
+    fn a_mark_changes_who_is_asked_and_never_a_hidden_server() {
+        use ServerRecords::{Authority, Bibliographic};
+        use ServerState::{Hidden, InUse, Listed};
+        let servers: Vec<SourceServer> = [
+            (1, Bibliographic, InUse),
+            (2, Bibliographic, Listed),
+            (3, Bibliographic, Hidden),
+            (4, Authority, InUse),
+            (5, Bibliographic, InUse),
+        ]
+        .into_iter()
+        .map(|(id, records, state)| SourceServer {
+            id: ServerId(id),
+            row_version: 1,
+            entry: ServerEntry {
+                state,
+                ..sru(records, &[])
+            },
+        })
+        .collect();
+        let asked = |marks: &[(i64, bool)], records| -> Vec<i64> {
+            let marks = marks
+                .iter()
+                .map(|(id, asked)| (ServerId(*id), *asked))
+                .collect();
+            asked_by(&servers, &marks, records)
+                .map(|server| server.id.0)
+                .collect()
+        };
+        assert_eq!(asked(&[], Bibliographic), [1, 5]);
+        let marks = [(1, false), (2, true), (3, true), (4, false)];
+        assert_eq!(asked(&marks, Bibliographic), [2, 5]);
+        assert_eq!(asked(&marks, Authority), [0; 0]);
     }
 
     #[test]

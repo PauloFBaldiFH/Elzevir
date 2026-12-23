@@ -7,8 +7,12 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 use elzevir_app::assistant::host::{AssistantHost, TurnRefusal};
-use elzevir_app::assistant::{ModelDialogue, Progress, RecordLine, References, so_far};
-use elzevir_web_templates::{AssistantLive, AssistantTurn, I18n};
+use elzevir_app::assistant::proposal::{Proposal, Standing};
+use elzevir_app::assistant::{
+    ModelDialogue, Progress, RecordLine, References, RenewalShown, so_far,
+};
+use elzevir_web_templates::{AssistantLive, AssistantRenewalCard, AssistantTurn, I18n, Notice};
+use jiff::Timestamp;
 use tokio::sync::{oneshot, watch};
 
 /// Turns the panel keeps (item 9).
@@ -49,6 +53,13 @@ pub(super) fn paragraphs(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// A renewal prepared for the person, and what came of it.
+struct Proposed {
+    card: AssistantRenewalCard,
+    renewal: Proposal<RenewalShown>,
+    outcome: Vec<Notice>,
+}
+
 #[derive(Default)]
 struct Inner {
     turns: VecDeque<AssistantTurn>,
@@ -61,6 +72,8 @@ struct Inner {
     /// The cards of the patrons, by the numbers the turns name. The conversation itself
     /// has only the numbers (section 5.6, item 7).
     cards: BTreeMap<u64, String>,
+    /// The proposals, numbered with the cards.
+    proposals: BTreeMap<u64, Proposed>,
     drawn: u64,
 }
 
@@ -214,6 +227,9 @@ impl Talk {
             for card in old.patrons {
                 inner.cards.remove(&card);
             }
+            for proposal in old.proposals {
+                inner.proposals.remove(&proposal);
+            }
         }
         *self.last_used() = Instant::now();
         Ok(Begun {
@@ -262,6 +278,58 @@ impl Talk {
     /// The card with this number, while its turn is on the screen.
     pub(super) fn card(&self, number: u64) -> Option<String> {
         self.lock().cards.get(&number).cloned()
+    }
+
+    /// Keeps a renewal for the person to confirm, and gives its number.
+    pub(super) fn propose(&self, card: AssistantRenewalCard, renewal: RenewalShown) -> u64 {
+        let made = renewal.read_at.timestamp();
+        let mut inner = self.lock();
+        inner.drawn += 1;
+        let number = inner.drawn;
+        let proposed = Proposed {
+            card,
+            renewal: Proposal::new(renewal, made),
+            outcome: Vec::new(),
+        };
+        inner.proposals.insert(number, proposed);
+        number
+    }
+
+    /// The card of a proposal, where it is at `now`, and what it did.
+    pub(super) fn proposal(
+        &self,
+        number: u64,
+        now: Timestamp,
+    ) -> Option<(AssistantRenewalCard, Standing, Vec<Notice>)> {
+        let inner = self.lock();
+        let one = inner.proposals.get(&number)?;
+        let standing = one.renewal.standing(now);
+        Some((one.card.clone(), standing, one.outcome.clone()))
+    }
+
+    /// What to renew, for the first confirmation of a proposal still valid.
+    pub(super) fn confirm(&self, number: u64, now: Timestamp) -> Option<RenewalShown> {
+        let mut inner = self.lock();
+        let taken = inner.proposals.get_mut(&number)?.renewal.confirm(now);
+        let taken = taken.cloned();
+        drop(inner);
+        *self.last_used() = Instant::now();
+        taken
+    }
+
+    /// Gives up a proposal that waits.
+    pub(super) fn discard(&self, number: u64, now: Timestamp) {
+        if let Some(one) = self.lock().proposals.get_mut(&number) {
+            one.renewal.discard(now);
+        }
+    }
+
+    /// Ends the renewal of [`Self::confirm`] with what it did.
+    pub(super) fn finish(&self, number: u64, outcome: Vec<Notice>) {
+        if let Some(one) = self.lock().proposals.get_mut(&number) {
+            one.renewal.finish();
+            one.outcome = outcome;
+        }
     }
 
     /// Puts an answer in the place of its question. Without a model the next question

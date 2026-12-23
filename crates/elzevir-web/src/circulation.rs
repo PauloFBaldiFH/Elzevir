@@ -462,6 +462,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::hold_history::history),
         )
         .route(
+            "/equipe/leitores/{id}/contagens",
+            get(crate::loan_counts::page),
+        )
+        .route(
             "/equipe/leitores/{id}/recibo",
             get(crate::checkout_slip::slip),
         )
@@ -1168,6 +1172,7 @@ fn desk_command(
             desk: Some(desk),
             at,
             by_patron: None,
+            as_shown: None,
         }),
         Some(("renew", barcode)) => CirculationCommand::Renew(RenewRequest {
             barcode: barcode.to_owned(),
@@ -1176,6 +1181,7 @@ fn desk_command(
             desk: Some(desk),
             at,
             by_patron: None,
+            as_shown: None,
         }),
         Some(("return", barcode)) => CirculationCommand::Checkin(CheckinRequest {
             barcode: barcode.to_owned(),

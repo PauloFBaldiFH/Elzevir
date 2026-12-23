@@ -19,6 +19,7 @@ use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::hold_days::RequiredHoldDays;
 use elzevir_domain::hold_end::HoldEndUnit;
 use elzevir_domain::hold_pickup::MovableStatus;
+use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
@@ -839,6 +840,13 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PolicyConsent => named_by(policy.policy_consent(), PolicyConsent::name),
         ChoiceKey::UnsubscribeReflectionDays => whole(policy.unsubscribe_reflection_days()),
         ChoiceKey::ChangeStaffPassword => boolean(policy.change_staff_password()),
+        ChoiceKey::LoanCountFields => {
+            let resolved = policy.loan_count_fields();
+            set_of(
+                resolved.value.iter().map(LoanCountField::koha_name),
+                resolved.source,
+            )
+        }
         ChoiceKey::PatronChangesPickup => {
             let resolved = policy.patron_changes_pickup();
             set_of(
