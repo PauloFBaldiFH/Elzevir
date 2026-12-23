@@ -7,7 +7,6 @@ use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
 use elzevir_domain::checkout::{Alert, Confirm, Impossible};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
-use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 use jiff::Zoned;
 use jiff::civil::{Date, DateTime};
 use serde::{Deserialize, Serialize};
@@ -484,7 +483,8 @@ pub trait LoanDesk: Send + Sync {
     /// When storage fails.
     fn loans(&self, patron: PatronId) -> Result<Vec<PatronLoan>, CirculationDeskError>;
 
-    /// The patron's restrictions that hold on `today`, by kind.
+    /// The patron's restrictions that hold on `today`: the ones of the rules by kind, then
+    /// the staff's, oldest first.
     ///
     /// # Errors
     ///
@@ -493,7 +493,17 @@ pub trait LoanDesk: Send + Sync {
         &self,
         patron: PatronId,
         today: Date,
-    ) -> Result<Vec<(RestrictionKind, SuspensionEnd)>, CirculationDeskError>;
+    ) -> Result<Vec<crate::restrictions::HeldRestriction>, CirculationDeskError>;
+
+    /// The library's restriction types, by name (docs/specs/circulation/suspension.md,
+    /// item 14).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn restriction_types(
+        &self,
+    ) -> Result<Vec<crate::restrictions::RestrictionType>, CirculationDeskError>;
 
     /// What the patron owes: the outstanding debits.
     ///

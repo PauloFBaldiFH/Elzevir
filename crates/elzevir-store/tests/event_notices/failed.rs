@@ -5,6 +5,7 @@
 
 use elzevir_app::circulation_settings::{Choice, CirculationSettingsCommand};
 use elzevir_app::loans::LoanDesk;
+use elzevir_app::restrictions::RestrictionCause;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
 
 use super::*;
@@ -29,7 +30,15 @@ impl Library {
     }
 
     fn restrictions(&self, patron: PatronId) -> Vec<(RestrictionKind, SuspensionEnd)> {
-        self.store.restrictions(patron, date(2026, 12, 3)).unwrap()
+        self.store
+            .restrictions(patron, date(2026, 12, 3))
+            .unwrap()
+            .into_iter()
+            .map(|held| match held.cause {
+                RestrictionCause::Rule(kind) => (kind, held.end),
+                RestrictionCause::Staff(placed) => panic!("{placed:?}"),
+            })
+            .collect()
     }
 
     /// A notice of a checkout, waiting to go to an address of the patron.
@@ -115,7 +124,7 @@ fn play(library: &Library, patron: PatronId, message: &str) {
     library.mark(notice, NoticeOutcome::NotDelivered(why));
 }
 
-/// Items 17a to 17c and DEV-0017: the recorded cases, and the three where the fault may be
+/// Items 17a to 17c and DEV-0019: the recorded cases, and the three where the fault may be
 /// the library's, which restrict in Koha and not here.
 #[test]
 fn a_failed_notice_restricts_as_in_koha_but_for_the_librarys_own_failures() {

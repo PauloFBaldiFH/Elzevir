@@ -5,6 +5,7 @@
 //! thread. Commands that change credentials use a separate audit payload.
 
 use crate::reports::studio::LibraryChange;
+use crate::restrictions::StaffRestrictionCommand;
 use std::collections::BTreeSet;
 
 use elzevir_domain::account::PaymentKind;
@@ -30,6 +31,7 @@ use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal}
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
 use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
+use crate::source_servers::ServerCommand;
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
 use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, SubscriptionRefusal};
@@ -43,6 +45,8 @@ pub enum WriteCommand {
     /// A change of the AI Center, never with the access key (assistant.md, section 2).
     #[serde(skip_deserializing)]
     AiCenter(Box<crate::ai_center::AiCenterCommand>),
+    /// A change to the list of servers records are copied from (copy-cataloging.md, item 4).
+    SourceServers(ServerCommand),
     /// A change of what the author uses with an AI key of their own, never with the key
     /// (assistant.md, item 2.11).
     #[serde(skip_deserializing)]
@@ -371,6 +375,8 @@ pub enum WriteOutput {
     CaptureSettings,
     /// The settings of the AI Center after a change.
     AiCenter(Box<crate::ai_center::AiSettings>),
+    /// What a change to the list of servers did.
+    SourceServers(crate::source_servers::ServerOutput),
     /// What a person uses with an AI key of their own, after a change.
     OwnAi(Box<crate::own_ai_key::OwnAi>),
     /// Sequence of the committed audit event of a use of AI.
@@ -516,6 +522,9 @@ pub enum WriteRefusal {
     /// A change of the AI Center breaks one of its rules.
     #[error(transparent)]
     AiCenter(#[from] crate::ai_center::AiRefusal),
+    /// A change to the list of servers was refused.
+    #[error(transparent)]
+    SourceServers(#[from] crate::source_servers::ServerRefusal),
     /// Another administrator saved a newer choice.
     #[error("capture settings changed")]
     CaptureSettingsConflict,
@@ -764,6 +773,8 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::RestoreDeletion(_) => "catalog.restore_deletion",
         CatalogCommand::PurgeDeletion(_) => "catalog.purge_deletion",
         CatalogCommand::UndoSave(_) => "catalog.undo_save",
+        CatalogCommand::MergeInstances(_) => "catalog.merge_instances",
+        CatalogCommand::UndoMerge(_) => "catalog.undo_merge",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
         CatalogCommand::NameCodes(_) => "catalog.name_codes",
@@ -1029,6 +1040,7 @@ impl WriteCommand {
             Self::ImportPatrons(_) => "patrons.import",
             Self::SelectCapture(_) => "ai.select_capture",
             Self::AiCenter(command) => command.change.kind(),
+            Self::SourceServers(command) => command.kind(),
             Self::OwnAi(command) => command.change.kind(),
             Self::CaptureUsage(_, event) => event.kind(),
             Self::AssistantTurn(_, event) => event.kind(),
@@ -1160,6 +1172,9 @@ impl WriteCommand {
             Self::Board(_) | Self::Appearance(_) => Permission::OpacAppearance,
             Self::CirculationSettings(command) => command.permission(),
             Self::AssistantTurn(_, _) => Permission::Assistant,
+            // Koha: `parameters.manage_search_targets`. Whoever catalogs marks the servers of
+            // their own searches, below (copy-cataloging.md, item 4).
+            Self::SourceServers(command) if !command.is_mark() => Permission::CatalogServers,
             Self::OwnAi(command) => command.change.permission(),
             // Koha: `parameters_remaining_permissions`. The installation's own work comes
             // with no staff member.
@@ -1175,7 +1190,8 @@ impl WriteCommand {
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
             // `tools.label_creator` to print it; here cataloguing for both, as spine labels
             // need today (labels.md, item 58).
-            Self::LabelBatches(_)
+            Self::SourceServers(_)
+            | Self::LabelBatches(_)
             | Self::MigrateKohaLabelBatches(_)
             | Self::Cover(_)
             | Self::CaptureUsage(_, _)
@@ -1434,9 +1450,15 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::ChangeStatusName(_)
         | CirculationCommand::Transfer(_)
         | CirculationCommand::CancelTransfer(_)
-        | CirculationCommand::ChangeCancellationReason(_) => Permission::CirculationBackOffice,
+        | CirculationCommand::ChangeCancellationReason(_)
+        | CirculationCommand::StaffRestriction(StaffRestrictionCommand::ChangeType(_)) => {
+            Permission::CirculationBackOffice
+        }
         // Koha: `circulate.manage_restrictions`.
-        CirculationCommand::LiftRestriction { .. } => Permission::ManageRestrictions,
+        CirculationCommand::LiftRestriction { .. }
+        | CirculationCommand::StaffRestriction(
+            StaffRestrictionCommand::Place(_) | StaffRestrictionCommand::Lift(_),
+        ) => Permission::ManageRestrictions,
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
         | CirculationCommand::CancelHold(_)
@@ -1531,6 +1553,10 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::Restore(restore) => restore.permission(),
         CatalogCommand::RestoreDeletion(restore) => restore.permission(),
         CatalogCommand::PurgeDeletion(_) => Permission::PurgeBin,
+        // Koha: `editcatalogue.edit_catalogue` (record-merge.md, item 18).
+        CatalogCommand::MergeInstances(_) | CatalogCommand::UndoMerge(_) => {
+            Permission::MergeRecords
+        }
         _ => Permission::Cataloguing,
     }
 }

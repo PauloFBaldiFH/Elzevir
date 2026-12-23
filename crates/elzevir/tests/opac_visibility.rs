@@ -346,6 +346,7 @@ fn save_rules(store: &ElzevirStore, rules: Vec<ItemRule>) {
         .submit(WriteCommand::OpacRules(OpacRulesCommand::Save {
             rules,
             hide_emptied_records: None,
+            exempt_categories: Vec::new(),
             row_version,
         }))
         .unwrap()

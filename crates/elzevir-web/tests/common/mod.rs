@@ -12,6 +12,7 @@ use elzevir_app::catalog::{
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::listing::{CatalogListing, Family, FamilyCursor, FamilyHead};
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::search::{
     IndexBatch, SearchError, SearchHit, SearchIndex, SearchResults, SearchScope,
 };
@@ -78,6 +79,7 @@ impl CatalogReader for Catalog {
     fn item_statuses(
         &self,
         instances: &[InstanceId],
+        _: OpacSight,
     ) -> Result<Vec<(InstanceId, ItemState)>, CatalogReadError> {
         Ok(instances
             .iter()
@@ -759,6 +761,9 @@ fn heading_taken(
                 name: heading,
             })
         }
+        Edit::Agent(update) if update.changes.iter().any(is_no_identifier) => {
+            Some(CatalogRefusal::NotAnIdentifier("12".to_owned()))
+        }
         Edit::Agent(update) if renamed_to_taken(&update.changes) => {
             Some(CatalogRefusal::AgentHeadingTaken {
                 heading,
@@ -783,6 +788,12 @@ fn heading_taken(
 fn is_term_taken(change: &elzevir_app::catalog::AgentChange) -> bool {
     matches!(change, elzevir_app::catalog::AgentChange::SearchTerms(terms)
         if terms.iter().any(|term| term == "taken"))
+}
+
+/// Whether a change gives the identifier `12`, which says no dataset.
+fn is_no_identifier(change: &elzevir_app::catalog::AgentChange) -> bool {
+    matches!(change, elzevir_app::catalog::AgentChange::Identifiers(values)
+        if values.iter().any(|value| value == "12"))
 }
 
 /// Whether an authority edit renames it to `Taken`, the heading of another one.
@@ -810,6 +821,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             instances: 1,
             identifiers: Vec::new(),
             search_terms: Vec::new(),
+            own_identifiers: Vec::new(),
         };
         match id.0 {
             2 => {
@@ -834,6 +846,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             works: 3,
             instances: 4,
             search_terms: vec!["Machadinho".to_owned()],
+            own_identifiers: vec!["http://viaf.org/viaf/49225309".to_owned()],
             identifiers: vec![
                 elzevir_app::catalog::AuthorityLink {
                     kind: elzevir_domain::catalog::AuthorityLinkKind::RealWorldObject,
@@ -861,6 +874,7 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             instances: 2,
             identifiers: Vec::new(),
             search_terms: Vec::new(),
+            own_identifiers: Vec::new(),
         }))
     }
 
@@ -1306,6 +1320,19 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
         _: elzevir_domain::catalog::HubId,
     ) -> Result<Option<String>, CatalogReadError> {
         Ok(None)
+    }
+
+    fn volumes(
+        &self,
+        _: InstanceId,
+    ) -> Result<
+        std::collections::HashMap<
+            elzevir_domain::catalog::ItemId,
+            elzevir_app::call_number::SavedVolume,
+        >,
+        CatalogReadError,
+    > {
+        Ok(std::collections::HashMap::new())
     }
 
     fn grid_items(

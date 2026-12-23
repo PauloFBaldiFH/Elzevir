@@ -3,9 +3,13 @@
 //! (docs/specs/migration/koha-patrons.md). Koha's codes go only to the edge tables
 //! `koha_codes` (branches) and `koha_keys` (categories, patrons).
 
+use std::collections::BTreeMap;
+
 use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::koha_migration::{KohaBatch, KohaBranch, KohaCategory, KohaMigrated, KohaPatron};
+use elzevir_app::koha_migration::{
+    KohaBatch, KohaBranch, KohaCategory, KohaMigrated, KohaPatron, KohaRestrictionKind,
+};
 use elzevir_app::patrons::{CategoryChange, PatronOutput, checked_category};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::due_notice::DueNotices;
@@ -57,7 +61,8 @@ pub(crate) fn set_key(
     Ok(())
 }
 
-/// Applies one write: branches, categories, then patrons and their restrictions.
+/// Applies one write: branches, categories, the types of restriction, then patrons and
+/// their restrictions.
 pub(crate) fn apply(
     connection: &Connection,
     batch: &KohaBatch,
@@ -68,6 +73,15 @@ pub(crate) fn apply(
     }
     for category in &batch.categories {
         save_category(connection, category, &mut done)?;
+    }
+    for name in &batch.restriction_types {
+        // Names are unique whatever the case: one the register has stays as it is.
+        done.restriction_types += connection
+            .execute(
+                "INSERT OR IGNORE INTO restriction_types (name) VALUES (?1)",
+                [name],
+            )
+            .map_err(StoreError::from)?;
     }
     for patron in &batch.patrons {
         add_patron(connection, patron, &mut done)?;
@@ -228,15 +242,26 @@ fn add_patron(
     done.passwords += set_password(connection, id.0, patron, "1")?;
     add_guarantee(connection, id.0, patron)?;
     for restriction in &patron.restrictions {
+        let (kind, type_name, comment) = match &restriction.kind {
+            KohaRestrictionKind::Suspension => ("SUSPENSION", None, None),
+            KohaRestrictionKind::Overdues => ("OVERDUES", None, None),
+            KohaRestrictionKind::FailedNotice => ("NOTICE_FAILURE_SUSPENSION", None, None),
+            KohaRestrictionKind::Manual { type_name, comment } => {
+                ("MANUAL", type_name.as_deref(), comment.as_deref())
+            }
+        };
         connection
             .execute(
-                "INSERT INTO patron_restrictions (patron_id, kind, expires, created_at)
-                 VALUES (?1, ?2, ?3, ?4)",
+                "INSERT INTO patron_restrictions
+                     (patron_id, kind, expires, created_at, type_name, reason, patron_text)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?6)",
                 params![
                     id.0,
-                    restriction.kind.as_str(),
+                    kind,
                     restriction.expires.map(|day| day.to_string()),
-                    restriction.created_at
+                    restriction.created_at,
+                    type_name,
+                    comment,
                 ],
             )
             .map_err(StoreError::from)?;
@@ -305,6 +330,21 @@ impl crate::ElzevirStore {
                 )
             })
             .map_err(StoreError::from)
+    }
+
+    /// Each patron category of Koha the switch brought, by its code.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when the database cannot be read.
+    pub fn koha_patron_categories(&self) -> Result<BTreeMap<String, PatronCategoryId>, StoreError> {
+        Ok(self.readers().read(|c| {
+            c.prepare("SELECT koha_key, local_id FROM koha_keys WHERE kind = ?1")?
+                .query_map([Keyed::Category as i64], |row| {
+                    Ok((row.get(0)?, PatronCategoryId(row.get(1)?)))
+                })?
+                .collect::<Result<_, rusqlite::Error>>()
+        })?)
     }
 
     /// The Instances whose statements hold an address of Koha's `opac-retrieve-file.pl`,

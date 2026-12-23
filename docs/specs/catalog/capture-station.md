@@ -36,7 +36,7 @@ A cataloger working on a book the library does not have opens "+ New family," se
 
 ### Logging
 
-15. Each query to a source records the source's **position** in the configuration, the result (`found`, `no_response`, `refused`), and elapsed time in milliseconds in the operational log. The query terms and the server name are omitted from the log, which accepts only numbers (draft sources, item 22).
+15. Each query to a source records the source's **position** among the servers in use, the result (`found`, `no_response`, `refused`), and elapsed time in milliseconds in the operational log. The query terms and the server name are omitted from the log, which accepts only numbers (draft sources, item 22).
 
 ## 2. Origin in Koha
 

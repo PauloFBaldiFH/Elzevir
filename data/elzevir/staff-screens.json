@@ -106,6 +106,7 @@
     { "route": "/equipe/leitores/{id}", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::circulates", "name": "patron-record-name" },
     { "route": "/equipe/leitores/{id}/editar", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::manages_patrons", "name": "patron-edit" },
     { "route": "/equipe/leitores/{id}/fiadores", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::manages_patrons", "name": "guarantors-title" },
+    { "route": "/equipe/leitores/{id}/restricoes", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::restricts", "name": "restrictions-title" },
     { "route": "/equipe/leitores/{id}/historico", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::circulates", "name": "trail-patron-title" },
     { "route": "/equipe/leitores/{id}/reservas/historico", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::circulates", "name": "hold-history-title" },
     { "route": "/equipe/leitores/{id}/contagens", "patron_data": true, "hub": "patrons", "kind": "record", "access": "staff_bar::circulates", "name": "loan-counts-title" },
@@ -117,6 +118,7 @@
     { "route": "/equipe/circulacao/exemplar/{id}/historico", "hub": "circulation", "kind": "record", "access": "item_trail::sees_item_history", "name": "history-heading" },
     { "route": "/equipe/circulacao/transferencias", "hub": "circulation", "kind": "worklist", "access": "staff_bar::backs_circulation", "name": "transfer-title", "words": ["transfer", "transferência"] },
     { "route": "/equipe/circulacao/limites", "hub": "administration", "kind": "register", "access": "transfer_limits::sets_limits", "name": "transfer-limits-title" },
+    { "route": "/equipe/circulacao/restricoes", "hub": "administration", "kind": "register", "access": "staff_bar::backs_circulation", "name": "restriction-types-title" },
     { "route": "/equipe/circulacao/motivos", "hub": "administration", "kind": "register", "access": "staff_bar::backs_circulation", "name": "hold-reasons-title" },
     { "route": "/equipe/circulacao/situacoes", "hub": "administration", "kind": "register", "access": "item_status::marks_items", "name": "status-names-title" },
     { "route": "/equipe/periodicos/assinaturas/{id}", "hub": "serials", "kind": "record", "access": "serials::subscriptions::sees_subscriptions", "name": "record-new-subscription" },
@@ -347,6 +349,7 @@
     { "keys": "?", "label": "keys-title", "access": "staff_bar::any_staff" }
   ],
   "screen_keys": [
+    { "screen": "/equipe/periodicos/receber", "keys": "F7", "label": "cover-supplement-key", "access": "serials::receive::receives_issues" },
     { "screen": "/equipe/acervo", "keys": "↑ ↓", "label": "keys-block-rows", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/acervo", "keys": "→", "label": "keys-block-enter", "access": "staff_bar::any_staff" },
     { "screen": "/equipe/acervo", "keys": "← →", "label": "keys-block-columns", "access": "staff_bar::any_staff" },

@@ -23,7 +23,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
 use elzevir_app::patrons::{
-    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+    CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_domain::catalog::BranchId;
@@ -48,6 +48,7 @@ mod overdue_list;
 mod part_history;
 mod patron_deletion;
 mod patron_history;
+mod patron_restrictions_page;
 mod payment_sent_again;
 mod refusal_pages;
 mod report_favorites;

@@ -1,0 +1,16 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/merge_holds.pl
+# case	kept	absorbed	queue	check-in answers
+by date	1A@1 2C@3	1B@2 2D@4	1A 2B 3C 4D	A
+the absorbed one is older	1C@3 2D@4	1A@1 2B@2	1A 2B 3C 4D	A
+the same day	1A@1 2B@2	1C@1 2D@2	1A 2C 3B 4D	A
+the same day, placed after	1C@2	1A@2 2B@2	1C 2A 3B	C
+waiting, in transit, processing	0A@5:W 1B@3 2C@4	0D@1:T 0E@2:P 1F@2	0A 0D 0E 1F 2B 3C	F
+suspended	1A@2:s 2B@3	1C@1:s 2D@4	1C 2A 3B 4D	B
+for one Item	1A@2:i 2B@3	1C@1:i 2D@4:i	1C 2A 3B 4D	B
+moved by the staff	1B@2 2A@1	1D@4 2C@3	1A 2B 3C 4D	A
+one patron on both	1A@1 2B@2	1A2@3 2C@4	1A 2B 3A2 4C	A
+one patron on both, one waits	0A@1:W 1B@2	1A2@1 2C@4	0A 1A2 2B 3C	A2
+one patron on both, for Items	1A@1:i 2B@1	1A2@1:i	1A 2B 3A2	B
+one patron on both, same day	1A@1 2B@1	1A2@1 2C@2	2B 3A 3A2 4C	B
+nothing on the absorbed one	1B@2 2A@1	-	1A 2B	A
+nothing on the kept one	-	1B@2 2A@1	1A 2B	A

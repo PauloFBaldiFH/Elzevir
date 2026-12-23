@@ -130,6 +130,19 @@ UNLOCK TABLES;
 COMMIT;
 SET AUTOCOMMIT=@OLD_AUTOCOMMIT;
 
+DROP TABLE IF EXISTS `restriction_types`;
+CREATE TABLE `restriction_types` (
+  `code` varchar(50) NOT NULL,
+  `display_text` text NOT NULL,
+  `is_system` tinyint(1) NOT NULL DEFAULT 0,
+  `is_default` tinyint(1) NOT NULL DEFAULT 0,
+  `lift_after_payment` tinyint(1) NOT NULL DEFAULT 0,
+  `fee_limit` decimal(28,6) DEFAULT NULL,
+  PRIMARY KEY (`code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+LOCK TABLES `restriction_types` WRITE;
+INSERT INTO `restriction_types` VALUES ('DANO','Dano ao acervo',0,0,0,NULL),('DISCHARGE','Discharge',1,0,0,NULL),('MANUAL','Manual restriction',0,1,0,NULL),('OVERDUES','Overdues',1,0,0,NULL),('SUSPENSION','Suspension',1,0,0,NULL);
+UNLOCK TABLES;
 DROP TABLE IF EXISTS `borrower_debarments`;
 CREATE TABLE `borrower_debarments` (
   `borrower_debarment_id` int(11) NOT NULL AUTO_INCREMENT,
@@ -144,7 +157,7 @@ CREATE TABLE `borrower_debarments` (
 ) ENGINE=InnoDB AUTO_INCREMENT=6 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 LOCK TABLES `borrower_debarments` WRITE;
-INSERT INTO `borrower_debarments` VALUES (1,1,'2099-01-01','SUSPENSION','Atraso',NULL,'2024-03-01 10:00:00',NULL),(2,1,'9999-12-31','MANUAL','Bloqueio',NULL,'2024-02-01 09:30:00',NULL),(3,1,NULL,'OVERDUES','Aviso',NULL,'2024-04-01 08:00:00',NULL),(4,6,'2000-01-01','SUSPENSION',NULL,NULL,'1999-12-01 08:00:00',NULL),(5,3,NULL,'MANUAL',NULL,NULL,'2024-01-01 08:00:00',NULL),(6,1,NULL,'NOTICE_FAILURE_SUSPENSION','Email address invalid',NULL,'2024-05-01 08:00:00',NULL);
+INSERT INTO `borrower_debarments` VALUES (1,1,'2099-01-01','SUSPENSION','Atraso',NULL,'2024-03-01 10:00:00',NULL),(2,1,'9999-12-31','MANUAL','Bloqueio',NULL,'2024-02-01 09:30:00',NULL),(3,1,NULL,'OVERDUES','Aviso',NULL,'2024-04-01 08:00:00',NULL),(4,6,'2000-01-01','SUSPENSION',NULL,NULL,'1999-12-01 08:00:00',NULL),(5,3,NULL,'MANUAL',NULL,NULL,'2024-01-01 08:00:00',NULL),(6,1,'2099-06-30','DANO',' Livro devolvido molhado ',NULL,'2024-05-02 15:00:00',NULL),(7,1,'2099-06-30','DISCHARGE',NULL,NULL,'2024-05-01 15:00:00',NULL),(8,1,NULL,'NOTICE_FAILURE_SUSPENSION','Email address invalid',NULL,'2024-05-01 08:00:00',NULL);
 UNLOCK TABLES;
 DROP TABLE IF EXISTS `items`;
 CREATE TABLE `items` (

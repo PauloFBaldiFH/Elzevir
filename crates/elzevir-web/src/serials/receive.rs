@@ -695,36 +695,71 @@ pub(super) enum NotReceived {
     Failed,
 }
 
-/// Receives `issue` as the form does when staff choose "arrived" and save it as it first
-/// shows it, the script's planned date of today included (items 29 and 40): the same
-/// fields, the same reading of them and the same command.
+/// What receiving by the cover changes on the form.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum FormChange<'a> {
+    /// This listed issue takes this state.
+    Listed(&'a Issue, IssueState),
+    /// An issue with this number, which the subscription did not expect, arrived.
+    Added(&'a str),
+}
+
+impl FormChange<'_> {
+    /// The form as staff would send it: the change, and the rest as it is first shown,
+    /// with what its script fills, today as the planned date of what arrived and the
+    /// number as the Item's enumeration.
+    fn posted(self, t: &I18n, found: &Read, today: Date) -> Posted {
+        let draft = &found.line.subscription.draft;
+        let (key, order, block, state) = match self {
+            Self::Listed(issue, state) => {
+                let block = stored_block(t, found, issue);
+                (issue.id.0.to_string(), vec![issue.id], block, state)
+            }
+            Self::Added(number) => {
+                let block = ReceiveBlock {
+                    number: number.to_owned(),
+                    ..new_block(t, None, Some(today))
+                };
+                (NEW.to_owned(), Vec::new(), block, IssueState::Arrived)
+            }
+        };
+        let typed = Typed {
+            version: block.version,
+            items: ItemsTyped::of_subscription(draft, &block.number),
+            number: block.number,
+            planned: if state == IssueState::Arrived {
+                today.to_string()
+            } else {
+                block.planned
+            },
+            published: block.published,
+            published_on: block.published_on,
+            note: block.note,
+            state: state.as_str().to_owned(),
+        };
+        Posted {
+            csrf: String::new(),
+            order,
+            typed: BTreeMap::from([(key, typed)]),
+            skipped: "0".to_owned(),
+        }
+    }
+}
+
+/// Makes `change` as the form does when staff choose it and save the rest as it first
+/// shows it (items 29 and 40): the same fields, the same reading of them and the same
+/// command.
 pub(super) async fn as_first_shown(
     state: &AppState,
     session: &ActiveSession,
     (id, found, issues): (SubscriptionId, &Read, &[Issue]),
-    issue: &Issue,
+    change: FormChange<'_>,
     auto_barcode: AutoBarcode,
 ) -> Result<(Option<IssueId>, MadeItems), NotReceived> {
     let t = &state.inner.i18n;
     let today = today(state);
     let form = ItemsForm::new(found, auto_barcode);
-    let block = stored_block(t, found, issue);
-    let typed = Typed {
-        version: block.version,
-        items: ItemsTyped::of_subscription(&found.line.subscription.draft, &block.number),
-        number: block.number,
-        planned: today.to_string(),
-        published: block.published,
-        published_on: block.published_on,
-        note: block.note,
-        state: IssueState::Arrived.as_str().to_owned(),
-    };
-    let posted = Posted {
-        csrf: String::new(),
-        order: vec![issue.id],
-        typed: BTreeMap::from([(issue.id.0.to_string(), typed)]),
-        skipped: "0".to_owned(),
-    };
+    let posted = change.posted(t, found, today);
     let command = command_of(t, &form, issues, &posted, today)
         .map_err(|shown| NotReceived::Refused(reasons(*shown)))?;
     match send(state, session, id, command, auto_barcode).await {
@@ -744,6 +779,7 @@ fn reasons(shown: Shown) -> Vec<String> {
     let at_issues: Vec<String> = shown
         .blocks
         .into_iter()
+        .chain([shown.added])
         .flat_map(|entry| {
             let items = entry.items.map(|items| items.errors).unwrap_or_default();
             entry.errors.into_iter().chain(items)

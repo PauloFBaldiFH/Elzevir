@@ -218,6 +218,7 @@ mod patron_password;
 mod patron_privacy;
 mod patron_recovery;
 mod patron_registration;
+mod patron_restrictions;
 mod patron_sheet;
 mod patron_situation;
 mod patron_trail;

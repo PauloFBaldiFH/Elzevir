@@ -273,6 +273,8 @@ pub(super) enum Table {
     Borrowers,
     Debarments,
     Messages,
+    /// `restriction_types`, for the names of the restrictions (koha-patrons.md, item 14a).
+    RestrictionTypes,
     /// `patron_consent` (privacy-policy-consent.md, item 13).
     PolicyAnswers,
     Items,
@@ -787,7 +789,8 @@ impl Table {
                 "password_expiry_days",
             ],
             Self::Borrowers => BORROWER_COLUMNS,
-            Self::Debarments => &["borrowernumber", "type", "expiration", "created"],
+            Self::Debarments => &["borrowernumber", "type", "expiration", "created", "comment"],
+            Self::RestrictionTypes => &["code", "display_text", "is_system"],
             Self::PolicyAnswers => &["borrowernumber", "type", "given_on", "refused_on"],
             Self::Messages => &[
                 "borrowernumber",
@@ -1037,7 +1040,7 @@ impl Table {
             Self::Preferences => "variable",
             Self::Transfers => "branchtransfer_id",
             Self::AccountLines => "accountlines_id",
-            Self::AttributeTypes => "code",
+            Self::AttributeTypes | Self::RestrictionTypes => "code",
             Self::AttributeTypeBranches => "bat_code",
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
@@ -1198,6 +1201,7 @@ impl Target for KohaTables {
             "borrowers" => Some(Table::Borrowers),
             "borrower_debarments" => Some(Table::Debarments),
             "messages" => Some(Table::Messages),
+            "restriction_types" => Some(Table::RestrictionTypes),
             "patron_consent" => Some(Table::PolicyAnswers),
             "items" => Some(Table::Items),
             "issues" => Some(Table::Issues),
