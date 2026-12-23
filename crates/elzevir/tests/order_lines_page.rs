@@ -37,6 +37,8 @@ use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
+mod order_line_from_source;
+
 struct Server(Child);
 
 impl Drop for Server {
@@ -54,6 +56,9 @@ fn start(data: &Path) -> (Server, SocketAddr) {
             .args(["serve", "--data-dir"])
             .arg(data)
             .args(["--listen", "127.0.0.1:0"])
+            // A stand-in source is local: no proxy between the two.
+            .env("NO_PROXY", "127.0.0.1")
+            .env("no_proxy", "127.0.0.1")
             .stdout(output.try_clone().unwrap())
             .stderr(output)
             .spawn()
