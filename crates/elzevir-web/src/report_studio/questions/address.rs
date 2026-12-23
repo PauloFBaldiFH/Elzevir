@@ -13,7 +13,7 @@ use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::address::{Addressed, ByAddress, KeyId, Validity};
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::{self, Asked, Checked};
-use elzevir_app::reports::kept::{Keep, KeepError, KeptPage, OpenError, Whole};
+use elzevir_app::reports::kept::{Keep, KeepError, KeptPage, OpenError, Origin, Whole};
 use elzevir_app::reports::run::{Heads, RunError, Totals};
 use elzevir_app::reports::studio::{Cell, Operation, PreviewError, Run, RunRevision};
 use elzevir_domain::acquisitions::amount::DecimalMark;
@@ -297,7 +297,7 @@ impl Caller {
                 &asking.typed,
             ),
             whole: Whole::default(),
-            by_address: Some(ByAddress {
+            origin: Origin::Address(ByAddress {
                 asked: asking.hash.clone(),
                 key: self.key,
             }),

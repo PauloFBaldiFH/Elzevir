@@ -1,3 +1,6 @@
+-- Undo migration 311 (the reports on a schedule).
+DROP TABLE report_scheduled_results;
+DROP TABLE report_schedules;
 -- Undo migration 310 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;

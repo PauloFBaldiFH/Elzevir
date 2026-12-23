@@ -11,6 +11,7 @@ mod kept;
 mod loans;
 mod patrons;
 mod pressed;
+mod schedules;
 mod summaries;
 
 use std::fmt::Write as _;

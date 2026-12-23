@@ -11,6 +11,7 @@ mod report_editor;
 mod report_institution;
 mod report_kept;
 mod report_run;
+mod report_schedules;
 mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
@@ -239,6 +240,7 @@ pub use report_institution::{
 };
 pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{ReportAnswer, ReportHeading, ReportQuestion, ReportRun, ReportRunLines};
+pub use report_schedules::{ReportSchedules, ScheduleForm, ScheduleRow};
 pub use self_renewal::{
     OpacSelfRenewal, OwnRenewalOffer, OwnRenewalStep, SelfRenewalForm, StaffSelfRenewal,
 };

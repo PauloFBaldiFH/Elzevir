@@ -8,7 +8,9 @@ use jiff::civil::{Date, Time, Weekday};
 use jiff::tz::TimeZone;
 use jiff::{Timestamp, ToSpan, Zoned};
 
+use super::definition::{Answer, Asked};
 use super::kept::ResultId;
+use super::model::Exposure;
 use super::studio::PreviewError;
 use super::{ReportError, compiler::CompileError, kept::KeepError, run::RunError};
 use crate::staff::StaffId;
@@ -56,12 +58,12 @@ impl Weekdays {
 
     /// Whether it has this one.
     #[must_use]
-    pub const fn has(self, day: Weekday) -> bool {
+    pub fn has(self, day: Weekday) -> bool {
         self.0 & bit(day) != 0
     }
 }
 
-const fn bit(day: Weekday) -> u8 {
+fn bit(day: Weekday) -> u8 {
     1 << day.to_monday_zero_offset()
 }
 
@@ -234,6 +236,16 @@ impl Place {
             Self::LastYearEnd => before(today.first_of_year()),
         }
     }
+}
+
+/// Whether the answer to this question may say who a patron is: what is typed in words about
+/// something personal, such as a name or a card. A schedule would keep it beyond the record of
+/// the patron, so it takes none.
+#[must_use]
+pub const fn names_somebody(asked: &Asked) -> bool {
+    matches!(asked.answer, Answer::Text)
+        && asked.choice.is_none()
+        && matches!(asked.field.exposure, Exposure::Personal(_))
 }
 
 /// Why the report of a schedule gave no result on a day.
@@ -435,6 +447,30 @@ impl ScheduleChange {
     }
 }
 
+/// A change as the log keeps it: never an answer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ChangeSchedule {
+    /// The report.
+    pub report_id: i64,
+    /// What changes.
+    pub change: ScheduleChange,
+    /// When.
+    pub at: Timestamp,
+}
+
+/// What the server notes of the run of a day.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct NoteSchedule {
+    /// The schedule.
+    pub schedule: ScheduleId,
+    /// The day it is of.
+    pub day: Date,
+    /// When.
+    pub at: Timestamp,
+    /// What happened.
+    pub run: ScheduleRun,
+}
+
 /// What the server notes of a run of its own.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ScheduleRun {
@@ -463,6 +499,7 @@ pub trait ReportSchedules: Send + Sync {
         by: StaffId,
         report: i64,
         change: ScheduleChange,
+        at: Timestamp,
     ) -> Result<(), PreviewError>;
 
     /// Every schedule that is not paused.
@@ -476,13 +513,7 @@ pub trait ReportSchedules: Send + Sync {
     ///
     /// # Errors
     /// On a storage failure.
-    fn note_schedule(
-        &self,
-        schedule: ScheduleId,
-        day: Date,
-        at: Timestamp,
-        run: ScheduleRun,
-    ) -> Result<bool, ReportError>;
+    fn note_schedule(&self, note: NoteSchedule) -> Result<bool, ReportError>;
 }
 
 #[cfg(test)]

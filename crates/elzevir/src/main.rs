@@ -115,6 +115,7 @@ mod publish_cli;
 mod publishing;
 mod pull_koha_cli;
 mod release;
+mod report_schedule_run;
 mod repository_cli;
 mod repository_fs;
 mod repository_public;
@@ -1385,6 +1386,11 @@ fn serve_controlled(
         )?;
         let runtime = server_runtime(settings.blocking_threads)?;
         let mut runs = background.spawn(&runtime, &store, &settings.lang, (&instance, control))?;
+        runs.push(runtime.spawn(report_schedule_run::run(
+            app.state.clone(),
+            instance.clone(),
+            control.receiver(),
+        )));
         runs.push(runtime.spawn(import_expiry_run::run(
             data_dir.clone(),
             (loaded.import_retention, loaded.time_zone.clone()),

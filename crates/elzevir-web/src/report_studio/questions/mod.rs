@@ -5,6 +5,8 @@
 pub(crate) mod address;
 pub(super) mod files;
 pub(super) mod kept;
+pub(crate) mod scheduled;
+pub(super) mod schedules;
 
 use std::sync::Arc;
 
@@ -533,6 +535,10 @@ impl Opened {
             questions,
             refusal,
             result,
+            schedules: match self.saved {
+                Saved::Own(id) => Some(schedules::list_of(id)),
+                Saved::Received(..) | Saved::Unsaved => None,
+            },
             kept: match self.saved {
                 Saved::Own(id) => Some(KeptList {
                     rows: kept::rows(state, id, &self.kept),

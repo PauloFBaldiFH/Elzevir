@@ -178,6 +178,12 @@ fn dispatch(
         WriteCommand::ChangeReportAddress(by, change) => {
             crate::reports::library::address::change(tx, *by, change)
         }
+        WriteCommand::ChangeReportSchedule(by, changed) => {
+            crate::reports::library::schedules::change(tx, *by, changed)
+        }
+        WriteCommand::NoteReportSchedule(note) => {
+            crate::reports::library::schedules::note(tx, note)
+        }
         WriteCommand::SaveReport(owner, draft) => crate::reports::library::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),

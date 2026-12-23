@@ -328,6 +328,7 @@ pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use print_notices::{notice_text, overdue_report_text};
+pub use report_studio::{ScheduledRound, run_scheduled_reports};
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};

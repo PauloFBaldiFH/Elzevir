@@ -5267,6 +5267,12 @@ trail-reports-public = Report made public by address
 trail-reports-public-off = Report no longer public by address
 trail-reports-new-key = Created the report key "{ $name }"
 trail-reports-delete-key = Deleted the report key "{ $name }"
+trail-reports-schedule = Created the schedule "{ $name }"
+trail-reports-change-schedule = Changed the schedule "{ $name }"
+trail-reports-pause-schedule = Paused a schedule
+trail-reports-resume-schedule = Resumed a schedule
+trail-reports-delete-schedule = Deleted a schedule
+trail-reports-scheduled-run = The server ran a report on its schedule
 trail-report-about = History of the report "{ $name }"
 trail-report-gone = History of report { $number }, which was deleted
 trail-report-back = Back to the report
@@ -7588,6 +7594,7 @@ report-kept-keep-about = Runs the whole report again with the same answers and k
 report-kept-when = Run at
 report-kept-who = Run by
 report-kept-by-address = { $who }, by address
+report-kept-by-schedule = { $who }, schedule "{ $name }"
 report-kept-size = Lines
 report-kept-until = Kept until
 report-kept-no-limit = Somebody deletes it
@@ -7614,6 +7621,10 @@ report-kept-failed = Nothing was kept, because the library database did not answ
 report-all-delete-kept = { $kept ->
     [one] 1 kept result of it goes too.
    *[other] { $kept } kept results of it go too.
+}
+report-all-delete-schedules = { $schedules ->
+    [one] A schedule goes with it.
+   *[other] { $schedules } schedules go with it.
 }
 report-all-refused = Nothing was changed: the report or the group is not there any more, or your account may not change it. Open the page again to see how it stands.
 report-all-behind = Nothing was saved: { $who } saved a newer revision at { $when } (UTC). Open the current revision and make your change there.
@@ -7666,6 +7677,68 @@ report-key-many = No key was created: your account has { $most }, the most it ca
 report-key-delete = Delete
 report-key-delete-about = Whatever uses this key stops reading the reports at once.
 report-key-delete-now = Delete the key
+
+# Reports on a schedule (reports.md, "Reports on a schedule").
+report-schedules-title = Schedules
+report-schedule-about = The report runs by itself on the days and at the time you set, with what your account may read, and its result stays on the page of the report. Each schedule keeps its last { $results } results.
+report-schedule-name = Name of the schedule
+report-schedule-when = When
+report-schedule-last = Last run
+report-schedule-next = Next run
+report-schedule-account = Account
+report-schedule-never = It has not run yet
+report-schedule-is-paused = Paused
+report-schedule-unfinished = It began and did not end: the server stopped. The next run follows the schedule.
+report-schedule-weekly = { $days }, at { $time }
+report-schedule-monthly = Day { $day } of the month, at { $time }
+report-schedule-pause = Pause
+report-schedule-resume = Resume
+report-schedule-delete = Delete
+report-schedule-delete-about = The report no longer runs by itself on these days. The results it gave stay until their validity ends.
+report-schedule-delete-now = Delete the schedule
+report-schedule-new = New schedule
+report-schedule-change = Change the schedule
+report-schedule-days = Days
+report-schedule-of-week = On days of the week
+report-schedule-of-month = On a day of the month
+report-schedule-month-day = Day
+report-schedule-month-hint = In a month without that day, it runs on the last one.
+report-schedule-time = Time
+report-schedule-answers = What it asks
+report-schedule-answers-hint = A day told by its place is read again on every run: "first day of last month" is always of the month before.
+report-schedule-make = Create the schedule
+report-schedule-save = Save the schedule
+report-schedule-the-day = The day
+report-schedule-place-day = The day written beside
+report-schedule-place-today = Today
+report-schedule-place-yesterday = Yesterday
+report-schedule-place-month-start = First day of this month
+report-schedule-place-last-month-start = First day of last month
+report-schedule-place-last-month-end = Last day of last month
+report-schedule-place-year-start = First day of this year
+report-schedule-place-last-year-start = First day of last year
+report-schedule-place-last-year-end = Last day of last year
+report-schedule-made = The schedule was created.
+report-schedule-changed = The schedule was saved.
+report-schedule-paused = The schedule is paused.
+report-schedule-resumed = The schedule runs again from now on.
+report-schedule-deleted = The schedule was deleted.
+report-schedule-gone = Nothing changed: this schedule was changed or deleted in another window, or you no longer run this report. The list above is up to date.
+report-schedule-no-name = Write a name for the schedule, with up to { $most } characters.
+report-schedule-no-day = Pick at least one day.
+report-schedule-no-time = Write the time, as hours and minutes.
+report-schedule-many = This report has { $most } schedules already, the most it can have. Delete one of them to create another.
+report-schedule-names-somebody = This report cannot have a schedule: "{ $question }" asks for something that says who a patron is, and a schedule would keep the answer.
+report-schedule-stopped-account = No result: the account no longer enters or runs this report. Someone who runs it can create another schedule.
+report-schedule-stopped-permission = No result: the report reads something the account has no permission to see. Ask an administrator for the permission, or delete the schedule.
+report-schedule-stopped-questions = No result: the report changed and asks something else. Open the schedule and answer again.
+report-schedule-stopped-slow = No result: the report took too long. Ask for less, such as a shorter period.
+report-schedule-stopped-large = No result: it is larger than what is kept. Ask for less, such as a shorter period.
+report-schedule-stopped-failed = No result: the server failed, or something in the result changed while it ran. The next run follows the schedule.
+report-schedule-lines = { $lines ->
+    [one] { $lines } line
+   *[other] { $lines } lines
+}
 report-key-deleted = The key was deleted.
 report-key-gone = This key had already been deleted.
 report-shelf-title = Where it stands

@@ -372,6 +372,9 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 C::NewKey(_) | C::DeleteKey { .. } => one(E::StaffAccount, staff.0),
             }
         }
+        WriteCommand::ChangeReportSchedule(staff, changed) => of_report(*staff, changed.report_id),
+        // The result it keeps, or why there is none, shows on the page of the report.
+        WriteCommand::NoteReportSchedule(_) => Touched::Nothing(Untouched::Internal),
         WriteCommand::DeleteReportResult { by: staff, report_id, .. } => of_report(*staff, *report_id),
         WriteCommand::SaveReport(staff, _) => Touches::default()
             .id(E::StaffAccount, staff.0)

@@ -1,41 +1,19 @@
 {% extends "staff_base.html" %}
 {% import "report_lines.html" as shared %}
-{% macro state(q) %}{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}{% endmacro %}
-{% macro mistake(q) %}{% if let Some(mistake) = q.mistake %}<p class="codes-alert codes-refused" id="m-{{ q.name }}">{{ mistake }}</p>{% endif %}{% endmacro %}
 {% block title %}{{ name }} · {{ t.get("studio-run-report") }}{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav>{% if writes %}<a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a>{% else %}<a href="/equipe/relatorios/instituicao">{{ t.get("report-all-title") }}</a>{% endif %}
 {% if let Some(id) = history %}<a href="/equipe/relatorios/estudio/{{ id }}/montar">{{ t.get("studio-editor-edit") }}</a>
-<a href="/equipe/relatorios/estudio/{{ id }}/historico">{{ t.get("studio-history") }}</a>{% endif %}</nav>
+<a href="/equipe/relatorios/estudio/{{ id }}/historico">{{ t.get("studio-history") }}</a>{% endif %}
+{% if let Some(schedules) = schedules %}<a href="{{ schedules }}">{{ t.get("report-schedules-title") }}</a>{% endif %}</nav>
 <h1>{{ name }}</h1>
 {% if let Some(refusal) = refusal %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ refusal }}</p>{% endif %}
 {% block asked %}{% if part %}{% if let Some(refusal) = refusal %}<p class="codes-alert codes-refused" tabindex="-1" autofocus>{{ refusal }}</p>{% endif %}
 {% if result.is_none() && refusal.is_none() && !questions.is_empty() %}<p>{{ t.get("studio-try-answer") }}</p>{% endif %}{% endif %}
 {% if !part || !questions.is_empty() %}<form method="post" action="{{ action }}" class="report-questions">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-{% for q in questions %}
-{% match q.input %}
-{% when ReportAnswer::Any(options) %}
-<fieldset{% if q.mistake.is_some() %} aria-describedby="m-{{ q.name }}"{% endif %}><legend>{{ q.label }}</legend>
-<div class="report-choices">{% for (value, label, picked) in options %}<label><input type="checkbox" name="q.{{ q.name }}" value="{{ value }}"{% if *picked %} checked{% endif %}{% if q.focus && loop.first %} autofocus{% endif %}> {{ label }}</label>{% endfor %}</div>
-{% call mistake(q) %}{% endcall %}</fieldset>
-{% when _ %}
-<div><label for="q-{{ q.name }}">{{ q.label }}</label>
-{% match q.input %}
-{% when ReportAnswer::Line { value, keyboard } %}<input id="q-{{ q.name }}" name="q.{{ q.name }}" value="{{ value }}" inputmode="{{ keyboard }}" autocomplete="off" required{% call state(q) %}{% endcall %}>
-{% when ReportAnswer::Day(value) %}<input type="date" id="q-{{ q.name }}" name="q.{{ q.name }}" value="{{ value }}" required{% call state(q) %}{% endcall %}>
-{% when ReportAnswer::List { value, hint } %}<p id="h-{{ q.name }}">{{ hint }}</p>
-<textarea id="q-{{ q.name }}" name="q.{{ q.name }}" rows="8" spellcheck="false" required{% call state(q) %}{% endcall %}>
-{{ value }}</textarea>
-{% when ReportAnswer::One(options) %}<select id="q-{{ q.name }}" name="q.{{ q.name }}" required{% call state(q) %}{% endcall %}>
-<option value="">{{ t.get("studio-ask-choose") }}</option>
-{% for (value, label, picked) in options %}<option value="{{ value }}"{% if *picked %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-{% when ReportAnswer::Any(_) %}
-{% endmatch %}
-{% call mistake(q) %}{% endcall %}</div>
-{% endmatch %}
-{% endfor %}
+{% include "report_questions.html" %}
 <button>{{ t.get("studio-run-report") }}</button>
 </form>{% endif %}
 {% if let Some(result) = result %}

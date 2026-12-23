@@ -105,6 +105,9 @@ pub(crate) enum Event {
     /// and that stayed because another needs them, or `None` when it failed
     /// (docs/specs/catalog/record-bin.md, item 56).
     BinPurged(Option<[u64; 2]>),
+    /// The reports on a schedule that gave a result and that gave none in one round, or `None`
+    /// when the round failed (docs/specs/operations/reports.md, "Reports on a schedule").
+    ReportsScheduled(Option<[u64; 2]>),
     /// The accounts the daily run closed after a refusal of the privacy policy or a request to
     /// erase, or `None` when it failed (docs/specs/opac/privacy-policy-consent.md, item 15).
     AccountsClosed(Option<u64>),
@@ -256,6 +259,18 @@ fn bin_purged(instance: &str, counts: Option<[u64; 2]>) {
         }
         None => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.bin_purge_failed", "deleting for good what is past the period of the bin failed; retried next hour");
+        }
+    }
+}
+
+/// The reports the server ran on their schedule.
+fn reports_scheduled(instance: &str, counts: Option<[u64; 2]>) {
+    match counts {
+        Some([kept, stopped]) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "reports.scheduled", kept, stopped, "reports run on their schedule");
+        }
+        None => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "reports.schedule_failed", "running the reports on a schedule failed; looked at again in a minute");
         }
     }
 }
@@ -483,6 +498,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::ImagesForgetFailed => images_forgotten(instance, None),
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
         Event::BinPurged(counts) => bin_purged(instance, counts),
+        Event::ReportsScheduled(counts) => reports_scheduled(instance, counts),
         Event::AccountsClosed(closed) => accounts_closed(instance, closed),
         Event::NoticesSent { by, sent, failed } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");

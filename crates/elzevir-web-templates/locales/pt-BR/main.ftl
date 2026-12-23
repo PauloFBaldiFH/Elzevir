@@ -3850,6 +3850,12 @@ trail-reports-public = O relatório ficou público por endereço
 trail-reports-public-off = O relatório deixou de ser público por endereço
 trail-reports-new-key = Criou a chave de relatórios “{ $name }”
 trail-reports-delete-key = Apagou a chave de relatórios “{ $name }”
+trail-reports-schedule = Criou a programação “{ $name }”
+trail-reports-change-schedule = Alterou a programação “{ $name }”
+trail-reports-pause-schedule = Pausou uma programação
+trail-reports-resume-schedule = Retomou uma programação
+trail-reports-delete-schedule = Apagou uma programação
+trail-reports-scheduled-run = O servidor executou um relatório na hora programada
 trail-report-about = Histórico do relatório “{ $name }”
 trail-report-gone = Histórico do relatório { $number }, que foi apagado
 trail-report-back = Voltar ao relatório
@@ -6216,6 +6222,7 @@ report-kept-keep-about = Executa de novo o relatório inteiro com as mesmas resp
 report-kept-when = Executado em
 report-kept-who = Executado por
 report-kept-by-address = { $who }, por endereço
+report-kept-by-schedule = { $who }, programação “{ $name }”
 report-kept-size = Linhas
 report-kept-until = Guardado até
 report-kept-no-limit = Alguém apagar
@@ -6242,6 +6249,10 @@ report-kept-failed = Nada foi guardado, porque o banco de dados da biblioteca n�
 report-all-delete-kept = { $kept ->
     [one] 1 resultado guardado dele também some.
    *[other] { $kept } resultados guardados dele também somem.
+}
+report-all-delete-schedules = { $schedules ->
+    [one] Uma programação vai junto.
+   *[other] { $schedules } programações vão junto.
 }
 report-all-refused = Nada foi alterado: o relatório ou o grupo não existe mais, ou a sua conta não pode alterá-lo. Abra a página de novo para ver como está.
 report-all-behind = Nada foi gravado: { $who } gravou uma revisão mais nova em { $when } (UTC). Abra a revisão atual e faça a sua alteração nela.
@@ -6294,6 +6305,68 @@ report-key-many = Nenhuma chave foi criada: a sua conta já tem { $most }, o má
 report-key-delete = Apagar
 report-key-delete-about = O que usa esta chave para de ler os relatórios na mesma hora.
 report-key-delete-now = Apagar a chave
+
+# Reports on a schedule (reports.md, "Reports on a schedule").
+report-schedules-title = Execuções programadas
+report-schedule-about = O relatório é executado sozinho nos dias e na hora que você escolher, com o que a sua conta pode ver, e o resultado fica na página do relatório. Cada programação guarda os últimos { $results } resultados.
+report-schedule-name = Nome da programação
+report-schedule-when = Quando
+report-schedule-last = Última execução
+report-schedule-next = Próxima execução
+report-schedule-account = Conta
+report-schedule-never = Ainda não foi executada
+report-schedule-is-paused = Pausada
+report-schedule-unfinished = Começou e não terminou: o servidor parou. A próxima execução segue a programação.
+report-schedule-weekly = { $days }, às { $time }
+report-schedule-monthly = Dia { $day } do mês, às { $time }
+report-schedule-pause = Pausar
+report-schedule-resume = Retomar
+report-schedule-delete = Apagar
+report-schedule-delete-about = O relatório deixa de ser executado sozinho nesses dias. Os resultados que ele deu ficam até o fim da validade.
+report-schedule-delete-now = Apagar a programação
+report-schedule-new = Nova programação
+report-schedule-change = Alterar a programação
+report-schedule-days = Dias
+report-schedule-of-week = Em dias da semana
+report-schedule-of-month = Em um dia do mês
+report-schedule-month-day = Dia
+report-schedule-month-hint = No mês que não tem esse dia, ele é executado no último.
+report-schedule-time = Hora
+report-schedule-answers = O que ele pergunta
+report-schedule-answers-hint = Um dia dito pelo seu lugar é lido de novo em cada execução: “primeiro dia do mês passado” é sempre o do mês anterior.
+report-schedule-make = Criar a programação
+report-schedule-save = Salvar a programação
+report-schedule-the-day = O dia
+report-schedule-place-day = O dia escrito ao lado
+report-schedule-place-today = Hoje
+report-schedule-place-yesterday = Ontem
+report-schedule-place-month-start = Primeiro dia deste mês
+report-schedule-place-last-month-start = Primeiro dia do mês passado
+report-schedule-place-last-month-end = Último dia do mês passado
+report-schedule-place-year-start = Primeiro dia deste ano
+report-schedule-place-last-year-start = Primeiro dia do ano passado
+report-schedule-place-last-year-end = Último dia do ano passado
+report-schedule-made = A programação foi criada.
+report-schedule-changed = A programação foi salva.
+report-schedule-paused = A programação está pausada.
+report-schedule-resumed = A programação volta a valer a partir de agora.
+report-schedule-deleted = A programação foi apagada.
+report-schedule-gone = Nada mudou: esta programação foi alterada ou apagada em outra janela, ou você não executa mais este relatório. A lista acima está atualizada.
+report-schedule-no-name = Escreva um nome para a programação, com até { $most } caracteres.
+report-schedule-no-day = Escolha pelo menos um dia.
+report-schedule-no-time = Escreva a hora, com horas e minutos.
+report-schedule-many = Este relatório já tem { $most } programações, o máximo. Apague uma delas para criar outra.
+report-schedule-names-somebody = Este relatório não pode ter programação: “{ $question }” pede algo que diz quem é um leitor, e a programação guardaria a resposta.
+report-schedule-stopped-account = Sem resultado: a conta não entra mais ou não executa mais este relatório. Quem o executa pode criar outra programação.
+report-schedule-stopped-permission = Sem resultado: o relatório lê algo que a conta não tem permissão para ver. Peça a permissão a um administrador ou apague a programação.
+report-schedule-stopped-questions = Sem resultado: o relatório mudou e pergunta outra coisa. Abra a programação e responda de novo.
+report-schedule-stopped-slow = Sem resultado: o relatório demorou demais. Peça menos, como um período mais curto.
+report-schedule-stopped-large = Sem resultado: ele é maior do que o que se guarda. Peça menos, como um período mais curto.
+report-schedule-stopped-failed = Sem resultado: o servidor falhou ou algo do resultado mudou durante a execução. A próxima execução segue a programação.
+report-schedule-lines = { $lines ->
+    [one] { $lines } linha
+   *[other] { $lines } linhas
+}
 report-key-deleted = A chave foi apagada.
 report-key-gone = Esta chave já tinha sido apagada.
 report-shelf-title = Onde ele fica

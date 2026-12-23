@@ -1,0 +1,26 @@
+{% for q in questions %}
+{% match q.input %}
+{% when ReportAnswer::Any(options) %}
+<fieldset{% if q.mistake.is_some() %} aria-describedby="m-{{ q.name }}"{% endif %}><legend>{{ q.label }}</legend>
+<div class="report-choices">{% for (value, label, picked) in options %}<label><input type="checkbox" name="q.{{ q.name }}" value="{{ value }}"{% if *picked %} checked{% endif %}{% if q.focus && loop.first %} autofocus{% endif %}> {{ label }}</label>{% endfor %}</div>
+{% if let Some(mistake) = q.mistake %}<p class="codes-alert codes-refused" id="m-{{ q.name }}">{{ mistake }}</p>{% endif %}</fieldset>
+{% when _ %}
+<div><label for="q-{{ q.name }}">{{ q.label }}</label>
+{% match q.input %}
+{% when ReportAnswer::Line { value, keyboard } %}<input id="q-{{ q.name }}" name="q.{{ q.name }}" value="{{ value }}" inputmode="{{ keyboard }}" autocomplete="off" required{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}>
+{% when ReportAnswer::Day(value) %}<input type="date" id="q-{{ q.name }}" name="q.{{ q.name }}" value="{{ value }}" required{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}>
+{% when ReportAnswer::List { value, hint } %}<p id="h-{{ q.name }}">{{ hint }}</p>
+<textarea id="q-{{ q.name }}" name="q.{{ q.name }}" rows="8" spellcheck="false" required{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}>
+{{ value }}</textarea>
+{% when ReportAnswer::One(options) %}<select id="q-{{ q.name }}" name="q.{{ q.name }}" required{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}>
+<option value="">{{ t.get("studio-ask-choose") }}</option>
+{% for (value, label, picked) in options %}<option value="{{ value }}"{% if *picked %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+{% when ReportAnswer::Place { places, by_day, day } %}<select id="q-{{ q.name }}" name="q.{{ q.name }}"{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}>
+{% for (word, label, picked) in places %}<option value="{{ word }}"{% if *picked %} selected{% endif %}>{{ label }}</option>{% endfor %}
+<option value=""{% if *by_day %} selected{% endif %}>{{ t.get("report-schedule-place-day") }}</option></select>
+<label>{{ t.get("report-schedule-the-day") }} <input type="date" name="d.{{ q.name }}" value="{{ day }}"></label>
+{% when ReportAnswer::Any(_) %}
+{% endmatch %}
+{% if let Some(mistake) = q.mistake %}<p class="codes-alert codes-refused" id="m-{{ q.name }}">{{ mistake }}</p>{% endif %}</div>
+{% endmatch %}
+{% endfor %}
