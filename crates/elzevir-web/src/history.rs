@@ -183,6 +183,17 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         Change::ItemRestored => t.get("history-item-restored"),
         Change::DeletionRestored => t.get("history-deletion-restored"),
         Change::Undone => t.get("history-undone"),
+        Change::Merged { absorbed, kept } => t.get_texts(
+            "history-merged",
+            &[
+                (
+                    "absorbed",
+                    &crate::block_deletion::number_text(t, *absorbed),
+                ),
+                ("kept", &crate::block_deletion::number_text(t, *kept)),
+            ],
+        ),
+        Change::MergeUndone => t.get("history-merge-undone"),
         Change::ItemMoved => t.get("history-item-moved"),
         Change::InstanceMoved => t.get("history-instance-moved"),
         Change::Other => t.get("history-other"),

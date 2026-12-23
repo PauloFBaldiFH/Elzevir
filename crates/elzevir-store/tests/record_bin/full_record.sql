@@ -44,11 +44,11 @@ INSERT OR REPLACE INTO original_records (instance_id, original, declared, decode
 INSERT INTO covers (instance_id, position, source, open_library_number, archive_identifier,
                     media_type, image, image_width, image_height, thumbnail, thumbnail_width,
                     thumbnail_height, added_by, added_at, sketch)
-    VALUES ({instance}, 0, 'local', NULL, NULL, 'image/png', x'0102', 300, 400, x'0304', 100, 140,
+    VALUES ({instance}, 1, 'local', NULL, NULL, 'image/png', x'0102', 300, 400, x'0304', 100, 140,
             {staff}, 1700000001, replace(hex(zeroblob(81)), '0', 'a')),
-           ({instance}, 1, 'open_library', 91, NULL, 'image/jpeg', x'0506', 301, 401, x'0708', 101,
+           ({instance}, 2, 'open_library', 91, NULL, 'image/jpeg', x'0506', 301, 401, x'0708', 101,
             141, NULL, 1700000002, NULL),
-           ({instance}, 2, 'internet_archive', NULL, 'livro-ficticio', 'image/jpeg', x'090A', 302,
+           ({instance}, 3, 'internet_archive', NULL, 'livro-ficticio', 'image/jpeg', x'090A', 302,
             402, x'0B0C', 102, 142, NULL, 1700000003, NULL);
 INSERT INTO cover_links (instance_id, source, address, found_at, sketch)
     VALUES ({instance}, 'google', 'https://books.google.com/books/content?id=ficticio',

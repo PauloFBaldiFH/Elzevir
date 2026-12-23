@@ -9,6 +9,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::material::ContentKind;
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::purchase_suggestions::{
     MAX_ISBN_CHARS, MAX_NOTE_CHARS, MAX_QUANTITY, MAX_TEXT_CHARS, MAX_YEAR, NewSuggestion,
@@ -19,6 +20,7 @@ use elzevir_app::purchase_suggestions::{
 use elzevir_app::suggestion_catalog::{find_duplicate, prefill};
 use elzevir_app::suggestion_cost::SuggestionCost;
 use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::patron::PatronId;
 use elzevir_domain::suggestion::{LimitRefusal, OwnSuggestion, SuggestionStatus, check_limits};
 use elzevir_web_templates::{
     I18n, Notice, OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, SuggestionChoice,
@@ -385,10 +387,19 @@ async fn form_page(state: &AppState, reader: &Reader, page: FormPage) -> Respons
     response
 }
 
-/// The Instance's fields when it is on the OPAC (item 8); `Err` with the answer otherwise.
-async fn from_record(state: &AppState, id: InstanceId) -> Result<SuggestionFields, Response> {
-    let catalog = Arc::clone(&state.inner.opac.catalog);
-    match tokio::task::spawn_blocking(move || elzevir_app::opac::record(&*catalog, id)).await {
+/// The Instance's fields when the OPAC shows it to `patron` (item 8); `Err` with the
+/// answer otherwise.
+async fn from_record(
+    state: &AppState,
+    patron: PatronId,
+    id: InstanceId,
+) -> Result<SuggestionFields, Response> {
+    let worker_state = state.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let sight = crate::opac_rules::sight_of(&worker_state, Some(patron));
+        elzevir_app::opac::record(&*worker_state.inner.opac.catalog, id, sight)
+    });
+    match read.await {
         Ok(Ok(Some(page))) => Ok(prefill(&page.instance)),
         Ok(Ok(None)) => Err(StatusCode::NOT_FOUND.into_response()),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
@@ -417,7 +428,7 @@ pub(crate) async fn new_form(
         return StatusCode::NOT_FOUND.into_response();
     };
     let mut fields = match record {
-        Some(id) => match from_record(&state, id).await {
+        Some(id) => match from_record(&state, reader.session.identity.id, id).await {
             Ok(fields) => fields,
             Err(response) => return response,
         },
@@ -621,7 +632,7 @@ pub(crate) async fn duplicate(
         let Some(id) = find_duplicate(&*ports.index, &*ports.catalog, &asked)? else {
             return Ok(None);
         };
-        let page = elzevir_app::opac::record(&*ports.catalog, id)?;
+        let page = elzevir_app::opac::record(&*ports.catalog, id, OpacSight::Public)?;
         Ok::<_, elzevir_app::opac::OpacError>(page.map(|page| SuggestionDuplicate {
             title: page.instance.title,
             url: format!("/record/{}", id.0),

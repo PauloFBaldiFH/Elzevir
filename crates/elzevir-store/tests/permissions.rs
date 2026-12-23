@@ -35,6 +35,7 @@ use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
 use elzevir_app::record_bin::{Restore, RestoredItems};
 use elzevir_app::record_lists::{LibraryListChange, LibraryListCommand, ListId};
 use elzevir_app::serial_issues::IssueCommand;
+use elzevir_app::source_servers::{ServerCommand, ServerId};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
@@ -240,6 +241,14 @@ fn assistant_command() -> WriteCommand {
     WriteCommand::AssistantTurn([0; 16], Box::new(end))
 }
 
+/// Refused as a server that is not there, once the permission is.
+fn servers_command() -> WriteCommand {
+    WriteCommand::SourceServers(ServerCommand::Remove {
+        id: ServerId(1),
+        row_version: 1,
+    })
+}
+
 /// The first choice of the privacy policy, back to its default.
 fn privacy_choice() -> WriteCommand {
     WriteCommand::CirculationSettings(CirculationSettingsCommand::Reset {
@@ -249,11 +258,21 @@ fn privacy_choice() -> WriteCommand {
     })
 }
 
-/// The end of a deletion that is not in the bin (record-bin.md, item 43).
-fn purge_command() -> WriteCommand {
-    WriteCommand::Catalog(CatalogCommand::PurgeDeletion(
-        elzevir_app::record_bin::PurgeDeletion { deletion: 1 },
-    ))
+/// A command that takes a record out of the catalog for good, or undoes a merge.
+fn hygiene_command(permission: Permission) -> WriteCommand {
+    WriteCommand::Catalog(match permission {
+        // A deletion that is not in the bin (record-bin.md, item 43).
+        Permission::PurgeBin => {
+            CatalogCommand::PurgeDeletion(elzevir_app::record_bin::PurgeDeletion { deletion: 1 })
+        }
+        // A merge that does not exist (record-merge.md, item 17).
+        Permission::MergeRecords => {
+            CatalogCommand::UndoMerge(elzevir_app::record_merge::UndoMerge {
+                batch: elzevir_domain::catalog::BatchId(1),
+            })
+        }
+        _ => panic!("{permission:?} is not a permission of the bin or of merging"),
+    })
 }
 
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
@@ -269,6 +288,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             auto_barcode: AutoBarcode::Off,
             row_version: 1,
         }),
+        Permission::CatalogServers => servers_command(),
         Permission::System => WriteCommand::KohaSwitchReported(Box::default()),
         Permission::CirculationPolicy => rules(&["issuelength"]),
         Permission::MoneyPolicy => rules(&["fine"]),
@@ -348,7 +368,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         | Permission::BasketGroups => acquisitions_command(permission),
         Permission::DeleteItems => delete_command(),
         Permission::DeleteRecords => restore_command(),
-        Permission::PurgeBin => purge_command(),
+        Permission::PurgeBin | Permission::MergeRecords => hygiene_command(permission),
         // The report permissions guard reads, tested with the report studio; checking
         // expiry guards the expiry worklist (renewal-and-expiry.md, item 14).
         // The desk exception and the chosen due date are checked with the checkout they allow
@@ -599,6 +619,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::PrivacyPolicy,
         Permission::NoticesPolicy,
         Permission::CatalogPolicy,
+        Permission::CatalogServers,
         Permission::OpacAppearance,
         Permission::StaffAccounts,
         Permission::Cataloguing,

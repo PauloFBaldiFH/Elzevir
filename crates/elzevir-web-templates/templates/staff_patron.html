@@ -14,7 +14,7 @@
 </div>
 <form method="post" action="/equipe/leitores/{{ id }}/circulacao" class="wall">
 <input type="hidden" name="csrf" value="{{ csrf }}">
-<article class="patron-record wall-patron" aria-labelledby="patron-name">
+<article class="patron-record wall-patron" data-patron="{{ id }}" aria-labelledby="patron-name">
 <span class="cord-port patron-port" aria-hidden="true"></span>
 <div class="patron-zone patron-zone-who">
 <div class="patron-head">
@@ -57,6 +57,7 @@
     </li>
   {% endfor %}
   </ul>{% endif %}
+  {% if let Some(ending) = ending %}<p class="situation-line tone-warn"><span class="situation-fact">{{ ending.text }}</span>{% if ending.renew %} <button type="submit" form="patron-situation-actions" formaction="/equipe/leitores/{{ id }}/matricula">{{ t.get("patron-enrolment-renew") }}</button>{% endif %}</p>{% endif %}
 </section>
 {% if let Some(messages) = messages %}{% include "staff_patron_messages.html" %}{% endif %}
 </div>
@@ -335,11 +336,12 @@
     <h2 class="column-head" id="patron-group-identity">{{ t.get("patron-group-identity") }}</h2>
     {% if header.identity.is_empty() %}<p class="patron-fields-empty">{{ t.get("patron-group-empty") }}</p>{% else %}<dl class="patron-fields">{% for (label, value) in header.identity %}<dt>{{ t.get(label) }}</dt><dd>{{ value }}{% if *label == "patron-cpf" && header.cpf_hidden %} <button type="submit" class="cpf-show" formaction="/equipe/leitores/{{ id }}/cpf" formnovalidate>{{ t.get("patron-cpf-show") }}</button>{% endif %}</dd>{% endfor %}</dl>{% endif %}
   </section>
-  {% if !header.guarantors.is_empty() || !header.guarantees.is_empty() || header.guarantor_missing %}
+  {% if !header.guarantors.is_empty() || !header.guarantees.is_empty() || header.guarantor_missing || (header.may_have_dependents && edit_url.is_some()) %}
   <section aria-labelledby="patron-group-guarantors">
     <h2 class="column-head" id="patron-group-guarantors">{{ t.get("guarantors-title") }}</h2>
     {% if header.guarantor_missing %}<p class="codes-alert codes-refused" role="alert">{{ t.get("guarantor-missing") }}</p>{% endif %}
-    {% if edit_url.is_some() %}<p><a href="/equipe/leitores/{{ id }}/fiadores">{{ t.get("guarantors-change") }}</a></p>{% endif %}
+    {% if edit_url.is_some() %}<p><a href="/equipe/leitores/{{ id }}/fiadores">{{ t.get("guarantors-change") }}</a></p>{% if header.may_have_dependents %}
+    <p><a href="/equipe/leitores/novo?fiador={{ id }}">{{ t.get("dependent-register") }}</a></p>{% endif %}{% endif %}
     <dl class="patron-fields">
     {% for line in header.guarantors %}<dt>{{ t.get("guarantor-of") }}{% if !line.relationship.is_empty() %} ({{ line.relationship }}){% endif %}</dt><dd>{% if let Some(link) = line.link %}<a href="{{ link }}">{{ line.name }}</a>{% else %}{{ line.name }} <span class="form-hint">{{ t.get("guarantor-outside") }}</span>{% endif %}</dd>{% endfor %}
     {% for line in header.guarantees %}<dt>{{ t.get("guarantee-of") }}{% if !line.relationship.is_empty() %} ({{ line.relationship }}){% endif %}</dt><dd>{% if let Some(link) = line.link %}<a href="{{ link }}">{{ line.name }}</a>{% else %}{{ line.name }}{% endif %}</dd>{% endfor %}
@@ -358,7 +360,8 @@
   <legend class="visually-hidden">{{ t.get("patron-enrolment-title") }}</legend>
   <button type="submit" formaction="/equipe/leitores/{{ id }}/matricula" formnovalidate>{{ t.get("patron-enrolment-renew") }}</button>
   <label for="new-cardnumber">{{ t.get("patron-card-new") }}</label>
-  <input type="text" id="new-cardnumber" name="new_cardnumber" maxlength="32" autocomplete="off" placeholder="{{ t.get("patron-card-next") }}">
+  <input type="text" id="new-cardnumber" name="new_cardnumber" maxlength="32" autocomplete="off" placeholder="{{ t.get("patron-card-next") }}"{% if card_length.is_some() %} aria-describedby="new-card-length"{% endif %}>{% if let Some(text) = card_length %}
+  <small id="new-card-length">{{ text }}</small>{% endif %}
   <button type="submit" formaction="/equipe/leitores/{{ id }}/carteirinha" formnovalidate>{{ t.get("patron-card-replace") }}</button>
 </fieldset>{% endif %}
 {% if may_restrict %}<p class="patron-restrict"><a href="/equipe/leitores/{{ id }}/restricoes">{{ t.get("restrictions-place-link") }}</a></p>{% endif %}

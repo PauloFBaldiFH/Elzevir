@@ -181,6 +181,7 @@ pub(crate) fn header(
         guarantors: family(&patron.guarantors.guarantors),
         guarantees: family(&patron.guarantors.guarantees),
         guarantor_missing: patron.guarantors.missing,
+        may_have_dependents: patron.guarantors.may_have_dependents,
     }
 }
 

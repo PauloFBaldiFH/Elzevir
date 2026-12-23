@@ -10,6 +10,7 @@ use elzevir_app::catalog::{CatalogCommand, CatalogReader, InstanceChange, Instan
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::listing::{CatalogListing, FamilyHead};
+use elzevir_app::opac_rules::OpacSight;
 use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -104,11 +105,11 @@ fn hide(store: &ElzevirStore, instance: InstanceId) {
 }
 
 #[test]
-fn public_members_leave_out_hidden_instances_but_keep_their_work() {
+fn the_members_seen_leave_out_hidden_instances_but_keep_their_work() {
     let dir = tempfile::tempdir().unwrap();
     let (store, hub, members) = imported(&dir);
     hide(&store, members[1].1);
-    let read = store.public_members(hub).unwrap();
+    let read = store.members_seen(hub, OpacSight::Public).unwrap();
     assert_eq!(
         read,
         vec![
@@ -117,7 +118,12 @@ fn public_members_leave_out_hidden_instances_but_keep_their_work() {
             (members[2].0, vec![members[2].1]),
         ]
     );
-    assert!(store.public_members(HubId(999)).unwrap().is_empty());
+    assert!(
+        store
+            .members_seen(HubId(999), OpacSight::Public)
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]

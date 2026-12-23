@@ -279,6 +279,7 @@ fn a_record_without_movement_goes_completely() {
     corrected.surname = "Quintanilho".to_owned();
     library
         .run(PatronCommand::Update(Box::new(PatronUpdate {
+            category_notices: false,
             patron,
             row_version: 1,
             fields: corrected,
