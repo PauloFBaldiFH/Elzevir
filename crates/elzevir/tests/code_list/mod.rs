@@ -71,8 +71,8 @@ fn thirty_items(data: &Path, patron: i64) {
 }
 
 /// Posts one operation of `patron`'s record with the list of codes in its field.
-fn record(address: SocketAddr, patron: i64) -> impl Fn(&str, &str) -> String {
-    let post = desk(address, patron, "cir");
+fn record(address: SocketAddr, patron: i64, account: &str) -> impl Fn(&str, &str) -> String {
+    let post = desk(address, patron, account);
     move |op, codes| {
         let codes = codes.replace('\n', "%0D%0A").replace(' ', "+");
         post(op, &format!("&codes={codes}"))
@@ -125,7 +125,7 @@ fn thirty_codes_answer_thirty_lines_in_order_and_lend_nothing_twice() {
     let patron = library(data.path());
     thirty_items(data.path(), patron);
     let (server, address) = start(data.path());
-    let post = record(address, patron);
+    let post = record(address, patron, "cir");
 
     // Thirty codes, from the last to the first, one of them of no Item and one lent to
     // another patron, with blank lines and spaces.
@@ -191,7 +191,7 @@ fn the_limits_are_said_before_anything_is_lent_and_the_list_stays() {
     let data = tempfile::tempdir().unwrap();
     let patron = library(data.path());
     let (server, address) = start(data.path());
-    let post = record(address, patron);
+    let post = record(address, patron, "cir");
 
     let empty = post("lend-list", " \n\n");
     assert!(empty.starts_with("HTTP/1.0 422 "), "{empty}");
@@ -222,13 +222,21 @@ fn the_limits_are_said_before_anything_is_lent_and_the_list_stays() {
     );
     let alone = desk(address, patron, "cir")("lend", "0002");
     assert!(said[1].2.contains(lines(&alone)[0]), "{page}");
-    // Its line lends it alone, past the limit, and it leaves the list.
-    assert!(said[1].2.contains(r#"value="confirm:0002""#), "{page}");
+    assert!(!said[1].2.contains(r#"value="confirm:0002""#), "{page}");
     assert_eq!(kept(&page), "0002\nNONE");
     // Another operation of the record leaves the list as it was.
     let renewed = post("renew%3A0001", "0002\nNONE");
     assert_eq!(kept(&renewed).replace('\r', ""), "0002\nNONE");
-    let confirmed = post("confirm%3A0002", "0002\nNONE");
+    // Who may open an exception goes past the limit from the line, with the reason, and the
+    // code leaves the list.
+    let post = record(address, patron, "exc");
+    let page = post("lend-list", "0002\nNONE");
+    let line = listed(&page)[0].2;
+    assert!(line.contains(r#"value="confirm:0002""#), "{page}");
+    let asked = post("confirm%3A0002", "0002\nNONE");
+    assert!(asked.contains(r#"value="except:0002""#), "{asked}");
+    assert_eq!(kept(&asked).replace('\r', ""), "0002\nNONE");
+    let confirmed = post("except%3A0002", "0002\nNONE&exception_note=Teacher");
     assert!(confirmed.contains("Lent until"), "{confirmed}");
     assert_eq!(kept(&confirmed), "NONE");
     drop(server);
