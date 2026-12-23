@@ -66,13 +66,13 @@ Koha's `tools/newHolidays.pl` does not save an entry on an existing holiday (`is
 ```deviation
 id: DEV-0003
 area: sip2
-koha: C4::SIP::Sip::MsgType::handle_block_patron, C4::SIP::Sip::MsgType::handle_hold, C4::SIP::Sip::MsgType::handle_item_status_update, C4::SIP::Sip::MsgType::handle_patron_enable, C4::SIP::Sip::MsgType::handle_fee_paid, C4::SIP::Sip::MsgType::handle_renew_all
+koha: C4::SIP::Sip::MsgType::handle_block_patron, C4::SIP::Sip::MsgType::handle_hold, C4::SIP::Sip::MsgType::handle_item_status_update, C4::SIP::Sip::MsgType::handle_patron_enable, C4::SIP::Sip::MsgType::handle_fee_paid
 scenarios: crates/elzevir-sip2/tests/codec.rs, crates/elzevir/tests/sip2_oracle.rs
 decided_by: Paulo
 date: 2026-11-26
 ```
 
-Koha handles blocking patrons (`01`), holds (`15`), item updates (`19`), enabling patrons (`25`), payment (`37`), and renewing all (`65`), and accepts transactions queued offline (`BI` and `98` with `offline_ok`). Elzevir v0 handles login, terminal status, patron, item, checkout, check-in, renewal, and end of session. Other messages receive `96`, are not advertised in `BX`, and `offline_ok` says `N`. A terminal that follows `BX` does not send them ([SIP2](specs/circulation/sip2.md), items 13 and 29).
+Koha handles blocking patrons (`01`), holds (`15`), item updates (`19`), enabling patrons (`25`), and payment (`37`), and accepts transactions queued offline (`BI` and `98` with `offline_ok`). Elzevir handles login, terminal status, patron, item, checkout, check-in, renewal of one loan or of all, and end of session. Other messages receive `96`, are not advertised in `BX`, and `offline_ok` says `N`. A terminal that follows `BX` does not send them ([SIP2](specs/circulation/sip2.md), items 13 and 29).
 
 ## DEV-0004: SIP2 uses the Elzevir name in its greeting and branch names for branches
 
@@ -320,3 +320,16 @@ date: 2026-12-21
 ```
 
 Koha offers a refund on every charge that owes less than its amount, whatever lowered it, so a charge that was only written off can be paid out in cash to a patron who gave nothing. Elzevir counts what was given for the charge and leaves out write-offs, forgiven amounts, discounts and cancellations. And when a charge partly paid is refunded in cash, Koha puts the refund on what the charge still owes and then stops with an error, because the refund has nothing left to pay out; Elzevir records the refund and the payout, and the charge keeps what it owes. Both were seen on the oracle (`tools/koha-parity/manual_account.pl`). Every other step of the recording leaves the same lines and the same balance as Koha ([account](specs/circulation/account.md), items 46 and 47, edge cases 17 and 18).
+
+## DEV-0023: The terminal says nothing of a restriction a rule made, beyond that the patron is blocked
+
+```deviation
+id: DEV-0023
+area: sip2
+koha: Koha::Patron::Debarments::UpdateBorrowerDebarmentFlags, C4::SIP::ILS::Patron::new
+scenarios: crates/elzevir/tests/sip2_renew_all/mod.rs, crates/elzevir/tests/data/koha-sip2-renew-all-oracle.tsv
+decided_by: Paulo
+date: 2026-12-23
+```
+
+Koha joins the comments of all the patron's restrictions and the terminal shows them. The restriction of an overdue notice has the comment `OVERDUES_PROCESS` and a date, and the one of a failed e-mail `Email address invalid`: an internal code and an English sentence, which do not tell the patron what to do. Elzevir shows the text the staff wrote for the patron, as Koha does, and for a restriction a rule made only blocks the patron, with the same flags as Koha ([SIP2](specs/circulation/sip2.md), item 21a).
