@@ -227,6 +227,7 @@ impl Job {
             report: &self.report,
             answers: &self.answers,
             today: crate::patrons::today(&self.state),
+            funds: self.state.inner.config.fund_values,
         };
         let personal = reader
             .visit_report(*operator, filled, &mut visit)

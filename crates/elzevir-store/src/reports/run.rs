@@ -1,23 +1,26 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Runs a compiled report (docs/specs/operations/reports.md, "Report run").
 
+use std::collections::BTreeSet;
 use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
 use elzevir_app::reports::compiler::{
     Access, Bound, FUNCTIONS, Filled, Query, RESOURCE, Statement, YEAR, compile, names,
 };
-use elzevir_app::reports::model::CodeList;
+use elzevir_app::reports::model::{CodeList, EntityId};
 use elzevir_app::reports::projections::STUDIO;
 use elzevir_app::reports::run::{Asked, MAX_PAGE, Narrow, ReportPage, RunError};
 use elzevir_app::reports::search_text;
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::catalog::BranchId;
 use rusqlite::functions::FunctionFlags;
 use rusqlite::types::{ToSqlOutput, Value, ValueRef};
 use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
 
+use crate::funds::may_name;
 use crate::staff_profiles::{Standing, standing};
 
 /// The caller owns this dedicated reader, so its deadline cannot affect pooled reads.
@@ -158,12 +161,39 @@ fn reading<T>(
         .map_err(failed)?
         .into_iter()
         .unzip();
+    let funds = usable_funds(&tx, operator, &permissions).map_err(failed)?;
     let access = Access {
         branches: &branches,
         permissions: &permissions,
+        funds: &funds,
     };
     let query = compile(filled, access)?;
     read(&tx, &query, names).map_err(failed)
+}
+
+/// The funds of any budget the account may use (docs/specs/acquisitions/budgets.md, item 12), by
+/// the rule of the budget pages.
+fn usable_funds(
+    db: &Connection,
+    operator: StaffId,
+    permissions: &BTreeSet<Permission>,
+) -> rusqlite::Result<Vec<FundId>> {
+    if !(EntityId::Fund.entity().needs.iter()).any(|needed| permissions.contains(needed)) {
+        return Ok(Vec::new());
+    }
+    let mut funds = db
+        .prepare("SELECT id FROM funds")?
+        .query_map([], |row| row.get(0).map(FundId))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut refused = None;
+    funds.retain(|fund| match may_name(db, *fund, operator) {
+        Ok(usable) => usable == Some(true),
+        Err(error) => {
+            refused.get_or_insert(error);
+            false
+        }
+    });
+    refused.map_or(Ok(funds), Err)
 }
 
 /// A list of the library in the order a person looks for a name in it.

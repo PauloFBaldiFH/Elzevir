@@ -80,6 +80,7 @@ fn sheet(body: &Value, answers: &[Given]) -> Vec<String> {
             report: &report,
             answers: &answers,
             today: jiff::civil::date(2026, 3, 15),
+            funds: elzevir_domain::acquisitions::totals::FundValues::default(),
         },
         skip: 0,
         most: 200,

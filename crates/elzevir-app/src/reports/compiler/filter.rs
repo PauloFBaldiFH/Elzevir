@@ -13,8 +13,9 @@ use super::joins::{Builder, From};
 use super::text::place;
 use super::{Bound, Given};
 use crate::reports::definition::{
-    Condition, Filter, Keep, Operand, Reach, ReachMany, Related, Test,
+    Condition, Filter, Keep, Measurement, Operand, Reach, ReachMany, Related, Test,
 };
+use crate::reports::model::Kind;
 use crate::reports::search_text;
 
 impl Builder<'_> {
@@ -46,7 +47,13 @@ impl Builder<'_> {
             Filter::Any(parts) => group(parts, " OR "),
             Filter::Not(part) => format!("({} IS NOT TRUE)", self.kept(from, part)),
             Filter::Where(Condition { field, is }) => {
-                let measure = FieldSql::plain(self.measured(from, field));
+                let value = self.measured(from, field);
+                let counts = matches!(field, Measurement::Count(_) | Measurement::Distinct(_));
+                let measure = if field.field().field.kind == Kind::Price && !counts {
+                    FieldSql::price(value)
+                } else {
+                    FieldSql::plain(value)
+                };
                 self.test(&measure, is)
             }
             Filter::Some(list) => match list.of {},
@@ -76,7 +83,7 @@ impl Builder<'_> {
     }
 
     fn test(&mut self, field: &FieldSql, test: &Test) -> String {
-        let value = field.day.as_ref().unwrap_or(&field.value);
+        let value = field.beside.as_ref().unwrap_or(&field.value);
         let compared = match test {
             Test::Equal(operand) => format!("{value} = {}", self.operand(operand)),
             Test::NotEqual(operand) => format!("{value} <> {}", self.operand(operand)),
@@ -113,7 +120,7 @@ impl Builder<'_> {
                 format!("{} {sign} {key}", order.of(&field.value))
             }
             (_, given) => {
-                let value = field.day.as_ref().unwrap_or(&field.value);
+                let value = field.beside.as_ref().unwrap_or(&field.value);
                 format!("{value} {sign} {}", self.bind(given))
             }
         }

@@ -28,6 +28,8 @@ mod population_compiled_tests;
 mod population_tests;
 #[cfg(test)]
 mod projection_tests;
+#[cfg(test)]
+mod purchase_tests;
 mod run;
 #[cfg(test)]
 mod run_tests;

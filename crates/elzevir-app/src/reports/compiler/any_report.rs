@@ -200,7 +200,7 @@ impl Draw<'_> {
 
     fn measure(&mut self, path: &str, field: &Field) -> Value {
         let of: &[&str] = match field.kind {
-            Kind::Number | Kind::Money => {
+            Kind::Number | Kind::Money | Kind::Price => {
                 &["count", "distinct", "sum", "average", "least", "greatest"]
             }
             Kind::Date | Kind::Moment => &["count", "distinct", "least", "greatest"],

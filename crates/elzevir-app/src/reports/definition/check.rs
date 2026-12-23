@@ -6,7 +6,9 @@ use super::{
     Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read, Related, Rows, Show,
     Shown, Summary, Test,
 };
-use crate::reports::model::{BRANCHES, CodeList, EntityId, Field, FixedList, Kind, Relation};
+use crate::reports::model::{
+    BRANCHES, BUDGETS, CodeList, EntityId, Field, FixedList, Kind, Relation,
+};
 use crate::reports::search_text;
 
 const MAX_COLUMNS: usize = 64;
@@ -160,7 +162,7 @@ impl Kind {
         match self {
             Self::Text | Self::CallNumber => Answer::Text,
             Self::Date | Self::Moment => Answer::Day,
-            Self::Money => Answer::Amount,
+            Self::Money | Self::Price => Answer::Amount,
             Self::Identifier | Self::Number | Self::YesNo | Self::Coded(_) | Self::Fixed(_) => {
                 Answer::Number
             }
@@ -206,13 +208,15 @@ impl Choice {
             Kind::Fixed(list) => Some(Self::Fixed(list)),
             Kind::YesNo => Some(Self::YesNo),
             Kind::Identifier if entity == EntityId::Branch => Some(Self::Named(BRANCHES)),
+            Kind::Identifier if entity == EntityId::Budget => Some(Self::Named(BUDGETS)),
             Kind::Identifier
             | Kind::Number
             | Kind::Text
             | Kind::CallNumber
             | Kind::Date
             | Kind::Moment
-            | Kind::Money => None,
+            | Kind::Money
+            | Kind::Price => None,
         }
     }
 }
@@ -447,7 +451,7 @@ fn measurement(entity: EntityId, of: Measurement) -> Result<Measurement<Reach>, 
     let measured = |path: Path, days: bool| {
         let field = reach(entity, &path)?;
         match field.field.kind {
-            Kind::Number | Kind::Money => Ok(field),
+            Kind::Number | Kind::Money | Kind::Price => Ok(field),
             Kind::Date | Kind::Moment if days => Ok(field),
             _ => Err(Flaw::NotMeasured(path.0)),
         }
@@ -649,7 +653,12 @@ impl Check {
                     | Kind::Coded(_)
                     | Kind::Number
                     | Kind::Identifier => Read::Joined(field),
-                    Kind::Date | Kind::Moment | Kind::Money | Kind::YesNo | Kind::Fixed(_) => {
+                    Kind::Date
+                    | Kind::Moment
+                    | Kind::Money
+                    | Kind::Price
+                    | Kind::YesNo
+                    | Kind::Fixed(_) => {
                         return Err(Flaw::NotJoined(path.0));
                     }
                 }

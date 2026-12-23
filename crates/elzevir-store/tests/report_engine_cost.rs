@@ -453,6 +453,7 @@ fn emitted_page(
                 report: &report_of,
                 answers: &answers,
                 today: jiff::civil::date(2026, 12, 21),
+                funds: elzevir_domain::acquisitions::totals::FundValues::default(),
             },
             skip: 0,
             most: 50,
@@ -481,6 +482,7 @@ fn emitted_file(store: &ElzevirStore, items: i64) {
         report: &whole,
         answers: &[],
         today: jiff::civil::date(2026, 12, 21),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     let mut lines = 0;
     let start = Instant::now();

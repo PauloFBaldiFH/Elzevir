@@ -80,6 +80,7 @@ fn ask_on(
         report: &report,
         answers: &[],
         today,
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     let asked = Asked {
         filled,

@@ -13,18 +13,12 @@ mod any_report;
 const NOBODY: Access<'static> = Access {
     branches: &[],
     permissions: &BTreeSet::new(),
+    funds: &[],
 };
 
 /// An account that may see every field, and the loans.
 fn everything() -> BTreeSet<Permission> {
-    BTreeSet::from([
-        Permission::Cataloguing,
-        Permission::OperateDesk,
-        Permission::SeePatrons,
-        Permission::Holds,
-        Permission::CirculationBackOffice,
-        Permission::ReceiveIssues,
-    ])
+    BTreeSet::from(Permission::ALL)
 }
 
 /// These answers on a Sunday in March.
@@ -33,6 +27,7 @@ fn filled<'a>(report: &'a Checked, answers: &'a [Vec<Given>]) -> Filled<'a> {
         report,
         answers,
         today: jiff::civil::date(2026, 3, 15),
+        funds: FundValues::default(),
     }
 }
 
@@ -322,6 +317,7 @@ fn a_loan_is_read_from_both_tables_and_only_at_the_desk() {
     let access = Access {
         branches: &[BranchId(4)],
         permissions: &everything(),
+        funds: &[],
     };
     let query = compile(filled(&report, &[]), access).unwrap();
     let sql = &query.lines.sql;
@@ -411,7 +407,8 @@ fn the_patron_of_a_loan_is_read_whatever_their_branch_and_shows_nothing_once_ano
     assert_eq!(query.personal(), ["name"]);
     let sql = &query.lines.sql;
     let name = "CASE WHEN t2.anonymized_at IS NULL \
-                THEN t2.surname || coalesce(', ' || nullif(t2.first_name, ''), '') END";
+                THEN t2.surname || coalesce(', ' || \
+                nullif(coalesce(t2.preferred_name, t2.first_name), ''), '') END";
     assert!(
         sql.starts_with(&format!("SELECT CASE WHEN {name} <> '' THEN {name} END, ")),
         "{sql}"
