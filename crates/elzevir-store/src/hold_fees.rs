@@ -6,9 +6,9 @@ use elzevir_data::RuleKind;
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::{BranchId, InstanceId, Money, PolicyId};
 use elzevir_domain::circulation_rules::CirculationRule;
-use elzevir_domain::hold::{HoldItem, HoldRequestFacts, HoldTarget};
+use elzevir_domain::hold::{HoldItem, HoldTarget};
 use elzevir_domain::hold_fee::{
-    HoldFeeDue, HoldFeeMoment, HoldFees, TitleQueue, fee_due, hold_fee, rule_fee,
+    HoldFeeDue, HoldFeeMoment, HoldFees, TitleQueue, fee_due, rule_fee,
 };
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::{CirculationPolicy, HoldPlacer};
@@ -16,7 +16,7 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{Fee, add_fee};
-use crate::holds::hold_patron;
+use crate::holds::{NewHold, hold_patron};
 
 /// What a hold of the patron on the title would cost now.
 pub(crate) fn preview(
@@ -58,38 +58,34 @@ fn title_queue(
     )
 }
 
-/// The fee of the hold being placed, charged when that is the moment, or what the patron
-/// will pay at the checkout.
+/// The fee `amount` of the hold just placed, charged when that is the moment, or what the patron
+/// will pay at the checkout. `home` is the patron's own branch.
 ///
 /// Koha: `C4::Reserves::AddReserve` (`should_charge('placement')`).
 pub(crate) fn at_placement(
     connection: &Connection,
-    facts: &HoldRequestFacts<'_>,
-    (patron, target): (PatronId, HoldTarget),
+    hold: &NewHold<'_>,
+    (amount, home): (Money, BranchId),
     policy: &CirculationPolicy,
-    at: &str,
 ) -> rusqlite::Result<Option<(HoldFeeDue, Money)>> {
-    let queue = title_queue(connection, patron, facts.instance.0)?;
+    let queue = title_queue(connection, hold.patron, hold.instance.0)?;
     let Some(due) = fee_due(policy.hold_fee_mode().value, queue) else {
         return Ok(None);
     };
-    let Some(amount) = hold_fee(facts, target, policy.title_hold_fee().value) else {
-        return Ok(None);
-    };
     if due == HoldFeeDue::Now {
-        let item = match target {
+        let item = match hold.target {
             HoldTarget::Item(item) => Some(item.0),
             HoldTarget::Record => None,
         };
         let fee = Fee {
-            patron,
+            patron: hold.patron,
             kind: DebitType::Reserve,
             amount,
             item,
-            branch: Some(facts.patron.branch),
-            note: title_of(connection, facts.instance.0)?,
+            branch: Some(home),
+            note: title_of(connection, hold.instance.0)?,
         };
-        add_fee(connection, &fee, at)?;
+        add_fee(connection, &fee, &hold.at.to_string())?;
     }
     Ok(Some((due, amount)))
 }

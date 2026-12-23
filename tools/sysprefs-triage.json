@@ -2922,9 +2922,8 @@
       "nota": "Voice calls need a service under contract. Notices reach the phone as SMS, WhatsApp or Telegram (message-preferences.md)."
     },
     "PlaceHoldsOnOrdersFromSuggestions": {
-      "destino": "planejada",
-      "item": "W3-24",
-      "nota": "Ordering from a suggestion places no hold for the patron who suggested it (orders.md, section 5). The card closes the loop with that patron."
+      "destino": "escolha",
+      "nota": "`circulation.holds.hold_for_suggester` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/acquisitions/suggestions.md, item 24a), set under Administration > Policy choices; the switch saves the value Koha had. The hold follows the hold rules, on ordering or on the receipt."
     },
     "PrefillGuaranteeField": {
       "destino": "escolha",
