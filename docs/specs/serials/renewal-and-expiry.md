@@ -106,7 +106,7 @@ A subscription runs from its start date for a length, and the library renews it 
     Each change comes back with a line that says what was done. A refusal shows its reason on the page.
 16. **The renewal form** is at `/equipe/periodicos/assinaturas/{id}/renovar`. It shows the fields of item 6, plus those of item 10 when that setting is on, and the end date the renewal will give, computed again as the fields change. A refused form keeps what was typed and lists every reason.
 17. **The warnings.** Three pages warn about an open subscription that is about to expire or has expired, with its end date and, for holders of "renew subscriptions", a link to the renewal form:
-    - the subscription page (Koha: `subscription-detail.tt`, "Subscription will expire …");
+    - the subscription page, as a line of its situation ([subscriptions](subscriptions.md), item 24.5), which also warns when the end date is one item 19 counts (Koha: `subscription-detail.tt`, "Subscription will expire …");
     - the list of issues (Koha: `serials-collection.tt`, "Subscription expired" and its "Renew" button);
     - the receiving screen (Koha: `serials-edit.tt`, its "Renew" link).
 

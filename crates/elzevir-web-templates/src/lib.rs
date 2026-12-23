@@ -366,8 +366,8 @@ pub use staff_patrons::{
     SheetLineView, SheetResult, SituationAction, SituationRow, SlipLine, SlipSection,
     StaffChargeReduction, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffManualEntry,
     StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors,
-    StaffPatronRestrictions, StaffPatronSheet, StaffPatrons, StaffRenewal, StaffRestrictionTypes,
-    StatusChip,
+    StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
+    StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
@@ -404,16 +404,18 @@ pub use staff_serials::{
     ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
     ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
     StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
-    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
-    SubscriptionLink, SubscriptionOrderRow, SubscriptionRow, SuccessorView,
+    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost, SubscriptionFact,
+    SubscriptionFigure, SubscriptionIssue, SubscriptionLink, SubscriptionOrderRow,
+    SubscriptionPanel, SubscriptionRow, SubscriptionSituation, SuccessorView,
 };
 pub use staff_shelf_inventory::{
     ShelfAnswer, ShelfLineView, ShelfListLine, ShelfSessionRow, StaffShelfList, StaffShelfSession,
     StaffShelfSessions,
 };
 pub use staff_source_servers::{
-    ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink, ServerRow,
-    ServerTab, ServerTestResult, ServerTestStep, SourceServerPage, SourceServersPage,
+    ChosenServer, ServerAction, ServerChoice, ServerConflict, ServerForm, ServerIndex, ServerLink,
+    ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer,
+    SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
@@ -1565,6 +1567,7 @@ mod tests {
             include_str!("../templates/staff_patron_guarantors.html"),
             include_str!("../templates/staff_patron_restrictions.html"),
             include_str!("../templates/staff_restriction_types.html"),
+            include_str!("../templates/staff_patron_payment_methods.html"),
             include_str!("../templates/staff_circulation_rules.html"),
             include_str!("../templates/staff_koha_switch.html"),
             include_str!("../templates/staff_waiting_holds.html"),

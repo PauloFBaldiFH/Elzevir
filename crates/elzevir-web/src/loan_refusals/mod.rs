@@ -471,7 +471,7 @@ fn rule_label(t: &I18n, kind: RuleKind) -> String {
 
 /// A library-wide value a refusal names.
 #[derive(Clone, Copy)]
-enum Setting {
+pub(crate) enum Setting {
     /// A choice of the choice registry, named by the question its screen asks.
     Choice(ChoiceKey),
     /// Whether lending a lost Item warns, which has no choice yet.
@@ -497,7 +497,7 @@ impl Setting {
 /// Where a library-wide value comes from, as the policy resolution gave it to the operation
 /// (checkout, item 26): Koha's default, the `elzevir.toml` key, or the library's saved
 /// choice at its version.
-fn setting_source(t: &I18n, setting: Setting, origin: Source) -> String {
+pub(crate) fn setting_source(t: &I18n, setting: Setting, origin: Source) -> String {
     let setting = setting.name(t);
     match origin {
         Source::KohaDefault => t.get_with("loan-source-koha-default", "setting", &setting),
