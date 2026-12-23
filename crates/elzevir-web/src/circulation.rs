@@ -1116,7 +1116,7 @@ pub(crate) async fn circulate(
                 Ok(names) => names,
                 Err(response) => return response,
             };
-            outcome.notices = crate::checkin_line::card_notices(t, barcode, &back, &names);
+            outcome.notices = crate::checkin_line::card_notices(&state, barcode, &back, &names);
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
@@ -1589,7 +1589,7 @@ pub(crate) async fn checked_in(
                     desk: desk.0,
                     carried: returns.carried(),
                 });
-            line.notices = facts(t, code, &back, &names);
+            line.notices = facts(t, code, &back, &names, &state.inner.config.time_zone);
             let dated = returned_line(t, code, &back, returned.as_ref(), &at);
             if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {
                 *first = dated;

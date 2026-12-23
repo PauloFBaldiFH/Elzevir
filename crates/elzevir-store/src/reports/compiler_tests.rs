@@ -525,6 +525,68 @@ fn a_summary_measures_the_rows_of_each_group_once() {
 }
 
 #[test]
+fn a_ranking_has_every_group_or_the_first_ones_asked_for() {
+    let (_dir, db) = catalog();
+    // Subject n + 100 is of n % 13 of the Works made here, so many of them tie.
+    db.execute_batch(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 250)
+         INSERT INTO subjects (id, kind, heading, uncontrolled)
+            SELECT 100 + i, 1, printf('Subject %03d', i), 0 FROM n;
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 12)
+         INSERT INTO works (id, title) SELECT 1000 + i, 'Work ' || i FROM n;
+         INSERT INTO work_subjects (work_id, position, subject_id)
+            SELECT w.id, s.id, s.id FROM works w JOIN subjects s
+            ON w.id > 1000 AND s.id > 100 AND w.id - 1000 <= (s.id - 100) % 13;",
+    )
+    .unwrap();
+    let mut body = serde_json::json!({
+        "version": 2, "entity": "work_subject",
+        "show": {"summary": {
+            "groups": [{"field": "subject.heading"}],
+            "measures": [{"of": {"distinct": "work.id"}}],
+            "order": [{"by": {"measure": {"distinct": "work.id"}}, "descending": true}]
+        }}
+    });
+    let by_hand = |limit: &str| -> Vec<String> {
+        let sql = format!(
+            "SELECT s.heading || ' ' || count(DISTINCT l.work_id) FROM work_subjects l
+             JOIN subjects s ON s.id = l.subject_id GROUP BY s.id
+             ORDER BY count(DISTINCT l.work_id) DESC, s.heading {limit}"
+        );
+        let mut read = db.prepare(&sql).unwrap();
+        let lines = read.query_map([], |row| row.get(0)).unwrap();
+        lines.collect::<rusqlite::Result<_>>().unwrap()
+    };
+    let whole = lines(&db, &body);
+    assert!(whole.len() > 200, "{}", whole.len());
+    assert_eq!(whole, by_hand(""));
+    body["limit"] = 10.into();
+    assert_eq!(lines(&db, &body), by_hand("LIMIT 10"));
+    // The group decides first when it is asked to, and then the other way round.
+    body["show"]["summary"]["order"] =
+        serde_json::json!([{"by": {"group": "subject.heading"}, "descending": true}]);
+    assert_eq!(lines(&db, &body)[0], "Subject 250 3");
+}
+
+#[test]
+fn a_work_of_three_contributors_counts_once() {
+    let (_dir, db) = catalog();
+    let mut body = serde_json::json!({
+        "version": 2, "entity": "contribution",
+        "show": {"summary": {
+            "groups": [],
+            "measures": [{"of": {"count": "work.id"}}, {"of": {"distinct": "work.id"}}]
+        }}
+    });
+    // Work 5 has three contributions, two of them by Ada, and Work 7 one.
+    assert_eq!(lines(&db, &body), ["4 2"]);
+    body["show"]["summary"]["groups"] = serde_json::json!([{"field": "agent.heading"}]);
+    body["show"]["summary"]["order"] =
+        serde_json::json!([{"by": {"measure": {"distinct": "work.id"}}, "descending": true}]);
+    assert_eq!(lines(&db, &body), ["Ada 3 2", "Press 1 1"]);
+}
+
+#[test]
 fn whatever_the_model_allows_runs() {
     let (_dir, mut db) = catalog();
     // No entity of the model declares a personal field yet, so none may be read.

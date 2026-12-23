@@ -307,6 +307,12 @@ pub enum What {
         /// Why.
         reason: String,
     },
+    /// A patron moved their own hold to another pickup branch
+    /// (docs/specs/opac/patron-account.md, item 25b).
+    HoldPickup {
+        /// The branch chosen.
+        branch: i64,
+    },
     /// A choice turned on or off.
     Turned {
         /// The command kind.
@@ -650,6 +656,15 @@ fn circulation_line(entry: &TrailEntry, circulation: &CirculationCommand) -> Wha
             from: change.from,
             to: change.to,
             reason: change.reason.trim().to_owned(),
+        },
+        CirculationCommand::LoanNote(crate::loan_notes::LoanNoteCommand::Mark { seen, .. }) => {
+            What::Turned {
+                kind: entry.kind.clone(),
+                on: *seen,
+            }
+        }
+        CirculationCommand::ChangeHoldPickup(change) => What::HoldPickup {
+            branch: change.pickup.0,
         },
         CirculationCommand::StaffRestriction(StaffRestrictionCommand::Place(asked)) => {
             What::Restricted {
