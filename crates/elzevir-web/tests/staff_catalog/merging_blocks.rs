@@ -209,6 +209,16 @@ async fn two_instances_are_compared_and_merged() {
             )],
         );
     }
+    // Each is dragged by its top bar onto another of its level (item 34).
+    for (card, pill) in [("work", "Work"), ("instance", "Instance")] {
+        let card = page
+            .split_once(&format!(r#"class="card card-{card}"#))
+            .unwrap()
+            .1;
+        let top = card.split_once("card-top").unwrap().1;
+        assert!(top.starts_with(r#"" draggable="true"><span class="entity-pill">"#));
+        assert!(top.split_once("</span>").unwrap().0.contains(pill));
+    }
 
     // Nothing is chosen yet: only the field that finds the other.
     let empty = body(send(&app, get(MERGE, Some(&caio), None)).await).await;
@@ -435,7 +445,15 @@ async fn merging_needs_its_permission_and_the_token_of_the_page() {
     for login in ["ana", "duda"] {
         let session = signed_in_as(&app, login).await;
         let page = body(send(&app, get("/equipe/acervo", Some(&session), None)).await).await;
-        assert!(!page.contains("merge-record"));
+        assert!(!page.contains(r#"data-action="merge-record""#));
+        let work = page.split_once(r#"class="card card-work""#).unwrap().1;
+        assert!(
+            !work
+                .split_once("entity-pill")
+                .unwrap()
+                .0
+                .contains("draggable")
+        );
         let asked = send(&app, get(MERGE, Some(&session), None)).await;
         assert_eq!(asked.status(), StatusCode::FORBIDDEN);
         let token = page_token(&app, &session).await;

@@ -93,6 +93,7 @@ mod currencies;
 mod delivery;
 mod dependents;
 mod described;
+mod desk_record_loan;
 mod desk_records;
 mod desk_registration;
 mod desk_search;
@@ -207,6 +208,7 @@ mod own_list_invitation;
 mod own_lists;
 mod page_contact;
 mod patron_account;
+mod patron_batch_change;
 mod patron_batches;
 mod patron_card;
 mod patron_cards;
@@ -251,6 +253,7 @@ mod record_fields;
 mod record_form;
 mod record_merging;
 mod record_order_lines;
+mod record_unmerging;
 mod record_use;
 mod refusal;
 mod registries;
@@ -2602,6 +2605,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-pile.js", get(assets::pile_script))
         .route("/static/elzevir-shelf.js", get(assets::shelf_script))
+        .route("/static/elzevir-items.js", get(assets::items_script))
         .route("/static/elzevir-covers.js", get(assets::covers_script))
         .route(
             "/static/elzevir-relations.js",

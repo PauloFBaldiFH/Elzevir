@@ -40,7 +40,7 @@ keys-block-focus = Focar o bloco
 keys-block-go = Ir às Autoridades, ao Hub, à Obra, à Instância ou aos Exemplares da família
 keys-block-cords = Ver as relações do bloco e ir ao bloco da outra ponta
 keys-block-edit = Editar o bloco; num exemplar, abrir a grade de exemplares na linha dele
-keys-block-move = Fundir uma autoridade, ou mover uma Instância ou um exemplar: escolher o destino com as setas, depois Enter
+keys-block-move = Fundir uma autoridade, um Hub, uma Obra ou uma Instância, ou mover uma Instância ou um exemplar: escolher o destino com as setas, depois Enter
 keys-block-new = Nova família
 keys-block-save = Gravar o bloco, ou o lote da grade
 keys-grid-copy = Na grade de exemplares, copiar a célula de cima
@@ -58,8 +58,11 @@ keys-record-due = Escolher a data de devolução do próximo empréstimo
 keys-record-pay = Ir ao pagamento na seção Conta
 keys-record-slip = Abrir o recibo de empréstimo
 keys-choose-merge = Fundir: escolha com as setas a autoridade que fica, depois Enter. Esc cancela.
+keys-choose-merge-record = Fundir: escolha com as setas o bloco que fica, depois Enter. Esc cancela.
 keys-choose-move = Mover: escolha o destino com as setas, depois Enter. Esc cancela.
 keys-choose-none = Nenhum bloco desta tela pode recebê-lo. Abra a família de destino e tecle M de novo.
+keys-drop-merge = Solte para fundir os dois. O próximo passo compara um com o outro.
+keys-drop-move = Solte para mover para cá. O próximo passo pede a confirmação.
 bar-field = em { $field }
 bar-new = Novo
 bar-new-record = Novo registro
@@ -5351,6 +5354,13 @@ patron-batch-state-done = { $changed } de { $asked } leitores alterados
 patron-batch-state-stopped = Não terminou: { $changed } de { $asked } leitores alterados
 patron-batch-state-undone = Desfeito; { $changed } de { $asked } leitores tinham sido alterados
 patron-batch-change-expires = Fim da inscrição: { $day }
+patron-batch-change-category = Categoria: { $category }
+patron-batch-change-with-expires = , com a inscrição até { $day }
+patron-batch-change-with-notices = , com os avisos da categoria
+patron-batch-change-branch = Unidade: { $branch }
+patron-batch-change-field = { $field }: { $value }
+patron-batch-value-category = { $category }, inscrito até { $day }
+patron-batch-gone = número { $number } (apagado)
 patron-batch-title = Lote { $batch }
 patron-batch-new-title = Alterar vários leitores
 patron-batch-new-hint = Escolha os leitores e a alteração e veja o que ela faria. Nada é gravado antes de você confirmar.
@@ -5365,6 +5375,15 @@ patron-batch-to = até
 patron-batch-what = O que alterar
 patron-batch-expires = Novo fim da inscrição
 patron-batch-year = Daqui a 12 meses é { $day }.
+patron-batch-what-hint = Um lote altera uma coisa só. Marque qual e preencha o campo ao lado; os outros campos não contam.
+patron-batch-choose = Escolha
+patron-batch-new-category = Nova categoria
+patron-batch-new-branch = Nova unidade
+patron-batch-new-value = Novo valor de { $field }
+patron-batch-clear = Deixar em branco
+patron-batch-field-only = Só para a categoria { $category }.
+patron-batch-move-hint = Nada foi alterado ainda. Escolha o que cada leitor do lote recebe da nova categoria e veja o que vai mudar.
+patron-batch-move-notices = Usar os avisos da categoria no lugar dos de cada leitor
 patron-batch-see = Ver o que vai mudar
 patron-batch-preview = O que vai mudar
 patron-batch-changing = { $count ->
@@ -5376,6 +5395,18 @@ patron-batch-right = { $count ->
     [one] 1 leitor já está com este valor
    *[other] { $count } leitores já estão com este valor
 }
+patron-batch-left-category = { $count ->
+    [one] 1 leitor fica como está: o campo { $field } não é da categoria dele
+   *[other] { $count } leitores ficam como estão: o campo { $field } não é da categoria deles
+}
+patron-batch-left-waiting = { $count ->
+    [one] 1 inscrição à espera de aceite fica como está; aceite-a na lista de inscrições
+   *[other] { $count } inscrições à espera de aceite ficam como estão; aceite-as na lista de inscrições
+}
+patron-batch-left-guarantor = { $count ->
+    [one] 1 leitor fica como está: ele tem responsável, e a nova categoria não é para quem tem; altere pelo cadastro dele
+   *[other] { $count } leitores ficam como estão: eles têm responsável, e a nova categoria não é para quem tem; altere pelo cadastro de cada um
+}
 patron-batch-unknown = { $count } números de carteirinha não foram encontrados; os primeiros estão abaixo
 patron-batch-not-found = Números de carteirinha não encontrados:
 patron-batch-shown = Os primeiros { $shown } de { $total }:
@@ -5385,15 +5416,15 @@ patron-batch-do = { $count ->
 }
 patron-batch-before = Antes
 patron-batch-after = Depois
-patron-batch-since = (mudou depois: { $value })
+patron-batch-since = (agora: { $value })
 patron-batch-moved = Nada foi alterado. A prévia dizia { $seen } leitores, e agora { $now } mudariam: alguém editou um leitor nesse meio-tempo. Veja a nova prévia e confirme de novo.
 patron-batch-stopped = A alteração parou antes do fim. O que foi feito está na lista de lotes, onde pode ser desfeito.
 patron-batch-done = Feito.
 patron-batch-undone-now = O lote foi desfeito.
 patron-batch-undone = Desfeito em { $about }
 patron-batch-changed-since = { $count ->
-    [one] 1 leitor mudou depois; desfazer o deixa como está
-   *[other] { $count } leitores mudaram depois; desfazer os deixa como estão
+    [one] 1 leitor fica como está quando o lote é desfeito: ele mudou depois, ou o valor de antes não existe mais ou não serve mais
+   *[other] { $count } leitores ficam como estão quando o lote é desfeito: mudaram depois, ou o valor de antes não existe mais ou não serve mais
 }
 patron-batch-undo = Desfazer este lote…
 patron-batch-undo-hint = { $count ->
@@ -5410,7 +5441,10 @@ patron-batch-error-list = Foram digitados { $count } números de carteirinha, e 
 patron-batch-error-many = O filtro encontra { $count } leitores, e um lote aceita no máximo { $limit }. Preencha outro campo do filtro.
 patron-batch-error-date = Não foi possível ler uma data. Escolha-a de novo.
 patron-batch-error-no-date = Falta o novo fim da inscrição. Escolha a data.
-patron-batch-error-form = Não foi possível ler a categoria ou a unidade. Escolha de novo.
+patron-batch-error-no-category = Falta a nova categoria. Escolha-a ou marque outra alteração.
+patron-batch-error-no-branch = Falta a nova unidade. Escolha-a ou marque outra alteração.
+patron-batch-error-no-value = Dê um valor a { $field } ou marque “Deixar em branco”, quando o campo puder ficar em branco; um dos dois, não ambos.
+patron-batch-error-form = Não foi possível ler o que foi escolhido em uma lista. Escolha de novo.
 tool-patron-sheet = Importar leitores de planilha do Koha
 patron-sheet-title = Importar leitores de planilha do Koha
 patron-sheet-intro = Um CSV cuja primeira linha traz os nomes das colunas de leitores do Koha (cardnumber, surname, firstname, branchcode, categorycode, patron_attributes, guarantor_id…). Faça primeiro a prévia: nada é gravado até você enviar o arquivo de novo com Importar.
@@ -5858,7 +5892,10 @@ studio-measure-mean = { $field }: média
 studio-measure-least = { $field }: menor
 studio-field-or = { $first } ou { $second }
 studio-measure-share = { $measure } (%)
+studio-run-no-value = Sem valor
+studio-run-too-wide = O relatório tem uma coluna para cada valor de um campo, e aqui cabem { $most }. Há mais do que isso. Filtre o relatório para ter menos valores ou agrupe as linhas por esse campo.
 studio-run-totals = Total do relatório
+studio-field-main-class = Classe principal (Dewey)
 studio-part-year = { $field }: ano
 studio-part-month = { $field }: mês
 studio-part-week = { $field }: semana de
@@ -7360,6 +7397,14 @@ call-all = Sempre
 call-later = A partir do segundo número
 call-never = Nunca
 call-separator = Separador entre partes
+call-starters = Começar de um perfil pronto
+call-starters-hint = Escolha o mais parecido com a sua biblioteca. Ele preenche os campos abaixo, e nada é salvo antes de você salvar. O número ao lado de cada um é um exemplo fictício.
+call-starter-school = Escola ou biblioteca pequena, com as três primeiras letras do autor
+call-starter-public = Biblioteca pública, com tabela de autor
+call-starter-academic = Biblioteca universitária, com tabela de autor e o ano
+call-starter-special = Biblioteca especializada, com a CDU, tabela de autor e o ano
+call-starter-congress = Classificação da Biblioteca do Congresso, com o Cutter dela
+call-starter-personal = Acervo pessoal, com as três primeiras letras do autor
 call-builder = Partes do número de chamada
 call-builder-hint = Marque as partes que quer usar e ponha-as na ordem da estante. O texto antes e depois de uma parte só aparece quando a parte tem valor, como “v. ” antes do volume.
 call-builder-unread = A composição escrita abaixo não pôde ser lida em partes. Corrija-a ali ou marque as partes de novo aqui.
@@ -7486,6 +7531,13 @@ items-found-total = { $count ->
 }
 items-found-none = Nenhum exemplar atende a esta busca. Tire um filtro ou mude as palavras.
 items-found-shelf-limit = A ordem da estante vale para até { $limit } exemplares, por isso estes vieram pelo código de barras. Escolha uma unidade, uma localização ou uma classe para usá-la.
+items-found-replacement-price = Preço de reposição
+items-found-actions = O que fazer com os exemplares marcados
+items-found-picked = {"{"}count{"}"} marcados
+items-found-picked-full = Um lote leva até 1.000 exemplares; desmarque alguns para marcar outros.
+items-found-pick = Marcar { $item }
+items-found-pick-page = Marcar os exemplares desta página
+items-found-whole = A lista inteira:
 items-keys-hint = As setas movem o foco, Enter edita e desce, F2 edita, Ctrl+D copia a célula acima e Esc cancela. Ler um código de barras na última linha adiciona uma linha. Ctrl+V cola um bloco de células copiado de uma planilha.
 items-error-price = Digite o preço como 12,50 ou 12.50.
 items-error-branch = Nenhuma unidade tem esse ID.
@@ -8442,6 +8494,28 @@ undo-left-policy = { $block } fica como está: a política de circulação anter
 undo-left-record = { $block } fica como está: o registro anterior, “{ $name }”, não está no catálogo.
 undo-left-heading-agent = Outro agente se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
 undo-left-heading-subject = Outro assunto se chama “{ $heading }” agora. Se forem o mesmo, funda os dois.
+undo-merge-hint = A fusão volta inteira ou não volta. O que aconteceu depois com os exemplares, como um empréstimo, fica. O Histórico mostra as duas.
+undo-merge-back = { $absorbed } volta ao acervo, separado de { $kept }
+undo-merge-done = Fusão desfeita. { $block } está de volta.
+undo-merge-with = Voltou com ele: { $what }.
+undo-merge-restored = { $block } saiu da lixeira.
+undo-merge-refused = A fusão não foi desfeita. Resolva o que está abaixo e tente de novo.
+undo-merge-changed = { $block } mudou depois da fusão em: { $parts }. Desfaça essa alteração antes, pelo Histórico.
+undo-merge-hub-edited = O título ou a descrição de { $block } mudou depois da fusão. Desfaça essa alteração antes, pelo Histórico.
+undo-merge-hub-changed = { $block } está em outro hub agora. Leve de volta ao hub em que a fusão o deixou.
+undo-merge-kept-gone = { $block } não está no acervo. Se foi apagado, restaure pela lixeira antes.
+undo-merge-kept-absorbed = { $block } foi fundido depois em outro. Desfaça primeiro essa outra fusão.
+undo-merge-elsewhere = { $block } está em outro registro agora. Mova de volta antes.
+undo-merge-in-bin = { $block } está na lixeira. Restaure antes.
+undo-merge-named = { $block } aponta para o bloco que ficou e mudou depois. Desfaça essa alteração antes, pelo Histórico.
+undo-merge-subscription = A assinatura { $id } está com outro registro agora.
+undo-merge-order-line = A linha de pedido { $id } está com outro registro agora.
+undo-merge-suggestion = A sugestão de compra { $id } está com outro registro agora.
+undo-merge-deposit = O depósito no repositório digital está com outro registro agora.
+undo-merge-hold = A reserva { $id } espera retirada, ou está em trânsito, com um exemplar do outro registro. Espere a retirada ou cancele a reserva.
+undo-merge-part-notes = notas
+undo-merge-part-relations = relações com outras obras
+undo-merge-part-description = classes e outras propriedades
 keys-block-undo = Desfazer o que acabou de ser salvo
 
 ## A lixeira (docs/specs/catalog/record-bin.md, seção 6)
@@ -9351,6 +9425,44 @@ assistant-edit-changed = O registro ou o assunto mudou depois de mostrado, entã
 assistant-edit-refused = O acervo não aceitou esta mudança, e nada foi mudado. Abra o registro e mude pelo formulário, que mostra o que cada campo precisa.
 assistant-edit-busy = O sistema está ocupado, e nada foi mudado. Peça de novo daqui a pouco.
 assistant-edit-unsure = A mudança não terminou como esperado. Abra o registro para ver se ele mudou antes de tentar de novo.
+assistant-name-title = Correção de um nome:
+assistant-name-reach = { $works ->
+    [0] Nenhuma obra tem este nome agora, então nenhum registro muda.
+    [one] Muda 1 obra e { $instances ->
+        [one] 1 registro
+       *[other] { $instances } registros
+    }.
+   *[other] Muda { $works } obras e { $instances ->
+        [one] 1 registro
+       *[other] { $instances } registros
+    }.
+}
+assistant-name-old-form = A forma antiga fica como variante, e quem buscar por ela continua achando os registros.
+assistant-name-one-work = Se o nome está errado em uma obra só, não confirme: abra o nome no acervo e use “Corrigir só em uma obra…”.
+assistant-name-confirm = { $works ->
+    [0] Corrigir o nome
+    [one] Corrigir em 1 obra
+   *[other] Corrigir em { $works } obras
+}
+assistant-name-saved = O nome foi corrigido.
+assistant-name-changed = O nome, ou o número de obras que o têm, mudou depois de mostrado, então nada foi mudado. Peça de novo para ver como está agora.
+assistant-name-refused = O acervo não aceitou esta correção, e nada foi mudado. Abra o nome no acervo e corrija por lá.
+assistant-name-unsure = A correção não terminou como esperado. Abra o nome no acervo para ver se ele mudou antes de tentar de novo.
+assistant-deposit-title-start = Começar um depósito digital:
+assistant-deposit-title-publish = Publicar arquivos digitais:
+assistant-deposit-start = Ele começa como rascunho, que só a equipe vê. Depois você envia os arquivos na tela do depósito.
+assistant-deposit-publish = Qualquer pessoa vai poder achar no catálogo público. O endereço fica para sempre: se o depósito for retirado depois, um aviso fica no lugar dele.
+assistant-deposit-again = Este depósito já foi público e foi retirado.
+assistant-deposit-file-public = Qualquer pessoa vai poder abrir.
+assistant-deposit-file-staff = Só a equipe pode abrir.
+assistant-deposit-file-empty = Ainda não tem conteúdo, então não aparece.
+assistant-deposit-confirm-start = Começar o depósito
+assistant-deposit-confirm-publish = Publicar o depósito
+assistant-deposit-running = Está sendo feito agora. A tela do depósito mostra o resultado.
+assistant-deposit-started = O depósito foi começado como rascunho. Abra para enviar os arquivos.
+assistant-deposit-published = O depósito está público. Para voltar atrás, abra e retire o depósito.
+assistant-deposit-changed = O depósito ou o registro mudou depois de mostrado, então nada foi feito. Peça de novo para ver como está agora.
+assistant-deposit-unsure = Isto não terminou como esperado. Abra o depósito para ver como está antes de tentar de novo.
 assistant-key-own = Quem responde aqui é a sua própria chave. Só você a usa, e o gasto vai para a sua conta.
 assistant-key-library = Quem responde aqui é a chave da biblioteca. O gasto vai para a conta da biblioteca.
 assistant-key-use-own = Usar uma chave só minha
@@ -9535,7 +9647,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo ou mais assuntos para uma ficha, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens das páginas que o catalogador escolher.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
@@ -9800,7 +9912,13 @@ desk-record-found-alike = O acervo já tem o código de barras { $barcode }, em 
 desk-record-found-same-isbn = “{ $title }” já tem este ISBN. Este pode ser mais um exemplar dele, que quem cataloga acrescenta àquele registro.
 desk-record-taken = Nada foi criado: o código de barras { $barcode } já está em “{ $title }”.
 desk-record-created = Criado: “{ $title }”, código de barras { $barcode }. Já pode ser emprestado.
+desk-record-created-patron = “{ $title }” agora tem um registro mínimo, com o código de barras { $barcode }. O público não o vê, e ele espera o catalogador.
 desk-record-list = Ver os que esperam revisão
+desk-record-offer = O livro é da biblioteca e ninguém catalogou?
+desk-record-offer-hint = Escreva um registro mínimo e empreste agora. Ele nasce oculto do público e espera o catalogador.
+desk-record-offer-ask = Se o livro é da biblioteca e ninguém catalogou, alguém com a permissão “Criar registro mínimo no balcão” o registra, e então ele pode ser emprestado.
+desk-record-create-lend = Criar e emprestar
+desk-record-create-anyway-lend = Criar mesmo assim e emprestar
 desk-record-error-barcode-empty = Leia ou digite o código de barras da etiqueta.
 desk-record-error-barcode = Um código de barras tem no máximo 64 caracteres e nenhum espaço no meio.
 desk-record-error-policy = Escolha a política de circulação.
