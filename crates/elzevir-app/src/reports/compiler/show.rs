@@ -13,14 +13,16 @@ use crate::reports::definition::{
 type Report = Definition<Reach, ReachMany>;
 
 impl Builder<'_> {
-    /// Every line of the report, in its order.
-    pub(super) fn lines(mut self, report: &Report) -> Result<Statement, CompileError> {
+    /// Every line of the report, in its order, and whether the branches of the account limit
+    /// what it reads.
+    pub(super) fn lines(mut self, report: &Report) -> Result<(Statement, bool), CompileError> {
         let mut from = self.from(report.entity);
         let sql = match &report.show {
             Show::Rows(rows) => self.of_rows(&mut from, rows, report),
             Show::Summary(summary) => self.of_summary(&mut from, summary, report),
         };
-        self.finish(sql)
+        let limited = self.limited();
+        Ok((self.finish(sql)?, limited))
     }
 
     /// The number of lines. It joins only what decides them.
@@ -32,13 +34,12 @@ impl Builder<'_> {
         let mut from = self.from(report.entity);
         let groups = match &report.show {
             Show::Rows(_) => None,
-            Show::Summary(summary) => Some(
-                summary
-                    .groups
-                    .iter()
+            Show::Summary(summary) => {
+                let groups: Vec<_> = (summary.groups.iter())
                     .map(|group| self.field(&mut from, &group.field).held())
-                    .collect::<Vec<_>>(),
-            ),
+                    .collect();
+                Some(grouped(&groups) + &self.having(&mut from, summary))
+            }
         };
         let counted = match limit {
             Some(limit) => format!("min(count(*), {})", self.bind(Bound::Integer(limit.into()))),
@@ -48,7 +49,7 @@ impl Builder<'_> {
         let sql = match groups {
             None => format!("SELECT {counted}\n{rows}"),
             Some(groups) => {
-                let lines = format!("SELECT count(*)\n{rows}{}", grouped(&groups));
+                let lines = format!("SELECT count(*)\n{rows}{groups}");
                 format!("SELECT {counted} FROM ({lines})")
             }
         };
@@ -144,6 +145,7 @@ impl Builder<'_> {
             }
         }
         order.extend(ties);
+        let kept = self.having(from, summary);
         let rows = self.passing(from, report);
         let order = if order.is_empty() {
             String::new()
@@ -151,10 +153,17 @@ impl Builder<'_> {
             format!("\nORDER BY {}", order.join(", "))
         };
         format!(
-            "SELECT {}\n{rows}{}{order}",
+            "SELECT {}\n{rows}{}{kept}{order}",
             shown.join(", "),
             grouped(&keys)
         )
+    }
+
+    /// Which lines of the summary stay.
+    fn having(&mut self, from: &mut From, summary: &Summary<Reach>) -> String {
+        summary.keep.as_ref().map_or_else(String::new, |keep| {
+            format!("\nHAVING {}", self.kept(from, keep))
+        })
     }
 
     /// What a list of the row comes to. The rows of the list are read apart, so they multiply
@@ -162,21 +171,18 @@ impl Builder<'_> {
     fn of_list(&mut self, from: &mut From, column: &ListColumn<Reach, ReachMany>) -> String {
         let ListColumn { list, read, .. } = column;
         let row = self.follow(from, &list.of.steps);
-        let mut rows = self.from(list.of.many.target);
+        let mut rows = self.list(list.of.many, &row);
         let value = match read {
             Read::Measure(measure) => {
                 let measure = self.measured(&mut rows, measure);
-                format!(
-                    "(SELECT {measure} {})",
-                    self.belonging(&mut rows, list, &row)
-                )
+                format!("(SELECT {measure} {})", self.belonging(&mut rows, list))
             }
             Read::Joined(field) => {
                 let text = self.field(&mut rows, field).shown();
                 let place = rows.key().last().unwrap_or_default();
                 let values = format!(
                     "SELECT {text} AS value, min({place}) AS place {} GROUP BY 1",
-                    self.belonging(&mut rows, list, &row)
+                    self.belonging(&mut rows, list)
                 );
                 format!("(SELECT group_concat(value, '; ' ORDER BY place) FROM ({values}))")
             }
@@ -189,7 +195,7 @@ impl Builder<'_> {
         }
     }
 
-    fn measured(&mut self, from: &mut From, of: &Measurement<Reach>) -> String {
+    pub(super) fn measured(&mut self, from: &mut From, of: &Measurement<Reach>) -> String {
         match of {
             Measurement::Count(reach) => format!("count({})", self.field(from, reach).held()),
             Measurement::Distinct(reach) => {

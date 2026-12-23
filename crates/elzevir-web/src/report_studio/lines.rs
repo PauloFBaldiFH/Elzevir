@@ -13,6 +13,7 @@ use elzevir_app::reports::run::ReportPage;
 use elzevir_app::reports::studio::Cell;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
 use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
+use jiff::civil::DateTime;
 
 use crate::circulation::money;
 use crate::icons::{carrier_badge, content_badge};
@@ -92,6 +93,7 @@ enum Holds {
     Money,
     Mean,
     Day,
+    Moment,
     YesNo,
     Named(Vec<(i64, String)>),
 }
@@ -221,6 +223,7 @@ pub(super) fn shown(
     });
     ReportRunLines {
         count,
+        branches: page.branches.map(|names| branches(t, &names)),
         lines: lines.collect(),
         headings: headings
             .into_iter()
@@ -235,6 +238,15 @@ pub(super) fn shown(
         pages,
         sizes: SIZES.map(|size| (size, size == view.size)).to_vec(),
         file,
+    }
+}
+
+/// Which branches the lines are of, and why: other branches have loans that are not here.
+fn branches(t: &I18n, names: &[String]) -> String {
+    if names.is_empty() {
+        t.get("studio-run-no-branches")
+    } else {
+        t.get_with("studio-run-branches", "branches", &names.join(", "))
     }
 }
 
@@ -254,6 +266,7 @@ fn holds(t: &I18n, kind: Kind) -> Holds {
         }
         Kind::Money => Holds::Money,
         Kind::Date => Holds::Day,
+        Kind::Moment => Holds::Moment,
         Kind::YesNo => Holds::YesNo,
         Kind::Fixed(list) => Holds::Named(fixed(t, list)),
     }
@@ -294,19 +307,31 @@ fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
 /// A measurement of what `name` says.
 fn measured(t: &I18n, of: &Measurement<Reach>, name: &str) -> Heading {
     let kind = of.field().field.kind;
-    let (key, holds) = match of {
-        Measurement::Count(_) => ("studio-measure-count", Holds::AsIs),
-        Measurement::Distinct(_) => ("studio-measure-distinct", Holds::AsIs),
-        Measurement::Sum(_) => ("studio-measure-sum", holds(t, kind)),
-        Measurement::Average(_) if kind == Kind::Money => ("studio-measure-mean", Holds::Money),
-        Measurement::Average(_) => ("studio-measure-mean", Holds::Mean),
-        Measurement::Least(_) => ("studio-measure-least", holds(t, kind)),
-        Measurement::Greatest(_) => ("studio-measure-greatest", holds(t, kind)),
+    let holds = match of {
+        Measurement::Count(_) | Measurement::Distinct(_) => Holds::AsIs,
+        Measurement::Average(_) if kind != Kind::Money => Holds::Mean,
+        Measurement::Sum(_)
+        | Measurement::Average(_)
+        | Measurement::Least(_)
+        | Measurement::Greatest(_) => holds(t, kind),
     };
     Heading {
-        text: t.get_with(key, "field", name),
+        text: measuring(t, of, name),
         holds,
     }
+}
+
+/// The words of a measurement of what `name` says.
+pub(super) fn measuring<F>(t: &I18n, of: &Measurement<F>, name: &str) -> String {
+    let key = match of {
+        Measurement::Count(_) => "studio-measure-count",
+        Measurement::Distinct(_) => "studio-measure-distinct",
+        Measurement::Sum(_) => "studio-measure-sum",
+        Measurement::Average(_) => "studio-measure-mean",
+        Measurement::Least(_) => "studio-measure-least",
+        Measurement::Greatest(_) => "studio-measure-greatest",
+    };
+    t.get_with(key, "field", name)
 }
 
 fn decimal(t: &I18n, number: f64) -> String {
@@ -332,6 +357,7 @@ impl Heading {
             }
             // The database keeps a day as `YYYY-MM-DD`.
             (Holds::Day, Cell::Text(day)) => FileCell::Text(day),
+            (Holds::Moment, Cell::Text(moment)) => FileCell::Text(moment.replacen('T', " ", 1)),
             (_, cell) => FileCell::Text(self.holds.write(t, cell)),
         }
     }
@@ -357,6 +383,14 @@ impl Holds {
             (Self::Day, Cell::Text(day)) => match day.parse() {
                 Ok(date) => crate::patrons::shown(t, date),
                 Err(_) => day,
+            },
+            (Self::Moment, Cell::Text(moment)) => match moment.parse::<DateTime>() {
+                Ok(at) => format!(
+                    "{} {}",
+                    crate::patrons::shown(t, at.date()),
+                    at.strftime("%H:%M")
+                ),
+                Err(_) => moment,
             },
             (_, cell) => cell.to_string(),
         }

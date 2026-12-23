@@ -210,6 +210,10 @@ function rangeChip(name, read, show, title) {
   })];
 }
 
+// The filters the panel has no control for, "To fill in" among them (quality-rules.md,
+// item 19).
+const KEPT = "input[type=hidden]:is([name=f], [name=incomplete])";
+
 function filterChips() {
   const checked = [...form.querySelectorAll("input[type=checkbox][name=f]:checked")].map((box) =>
     chip(box.dataset.label ?? box.value, () => {
@@ -218,7 +222,7 @@ function filterChips() {
   );
   // The staff's deposit state is a radio, never a chip: the strip shows it as segmented
   // buttons (deposit.md, stage 5, items 15 and 22).
-  const kept = [...form.querySelectorAll("input[type=hidden][name=f]")].map((input) =>
+  const kept = [...form.querySelectorAll(KEPT)].map((input) =>
     chip(input.dataset.label ?? input.value, () => input.remove()),
   );
   return [...checked, ...kept];
@@ -231,7 +235,7 @@ function clearButton() {
   button.textContent = form.dataset.labelClear ?? "";
   button.addEventListener("click", () => {
     for (const box of form.querySelectorAll("input[type=checkbox][name=f]")) box.checked = false;
-    for (const input of form.querySelectorAll("input[type=hidden][name=f]")) input.remove();
+    for (const input of form.querySelectorAll(KEPT)) input.remove();
     for (const input of form.querySelectorAll("input[name=year_from], input[name=year_to], input[name=acquired_from], input[name=acquired_to]")) input.value = "";
     changed();
   });

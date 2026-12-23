@@ -96,6 +96,9 @@ impl CommandHandler for ElzevirHandler {
         // Last, the records announced above are read again for what the library expects of
         // a record (docs/specs/catalog/quality-rules.md, item 7).
         crate::quality_rules::refresh(tx)?;
+        // And the first copy an order brought puts its record before who catalogs it
+        // (item 27 there).
+        crate::titles_to_catalog::react(tx)?;
         Ok(output)
     }
 }
@@ -228,6 +231,7 @@ fn dispatch(
         WriteCommand::RoutingLists(command) => crate::routing_lists::apply(tx, command),
         WriteCommand::PrintSettings(command) => crate::print_settings::apply(tx, command),
         WriteCommand::LabelBatches(command) => crate::label_batches::apply(tx, command),
+        WriteCommand::ShelfInventory(command) => crate::shelf_inventory::apply(tx, command),
         WriteCommand::CardBatches(command) => crate::card_batches::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),

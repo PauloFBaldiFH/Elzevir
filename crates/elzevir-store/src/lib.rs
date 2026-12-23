@@ -13,7 +13,9 @@
 //! - **Effects** that must happen after a commit (reindexing, notices) are written to
 //!   `effect_outbox` inside the same transaction as the change that causes them.
 
+mod account_closing;
 mod account_messages;
+mod account_reductions;
 mod accounts;
 mod appearance;
 mod audit_entities;
@@ -109,6 +111,7 @@ mod order_line_suggestions;
 mod order_lines;
 mod order_receipt_undo;
 mod order_receipts;
+mod order_relations;
 mod order_transfers;
 mod own_ai_key;
 pub use elzevir::{can_review_mixed_import, cli_mixed_import_access, cli_operator_standing};
@@ -226,6 +229,7 @@ mod self_registration;
 mod serial_issues;
 mod serial_item_making;
 mod serial_settings;
+mod shelf_inventory;
 mod source_servers;
 mod suggestion_costs;
 mod suggestion_decisions;
@@ -246,6 +250,7 @@ mod patrons;
 mod pending;
 mod places;
 mod policy;
+mod policy_answers;
 mod preview;
 mod readers;
 mod receipts;
@@ -282,8 +287,10 @@ mod subscriptions;
 mod suggestions;
 mod summary_holdings_import;
 mod title_order;
+mod titles_to_catalog;
 mod trail;
 mod transfers;
+mod undo_checkout;
 mod vendor_contracts;
 mod vendor_index;
 mod vendors;

@@ -156,7 +156,7 @@ async fn ask(
         item: asked.item,
         patron: patron.map(|fields| {
             (
-                full_name(&fields.surname, fields.first_name.as_deref()),
+                full_name(&fields.surname, fields.called()),
                 fields.cardnumber,
             )
         }),
