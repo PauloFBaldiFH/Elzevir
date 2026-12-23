@@ -132,7 +132,7 @@ async fn open(
         Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
         _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Some(&(latest, _, _)) = history.revisions.first() else {
+    let Some(latest) = history.revisions.first().map(|last| last.number) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let draft = history.selected;
