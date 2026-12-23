@@ -152,7 +152,8 @@ fn named_in(cell: Option<Cell>, patrons: &mut BTreeSet<i64>) {
 }
 
 fn listed<'a>(patrons: impl IntoIterator<Item = &'a i64>) -> String {
-    Value::from_iter(patrons.into_iter().copied()).to_string()
+    let patrons: Value = patrons.into_iter().copied().collect();
+    patrons.to_string()
 }
 
 /// Those of these patrons who are still on file with their data.

@@ -167,8 +167,8 @@ impl Library {
     }
 }
 
-fn text(text: &str) -> Option<Cell> {
-    Some(Cell::Text(text.to_owned()))
+fn text(text: &str) -> Cell {
+    Cell::Text(text.to_owned())
 }
 
 #[test]
@@ -209,10 +209,13 @@ fn a_kept_result_opens_as_it_was_after_the_library_changed() {
     // Nobody anonymized before is by name, and they still count.
     let number = |number| Some(Cell::Integer(number));
     let mut lines = content.lines;
-    lines.sort_by_key(|line| line[0] == text("Fictional"));
+    lines.sort_by_key(|line| line[0] == Some(text("Fictional")));
     assert_eq!(
         lines,
-        [vec![None, number(1)], vec![text("Fictional"), number(2)]]
+        [
+            vec![None, number(1)],
+            vec![Some(text("Fictional")), number(2)]
+        ]
     );
     assert_eq!(content.totals, Some(vec![None, number(3)]));
     // One page of it.
