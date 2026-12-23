@@ -73,6 +73,7 @@ Task 8.1 is delivered in four parts:
     | delete invoices | `acquisition.delete_invoices` | `acqui/invoice.pl` |
     | delete baskets | `acquisition.delete_baskets` | `acqui/basket.pl` (`cud-delete`) |
     | basket groups | `acquisition.group_manage` | `acqui/basketgroup.pl` |
+    | gifts | `acquisition.order_receive` ([gifts](../acquisitions/gifts.md), item 13) | `acqui/orderreceive.pl`, for an order at price zero |
     | cataloguing | `editcatalogue.edit_catalogue` | `cataloguing/addbiblio.pl` |
     | minimal record at the desk | `editcatalogue.fast_cataloging` | `cataloguing/addbiblio.pl` with the framework `FA` |
     | library lists | `lists.edit_public_lists` | `virtualshelves/shelves.pl` on a public list |

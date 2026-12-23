@@ -155,7 +155,9 @@ pub fn koha_permissions(
             Permission::MergeInvoices => sub(ACQUISITION, "merge_invoices"),
             Permission::DeleteInvoices => sub(ACQUISITION, "delete_invoices"),
             // docs/specs/acquisitions/late-orders.md, item 15.
-            Permission::ReceiveOrders => sub(ACQUISITION, "order_receive"),
+            // Who receives orders receives gifts, which Koha orders at price zero
+            // (docs/specs/acquisitions/gifts.md, item 13).
+            Permission::ReceiveOrders | Permission::Gifts => sub(ACQUISITION, "order_receive"),
             Permission::DeleteBaskets => sub(ACQUISITION, "delete_baskets"),
             Permission::BasketGroups => sub(ACQUISITION, "group_manage"),
             // Koha deletes a record, and merges two, with the permission that edits them
