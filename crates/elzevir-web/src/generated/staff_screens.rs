@@ -2707,6 +2707,24 @@ pub(crate) const SCREEN_KEYS: &[ScreenKeyEntry] = &[
         allowed: crate::serials::subscriptions::sees_subscriptions,
     },
     ScreenKeyEntry {
+        screen: "/equipe/aquisicao/linhas/{id}",
+        keys: "↑ ↓ ← →",
+        label_key: "keys-relation-move",
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/aquisicao/linhas/{id}",
+        keys: "C",
+        label_key: "keys-relation-list",
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    ScreenKeyEntry {
+        screen: "/equipe/aquisicao/linhas/{id}",
+        keys: "Esc",
+        label_key: "keys-relation-back",
+        allowed: crate::order_line_pages::keeps_order_lines,
+    },
+    ScreenKeyEntry {
         screen: "/equipe/acervo",
         keys: "↑ ↓",
         label_key: "keys-block-rows",

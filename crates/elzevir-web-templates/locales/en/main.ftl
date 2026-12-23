@@ -11083,6 +11083,35 @@ order-line-remove = Remove this line
 order-line-saved = The line was saved.
 order-line-read-only = Only staff who manage the basket change its lines, and only while the basket is open.
 order-line-status = Status
+order-line-relations = What this order is related to
+relation-column-origin = Where it comes from
+relation-column-result = What came of it
+relation-kind-suggestion = Suggestion
+relation-line-number = Line { $number }
+relation-line-copies = { $received } of { $quantity } received
+relation-order-of = order of
+relation-ordered-as = ordered in
+relation-in-basket = in the basket
+relation-has-line = has the line
+relation-paid-by = paid by
+relation-pays-for = pays for
+relation-part-of = part of
+relation-received-in-part = received in part
+relation-received-on = received on
+relation-received = brought
+relation-buys = buys
+relation-bought-by = bought by
+relation-from-line = made from
+relation-broken-cancelled = cancelled
+relation-part-copies = { $count ->
+    [one] { $count } copy
+   *[other] { $count } copies
+}
+relation-part-invoice = on invoice { $number }
+relation-more-parts = { $count ->
+    [one] { $count } other part received
+   *[other] { $count } other parts received
+}
 order-line-status-new = new
 order-line-status-ordered = ordered
 order-line-status-partial = partly received
