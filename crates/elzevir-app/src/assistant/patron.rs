@@ -184,7 +184,10 @@ pub(super) fn run(tools: &Toolbox<'_>, references: &References, asked: &Asked) -
     let account = loans.account(id).map_err(unavailable)?;
     let mut numbers = Numbers {
         enrolment_ends: patron.fields.expires,
-        waited_for: loans.loans_held_by_others(id).map_err(unavailable)?.len(),
+        waited_for: loans
+            .loans_held_by_others(id, now)
+            .map_err(unavailable)?
+            .len(),
         holds: holds.len(),
         holds_ready: holds
             .iter()

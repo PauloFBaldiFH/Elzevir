@@ -68,6 +68,8 @@
         css: false,
         sounds: false,
         comments: false,
+        // Undo brings a deleted block back.
+        trashcan: false,
       });
     },
   };

@@ -20,6 +20,7 @@ use elzevir_app::order_receipts::{
     LineReceipt, MAX_RECEIPT_NOTE, ReceiptPrice, Received, SuggestionReceived, ticked_items,
 };
 use elzevir_app::purchase_suggestions::{MAX_REASON_CHARS, SuggestionId};
+use elzevir_app::quality_rules::{FIRST_COPY_RECEIVED, FirstCopy};
 use elzevir_app::staff::StaffId;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::amount::Amount;
@@ -36,6 +37,7 @@ use elzevir_domain::acquisitions::receiving_price::{
 };
 use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_domain::suggestion::SuggestionStatus;
+use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::record_changed;
@@ -144,10 +146,47 @@ pub(crate) fn receive(tx: &WriteTx<'_>, receipt: &LineReceipt) -> Checked<Invoic
     {
         record_changed(tx, instance).map_err(CommandFailed::from)?;
     }
+    if let Some(instance) = line.instance.filter(|_| !line.subscription) {
+        announce_first_copy(tx, instance, received, receipt.received_on)?;
+    }
     Ok(InvoiceOutput::Received(Received {
         line: (receipt.line, line.row_version + 1),
         split,
     }))
+}
+
+/// Says that `received` brought the first copy the library has of `instance`: no other
+/// line of it was received, and it has no Item that came another way
+/// (docs/specs/catalog/quality-rules.md, items 24 and 27).
+fn announce_first_copy(
+    tx: &WriteTx<'_>,
+    instance: InstanceId,
+    received: LineId,
+    day: Date,
+) -> Checked<()> {
+    let first: bool = tx
+        .connection()
+        .prepare_cached(
+            "SELECT NOT EXISTS (
+                 SELECT 1 FROM order_lines l JOIN order_line_receipts r ON r.line_id = l.id
+                 WHERE l.instance_id = ?1 AND l.id <> ?2 AND r.received_on IS NOT NULL)
+             AND NOT EXISTS (
+                 SELECT 1 FROM items i WHERE i.instance_id = ?1
+                     AND i.id NOT IN (SELECT item_id FROM order_line_items))",
+        )
+        .and_then(|mut read| read.query_row(params![instance.0, received.0], |row| row.get(0)))
+        .map_err(storage)?;
+    if first {
+        tx.emit_effect(
+            FIRST_COPY_RECEIVED,
+            &FirstCopy {
+                instance,
+                received_on: Some(day),
+            },
+        )
+        .map_err(CommandFailed::from)?;
+    }
+    Ok(())
 }
 
 /// Whether the account of this command already recorded, for order line `line`, a command
