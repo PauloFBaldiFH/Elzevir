@@ -420,6 +420,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::RenewalDebtLimit => row.renewal_debt_limit.is_some(),
         ChoiceKey::HoldDebtLimit => row.hold_debt_limit.is_some(),
         ChoiceKey::OverdueFineCap => row.overdue_fine_cap.is_some(),
+        ChoiceKey::RequirePaymentMethod => row.require_payment_method.is_some(),
         ChoiceKey::AllowFineOverride => row.allow_fine_override.is_some(),
         ChoiceKey::AllFinesNeedOverride => row.all_fines_need_override.is_some(),
         ChoiceKey::OverduesBlockRenewing => row.overdues_block_renewing.is_some(),
@@ -456,6 +457,7 @@ const fn saved(row: &CirculationRow, choice: ChoiceKey) -> bool {
         ChoiceKey::HoldPlacedLibraryEmail => row.hold_placed_library_email.is_some(),
         ChoiceKey::PrintNoticesMaxLines => row.print_notices_max_lines.is_some(),
         ChoiceKey::EmailOverduesNoEmail => row.email_overdues_no_email.is_some(),
+        ChoiceKey::PatronFoldedFields => row.patron_folded_fields.is_some(),
         ChoiceKey::DependentPrefillFields => row.dependent_prefill_fields.is_some(),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => {
             row.update_expiry_date_on_category_change.is_some()

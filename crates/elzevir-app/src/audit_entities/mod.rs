@@ -872,6 +872,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::QueueAccountMessage { .. }
         | CirculationCommand::AutoRenew { .. } => Touched::Nothing(Untouched::Run),
         CirculationCommand::ChangeStatusName(_)
+        | CirculationCommand::ChangePaymentMethod(_)
         | CirculationCommand::ChangeCancellationReason(_)
         | CirculationCommand::SetNoticeText { .. }
         | CirculationCommand::MigrateKohaNoticeTexts(_)

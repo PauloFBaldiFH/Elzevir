@@ -76,6 +76,9 @@ pub enum CirculationCommand {
     ReduceCharge(ReduceCharge),
     /// Pays debts with the credits waiting (docs/specs/circulation/account.md, item 40).
     UseCredits(UseCredits),
+    /// Adds, renames or removes a method the library receives payments in
+    /// (docs/specs/circulation/account.md, item 50).
+    ChangePaymentMethod(crate::patron_payment_methods::PaymentMethodChange),
     /// Changes the lost, damaged or withdrawn status of an Item
     /// (docs/specs/circulation/lost-items.md).
     SetItemStatus(crate::item_status::ItemStatusChange),
@@ -320,6 +323,7 @@ impl CirculationCommand {
             }) => "circ.discount",
             Self::ReduceCharge(_) => "circ.refund",
             Self::UseCredits(_) => "circ.use_credits",
+            Self::ChangePaymentMethod(_) => "circ.change_payment_method",
             Self::SetItemStatus(_) => "circ.set_item_status",
             Self::Transfer(_) => "circ.transfer",
             Self::CancelTransfer(_) => "circ.cancel_transfer",
@@ -528,6 +532,8 @@ pub enum CirculationOutput {
     Restricted(crate::restrictions::RestrictionId),
     /// A restriction type was added, renamed or removed.
     RestrictionTypeChanged,
+    /// A payment method was added, renamed or removed.
+    PaymentMethodChanged,
     /// An Item was set aside for a hold.
     HoldSetAside(SetAside),
     /// How many waiting holds were cancelled for being past their last day.
@@ -717,6 +723,9 @@ pub enum CirculationRefusal {
     /// The credits were not used.
     #[error(transparent)]
     UseCredits(#[from] UseCreditsRefusal),
+    /// The register of payment methods was not changed.
+    #[error(transparent)]
+    PaymentMethod(#[from] crate::patron_payment_methods::PaymentMethodRefusal),
     /// A hold was refused, or could not be cancelled.
     #[error(transparent)]
     Hold(#[from] HoldRefused),
@@ -787,6 +796,7 @@ impl CirculationRefusal {
             Self::Manual(refusal) => refusal.message_key(),
             Self::Reduce(refusal) => refusal.message_key(),
             Self::UseCredits(refusal) => refusal.message_key(),
+            Self::PaymentMethod(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
             Self::Transfer(refusal) => refusal.message_key(),
             Self::Reason(refusal) => refusal.message_key(),

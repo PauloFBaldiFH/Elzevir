@@ -23,16 +23,23 @@
 8. **Active patrons.** For each home branch and category, count non-anonymized patrons and, within that group, active patrons who checked out an item on or after the given date.
 9. Each patron stores the date of their last checkout (`patrons.last_issued_on`, migration 68, as a checkout marks Koha's `borrowers.lastseen`). Each checkout updates it, including desk, self-checkout, and Koha migration. Migration fills the date from checkouts that still had a patron. "Active since a date" means the last checkout occurred on or after that date, so the count is exact without retaining history. A checkout that was undone ([checkout](../circulation/checkout.md), items 38 to 43) counts nowhere, and gives the date back.
 
+### Payments
+
+9a. **Payments received by method** (evolution roadmap item `W2-13`). For a period, the payments received from patrons ([account](../circulation/account.md), items 35 and 51), by the branch they were received at and by payment method: how many and how much. A payment without a method counts under "Not stated". A voided payment counts for nothing. Write-offs, replacements and compensations receive no money and are not here.
+9b. The refunds handed to the patron (account, item 46) are money that left. They have a row of their own in each branch and a column of their own, so what was received and what was handed back are never mixed in one figure.
+9c. Rows go by branch name (no branch last), then by method ("Not stated", then the refunds, last), then the total. The totals equal the sums of the account entries they come from. It has no patron data.
+9d. It is read by staff who receive payments. Another account does not see the form, and gets the reason with a 403 when it asks for the address. Koha: `reports/cash_register_stats.pl`.
+
 ### Screen
 
-10. **Reports** at `/equipe/relatorios` are available to any signed-in staff member and contain only counts, without patron data. The link is in the Reports module in the navigation bar.
-11. The page has a form for each report. Circulation asks for a period (the first day of the month through today by default). Collection asks for nothing. Patrons asks for the start date (one year before today by default). The requested report appears in a table below the forms.
-12. Each table has a "Download CSV" link for the same report: `relatorio-circulacao.csv`, `relatorio-acervo.csv`, or `relatorio-leitores.csv`. It includes headers and text in the page language, the total row, and the inventory CSV cell rules (quoting and an `'` before values a spreadsheet would read as formulas).
+10. **Reports** at `/equipe/relatorios` are available to any signed-in staff member, except the payments (item 9d), and contain only counts, without patron data. The link is in the Reports module in the navigation bar.
+11. The page has a form for each report. Circulation asks for a period (the first day of the month through today by default). Collection asks for nothing. Patrons asks for the start date (one year before today by default). Payments asks for a period, as circulation does. The requested report appears in a table below the forms.
+12. Each table has a "Download CSV" link for the same report: `relatorio-circulacao.csv`, `relatorio-acervo.csv`, `relatorio-leitores.csv`, or `relatorio-recebido.csv`. It includes headers and text in the page language, the total row, and the inventory CSV cell rules (quoting and an `'` before values a spreadsheet would read as formulas).
 13. An invalid date, reversed period, or unknown report returns to the page with a message (422).
 
 ### Institutional scope
 
-The three fixed reports aggregate data from all branches in the institution.
+The fixed reports aggregate data from all branches in the institution.
 The branch selected at the desk identifies where the circulation operation
 occurred. Staff interface permissions apply across the institution. The page and CSV check current `staff_interface`
 permission on each request. The studio also requires `report_studio`.
@@ -81,7 +88,7 @@ elzevir staff report-branch --data-dir ./data --login ana --branch 2 --revoke
 ```
 
 Assignments apply to individual loan reports and the Studio circulation template.
-The three fixed aggregate reports retain their institution-wide scope.
+The fixed aggregate reports retain their institution-wide scope.
 
 ### Daily returns
 
@@ -627,7 +634,7 @@ Blocks over the catalog run on the whole collection, from the editor as from the
 
 ## Loans in a report
 
-> Status: `RS4-01`, first part. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. The index by day of issue is the second part. The patron of a loan comes with `RS4-02`.
+> Status: `RS4-01`. Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. The patron of a loan comes with `RS4-02`.
 
 1. **One row for each loan**, open or returned. The desk keeps the open ones in a table and moves each to another when it comes back; a report reads the two one after the other, so a loan is there once before and after. A loan declared lost and closed is a returned one, as in the History of the Item.
 2. **Fields.**
@@ -648,7 +655,7 @@ Blocks over the catalog run on the whole collection, from the editor as from the
 4. **Who reads them.** Whoever operates the desk, and only the loans that one of the account's [report branches](#report-branches) lent or received: the rules of the lists of [open loans](#individual-open-loans) and of [daily returns](#daily-returns), together. The page names those branches ("Report result", item 6).
 5. **On an Item.** "On loan" and "times lent" are facts of the Item: every branch counts and no permission of the desk is asked, as the catalog already shows whether an Item is out. The list of an Item's loans, which a filter can look into ("lent since March", "never lent"), has only the loans of item 4 and asks for the desk. So "never lent" by the list means never by these branches, and "times lent" equal to zero means never.
 6. **The count agrees.** Tests compare the loans of a period with the two tables counted by hand, before and after a return.
-7. **Cost.** Each table is read once, and a test of the loans of an Item uses the index each table has by Item, without going through the whole history. A test reads the plan.
+7. **Cost.** Each table is read once, and a test of the loans of an Item uses the index each table has by Item, without going through the whole history. Each table also has an index by the day of issue, so a report of a period reads the loans of that period and no others. A test reads the plan of each.
 
 ## Reporting Studio • first analytical surface
 

@@ -409,6 +409,9 @@
     name of who uses a preferred name ([patrons](../circulation/patrons.md),
     item 71). It has no preview: it changes
     what a list says, not a record.
+    `patron_folded_fields` says which fields the desk form keeps folded
+    ([patron form](../circulation/patron-form.md), items 11 to 14), from Koha's
+    `CollapseFieldsPatronAddForm` and `PatronQuickAddFields`. It has no preview: it changes how a form is drawn.
     `notice_email` says which of a patron's two addresses the notices go to,
     from Koha's three preferences on the same question
     ([patrons](../circulation/patrons.md), items 75 to 81). It has no preview: it changes the next notices, not a
@@ -503,6 +506,13 @@
     `itemBarcodeFallbackSearch`: whether a code no Item has is looked for in
     the catalog at the checkout. Migration 262 adds the column. It has no
     impact preview, because it changes no loan and no record.
+
+28. **`require_payment_method`** (evolution roadmap item `W2-13`;
+    [the patron's account](../circulation/account.md), item 54), in the group
+    "Debt and fines", comes from `RequirePaymentType`: yes or no, no by
+    default. Saving it asks for a reason, as every choice about money does.
+    It has no impact preview: it changes no loan, hold or debt, only
+    what the desk must say from then on.
 
 ## 2. Koha origins
 
