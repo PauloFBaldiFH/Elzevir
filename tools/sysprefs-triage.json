@@ -2084,9 +2084,9 @@
       "nota": "The words searched are not marked. A record is also found by the stem of the word, by a variant form of a name and by a subject that shows only on its page, so marking the typed text alone would mislead about why it came."
     },
     "NoticeBcc": {
-      "destino": "planejada",
-      "item": "W2-25",
-      "nota": "No hidden copy of the notices goes to the library: the queue keeps each one with its text and result (notices.md). An outside copy sends personal data to one more mailbox, so it is decided with the notice center."
+      "destino": "config",
+      "campo": "[notices] notice_copy_to",
+      "nota": "See docs/specs/circulation/notices.md, items 18d and 18e."
     },
     "NoticesLog": {
       "destino": "fixo",
@@ -3131,7 +3131,7 @@
     "RedirectGuaranteeEmail": {
       "destino": "planejada",
       "item": "W2-25",
-      "nota": "Notices go only to the patron. A copy to the guarantor comes with the missing notices, and for minors with card `X-02`."
+      "nota": "Notices go only to the patron. A copy to the guarantor waits for the legal review of card `X-02`, because it is about minors (Paulo, 2026-12-22)."
     },
     "RedirectToSoleResult": {
       "destino": "interface",

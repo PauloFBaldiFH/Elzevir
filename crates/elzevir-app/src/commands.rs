@@ -767,6 +767,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::AnswerPolicy(_) => "patrons.answer_policy",
         PatronCommand::CloseAccount(_) => "patrons.close_account",
         PatronCommand::Message(command) => command.kind(),
+        PatronCommand::Batch(command) => command.kind(),
     }
 }
 
