@@ -281,10 +281,23 @@ date: 2026-12-22
 
 With `RestrictPatronsWithFailedNotices` on, Koha restricts the patron of every e-mail or SMS that failed, whatever the reason but a repeated message, and its daily job reads the failures of the last seven days again, so a patron freed by the staff is restricted again for the same notice. Elzevir restricts when the notice fails, once, and only when the record has no address, the address cannot be read, or the mail server says that nobody receives there. A wrong server password, a missing phone channel, or a refusal by a phone channel restricts nobody, because the fault may be the library's ([notices](specs/circulation/notices.md), items 17b and 17c).
 
-## DEV-0020: A discount on a fine still growing does not start a second fine
+## DEV-0020: A checkout made by mistake can be undone
 
 ```deviation
 id: DEV-0020
+area: circulacao
+koha: C4::Circulation::AddIssue, C4::Reserves::MoveReserve
+scenarios: crates/elzevir-store/tests/checkout_policy_choices/undo.rs
+decided_by: Paulo (ADR 0024, accepted on 2026-12-20, option A on both choices)
+date: 2026-12-20
+```
+
+Koha has no undo; a mistaken checkout is corrected by a check-in, which counts a checkout and a check-in in the statistics, keeps the loan in the reading history, and does not give back the hold the checkout filled. Elzevir undoes a checkout within the same service while nothing else happened to it: the Item, the hold and the statistics are as before, and `audit_log` keeps both operations ([checkout](specs/circulation/checkout.md), items 38 to 43; [ADR 0024](adr/0024-undoing-a-checkout.md)).
+
+## DEV-0021: A discount on a fine still growing does not start a second fine
+
+```deviation
+id: DEV-0021
 area: multas
 koha: Koha::Account::Line::reduce, C4::Overdues::UpdateFine
 scenarios: crates/elzevir-store/tests/checkout_reductions/mod.rs
@@ -294,10 +307,10 @@ date: 2026-12-21
 
 Koha writes `DISCOUNTED` or `REFUNDED` over the state of the charge. `UpdateFine` looks for the growing fine of a loan by its state `UNRETURNED`, so after a discount it finds none and charges the whole fine again in a new line, as seen on the oracle (`tools/koha-parity/manual_account.pl`: a fine of 2.00, a discount of 1.00 and one more day leave 4.00 owed for a fine of 3.00). Elzevir keeps the state of the charge. The fine goes on growing from its own amount and the discount stays ([account](specs/circulation/account.md), item 49). For a charge that no longer grows, the amounts are the same as Koha's.
 
-## DEV-0021: A refund gives back only what somebody gave, and works on a charge partly paid
+## DEV-0022: A refund gives back only what somebody gave, and works on a charge partly paid
 
 ```deviation
-id: DEV-0021
+id: DEV-0022
 area: multas
 koha: Koha::Account::Line::reduce, Koha::Account::Line::payout, members/boraccount.pl
 scenarios: crates/elzevir-store/tests/checkout_reductions/mod.rs

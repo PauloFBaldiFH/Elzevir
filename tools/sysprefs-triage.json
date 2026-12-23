@@ -3049,14 +3049,13 @@
       "nota": "They are styles for slips printed by the browser. A receipt is a PDF whose template the library may replace (receipts.md, item 5)."
     },
     "PrivacyPolicyConsent": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The page \"Privacy\" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account."
+      "destino": "escolha",
+      "nota": "`circulation.privacy.policy_consent` of data/elzevir/policy-choices.json, in the group \"Privacy\" (docs/specs/opac/privacy-policy-consent.md, item 2), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "PrivacyPolicyURL": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The page \"Privacy\" (patron-account.md, items 64 to 70) says what the library keeps and for how long, and asks for no consent to a policy of the library. The consent, with the address of the policy, comes with the complete account."
+      "destino": "config",
+      "campo": "[privacy] policy_url",
+      "nota": "An http or https address; any other value stays for review. See docs/specs/opac/privacy-policy-consent.md, items 1 and 12."
     },
     "ProcessingFeeNote": {
       "destino": "planejada",
@@ -3908,9 +3907,8 @@
       "nota": "Every renewal counts for one limit, that of the circulation rule (rules.md). A second limit, for renewals nobody saw the item for, only matters where patrons renew many times from home."
     },
     "UnsubscribeReflectionDelay": {
-      "destino": "planejada",
-      "item": "W2-26",
-      "nota": "The card brings the request of a patron to be erased, which staff answer. The days to change their mind come with it."
+      "destino": "escolha",
+      "nota": "`circulation.privacy.unsubscribe_reflection_days` of data/elzevir/policy-choices.json, in the group \"Privacy\" (docs/specs/opac/privacy-policy-consent.md, items 14 to 18), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateExpiryDateOnCategoryChange": {
       "destino": "escolha",

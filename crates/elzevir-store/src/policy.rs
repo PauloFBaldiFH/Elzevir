@@ -17,6 +17,7 @@ use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron::{AgeLimit, CardLength};
 use elzevir_domain::patron_form::{FormFields, PatronForm};
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, MoneyLimit};
+use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::service_idle::ServiceIdle;
 use elzevir_domain::suspension::SuspensionsCalendar;
@@ -92,23 +93,22 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
             "SELECT return_before_expiry, checkout_debt_limit, renewal_debt_limit,
                     hold_debt_limit, overdue_fine_cap, row_version, allow_fine_override,
                     all_fines_need_override, overdues_block_renewing, fines_calendar,
-                    fines_include_grace_period, charge_fines_on_closed_days,
-                    suspensions_calendar, cumulative_restriction_periods,
-                    overdue_notice_calendar, decrease_loan_high_holds,
-                    decrease_loan_high_holds_control, decrease_loan_high_holds_value,
-                    decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
-                    membership_expiry_days_notice, hold_reminder_days, welcome_email,
-                    password_change_email, payment_receipt_email, patron_required_fields,
-                    patron_hidden_fields, service_idle, renewal_notice,
-                    hold_placed_patron_email, hold_placed_library_email,
-                    print_notices_max_lines, email_overdues_no_email,
-                    item_barcode_fallback_search, notify_borrower_departure,
-                    cardnumber_shortest, cardnumber_longest, dependent_prefill_fields,
-                    update_expiry_date_on_category_change,
-                    update_messaging_prefs_on_category_change, restrict_failed_notices,
-                    patron_changes_pickup, patron_loan_notes, patron_age_restriction,
-                    patron_self_registration_age_restriction, show_patron_first_name,
-                    notice_email, require_payment_method
+                    fines_include_grace_period, charge_fines_on_closed_days, suspensions_calendar,
+                    cumulative_restriction_periods, overdue_notice_calendar,
+                    decrease_loan_high_holds, decrease_loan_high_holds_control,
+                    decrease_loan_high_holds_value, decrease_loan_high_holds_duration,
+                    decrease_loan_high_holds_ignore_statuses, membership_expiry_days_notice,
+                    hold_reminder_days, welcome_email, password_change_email,
+                    payment_receipt_email, patron_required_fields, patron_hidden_fields,
+                    service_idle, renewal_notice, hold_placed_patron_email,
+                    hold_placed_library_email, print_notices_max_lines, email_overdues_no_email,
+                    notify_borrower_departure, cardnumber_shortest, cardnumber_longest,
+                    dependent_prefill_fields, update_expiry_date_on_category_change,
+                    update_messaging_prefs_on_category_change, item_barcode_fallback_search,
+                    restrict_failed_notices, patron_changes_pickup, patron_loan_notes,
+                    patron_age_restriction, patron_self_registration_age_restriction,
+                    show_patron_first_name, notice_email, policy_consent,
+                    unsubscribe_reflection_days, require_payment_method
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -150,21 +150,21 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     payment_receipt_email: row.get(24)?,
                     patron_required_fields: form_fields(row, 25)?,
                     patron_hidden_fields: form_fields(row, 26)?,
-                    notify_borrower_departure: whole(row, 34)?,
-                    cardnumber_shortest: whole(row, 35)?,
-                    cardnumber_longest: whole(row, 36)?,
-                    dependent_prefill_fields: text(row, 37)?
+                    notify_borrower_departure: whole(row, 33)?,
+                    cardnumber_shortest: whole(row, 34)?,
+                    cardnumber_longest: whole(row, 35)?,
+                    dependent_prefill_fields: text(row, 36)?
                         .as_deref()
                         .map(SharedFields::from_names),
-                    update_expiry_date_on_category_change: on_change(row, 38)?,
-                    update_messaging_prefs_on_category_change: on_change(row, 39)?,
+                    update_expiry_date_on_category_change: on_change(row, 37)?,
+                    update_messaging_prefs_on_category_change: on_change(row, 38)?,
                     service_idle: text(row, 27)?.as_deref().and_then(ServiceIdle::from_name),
                     renewal_notice: row.get(28)?,
                     hold_placed_patron_email: row.get(29)?,
                     hold_placed_library_email: row.get(30)?,
                     print_notices_max_lines: whole(row, 31)?,
                     email_overdues_no_email: row.get(32)?,
-                    item_barcode_fallback_search: row.get(33)?,
+                    item_barcode_fallback_search: row.get(39)?,
                     restrict_failed_notices: row.get(40)?,
                     patron_changes_pickup: text(row, 41)?
                         .as_deref()
@@ -173,11 +173,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     patron_age_restriction: whole(row, 43)?,
                     patron_self_registration_age_restriction: whole(row, 44)?,
                     show_patron_first_name: row.get(45)?,
-                    notice_email: row
-                        .get::<_, Option<String>>(46)?
-                        .as_deref()
-                        .and_then(NoticeEmail::from_name),
-                    require_payment_method: row.get::<_, Option<i64>>(47)?.map(|saved| saved != 0),
+                    notice_email: text(row, 46)?.as_deref().and_then(NoticeEmail::from_name),
+                    policy_consent: text(row, 47)?.as_deref().and_then(PolicyConsent::from_name),
+                    unsubscribe_reflection_days: whole(row, 48)?,
+                    require_payment_method: row.get(49)?,
                 })
             },
         )

@@ -4,7 +4,9 @@
 //! is the names of the product, amounts, and days.
 
 use elzevir_app::material::{CarrierKind, ContentKind};
-use elzevir_app::reports::definition::{Checked, Column, Measure, Measurement, Reach, Show};
+use elzevir_app::reports::definition::{
+    Checked, Column, ListColumn, Measure, Measurement, Reach, ReachMany, Read, Show, Shown,
+};
 use elzevir_app::reports::file::FileCell;
 use elzevir_app::reports::model::{Field, FixedList, Kind, Relation};
 use elzevir_app::reports::run::ReportPage;
@@ -115,16 +117,19 @@ pub(super) struct View {
 
 impl View {
     /// As the form sends it. A value it does not offer stands for the one it starts with.
-    pub(super) fn read(page: Option<&str>, size: Option<&str>, sort: Option<&str>) -> Self {
-        let number = |text: Option<&str>| text.and_then(|text| text.parse::<u64>().ok());
-        let sort = sort.and_then(|sort| {
+    /// The heading pressed is `sort`, and the order the lines had, which every button sends,
+    /// is `sorted`: a browser sends both, so one name for the two would lose the first.
+    pub(super) fn read<'a>(field: impl Fn(&'static str) -> Option<&'a str>) -> Self {
+        let number = |name| field(name).and_then(|text| text.parse::<u64>().ok());
+        let pressed = field("sort").filter(|sort| !sort.is_empty());
+        let sort = pressed.or_else(|| field("sorted")).and_then(|sort| {
             let column = sort.strip_prefix('-');
             let place: usize = column.unwrap_or(sort).parse().ok()?;
             Some((place.checked_sub(1)?, column.is_some()))
         });
         Self {
-            page: number(page).unwrap_or(1).max(1),
-            size: number(size)
+            page: number("page").unwrap_or(1).max(1),
+            size: number("size")
                 .filter(|size| SIZES.contains(size))
                 .unwrap_or(SIZE),
             sort,
@@ -177,7 +182,12 @@ impl View {
 /// Every column of a report, in order.
 pub(super) fn headings(t: &I18n, report: &Checked) -> Vec<Heading> {
     match &report.definition().show {
-        Show::Rows(rows) => rows.columns.iter().map(|column| field(t, column)).collect(),
+        Show::Rows(rows) => (rows.columns.iter())
+            .map(|column| match column {
+                Shown::Field(column) => field(t, column),
+                Shown::List(column) => list(t, column),
+            })
+            .collect(),
         Show::Summary(summary) => (summary.groups.iter().map(|group| field(t, group)))
             .chain(summary.measures.iter().map(|of| measure(t, of)))
             .collect(),
@@ -249,10 +259,42 @@ fn holds(t: &I18n, kind: Kind) -> Holds {
     }
 }
 
+/// A column over a list: its name comes first, because a Work has several.
+fn list(t: &I18n, column: &ListColumn<Reach, ReachMany>) -> Heading {
+    let ListColumn { list, read, title } = column;
+    let list = t.get(list.of.many.label);
+    let Heading { text, holds } = match read {
+        Read::Joined(field) => Heading {
+            text: format!("{list} · {}", named(t, field)),
+            holds: Holds::AsIs,
+        },
+        // How many rows it has needs no field to say it.
+        Read::Measure(of @ Measurement::Count(field))
+            if field.field.kind == Kind::Identifier && field.steps.is_empty() =>
+        {
+            measured(t, of, &list)
+        }
+        Read::Measure(of) => measured(t, of, &format!("{list} · {}", named(t, of.field()))),
+    };
+    Heading {
+        text: title.clone().unwrap_or(text),
+        holds,
+    }
+}
+
 fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
-    let of = measure.of.field();
-    let kind = of.field.kind;
-    let (key, holds) = match measure.of {
+    let Measure { of, title } = measure;
+    let Heading { text, holds } = measured(t, of, &named(t, of.field()));
+    Heading {
+        text: title.clone().unwrap_or(text),
+        holds,
+    }
+}
+
+/// A measurement of what `name` says.
+fn measured(t: &I18n, of: &Measurement<Reach>, name: &str) -> Heading {
+    let kind = of.field().field.kind;
+    let (key, holds) = match of {
         Measurement::Count(_) => ("studio-measure-count", Holds::AsIs),
         Measurement::Distinct(_) => ("studio-measure-distinct", Holds::AsIs),
         Measurement::Sum(_) => ("studio-measure-sum", holds(t, kind)),
@@ -261,11 +303,10 @@ fn measure(t: &I18n, measure: &Measure<Reach>) -> Heading {
         Measurement::Least(_) => ("studio-measure-least", holds(t, kind)),
         Measurement::Greatest(_) => ("studio-measure-greatest", holds(t, kind)),
     };
-    let text = measure.title.clone().unwrap_or_else(|| {
-        let field = named(t, of);
-        t.get_with(key, "field", &field)
-    });
-    Heading { text, holds }
+    Heading {
+        text: t.get_with(key, "field", name),
+        holds,
+    }
 }
 
 fn decimal(t: &I18n, number: f64) -> String {

@@ -1,14 +1,17 @@
--- Undo migration 282 (the choice to require a payment method).
+-- Undo migration 283 (the choice to require a payment method).
 ALTER TABLE circulation_settings DROP COLUMN require_payment_method;
--- Undo migration 281 (the methods payments are received in).
+-- Undo migration 282 (the methods payments are received in).
 DROP TABLE IF EXISTS patron_payment_methods;
 ALTER TABLE account_lines DROP COLUMN payment_method;
--- Undo migration 280 (the permissions to discount and to refund a charge).
+-- Undo migration 281 (the permissions to discount and to refund a charge).
 DELETE FROM staff_permissions WHERE permission IN ('discount', 'refund');
 DELETE FROM staff_profile_permissions WHERE permission IN ('discount', 'refund');
--- Undo migration 279 (the permission to post manual charges and credits).
+-- Undo migration 280 (the permission to post manual charges and credits).
 DELETE FROM staff_permissions WHERE permission = 'manual_charges';
 DELETE FROM staff_profile_permissions WHERE permission = 'manual_charges';
+-- Undo migration 279 (its columns go with `patron_erasure_requests` and
+-- `circulation_settings` below).
+DROP TABLE patron_policy_answers;
 -- Undo migration 278 (its choice goes with `circulation_settings` below).
 ALTER TABLE patrons DROP COLUMN second_email;
 -- Undo migration 277 (its choice goes with `circulation_settings` below).

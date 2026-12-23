@@ -447,7 +447,30 @@ pub(crate) fn add_notice_email_column(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &NOTICE_EMAIL_COLUMN)
 }
 
-/// Whether a payment states its method (migration 282; account.md, item 54); empty means
+/// What the library asks about its privacy policy and what follows a refusal
+/// (docs/specs/opac/privacy-policy-consent.md); empty means Koha's value.
+const PRIVACY_CHOICE_COLUMNS: [(&str, &str); 2] = [
+    // Whether patrons are asked to accept it (item 2), by the choice's own name.
+    (
+        "policy_consent",
+        "ALTER TABLE circulation_settings ADD COLUMN policy_consent TEXT
+         CHECK (policy_consent IN ('not_asked', 'Permissive', 'Enforced'))",
+    ),
+    // How many days a patron has to change their mind before the account is closed (item 14).
+    (
+        "unsubscribe_reflection_days",
+        "ALTER TABLE circulation_settings ADD COLUMN unsubscribe_reflection_days INTEGER
+         CHECK (unsubscribe_reflection_days BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Adds the columns of those choices that the row lacks (schema.rs,
+/// `POLICY_ANSWERS_VERSION`).
+pub(crate) fn add_privacy_choice_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PRIVACY_CHOICE_COLUMNS)
+}
+
+/// Whether a payment states its method (migration 283; account.md, item 54); empty means
 /// Koha's default, no.
 const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
     "require_payment_method",
@@ -455,7 +478,7 @@ const PAYMENT_METHOD_COLUMN: [(&str, &str); 1] = [(
          CHECK (require_payment_method IN (0, 1))",
 )];
 
-/// Migration 282: adds the column of the choice to require a payment method.
+/// Migration 283: adds the column of the choice to require a payment method.
 pub(crate) fn add_payment_method_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PAYMENT_METHOD_COLUMN)
 }
@@ -558,6 +581,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RestrictFailedNotices => "restrict_failed_notices",
         ChoiceKey::PatronChangesPickup => "patron_changes_pickup",
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
+        ChoiceKey::PolicyConsent => "policy_consent",
+        ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::DecreaseLoanHighHoldsIgnoreStatuses => {
             "decrease_loan_high_holds_ignore_statuses"
         }
@@ -763,6 +788,9 @@ fn notice_impact(
             crate::restrictions::impact(connection).map(Some)
         }
         (ChoiceKey::ServiceIdle, ChoiceValue::Option(_)) => Ok(Some(Impact::NextServices)),
+        (ChoiceKey::PolicyConsent, ChoiceValue::Option(name)) if name.0 != "not_asked" => {
+            crate::policy_answers::impact(connection).map(Some)
+        }
         // A value of another type: `check` refuses it before any write.
         (_, _) => Ok(None),
     }
@@ -801,6 +829,11 @@ impl ElzevirStore {
             }
             (ChoiceKey::NotifyBorrowerDeparture, ChoiceValue::WholeNumber(days)) => {
                 departure_impact(connection, &self.circulation, at.date(), days).map(Some)
+            }
+            (ChoiceKey::UnsubscribeReflectionDays, ChoiceValue::WholeNumber(days)) => {
+                let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+                let asks = policy.policy_consent().value.asks();
+                crate::account_closing::impact(connection, at, days, asks)
             }
             _ => notice_impact(connection, choice, value, at.date()),
         }
