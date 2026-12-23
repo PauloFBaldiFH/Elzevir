@@ -30,6 +30,7 @@ mod holds;
 mod overdue_renewals;
 mod patron_blocks;
 mod renewal_fines;
+mod renewal_rehearsal;
 mod situation;
 mod undo;
 

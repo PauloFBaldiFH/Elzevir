@@ -25,7 +25,8 @@ mod assistant;
 pub use assistant::{
     AssistantHolding, AssistantLive, AssistantLog, AssistantNoKey, AssistantPanel,
     AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
-    AssistantRead, AssistantRecord, AssistantSearch, AssistantTurn,
+    AssistantRead, AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow,
+    AssistantSearch, AssistantTurn,
 };
 mod appearance;
 mod board;
@@ -134,6 +135,7 @@ mod staff_quality_rules;
 mod staff_record_defaults;
 mod staff_record_fields;
 mod staff_record_form;
+mod staff_record_merge;
 mod staff_registries;
 mod staff_reports;
 mod staff_routing_list;
@@ -272,7 +274,7 @@ pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_print::StaffCardPrint;
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
-    ActiveFilter, AuthorityLine, BatchChoices, BlockDeleting, CompactMeta, Cord, DepositSegment,
+    ActiveFilter, AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, DepositSegment,
     DigitalFiles, FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine,
     ListAdding, PillInstance, PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine,
     StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
@@ -401,6 +403,7 @@ pub use staff_record_form::{
     ImportOriginPanel, NewRecordForm, OriginLine, RecordForm, RelationChoice, RelationOption,
     RelatorList, StartOption,
 };
+pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
 pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
@@ -411,8 +414,8 @@ pub use staff_reports::{
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
 pub use staff_serials::{
-    ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields, DeleteConfirm,
-    ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
+    ClaimPreview, ClaimRow, ClaimVendorLink, ClaimVendorShown, CloseButton, CounterFields,
+    DeleteConfirm, ExpiryWarning, GenerateFields, IssueRow, PartBody, PatternPart, ReceiveBlock,
     ReceiveItemFields, SerialListKeys, SerialRowLine, StaffIssueReceiving, StaffSerialClaims,
     StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
     StaffSubscriptionIssues, StaffSubscriptions, SubscriptionCost, SubscriptionFact,

@@ -826,6 +826,8 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Patron, patron)
                 .or(Untouched::Run)
         }
+        // Only the patron: which loans were read is not kept (renewal.md, item 26).
+        CirculationCommand::RehearseRenewals(asked) => one(E::Patron, asked.patron.0),
         CirculationCommand::Pay(payment) => accounts::paid(payment, output),
         CirculationCommand::VoidCredit(void) => accounts::voided(void, output),
         CirculationCommand::PostManual(entry) => accounts::posted(entry, output),

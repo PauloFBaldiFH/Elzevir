@@ -3566,6 +3566,8 @@ renew-error-exception-not-permitted = This account does not have the Desk except
 renew-error-too-soon = It is too soon to renew this loan.
 renew-error-too-much-owing = The patron owes more than the limit for renewing.
 renew-error-on-hold = Someone is waiting for this item; it cannot be renewed.
+renew-error-changed = This loan changed since it was shown, so it was not renewed. Look at the patron’s loans again.
+renewal-rehearsal-too-many = More than 50 loans enter, and at most 50 are prepared at once. Renew them on the patron’s record.
 renew-error-restricted = A restricted patron renews at the desk.
 renew-why-too-many = This loan was renewed { $count } times; the rule allows { $max }.
 renew-why-too-much-owing = The patron owes { $amount }; the limit for renewing is { $limit }.
@@ -4966,6 +4968,7 @@ trail-return-date-box = with the return box's date, { $date }.
 trail-return-date-given = with the return date given at the desk, { $date }.
 trail-return-date-terminal = with the return date the self-check terminal sent, { $date }.
 trail-circ-renew = Renewed { $barcode }
+trail-circ-rehearse-renewals = Renewal of the loans prepared, with nothing renewed yet
 trail-circ-pay = Payment taken
 trail-circ-void = Credit voided
 trail-circ-manual-charge = Manual charge posted
@@ -8715,6 +8718,89 @@ merge-error-kind = Only authorities of the same class merge: a person with a per
 merge-error-records = Both have an authority record. Review the two records before merging them.
 merge-with-it = Merge with it…
 
+## Merging blocks of the catalog (docs/specs/catalog/record-merge.md, section 8)
+merge-record-button = Merge…
+merge-record-label = Merge this block with another of the same thing
+merge-record-title-hub = Merge Hub
+merge-record-title-work = Merge Work
+merge-record-title-instance = Merge Instance
+merge-record-find-hub = Hub that stays: search for one of its Works
+merge-record-find-work = Work that stays: search by title, author, ISBN or barcode
+merge-record-find-instance = Instance that stays: search by title, author, ISBN or barcode
+merge-record-not-found = Nothing found. Try other words of the title or the author.
+merge-record-itself = Choose another block: this is the same one.
+merge-record-hindered = These two cannot be merged now
+merge-record-related = One of the two is part of the other or points to it. Remove that link before merging.
+merge-record-both-deposited = Both have a deposit in the digital repository, and a record can have only one. Settle the deposits before merging.
+merge-record-too-much = Together the two have more information than one record holds. Remove what is not needed before merging.
+merge-record-choose = Choose what stays
+merge-record-choose-why = Here the two say different things, and only one value fits.
+merge-record-all-kept = Use everything from the block that stays
+merge-record-of-kept = from the block that stays
+merge-record-of-absorbed = from the block that goes
+merge-record-main = Main entry
+merge-record-no = No
+merge-record-hub-classes = Hub classes
+merge-record-gains = The block that stays gains
+merge-record-gains-nothing = Nothing: it already has everything the other says.
+merge-record-moves = What moves
+merge-record-moves-nothing = Nothing but the description.
+merge-record-holds = { $count ->
+    [one] 1 hold
+   *[other] { $count } holds
+}
+merge-record-subscriptions = { $count ->
+    [one] 1 subscription
+   *[other] { $count } subscriptions
+}
+merge-record-order-lines = { $count ->
+    [one] 1 order line
+   *[other] { $count } order lines
+}
+merge-record-suggestions = { $count ->
+    [one] 1 purchase suggestion
+   *[other] { $count } purchase suggestions
+}
+merge-record-lists = { $count ->
+    [one] The place in 1 list
+   *[other] The place in { $count } lists
+}
+merge-record-covers = { $count ->
+    [one] 1 cover
+   *[other] { $count } covers
+}
+merge-record-deposits = { $count ->
+    [one] 1 deposit in the digital repository, with its files
+   *[other] { $count } deposits in the digital repository, with their files
+}
+merge-record-named = { $count ->
+    [one] 1 other description that points to the block that goes
+   *[other] { $count } other descriptions that point to the block that goes
+}
+merge-record-queue = The hold queue will follow the date of each hold: { $places }.
+merge-record-queue-kept = { $place } from the block that stays
+merge-record-queue-absorbed = { $place } from the block that goes
+merge-record-queue-more = { $count ->
+    [one] And 1 more.
+   *[other] And { $count } more.
+}
+merge-record-hub-left = The two Works are in different Hubs. If you choose the other one, “{ $title }” is left without Works. What happens to it?
+merge-record-hubs-left = The two Works are in different Hubs, and the Hub you do not choose is left without Works. What happens to it?
+merge-record-side-by-side = See the two side by side
+merge-record-property = Property
+merge-record-added = added
+merge-record-undecided = Nothing was merged: there is still something to choose.
+merge-record-emptied = Nothing was merged: say what happens to the block that would be left empty.
+merge-record-emptied-kept = Nothing was merged: the block that would be left empty cannot go to the bin, because “{ $title }” points to it.
+merge-record-stale = Someone changed one of the two since you opened this window, and nothing was merged. Check it again.
+merge-record-gone = One of the two is no longer in the catalog, and nothing was merged.
+merge-record-failed = The merge did not go through. Try again.
+merge-record-done = Merged
+merge-record-done-into = { $absorbed } is now part of { $kept }.
+merge-record-done-moved = Moved: { $what }.
+merge-record-done-emptied = Went to the bin, left with nothing in it: { $block }.
+merge-record-open-kept = Open the block that stayed
+
 ## Likely duplicate authorities (docs/specs/catalog/authority-merge.md, items 17 and 18)
 tool-authority-duplicates = Duplicate authorities
 authority-duplicates-title = Likely duplicate authorities
@@ -9160,6 +9246,32 @@ assistant-patron-holds = { $holds ->
 assistant-patron-enrolment = Enrolment valid until { $date }
 assistant-patron-clear = Nothing stops a checkout, a renewal or a hold.
 assistant-patron-read-at = As it was at { $time }
+assistant-proposal = Proposal of the assistant
+assistant-proposal-loading = Opening the proposal…
+assistant-proposal-gone = This proposal is no longer here, and it can no longer be confirmed. Ask again.
+assistant-proposal-expired = The time to confirm this proposal passed, and nothing was changed. Ask again to have it as it is now.
+assistant-proposal-discarded = Discarded. Nothing was changed.
+assistant-proposal-running = Being done now. The patron's record shows the result.
+assistant-proposal-done = Confirmed. What happened:
+assistant-proposal-discard = Discard
+assistant-proposal-until = Nothing was changed yet. It may be confirmed until { $time }.
+assistant-renewal-title = Renewal of loans:
+assistant-renewal-would = { $count ->
+    [one] 1 loan would be renewed.
+   *[other] { $count } loans would be renewed.
+}
+assistant-renewal-days = Due { $before }, renewed until { $after }.
+assistant-renewal-fine = Fine for the delay: { $amount }.
+assistant-renewal-still-overdue = Still overdue after the renewal, which counts from the old due date.
+assistant-renewal-not = Would not be renewed: { $loans }. { $why }
+assistant-renewal-none = None of these loans can be renewed now, so there is nothing to confirm.
+assistant-renewal-confirm = { $count ->
+    [one] Renew 1 loan
+   *[other] Renew { $count } loans
+}
+assistant-renewal-changed = The loans changed after they were shown, so none was renewed. Ask again to have them as they are now.
+assistant-renewal-busy = The system is busy, and no loan was renewed. Ask again in a moment.
+assistant-renewal-unsure = The renewal did not end as expected, and some loans may have been renewed. Look at the due dates on the patron's record before renewing again.
 assistant-key-own = Your own key answers here. Only you use it, and the use goes to your account.
 assistant-key-library = The library's key answers here. The use goes to the library's account.
 assistant-key-use-own = Use a key of my own
@@ -9302,9 +9414,9 @@ ai-center-own-count = { $count ->
 ai-center-own-save = Save this choice
 ai-center-own-saved = Choice saved. It is already in force.
 ai-center-patrons-heading = Questions about patrons
-ai-center-patrons-what = Whoever operates the desk may choose a patron and ask, for example, whether there is anything overdue. It comes turned off.
+ai-center-patrons-what = Whoever operates the desk may choose a patron and ask, for example, whether there is anything overdue. They may also ask to prepare the renewal of the loans, and only their button on the screen renews. It comes turned off.
 ai-center-patrons-offer = Accept questions about patrons
-ai-center-patrons-sends = Sends only numbers and dates: how many loans, overdue loans, holds and unpaid charges, and how many reasons stop a checkout. It holds for the library's key and for the keys of each person.
+ai-center-patrons-sends = Sends only numbers and dates: how many loans, overdue loans, holds and unpaid charges, how many reasons stop a checkout, and how many loans a renewal would renew. It holds for the library's key and for the keys of each person.
 ai-center-patrons-never = Never sends the name, documents, contact, titles, amounts or reasons. Elzevir shows those on the screen, straight from this server. Each question about a patron is recorded in the patron's history.
 ai-center-patrons-save = Save this choice
 ai-center-no-functions = The library's AI is off, because no function is on. The other choices are kept.
@@ -10517,6 +10629,14 @@ claims-column-claimed = Last claim
 claims-never = Never
 claims-tick-label = Claim { $number } of { $title }
 claims-send = Claim the ticked issues
+claims-see = See the message
+claims-see-all = Tick all and see the message
+claims-preview = { $count ->
+    [one] The message for { $count } issue
+   *[other] The message for { $count } issues
+}
+claims-preview-hint = Nothing was sent yet. This is the e-mail the vendor will receive, a single one for all these issues.
+claims-send-this = Send this message
 claims-done = { $count ->
     [one] The claim of { $count } issue went by e-mail.
    *[other] The claim of { $count } issues went by e-mail.
