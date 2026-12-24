@@ -833,9 +833,10 @@ pub(crate) async fn answer(
 }
 
 /// What the record shows beside the operations: whether an Item may be used in the library
-/// without leaving it, the pickup branch a hold starts with, the branches the desk may stand at, the messages of the patron, the
-/// loans as lines, what the patron says they already returned, what was sent to them or waits
-/// to be, and the name of the account form (account.md, item 37).
+/// without leaving it, the pickup branch a hold starts with, the branches the desk may stand
+/// at, the messages of the patron, the loans as lines, what the patron says they already
+/// returned, what was sent to them or waits to be, and the name of the account form
+/// (account.md, item 37).
 struct Beside {
     send: String,
     on_site: bool,
