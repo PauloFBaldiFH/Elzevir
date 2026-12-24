@@ -1,21 +1,24 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the screens of the batches of records read (docs/specs/catalog/record-batches.md,
-//! items 27 to 31).
+//! items 27 to 41).
 
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::entity_image::EntityImage;
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::record_batches::{
-    LeftRecord, Obstacle, ReadBlock, RecordBatchReader, RecordBatchView, SeenRecord,
+    BATCH_PAGE, BatchUndoing, LeftRecord, Obstacle, ReadBlock, RecordBatchLine, RecordBatchReader,
+    RecordBatchView, RecordChange, SeenRecord,
 };
 use elzevir_domain::catalog::{BatchId, HubId, InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use jiff::Timestamp;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::cached::CachedStatements;
+use crate::record_batches::{CHANGED, GIVEN_BACK, LEFT, STAYED};
+use crate::record_batches_undo::would_undo;
 use crate::record_bin::image_now;
-use crate::statements::{current_version, kind_number};
+use crate::statements::current_version;
 use crate::{ElzevirStore, StoreError};
 
 fn unread(error: impl std::fmt::Display) -> CatalogReadError {
@@ -42,6 +45,17 @@ impl RecordBatchReader for ElzevirStore {
 
     fn record_batch(&self, batch: BatchId) -> Result<Option<RecordBatchView>, CatalogReadError> {
         self.readers().read(|c| view(c, batch)).map_err(unread)
+    }
+
+    fn undoing(&self, batch: BatchId) -> Result<BatchUndoing, CatalogReadError> {
+        self.readers().read(|c| undoing(c, batch)).map_err(unread)
+    }
+
+    fn record_batches(
+        &self,
+        page: usize,
+    ) -> Result<(Vec<RecordBatchLine>, usize), CatalogReadError> {
+        self.readers().read(|c| listed(c, page)).map_err(unread)
     }
 }
 
@@ -98,47 +112,132 @@ fn block(connection: &Connection, block: EntityRef) -> Result<Option<ReadBlock>,
     }))
 }
 
-/// A batch of the register, with the records it left.
-fn view(connection: &Connection, batch: BatchId) -> Result<Option<RecordBatchView>, StoreError> {
-    let found = connection
+/// The columns of a batch that [`register_row`] reads.
+const BATCHES: &str = "SELECT b.id, b.change, coalesce(a.login, ''), b.started_at, b.finished_at,
+            b.asked, b.changed, b.undone_at, coalesce(u.login, '')
+     FROM operation_batches b JOIN record_batches r ON r.batch_id = b.id
+     LEFT JOIN staff_accounts a ON a.id = b.author_id
+     LEFT JOIN staff_accounts u ON u.id = b.undone_by";
+
+/// A row of the register as it is stored.
+struct RegisterRow {
+    batch: BatchId,
+    change: String,
+    author: String,
+    started: i64,
+    finished: Option<i64>,
+    asked: u32,
+    changed: u32,
+    undone: Option<i64>,
+    undone_by: String,
+}
+
+fn register_row(row: &Row<'_>) -> rusqlite::Result<RegisterRow> {
+    Ok(RegisterRow {
+        batch: BatchId(row.get(0)?),
+        change: row.get(1)?,
+        author: row.get(2)?,
+        started: row.get(3)?,
+        finished: row.get(4)?,
+        asked: row.get(5)?,
+        changed: row.get(6)?,
+        undone: row.get(7)?,
+        undone_by: row.get(8)?,
+    })
+}
+
+fn one(connection: &Connection, batch: BatchId) -> Result<Option<RegisterRow>, StoreError> {
+    Ok(connection
         .query_row_cached(
-            "SELECT b.change, coalesce(a.login, ''), b.started_at, b.finished_at, b.asked,
-                    b.changed, r.entity_kind
-             FROM operation_batches b JOIN record_batches r ON r.batch_id = b.id
-             LEFT JOIN staff_accounts a ON a.id = b.author_id
-             WHERE b.id = ?1",
+            &format!("{BATCHES} WHERE b.id = ?1"),
             [batch.0],
-            |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, i64>(2)?,
-                    row.get::<_, Option<i64>>(3)?,
-                    row.get::<_, u32>(4)?,
-                    row.get::<_, u32>(5)?,
-                    row.get::<_, i64>(6)?,
-                ))
-            },
+            register_row,
         )
-        .optional()?;
-    let Some((change, author, started, finished, asked, changed, kind)) = found else {
+        .optional()?)
+}
+
+/// A batch of the register, with the records it and its undoing left.
+fn view(connection: &Connection, batch: BatchId) -> Result<Option<RecordBatchView>, StoreError> {
+    let Some(row) = one(connection, batch)? else {
         return Ok(None);
     };
-    let entity = if kind == kind_number(EntityKind::Work) {
-        EntityKind::Work
-    } else {
-        EntityKind::Instance
-    };
+    let change: RecordChange = serde_json::from_str(&row.change)?;
+    let entity = change.entity();
+    let (kept, back): (u32, u32) = connection.query_row_cached(
+        "SELECT count(*) FILTER (WHERE state = ?2), count(*) FILTER (WHERE state = ?3)
+         FROM record_batch_rows WHERE batch_id = ?1",
+        params![batch.0, CHANGED, GIVEN_BACK],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )?;
+    let why = |state| why_left(connection, batch, entity, state);
     Ok(Some(RecordBatchView {
         batch,
-        change: serde_json::from_str(&change)?,
-        author,
-        started: moment(started)?,
-        finished: finished.map(moment).transpose()?,
-        asked: count(asked),
-        changed: count(changed),
-        left: left(connection, batch, entity)?,
+        author: row.author,
+        started: moment(row.started)?,
+        finished: row.finished.map(moment).transpose()?,
+        asked: count(row.asked),
+        changed: count(row.changed),
+        left: why(LEFT)?,
+        undone: match row.undone {
+            Some(second) => Some((moment(second)?, row.undone_by)),
+            None => None,
+        },
+        kept: count(kept),
+        back: count(back),
+        stayed: why(STAYED)?,
+        partly: why(GIVEN_BACK)?,
+        change,
     }))
+}
+
+/// The batches of one page of the list, the newest first, and how many there are.
+fn listed(
+    connection: &Connection,
+    page: usize,
+) -> Result<(Vec<RecordBatchLine>, usize), StoreError> {
+    let total: u32 =
+        connection.query_row_cached("SELECT count(*) FROM record_batches", [], |row| row.get(0))?;
+    let from = page.saturating_sub(1).saturating_mul(BATCH_PAGE);
+    let rows = connection
+        .prepare_cached(&format!("{BATCHES} ORDER BY b.id DESC LIMIT ?1 OFFSET ?2"))?
+        .query_map(
+            params![
+                i64::try_from(BATCH_PAGE).unwrap_or(i64::MAX),
+                i64::try_from(from).unwrap_or(i64::MAX)
+            ],
+            register_row,
+        )?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let lines = rows
+        .into_iter()
+        .map(|row| {
+            Ok(RecordBatchLine {
+                batch: row.batch,
+                change: serde_json::from_str(&row.change)?,
+                author: row.author,
+                started: moment(row.started)?,
+                asked: count(row.asked),
+                changed: count(row.changed),
+                finished: row.finished.is_some(),
+                undone: row.undone.is_some(),
+            })
+        })
+        .collect::<Result<_, StoreError>>()?;
+    Ok((lines, count(total)))
+}
+
+/// What undoing `batch` would do now; nothing for one that does not exist or was undone.
+fn undoing(connection: &Connection, batch: BatchId) -> Result<BatchUndoing, StoreError> {
+    let Some(row) = one(connection, batch)? else {
+        return Ok(BatchUndoing::default());
+    };
+    let change: RecordChange = serde_json::from_str(&row.change)?;
+    let (back, stay) = would_undo(connection, batch, &change)?;
+    let left = stay
+        .into_iter()
+        .map(|(id, obstacle)| named(connection, change.entity(), id, obstacle))
+        .collect::<Result<_, _>>()?;
+    Ok(BatchUndoing { back, left })
 }
 
 fn moment(second: i64) -> Result<Timestamp, StoreError> {
@@ -146,55 +245,60 @@ fn moment(second: i64) -> Result<Timestamp, StoreError> {
         .map_err(|error| StoreError::Serialize(format!("a batch at second {second}: {error}")))
 }
 
-fn left(
+/// The records of `batch` in `state` with a reason written, by number.
+fn why_left(
     connection: &Connection,
     batch: BatchId,
     entity: EntityKind,
+    state: i64,
 ) -> Result<Vec<LeftRecord>, StoreError> {
-    // The Work of the record, which is itself when the batch is of Works.
-    let (title, of_work) = if entity == EntityKind::Work {
-        ("w.title", "")
-    } else {
-        ("i.title", "LEFT JOIN instances i ON i.id = r.entity_id")
-    };
-    let work = if entity == EntityKind::Work {
-        "r.entity_id"
-    } else {
-        "i.work_id"
-    };
-    let mut statement = connection.prepare_cached(&format!(
-        "SELECT r.entity_id, {title}, r.obstacle, w.id, w.hub_id
-         FROM record_batch_rows r {of_work} LEFT JOIN works w ON w.id = {work}
-         WHERE r.batch_id = ?1 AND r.state = 3 ORDER BY r.entity_id"
-    ))?;
-    let rows = statement
-        .query_map(params![batch.0], |row| {
-            let work: Option<i64> = row.get(3)?;
-            let hub = row.get(4)?;
-            Ok((
-                row.get(0)?,
-                row.get(1)?,
-                row.get::<_, String>(2)?,
-                work.map(|work| family(work, hub)),
-            ))
+    let rows: Vec<(i64, String)> = connection
+        .prepare_cached(
+            "SELECT entity_id, obstacle FROM record_batch_rows
+             WHERE batch_id = ?1 AND state = ?2 AND obstacle IS NOT NULL ORDER BY entity_id",
+        )?
+        .query_map(params![batch.0, state], |row| {
+            Ok((row.get(0)?, row.get(1)?))
         })?
-        .collect::<rusqlite::Result<Vec<(i64, Option<String>, String, Option<FamilyHead>)>>>()?;
+        .collect::<rusqlite::Result<_>>()?;
     rows.into_iter()
-        .map(|(id, title, obstacle, family)| {
-            let obstacle = Obstacle::ALL
+        .map(|(id, obstacle)| {
+            let known = Obstacle::ALL
                 .into_iter()
                 .find(|known| known.name() == obstacle)
                 .ok_or_else(|| {
                     StoreError::Serialize(format!("a record left because of {obstacle}"))
                 })?;
-            Ok(LeftRecord {
-                block: EntityRef { entity, id },
-                title,
-                family,
-                obstacle,
-            })
+            named(connection, entity, id, known)
         })
         .collect()
+}
+
+/// A record left, with its title and its place when it is in the catalog.
+fn named(
+    connection: &Connection,
+    entity: EntityKind,
+    id: i64,
+    obstacle: Obstacle,
+) -> Result<LeftRecord, StoreError> {
+    let sql = if entity == EntityKind::Work {
+        "SELECT w.title, w.id, w.hub_id FROM works w WHERE w.id = ?1"
+    } else {
+        "SELECT i.title, w.id, w.hub_id FROM instances i JOIN works w ON w.id = i.work_id
+         WHERE i.id = ?1"
+    };
+    let (title, family) = connection
+        .query_row_cached(sql, params![id], |row| {
+            Ok((row.get(0)?, family(row.get(1)?, row.get(2)?)))
+        })
+        .optional()?
+        .unzip();
+    Ok(LeftRecord {
+        block: EntityRef { entity, id },
+        title,
+        family,
+        obstacle,
+    })
 }
 
 fn count(stored: u32) -> usize {

@@ -13,6 +13,7 @@ use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
 use crate::commands::WriteCommand;
+use crate::record_batches::RecordBatchCommand;
 use crate::record_duplicates::TellApart;
 
 /// Most entries a history shows; older ones are left out.
@@ -336,6 +337,8 @@ pub enum Change {
     /// It changed one property of it, in this batch of many records
     /// (docs/specs/catalog/record-batches.md, item 23).
     InBatch(BatchId),
+    /// A batch of records that had changed it was undone (record-batches.md, item 39).
+    BatchUndone(BatchId),
     /// It undid a merge of authorities (docs/specs/catalog/authority-merge.md, item 62).
     AuthorityMergeUndone,
     /// It said that records with a number in common are not one
@@ -479,7 +482,11 @@ fn change_of(command: &WriteCommand) -> Change {
             kept: merge.kept.entity(),
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
-        CatalogCommand::Batch(command) => command.batch().map_or(Change::Other, Change::InBatch),
+        CatalogCommand::Batch(command) => match &**command {
+            RecordBatchCommand::Open { .. } => Change::Other,
+            RecordBatchCommand::Change { batch, .. } => Change::InBatch(*batch),
+            RecordBatchCommand::Undo { batch, .. } => Change::BatchUndone(*batch),
+        },
         CatalogCommand::UndoAuthorityMerge(_) => Change::AuthorityMergeUndone,
         CatalogCommand::TellApart(told) => match told {
             TellApart::From { .. } => Change::ToldApart,

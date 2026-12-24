@@ -21,9 +21,11 @@ use elzevir_app::reports::studio::{Download, Operation, PreviewError, Run, RunRe
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{I18n, KeptRow, ReportKept, ReportRunLines};
 
-use super::super::lines::{self, View};
+use super::super::lines::View;
 use super::super::{institution, run_access};
-use super::{Opened, Outcome, Refused, Saved, Typed, field_of, files, open, refusal, values, word};
+use super::{
+    Opened, Outcome, Refused, Runs, Saved, Typed, field_of, files, open, refusal, values, word,
+};
 use crate::label_batches::moment;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -99,6 +101,10 @@ async fn keep(
     if !tokens_match(&opened.session.csrf, token) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    if !opened.keeps() {
+        // Its page has no button for this.
+        return StatusCode::NOT_FOUND.into_response();
+    }
     let answers = match opened.read(&state.inner.i18n, &typed) {
         Ok(answers) => answers,
         Err(mistakes) => {
@@ -126,7 +132,9 @@ impl Opened {
         let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
             return Err((StatusCode::TOO_MANY_REQUESTS, t.get("studio-run-busy")));
         };
-        let report = self.running.sorted(view).1;
+        let Runs::Blocks(report) = self.running.sorted(view).1 else {
+            return Err((StatusCode::NOT_FOUND, t.get("report-kept-failed")));
+        };
         let reader = Arc::clone(&self.running.reader);
         let operator = self.running.operator;
         let today = crate::patrons::today(state);
@@ -385,7 +393,7 @@ async fn answer(state: &AppState, reading: &Reading, typed: &Typed) -> Response 
                 branches: content.branches.clone(),
                 personal: Vec::new(),
             };
-            let mut lines = lines::shown(t, &report, view, whole, Vec::new(), file);
+            let mut lines = Runs::Blocks(Arc::new(report)).shown(t, view, whole, Vec::new(), file);
             for heading in &mut lines.headings {
                 heading.sorts = None;
             }
