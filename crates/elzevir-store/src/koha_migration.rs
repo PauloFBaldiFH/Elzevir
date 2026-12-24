@@ -207,6 +207,9 @@ fn save_category(
     if let Some(rule) = &category.self_renewal {
         crate::self_renewal::set_category(connection, PatronCategoryId(id), rule)?;
     }
+    if category.long_overdue_spared {
+        crate::long_overdue::spare(connection, PatronCategoryId(id), true)?;
+    }
     Ok(())
 }
 

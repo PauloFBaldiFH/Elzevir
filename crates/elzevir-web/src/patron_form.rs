@@ -811,6 +811,7 @@ pub(crate) async fn edit_patron(
         )),
         anonymize: Some(crate::patron_privacy::section(&session, id, None)),
         due_notices: Some(crate::due_notices::section(
+            &state,
             &patron,
             crate::due_notices::notice(params.avisos.as_deref()),
             None,
@@ -822,6 +823,7 @@ pub(crate) async fn edit_patron(
 /// The edit form of `stored` as typed, with the reason it was refused; without one, it
 /// comes back to ask (patrons.md, item 59).
 fn typed_page(
+    state: &AppState,
     session: &ActiveSession,
     form: &PatronForm,
     stored: &Patron,
@@ -846,7 +848,7 @@ fn typed_page(
             None,
         )),
         anonymize: Some(crate::patron_privacy::section(session, id, None)),
-        due_notices: Some(crate::due_notices::section(stored, None, None)),
+        due_notices: Some(crate::due_notices::section(state, stored, None, None)),
     }
 }
 
@@ -873,7 +875,8 @@ pub(crate) async fn update_patron(
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     let action = format!("/equipe/leitores/{id}/editar");
-    let refused = |refusal: PatronRefusal| typed_page(&session, &form, &stored, Some(refusal));
+    let refused =
+        |refusal: PatronRefusal| typed_page(&state, &session, &form, &stored, Some(refusal));
     let kinds = match field_kinds(&desk).await {
         Ok(kinds) => kinds,
         Err(response) => return response,
@@ -900,7 +903,7 @@ pub(crate) async fn update_patron(
                     category_move: Some(questions),
                     ..DeskExtras::default()
                 };
-                let page = typed_page(&session, &form, &stored, None);
+                let page = typed_page(&state, &session, &form, &stored, None);
                 return form_page_with(&state, &session, desk, page, extras).await;
             }
             Err(response) => return response,

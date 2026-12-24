@@ -312,6 +312,11 @@ impl Typed {
         }
     }
 
+    /// The same form, with the address a server moved to.
+    pub(super) fn move_to(&mut self, address: &str) {
+        address.clone_into(&mut self.url);
+    }
+
     /// The kind of records chosen.
     pub(super) fn records(&self) -> Option<ServerRecords> {
         ServerRecords::from_name(&self.tipo)

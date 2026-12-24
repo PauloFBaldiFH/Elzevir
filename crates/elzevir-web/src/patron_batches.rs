@@ -149,13 +149,13 @@ async fn with_names<T: Send + 'static>(
 #[derive(Default, Deserialize)]
 pub(crate) struct PageQuery {
     /// The page, from 1.
-    pagina: Option<usize>,
+    pub(crate) pagina: Option<usize>,
     /// `1` after the change, `2` after the undoing.
-    feito: Option<u8>,
+    pub(crate) feito: Option<u8>,
 }
 
 impl PageQuery {
-    fn page(&self) -> usize {
+    pub(crate) fn page(&self) -> usize {
         self.pagina.unwrap_or(1).max(1)
     }
 }
@@ -584,7 +584,7 @@ async fn batch_page(
 /// The form of the undoing.
 #[derive(Deserialize)]
 pub(crate) struct UndoForm {
-    csrf: String,
+    pub(crate) csrf: String,
 }
 
 /// `POST /equipe/leitores/lotes/{id}/desfazer` (items 18 to 20).

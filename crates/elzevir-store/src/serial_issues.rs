@@ -693,7 +693,7 @@ fn issue(row: &Row<'_>) -> rusqlite::Result<Issue> {
 }
 
 /// The issues of `subscription`, newest first.
-fn read_issues(
+pub(crate) fn read_issues(
     connection: &Connection,
     subscription: SubscriptionId,
 ) -> rusqlite::Result<Vec<Issue>> {

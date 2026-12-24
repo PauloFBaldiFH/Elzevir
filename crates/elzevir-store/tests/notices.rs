@@ -430,6 +430,7 @@ fn a_lost_item_gets_no_notice() {
                 lost_status: 2,
                 charge: false,
                 mark_returned: false,
+                skip_lost_statuses: Vec::new(),
             },
         }),
     )
