@@ -34,6 +34,7 @@
     "shelf-inventory": "node shelf-inventory.mjs",
     "items-as-a-list": "node items-as-a-list.mjs",
     "record-batch": "node record-batch.mjs",
+    "past-imports": "node past-imports.mjs",
     "call-number-apply": "node call-number-apply.mjs",
     "call-number-publish": "node call-number-publish.mjs",
     "report-blocks": "node report-blocks.mjs",

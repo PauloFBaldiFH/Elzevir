@@ -388,6 +388,107 @@ import-confirm-cancel = Apagar este lote
 import-acknowledge = Conferi o catálogo após a confirmação interrompida.
 import-result = Resultado da importação
 import-numbered = Esta é a importação { $number }. O que ela fez no acervo fica guardado com esse número.
+past-imports-title = Importações de registros
+past-imports-hint = Cada importação tem um número, que aparece também no histórico dos registros. Abra uma para ver o que ela fez, ou para desfazer.
+past-imports-koha = A mudança do Koha para o Elzevir não aparece aqui: ela se desfaz voltando à cópia de segurança feita antes. Também não aparecem as importações de quando elas ainda não tinham número.
+past-imports-found = { $count ->
+    [0] Nenhuma importação ainda
+    [one] { $count } importação
+   *[other] { $count } importações
+}
+past-imports-number = Importação
+past-imports-from = De onde veio
+past-imports-made = Feita
+past-imports-state = Resultado
+past-imports-open = Ver as importações já feitas, ou desfazer uma
+past-import-title = Importação { $number }
+past-import-way-file = Arquivo
+past-import-way-prepared = Arquivo conferido antes de importar
+past-import-way-recipe = Receita de importação
+past-import-way-mixed = Conjunto de arquivos
+past-import-origin = { $what } (de { $origin })
+past-import-by-command = Em { $when }, por um comando no servidor
+past-import-state-done = { $count ->
+    [one] { $count } registro entrou ou mudou
+   *[other] { $count } registros entraram ou mudaram
+}
+past-import-state-open = { $count ->
+    [one] Não terminou; { $count } registro entrou ou mudou
+   *[other] Não terminou; { $count } registros entraram ou mudaram
+}
+past-import-state-undoing = { $count ->
+    [one] Sendo desfeita; { $count } registro tinha entrado ou mudado
+   *[other] Sendo desfeita; { $count } registros tinham entrado ou mudado
+}
+past-import-state-undone = { $count ->
+    [one] Desfeita; { $count } registro tinha entrado ou mudado
+   *[other] Desfeita; { $count } registros tinham entrado ou mudado
+}
+past-import-created = { $count ->
+    [one] { $count } registro criado
+   *[other] { $count } registros criados
+}
+past-import-written-over = { $count ->
+    [one] { $count } registro que já estava no acervo mudou
+   *[other] { $count } registros que já estavam no acervo mudaram
+}
+past-import-read = { $count ->
+    [one] { $count } registro no arquivo
+   *[other] { $count } registros no arquivo
+}
+past-import-open = Esta importação não terminou: parou no meio, ou ainda está acontecendo. Desfazer encerra a importação.
+past-import-midway = { $count ->
+    [one] O desfazer parou no meio: falta olhar { $count } registro. Desfaça de novo para seguir dali.
+   *[other] O desfazer parou no meio: falta olhar { $count } registros. Desfaça de novo para seguir dali.
+}
+past-import-undoing = Desfazendo…
+past-import-refresh = Ver em que ponto está
+past-import-undo = Desfazer esta importação…
+past-import-undo-title = Desfazer a importação { $number }
+past-import-undone-who = Desfeita por { $who }, em { $when }
+past-import-back = { $count ->
+    [0] Nenhum registro foi desfeito
+    [one] { $count } registro foi desfeito
+   *[other] { $count } registros foram desfeitos
+}
+past-import-left-title = Registros que ficaram
+past-import-stay-title = Registros que vão ficar como estão
+past-import-shown = Os primeiros { $shown } de { $count }:
+past-import-goes = { $count ->
+    [one] { $count } registro vai para a lixeira, com os exemplares
+   *[other] { $count } registros vão para a lixeira, com os exemplares
+}
+past-import-restores = { $count ->
+    [one] { $count } registro volta ao que era antes da importação
+   *[other] { $count } registros voltam ao que eram antes da importação
+}
+past-import-undo-hint = Vai junto o que a importação criou e nenhum outro registro usa: autoridades, termos, localizações e coleções.
+past-import-undo-do = { $count ->
+    [one] Desfazer { $count } registro
+   *[other] Desfazer { $count } registros
+}
+past-import-undo-none = Nenhum registro desta importação pode ser desfeito agora.
+past-import-undo-cancel = Voltar à importação
+past-import-undo-stopped = O desfazer parou no meio. Os registros já desfeitos continuam assim. O botão segue com os que faltam.
+past-import-why-gone = Não está mais no acervo
+past-import-why-merged = Foi fundido em outro registro
+past-import-why-changed = Alguém mudou o registro depois da importação
+past-import-why-other-items = Tem exemplares que não vieram na importação
+past-import-why-on-hold = Há leitores esperando por ele
+past-import-why-barcode-taken = Outro exemplar tem agora o código de barras que era dele
+past-import-why-place-missing = A unidade ou a política que ele tinha não existe mais
+past-import-why-partly = Desfeito, mas algo que ele citava não existe mais
+past-import-why-item-on-loan = Um exemplar está emprestado
+past-import-why-item-fills-hold = Um exemplar está separado para uma reserva
+past-import-why-item-has-holds = Um exemplar tem reservas
+past-import-why-item-linked = Outra descrição cita um exemplar dele
+past-import-why-item-last-item-for-hold = Há leitores esperando pelo último exemplar
+past-import-why-item-in-transit = Um exemplar está a caminho de outra unidade
+past-import-why-kept-subscription = Tem uma assinatura
+past-import-why-kept-host-or-part = Outro registro é parte dele, ou ele é parte de outro
+past-import-why-kept-deposit = Tem um depósito de arquivos digitais
+past-import-why-kept-linked = Outra descrição cita este registro
+past-import-why-kept-order = Está em um pedido de compra
 import-removed = O arquivo original e as edições salvas foram apagados.
 import-download = Baixar relatório (JSON)
 import-more-refusals = O relatório para baixar contém as demais posições de recusa.
