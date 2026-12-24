@@ -118,6 +118,8 @@ pub fn koha_permissions(
             // work of more than one page needs what each of them asks, so that the switch
             // never lets an account do what Koha refused it.
             Permission::System => sub(PARAMETERS, "parameters_remaining_permissions"),
+            // docs/specs/operations/tasks.md, item 20.
+            Permission::Tasks => sub(PARAMETERS, "manage_background_jobs"),
             Permission::CirculationPolicy => {
                 sub(PARAMETERS, "manage_circ_rules")
                     && sub(PARAMETERS, "manage_transfers")

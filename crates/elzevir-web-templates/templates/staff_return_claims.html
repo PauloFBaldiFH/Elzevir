@@ -30,6 +30,7 @@
 <section aria-labelledby="claims-title">
   <h2 id="claims-title">{{ t.get("return-claims-made-title") }}</h2>
   {% if let Some(total) = total %}<p>{{ total }}</p>{% endif %}
+  {% if let Some(term) = term %}<p class="form-hint">{{ term }}</p>{% endif %}
   {% if claims.is_empty() %}<p class="muted">{{ t.get("return-claims-none") }}</p>{% else %}
   <ul class="restriction-list">
   {% for claim in claims %}
