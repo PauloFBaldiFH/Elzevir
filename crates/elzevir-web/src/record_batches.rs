@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 
-use axum::extract::{DefaultBodyLimit, Path, Query, State};
+use axum::extract::{DefaultBodyLimit, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
@@ -21,12 +21,11 @@ use elzevir_app::record_batches::{
 };
 use elzevir_app::search::SearchScope;
 use elzevir_app::staff::Permission;
-use elzevir_domain::catalog::BatchId;
 use elzevir_domain::quality::PUBLICATION_PARTS;
 use elzevir_domain::statement::EntityKind;
 use elzevir_web_templates::{
-    FormField, FormSection, I18n, RecordBatchChoice, RecordBatchLeft, RecordBatchPage,
-    RecordBatchPreview, RecordBatchResult, RecordBatchRow, RecordBatchValues, url_encode,
+    FormField, FormSection, I18n, RecordBatchChoice, RecordBatchPage, RecordBatchPreview,
+    RecordBatchRow, RecordBatchValues, url_encode,
 };
 use serde::{Deserialize, Serialize};
 
@@ -40,7 +39,7 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 
 /// The page's address.
-const PAGE: &str = "/equipe/acervo/registros/lote";
+pub(crate) const PAGE: &str = "/equipe/acervo/registros/lote";
 
 /// Largest body: the records of a whole batch with their versions, and the values typed.
 const MAX_BODY: usize = 1024 * 1024;
@@ -64,7 +63,6 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/acervo/registros/lote/previa",
             post(show_preview).layer(DefaultBodyLimit::max(MAX_BODY)),
         )
-        .route("/equipe/acervo/registros/lote/{number}", get(result))
 }
 
 /// Whether `session` changes many records.
@@ -93,7 +91,7 @@ pub(crate) fn whole(
     Some(format!("{}&busca=1", asked.url()))
 }
 
-fn unavailable() -> Response {
+pub(crate) fn unavailable() -> Response {
     (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response()
 }
 
@@ -675,71 +673,4 @@ async fn change(
             fragment(StatusCode::SERVICE_UNAVAILABLE, &page)
         }
     }
-}
-
-/// `GET /equipe/acervo/registros/lote/{number}`: what a batch did (item 31).
-async fn result(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(number): Path<i64>,
-) -> Response {
-    let Some(session) = current_session(&state, &headers) else {
-        return Redirect::to("/equipe/login").into_response();
-    };
-    if !changes(&state, &session) {
-        return crate::refusal::lacks(&[Permission::Cataloguing]);
-    }
-    let Some(reader) = state.record_batches.clone() else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let read = tokio::task::spawn_blocking(move || reader.record_batch(BatchId(number))).await;
-    let view = match read {
-        Ok(Ok(Some(view))) => view,
-        Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
-        _ => return unavailable(),
-    };
-    let t = &state.inner.i18n;
-    let count = |key: &str, number: usize| t.get_numbers(key, &[("count", number as u64)]);
-    let right = view
-        .asked
-        .saturating_sub(view.changed)
-        .saturating_sub(view.left.len());
-    let when = crate::return_when::moment(
-        t,
-        view.started
-            .to_zoned(state.inner.config.time_zone.clone())
-            .datetime(),
-    );
-    render(&RecordBatchResult {
-        t,
-        title: t.get_with("record-batch-result", "number", &number.to_string()),
-        who: t.get_texts(
-            "record-batch-who",
-            &[("who", &view.author), ("when", &when)],
-        ),
-        said: said(t, &view.change),
-        asked: count("record-batch-asked", view.asked),
-        changed: count("record-batch-changed", view.changed),
-        // Of a batch that stopped, the rest was never reached.
-        right: (view.finished.is_some() && right > 0)
-            .then(|| count("record-batch-was-right", right)),
-        stopped: view
-            .finished
-            .is_none()
-            .then(|| count("record-batch-midway", right)),
-        left: view
-            .left
-            .iter()
-            .map(|left| RecordBatchLeft {
-                href: left.family.map(family_page),
-                title: left.title.clone().unwrap_or_else(|| {
-                    t.get_with("record-batch-number", "number", &left.block.id.to_string())
-                }),
-                why: t.get(&format!(
-                    "record-batch-why-{}",
-                    left.obstacle.name().replace('_', "-")
-                )),
-            })
-            .collect(),
-    })
 }

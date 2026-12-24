@@ -13,7 +13,6 @@ use elzevir_app::reports::sql::{Asked, MAX_VALUE, SqlError, SqlPage, Wrong};
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_data::personal_data::PERSONAL_TABLES;
-use jiff::civil::date;
 use rusqlite::Connection;
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use serde_json::json;
@@ -34,8 +33,8 @@ fn library() -> tempfile::TempDir {
         "INSERT INTO staff_accounts (id, login, password_hash) VALUES (9, 'catalog', 'x');
          INSERT INTO staff_permissions (staff_id, permission) VALUES
             (9, 'staff_interface'), (9, 'report_studio'), (9, 'report_sql'), (9, 'report_export'),
-            (7, 'report_sql'), (7, 'cataloguing'), (7, 'holds'),
-            (8, 'report_sql'), (8, 'holds');
+            (7, 'report_sql'), (7, 'cataloguing'), (7, 'holds'), (7, 'circulation_back_office'),
+            (8, 'report_sql'), (8, 'holds'), (8, 'circulation_back_office');
          INSERT INTO works (id, title) VALUES (2, 'Álgebra'), (3, 'Zebras');
          INSERT INTO agents (id, kind, heading) VALUES (1, 1, 'Fictional, Author'), (2, 2, 'Some Press');
          INSERT INTO contributions (work_id, position, agent_id, is_primary) VALUES
@@ -55,7 +54,7 @@ fn reader(dir: &tempfile::TempDir) -> Connection {
 fn asked(statement: &str) -> Asked<'_> {
     Asked {
         statement,
-        today: date(2024, 3, 15),
+        today: jiff::civil::date(2024, 3, 15),
         skip: 0,
         most: 200,
     }
@@ -233,29 +232,6 @@ fn a_statement_reads_what_blocks_read() {
     }
 }
 
-/// Overdue is of the day of the library, which the copy is told: it reads no clock.
-#[test]
-fn a_loan_is_overdue_after_its_day() {
-    let dir = library();
-    let late = |today| {
-        let asked = Asked {
-            today,
-            ..asked("SELECT id, overdue, days_overdue FROM loan WHERE open = 1 ORDER BY id")
-        };
-        let read = page(reader(&dir), StaffId(EAST), asked, DEADLINE).unwrap();
-        (read.lines.iter())
-            .map(|line| {
-                (line.iter().flatten())
-                    .map(ToString::to_string)
-                    .collect::<Vec<_>>()
-                    .join(" | ")
-            })
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(late(date(2024, 3, 24)), ["20 | 0 | 0", "21 | 0 | 0"]);
-    assert_eq!(late(date(2024, 4, 3)), ["20 | 1 | 10", "21 | 1 | 10"]);
-}
-
 #[test]
 fn a_loan_is_of_the_granted_branches() {
     let dir = library();
@@ -426,6 +402,22 @@ fn the_day_is_that_of_the_library() {
         ),
         ["2"]
     );
+    // What a relation counts from the day counts from the same one.
+    let late = "SELECT count(*), sum(overdue), count(nullif(days_overdue, 0)),
+                       sum(days_overdue = julianday(:today) - julianday(due_on))
+                FROM loan WHERE open = 1";
+    let today = jiff::civil::date(2031, 1, 1);
+    let page = page(
+        reader(&dir),
+        StaffId(EAST),
+        Asked {
+            today,
+            ..asked(late)
+        },
+        DEADLINE,
+    )
+    .unwrap();
+    assert_eq!(page.lines, [vec![Some(Cell::Integer(2)); 4]]);
     for clock in [
         "SELECT date('now')",
         "SELECT strftime('%Y', 'NOW')",
