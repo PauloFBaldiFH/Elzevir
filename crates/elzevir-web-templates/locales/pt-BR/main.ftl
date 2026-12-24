@@ -11232,7 +11232,7 @@ opac-on-the-way = { $count ->
 
 ## O que espera o catalogador (docs/specs/catalog/quality-rules.md, seção 5).
 to-catalog-title = Títulos recebidos a catalogar
-to-catalog-intro = O primeiro exemplar de cada um destes títulos chegou por um pedido, e o registro pode ainda estar tão curto quanto o pedido o escreveu. O título sai sozinho quando o registro tem tudo o que a biblioteca espera, ou quando você diz que a catalogação está pronta.
+to-catalog-intro = O primeiro exemplar de cada um destes títulos chegou por um pedido, uma doação ou uma permuta, e o registro pode ainda estar tão curto quanto foi escrito na chegada. O título sai sozinho quando o registro tem tudo o que a biblioteca espera, ou quando você diz que a catalogação está pronta.
 to-catalog-total = { $count ->
         [0] Nenhum título espera catalogação.
         [one] 1 título espera catalogação.
@@ -11245,7 +11245,7 @@ to-catalog-finish = Catalogação pronta
 to-catalog-finish-of = Catalogação pronta: { $title }
 to-catalog-done = Saiu da lista: { $title }.
 to-catalog-done-untitled = O título saiu da lista.
-to-catalog-gone = Nada mudou: este título já não estava na lista. Alguém o concluiu, o registro ficou completo ou o recebimento foi desfeito.
+to-catalog-gone = Nada mudou: este título já não estava na lista. Alguém o concluiu, o registro ficou completo ou a chegada foi desfeita.
 to-catalog-pages = Páginas dos títulos recebidos
 desk-record-heading = Registro mínimo no balcão
 desk-record-intro = Para um livro da biblioteca que ninguém catalogou. O registro nasce oculto do público e espera o catalogador, e o livro já pode ser emprestado.
