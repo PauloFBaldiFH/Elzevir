@@ -127,7 +127,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'loans', 'returned_loans', 'loan_renewals', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits', 'policy_loss_charges', 'desk_status_rules', 'statuses_without_holds',
                             'patron_restrictions', 'patron_messages', 'patron_batch_rows', 'restriction_types', 'account_lines', 'account_offsets', 'patron_payment_methods',
                             'holds', 'ended_holds', 'overdue_notice_rules',
-                            'notices', 'notice_items', 'notice_suggestions', 'notice_serial_issues', 'notice_cancelled_holds', 'notice_payments', 'notice_payment_lines', 'notice_placed_holds', 'notice_loan_notes', 'loan_notes', 'daily_runs', 'task_runs', 'write_refusals',
+                            'notices', 'notice_items', 'notice_suggestions', 'notice_serial_issues', 'notice_cancelled_holds', 'notice_payments', 'notice_payment_lines', 'notice_placed_holds', 'notice_loan_notes', 'loan_notes', 'daily_runs', 'task_runs', 'write_refusals', 'release_photographs', 'release_entries',
                             'hold_notice_preferences', 'due_notice_preferences', 'notice_texts', 'notice_short_texts',
                             'notice_text_translations', 'notice_short_text_translations',
                             'telegram_links', 'telegram_offset', 'patron_relationships', 'patron_guarantors',

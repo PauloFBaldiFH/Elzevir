@@ -1402,15 +1402,17 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_hold_end_columns`,
     // `circulation_settings::add_later_hold_columns`.
     "",
-    // 340: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
+    // 340: what each version of this installation had (what-changed.md, items 1 to 5).
+    include_str!("what_changed.sql"),
+    // 341: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
     // to 55), columns added by `circulation_settings::add_expired_patron_columns`,
     // `circulation_settings::add_staff_set_automatic_column`,
     // `circulation_settings::add_renew_when_paid_column`.
     "",
-    // 341: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
+    // 342: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
     // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
     "",
-    // 342: the statuses whose Items fill no hold (holds.md, item 13).
+    // 343: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
 ];
 
@@ -1638,9 +1640,9 @@ const DISCHARGE_VERSION: i64 = 337;
 const HOLD_DAYS_VERSION: i64 = 339;
 
 /// The migration that adds the choices about an ended enrolment and about renewals.
-const RENEWAL_CHOICES_VERSION: i64 = 340;
+const RENEWAL_CHOICES_VERSION: i64 = 341;
 /// The migration that adds where a hold is picked up and its note.
-const HOLD_PLACES_VERSION: i64 = 341;
+const HOLD_PLACES_VERSION: i64 = 342;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
