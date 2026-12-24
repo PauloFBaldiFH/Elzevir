@@ -31,6 +31,8 @@ const MARC8_JSON: &str = "data/loc/marc8.json";
 const BIBFRAME_JSON: &str = "data/loc/bibframe.json";
 /// The LC vocabularies, extracted by `tools/bibframe-extractor/vocabularies.pl`.
 const VOCABULARIES_JSON: &str = "data/loc/vocabularies.json";
+/// The circulation rule kinds of Elzevir's own (docs/adr/0023-fees-as-circulation-policy.md).
+const OWN_RULE_KINDS_JSON: &str = "data/elzevir/rule-kinds.json";
 
 /// Path of an extracted data file, relative to the repository root.
 fn data_path(series: &str, name: &str) -> String {
@@ -50,6 +52,7 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
     let series = str_field(&lock, "series")?;
     let data = |name: &str| read_json(&root.join(data_path(series, name)));
     let rule_kinds = data("circulation_rule_kinds.json")?;
+    let own_rule_kinds = read_json(&root.join(OWN_RULE_KINDS_JSON))?;
     let framework = data("marc21_framework.json")?;
     let iso5426 = data("iso5426.json")?;
     let search_fields = data("search_fields.json")?;
@@ -72,7 +75,7 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
         },
         Generated {
             name: "circulation_rule_kinds.rs".to_owned(),
-            source: circulation_rule_kinds(&rule_kinds)?,
+            source: circulation_rule_kinds(&rule_kinds, &own_rule_kinds)?,
         },
         Generated {
             name: "policy_choices.rs".to_owned(),
@@ -324,43 +327,47 @@ fn koha_version(lock: &Value) -> Result<String, String> {
 /// A circulation rule kind as read from the extractor output.
 struct RuleKindRow {
     name: String,
+    /// Where Koha keeps the value of a kind that is Elzevir's own.
+    koha: Option<String>,
     variant: String,
     scope: Vec<&'static str>,
     can_be_blank: bool,
     is_monetary: bool,
 }
 
-fn circulation_rule_kinds(json: &Value) -> Result<String, String> {
-    let rows = rule_kind_rows(json)?;
+fn circulation_rule_kinds(json: &Value, own: &Value) -> Result<String, String> {
+    let rows = rule_kind_rows(json, own)?;
     let source_file = json
         .pointer("/source/file")
         .and_then(Value::as_str)
         .ok_or("circulation_rule_kinds.json has no source.file")?;
     let count = rows.len();
 
-    let mut out = header("data/koha-<series>/circulation_rule_kinds.json");
+    let mut out = header(&format!(
+        "data/koha-<series>/circulation_rule_kinds.json and {OWN_RULE_KINDS_JSON}"
+    ));
     write!(
         out,
         "//! Kinds of circulation rule.\n//!\n\
          //! Koha: `Koha::CirculationRules::$RULE_KINDS` in `{source_file}`.\n\n\
          use crate::{{RuleKindInfo, RuleScope}};\n\n\
-         /// A kind of circulation rule, one per entry of Koha's `$RULE_KINDS`.\n\
+         /// A kind of circulation rule: one per entry of Koha's `$RULE_KINDS`, and the \
+         ones of Elzevir's own.\n\
          #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]\n\
          pub enum RuleKind {{\n"
     )
     .map_err(fmt_error)?;
     for row in &rows {
-        writeln!(
-            out,
-            "    /// Koha rule `{}`.\n    {},",
-            row.name, row.variant
-        )
-        .map_err(fmt_error)?;
+        let about = row.koha.as_ref().map_or_else(
+            || format!("Koha rule `{}`.", row.name),
+            |koha| format!("Rule `{}`; Koha: `{koha}`.", row.name),
+        );
+        writeln!(out, "    /// {about}\n    {},", row.variant).map_err(fmt_error)?;
     }
     write!(
         out,
         "}}\n\nimpl RuleKind {{\n\
-         /// Every rule kind, sorted by Koha name.\n\
+         /// Every rule kind, sorted by name.\n\
          pub const ALL: [Self; {count}] = [\n"
     )
     .map_err(fmt_error)?;
@@ -403,13 +410,15 @@ fn circulation_rule_kinds(json: &Value) -> Result<String, String> {
     Ok(out)
 }
 
-fn rule_kind_rows(json: &Value) -> Result<Vec<RuleKindRow>, String> {
-    let kinds = json
-        .get("rule_kinds")
-        .and_then(Value::as_array)
-        .ok_or("circulation_rule_kinds.json has no rule_kinds array")?;
+fn rule_kind_rows(json: &Value, own: &Value) -> Result<Vec<RuleKindRow>, String> {
+    let array = |json: &Value| {
+        let kinds = json.get("rule_kinds").and_then(Value::as_array).cloned();
+        kinds.ok_or("a file of rule kinds has no rule_kinds array")
+    };
+    let mut kinds = array(json)?;
+    kinds.extend(array(own)?);
     let mut rows = Vec::with_capacity(kinds.len());
-    for kind in kinds {
+    for kind in &kinds {
         let name = str_field(kind, "name")?.to_owned();
         let scope = kind
             .get("scope")
@@ -420,12 +429,14 @@ fn rule_kind_rows(json: &Value) -> Result<Vec<RuleKindRow>, String> {
             .collect::<Result<Vec<_>, _>>()?;
         rows.push(RuleKindRow {
             variant: camel_case(&name),
+            koha: kind.get("koha").and_then(Value::as_str).map(str::to_owned),
             scope,
             can_be_blank: bool_field(kind, "can_be_blank", &name)?,
             is_monetary: bool_field(kind, "is_monetary", &name)?,
             name,
         });
     }
+    rows.sort_by(|a, b| a.name.cmp(&b.name));
     let mut variants: Vec<&str> = rows.iter().map(|r| r.variant.as_str()).collect();
     variants.sort_unstable();
     if variants.windows(2).any(|pair| pair.first() == pair.last()) {
@@ -526,6 +537,28 @@ mod tests {
         assert_eq!(camel_case("patron_maxissueqty"), "PatronMaxissueqty");
     }
 
+    /// No rule kind of our own.
+    fn none() -> Value {
+        serde_json::json!({ "rule_kinds": [] })
+    }
+
+    #[test]
+    fn a_kind_of_our_own_stands_beside_kohas_and_says_where_koha_keeps_it() {
+        let json = serde_json::json!({ "source": { "file": "x" }, "rule_kinds": [
+            { "name": "z", "scope": [], "can_be_blank": true, "is_monetary": false }
+        ] });
+        let own = serde_json::json!({ "rule_kinds": [
+            { "name": "a", "koha": "t.c", "scope": [], "can_be_blank": false, "is_monetary": true }
+        ] });
+        let source = circulation_rule_kinds(&json, &own).unwrap();
+        let place = |text: &str| {
+            source
+                .find(text)
+                .unwrap_or_else(|| panic!("{text}: {source}"))
+        };
+        assert!(place("Rule `a`; Koha: `t.c`.") < place("Koha rule `z`."));
+    }
+
     #[test]
     fn unknown_scope_is_an_error() {
         let json: Value = serde_json::from_str(
@@ -534,7 +567,7 @@ mod tests {
             ] }"#,
         )
         .unwrap();
-        let err = circulation_rule_kinds(&json).unwrap_err();
+        let err = circulation_rule_kinds(&json, &none()).unwrap_err();
         assert!(err.contains("unknown scope `shelf`"), "{err}");
     }
 
@@ -547,6 +580,6 @@ mod tests {
             ] }"#,
         )
         .unwrap();
-        assert!(circulation_rule_kinds(&json).is_err());
+        assert!(circulation_rule_kinds(&json, &none()).is_err());
     }
 }

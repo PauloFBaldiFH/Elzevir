@@ -230,3 +230,70 @@ fn the_comparison_is_offered_with_a_list_and_refused_without_one_or_the_permissi
     assert_status(&read, 200);
     assert!(read.contains(&format!("action=\"{AUDIT}\"")), "{read}");
 }
+
+#[test]
+fn a_number_the_library_keeps_is_marked_on_the_list_and_in_the_history() {
+    let data = tempfile::tempdir().unwrap();
+    shelf(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::open(address);
+    desk.create_profiles();
+    let numbers = written(data.path()).1;
+    // The value of the box of an Item, as the page writes it.
+    let pick = |page: &str, barcode: &str| {
+        let label = format!("\" aria-label=\"Pick {barcode}\"");
+        let before = page.split_once(&label).unwrap().0;
+        before.rsplit_once("value=\"").unwrap().1.to_owned()
+    };
+    let page = desk.ask(&[]);
+    let [hand, bare] = ["B7", "B9"].map(|barcode| pick(&page, barcode));
+    assert!(hand.ends_with(" 340 ASS 1998"), "{hand}");
+
+    let none = desk.ask(&[("mark", "keep"), ("item", &bare)]);
+    assert!(none.contains("Pick at least one item with a call number."));
+    let marked = desk.ask(&[("mark", "keep"), ("item", &hand), ("item", &bare)]);
+    assert_status(&marked, 200);
+    assert!(marked.contains("Numbers kept from now on: 1."), "{marked}");
+    assert!(marked.contains("Without a call number to keep: 1."));
+    assert!(marked.contains("Kept by the library: 1"), "{marked}");
+    let told = row(&marked, "B7");
+    assert!(
+        told.contains("340 ASS 1998 340 ASS Main Kept by the library"),
+        "{told}"
+    );
+    let again = desk.ask(&[("mark", "keep"), ("item", &hand)]);
+    assert!(again.contains("Already so: 1."), "{again}");
+
+    // The page was open while somebody changed the number.
+    let stale = hand.replace("1998", "1999");
+    let left = desk.ask(&[("mark", "release"), ("item", &stale)]);
+    assert!(left.contains("and left alone: 1."), "{left}");
+    let freed = desk.ask(&[("mark", "release"), ("item", &hand)]);
+    assert!(freed.contains("Numbers no longer kept: 1."), "{freed}");
+    assert!(!freed.contains("Kept by the library: "), "{freed}");
+    assert_eq!(written(data.path()).1, numbers, "no number changed");
+
+    let id = hand.split_once(' ').unwrap().0;
+    let trail = format!("/equipe/circulacao/exemplar/{id}/historico");
+    let trail = request(address, "GET", &trail, &desk.chief, "");
+    assert_status(&trail, 200);
+    assert!(
+        trail.contains("Marked the call number as chosen by the library"),
+        "{trail}"
+    );
+    assert!(
+        trail.contains("Took away the mark of a call number"),
+        "{trail}"
+    );
+
+    // Items picked in the reading of a whole collection open as a list.
+    let fields = [
+        ("csrf", desk.token.as_str()),
+        ("item", &hand),
+        ("item", &bare),
+    ];
+    let opened = post(address, &desk.chief, AUDIT, &fields);
+    assert!(opened.contains("All items: 2"), "{opened}");
+    let refused = [("csrf", "wrong"), ("mark", "keep"), ("item", hand.as_str())];
+    assert_status(&post(address, &desk.chief, AUDIT, &refused), 403);
+}
