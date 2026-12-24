@@ -137,7 +137,7 @@ fn index_behind(index: Option<IndexState>) -> bool {
     index.is_none_or(|index| index.failed)
 }
 
-fn now(state: &AppState) -> Zoned {
+pub(crate) fn now(state: &AppState) -> Zoned {
     Timestamp::now().to_zoned(state.inner.config.time_zone.clone())
 }
 
@@ -235,6 +235,58 @@ pub(crate) async fn late_count(state: &AppState) -> Option<u64> {
         .ok()?
         .ok()?;
     Some(all.behind(&now(state)))
+}
+
+/// One of the two copies, for the page of the system's health.
+pub(crate) struct CopyHealth {
+    /// When it was last made, and with what result.
+    pub last: String,
+    /// Why it needs attention, and what to do.
+    pub behind: Option<String>,
+    /// Whether it was ever made.
+    pub ever: bool,
+    /// The library chose no place for it.
+    pub off: bool,
+}
+
+/// The tasks, for the page of the system's health
+/// (docs/specs/operations/system-health.md, items 6 and 7).
+pub(crate) struct TasksHealth {
+    /// How many there are, without the copies.
+    pub total: u64,
+    /// How many of them need attention.
+    pub behind: u64,
+    /// The backup.
+    pub backup: CopyHealth,
+    /// The copy that leaves the computer.
+    pub remote: CopyHealth,
+}
+
+/// How the tasks are; `None` when their history could not be read.
+pub(crate) async fn health(state: &AppState, now: &Zoned) -> Option<TasksHealth> {
+    let ports = state.server.tasks.clone()?;
+    let all = tokio::task::spawn_blocking(move || All::read(&ports))
+        .await
+        .ok()?
+        .ok()?;
+    let copy = |task: Task| {
+        let known = all.tasks.iter().find(|known| known.task == task)?;
+        let row = row(&state.inner.i18n, known, now);
+        Some(CopyHealth {
+            last: row.last,
+            behind: row.behind,
+            ever: known.past.last_done.is_some(),
+            off: known.switch == TaskSwitch::Off,
+        })
+    };
+    let (backup, remote) = (copy(Task::Backup)?, copy(Task::RemoteCopy)?);
+    let own = || all.tasks.iter().filter(|known| known.task.has_runs());
+    Some(TasksHealth {
+        total: number(own().count()),
+        behind: number(own().filter(|known| known.behind(now).is_some()).count()),
+        backup,
+        remote,
+    })
 }
 
 /// The filter and the page of a task's runs.
@@ -387,7 +439,7 @@ pub(crate) fn name(t: &I18n, task: Task) -> String {
 }
 
 /// A moment as the page shows it: the day and the time in the library's time zone.
-fn moment(t: &I18n, at: Timestamp, now: &Zoned) -> String {
+pub(crate) fn moment(t: &I18n, at: Timestamp, now: &Zoned) -> String {
     let at = at.to_zoned(now.time_zone().clone());
     format!("{} {}", shown(t, at.date()), at.strftime("%H:%M"))
 }

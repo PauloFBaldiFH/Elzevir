@@ -205,6 +205,9 @@ pub enum RegistrationStep {
         /// The greatest age the library registers here, said beside the date of birth when
         /// it chose one.
         age_limit: Option<String>,
+        /// What the enrolment adds to the account (docs/specs/circulation/enrolment-fee.md,
+        /// item 12).
+        fee: Option<String>,
         /// The branches offered, by id and name.
         branches: Vec<(i64, String)>,
         /// The address of the privacy policy to accept, while the library asks

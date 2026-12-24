@@ -435,6 +435,11 @@ impl Runner {
             probe,
         }
     }
+
+    /// When the server started, and how it was last seen, for the page of its health.
+    pub(crate) fn server(&self) -> (Timestamp, Arc<Probe>) {
+        (self.works.up_since, Arc::clone(&self.probe))
+    }
 }
 
 impl TaskRunner for Runner {

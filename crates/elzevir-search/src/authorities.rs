@@ -14,6 +14,7 @@ use elzevir_app::authority_search::{
 };
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::search::SearchError;
+use elzevir_app::system_health::IndexedDocuments;
 use elzevir_domain::catalog::{AgentId, SubjectId};
 use tantivy::collector::sort_key::SortByStaticFastValue;
 use tantivy::collector::{Count, TopDocs};
@@ -277,6 +278,16 @@ impl TantivyAuthorities {
             AuthorityClass::Agent => LinkedAuthority::Agent(AgentId(number)),
             AuthorityClass::Subject => LinkedAuthority::Subject(SubjectId(number)),
         }))
+    }
+}
+
+impl IndexedDocuments for TantivyAuthorities {
+    fn last_change(&self) -> Result<i64, SearchError> {
+        self.cursor()
+    }
+
+    fn documents(&self) -> Result<u64, SearchError> {
+        Ok(self.reader.searcher().num_docs())
     }
 }
 

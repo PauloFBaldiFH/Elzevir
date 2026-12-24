@@ -35,6 +35,7 @@ mod due_notices_koha_cli;
 mod file_owner;
 mod first_use;
 mod health;
+mod health_page;
 mod host_jobs;
 mod http_client;
 mod import_batch_cli;
@@ -166,6 +167,7 @@ use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_app::subscription_search::index_subscriptions_until;
+use elzevir_app::system_health::IndexName;
 use elzevir_search::{
     AcquisitionsIndex, PagesIndex, TantivyAuthorities, TantivyIndex, TantivySubscriptions,
 };
@@ -444,12 +446,14 @@ pub(crate) fn open_store(data_dir: &Path) -> Result<DataDir, String> {
 }
 
 /// The choices `elzevir.toml` sets that the library may save instead.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct FileChoices {
     /// `[circulation]`.
     pub(crate) circulation: elzevir_domain::policy::CirculationFile,
     /// `[opac]`.
     pub(crate) opac: elzevir_domain::opac_policy::OpacFile,
+    /// `[library] time_zone`.
+    pub(crate) time_zone: Option<jiff::tz::TimeZone>,
 }
 
 /// Opens the store with the choices `elzevir.toml` sets, which the store
@@ -468,6 +472,7 @@ pub(crate) fn open_store_with(data_dir: &Path, choices: FileChoices) -> Result<D
         &StoreConfig {
             circulation: choices.circulation,
             opac: choices.opac,
+            time_zone: choices.time_zone.unwrap_or(jiff::tz::TimeZone::UTC),
             ..StoreConfig::default()
         },
         ElzevirHandler,
@@ -1007,10 +1012,39 @@ fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_late_orders(Arc::clone(store) as _)
 }
 
+/// What the page of the system's health reads: the database and the indexes, the probe of a
+/// server that started at that moment, and the channels the library set up.
+fn health_reader(
+    (store, data_dir): (&Arc<ElzevirStore>, &Path),
+    indexes: &SharedIndexes<TantivyIndex>,
+    server: (jiff::Timestamp, Arc<health::Probe>),
+    config: &WebConfig,
+    phone: &[notice_phone::Channel],
+) -> health_page::Reader {
+    let (records, acquisitions, subscriptions, authorities, pages) = shared(indexes);
+    health_page::Reader {
+        store: Arc::clone(store),
+        indexes: vec![
+            (IndexName::Records, records as _),
+            (IndexName::Authorities, authorities as _),
+            (IndexName::Subscriptions, subscriptions as _),
+            (IndexName::Acquisitions, acquisitions as _),
+            (IndexName::Pages, pages as _),
+        ],
+        server,
+        directory: data_dir.to_owned(),
+        set_up: health_page::SetUp {
+            email: config.notices_by_email,
+            mobile: !phone.is_empty(),
+        },
+        time_zone: config.time_zone.clone(),
+    }
+}
+
 fn web_app(
     lock: Arc<InstitutionLock>,
     store: &Arc<ElzevirStore>,
-    (index, acquisitions, subscriptions, authorities, pages): SharedIndexes<TantivyIndex>,
+    indexes: SharedIndexes<TantivyIndex>,
     data_dir: &Path,
     (config, kept, ai, instance): (WebConfig, KeptDays, &config::ai::Section, &str),
     (language, extras, (history, tasks)): (
@@ -1027,6 +1061,8 @@ fn web_app(
     ),
 ) -> Result<WebRuntime, String> {
     let i18n = language_bundle(language)?;
+    let health = health_reader((store, data_dir), &indexes, tasks.server(), &config, &phone);
+    let (index, acquisitions, subscriptions, authorities, pages) = indexes;
     let opac = OpacPorts {
         catalog: Arc::clone(store) as _,
         index,
@@ -1073,6 +1109,7 @@ fn web_app(
     .with_calendar(Arc::clone(store) as _)
     .with_notices(Arc::clone(store) as _)
     .with_tasks(Arc::new(history), Arc::new(tasks))
+    .with_health(Arc::new(health))
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
     .with_suggestions(Arc::clone(store) as _)

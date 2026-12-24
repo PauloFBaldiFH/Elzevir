@@ -121,6 +121,7 @@ mod staff_card_print;
 mod staff_claims_to_look_for;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
+mod staff_health;
 mod staff_hold_queue;
 mod staff_hold_slip;
 mod staff_hub_series;
@@ -197,11 +198,11 @@ pub use circulation_choices::{
     StaffCirculationChoices, StaffExceptionReasons,
 };
 pub use contents::{
-    BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
-    ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
-    EditorTexts, FoundPage, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink,
-    PageStateForm, ReadContent, ShowcaseTexts, StaffContentForm, StaffContentPage, StaffContents,
-    VersionLine,
+    BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentLanguage, ContentLanguages,
+    ContentPreview, ContentPreviewFrame, ContentRow, ContentTab, DrawnBlock, DrawnButton,
+    DrawnCard, DrawnCell, DrawnContact, DrawnLink, EditorTexts, FoundPage, LanguageState, NewsCard,
+    OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent, ShowcaseTexts,
+    StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
@@ -346,10 +347,11 @@ pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_gifts::{
-    GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftRecord,
-    GiftSearch, GiftTitleFields, GiftTitleRow, GiftTitleState, GiftTitles, GiftView,
+    GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftPapers,
+    GiftRecord, GiftSearch, GiftTitleFields, GiftTitleRow, GiftTitleState, GiftTitles, GiftView,
     StaffGiftEntries, StaffGiftEntry, StaffGiftTitle,
 };
+pub use staff_health::{HealthPart, StaffHealth};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
     StaffHoldQueues,
@@ -453,6 +455,7 @@ pub use staff_quality_rules::{
 pub use staff_record_batch::{
     RecordBatchChoice, RecordBatchLeft, RecordBatchListed, RecordBatchPage, RecordBatchPreview,
     RecordBatchResult, RecordBatchRow, RecordBatchUndo, RecordBatchValues, RecordBatches,
+    RecordTemplateRow, RecordTemplateSaved, RecordTemplates,
 };
 pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
 pub use staff_record_duplicates::{
@@ -557,6 +560,8 @@ pub struct LanguagesOffered {
 
 /// What the pages of every language show of the library.
 struct Site {
+    // The language the library writes in, which its staff interface is in.
+    library: Language,
     languages: RwLock<LanguagesOffered>,
     brand: RwLock<Brand>,
     // Whether the institution has the repository, which adds the Repository scope to the
@@ -571,6 +576,7 @@ impl Site {
     /// Nothing of the library yet, in `language` alone.
     fn of(language: Language) -> Self {
         Self {
+            library: language,
             languages: RwLock::new(LanguagesOffered {
                 languages: OpacLanguages::only(language),
                 selector: LanguageSelector::default(),
@@ -890,6 +896,13 @@ impl I18n {
     #[must_use]
     pub fn lang(&self) -> String {
         self.language.tag().to_owned()
+    }
+
+    /// The language the library writes in, whatever the one of these texts
+    /// (docs/specs/opac/language.md, item 18).
+    #[must_use]
+    pub fn library_language(&self) -> Language {
+        self.site.library
     }
 
     /// The language of these texts.
