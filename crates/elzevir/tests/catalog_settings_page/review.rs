@@ -8,7 +8,7 @@ const REVIEW: &str = "/equipe/acervo/exemplares/numeros/revisao";
 const BATCHES: &str = "/equipe/acervo/exemplares/numeros";
 
 /// The fields of the review of `picked`.
-fn review(desk: &Desk, picked: &[String], more: &[(&str, &str)]) -> String {
+pub(super) fn review(desk: &Desk, picked: &[String], more: &[(&str, &str)]) -> String {
     let mut fields = vec![
         ("csrf", desk.token.as_str()),
         ("kind", "barcodes"),
@@ -19,12 +19,12 @@ fn review(desk: &Desk, picked: &[String], more: &[(&str, &str)]) -> String {
     post(desk.address, &desk.chief, REVIEW, &fields)
 }
 
-fn seen(page: &str) -> String {
+pub(super) fn seen(page: &str) -> String {
     let after = page.split_once("name=\"seen\" value=\"").unwrap().1;
     after.split_once('"').unwrap().0.to_owned()
 }
 
-fn get(desk: &Desk, path: &str) -> String {
+pub(super) fn get(desk: &Desk, path: &str) -> String {
     request(desk.address, "GET", path, &desk.chief, "")
 }
 

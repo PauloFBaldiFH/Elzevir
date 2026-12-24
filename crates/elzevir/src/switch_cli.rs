@@ -583,6 +583,16 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated, lists: &SwitchReport)
     }));
     lines.extend(crate::koha_switch_report_cli::rule_lists(lists));
     lines.push(transfer_limits_line(plan, done));
+    lines.push(format!(
+        "charges of lost items by item type: {} set, {} default replacement costs left out \
+         because useDefaultReplacementCost is off",
+        done.loss_charges, plan.replacement_costs_off
+    ));
+    lines.push(format!(
+        "status an item gets at the desk: {} rules set, {} of an item type with no policy, \
+         {} lines that could not be read",
+        done.desk_statuses, done.desk_statuses_unknown, plan.desk_statuses_left
+    ));
     let mut text = lines.join("\n");
     text.push('\n');
     text
