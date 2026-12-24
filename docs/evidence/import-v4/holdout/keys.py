@@ -3,8 +3,9 @@
 
 `predict` stages every CSV of a folder as one set in a fresh data directory,
 runs `elzevir import inspect --reader keys-csv` on each member and writes one
-line per reported pair. It never reads an oracle, so its output can be
-committed before the answer key is revealed.
+line per reported pair, naming a composite side by every column joined with
+`+` (`mov_emp.fil_ref+cpy_ref`). It never reads an oracle, so its output can
+be committed before the answer key is revealed.
 
 `score` compares a predictions file with an oracle of
 `child_table.column<TAB>parent_table.column` lines. `candidate` pairs count
@@ -29,6 +30,9 @@ from pathlib import Path
 FIELDS = ["child", "parent", "assessment", "weight", "matched", "orphans", "competing",
           "orphan_values"]
 PROPOSED = ("candidate", "candidate_with_orphans")
+# Positions of a side, first to last; a composite side is named by every
+# column joined with `+` (blind run 1 found single names ambiguous).
+POSITIONS = ("column", "second", "third", "fourth")
 
 
 def run(elzevir, *args):
@@ -57,7 +61,8 @@ def predict(elzevir, csv_dir, predictions):
                 ends = []
                 for side in (pair["child"], pair["parent"]):
                     table = names[side["member"]]
-                    ends.append(f"{table}.{headers[table][side['column'] - 1]}")
+                    columns = [headers[table][side[p] - 1] for p in POSITIONS if p in side]
+                    ends.append(f"{table}.{'+'.join(columns)}")
                 rows.append([*ends, *(pair.get(k, "") for k in FIELDS[2:])])
     with open(predictions, "w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file, delimiter="\t", lineterminator="\n")

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use elzevir_app::source_health::{DaySums, Health, KEPT_DAYS, Misconfigured, PauseReason};
 use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::{ServerId, SourceServer};
-use elzevir_web_templates::{I18n, ServerHealth};
+use elzevir_web_templates::{I18n, ServerHealth, ServerLink};
 use jiff::civil::Date;
 use jiff::{Timestamp, ToSpan};
 
@@ -21,6 +21,8 @@ use crate::AppState;
 pub(super) struct Kept {
     pub(super) servers: Vec<SourceServer>,
     pub(super) alone: BTreeMap<ServerId, NoAnswer>,
+    /// The addresses that servers said they moved to for good (item 19a).
+    pub(super) moved: BTreeMap<ServerId, String>,
 }
 
 impl Deref for Kept {
@@ -39,10 +41,18 @@ impl Kept {
         // Without the health, the list still says everything else.
         let health = port.health().unwrap_or_default();
         let alone = health
-            .into_iter()
-            .filter_map(|(id, health)| Some((id, health.leave_alone(now)?)))
+            .iter()
+            .filter_map(|(id, health)| Some((*id, health.leave_alone(now)?)))
             .collect();
-        Some(Self { servers, alone })
+        let moved = health
+            .into_iter()
+            .filter_map(|(id, health)| Some((id, health.moved_to?)))
+            .collect();
+        Some(Self {
+            servers,
+            alone,
+            moved,
+        })
     }
 }
 
@@ -86,6 +96,10 @@ pub(super) async fn of(state: &AppState, server: ServerId) -> Option<ServerHealt
     Some(ServerHealth {
         standing: standing(state, &health, now, can_try),
         can_try,
+        moved: health.moved_to.map(|address| ServerLink {
+            url: format!("{}?endereco=novo", super::page_of(server)),
+            label: t.get_with("sources-moved", "address", &address),
+        }),
         summary: summary(t, &total),
         days: table(t, &days, &total),
     })
