@@ -10,6 +10,7 @@ use std::num::NonZeroUsize;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::Duration;
 
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::catalog::{AgentKind, HubId, IdentifierKind, InstanceId, WorkId};
 
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView};
@@ -43,7 +44,7 @@ pub enum Effect {
     /// (docs/specs/serials/subscriptions.md, item 20.1); the catalog skips it.
     ReindexSubscription(crate::subscriptions::SubscriptionId),
     /// Rebuild (or remove) this agent's or subject's document in the authorities' index
-    /// (docs/specs/catalog/editing.md, item 63); the catalog skips it.
+    /// (docs/specs/catalog/editing.md, item 45a); the catalog skips it.
     ReindexAuthority(crate::authority_unlink::LinkedAuthority),
     /// Read this Work again in the index of the Works with no Instance
     /// (docs/specs/catalog/moving.md, item 28); the catalog skips it.
@@ -201,6 +202,9 @@ pub struct SearchDocument {
     pub available: bool,
     /// Every status an Item has now, distinct, in [`ITEM_STATUSES`] order (item 45).
     pub item_statuses: Vec<&'static str>,
+    /// How the library came to have the Items, distinct (item 45a); an Item whose source is
+    /// not known has none.
+    pub item_sources: Vec<&'static str>,
     /// The Items' acquisition days that read as dates, as `yyyymmdd` numbers, distinct
     /// and in order (items 47 and 48).
     pub acquired: Vec<u32>,
@@ -317,6 +321,11 @@ pub fn documents_of(instance: &InstanceView, items: &[ItemView]) -> Vec<SearchDo
     vec![whole, public]
 }
 
+/// The headings of `linked`, without who they name.
+fn headings<Kind>(linked: &[(Kind, String)]) -> Vec<String> {
+    linked.iter().map(|(_, heading)| heading.clone()).collect()
+}
+
 /// Builds the document of one Instance with these Items. Pure.
 #[must_use]
 pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocument {
@@ -356,17 +365,9 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .contributors
             .first()
             .map(|(_, heading)| heading.clone()),
-        contributors: instance
-            .contributors
-            .iter()
-            .map(|(_, heading)| heading.clone())
-            .collect(),
+        contributors: headings(&instance.contributors),
         contributor_variants: instance.contributor_variants.clone(),
-        subjects: instance
-            .subjects
-            .iter()
-            .map(|(_, heading)| heading.clone())
-            .collect(),
+        subjects: headings(&instance.subjects),
         subject_variants: instance.subject_variants.clone(),
         publisher: instance.publisher.clone(),
         place: instance.place.clone(),
@@ -407,6 +408,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         available: items.iter().any(|item| item.state().is_available())
             || crate::description::has_online_access(&instance.electronic_locations),
         item_statuses: item_statuses(items),
+        item_sources: item_sources(items),
         acquired: acquired_days(items),
         collections: numbers(
             items
@@ -468,6 +470,15 @@ fn item_statuses(items: &[ItemView]) -> Vec<&'static str> {
     ITEM_STATUSES
         .into_iter()
         .filter(|status| had.contains(status))
+        .collect()
+}
+
+/// How the library came to have the Items, each source once, in [`ItemSource::ALL`] order.
+fn item_sources(items: &[ItemView]) -> Vec<&'static str> {
+    ItemSource::ALL
+        .into_iter()
+        .filter(|source| items.iter().any(|item| item.source == Some(*source)))
+        .map(ItemSource::as_str)
         .collect()
 }
 
@@ -614,6 +625,9 @@ pub enum Facet {
     /// A status an Item has now, one of [`ITEM_STATUSES`]: staff only, the OPAC never
     /// reads or counts it (docs/specs/catalog/advanced-search.md, item 45).
     ItemStatus,
+    /// How the library came to have an Item, one of [`ItemSource::ALL`]: staff only
+    /// (docs/specs/catalog/advanced-search.md, item 45a).
+    ItemSource,
 }
 
 impl Facet {
@@ -623,12 +637,13 @@ impl Facet {
 
     /// The facets counted only for the staff (docs/specs/catalog/advanced-search.md,
     /// item 45).
-    pub const STAFF: [Self; 1] = [Self::ItemStatus];
+    pub const STAFF: [Self; 2] = [Self::ItemStatus, Self::ItemSource];
 
     /// Every facet a filter may name: the listing's, the staff's, then the repository's.
-    pub const EVERY: [Self; 19] = [
+    pub const EVERY: [Self; 20] = [
         Self::Availability,
         Self::ItemStatus,
+        Self::ItemSource,
         Self::Branch,
         Self::Location,
         Self::Collection,
@@ -690,6 +705,7 @@ impl Facet {
             Self::DigitalCollection => "digital_collection",
             Self::FileFormat => "file_format",
             Self::ItemStatus => "item_status",
+            Self::ItemSource => "item_source",
         }
     }
 
@@ -1869,6 +1885,7 @@ mod tests {
             due: None,
             movement: Movement::Shelved,
             acquired_on: None,
+            source: None,
             opac_hidden: false,
         };
         let on_loan = ItemView {
