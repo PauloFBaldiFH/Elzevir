@@ -79,6 +79,7 @@ mod circulation;
 mod circulation_choices;
 mod circulation_rules;
 mod citation;
+mod claims_to_look_for;
 mod code_list;
 mod concepts;
 mod content_blocks;
