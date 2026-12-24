@@ -30,6 +30,17 @@ impl NoticeState {
     /// Every state, in the order the page shows them.
     pub const ALL: [Self; 4] = [Self::ToSend, Self::ToPrint, Self::Sent, Self::Failed];
 
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::ToSend => "to-send",
+            Self::ToPrint => "to-print",
+            Self::Sent => "sent",
+            Self::Failed => "failed",
+        }
+    }
+
     /// The number a report has for it.
     #[must_use]
     pub const fn code(self) -> u8 {
