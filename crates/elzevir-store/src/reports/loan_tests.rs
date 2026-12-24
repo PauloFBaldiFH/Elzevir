@@ -167,8 +167,16 @@ fn a_loan_is_one_row_open_or_returned() {
     );
     // Coming back moves the loan to the other table, and the report still has it once.
     let before = desk.lines(BOTH, &how_many(Value::Null));
-    let loan = "2024-03-14T10:00:00-04:00[America/New_York]";
-    crate::returns::close_loan(&desk.db, 20, loan, elzevir_domain::catalog::BranchId(2)).unwrap();
+    let returned = "2024-03-14T10:00:00-04:00[America/New_York]"
+        .parse()
+        .unwrap();
+    let end = crate::returns::LoanEnd {
+        returned: &returned,
+        now: &returned,
+        branch: elzevir_domain::catalog::BranchId(2),
+        policy: &elzevir_domain::policy::CirculationPolicy::koha_defaults(),
+    };
+    crate::returns::close_loan(&desk.db, 20, &end).unwrap();
     assert_eq!(desk.lines(BOTH, &how_many(Value::Null)), before);
     let back = rows(
         "loan",

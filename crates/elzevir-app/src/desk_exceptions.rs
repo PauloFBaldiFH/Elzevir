@@ -3,6 +3,7 @@
 //! exception, and the library's register of reasons for one
 //! (docs/specs/circulation/desk-exceptions.md).
 
+use elzevir_domain::withdrawal::WithdrawalBlock;
 use serde::{Deserialize, Serialize};
 
 /// Most characters of a reason's name.
@@ -248,6 +249,10 @@ pub enum MatrixSituation {
     WithdrawnAtCheckin,
     /// A lost Item at check-in (Koha: `BlockReturnOfLostItems`).
     LostAtCheckin,
+    /// Withdrawing an Item on loan (Koha: `PreventWithdrawingItemsStatus`, `checkedout`).
+    WithdrawnOnLoan,
+    /// Withdrawing an Item in transit (Koha: `PreventWithdrawingItemsStatus`, `intransit`).
+    WithdrawnInTransit,
 }
 
 /// One row of the block matrix: the situation, the desk's answer in force, the answers the
@@ -364,6 +369,26 @@ const fn several_copies_row(policy: &elzevir_domain::policy::CirculationPolicy) 
     )
 }
 
+/// The row of withdrawing an Item in a `status` the library may keep from it.
+const fn withdrawal_row(
+    policy: &elzevir_domain::policy::CirculationPolicy,
+    situation: MatrixSituation,
+    status: WithdrawalBlock,
+) -> MatrixRow {
+    let blocks = policy.block_withdrawing_when();
+    row(
+        situation,
+        if blocks.value.contains(status) {
+            MatrixAnswer::Blocks
+        } else {
+            MatrixAnswer::Allows
+        },
+        &[MatrixAnswer::Allows, MatrixAnswer::Blocks],
+        crate::circulation_settings::ChoiceKey::BlockWithdrawingWhen,
+        blocks.source,
+    )
+}
+
 /// The row of a patron with overdue loans at checkout.
 const fn overdue_checkout_row(policy: &elzevir_domain::policy::CirculationPolicy) -> MatrixRow {
     use crate::circulation_settings::ChoiceKey;
@@ -390,7 +415,7 @@ const fn overdue_checkout_row(policy: &elzevir_domain::policy::CirculationPolicy
 /// those the desk gives: the server applies the same choices at the desk, and the OPAC and
 /// SIP2 never open an exception (item 3).
 #[must_use]
-pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 12] {
+pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) -> [MatrixRow; 14] {
     use crate::circulation_settings::ChoiceKey;
     let over = policy.allow_fine_override();
     let under = policy.all_fines_need_override();
@@ -473,6 +498,16 @@ pub const fn block_matrix(policy: &elzevir_domain::policy::CirculationPolicy) ->
             ChoiceKey::BlockLostReturns,
             lost_back.source,
         ),
+        withdrawal_row(
+            policy,
+            MatrixSituation::WithdrawnOnLoan,
+            WithdrawalBlock::OnLoan,
+        ),
+        withdrawal_row(
+            policy,
+            MatrixSituation::WithdrawnInTransit,
+            WithdrawalBlock::InTransit,
+        ),
     ]
 }
 
@@ -488,6 +523,7 @@ mod tests {
         use elzevir_domain::checkout::LostItemCheckout;
         use elzevir_domain::policy::{CirculationFile, CirculationPolicy, CirculationRow, Source};
         use elzevir_domain::renewal::OverduesBlockRenewing;
+        use elzevir_domain::withdrawal::WithdrawalBlocks;
         let answers = |policy: &CirculationPolicy| block_matrix(policy).map(|row| row.answer);
         assert_eq!(
             answers(&CirculationPolicy::koha_defaults()),
@@ -503,7 +539,9 @@ mod tests {
                 MatrixAnswer::Allows,
                 MatrixAnswer::Allows,
                 MatrixAnswer::Blocks,
-                MatrixAnswer::OnlyWarns
+                MatrixAnswer::OnlyWarns,
+                MatrixAnswer::Allows,
+                MatrixAnswer::Allows
             ]
         );
         let row = CirculationRow {
@@ -518,6 +556,7 @@ mod tests {
             allow_several_copies: Some(false),
             block_withdrawn_returns: Some(false),
             block_lost_returns: Some(true),
+            block_withdrawing_when: Some(WithdrawalBlocks::NONE.with(WithdrawalBlock::InTransit)),
             overdues_block_renewing: Some(OverduesBlockRenewing::BlockItem),
             row_version: 4,
             ..CirculationRow::EMPTY
@@ -537,6 +576,8 @@ mod tests {
                 MatrixAnswer::Blocks,
                 MatrixAnswer::Blocks,
                 MatrixAnswer::OnlyWarns,
+                MatrixAnswer::Blocks,
+                MatrixAnswer::Allows,
                 MatrixAnswer::Blocks
             ]
         );

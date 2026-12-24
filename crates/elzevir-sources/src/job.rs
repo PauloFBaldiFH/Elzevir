@@ -9,6 +9,26 @@ use std::sync::{Condvar, Mutex, PoisonError};
 
 use elzevir_app::source_search::{AT_ONCE, AT_ONCE_OF_A_PROVIDER, Stop};
 
+/// The places of a search, and the providers asked one server at a time.
+pub(crate) struct Places {
+    /// Where each server is, by its position.
+    pub(crate) each: Vec<Place>,
+    /// The places whose providers asked for less (item 18).
+    pub(crate) slower: Vec<Place>,
+}
+
+impl Places {
+    /// The most servers of the provider of `place` that may be asked at the same time.
+    fn at_once(&self, place: &Place) -> usize {
+        let slower = |other: &Place| other.provider == place.provider;
+        if self.slower.iter().any(slower) {
+            1
+        } else {
+            AT_ONCE_OF_A_PROVIDER
+        }
+    }
+}
+
 /// Second-level names that countries keep for registering others under, as `edu.br`. A name
 /// under one of them belongs to whoever registered it, not to the one beside it.
 const SHARED_SECOND_LEVELS: [&str; 16] = [
@@ -58,12 +78,21 @@ enum Turn {
 
 /// The servers still to ask and the ones being asked, by their position.
 struct Turns<'a> {
-    places: &'a [Place],
+    places: &'a Places,
     waiting: Vec<usize>,
     asked: Vec<usize>,
 }
 
-impl Turns<'_> {
+impl<'a> Turns<'a> {
+    /// Nobody asked yet.
+    fn of(places: &'a Places) -> Self {
+        Self {
+            places,
+            waiting: (0..places.each.len()).collect(),
+            asked: Vec::new(),
+        }
+    }
+
     /// The first server in the order of the list that may start now.
     fn next(&mut self) -> Turn {
         if self.waiting.is_empty() {
@@ -84,31 +113,27 @@ impl Turns<'_> {
     }
 
     fn may_start(&self, server: usize) -> bool {
-        let Some(place) = self.places.get(server) else {
+        let Some(place) = self.places.each.get(server) else {
             return true;
         };
         let now = || {
             self.asked
                 .iter()
-                .filter_map(|other| self.places.get(*other))
+                .filter_map(|other| self.places.each.get(*other))
         };
         self.asked.len() < AT_ONCE
             && now().all(|other| other.host != place.host)
             && now()
                 .filter(|other| other.provider == place.provider)
                 .count()
-                < AT_ONCE_OF_A_PROVIDER
+                < self.places.at_once(place)
     }
 }
 
 /// Calls `ask` for each of `places`, by its position, when its turn comes, until the last
 /// one or `stop`. Returns when nothing is being asked any more.
-pub(crate) fn each_in_turn(places: &[Place], stop: &Stop, ask: &(dyn Fn(usize) + Sync)) {
-    let turns = Mutex::new(Turns {
-        places,
-        waiting: (0..places.len()).collect(),
-        asked: Vec::new(),
-    });
+pub(crate) fn each_in_turn(places: &Places, stop: &Stop, ask: &(dyn Fn(usize) + Sync)) {
+    let turns = Mutex::new(Turns::of(places));
     let ended = Condvar::new();
     let work = || {
         // Each change of the turns is one step, so a panic leaves them whole.
@@ -133,7 +158,7 @@ pub(crate) fn each_in_turn(places: &[Place], stop: &Stop, ask: &(dyn Fn(usize) +
         }
     };
     std::thread::scope(|scope| {
-        for _ in 0..places.len().min(AT_ONCE) {
+        for _ in 0..places.each.len().min(AT_ONCE) {
             scope.spawn(work);
         }
     });
@@ -172,7 +197,7 @@ mod tests {
 
     #[test]
     fn a_server_waits_for_its_host_and_its_provider_and_no_other_waits_for_it() {
-        let places: Vec<Place> = [
+        let each: Vec<Place> = [
             "a.one.org",
             "a.one.org",
             "b.one.org",
@@ -186,22 +211,29 @@ mod tests {
         .into_iter()
         .map(Place::of)
         .collect();
-        let mut turns = Turns {
-            places: &places,
-            waiting: (0..places.len()).collect(),
-            asked: Vec::new(),
+        let mut places = Places {
+            each,
+            slower: Vec::new(),
         };
+        let mut turns = Turns::of(&places);
         // 1 waits for the host of 0, and 3 for the provider of 0 and 2.
         assert_eq!(start(&mut turns, &[]), [0, 2, 4, 5, 6, 7]);
         assert_eq!(start(&mut turns, &[4]), [8]);
         assert_eq!(start(&mut turns, &[0]), [1]);
         assert_eq!(start(&mut turns, &[1, 2]), [3]);
         assert!(matches!(turns.next(), Turn::Over));
+
+        // Once one of its servers asked for less, a provider is asked one at a time (item 18).
+        places.slower.push(Place::of("d.one.org"));
+        assert_eq!(start(&mut Turns::of(&places), &[]), [0, 4, 5, 6, 7, 8]);
     }
 
     #[test]
     fn one_that_panics_holds_nobody() {
-        let places = vec![Place::of("a.example.org"); 3];
+        let places = Places {
+            each: vec![Place::of("a.example.org"); 3],
+            slower: Vec::new(),
+        };
         let asked = Mutex::new(Vec::new());
         each_in_turn(&places, &Stop::default(), &|server| {
             asked.lock().unwrap().push(server);
