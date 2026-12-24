@@ -93,6 +93,11 @@ async function check(name, browser, base, dir) {
   const arrives = async (done, act) => {
     await Promise.all([page.waitForURL(`${base}${center}?feito=${done}`), act()]);
     await page.waitForLoadState();
+    // The browser gives the initial focus when it first draws the page, which may be after
+    // the page has loaded.
+    await page
+      .waitForFunction(() => document.activeElement?.matches("[role]"), null, { timeout: 5000 })
+      .catch(() => {});
     assert.equal(await focused(), "status", `${name}: the focus goes to what happened (${done})`);
   };
   const press = (selector) => page.locator(selector).press("Enter");
