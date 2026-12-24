@@ -132,7 +132,7 @@ pub(super) static ITEM: Entity = Entity {
     label: "studio-entity-item",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    needs: None,
+    needs: &[],
     stored: Stored::Table("items"),
     key: &["id"],
     erased: None,
@@ -253,7 +253,7 @@ pub(super) static INSTANCE: Entity = Entity {
     label: "studio-entity-instance",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    needs: None,
+    needs: &[],
     stored: Stored::Table("instances"),
     key: &["id"],
     erased: None,
@@ -319,6 +319,18 @@ pub(super) static INSTANCE: Entity = Entity {
             column: "instance_id",
         },
         Many {
+            name: "order_lines",
+            label: "studio-many-order-lines",
+            target: EntityId::OrderLine,
+            column: "instance_id",
+        },
+        Many {
+            name: "suggestions",
+            label: "studio-many-suggestions",
+            target: EntityId::Suggestion,
+            column: "instance_id",
+        },
+        Many {
             name: "subscriptions",
             label: "studio-many-subscriptions",
             target: EntityId::Subscription,
@@ -338,7 +350,7 @@ pub(super) static WORK: Entity = Entity {
     label: "studio-entity-work",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    needs: None,
+    needs: &[],
     stored: Stored::Table("works"),
     key: &["id"],
     erased: None,
@@ -428,7 +440,7 @@ pub(super) static HUB: Entity = Entity {
     label: "studio-entity-hub",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    needs: None,
+    needs: &[],
     stored: Stored::Table("hubs"),
     key: &["id"],
     erased: None,
@@ -457,7 +469,7 @@ pub(super) static AGENT: Entity = Entity {
     label: "studio-entity-agent",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    needs: None,
+    needs: &[],
     stored: Stored::Table("agents"),
     key: &["id"],
     erased: None,
@@ -490,7 +502,7 @@ pub(super) static SUBJECT: Entity = Entity {
     label: "studio-entity-subject",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    needs: None,
+    needs: &[],
     stored: Stored::Table("subjects"),
     key: &["id"],
     erased: None,
@@ -531,7 +543,7 @@ pub(super) static CONTRIBUTION: Entity = Entity {
     label: "studio-entity-contribution",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    needs: None,
+    needs: &[],
     stored: Stored::Table("contributions"),
     key: &["work_id", "position"],
     erased: None,
@@ -561,7 +573,7 @@ pub(super) static WORK_SUBJECT: Entity = Entity {
     label: "studio-entity-work-subject",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    needs: None,
+    needs: &[],
     stored: Stored::Table("work_subjects"),
     key: &["work_id", "position"],
     erased: None,
@@ -585,7 +597,7 @@ pub(super) static WORK_LANGUAGE: Entity = Entity {
     label: "studio-entity-work-language",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    needs: None,
+    needs: &[],
     stored: Stored::Table("work_languages"),
     key: &["work_id", "position"],
     erased: None,
@@ -614,7 +626,7 @@ pub(super) static WORK_RELATION: Entity = Entity {
     label: "studio-entity-work-relation",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    needs: None,
+    needs: &[],
     stored: Stored::Table("work_relations"),
     key: &["work_id", "position"],
     erased: None,
@@ -652,7 +664,7 @@ pub(super) static IDENTIFIER: Entity = Entity {
     label: "studio-entity-identifier",
     owner: Owner::Catalog,
     scope: Scope::Institution,
-    needs: None,
+    needs: &[],
     stored: Stored::Table("instance_identifiers"),
     key: &["instance_id", "position"],
     erased: None,
@@ -690,7 +702,7 @@ pub(super) static BRANCH: Entity = Entity {
     label: "studio-entity-branch",
     owner: Owner::Institution,
     scope: Scope::Institution,
-    needs: None,
+    needs: &[],
     stored: Stored::Table("branches"),
     key: &["id"],
     erased: None,
@@ -714,7 +726,7 @@ pub(super) static LOAN: Entity = Entity {
     // Of the branch that lent it and, once it is back, of the one that received it, as in the
     // lists of open loans and of daily returns.
     scope: Scope::GrantedBranch(&["branch_id", "return_branch_id"]),
-    needs: Some(Permission::OperateDesk),
+    needs: &[Permission::OperateDesk],
     stored: Stored::Arms(&[
         Arm {
             table: "loans",
@@ -848,7 +860,7 @@ pub(super) static PATRON: Entity = Entity {
     label: "studio-entity-patron",
     owner: Owner::Patrons,
     scope: Scope::GrantedBranch(&["branch_id"]),
-    needs: Some(Permission::SeePatrons),
+    needs: &[Permission::SeePatrons],
     stored: Stored::Table("patrons"),
     key: &["id"],
     erased: Some("anonymized_at"),
@@ -920,7 +932,7 @@ pub(super) static HOLD: Entity = Entity {
     owner: Owner::Circulation,
     // Of the branch where it is picked up, which works on it.
     scope: Scope::GrantedBranch(&["pickup_id"]),
-    needs: Some(Permission::Holds),
+    needs: &[Permission::Holds],
     stored: Stored::Arms(&[
         Arm {
             table: "holds",
@@ -1074,7 +1086,7 @@ pub(super) static ACCOUNT_LINE: Entity = Entity {
     // Of the branch that made it, and of the one where the patron is registered: that one has
     // the whole account, with the lines that name no branch.
     scope: Scope::GrantedBranch(&["branch_id", "home_branch_id"]),
-    needs: Some(Permission::OperateDesk),
+    needs: &[Permission::OperateDesk],
     stored: Stored::Arms(&[Arm {
         table: "account_lines",
         columns: &[
@@ -1183,7 +1195,7 @@ pub(super) static TRANSFER: Entity = Entity {
     owner: Owner::Circulation,
     // Of the branch that sent it and of the one that waits for it.
     scope: Scope::GrantedBranch(&["from_branch", "to_branch"]),
-    needs: Some(Permission::CirculationBackOffice),
+    needs: &[Permission::CirculationBackOffice],
     stored: Stored::Arms(&[Arm {
         table: "transfers",
         columns: &[
@@ -1261,7 +1273,7 @@ pub(super) static NOTICE: Entity = Entity {
     label: "studio-entity-notice",
     owner: Owner::Circulation,
     scope: Scope::GrantedBranch(&["branch_id"]),
-    needs: Some(Permission::OperateDesk),
+    needs: &[Permission::OperateDesk],
     stored: Stored::Arms(&[Arm {
         table: "notices",
         columns: &[
@@ -1355,7 +1367,7 @@ pub(super) static SUBSCRIPTION: Entity = Entity {
     label: "studio-entity-subscription",
     owner: Owner::Serials,
     scope: Scope::GrantedBranch(&["branch_id"]),
-    needs: Some(Permission::ReceiveIssues),
+    needs: &[Permission::ReceiveIssues],
     stored: Stored::Arms(&[Arm {
         table: "subscriptions",
         columns: &[
@@ -1376,6 +1388,11 @@ pub(super) static SUBSCRIPTION: Entity = Entity {
                 "renewed_on",
                 "CAST((SELECT r.renewed_on FROM subscription_renewals r \
                  WHERE r.subscription_id = subscriptions.id) AS TEXT)",
+            ),
+            (
+                "vendor_id",
+                "(SELECT v.vendor_id FROM subscription_vendors v \
+                 WHERE v.subscription_id = subscriptions.id)",
             ),
         ],
     }]),
@@ -1425,6 +1442,14 @@ pub(super) static SUBSCRIPTION: Entity = Entity {
             whole: false,
         },
         Relation {
+            name: "vendor",
+            label: "studio-entity-vendor",
+            link: Link::Column("vendor_id"),
+            target: EntityId::Vendor,
+            optional: true,
+            whole: false,
+        },
+        Relation {
             name: "branch",
             label: "studio-relation-subscription-branch",
             link: Link::Column("branch_id"),
@@ -1447,7 +1472,7 @@ pub(super) static SERIAL_ISSUE: Entity = Entity {
     owner: Owner::Serials,
     // Of the branch of its subscription.
     scope: Scope::GrantedBranch(&["branch_id"]),
-    needs: Some(Permission::ReceiveIssues),
+    needs: &[Permission::ReceiveIssues],
     stored: Stored::Arms(&[Arm {
         table: "serial_issues",
         columns: &[

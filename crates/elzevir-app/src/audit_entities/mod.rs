@@ -541,7 +541,9 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
             records.ids(E::Item, items_changed(output))
         }
-        CatalogCommand::CallNumbers(_) | CatalogCommand::KeepNumbers(_) => {
+        CatalogCommand::CallNumbers(_)
+        | CatalogCommand::KeepNumbers(_)
+        | CatalogCommand::TellLabels(_) => {
             let items = crate::call_batches::items_of(output);
             records.ids(E::Item, items.iter().map(|(item, _)| item.0))
         }

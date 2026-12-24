@@ -224,6 +224,7 @@ pub mod source_health;
 pub mod source_search;
 pub mod source_servers;
 pub mod spelling;
+pub mod spine_labels;
 pub mod sru;
 pub mod staff;
 pub mod staff_navigation;
