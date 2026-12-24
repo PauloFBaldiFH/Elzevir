@@ -385,3 +385,16 @@ date: 2026-12-22
 ```
 
 This is about a fine whose rule stops at the replacement price, with `useDefaultReplacementCost` on. When the item type's price is zero and the Item has none, Koha stops the fine at zero, so nothing is ever owed for that Item. When the Item's price is zero and the item type has none, Koha does the opposite and does not stop the fine at all, though it does with the preference off. In Elzevir a policy either has a price above zero or has none, and without one the Item's own price decides: no price does not stop the fine, and zero stops it at zero. What a loss charges is the same as Koha's in all 36 recorded cases ([lost items](specs/circulation/lost-items.md), item 4a).
+
+## DEV-0028: Closing a record with a discharge ends the enrolment
+
+```deviation
+id: DEV-0028
+area: circulacao
+koha: Koha::Patron::Discharge::discharge
+scenarios: crates/elzevir-domain/tests/data/koha-discharges-oracle.tsv
+decided_by: Paulo
+date: 2026-12-19
+```
+
+Koha's discharge cancels the holds and restricts the patron, and leaves the enrolment with the end it had, sometimes years ahead. In Elzevir the closing also ends the enrolment, on the day of the statement; one that had already ended keeps its day. The time the library keeps the data of a patron who left then counts from the closing. Reversing the closing gives the former end back, unless the enrolment was renewed since. The holds and the restriction are the same as Koha's in the 27 recorded cases ([discharge](specs/circulation/discharge.md), items 13 to 15).

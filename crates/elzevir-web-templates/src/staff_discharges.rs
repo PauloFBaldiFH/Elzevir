@@ -19,14 +19,24 @@ pub struct StaffDischarges<'a> {
     pub name: String,
     /// What the last change did, or why it was refused.
     pub notices: Vec<Notice>,
-    /// Whether a statement was issued just now.
+    /// Whether the focus goes to the paper of the newest statement, issued just now.
     pub issued_now: bool,
     /// Whether the library issues statements (item 11).
     pub offered: bool,
+    /// Who closed the record and when, while a closing is in force (item 16).
+    pub closed: Option<String>,
+    /// Whether the operator issues them (item 10).
+    pub issues: bool,
+    /// Whether the operator reverses them (item 17).
+    pub reverses: bool,
     /// What stops one, everything together (item 1).
     pub stopped: Vec<StoppedBy>,
     /// What the staff are told before issuing (item 5).
     pub warnings: Vec<String>,
+    /// What the closing changes on this record (items 13 to 15).
+    pub closing: Vec<String>,
+    /// The reason typed in a reversal that was refused, with its statement.
+    pub reversing: Option<(i64, String)>,
     /// The statements issued, newest first.
     pub issued: Vec<DischargeRow>,
     /// Whether the papers can be printed.
@@ -59,4 +69,8 @@ pub struct DischargeRow {
     pub place: String,
     /// Its code, or that it has none.
     pub code: String,
+    /// Who reversed it, when and why.
+    pub reversed: Option<String>,
+    /// What reversing it does, in words.
+    pub reversal: String,
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `/equipe/leitores/{id}/quitacao`: the statements that a patron owes nothing
-//! (docs/specs/circulation/discharge.md, items 1 to 11).
+//! (docs/specs/circulation/discharge.md, items 1 to 19).
 
 use std::sync::Arc;
 
@@ -8,18 +8,24 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError};
-use elzevir_app::discharges::{Discharge, DischargeCommand, DischargeReader, IssueDischarge};
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationDeskError, CirculationRefusal,
+};
+use elzevir_app::discharges::{
+    Discharge, DischargeCommand, DischargeId, DischargeReader, DischargeRefusal, IssueDischarge,
+    ReverseDischarge,
+};
 use elzevir_app::loans::{LoanDesk, PatronLoan};
 use elzevir_app::patrons::{Patron, PatronCommand, PatronDesk};
 use elzevir_app::printing::DischargePaper;
 use elzevir_app::staff::Permission;
-use elzevir_domain::catalog::Money;
+use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::discharge::{
     DischargeFacts, DischargeKind, DischargeObstacle, discharge_obstacles,
 };
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{DischargeRow, I18n, Notice, StaffDischarges, StoppedBy};
+use jiff::Zoned;
 use serde::Deserialize;
 
 use crate::after_post::{self, Kept};
@@ -31,11 +37,16 @@ use crate::{AppState, render};
 
 /// The routes of the statements.
 pub(crate) fn routes() -> axum::Router<AppState> {
-    use axum::routing::get;
+    use axum::routing::{get, post};
     axum::Router::new()
         .route(
             "/equipe/leitores/{id}/quitacao",
             get(discharges).post(issue),
+        )
+        .route("/equipe/leitores/{id}/quitacao/encerramento", post(close))
+        .route(
+            "/equipe/leitores/{id}/quitacao/{discharge}/estorno",
+            post(reverse),
         )
         .route(
             "/equipe/leitores/{id}/quitacao/{discharge}/declaracao",
@@ -43,17 +54,20 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         )
 }
 
-/// Whether the operator issues statements, at the desk (item 10).
-pub(crate) fn issues_discharges(state: &AppState, session: &ActiveSession) -> bool {
+/// What the operator does with statements.
+const WORK: [Permission; 2] = [Permission::IssueDischarges, Permission::ReverseDischarges];
+
+/// Whether the operator issues statements or reverses them, at the desk (items 10 and 17).
+pub(crate) fn works_with_discharges(state: &AppState, session: &ActiveSession) -> bool {
     crate::staff_bar::circulates(state, session)
         && state.loan_words.discharges.is_some()
-        && session.identity.can(Permission::IssueDischarges)
+        && WORK.iter().any(|work| session.identity.can(*work))
 }
 
 /// Whether the record leads to the page: the library issues statements, and so does the
 /// operator (item 11).
 pub(crate) fn offered(state: &AppState, session: &ActiveSession, chosen: bool) -> bool {
-    chosen && issues_discharges(state, session)
+    chosen && works_with_discharges(state, session)
 }
 
 /// What the page works with.
@@ -66,10 +80,8 @@ struct Desk {
 
 fn open(state: &AppState, headers: &HeaderMap) -> Result<Desk, Box<Response>> {
     let (session, patrons, loans) = crate::circulation::open(state, headers)?;
-    if !session.identity.can(Permission::IssueDischarges) {
-        return Err(Box::new(crate::refusal::lacks(&[
-            Permission::IssueDischarges,
-        ])));
+    if !WORK.iter().any(|work| session.identity.can(*work)) {
+        return Err(Box::new(crate::refusal::lacks(&WORK)));
     }
     let Some(discharges) = state.loan_words.discharges.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
@@ -101,7 +113,24 @@ async fn discharges(
         Some(Kept::Notices(notices)) => notices,
         _ => Vec::new(),
     };
-    page(&state, desk, patron, notices).await
+    page(
+        &state,
+        desk,
+        patron,
+        Said {
+            notices,
+            reversing: None,
+        },
+    )
+    .await
+}
+
+/// What the page says besides the statements: the outcome of a change, and the reason typed
+/// in a reversal that was refused.
+#[derive(Default)]
+struct Said {
+    notices: Vec<Notice>,
+    reversing: Option<(i64, String)>,
 }
 
 /// What the page says about the patron.
@@ -160,18 +189,15 @@ fn read(
 }
 
 /// The page of `patron`, whose opening is logged as one of the record is.
-async fn page(
-    state: &AppState,
-    desk: Desk,
-    patron: PatronId,
-    mut notices: Vec<Notice>,
-) -> Response {
+async fn page(state: &AppState, desk: Desk, patron: PatronId, said: Said) -> Response {
+    let mut notices = said.notices;
     let offered = match crate::policy_in_force::read(state).await {
         Ok(policy) => policy.use_discharge().value,
         Err(status) => return status.into_response(),
     };
     let today = now(state).date();
     let csrf = desk.session.csrf.clone();
+    let [issues, reverses] = WORK.map(|work| desk.session.identity.can(work));
     let found = match tokio::task::spawn_blocking(move || read(&desk, patron, today)).await {
         Ok(Ok(Some(found))) => found,
         Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
@@ -192,10 +218,23 @@ async fn page(
         csrf: &csrf,
         id: patron.0,
         name: full_name(&found.patron.fields.surname, found.patron.fields.called()),
-        // After an issue, the focus goes to the paper.
-        issued_now: notices.iter().any(|notice| !notice.refused),
+        // After an issue, the focus goes to the paper; after a reversal there is none.
+        issued_now: notices.iter().any(|notice| !notice.refused)
+            && found
+                .issued
+                .first()
+                .is_some_and(|newest| newest.reversed.is_none()),
         notices,
         offered,
+        closed: found
+            .issued
+            .iter()
+            .find(|issued| issued.closes())
+            .map(|issued| closed_text(t, issued.issued.date(), issued.by.as_deref())),
+        issues,
+        reverses,
+        closing: closing_changes(t, &found, today),
+        reversing: said.reversing,
         stopped: stopped
             .iter()
             .map(|obstacle| stopped_by(t, patron, *obstacle, &found))
@@ -208,6 +247,41 @@ async fn page(
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     }
     response
+}
+
+/// Who closed the record and when.
+pub(crate) fn closed_text(t: &I18n, on: jiff::civil::Date, by: Option<&str>) -> String {
+    let day = shown(t, on);
+    match by {
+        Some(login) => t.get_texts("discharges-closed-by", &[("login", login), ("date", &day)]),
+        None => t.get_with("discharges-closed-on", "date", &day),
+    }
+}
+
+/// Who reversed a statement and when.
+fn reversed_text(t: &I18n, on: jiff::civil::Date, by: Option<&str>) -> String {
+    let day = shown(t, on);
+    match by {
+        Some(login) => t.get_texts(
+            "discharges-reversed-by",
+            &[("login", login), ("date", &day)],
+        ),
+        None => t.get_with("discharges-reversed-on", "date", &day),
+    }
+}
+
+/// What closing changes on this record, told before the button (items 13 to 15).
+fn closing_changes(t: &I18n, found: &Read, today: jiff::civil::Date) -> Vec<String> {
+    let holds = u64::try_from(found.warned.holds).unwrap_or(u64::MAX);
+    let ends = found.patron.fields.expires.filter(|ends| *ends > today);
+    [
+        (holds > 0).then(|| t.get_numbers("discharges-closing-holds", &[("count", holds)])),
+        Some(t.get("discharges-closing-restricts")),
+        ends.map(|ends| t.get_with("discharges-closing-enrolment", "date", &shown(t, ends))),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// One thing that stops the statement, with where to solve it (item 1).
@@ -289,13 +363,61 @@ fn row(t: &I18n, issued: &Discharge) -> DischargeRow {
             || t.get("discharges-no-code"),
             |code| t.get_with("discharges-code", "code", &code.to_string()),
         ),
+        reversed: issued.reversed.as_ref().map(|reversal| {
+            let who = reversed_text(t, reversal.at.date(), reversal.by.as_deref());
+            match &reversal.reason {
+                Some(reason) => {
+                    let why = t.get_with("patron-restricted-reason", "reason", reason);
+                    format!("{who} {why}")
+                }
+                None => who,
+            }
+        }),
+        reversal: t.get(match issued.kind {
+            DischargeKind::OnDate => "discharges-reversal-on-date",
+            DischargeKind::Closing => "discharges-reversal-closing",
+        }),
     }
 }
 
-/// The form that issues.
+/// The form that issues "on the date".
 #[derive(Deserialize)]
 struct IssueForm {
     csrf: String,
+}
+
+/// The form that closes the record.
+#[derive(Deserialize)]
+struct CloseForm {
+    csrf: String,
+    /// That the patron is leaving, checked before the button.
+    #[serde(default)]
+    leaving: Option<String>,
+}
+
+/// The form that reverses one.
+#[derive(Deserialize)]
+struct ReverseForm {
+    csrf: String,
+    #[serde(default)]
+    reason: String,
+}
+
+/// The desk of a form, for who holds `work`.
+fn working(
+    state: &AppState,
+    headers: &HeaderMap,
+    csrf: &str,
+    work: Permission,
+) -> Result<Desk, Box<Response>> {
+    let desk = open(state, headers)?;
+    if !desk.session.identity.can(work) {
+        return Err(Box::new(crate::refusal::lacks(&[work])));
+    }
+    if !tokens_match(&desk.session.csrf, csrf) {
+        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+    }
+    Ok(desk)
 }
 
 /// `POST /equipe/leitores/{id}/quitacao`: issues a statement "on the date" (item 7).
@@ -307,43 +429,125 @@ async fn issue(
     Path(id): Path<i64>,
     Form(form): Form<IssueForm>,
 ) -> Response {
-    let desk = match open(&state, &headers) {
+    let desk = match working(&state, &headers, &form.csrf, Permission::IssueDischarges) {
         Ok(desk) => desk,
         Err(response) => return *response,
     };
-    if !tokens_match(&desk.session.csrf, &form.csrf) {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    let Some(branch) = crate::active_branch::active(&state, &desk.session).await else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    let patron = PatronId(id);
+    let make = |desk, at| DischargeCommand::IssueOnDate(IssueDischarge { patron, desk, at });
+    send(&state, &headers, desk, make, ("discharges-issued", None)).await
+}
+
+/// `POST /equipe/leitores/{id}/quitacao/encerramento`: closes the record with a statement
+/// (item 12).
+///
+/// Koha: `members/discharge.pl`
+async fn close(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(form): Form<CloseForm>,
+) -> Response {
+    let desk = match working(&state, &headers, &form.csrf, Permission::IssueDischarges) {
+        Ok(desk) => desk,
+        Err(response) => return *response,
     };
     let patron = PatronId(id);
-    let command = CirculationCommand::Discharge(DischargeCommand::IssueOnDate(IssueDischarge {
-        patron,
-        desk: branch,
-        at: now(&state),
-    }));
+    if form.leaving.is_none() {
+        let said = Said {
+            notices: vec![refused(
+                state.inner.i18n.get("discharges-closing-unconfirmed"),
+            )],
+            reversing: None,
+        };
+        return page(&state, desk, patron, said).await;
+    }
+    let make = |desk, at| DischargeCommand::Close(IssueDischarge { patron, desk, at });
+    send(&state, &headers, desk, make, ("discharges-closed", None)).await
+}
+
+/// `POST /equipe/leitores/{id}/quitacao/{discharge}/estorno`: takes a statement back
+/// (item 17).
+async fn reverse(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((id, discharge)): Path<(i64, i64)>,
+    Form(form): Form<ReverseForm>,
+) -> Response {
+    let desk = match working(&state, &headers, &form.csrf, Permission::ReverseDischarges) {
+        Ok(desk) => desk,
+        Err(response) => return *response,
+    };
+    let typed = form.reason.clone();
+    let make = |desk, at| {
+        DischargeCommand::Reverse(ReverseDischarge {
+            patron: PatronId(id),
+            discharge: DischargeId(discharge),
+            reason: form.reason,
+            desk,
+            at,
+        })
+    };
+    let done = ("discharges-reversed", Some((discharge, typed)));
+    send(&state, &headers, desk, make, done).await
+}
+
+/// Why a command was refused, in words: what another desk did comes with its day and author
+/// (item 19).
+fn refusal_text(t: &I18n, refusal: &CirculationRefusal) -> Vec<Notice> {
+    let CirculationRefusal::Discharge(refusal) = refusal else {
+        return refusal_notices(t, refusal);
+    };
+    let fact = t.get(refusal.message_key());
+    vec![refused(match refusal {
+        DischargeRefusal::ClosedAlready { on, by } => {
+            format!("{fact} {}", closed_text(t, *on, by.as_deref()))
+        }
+        DischargeRefusal::ReversedAlready { on, by } => {
+            format!("{fact} {}", reversed_text(t, *on, by.as_deref()))
+        }
+        _ => fact,
+    })]
+}
+
+/// Sends the command `make` gives for the active branch and the moment, and answers with
+/// the page: `done` is its message, with the reason typed, kept on a refusal.
+async fn send(
+    state: &AppState,
+    headers: &HeaderMap,
+    desk: Desk,
+    make: impl FnOnce(BranchId, Zoned) -> DischargeCommand,
+    (done, reversing): (&str, Option<(i64, String)>),
+) -> Response {
+    let Some(branch) = crate::active_branch::active(state, &desk.session).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let command = make(branch, now(state));
+    let patron = command.patron();
     let (writer, actor) = (Arc::clone(&desk.loans), desk.session.identity.id);
-    let sent = tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await;
+    let sent = tokio::task::spawn_blocking(move || {
+        writer.circulate(actor, CirculationCommand::Discharge(command))
+    })
+    .await;
     let t = &state.inner.i18n;
     let notices = match sent {
         Ok(Ok(_)) => {
-            let done = Kept::Notices(vec![ok(t.get("discharges-issued"))]);
+            let done = Kept::Notices(vec![ok(t.get(done))]);
             let page = address(patron);
             let to = (page.as_str(), page.as_str());
-            match after_post::see_other(&state, (&headers, &desk.session), to, done) {
+            match after_post::see_other(state, (headers, &desk.session), to, done) {
                 Ok(response) => return response,
                 Err(Kept::Notices(notices)) => notices,
                 Err(_) => Vec::new(),
             }
         }
-        Ok(Err(CirculationDeskError::Refused(refusal))) => refusal_notices(t, &refusal),
+        Ok(Err(CirculationDeskError::Refused(refusal))) => refusal_text(t, &refusal),
         Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],
         Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
         }
     };
-    page(&state, desk, patron, notices).await
+    page(state, desk, patron, Said { notices, reversing }).await
 }
 
 /// The statement as printed, in the interface's language (item 9).
@@ -380,7 +584,7 @@ fn paper(t: &I18n, patron: &Patron, issued: &Discharge) -> DischargePaper {
 }
 
 /// `GET /equipe/leitores/{id}/quitacao/{discharge}/declaracao`: the statement as a PDF,
-/// logged as an opening of the record.
+/// logged as an opening of the record. One reversed is no longer printed (item 17).
 ///
 /// Koha: `Koha::Patron::Discharge::generate_as_pdf`
 async fn print(
@@ -399,7 +603,8 @@ async fn print(
     let words = state.clone();
     let typeset = tokio::task::spawn_blocking(move || {
         let issued = desk.discharges.discharges(id).map_err(unavailable)?;
-        let Some(issued) = issued.iter().find(|issued| issued.id.0 == discharge) else {
+        let mut standing = issued.iter().filter(|issued| issued.reversed.is_none());
+        let Some(issued) = standing.find(|issued| issued.id.0 == discharge) else {
             return Ok(None);
         };
         // The opening is logged before the data leaves the server.

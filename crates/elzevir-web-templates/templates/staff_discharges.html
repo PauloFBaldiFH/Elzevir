@@ -1,4 +1,4 @@
-{# The statements that a patron owes nothing (docs/specs/circulation/discharge.md, items 1 to 11). #}
+{# The statements that a patron owes nothing (docs/specs/circulation/discharge.md, items 1 to 19). #}
 {% extends "staff_base.html" %}
 {% block scope %}leitores{% endblock %}
 {% block title %}{{ t.get("discharges-title") }}{% endblock %}
@@ -7,18 +7,33 @@
 <p class="back-link"><a href="/equipe/leitores/{{ id }}">{{ name }}</a></p>
 <h1>{{ t.get("discharges-title") }}</h1>
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
-{% if offered %}
+{% if let Some(closed) = closed %}<p><strong>{{ t.get("discharges-closed-now") }}</strong> {{ closed }}</p>
+<p class="form-hint">{{ t.get("discharges-closed-hint") }}</p>
+{% else if offered && issues %}
+{% if stopped.is_empty() %}
+{% if !warnings.is_empty() %}<p>{{ t.get("discharges-warnings") }}</p>
+<ul>{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
 <section aria-labelledby="discharge-title">
   <h2 id="discharge-title">{{ t.get("discharges-on-date-title") }}</h2>
   <p class="form-hint">{{ t.get("discharges-on-date-hint") }}</p>
-  {% if stopped.is_empty() %}
-  {% if !warnings.is_empty() %}<p>{{ t.get("discharges-warnings") }}</p>
-  <ul>{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
   <form method="post" action="/equipe/leitores/{{ id }}/quitacao" class="registry-form">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <button type="submit"{% if !issued_now %} autofocus{% endif %}>{{ t.get("discharges-issue") }}</button>
+    <button type="submit"{% if !issued_now && reversing.is_none() %} autofocus{% endif %}>{{ t.get("discharges-issue") }}</button>
   </form>
-  {% else %}
+</section>
+<section aria-labelledby="closing-title">
+  <h2 id="closing-title">{{ t.get("discharges-closing-title") }}</h2>
+  <p class="form-hint">{{ t.get("discharges-closing-hint") }}</p>
+  <ul>{% for change in closing %}<li>{{ change }}</li>{% endfor %}</ul>
+  <form method="post" action="/equipe/leitores/{{ id }}/quitacao/encerramento" class="registry-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label><input type="checkbox" name="leaving" value="1" required> {{ t.get("discharges-closing-confirm") }}</label>
+    <button type="submit">{{ t.get("discharges-close") }}</button>
+  </form>
+</section>
+{% else %}
+<section aria-labelledby="discharge-title">
+  <h2 id="discharge-title">{{ t.get("discharges-stopped-title") }}</h2>
   <p>{{ t.get("discharges-stopped") }}</p>
   <ul class="restriction-list">
   {% for reason in stopped %}
@@ -28,8 +43,8 @@
     </li>
   {% endfor %}
   </ul>
-  {% endif %}
 </section>
+{% endif %}
 {% endif %}
 <section aria-labelledby="discharges-issued-title">
   <h2 id="discharges-issued-title">{{ t.get("discharges-issued-title") }}</h2>
@@ -39,7 +54,15 @@
     <li id="discharge-{{ discharge.id }}"><p><strong>{{ discharge.kind }}</strong></p>
       <p>{{ discharge.issued }}{% if !discharge.place.is_empty() %} · {{ discharge.place }}{% endif %}</p>
       <p>{{ discharge.code }}</p>
+      {% if let Some(reversed) = discharge.reversed %}<p>{{ reversed }}</p>{% else %}
       {% if prints %}<p><a href="/equipe/leitores/{{ id }}/quitacao/{{ discharge.id }}/declaracao" target="_blank" rel="noopener"{% if issued_now && loop.first %} autofocus{% endif %}>{{ t.get("discharges-print") }}</a></p>{% endif %}
+      {% if reverses %}<form method="post" action="/equipe/leitores/{{ id }}/quitacao/{{ discharge.id }}/estorno" class="registry-form" data-warn-unsaved{% if let Some((refused, _)) = reversing %}{% if *refused == discharge.id %}="typed"{% endif %}{% endif %}>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <p class="form-hint" id="reversal-{{ discharge.id }}">{{ discharge.reversal }}</p>
+        <label>{{ t.get("discharges-reversal-reason") }} <input type="text" name="reason" maxlength="500" required autocomplete="off" aria-describedby="reversal-{{ discharge.id }}"{% if let Some((refused, typed)) = reversing %}{% if *refused == discharge.id %} value="{{ typed }}" autofocus{% endif %}{% endif %}></label>
+        <button type="submit">{{ t.get("discharges-reverse") }}</button>
+      </form>{% endif %}
+      {% endif %}
     </li>
   {% endfor %}
   </ul>

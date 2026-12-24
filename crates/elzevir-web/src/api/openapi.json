@@ -2366,6 +2366,7 @@
               "suspension",
               "overdues",
               "failed_notice",
+              "closing",
               "staff"
             ]
           },
