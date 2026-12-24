@@ -93,6 +93,7 @@ mod logging;
 mod managed_restore;
 mod managed_tools;
 mod memory;
+mod missed_searches_run;
 mod notice_languages;
 mod notice_mail;
 mod notice_phone;
@@ -1457,12 +1458,14 @@ fn serve_controlled(
                 &sources,
                 oai,
                 sru,
-                elzevir_print::TypstPrinter::new(loaded.templates),
+                elzevir_print::TypstPrinter::new(loaded.templates.clone()),
                 loaded.phone.clone(),
             ),
         )?;
-        let runs = background.spawn(&runtime, (&works, &store), app.state.texts(), ran_by)?;
+        let missed = missed_searches_run::Keeper::new(&store, &app.state, &loaded, &instance);
+        let mut runs = background.spawn(&runtime, (&works, &store), app.state.texts(), ran_by)?;
         drop(works);
+        runs.push(runtime.spawn(missed.clone().run(control.receiver())));
         let result = runtime.block_on(run_http(
             settings,
             control,
@@ -1481,6 +1484,7 @@ fn serve_controlled(
         // Runtime drop waits for blocking reads; keep the institution lock until all
         // readers are gone and the existing writer has reported its final checkpoint.
         drop(runtime);
+        missed.finish();
         operations.finish()?;
         drop(probe);
         result.and(close_store(store))
