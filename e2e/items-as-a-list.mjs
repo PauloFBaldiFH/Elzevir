@@ -123,6 +123,23 @@ async function checkCallNumbers(page, base, name) {
   const [download] = await Promise.all([page.waitForEvent("download"), page.locator("section a[download]").click()]);
   assert.equal(readFileSync(await download.path(), "utf8").trim().split("\r\n").length, 261, name);
 
+  // The Items of the collection picked here open as a list, where their numbers are kept.
+  await page.goto(`${base}/equipe/acervo/exemplares/conferencia`);
+  const every = page.locator(".call-audit-page");
+  await every.focus();
+  await page.keyboard.press("Space");
+  assert.ok(await rows.nth(999).locator("input").isChecked(), `${name}: every item shown is picked`);
+  await rows.nth(3).locator("input").uncheck();
+  assert.ok(await every.evaluate((box) => box.indeterminate), name);
+  await page.getByRole("button", { name: "Open the picked items as a list" }).press("Enter");
+  await page.waitForURL(/lote\/conferencia/);
+  await page.locator(".call-audit-counts button", { hasText: "All items: 999" }).waitFor();
+  await page.getByLabel("Pick D1", { exact: true }).focus();
+  await page.keyboard.press("Space");
+  await page.getByRole("button", { name: "Keep these numbers" }).press("Enter");
+  await page.getByRole("status").filter({ hasText: "Numbers kept from now on: 1." }).waitFor();
+  assert.equal(await page.locator(".call-audit-kept").count(), 1, name);
+
   await page.setViewportSize({ width: 390, height: 800 });
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: fits a phone`);
 }

@@ -3563,6 +3563,7 @@ main:has(.print-sheet-layout) { max-width: 84rem; }
 main:has(.call-audit) { max-width: 72rem; }
 .call-audit .currency-code { white-space: nowrap; }
 .call-audit-counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+.call-kept-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
 .call-audit-counts a { padding: 5px 11px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; color: inherit; text-decoration: none; }
 .call-audit-counts a[hidden] { display: none; }
 .call-audit-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 8px; }
@@ -3570,7 +3571,7 @@ main:has(.call-audit) { max-width: 72rem; }
 .call-audit-said:empty { display: none; }
 .call-audit-counts [aria-current="true"] { border-color: var(--elzevir-color-primary); color: var(--elzevir-color-primary); font-weight: 700; }
 .call-audit td small { display: block; margin-top: 3px; color: var(--elzevir-color-muted); }
-.call-audit-same, .call-audit-written { color: var(--elzevir-color-muted); }
+.call-audit-same, .call-audit-written, .call-audit-kept { color: var(--elzevir-color-muted); }
 .item-batch-missing-title { margin: 18px 0 6px; font-size: 1rem; }
 .item-batch-missing { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
 .item-batch-change, .item-batch-result { margin-top: 20px; }
