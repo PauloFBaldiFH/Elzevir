@@ -155,6 +155,7 @@ pub(super) const fn lacks(permission: Permission) -> &'static str {
     match permission {
         Permission::OperateDesk => "assistant-failed-patrons",
         Permission::Cataloguing => "assistant-failed-cataloguing",
+        Permission::ReportStudio => "assistant-failed-reports",
         _ => "assistant-failed-permission",
     }
 }
