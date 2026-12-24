@@ -4,7 +4,8 @@
 // of another family is open with something typed, and what was typed is still there and can be
 // saved; Ctrl+Z undoes and redoes, and stays the browser's own inside a field; the item grid's
 // save goes back; a change somebody else made since is refused with who and when; and the
-// History of a block leads to the page that undoes, by keyboard.
+// History of a block leads to the page that undoes, by keyboard. A merge of authorities is
+// undone from the list where it was made and from the History (authority-merge.md, item 61).
 //
 // Usage: node catalog-undo.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -251,6 +252,42 @@ async function check(name, browser, base, dir) {
   await page.keyboard.press("Enter");
   await page.getByText("Undone. 1 block").waitFor();
   assert.ok(titles().includes("Caderno do lago"), `${name}: undone from the History: ${titles()}`);
+
+  // The author written another way: merged from the list of likely duplicates, undone there,
+  // merged again and undone from the History of the one that stayed (authority-merge.md, item 61).
+  const by = () => db.prepare("SELECT agent_id AS id FROM contributions ORDER BY work_id").all().map((row) => row.id);
+  db.exec(`
+    INSERT INTO agents (id, kind, heading) SELECT 700, kind, upper(heading) FROM agents LIMIT 1;
+    UPDATE contributions SET agent_id = 700 WHERE work_id = (SELECT max(id) FROM works);
+    INSERT INTO works (id, title) VALUES (900, 'Caderno de campo');
+    INSERT INTO contributions (work_id, position, agent_id, is_primary) SELECT 900, 0, min(id), 1 FROM agents;
+  `);
+  const apart = by();
+  const kept = apart[0];
+  const mergeThere = async () => {
+    await page.goto(`${base}/equipe/acervo/autoridades/duplicadas`);
+    await page.locator('.duplicate-member [data-action="merge-authority"]').focus();
+    await page.keyboard.press("Enter");
+    await page.locator("dialog[open] .move-confirm:not([disabled])").waitFor();
+    await Promise.all([page.waitForEvent("load"), page.keyboard.press("Enter")]);
+    assert.deepEqual(by(), [kept, kept, kept], `${name}: merged`);
+    await says("Saved.");
+  };
+  await mergeThere();
+  await Promise.all([page.waitForEvent("load"), page.keyboard.press("Control+z")]);
+  await says("Merge undone.");
+  assert.deepEqual(by(), apart, `${name}: each Work names who it did`);
+  await mergeThere();
+  await page.goto(`${base}/equipe/acervo/autoridade/${kept}/historico`);
+  const unmerge = page.getByRole("link", { name: "Undo the merge of" });
+  assert.equal(await unmerge.count(), 1, `${name}: the merge that stands, and not the one undone`);
+  await unmerge.focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/\/desfazer\/\d+\/autoridade-700$/);
+  await page.getByText("is an authority again, apart from").waitFor();
+  await page.keyboard.press("Enter");
+  await page.getByText("Merge undone.").waitFor();
+  assert.deepEqual(by(), apart, `${name}: undone from the History`);
   db.close();
   await context.close();
 }

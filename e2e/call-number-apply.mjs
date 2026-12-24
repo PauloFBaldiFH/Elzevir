@@ -228,11 +228,11 @@ async function buildLayout(context, base, name) {
   await fresh.getByRole("checkbox", { name: "Author notation" }).uncheck();
   await page.waitForFunction((old) => !document.querySelector("#call-new .call-trial output").textContent.includes(old), `${letters}\n`);
   assert.equal(await proposed(), letters.replace(/ [A-Z]{3}$/, ""), `${name}: the number without the notation`);
-  assert.equal(await trial.locator(".call-trial-label [role=img]").getAttribute("aria-label"), `Lines of the label: ${(await proposed()).replaceAll(" ", " | ")}`);
+  assert.equal(await trial.locator(".number-label [role=img]").getAttribute("aria-label"), `Lines of the label: ${(await proposed()).replaceAll(" ", " | ")}`);
   await barcode.fill("T9");
   await barcode.press("Enter");
   await told.filter({ hasText: "No book has the barcode “T9”" }).waitFor();
-  assert.ok(await trial.locator(".call-trial-label").isHidden(), `${name}: no label without a book`);
+  assert.ok(await trial.locator(".number-label").isHidden(), `${name}: no label without a book`);
   await page.close();
 }
 
@@ -345,7 +345,12 @@ async function run(name, browser, base, dir) {
   give("500 S2005", "900 ZZZ");
   await focusCall(page);
   await generate(page);
+  // The label shows the number chosen, and a new row has one too (section 40).
+  const label = page.locator(".call-result .number-label [role=img]");
+  assert.equal(await label.getAttribute("aria-label"), "Lines of the label: 500 | S200", `${name}: the label of the shared number`);
+  assert.ok((await label.locator("svg").boundingBox()).width > 100, `${name}: the label is drawn`);
   await ways.nth(1).click();
+  assert.equal(await label.getAttribute("aria-label"), "Lines of the label: 500 | S2005", `${name}: the label of the chosen number`);
   assert.equal(await page.locator('.call-place li[aria-current="true"]').textContent(), "500 S2005 · This number");
   await use.click();
   await until(page, async () => (await callNumber(page, 0)) === "500 S2005", `${name}: the chosen number`);
