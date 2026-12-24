@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use elzevir_app::authority_sources::AuthorityDraft;
 use elzevir_app::drafts::{DraftField, ReceivedRecord};
 use elzevir_app::server_test::{ServerTest, TestEnd, TestFailure, TestStep};
-use elzevir_app::source_servers::{ServerEntry, ServerRecords};
+use elzevir_app::source_servers::{ServerEntry, ServerPassword, ServerRecords};
 
 use crate::z3950_client::{self, Stop};
 use crate::{Dialer, DraftServer, SruServer, Transport, TransportError, Unanswered, Z3950Server};
@@ -54,13 +54,15 @@ impl Clock {
     }
 }
 
-/// Tests `server`: looks for `word` and reads the first record, within its time limit.
+/// Tests `server`, asked with `password`: looks for `word` and reads the first record,
+/// within its time limit.
 #[must_use]
 pub fn test_server(
     transport: &impl Transport,
     dialer: &impl Dialer,
     server: &ServerEntry,
     word: &str,
+    password: Option<ServerPassword>,
 ) -> ServerTest {
     let mut clock = Clock::new(Duration::from_secs(server.timeout_seconds.into()));
     let field = match server.records {
@@ -69,7 +71,7 @@ pub fn test_server(
     };
     let fields = [(field, word)];
     let read = |record| label(record, server.records);
-    let end = match DraftServer::from(server) {
+    let end = match DraftServer::new(server, password) {
         DraftServer::Sru(server) => sru(&mut clock, transport, dialer, &server, &fields, &read),
         DraftServer::Z3950(server) => z3950(&mut clock, dialer, &server, &fields, &read),
     };
@@ -129,7 +131,7 @@ fn z3950_steps(
     read: &impl Fn(ReceivedRecord) -> Option<String>,
 ) -> Result<TestEnd, Failed> {
     clock.run(TestStep::Greeting, |_| {
-        z3950_client::init(stream).map_err(stopped)
+        z3950_client::init(stream, server).map_err(stopped)
     })?;
     let total = clock.run(TestStep::Search, |_| {
         z3950_client::search(stream, server, fields).map_err(stopped)
@@ -161,7 +163,7 @@ fn sru(
     let left = clock.left(TestStep::Search)?;
     let url = crate::sru_url_of(server, fields, 1, 1);
     let started = Instant::now();
-    let answer = crate::retrieve(transport, &url, left);
+    let answer = crate::retrieve(transport, server, &url, left);
     let took = started.elapsed();
     let (step, result) = match answer {
         Ok((0, ..)) => (TestStep::Search, Ok(TestEnd::NothingFound)),

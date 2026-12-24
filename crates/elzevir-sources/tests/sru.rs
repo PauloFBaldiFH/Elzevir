@@ -16,10 +16,11 @@ use elzevir_app::authority_sources::{AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{
     DraftField, DraftQuery, DraftSource, DraftSummary, SourceOutcome, TypedQuery,
 };
+use elzevir_app::source_servers::{PasswordState, ServerLogin, ServerPassword};
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
-    DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, SruServer, SruVersion,
-    Transport, TransportError,
+    Credentials, DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, SruServer,
+    SruVersion, Transport, TransportError,
 };
 
 const TWO_RECORDS: &[u8] = include_bytes!("data/sru-1.2-two-records.xml");
@@ -31,11 +32,20 @@ const AUTHORITIES: &[u8] = include_bytes!("data/sru-1.2-authorities.xml");
 struct Recorded {
     answers: Vec<(&'static str, Result<HttpAnswer, TransportError>)>,
     asked: Mutex<Vec<(String, Duration)>>,
+    /// The `Authorization` header of each request that had one.
+    authorized: Mutex<Vec<String>>,
 }
 
 impl Transport for Recorded {
-    fn get(&self, url: &str, timeout: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(
+        &self,
+        url: &str,
+        authorization: Option<&str>,
+        timeout: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
         self.asked.lock().unwrap().push((url.to_owned(), timeout));
+        let mut authorized = self.authorized.lock().unwrap();
+        authorized.extend(authorization.map(str::to_owned));
         self.answers
             .iter()
             .find(|(prefix, _)| url.starts_with(prefix))
@@ -64,6 +74,7 @@ fn server(name: &str, url: &str) -> SruServer {
             (DraftField::Title, "dc.title".to_owned()),
             (DraftField::Any, "cql.anywhere".to_owned()),
         ]),
+        credentials: Credentials::default(),
     }
 }
 
@@ -91,6 +102,7 @@ fn sources(
         Recorded {
             answers,
             asked: Mutex::new(Vec::new()),
+            authorized: Mutex::default(),
         },
         NoDialer,
     )
@@ -231,6 +243,38 @@ fn asked_urls(sources: &DraftSources<Recorded, NoDialer>) -> Vec<(String, Durati
     sources.transport().asked.lock().unwrap().clone()
 }
 
+/// docs/specs/catalog/copy-cataloging.md, item 10b.
+#[test]
+fn a_server_with_a_login_is_sent_it_and_its_password_shows_nowhere() {
+    let login = ServerLogin {
+        name: "library".to_owned(),
+        password: PasswordState::Kept("0".to_owned()),
+        ..ServerLogin::default()
+    };
+    let mut closed = server("Fechada", "https://closed.example.org/sru");
+    closed.credentials = Credentials::new(&login, ServerPassword::new("hush"));
+    let open = server("Aberta", "https://open.example.org/sru");
+    let refusal = "<searchRetrieveResponse><diagnostics><diagnostic>\
+                   <uri>info:srw/diagnostic/1/3</uri><details>library/hush</details>\
+                   <message>Authentication error</message>\
+                   </diagnostic></diagnostics></searchRetrieveResponse>";
+    let sources = sources(
+        vec![closed, open],
+        vec![
+            ("https://closed.example.org/", ok(refusal.as_bytes())),
+            ("https://open.example.org/", ok(EMPTY)),
+        ],
+    );
+    let results = sources.search(&isbn_and_title(), 1);
+    let SourceOutcome::Refused(said) = &results[0].outcome else {
+        panic!("{results:?}");
+    };
+    assert!(said.contains("***") && !said.contains("hush"), "{said}");
+    // Only the server with a login gets the header: "library:hush".
+    let authorized = sources.transport().authorized.lock().unwrap().clone();
+    assert_eq!(authorized, ["Basic bGlicmFyeTpodXNo"]);
+}
+
 /// A server with 25 records that sends at most ten at a time.
 struct TenAtATime {
     asked: Mutex<Vec<(u32, u32, Duration)>>,
@@ -239,7 +283,12 @@ struct TenAtATime {
 }
 
 impl Transport for TenAtATime {
-    fn get(&self, url: &str, timeout: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(
+        &self,
+        url: &str,
+        _: Option<&str>,
+        timeout: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
         let number = |name: &str| -> u32 {
             let (_, value) = url.split_once(name).unwrap();
             value.split('&').next().unwrap().parse().unwrap()

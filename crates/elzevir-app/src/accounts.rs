@@ -102,7 +102,7 @@ pub struct Paid {
     pub credit: AccountLineId,
     /// What the patron owes now.
     pub owed: Money,
-    /// The Items whose loss this settled to the last cent (lost-items.md, item 20): each may
+    /// The Items whose loss this settled to the last cent (lost-items.md, item 21): each may
     /// have got another lost status, or had its loan ended.
     pub items: Vec<ItemId>,
 }
@@ -303,12 +303,15 @@ impl BadReason {
 }
 
 /// A manual entry that was posted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ManualPosted {
     /// The line it made.
     pub line: AccountLineId,
     /// What the patron owes now.
     pub owed: Money,
+    /// The credits that paid debts right after, when the library uses them by itself
+    /// (item 40).
+    pub credits: Option<CreditsUsed>,
 }
 
 /// Why a manual entry was not posted (item 42).
@@ -392,7 +395,7 @@ pub struct Reduced {
     pub payout: Option<AccountLineId>,
     /// What the patron owes now.
     pub owed: Money,
-    /// The Items whose loss this settled to the last cent (lost-items.md, item 20): each may
+    /// The Items whose loss this settled to the last cent (lost-items.md, item 21): each may
     /// have got another lost status, or had its loan ended.
     pub items: Vec<ItemId>,
 }
@@ -465,7 +468,7 @@ pub struct CreditsUsed {
     pub lines: Vec<AccountLineId>,
     /// What the patron owes now.
     pub owed: Money,
-    /// The Items whose loss this settled to the last cent (lost-items.md, item 20): each may
+    /// The Items whose loss this settled to the last cent (lost-items.md, item 21): each may
     /// have got another lost status, or had its loan ended.
     pub items: Vec<ItemId>,
 }

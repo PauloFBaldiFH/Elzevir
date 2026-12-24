@@ -75,7 +75,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::RehearseRenewals(asked) => rehearse(connection, asked, &policy),
         CirculationCommand::Pay(request) => accounts::pay(connection, request, &policy),
         CirculationCommand::VoidCredit(request) => accounts::void(connection, request),
-        CirculationCommand::PostManual(entry) => accounts::post_manual(connection, entry),
+        CirculationCommand::PostManual(entry) => accounts::post_manual(connection, entry, &policy),
         CirculationCommand::ReduceCharge(change) => {
             account_reductions::reduce(connection, change, &policy)
         }
@@ -114,7 +114,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::LoanNote(note) => loan_notes::apply(connection, note, &policy),
         CirculationCommand::ResumeSuspendedHolds { at } => resume_suspended_holds(connection, at),
         CirculationCommand::MarkLongOverdue { at, settings } => {
-            crate::long_overdue::mark_long_overdue(connection, at, settings)
+            crate::long_overdue::mark_long_overdue(connection, at, settings, &policy)
         }
         CirculationCommand::SetOverdueNoticeRule(rule) => notices::set_rule(connection, rule),
         CirculationCommand::SetNoticeText { kind, text } => {

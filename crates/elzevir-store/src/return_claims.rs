@@ -33,7 +33,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::accounts::{OverdueLoan, close_overdue};
 use crate::circulation_rules::read_rules;
 use crate::long_overdue::{charged_for_loss, post_charges, processing_fee};
-use crate::lost_found::{FoundAt, give_back, undo_charges};
+use crate::lost_credits::{forgive_growing_fine, take_back_forgiven};
+use crate::lost_found::{FoundAt, give_back, lost_on, undo_charges};
 use crate::returns::close_loan;
 use crate::writer::WriteTx;
 use crate::{CommandFailed, ElzevirStore, StoreError};
@@ -54,6 +55,7 @@ fn done(claim: ReturnClaimId) -> ClaimDone {
     ClaimDone {
         claim,
         charged: Vec::new(),
+        forgiven: None,
         given_back: LostFound::default(),
     }
 }
@@ -89,7 +91,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ReturnClaimCommand) -> Applied {
         ReturnClaimCommand::Make(asked) => {
             make(connection, asked, (tx.actor(), &tx.circulation_policy()?))
         }
-        ReturnClaimCommand::Settle(asked) => settle(connection, asked),
+        ReturnClaimCommand::Settle(asked) => settle(connection, asked, &tx.circulation_policy()?),
     }
 }
 
@@ -156,7 +158,13 @@ fn make(
         item: asked.item.0,
         branch: loan.holding,
     };
+    // The library's choices about a lost Item hold for a claim that charges (item 5).
+    let choices = policy.lost_items();
+    let mut forgiven = None;
     if made.fine_lost {
+        if choices.forgives_fine {
+            forgiven = forgive_growing_fine(connection, &about, &at).map_err(storage)?;
+        }
         close_overdue(
             connection,
             asked.patron,
@@ -166,12 +174,20 @@ fn make(
         )
         .map_err(storage)?;
     }
-    post_charges(connection, &about, &made.charges, &at).map_err(storage)?;
+    let charged = if choices.charges {
+        made.charges
+    } else {
+        Vec::new()
+    };
+    post_charges(connection, &about, &charged, &at).map_err(storage)?;
     if made.lost != loan.lost {
         set_lost(connection, asked.item, made.lost, &at).map_err(storage)?;
     }
     let given_back = if asked.give_back {
-        let place = FoundAt::desk(asked.desk);
+        // The day is read with the claim's own status written: an Item not lost before is lost
+        // since today, as Koha counts it.
+        let since = lost_on(connection, asked.item.0, &asked.at).map_err(storage)?;
+        let place = FoundAt::desk(asked.desk, since);
         give_back(connection, &rules, asked.item.0, place, (&asked.at, policy)).map_err(storage)?
     } else {
         LostFound::default()
@@ -189,12 +205,13 @@ fn make(
                 actor,
                 note,
                 Some(made.lost).filter(|lost| *lost != loan.lost),
-                !made.charges.is_empty()
+                !charged.is_empty()
             ],
         )
         .map_err(storage)?;
     Ok(answer(ClaimDone {
-        charged: made.charges,
+        charged,
+        forgiven,
         given_back,
         ..done(ReturnClaimId(connection.last_insert_rowid()))
     }))
@@ -305,7 +322,7 @@ fn close(
 }
 
 /// Settles a claim by hand (items 10, 11 and 14).
-fn settle(connection: &Connection, asked: &SettleClaim) -> Applied {
+fn settle(connection: &Connection, asked: &SettleClaim, policy: &CirculationPolicy) -> Applied {
     let claim = connection
         .query_row(
             &format!("{CLAIM} WHERE id = ?1 AND patron_id = ?2 AND item_id = ?3"),
@@ -334,7 +351,7 @@ fn settle(connection: &Connection, asked: &SettleClaim) -> Applied {
                 .map_err(storage)?;
             Ok(answer(done(claim.id)))
         }
-        ClaimSettlement::Lost { status } => give_up(connection, asked, &claim, status),
+        ClaimSettlement::Lost { status } => give_up(connection, asked, &claim, (status, policy)),
         ClaimSettlement::Withdrawn => withdraw(connection, asked, &claim),
     }
 }
@@ -343,7 +360,12 @@ fn settle(connection: &Connection, asked: &SettleClaim) -> Applied {
 /// and the loan ends as at the Item's page (item 11).
 ///
 /// Koha: `C4::Circulation::LostItem`.
-fn give_up(connection: &Connection, asked: &SettleClaim, claim: &Claim, status: i64) -> Applied {
+fn give_up(
+    connection: &Connection,
+    asked: &SettleClaim,
+    claim: &Claim,
+    (status, policy): (i64, &CirculationPolicy),
+) -> Applied {
     if !(1..=MAX_STATUS_NUMBER).contains(&status) {
         return Err(CommandFailed::Rejected(WriteRefusal::Circulation(
             CirculationRefusal::ItemStatus(ItemStatusRefusal::BadNumber),
@@ -351,12 +373,13 @@ fn give_up(connection: &Connection, asked: &SettleClaim, claim: &Claim, status: 
     }
     let at = asked.at.to_string();
     set_lost(connection, asked.item, status, &at).map_err(storage)?;
-    let changed =
-        crate::item_status::declare_lost(connection, asked.item, &asked.at).map_err(storage)?;
+    let changed = crate::item_status::declare_lost(connection, asked.item, (&asked.at, policy))
+        .map_err(storage)?;
     // An Item deleted since the claim has nothing to declare; its claim ends all the same.
     item_given_up(connection, asked.item, &at).map_err(storage)?;
     Ok(answer(ClaimDone {
         charged: changed.charged,
+        forgiven: changed.forgiven,
         ..done(claim.id)
     }))
 }
@@ -376,6 +399,23 @@ fn withdraw(connection: &Connection, asked: &SettleClaim, claim: &Claim) -> Appl
     } else {
         LostFound::default()
     };
+    let fines: Vec<i64> = connection
+        .prepare_cached(
+            "SELECT id FROM account_lines
+             WHERE loan_id = ?1 AND debit_type = 'OVERDUE' AND status = ?2",
+        )
+        .and_then(|mut fines| {
+            fines
+                .query_map(params![claim.loan, OverdueStatus::Lost.code()], |row| {
+                    row.get(0)
+                })?
+                .collect()
+        })
+        .map_err(storage)?;
+    for fine in fines {
+        take_back_forgiven(connection, (fine, asked.item.0), Some(asked.desk), &at)
+            .map_err(storage)?;
+    }
     connection
         .execute(
             "UPDATE account_lines SET status = ?2, updated_at = ?3
@@ -752,6 +792,7 @@ impl ReturnClaimReader for ElzevirStore {
                 let policy = crate::policy::circulation_policy(c, &self.circulation)?;
                 Ok::<_, rusqlite::Error>(ClaimChoices {
                     charge: policy.return_claim_charge().value,
+                    charges_losses: policy.charge_lost_items().value,
                     status: policy.return_claim_status(),
                     warning_threshold: policy.claim_returned_warning_threshold().value,
                     term_days: policy.claim_returned_term_days().value,

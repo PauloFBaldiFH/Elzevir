@@ -1040,6 +1040,38 @@ What a network needs beyond what the pilot uses (E6). Its first part, the active
 | `R-04` | Holds and transit in a network: designation, shipment, and receipt | `R-03`, `W2-22` | `T-ADR-06` | N2 (the hold queue is a parity area: existing scenarios keep passing; designation is a deviation recorded in the ADR) |
 | `R-05` | The voice of each branch, coordination, and the network collection | `R-02`, `R-04` | — | N2, awaiting N4 |
 
+**Opening (2026-12-23).** The four cards were completed at the level of the earlier waves and rechecked against `main` at `6897cb3`. The document they needed is [ADR 0033](../adr/0033-which-branch-pulls-a-hold.md) (`T-ADR-06`), accepted by Paulo on 2026-12-23. The opening was made **before the exit reports of waves 1 to 3 and the sessions with people** (`T-N4-1` to `T-N4-3`), which Paulo paused because nobody is available to take part: the cards are rechecked when those exist, and what changes goes to Paulo. **Paulo approved this section on 2026-12-23.**
+
+Done when, card by card (the acceptance proof):
+
+| # | Done when |
+|---|---|
+| `R-02` | With three fictional branches, an account whose reach is branch A does not lend at B, does not see the pending work of B and does not find or open a patron of B, except with "see patrons of other branches". A test walks every route that shows patron data and fails for one that does not ask. After the migration no account loses anything. |
+| `R-03` | For each value of the three choices, a scenario recorded on the oracle with three branches. "Why?" names the branch the rule came from. With one branch, every value gives the same answer. |
+| `R-04` | The journey of the network in the store: a hold placed for A, pulled only at B, sent, received by reading the barcodes, picked up. "Not found" at B moves it to C. The recorded scenarios of the queue and of the pull list pass unchanged. |
+| `R-05` | A notice to a patron of branch B carries the data of B. The coordinator sees the sum of the branches of a group, and each number opens the list of its branch. An order for three branches makes the Items of each one on receipt. |
+
+Koha migration, pull request slices and lane, card by card:
+
+| # | Koha migration | Pull requests | Lane |
+|---|---|---|---|
+| `R-02` | `view_borrower_infos_from_any_libraries` and nine preferences, among them `IndependentBranches`, which arrives on when Koha had it on | 3: the permission and one rule for "whom this operator may see"; pending work and lists by branch; the network's choices and the switch | N |
+| `R-03` | Eleven preferences, among them `CircControl`, `HomeOrHoldingBranch` and `ReservesControlBranch` | 6: scenarios; checkout and renewal; holds; check-in, return branch and account; exceptions by level, with the screen; the switch | N |
+| `R-04` | `StaticHoldsQueueWeight` becomes the network's order, with five more preferences; Koha's computed queue does not come | 6: the function and its comparison with Koha; migration, effect and list; "not found" and the order; shipment and receipt; pending work, patron record and OPAC; the switch and the measure | N |
+| `R-05` | `library_groups`, notice texts by branch and ten preferences | 6: groups, with the scenario of the local group; notices and receipts; the OPAC by branch; coordination; the order by branch; the switch | N |
+
+Reversal: each card reverts by its pull requests and the rewind of its migration. `R-04` has a gentler way first: its choice goes back to "every branch with a copy".
+
+**Lane N**, one lane in sequence, because the four touch the same policy resolution and the same lists. Hot files: the `Permission` enumeration, `policy.rs`, `circulation_rules.rs`, `holds.rs`, `holds_to_pull.rs`, `transfers.rs`, `pending.rs`, `policy-choices.json`, `schema.rs`. All four create a migration, and the turn to create one is shared by every open wave.
+
+**What waits.** `R-02` may start: `W2-06` and `W2-02` are on `main`. `R-03` waits for the whole of `W2-28`.
+
+**What the recheck changed.** No card lost its purpose and no dependency changed.
+
+- `R-02` shrinks: `W2-06` already limits **where** an account works ([staff profiles](../specs/operations/staff-profiles.md), item 42a). What is left is **whom and what it sees**: patrons, pending work and lists.
+- `R-04`: the effect queue gains its first reader other than the indexers, and the late-transfer threshold, fixed at three days, becomes a choice.
+- `R-05` gains a recorded scenario: holds "from the local group" are refused today because there are no groups, and holds are a parity area.
+
 Done when: the acceptance journey passes with three fictional branches and session `T-N4-R` was held. From then on the "branch network" segment is declared served.
 
 #### Evolution wave 4: reports, OPAC, and visible operations
@@ -1060,7 +1092,7 @@ What management, the public and whoever looks after the system see. Groups: **4.
 | `W4-10` | 4.3 | Language per visitor | `W3-09` | — | N2 |
 | `W4-11` | 4.3 | Ready citation, showcases, being found, and the patron reports an error | `W4-09`, `W3-15` | — | N2, awaiting N4 |
 | `W4-12` | 4.3 | One box, three ways to find | `W4-08` | — | N2 |
-| `W4-13` | 4.3 | The public record with the whole family; hold on the Work | `W2-20`, `W3-11` | `T-ADR-07` | N2, with a recorded deviation |
+| `W4-13` | 4.3 | The public record with the whole family; hold on the Work | `W2-20`, `W3-11` | `T-ADR-07` | N2, with a recorded deviation; N3 for the part shared with Koha |
 | `W4-14` | 4.4 | The public-sector purchasing process; the fund in view | `W3-22` | — | N2 |
 | `W4-15` | 4.4 | Closing Serials and Acquisitions | `W3-21`, `W3-24`, `W4-01` | — | N2 |
 | `W4-16` | 4.5 | SIP2 complete and manageable | `W2-30`, `W2-13`, `W2-33` | `T-E8` | N3 |
@@ -1068,6 +1100,94 @@ What management, the public and whoever looks after the system see. Groups: **4.
 | `W4-18` | 4.6 | Unified Administration, complete | `W2-28` | — | N2 |
 | `W4-19` | 4.6 | Segment profiles, applicable at any time | `W4-18` | — | N2 |
 | `W4-20` | 4.6 | Suggestions while typing, in the top bar | `W2-01`, `W1-7` | `T-MED-04` | N2 |
+
+**Opening of the wave (2026-12-23).** The cards were completed at the level of the earlier waves (the seven rules, Koha migration, interaction questions, pull request slices, hot files, reversal and lane) and rechecked against `main` at `6897cb3`. The document they needed is [ADR 0034](../adr/0034-holding-any-edition-of-a-work.md) (`T-ADR-07`), accepted by Paulo on 2026-12-23. The opening was made **before the exit reports of waves 1 to 3 and the sessions with people** (`T-N4-1` to `T-N4-3`), which Paulo paused because nobody is available to take part: the cards are rechecked when those exist, and what changes goes to Paulo. **Paulo approved this section on 2026-12-23.**
+
+**The reports have no second path.** `W4-01` to `W4-04` are delivered by the [Report Studio cards](#report-studio-phases-r5-to-r8-adr-0027) and are not detailed again. One thing is left to `W4-01` here: the number of holds for each Item from which a queue is long (Koha: `HoldRatioDefault`), as a choice of the library, which no Report Studio card names.
+
+Done when, card by card (the acceptance proof):
+
+| # | Done when |
+|---|---|
+| `W4-01` to `W4-04` | As in the Report Studio cards. For `W4-01`, also: changing the number of holds for each Item changes the page of the queue, the offer to buy and the report alike. |
+| `W4-05` | With the write queue filled on purpose, each operation not done shows as a refusal, and the refusals counted equal the operations not written. With the index deleted, the desk script passes whole. A daily task kept from running shows as pending the next day, with an injected clock. |
+| `W4-06` | The screen shows each task's last run, its result, how many records it handled and when it runs next. "Run now" is in the History and never charges or notifies twice. |
+| `W4-07` | Between two test versions, the page lists exactly the screens and choices that differ, with the value each new choice was born with. Updating with automatic return still works. |
+| `W4-08` | The preferences follow the account to another computer, touch no other account and change no permission. |
+| `W4-09` | No row says who searched nor when beyond the day. A term searched only once never shows, and one that looks like a document, an e-mail or a telephone is not kept. The count goes away with the retention time. |
+| `W4-10` | Two browsers in different languages get the same page each in its own, also from the cache, in alternating order, for every public page. |
+| `W4-11` | The ABNT citation of a set of fictional records matches the standard's examples, cited in the pull request. No showcase uses one patron's data, and one with too few loans does not show. The error a reader reports reaches the cataloger's list. A hidden record is in no site map. |
+| `W4-12` | An ISBN with or without hyphens goes to the record; one with several records shows the list. The last combination belongs to the account. |
+| `W4-13` | A hold on any edition is met by the first one available and counts as one in every limit; the recorded scenarios of the queue pass unchanged. |
+| `W4-14` | The exported spreadsheet comes back through the import of lines with no loss. The attachment cannot be reached by a public address nor by an account without the permission. |
+| `W4-15` | The numbers on the subscription page are those of the matching report. |
+| `W4-16` | Each new message has a scenario recorded against the oracle, and so has the answer `64` of a patron who owes: how many charges are open, and their list (`AV`). A payment sent twice by a dropped connection is recorded once. |
+| `W4-17` | An OAI validator passes. A record hidden by rule is in no set, and one that leaves a set is reported as deleted from it. |
+| `W4-18` | Every key of the file and every choice of the registry is on the screen with its value and its source, walked by a test. The simulator agrees with the operation, by a property test. Searching "fine" finds the rules and the policy. |
+| `W4-19` | Applying a profile shows first each choice that changes, from what to what; undoing gives the earlier values back. A test refuses a profile with a code of a real institution. |
+| `W4-20` | Suggestions fit the budget of partial answers. In the catalog scope no patron's name shows. A barcode scan is never lost to a suggestion. |
+
+Koha migration, pull request slices and lane, card by card:
+
+| # | Koha migration | Pull requests | Lane |
+|---|---|---|---|
+| `W4-01` | `HoldRatioDefault`; the rest as in the Report Studio cards | 1, the choice; the rest as in the Report Studio cards | J |
+| `W4-02` to `W4-04` | As in the Report Studio cards | None of their own | Report Studio |
+| `W4-05` | None | 3: reading and screen; refusals counted and the desk without the index; pending work and the rehearsal of the restore | O |
+| `W4-06` | None | 3: the registry of tasks and their history; the screen and "Run now"; backups, covers and index on the same screen | O |
+| `W4-07` | `OpacMaintenance`, as a text | 3: what each version has; the page and its notice; the OPAC page while updating | O |
+| `W4-08` | Five preferences, as the starting value of each account | 3: home page and density; columns and order of lists; sound and language | I |
+| `W4-09` | `OPACNoResultsFound`, as the text of the page | 3: the count and its privacy; the screen and its three actions; retention and the text | W |
+| `W4-10` | Eight preferences, and the versions by language of news, pages and notices | 5: the language of the request; the selector; content by language; notices and formats; the switch | W |
+| `W4-11` | 21 preferences and Koha's open catalog concerns | 7: "Cite"; data for search engines; RDF at the record's address; reporting an error; the showcases; proxy and link resolver; the switch | W |
+| `W4-12` | Four preferences; Koha's search history does not come, and is counted | 2: ISBN and ISSN; the last combination and the search history | W |
+| `W4-13` | Koha's hold groups come as requests | 5: scenario and domain; migration and commands; following the Work; OPAC and API; desk and switch | W |
+| `W4-14` | `AcqEnableFiles`, the files of invoices, and the additional fields of baskets and invoices | 5: export; import back; attachments; fields of the library; the fund in view | F |
+| `W4-15` | None | 2: the page with the report's numbers; the scheduled batch | F |
+| `W4-16` | Six preferences; the terminals of `SIPconfig.xml` by pasting the file, without passwords | 6: scenarios; the charges in `64` and `37`; `15` and `01`; terminals in the database; their screen; TLS and preferences | X |
+| `W4-17` | Sets with name and description; a rule on a MARC field comes when a search says the same, and the others are listed one by one | 3: BIBFRAME; sets; screen and switch | X |
+| `W4-18` | 34 preferences | 8: one for each of six groups; how this library is configured; the simulator | J |
+| `W4-19` | None | 4: the profiles as data; applying and undoing; staff profiles and categories; without fines, export and import | J |
+| `W4-20` | `PatronAutoComplete`, in the search field of the Patrons module and never in the bar | 3: the measure `T-MED-04`; the bar; the Patrons field and the OPAC | I |
+
+Reversal: each card reverts by reverting its pull requests, and a migration by its rewind. Two cases say so beforehand: if `W4-13` is reverted, each hold of a request becomes an ordinary hold; if `W4-18` or `W4-16` is, the server's file rules again, since neither erases it.
+
+**Lanes.** Start with lane O, whose `W4-06` unblocks the scheduled reports (`RS6-04`), then W, I and X with `W4-17`. Lanes F and J wait for waves 2 and 3.
+
+| Lane | Subject | Cards, in order | Hot files |
+|---|---|---|---|
+| O | Visible operations | `W4-06`, `W4-05`, `W4-07` | The `*_run.rs` modules, `desk_day.rs`, `pending.rs`, `writer.rs`, `staff-screens.json` |
+| W | OPAC | `W4-10`, `W4-09`, `W4-11`, `W4-13`, `W4-12` | `opac.rs`, the record cache, `contents.rs`, `holds.rs` (`W4-13`), the loading of Fluent |
+| I | Each person's interface and the bar | `W4-08`, `W4-20` | `staff_bar.rs`, `elzevir-staff.js`, `staff_navigation.rs` |
+| X | Protocols | `W4-17`, `W4-16` | `oai.rs`, `elzevir-sip2`, `sip2_server.rs` |
+| F | Closing Acquisitions and Serials | `W4-14`, `W4-15` | `baskets.rs`, `invoices.rs`, `order_lines.rs`, the serials screens |
+| J | Administration and profiles | `W4-01` (the choice), `W4-18`, `W4-19` | `policy-choices.json`, `circulation_choices.rs`, `opac_config.rs`, `init.rs` |
+
+**One migration at a time, across every open wave.** Whoever coordinates the lanes gives the turn. In this wave only `W4-02` to `W4-04`, `W4-12`, `W4-15` and `W4-20` create none.
+
+**Beside the work already in progress:**
+
+- **`W2-28`** changes the registry of choices in 15 groups. Lane J starts when it is whole on `main`; the others add one choice for each pull request, after its open one.
+- **`W2-30`** delivered message `65`, which does not come back here.
+- **The assistant (ADR 0028)** uses what exists. No card here adds a fixed phrase or one of its tools.
+- **Copy cataloging (ADR 0032)** is a track of its own; `W4-18` only shows what it configured.
+- **The call number generator** owns the shelf order that the showcase "the shelf beside" uses.
+- **The server panel, backups and cloud** are on `main` and stay operational only. `W4-05` to `W4-07` read the same sources and show them to staff with no access to the server.
+- **Outside services** (the institution's proxy, a link resolver, search engines) use the library's own account and address, and everything works without them.
+
+**What waits.** These may start, because what they depend on is on `main`: `W4-05` to `W4-10`, `W4-13`, `W4-17`, and `W4-20` after its measure. These wait: `W4-11` for `W4-09`; `W4-12` for `W4-08`; `W4-14`, whose dependency `W3-22` is on `main`, for wave 3 lane S to finish `W3-24` and `W3-23` in the same files; `W4-15` for `W3-21`, `W3-24` and `W4-01`; `W4-16` for `W2-33`; `W4-18` for `W2-28`; `W4-19` for `W4-18`.
+
+**What the recheck changed.** No card lost its purpose and no dependency changed.
+
+- `W4-06` has its first half on `main`: the notice center shows the runs of the day. What is missing is their history, the other tasks and "Run now".
+- `W4-07` keeps "what changed" and the page while updating: updating from the panel, with automatic return, is on `main`.
+- `W4-08` shrinks: pinned screens, shortcuts and the order of the modules came with `W2-10`.
+- `W4-11` is the largest card of the wave: the preference triage sent it 21 preferences. Its showcases shrink, because the block exists with four sources.
+- `W4-12` shrinks: the index already finds an ISBN with or without hyphens.
+- `W4-13` keeps only the hold: the public record already draws the family. Koha has a neighbor of it, hold groups, so the shared part gains a recorded scenario. Its exit class becomes N2 with a recorded deviation, with N3 for that part.
+- `W4-16` shrinks by one message, and its terminals leave the server's file. It gains the charges in the answer `64`: Koha counts and lists them, and Elzevir always says 0, found while recording `W2-30`.
+- `W4-18`: its proof counted 66 keys and 29 options on 2026-12-19. `W2-28` is changing both, so the proof is every key and every choice of the day.
+- `W4-20`: its measure, `T-MED-04`, was not made yet and is the first pull request.
 
 Done when: the 20 cards are on `main` at their exit class and session `T-N4-4` was held. This is the last scope condition of the stable version.
 
@@ -1093,6 +1213,19 @@ Discharge was reopened by Paulo (E9) in two kinds, "on the date" and "closing" (
 | `W6-01` | Course reserves and reading lists by course | `W2-28`, `W3-05` | `T-ADR-09`, `T-DOC-12`, `T-E8` | N3 for the migration; N2 for the rest |
 | `W6-02` | Offline circulation by file | `W2-14`, `W2-16`, `W1-8c` | `T-ADR-12`, `T-DOC-12` | N2 |
 | `W6-03` | Interlibrary loan | `W2-12`, `W3-16` | `T-ADR-10`, `T-DOC-12` | N2 |
+
+**Opening of `Q-01` (2026-12-23).** The card was completed and rechecked against `main` at `6897cb3`. It may run beside any wave and does not wait for one to close. The wave 6 cards are not detailed here. **Paulo approved this section on 2026-12-23.**
+
+| | `Q-01` |
+|---|---|
+| Done when | A patron with a loan is refused, with the title still out. After the return, the statement "on the date" is issued and the patron goes on borrowing. "Closing" cancels two holds, restricts the record and ends the enrolment, all or nothing. The code is confirmed on the public page and an invented one is not. A class of 40 gives 37 statements and lists 3 with the reason. The History shows request, issue and reversal. |
+| Parity | Recorded scenarios for what Koha does: no loan and no debt, with a loan, with a debt, with a credit, the holds cancelled and the restriction with no end. Ending the enrolment is ours and is registered as a deviation. |
+| Koha migration | The `discharges` table: request, issue and patron. A restriction of type `DISCHARGE` already comes, and is then tied to its statement. Koha has no code, so a statement that came from it cannot be confirmed on the public page, and the screen says so. |
+| Pull requests | 5: scenario and conditions; "on the date" with its printed statement; "closing" and reversal; the request in the OPAC, the code and the public page; the class as a batch, and the switch |
+| Lane | Q. Hot files: `manual_restrictions.rs`, the patron record, the OPAC account, the receipt engine, `schema.rs` (one migration). Not while another lane has the patron record open |
+| Reversal | The rewind removes the statements; restrictions and ended enrolments stay as they are |
+
+It may start: `W2-03`, `W2-11` and `W2-23` are on `main`.
 
 #### Conditional and horizon items
 
@@ -1360,7 +1493,7 @@ Groups: **R5** results that work, **R6** institution and delivery, **R7** SQL an
 | `RS6-04` | With an injected clock a schedule runs once per period, also across a restart and a change of daylight saving time, and a missed run is made up once, as the [scheduler](../specs/operations/scheduler.md) does. A run on a schedule obeys the deadline and the limit of concurrent runs, and never delays the desk (the measurement of `RS8-02`). Each schedule shows on the task screen of `W4-06` with its last result. |
 | `RS6-05` | The acceptance of `W4-02`: a report with patrons scheduled for an account without the permission is not delivered, and the schedule says why. The permission is the one the account has when the delivery is made. An e-mail with a personal result has a link and no file. A destination not marked for personal data refuses a personal result with the explaining refusal. An empty result is sent or not, as the schedule says. |
 | `RS6-06` | A report of the institution marked for it answers at `/api/v1` as JSON, with the token of an account that may run it, and declared in the OpenAPI contract. Within its validity the answer comes from the kept result. A report with a personal field is never answered without sign-in, and a report answers the public only when it has no personal field and an administrator marked it public. |
-| `RS7-01` | The record states, for 30,000, 300,000, and 2,000,000 Items, the time and the memory to publish each relation, and what follows for the limits of SQL mode. It is text, as the [record of phase R0](../performance/report-engine-cost.md). |
+| `RS7-01` | The record states, for 30,000, 300,000, and 2,000,000 Items, the time and the memory to publish each relation, and what follows for the limits of SQL mode. It is text, as the [record of phase R0](../performance/report-engine-cost.md): the [cost of publishing the relations](../performance/report-publish-cost.md). |
 | `RS7-02` | A statement joins two published relations and gives the rows the same question gives in blocks. The names of relations and columns are those of the model, with no MARC tag and no local code. The authorizer, the limits, and the isolation of ADR 0009 are unchanged, shown by its tests. Choice 3 is tested both ways: with and without the patron permission. |
 | `RS7-03` | A SQL report asks a text, a date, a choice from the library's lists, and a pasted list, each bound and never written into the statement. |
 | `RS7-04` | Each accepted corpus entry opens from a template and gives the rows of its acceptance test. No template has a local code. |
@@ -1414,7 +1547,7 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 | `CC2-01`, merged | The list of servers in the database, with its commands and the entry of `elzevir.toml` | — | `ADR 0032` | N2 |
 | `CC2-02`, merged | The screen of servers: create, edit, test, hide, filter, and mark | `CC2-01` | — | N2, awaiting N4 |
 | `CC2-03`, merged | Import and export of lists, and Koha's `z3950servers` in the switch | `CC2-01` | — | N3 for the migration; N2 for the rest |
-| `CC2-04` | Passwords and settings per server | `CC2-02` | — | N3 for the query; N2 for the rest |
+| `CC2-04`, merged | Passwords and settings per server | `CC2-02` | — | N3 for the query; N2 for the rest |
 | `CC3-01` | One search as one job, with limits, answers as they arrive, and Stop | `CC2-01` | — | N2, awaiting N4 |
 | `CC3-02` | Automatic pause, pace per provider, and the health of the servers | `CC3-01` | — | N2 |
 | `CC3-03` | Kept answers, the search fields Koha has and Elzevir lacks, and the profile of each server | `CC3-01` | — | N3 for the query; N2 for the rest |
@@ -1445,7 +1578,7 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 | `CC6-01` | The same input gives the same file; no test uses the network; a server that finds everything or nothing is refused. |
 | `CC6-02` | A restart in the middle resumes where it stopped; nothing enters use without a mark. |
 
-**Migrations.** Three, numbered in the common queue: the servers (`CC2-01`), their health (`CC3-02`), and the origin of a Work (`CC4-03`).
+**Migrations.** Four, numbered in the common queue: the servers (`CC2-01`), their logins (`CC2-04`), their health (`CC3-02`), and the origin of a Work (`CC4-03`).
 
 **Points of contact.** `X-03` and `W4-17` keep what Elzevir's own servers still lack. `W3-10` uses this search: whichever of it and `CC3-01` comes second adapts to the first. The assistant and the capture station by photograph keep using the `DraftSource` port. `CC2-04` reuses the secret file of ADR 0028.
 

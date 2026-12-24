@@ -686,7 +686,8 @@ pub trait LoanDesk: Send + Sync {
     ) -> Result<elzevir_domain::loan_counts::LoanCounts, CirculationDeskError>;
 
     /// The Items on the shelves that fill holds in the queue
-    /// (docs/specs/circulation/holds-to-pull.md), in shelf order.
+    /// (docs/specs/circulation/holds-to-pull.md): `part` of the list in `order`, with the
+    /// size of the whole list.
     ///
     /// # Errors
     ///
@@ -694,7 +695,9 @@ pub trait LoanDesk: Send + Sync {
     fn holds_to_pull(
         &self,
         filter: crate::holds_to_pull::PullFilter,
-    ) -> Result<Vec<crate::holds_to_pull::PullListRow>, CirculationDeskError>;
+        order: crate::holds_to_pull::PullOrder,
+        part: crate::holds_to_pull::PullPart,
+    ) -> Result<crate::holds_to_pull::PullPage, CirculationDeskError>;
 
     /// Whether that list marks an Item as lost, by the library's choice (item 10).
     ///

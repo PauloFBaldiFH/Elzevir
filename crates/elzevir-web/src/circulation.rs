@@ -14,7 +14,7 @@ use elzevir_app::circulation_rules::{
 };
 use elzevir_app::code_list::without;
 use elzevir_app::desk_exceptions::{DeskException, ExceptionReasonId, GivenReason};
-use elzevir_app::item_status::LostFound;
+use elzevir_app::item_status::{LostFound, NoRefund};
 use elzevir_app::loans::{
     CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, DuePreview, LoanDesk,
     RenewRefusal, RenewRequest, Renewed,
@@ -233,6 +233,23 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
     }
     if found.restored {
         notices.push(ok(t.get("checkin-lost-fine-restored")));
+    }
+    if let Some(amount) = found.credits_used {
+        notices.push(ok(t.get_with(
+            "credits-paid-by-themselves",
+            "amount",
+            &money(t, amount),
+        )));
+    }
+    // A term of the library kept the charge: the fact, the value, the choice and the way out.
+    if let Some(kept) = found.no_refund {
+        let (key, days, limit) = match kept {
+            NoRefund::CameBackLate { days, limit } => ("found-item-came-back-late", days, limit),
+            NoRefund::PaidLongAgo { days, limit } => ("found-item-paid-long-ago", days, limit),
+        };
+        let texts = [("days", days.to_string()), ("limit", limit.to_string())];
+        let texts = texts.each_ref().map(|(name, text)| (*name, text.as_str()));
+        notices.push(refused(t.get_texts(key, &texts)));
     }
     // A new debt, flagged like the fine of a late checkin; only a checkin charges it.
     if let Some(amount) = found.charged {
@@ -802,7 +819,8 @@ pub(crate) async fn answer(
             Err(_) => outcome = Outcome::default(),
         }
     }
-    page(state, session, headers, ports, id, outcome).await
+    // Boxed: the record reads much, and every operation on it awaits this.
+    Box::pin(page(state, session, headers, ports, id, outcome)).await
 }
 
 /// What the record shows beside the operations: whether an Item may be used in the library
@@ -919,7 +937,7 @@ pub(crate) async fn page(
         id: id.0,
         csrf: &session.csrf,
         situation,
-        ending: crate::patron_situation::enrolment_ending(state, session, &patron, day).await,
+        warnings: crate::patron_situation::warnings(state, session, &patron, day).await,
         card_length: crate::patron_form_rules::card_length(state).await,
         messages: beside.messages,
         sections,
@@ -1873,6 +1891,36 @@ mod tests {
     }
 
     #[test]
+    fn a_term_that_keeps_the_charge_says_the_days_the_choice_and_the_way_out() {
+        let english = I18n::english().unwrap();
+        let told = |kept| {
+            let found = LostFound {
+                no_refund: Some(kept),
+                ..LostFound::default()
+            };
+            let notices = found_notices(&english, &found);
+            assert!(notices.len() == 1 && notices[0].refused);
+            notices[0].text.clone()
+        };
+        assert_eq!(
+            told(NoRefund::CameBackLate {
+                days: 40,
+                limit: 30
+            }),
+            "No money was given back: the item was lost for 40 days, and the library gives \
+             nothing back from 30 days on (Administration, Debt and fines). To give it back \
+             anyway, refund the charge on the patron's account."
+        );
+        assert!(
+            told(NoRefund::PaidLongAgo {
+                days: 40,
+                limit: 30
+            })
+            .contains("was paid 40 days ago, and the library gives it back only up to 30 days")
+        );
+    }
+
+    #[test]
     fn finding_a_lost_item_says_what_was_given_back_and_charged() {
         let english = I18n::english().unwrap();
         assert!(found_notices(&english, &LostFound::default()).is_empty());
@@ -1883,6 +1931,8 @@ mod tests {
                 processing_refunded: Some(Money(300)),
                 restored: true,
                 charged: Some(Money(500)),
+                no_refund: None,
+                credits_used: None,
             },
         );
         let shown: Vec<(bool, &str)> = notices
