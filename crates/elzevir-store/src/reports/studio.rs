@@ -4,11 +4,9 @@
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::time::{Duration, Instant};
 
-use elzevir_app::authority_search::AuthorityClass;
 use elzevir_app::reports::catalog::{
-    BlockSource, FieldType, FundOrder, HeadingChoice, HeadingLookup, HeadingPage,
-    INTEGER_AGGREGATES, InventorySource, MAX_OPERANDS, Membership, MembershipKey,
-    MembershipOperand, TermChoice,
+    BlockSource, FieldType, FundOrder, INTEGER_AGGREGATES, InventorySource, Membership,
+    MembershipKey, MembershipOperand,
 };
 use elzevir_app::reports::studio::{Cell, Definition, Field, Preview};
 use elzevir_domain::acquisitions::{amount::Amount, totals::Balance};
@@ -19,99 +17,6 @@ use rusqlite::types::{Value, ValueRef};
 use rusqlite::{Connection, Error, PrepFlags, Result};
 
 type SourceRow = Vec<Value>;
-
-pub(super) fn heading_choices(
-    db: &Connection,
-    class: AuthorityClass,
-    lookup: HeadingLookup,
-) -> Result<HeadingPage> {
-    const PAGE: u16 = 8;
-    fn choice(row: &rusqlite::Row<'_>) -> Result<HeadingChoice> {
-        Ok(HeadingChoice {
-            id: row.get::<_, i64>(0)?.to_string(),
-            heading: row.get(1)?,
-        })
-    }
-    // Only the authority class selects a table. All search values stay bound.
-    let table = match class {
-        AuthorityClass::Subject => "subjects",
-        AuthorityClass::Agent => "agents",
-    };
-    let (prefix, after) = match lookup {
-        HeadingLookup::Prefix { prefix, after } => (prefix, after),
-        HeadingLookup::Selected(operands) => {
-            let ids: Vec<_> = operands
-                .into_iter()
-                .take(MAX_OPERANDS)
-                .filter_map(|op| match op {
-                    MembershipOperand::Id(id) => Some(id),
-                    MembershipOperand::Parameter => None,
-                })
-                .collect();
-            let mut stmt = db.prepare_cached(&format!(
-                "SELECT id,substr(heading,1,256) FROM {table}
-                 WHERE id IN (SELECT value FROM json_each(?1))",
-            ))?;
-            let choices = stmt
-                .query_map([serde_json::json!(ids).to_string()], choice)?
-                .collect::<Result<_>>()?;
-            return Ok(HeadingPage {
-                choices,
-                more: false,
-            });
-        }
-    };
-
-    // Seek into the class-specific heading index. Test the prefix in the projection so that
-    // SQLite cannot restart a LIKE range scan at the first page on every request.
-    // Under NOCASE the first nonmatching heading ends the contiguous range.
-    let mut stmt = db.prepare_cached(&format!(
-        "WITH cursor(first) AS (SELECT CASE WHEN ?2 IS NULL THEN ?1
-             ELSE (SELECT heading FROM {table} WHERE id=?2) END)
-         SELECT id,substr(heading,1,256),heading LIKE ?3 ESCAPE '\\'
-         FROM {table}
-         WHERE heading COLLATE NOCASE >= (SELECT first FROM cursor)
-           AND (id>coalesce(?2,0) OR heading COLLATE NOCASE > (SELECT first FROM cursor))
-         ORDER BY heading COLLATE NOCASE,id LIMIT ?4",
-    ))?;
-    let pattern = crate::suggestions::starts_with(&prefix);
-    let mut rows = stmt.query(rusqlite::params![prefix, after, pattern, PAGE + 1])?;
-    let mut choices = Vec::new();
-    while let Some(row) = rows.next()? {
-        if !row.get::<_, bool>(2)? {
-            break;
-        }
-        if choices.len() == usize::from(PAGE) {
-            return Ok(HeadingPage {
-                choices,
-                more: true,
-            });
-        }
-        choices.push(choice(row)?);
-    }
-    Ok(HeadingPage {
-        choices,
-        more: false,
-    })
-}
-
-/// The unique vocabulary/code index bounds the result to one ID per public code.
-/// This fixed read never copies local labels or runs a staff query.
-pub(super) fn term_choices(db: &Connection, vocabulary: Vocabulary) -> Result<Vec<TermChoice>> {
-    let mut stmt = db.prepare_cached(
-        "SELECT id, code FROM terms WHERE vocabulary=?1 AND id>0 AND octet_length(code)=3 ORDER BY code",
-    )?;
-    let mut rows = stmt.query([vocabulary.code()])?;
-    let mut choices = Vec::new();
-    while let Some(row) = rows.next()? {
-        if let Ok(code) = row.get_ref(1)?.as_str()
-            && let Some(choice) = TermChoice::from_term(vocabulary, row.get(0)?, code)
-        {
-            choices.push(choice);
-        }
-    }
-    Ok(choices)
-}
 
 fn integer_at(row: &SourceRow, index: usize) -> Option<i64> {
     match row.get(index) {

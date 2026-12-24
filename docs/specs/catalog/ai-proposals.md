@@ -85,7 +85,8 @@ a record of any age, so it stays apart from the station, which only creates reco
    card of the edition in the catalog. It takes the **cataloging** permission and exists
    only while the photograph function is on. It shows the title, the subjects that the
    Work has, and a form for one to three JPEG photographs, within the limits of the
-   station (2 MiB each, 4 MiB in all). It works without JavaScript.
+   station (2 MiB each, 4 MiB in all), to which the browser brings larger ones
+   ("Photographs from a phone"). It works without JavaScript.
 2. **What is asked of the model.** Up to eight headings, the most important first, in the
    interface language, as a list of subjects writes them, judged only by what the
    photographs show. The reply is `{"Work": {"subject": ["…"]}}`. Any other property, a
@@ -114,10 +115,35 @@ a record of any age, so it stays apart from the station, which only creates reco
    or logged. The completion of such a reading cannot confirm a capture.
 8. **Refusals.** No photograph, a file that is not JPEG, too many or too large ones, a
    reading in progress, the daily limit, a provider that does not answer and a reading
-   with no subject are each said on the same screen, with what to do next.
+   with no subject are each said on the same screen, with what to do next. The server
+   reads the rest of a refused form, up to 64 MiB and for 30 seconds, and throws it away:
+   a browser that is still sending when the connection closes shows an error of its own
+   in the place of the refusal.
 
 Out: creating subjects, choosing by the model, classification numbers, and names of
 persons as contributors.
+
+## Photographs from a phone (E9)
+
+A phone takes photographs of twelve million pixels or more, and the reader refuses an
+image above four million. Without help, the most ordinary photograph would be refused,
+and the person would have to know how to make an image smaller.
+
+1. The station and the screen of subjects make a photograph smaller in the browser,
+   after the person presses the button that sends it, when it has more than 3,072 pixels
+   on a side, more than four million in all, or more bytes than its share of the request:
+   2 MiB, or less when three go together (4 MiB divided by them).
+2. The smaller image keeps the proportions, is drawn the way up that the camera recorded,
+   and is a new JPEG, at the quality 85, 70 or 50, the first that fits. It has none of
+   the original's metadata, so the place where it was taken does not even reach the
+   library's server.
+3. A photograph already within the limits goes as it is.
+4. What the browser cannot open goes as it is too, and the server refuses it as before.
+   More than three photographs are refused without opening any. The limits of the server
+   do not change, and it trusts nothing that the browser did.
+5. Leaving the station while the photographs are prepared sends nothing.
+6. Both screens say that large photographs are made smaller. With scripts turned off, the
+   screen of subjects states the limits instead.
 
 ## Safe review text and diagnostics (IA13c)
 

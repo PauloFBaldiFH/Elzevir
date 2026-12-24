@@ -481,25 +481,6 @@ pub trait ReportReader:
         sql: bool,
     ) -> Result<Option<studio::History>, ReportError>;
 
-    /// Local subject or Agent headings for the block editor.
-    ///
-    /// # Errors
-    /// Returns an error if the institution's headings cannot be read.
-    fn heading_choices(
-        &self,
-        class: crate::authority_search::AuthorityClass,
-        lookup: catalog::HeadingLookup,
-    ) -> Result<catalog::HeadingPage, ReportError>;
-
-    /// Registered language or relator IDs with public names for the block editor.
-    ///
-    /// # Errors
-    /// Returns an error if the institution's vocabulary cannot be read.
-    fn term_choices(
-        &self,
-        vocabulary: elzevir_domain::catalog::Vocabulary,
-    ) -> Result<Vec<catalog::TermChoice>, ReportError>;
-
     /// Checks a SQL definition against an empty isolated inventory before import.
     fn accepts_inventory_sql(&self, sql: &str) -> bool;
 
