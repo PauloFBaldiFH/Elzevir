@@ -8,15 +8,15 @@ use std::sync::Arc;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::compiler::{Filled, Given};
-use elzevir_app::reports::definition::Checked;
 use elzevir_app::reports::file::{FileCell, FileError, FileFormat, ReportFile};
 use elzevir_app::reports::run::{Piece, RunError};
+use elzevir_app::reports::sql::SqlError;
 use elzevir_app::reports::studio::{Cell, Download};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{CsvOptions, I18n, url_encode};
 
-use super::super::lines::{Heading, View, headings};
-use super::{Refused, Running, Typed, refusal, values};
+use super::super::lines::{Heading, View};
+use super::{Refused, Running, Runs, Stopped, Typed, values};
 use crate::AppState;
 
 /// Lines written between two looks at whether someone still waits for the file.
@@ -26,7 +26,7 @@ const LOOK: usize = 256;
 const NAME: usize = 100;
 
 /// How a CSV file is to be written, as the form says or as it starts.
-pub(super) fn csv_options(t: &I18n, typed: &Typed) -> CsvOptions {
+pub(in crate::report_studio) fn csv_options(t: &I18n, typed: &Typed) -> CsvOptions {
     let ticked = |name| values(typed, name).next().is_some();
     // The result form always sends its size, so an unticked box is told from one never seen.
     if ticked("size") {
@@ -103,11 +103,31 @@ impl Format {
 }
 
 /// Why there is no file.
-enum Failed {
-    Run(RunError),
+pub(in crate::report_studio) enum Failed {
+    Run(Stopped),
     File(FileError),
     /// Nobody waits for it any more.
     Left,
+    /// The account may not download reports.
+    NotAllowed,
+}
+
+/// A file that was not made, of this kind.
+pub(in crate::report_studio) struct NoFile {
+    pub(in crate::report_studio) failed: Failed,
+    ending: &'static str,
+}
+
+impl NoFile {
+    pub(in crate::report_studio) fn words(&self, t: &I18n) -> Refused {
+        explain(t, &self.failed, self.ending)
+    }
+}
+
+impl From<Stopped> for Failed {
+    fn from(stopped: Stopped) -> Self {
+        Self::Run(stopped)
+    }
 }
 
 impl From<FileError> for Failed {
@@ -131,13 +151,16 @@ impl Running {
         answers: Vec<Vec<Given>>,
         view: View,
         format: Format,
-    ) -> Result<(Response, Vec<&'static str>), Refused> {
-        let t = &state.inner.i18n;
+    ) -> Result<(Response, Vec<&'static str>), NoFile> {
+        let failed = |failed| NoFile {
+            failed,
+            ending: format.ending,
+        };
         if !self.can_export {
-            return Err((StatusCode::FORBIDDEN, not_allowed(t)));
+            return Err(failed(Failed::NotAllowed));
         }
         let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
-            return Err((StatusCode::TOO_MANY_REQUESTS, t.get("studio-run-busy")));
+            return Err(failed(Stopped::Busy.into()));
         };
         let report = self.sorted(view).1;
         // Dropping this request closes the channel, which stops the read.
@@ -157,10 +180,8 @@ impl Running {
         .await;
         let ((file, bytes, personal), slot) = match written {
             Ok(Ok(written)) => written,
-            Ok(Err(failed)) => return Err(explain(t, &failed, format.ending)),
-            Err(_) => {
-                return Err((StatusCode::SERVICE_UNAVAILABLE, t.get("studio-run-failed")));
-            }
+            Ok(Err(why)) => return Err(failed(why)),
+            Err(_) => return Err(failed(Stopped::Failed.into())),
         };
         let reader: Box<dyn Read + Send> = Box::new(file);
         let name = url_encode(&format!("{}.{}", file_name(&self.name), format.ending));
@@ -188,7 +209,7 @@ struct Job {
         elzevir_app::staff::StaffId,
     ),
     title: String,
-    report: Arc<Checked>,
+    report: Runs,
     answers: Vec<Vec<Given>>,
     format: FileFormat,
 }
@@ -207,7 +228,7 @@ impl Job {
         let mut write = |piece| -> Result<(), Failed> {
             match piece {
                 Piece::Heads(heads) => {
-                    let columns = headings(t, &self.report, &heads);
+                    let columns = self.report.headings(t, heads);
                     let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
                     if let Some(out) = out.take() {
                         let new = ReportFile::new(out, self.format, &self.title, &names)?;
@@ -234,14 +255,20 @@ impl Job {
             }
         };
         let (reader, operator) = &self.opened;
-        let filled = Filled {
-            report: &self.report,
-            answers: &self.answers,
-            today: crate::patrons::today(&self.state),
-        };
-        let visited = reader
-            .visit_report(*operator, filled, &mut visit)
-            .map_err(Failed::Run)?;
+        let today = crate::patrons::today(&self.state);
+        let visited = match &self.report {
+            Runs::Blocks(report) => {
+                let filled = Filled {
+                    report,
+                    answers: &self.answers,
+                    today,
+                };
+                (reader.visit_report(*operator, filled, &mut visit)).map_err(Stopped::Blocks)
+            }
+            Runs::Sql(statement) => {
+                (reader.visit_sql(*operator, statement, today, &mut visit)).map_err(Stopped::Sql)
+            }
+        }?;
         if let Some(stopped) = stopped {
             return Err(stopped);
         }
@@ -292,8 +319,11 @@ fn explain(t: &I18n, failed: &Failed, ending: &str) -> (StatusCode, String) {
     let limit = |key: &str| t.get_with(key, "format", &format);
     let too_much = StatusCode::UNPROCESSABLE_ENTITY;
     match failed {
-        Failed::Run(RunError::NotAllowed) => (StatusCode::FORBIDDEN, not_allowed(t)),
-        Failed::Run(error) => refusal(t, error),
+        Failed::NotAllowed
+        | Failed::Run(Stopped::Blocks(RunError::NotAllowed) | Stopped::Sql(SqlError::NotAllowed)) => {
+            (StatusCode::FORBIDDEN, not_allowed(t))
+        }
+        Failed::Run(stopped) => stopped.words(t),
         Failed::File(FileError::TooManyLines) => (too_much, limit("studio-file-rows")),
         Failed::File(FileError::TooLongCell) => (too_much, limit("studio-file-cell")),
         Failed::File(FileError::TooLarge) => (too_much, t.get("studio-file-size")),

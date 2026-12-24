@@ -3,6 +3,7 @@
 //! questions", item 9). The query already names the coded values of the library; what is left
 //! is the names of the product, amounts, and days.
 
+use elzevir_app::accounts::LineKind;
 use elzevir_app::holds::{HoldChannel, HoldStanding};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::reports::definition::{
@@ -13,7 +14,7 @@ use elzevir_app::reports::model::{DayPart, Field, FixedList, Kind, Relation};
 use elzevir_app::reports::run::{Heads, ReportPage};
 use elzevir_app::reports::studio::Cell;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
-use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
+use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunChart, ReportRunLines};
 use jiff::civil::{Date, DateTime};
 
 use crate::circulation::money;
@@ -70,6 +71,12 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
                 HoldStanding::Cancelled => "hold-history-cancelled",
             })
         }),
+        FixedList::AccountLineKind => (LineKind::all())
+            .map(|kind| {
+                let name = t.get(&crate::patron_account::label_key(kind));
+                (kind.number().into(), name)
+            })
+            .collect(),
         FixedList::HoldChannel => all(HoldChannel::ALL, HoldChannel::code, |channel| {
             t.get(match channel {
                 HoldChannel::Staff => "studio-hold-by-staff",
@@ -200,6 +207,12 @@ impl View {
         sorted
     }
 
+    /// Drops the order asked for, of a report that takes none.
+    pub(super) const fn unsorted(&mut self) -> Option<Checked> {
+        self.sort = None;
+        None
+    }
+
     /// Lines before the page, and lines of the page.
     pub(super) const fn window(self) -> (u64, u64) {
         ((self.page - 1).saturating_mul(self.size), self.size)
@@ -235,7 +248,17 @@ impl View {
 }
 
 /// The name of the field across, and of each of its values.
-fn across(t: &I18n, summary: &Summary<Reach>, heads: &Heads) -> Option<(String, Vec<String>)> {
+pub(super) type Across = (String, Vec<String>);
+
+/// What the values across a report are called.
+pub(super) fn values_across(t: &I18n, report: &Checked, heads: &Heads) -> Option<Across> {
+    match &report.definition().show {
+        Show::Summary(summary) => across(t, summary, heads),
+        Show::Rows(_) => None,
+    }
+}
+
+fn across(t: &I18n, summary: &Summary<Reach>, heads: &Heads) -> Option<Across> {
     let field = summary.across.as_ref()?;
     let holds = holds(t, field);
     let named = |head: &Option<Cell>| match head {
@@ -247,7 +270,35 @@ fn across(t: &I18n, summary: &Summary<Reach>, heads: &Heads) -> Option<(String, 
 
 /// Every column of a report, in order, with these values across.
 pub(super) fn headings(t: &I18n, report: &Checked, heads: &Heads) -> Vec<Heading> {
-    match &report.definition().show {
+    headings_of(t, &report.definition().show, heads)
+}
+
+/// What a report shows, by the names of the model only: a heading its author worded may say
+/// anything.
+pub(super) fn fields(t: &I18n, report: &Checked) -> Vec<String> {
+    let mut show = report.definition().show.clone();
+    let mut across = None;
+    match &mut show {
+        Show::Rows(rows) => {
+            for column in &mut rows.columns {
+                match column {
+                    Shown::Field(column) => column.title = None,
+                    Shown::List(column) => column.title = None,
+                }
+            }
+        }
+        Show::Summary(summary) => {
+            summary.groups.iter_mut().for_each(|one| one.title = None);
+            summary.measures.iter_mut().for_each(|one| one.title = None);
+            across = summary.across.take().map(|field| named(t, &field));
+        }
+    }
+    let headings = headings_of(t, &show, &Heads::default()).into_iter();
+    headings.map(|one| one.text).chain(across).collect()
+}
+
+fn headings_of(t: &I18n, show: &Show<Reach, ReachMany>, heads: &Heads) -> Vec<Heading> {
+    match show {
         Show::Rows(rows) => (rows.columns.iter())
             .map(|column| match column {
                 Shown::Field(column) => field(t, column),
@@ -278,8 +329,18 @@ pub(super) fn headings(t: &I18n, report: &Checked, heads: &Heads) -> Vec<Heading
     }
 }
 
+/// Columns with the names a statement gives them, and their cells as it answers them.
+pub(super) fn as_written(heads: Heads) -> Vec<Heading> {
+    (heads.into_iter())
+        .map(|head| Heading {
+            text: head.map_or_else(String::new, |name| name.to_string()),
+            holds: Holds::AsIs,
+        })
+        .collect()
+}
+
 /// How many columns a person can sort by: those over the whole line.
-fn sortable(report: &Checked) -> usize {
+pub(super) fn sortable(report: &Checked) -> usize {
     match &report.definition().show {
         _ if !report.sorts() => 0,
         Show::Rows(rows) => rows.columns.len(),
@@ -287,20 +348,36 @@ fn sortable(report: &Checked) -> usize {
     }
 }
 
-pub(super) fn shown(
+/// The chart its author asked for, over the first lines of the report.
+pub(super) fn chart(
     t: &I18n,
     report: &Checked,
+    headings: &[Heading],
+    across: Option<Across>,
+    page: &mut ReportPage,
+) -> Option<ReportRunChart> {
+    let Show::Summary(summary) = &report.definition().show else {
+        return None;
+    };
+    let drawn = std::mem::take(&mut page.drawn);
+    let of = super::chart::Drawn {
+        summary,
+        chart: summary.chart?,
+        headings,
+        across,
+    };
+    super::chart::drawn(t, of, drawn, page.total)
+}
+
+/// A page with its headings, of which the first ones can be sorted by.
+pub(super) fn shown(
+    t: &I18n,
+    (headings, sortable): (Vec<Heading>, usize),
     view: View,
     page: ReportPage,
     answers: Vec<(String, String)>,
     file: Option<CsvOptions>,
 ) -> ReportRunLines {
-    let across = match &report.definition().show {
-        Show::Summary(summary) => across(t, summary, &page.heads),
-        Show::Rows(_) => None,
-    };
-    let headings = headings(t, report, &page.heads);
-    let sortable = sortable(report);
     let pages = page.total.div_ceil(view.size).max(1);
     let count = match page.total {
         0 => t.get("studio-run-none"),
@@ -320,21 +397,9 @@ pub(super) fn shown(
     if let Some(empty) = totals.iter_mut().find(|cell| cell.is_empty()) {
         *empty = t.get("studio-run-totals");
     }
-    let chart = match &report.definition().show {
-        Show::Summary(summary) => summary.chart.and_then(|chart| {
-            let of = super::chart::Drawn {
-                summary,
-                chart,
-                headings: &headings,
-                across,
-            };
-            super::chart::drawn(t, of, page.drawn, page.total)
-        }),
-        Show::Rows(_) => None,
-    };
     ReportRunLines {
         count,
-        chart,
+        chart: None,
         branches: page.branches.map(|names| branches(t, &names)),
         lines,
         totals,

@@ -187,6 +187,15 @@ pub struct CirculationRow {
     /// `circulation.debt.paid_lost_refund_days` (Koha:
     /// `NoRefundOnLostFinesPaidAge`).
     pub paid_lost_refund_days: Option<u32>,
+    /// `circulation.desk_blocks.allow_several_copies` (Koha:
+    /// `AllowMultipleIssuesOnABiblio`).
+    pub allow_several_copies: Option<bool>,
+    /// `circulation.holds.fill_holds_at_checkin` (Koha: `HoldsAutoFill`).
+    pub fill_holds_at_checkin: Option<bool>,
+    /// `circulation.holds.holds_on_damaged_items` (Koha: `AllowHoldsOnDamagedItems`).
+    pub holds_on_damaged_items: Option<bool>,
+    /// `circulation.holds.holds_on_own_loans` (Koha: `AllowHoldsOnPatronsPossessions`).
+    pub holds_on_own_loans: Option<bool>,
     /// `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`).
     pub auto_use_credits: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
@@ -348,6 +357,14 @@ pub struct CirculationRow {
     /// `circulation.return_claims.claim_returned_lost_value` (Koha:
     /// `ClaimReturnedLostValue`).
     pub claim_returned_lost_value: Option<u32>,
+    /// `circulation.return_claims.claim_returned_term_days`, which Koha does not have.
+    pub claim_returned_term_days: Option<u32>,
+    /// `circulation.return_claims.claim_returned_warning_threshold` (Koha:
+    /// `ClaimReturnedWarningThreshold`).
+    pub claim_returned_warning_threshold: Option<u32>,
+    /// `circulation.return_claims.clean_up_return_claims_days` (Koha:
+    /// `CleanUpDatabaseReturnClaims`).
+    pub clean_up_return_claims_days: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -371,6 +388,10 @@ impl CirculationRow {
         forgive_lost_item_fine: None,
         lost_refund_days: None,
         paid_lost_refund_days: None,
+        allow_several_copies: None,
+        fill_holds_at_checkin: None,
+        holds_on_damaged_items: None,
+        holds_on_own_loans: None,
         auto_use_credits: None,
         overdues_block_checkout: None,
         restriction_blocks_renewing: None,
@@ -434,6 +455,9 @@ impl CirculationRow {
         total_holds_limit: None,
         claim_returned_charge_fee: None,
         claim_returned_lost_value: None,
+        claim_returned_term_days: None,
+        claim_returned_warning_threshold: None,
+        clean_up_return_claims_days: None,
         row_version: 0,
     };
 
@@ -505,6 +529,10 @@ pub struct CirculationPolicy {
     auto_return_checked_out: Resolved<bool>,
     lost_items: LostItemChoices,
     auto_use_credits: Resolved<bool>,
+    allow_several_copies: Resolved<bool>,
+    fill_holds_at_checkin: Resolved<bool>,
+    holds_on_damaged_items: Resolved<bool>,
+    holds_on_own_loans: Resolved<bool>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
@@ -780,6 +808,9 @@ impl HighHoldsChoices {
 struct ReturnClaimChoices {
     charge: Resolved<ClaimCharge>,
     lost_value: Resolved<u32>,
+    term_days: Resolved<u32>,
+    warning_threshold: Resolved<u32>,
+    clean_up_days: Resolved<u32>,
 }
 
 impl ReturnClaimChoices {
@@ -789,6 +820,18 @@ impl ReturnClaimChoices {
             lost_value: saved_or_koha(
                 row.saved(row.claim_returned_lost_value),
                 koha_whole_number(ChoiceKey::ClaimReturnedLostValue),
+            ),
+            term_days: saved_or_koha(
+                row.saved(row.claim_returned_term_days),
+                koha_whole_number(ChoiceKey::ClaimReturnedTermDays),
+            ),
+            warning_threshold: saved_or_koha(
+                row.saved(row.claim_returned_warning_threshold),
+                koha_whole_number(ChoiceKey::ClaimReturnedWarningThreshold),
+            ),
+            clean_up_days: saved_or_koha(
+                row.saved(row.clean_up_return_claims_days),
+                koha_whole_number(ChoiceKey::CleanUpReturnClaimsDays),
             ),
         }
     }
@@ -1026,6 +1069,22 @@ impl CirculationPolicy {
             ),
             high_holds: HighHoldsChoices::resolve(row),
             lost_items: LostItemChoices::resolve(row),
+            allow_several_copies: saved_or_koha(
+                row.saved(row.allow_several_copies),
+                koha_boolean(ChoiceKey::AllowSeveralCopies),
+            ),
+            fill_holds_at_checkin: saved_or_koha(
+                row.saved(row.fill_holds_at_checkin),
+                koha_boolean(ChoiceKey::FillHoldsAtCheckin),
+            ),
+            holds_on_damaged_items: saved_or_koha(
+                row.saved(row.holds_on_damaged_items),
+                koha_boolean(ChoiceKey::HoldsOnDamagedItems),
+            ),
+            holds_on_own_loans: saved_or_koha(
+                row.saved(row.holds_on_own_loans),
+                koha_boolean(ChoiceKey::HoldsOnOwnLoans),
+            ),
             auto_use_credits: saved_or_koha(
                 row.saved(row.auto_use_credits),
                 koha_boolean(ChoiceKey::AutoUseCredits),
@@ -1677,6 +1736,34 @@ impl CirculationPolicy {
         self.return_claims.lost_value
     }
 
+    /// How many days an open claim waits before the Item is given up as lost, 0 for as long
+    /// as it takes. Koha has no such term.
+    #[must_use]
+    pub const fn claim_returned_term_days(&self) -> Resolved<u32> {
+        self.return_claims.term_days
+    }
+
+    /// The number of claims above which the patron record warns (Koha:
+    /// `ClaimReturnedWarningThreshold`, empty, which warns at the first).
+    #[must_use]
+    pub const fn claim_returned_warning_threshold(&self) -> Resolved<u32> {
+        self.return_claims.warning_threshold
+    }
+
+    /// How many days a settled claim is kept, 0 for always (Koha:
+    /// `CleanUpDatabaseReturnClaims`, empty).
+    #[must_use]
+    pub const fn clean_up_return_claims_days(&self) -> Resolved<u32> {
+        self.return_claims.clean_up_days
+    }
+
+    /// Whether the hourly run has claims to settle or erase by itself: the library chose a
+    /// term or a number of days to keep them.
+    #[must_use]
+    pub const fn settles_claims_by_itself(&self) -> bool {
+        self.return_claims.term_days.value > 0 || self.return_claims.clean_up_days.value > 0
+    }
+
     /// The lost status a claimed Item gets: the number chosen, else 1. Koha offers no claims
     /// until a number is chosen.
     #[must_use]
@@ -1773,6 +1860,33 @@ impl CirculationPolicy {
         self.lost_items.paid_lost_refund_days
     }
 
+    /// Whether a patron takes a second copy of a title already on loan to them without the
+    /// desk being asked (Koha: `AllowMultipleIssuesOnABiblio`, on).
+    #[must_use]
+    pub const fn allow_several_copies(&self) -> Resolved<bool> {
+        self.allow_several_copies
+    }
+
+    /// Whether the check-in desk sets the Item aside for the hold it answers without being
+    /// asked (Koha: `HoldsAutoFill`, off).
+    #[must_use]
+    pub const fn fill_holds_at_checkin(&self) -> Resolved<bool> {
+        self.fill_holds_at_checkin
+    }
+
+    /// Whether a damaged Item takes and fills holds (Koha: `AllowHoldsOnDamagedItems`, on).
+    #[must_use]
+    pub const fn holds_on_damaged_items(&self) -> Resolved<bool> {
+        self.holds_on_damaged_items
+    }
+
+    /// Whether a patron may hold a title already on loan to them (Koha:
+    /// `AllowHoldsOnPatronsPossessions`, on).
+    #[must_use]
+    pub const fn holds_on_own_loans(&self) -> Resolved<bool> {
+        self.holds_on_own_loans
+    }
+
     /// Whether credits waiting pay what the patron owes by themselves (Koha:
     /// `AccountAutoReconcile`, off).
     #[must_use]
@@ -1824,6 +1938,7 @@ impl CirculationPolicy {
             lost_item: self.lost_item_checkout,
             overdues: self.overdues_block_checkout,
             auto_return_checked_out: self.auto_return_checked_out.value,
+            several_copies: self.allow_several_copies,
             debt: self.debt(),
         }
     }
@@ -2278,6 +2393,14 @@ mod checkin_blocks_oracle;
 #[cfg(test)]
 #[path = "policy_auto_return_oracle.rs"]
 mod auto_return_oracle;
+
+#[cfg(test)]
+#[path = "policy_several_copies_oracle.rs"]
+mod several_copies_oracle;
+
+#[cfg(test)]
+#[path = "policy_hold_subjects_oracle.rs"]
+mod hold_subjects_oracle;
 
 #[cfg(test)]
 #[path = "policy_patron_blocks_oracle.rs"]

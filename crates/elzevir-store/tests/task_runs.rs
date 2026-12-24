@@ -8,7 +8,10 @@
 
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::tasks::{Task, TaskCommand, TaskEnd, TaskOutput, TaskRefusal, TaskRunId};
+use elzevir_app::tasks::{
+    RUNS_PER_PAGE, RunsAsk, Task, TaskCommand, TaskEnd, TaskHistory as _, TaskOutcome, TaskOutput,
+    TaskRefusal, TaskRunId,
+};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
 use jiff::civil::{Date, date};
@@ -199,29 +202,189 @@ fn old_runs_go_when_a_later_one_ends() {
     assert_eq!(library.history(Task::ImportBatches).len(), 2);
 }
 
+impl Library {
+    /// Ana, who may see and run the tasks.
+    fn with_ana(self) -> Self {
+        self.database()
+            .execute_batch(
+                "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'ana', 'x');
+                 INSERT INTO staff_permissions (staff_id, permission)
+                     VALUES (1, 'staff_interface'), (1, 'tasks');",
+            )
+            .unwrap();
+        self
+    }
+
+    /// Ana sends a command.
+    fn ana(&self, command: TaskCommand) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+        let command = WriteCommand::Tasks(command);
+        self.store.submit_as(1, command).unwrap().wait()
+    }
+
+    fn ask(&self, task: Task, day: Date) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+        let at = at(day).timestamp();
+        self.ana(TaskCommand::Ask { task, day, at })
+    }
+}
+
 /// Item 7: a staff account does not write the history.
 #[test]
 fn only_the_server_records_a_run() {
-    let library = Library::new();
-    library
-        .database()
-        .execute_batch(
-            "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'ana', 'x');
-             INSERT INTO staff_permissions (staff_id, permission)
-                 VALUES (1, 'staff_interface'), (1, 'system');",
-        )
-        .unwrap();
-    let begin = WriteCommand::Tasks(TaskCommand::Begin {
-        task: Task::Fines,
-        day: DAY,
-        at: at(DAY).timestamp(),
-    });
-    let outcome = library.store.submit_as(1, begin).unwrap().wait();
+    let library = Library::new().with_ana();
+    let run = library.begin(Task::Fines, DAY).unwrap();
+    let at = at(DAY).timestamp();
+    for command in [
+        TaskCommand::Begin {
+            task: Task::Fines,
+            day: DAY,
+            at,
+        },
+        TaskCommand::Finish { run, at, end: DONE },
+        TaskCommand::Interrupted { at },
+    ] {
+        let outcome = library.ana(command);
+        assert!(
+            matches!(
+                outcome,
+                Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_)))
+            ),
+            "{outcome:?}"
+        );
+    }
+    assert_eq!(library.outcomes(Task::Fines), [None]);
+}
+
+/// Items 17, 18 and 20: a run a person asks for follows the same rule of the day, keeps who
+/// asked, and needs the permission.
+#[test]
+fn a_run_that_was_asked_for_keeps_who_asked() {
+    let library = Library::new().with_ana();
+    let task = Task::ImportBatches;
+    let Ok(WriteOutput::Tasks(TaskOutput::Begun(run))) = library.ask(task, DAY) else {
+        panic!("the task was not done today");
+    };
+    library.finish(run, DONE).unwrap();
+    let past = library.store.past(task).unwrap();
+    let last = past.last.unwrap();
+    assert_eq!(last.asked_by.as_deref(), Some("ana"));
+    assert_eq!(last.outcome(), Some(TaskOutcome::Done));
+    assert_eq!((last.handled, last.left_out), (4, 1));
+    assert_eq!(past.last_done, Some(DAY));
+    let again = library.ask(task, DAY);
     assert!(
         matches!(
-            outcome,
+            again,
+            Err(CommandFailed::Rejected(WriteRefusal::Tasks(
+                TaskRefusal::DoneToday
+            )))
+        ),
+        "{again:?}"
+    );
+    library
+        .database()
+        .execute(
+            "DELETE FROM staff_permissions WHERE permission = 'tasks'",
+            [],
+        )
+        .unwrap();
+    let denied = library.ask(Task::Fines, DAY);
+    assert!(
+        matches!(
+            denied,
             Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_)))
         ),
-        "{outcome:?}"
+        "{denied:?}"
     );
+}
+
+/// Item 14: what the page says of a task before the history has a run of it.
+#[test]
+fn the_day_a_task_claimed_counts_before_the_history_begins() {
+    let library = Library::new();
+    let past = library.store.past(Task::OverdueNotices).unwrap();
+    assert_eq!((past.last, past.last_done), (None, None));
+    let queue = CirculationCommand::QueueOverdueNotices { at: at(DAY) };
+    let queue = library.store.submit(WriteCommand::Circulation(queue));
+    queue.unwrap().wait().unwrap();
+    let past = library.store.past(Task::OverdueNotices).unwrap();
+    assert_eq!((past.last, past.last_done), (None, Some(DAY)));
+}
+
+/// Item 16: pages of fifty, the newest first, and the filter with a total of its own.
+#[test]
+fn the_runs_come_in_pages_and_without_those_that_did_nothing() {
+    let library = Library::new();
+    let task = Task::Fines;
+    library.run(task, DAY, DONE);
+    library.run(task, DAY, TaskEnd::FAILED);
+    library.run(task, DAY, TaskEnd::done(0).leaving(2));
+    library.begin(task, DAY).unwrap();
+    // Closes the open one, which counts as something to see.
+    for _ in 0..RUNS_PER_PAGE {
+        library.run(task, DAY, TaskEnd::done(0));
+    }
+    library.run(Task::SuspendedHolds, DAY, DONE);
+    let page = |eventful, page| {
+        let ask = RunsAsk {
+            task,
+            eventful,
+            page,
+        };
+        library.store.runs(&ask).unwrap()
+    };
+    let first = page(false, 1);
+    assert_eq!((first.kept, first.eventful), (RUNS_PER_PAGE + 4, 4));
+    assert_eq!(first.runs.len(), RUNS_PER_PAGE);
+    assert!(first.runs.iter().all(|run| run.handled + run.left_out == 0));
+    let outcomes = |runs: elzevir_app::tasks::RunsPage| -> Vec<_> {
+        runs.runs
+            .iter()
+            .map(|run| (run.outcome().unwrap(), run.handled, run.left_out))
+            .collect()
+    };
+    let rest = [
+        (TaskOutcome::Interrupted, 0, 0),
+        (TaskOutcome::Done, 0, 2),
+        (TaskOutcome::Failed, 0, 0),
+        (TaskOutcome::Done, 4, 1),
+    ];
+    assert_eq!(outcomes(page(false, 2)), rest);
+    assert_eq!(outcomes(page(true, 1)), rest);
+    assert!(page(true, 2).runs.is_empty());
+}
+
+/// Item 20: whoever looked after the installation keeps it, and nobody else gets it.
+#[test]
+fn whoever_held_system_sees_the_tasks_after_the_migration() {
+    let library = Library::new();
+    library.store.shutdown().unwrap();
+    let path = library.dir.path().join("library.db");
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_accounts (id, login, password_hash)
+             VALUES (1, 'ana', 'x'), (2, 'caio', 'x');
+         INSERT INTO staff_permissions (staff_id, permission)
+             VALUES (1, 'system'), (2, 'operate_desk');
+         INSERT INTO staff_profiles (id, name) VALUES (9, 'Settings');
+         INSERT INTO staff_profile_permissions VALUES (9, 'system');",
+    )
+    .unwrap();
+    // The migration before the permission's, whatever came after it.
+    db.pragma_update(None, "user_version", 313).unwrap();
+    drop(db);
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    store.shutdown().unwrap();
+    let db = Connection::open(&path).unwrap();
+    let held = |table: &str, who: &str| -> Vec<i64> {
+        db.prepare(&format!(
+            "SELECT {who} FROM {table} WHERE permission = 'tasks'"
+        ))
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+    };
+    assert_eq!(held("staff_permissions", "staff_id"), [1]);
+    assert_eq!(held("staff_profile_permissions", "profile_id"), [9]);
 }
