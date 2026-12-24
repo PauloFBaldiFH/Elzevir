@@ -34,7 +34,7 @@ fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
 }
 
-/// `ana` edits patrons, `caio` only works at the desk. Bia, a fictitious patron with card
+/// `ana` edits patrons, `caio` only works at the desk, `eva` writes the notices. Bia, a fictitious patron with card
 /// 00012345, whose enrolment ends in five days.
 fn library(data: &Path) {
     let store = ElzevirStore::open(
@@ -46,6 +46,7 @@ fn library(data: &Path) {
     for (login, permission) in [
         ("ana", Permission::EditPatrons),
         ("caio", Permission::OperateDesk),
+        ("eva", Permission::NoticesPolicy),
     ] {
         submit(
             &store,
@@ -295,4 +296,20 @@ fn a_patron_renews_from_the_account() {
     let again = send(&token, "&resposta-0=sim&resposta-1=sim");
     assert_eq!(status(&again), 422, "{again}");
     assert!(again.contains("can be renewed here from"), "{again}");
+
+    // The confirmation waits to be sent, once, and the library can change its text.
+    let (caio, _) = sign_in(address, "caio", PASSWORD);
+    let (eva, _) = sign_in(address, "eva", PASSWORD);
+    let center = request(
+        address,
+        "GET",
+        "/equipe/circulacao/central-de-avisos",
+        &caio,
+        "",
+    );
+    let confirmation = "Confirmation to who renewed their own enrolment";
+    assert!(center.contains("1 e-mail notice waits"), "{center}");
+    assert!(center.contains(confirmation), "{center}");
+    let texts = request(address, "GET", "/equipe/admin/avisos", &eva, "");
+    assert!(texts.contains(confirmation), "{texts}");
 }

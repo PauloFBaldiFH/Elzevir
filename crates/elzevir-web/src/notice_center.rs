@@ -215,7 +215,7 @@ fn read(
     (queue, patrons): (&dyn NoticeQueue, &dyn PatronDesk),
     actor: elzevir_app::staff::StaffId,
     mut ask: NoticeAsk,
-    (zone, mailed): (&jiff::tz::TimeZone, bool),
+    mailed: bool,
 ) -> Result<Read, PatronDeskError> {
     let unavailable = |error: elzevir_app::notices::NoticeQueueError| {
         PatronDeskError::Unavailable(error.to_string())
@@ -236,7 +236,7 @@ fn read(
         )?;
     }
     let runs = if ask.patron.is_none() {
-        queue.runs(zone).map_err(unavailable)?
+        queue.runs().map_err(unavailable)?
     } else {
         Vec::new()
     };
@@ -281,7 +281,7 @@ async fn show(
             (&*queue, &*patrons),
             actor,
             ask,
-            (&config.config.time_zone, config.config.notices_by_email),
+            config.config.notices_by_email,
         )
     })
     .await;
@@ -538,15 +538,7 @@ fn run_row(t: &I18n, run: &DailyRun, on: bool, today: Date) -> RunRow {
         ),
     };
     RunRow {
-        name: t.get(match run.name {
-            RunName::OverdueNotices => "notice-center-run-overdue-notices",
-            RunName::DueNotices => "notice-center-run-due-notices",
-            RunName::AutoRenewals => "notice-center-run-renewals",
-            RunName::ExpiryNotices => "notice-center-run-expiry-notices",
-            RunName::HoldReminders => "notice-center-run-hold-reminders",
-            RunName::Fines => "notice-center-run-fines",
-            RunName::ExpiredHolds => "notice-center-run-holds",
-        }),
+        name: crate::tasks::name(t, run.name.task()),
         said,
         late: (on && run.day != Some(today)).then(|| t.get("notice-center-run-late")),
     }

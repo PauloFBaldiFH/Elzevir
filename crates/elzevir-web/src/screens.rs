@@ -137,6 +137,8 @@ pub(crate) enum Count {
     /// Catalog: deletions past the period the bin keeps them; the line opens the bin with
     /// only them.
     PastBin,
+    /// The tasks of the server that need attention (docs/specs/operations/tasks.md, item 19).
+    LateTasks,
     /// Catalog: groups of records that share a number.
     DuplicateRecords,
     /// Catalog: every operator's staged import batches.
