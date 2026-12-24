@@ -6,6 +6,7 @@
 
 use elzevir_app::serial_issues::{Generate, IssueId, LateNumbering, LateRun};
 use elzevir_app::subscriptions::{SubscriptionId, SubscriptionLanguage};
+use elzevir_app::tasks::Task;
 use elzevir_domain::serial::numbering::FactoryPattern;
 use elzevir_domain::serial::receiving::{IssueState, is_late};
 use jiff::civil::Date;
@@ -15,7 +16,7 @@ use super::runs::GenerateRun;
 use super::{Failed, Receiving, storage};
 
 /// The name of the run in `daily_runs`.
-const RUN: &str = "serials.late";
+const RUN: &str = Task::LateIssues.as_str();
 
 /// An expected issue the run may mark, as read at its start.
 struct Candidate {

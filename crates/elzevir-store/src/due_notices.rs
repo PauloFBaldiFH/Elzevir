@@ -9,6 +9,7 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, DueN
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::koha_due_notices::{KohaDueNotice, letter_code};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
+use elzevir_app::tasks::Task;
 use elzevir_domain::auto_renewal::{RunResult, renewal_notices};
 use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -282,7 +283,7 @@ fn loans_and_patrons(
 pub(crate) fn queue(connection: &Connection, at: &Zoned) -> Applied {
     let today = at.date();
     let mut queued = 0;
-    if !first_run_today(connection, "due_notices", today).map_err(storage)? {
+    if !first_run_today(connection, Task::DueNotices.as_str(), today).map_err(storage)? {
         return Ok(WriteOutput::Circulation(
             CirculationOutput::DueNoticesQueued { queued },
         ));
