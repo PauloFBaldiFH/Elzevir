@@ -835,6 +835,19 @@ pub(crate) fn add_age_move_column(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &AGE_MOVE_COLUMN)
 }
 
+/// Whether a change of category charges the enrolment fee of the new one
+/// (enrolment-fee.md, item 6); empty means Koha's default, yes.
+const ENROLMENT_FEE_COLUMN: [(&str, &str); 1] = [(
+    "fee_on_category_change",
+    "ALTER TABLE circulation_settings ADD COLUMN fee_on_category_change INTEGER
+         CHECK (fee_on_category_change IN (0, 1))",
+)];
+
+/// Migration 322: adds that column when the row lacks it.
+pub(crate) fn add_enrolment_fee_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ENROLMENT_FEE_COLUMN)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -910,19 +923,19 @@ pub(crate) fn add_block_withdrawing_columns(connection: &Connection) -> rusqlite
     add_missing(connection, &BLOCK_WITHDRAWING_COLUMNS)
 }
 
-/// Lending an Item held for another patron (migration 322; policy-choices.md, item 47), empty at first.
+/// Lending an Item held for another patron (migration 323; policy-choices.md, item 47), empty at first.
 const HELD_ITEMS_COLUMNS: [(&str, &str); 1] = [(
     "allow_held_item_checkout",
     "ALTER TABLE circulation_settings ADD COLUMN allow_held_item_checkout INTEGER
              CHECK (allow_held_item_checkout IN (0, 1))",
 )];
 
-/// Migration 322: adds the columns of the choices above.
+/// Migration 323: adds the columns of the choices above.
 pub(crate) fn add_held_items_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HELD_ITEMS_COLUMNS)
 }
 
-/// Migration 322: the wrong passwords before a wait and the length of a staff session
+/// Migration 323: the wrong passwords before a wait and the length of a staff session
 /// (policy-choices.md, item 48). The session starts at the eight hours it always had, saved
 /// as the library's own value: Koha's one day would leave a shared desk open overnight.
 pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -944,7 +957,7 @@ pub(crate) fn add_sign_in_columns(connection: &Connection) -> rusqlite::Result<(
     )
 }
 
-/// What is done to a scanned barcode (migration 322; policy-choices.md, item 49), empty at
+/// What is done to a scanned barcode (migration 323; policy-choices.md, item 49), empty at
 /// first.
 const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
     "barcode_filter",
@@ -952,12 +965,12 @@ const BARCODE_FILTER_COLUMNS: [(&str, &str); 1] = [(
          CHECK (barcode_filter IN ('OFF', 'whitespace', 'cuecat', 'T-prefix', 'EAN13'))",
 )];
 
-/// Migration 322: adds the column of the choice above.
+/// Migration 323: adds the column of the choice above.
 pub(crate) fn add_barcode_filter_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &BARCODE_FILTER_COLUMNS)
 }
 
-/// Migration 322: whether the periodic run leaves the overdue Items of a patron category
+/// Migration 323: whether the periodic run leaves the overdue Items of a patron category
 /// alone (account.md, item 25a). No category starts so, as in Koha.
 pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1090,6 +1103,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         }
         ChoiceKey::ShowPatronFirstName => "show_patron_first_name",
         ChoiceKey::NoticeEmail => "notice_email",
+        ChoiceKey::FeeOnCategoryChange => "fee_on_category_change",
         ChoiceKey::CategoryChangeByAge => "category_change_by_age",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",

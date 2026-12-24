@@ -1,9 +1,11 @@
--- Undo migration 322 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
+-- Undo migration 323 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
 ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
 ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;
 ALTER TABLE staff_settings DROP COLUMN session_minutes;
 ALTER TABLE staff_settings DROP COLUMN wrong_passwords_before_wait;
 ALTER TABLE circulation_settings DROP COLUMN allow_held_item_checkout;
+-- Undo migration 322 (the enrolment fee; its choice goes with `circulation_settings` below).
+ALTER TABLE patron_batch_rows DROP COLUMN fee_id;
 -- Undo migration 321 (the call numbers the library keeps).
 DROP TABLE kept_call_numbers;
 -- Undo migration 320 (the templates of changes). The rows of the batches stay as they are:

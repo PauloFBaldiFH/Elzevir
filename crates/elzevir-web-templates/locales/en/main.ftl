@@ -2298,6 +2298,10 @@ patron-enrolled = Enrolled on
 patron-expired = expired
 patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
+patron-enrolment-renew-fee = Renew enrolment (fee of { $amount })
+enrolment-fee-of = Enrolment fee: { $amount }
+enrolment-fee-beside = { $category }, enrolment fee { $amount }
+opac-enrolment-fee = The library charges { $amount } for the enrolment. The amount goes to your account, and you pay it at the library.
 patron-enrolment-ending = The enrolment ends on { $date }.
 enrolment-ending-loans = No loan is due after that day.
 ending-title = Enrolments about to end
@@ -2311,6 +2315,7 @@ ending-by-name = By name
 ending-last-day = Ends on
 ending-change-all = Change the end of all of them
 patron-enrolment-renewed = Enrolment renewed until { $date }.
+patron-enrolment-renewed-fee = Enrolment renewed until { $date }. The fee of { $amount } was added to the account.
 patron-card-new = New card number
 patron-card-next = Empty: the next number
 patron-card-replace = Replace card
@@ -2677,6 +2682,7 @@ rules-saved = Saved.
 rules-group-loans = Loans
 rules-group-renewals = Renewals
 rules-group-fines = Fines and suspensions
+rules-group-fees = Fees
 rules-group-holds = Holds
 rules-group-returns = Returns
 rules-group-recalls = Recalls
@@ -3273,6 +3279,8 @@ choice-patron-age-restriction = What is the greatest age at which the library re
 choice-patron-age-restriction-search = age, years, children, minors, birth, registration, limit, PatronAgeRestriction
 choice-patron-self-registration-age-restriction = What is the greatest age at which someone registers on the portal? Zero follows the limit of the desk.
 choice-patron-self-registration-age-restriction-search = age, years, children, minors, birth, portal, self-registration, limit, PatronSelfRegistrationAgeRestriction
+choice-fee-on-category-change = Does a patron who changes category pay the enrolment fee of the new one? How much comes from the circulation rules; without a rule there is no fee.
+choice-fee-on-category-change-search = fee, charge, enrolment, category, change, account, FeeOnChangePatronCategory
 choice-category-change-by-age = Does Elzevir change the category of who grew past its ages by itself?
 choice-category-change-by-age-search = age, category, birthday, grown, automatic, children, too old, update_patrons_category
 choice-show-patron-first-name = Does a patron search also show the first name of who uses a preferred name?
@@ -3944,6 +3952,78 @@ hub-pending-late-tasks = { $count ->
     [one] 1 automatic task needs attention
    *[other] { $count } automatic tasks need attention
 }
+
+## The health of the system (docs/specs/operations/system-health.md)
+
+health-title = System health
+health-intro = Each part of the system, how it is at this moment, and what to do when something is wrong.
+health-troubled = { $count ->
+    [one] 1 part needs attention.
+   *[other] { $count } parts need attention.
+}
+health-all-well = Nothing needs attention.
+health-part = Part
+health-now = Now
+health-unread = It could not be read. Ask whoever looks after the server to see the log.
+health-tasks = Automatic tasks
+health-tasks-about = Fines, notices, renewals and the other work the server does by itself.
+health-tasks-now = { $count } tasks.
+health-tasks-behind = { $count ->
+    [one] 1 needs attention.
+   *[other] { $count } need attention.
+}
+health-tasks-see = See the automatic tasks
+health-backup = Backup
+health-backup-about = The copy of all the data, and the one that leaves this computer.
+health-backup-now = On the server: { $last }
+health-backup-remote = Outside the computer: { $last }
+health-backup-never = No backup was ever made. Whoever looks after the server chooses its days in the panel; one can be made now in Automatic tasks.
+health-backup-stays = No copy leaves this computer: if it breaks, the backup is lost with it. Whoever looks after the server chooses a place in the panel, under Cloud.
+health-search = Changes on their way to the search
+health-search-about = What was changed and the search does not have yet. The desk goes on working by barcode.
+health-search-now = { $count ->
+    [0] None: the search has every change.
+    [one] 1 change on its way.
+   *[other] { $count } changes on their way.
+}
+health-search-oldest = The oldest was made on { $since }.
+health-search-failed = The last try to bring the search up to date failed. It tries again by itself; if this does not go away, ask whoever looks after the server to see the log.
+health-search-late = The search is behind, and may not find what was changed lately. If this does not go away, ask whoever looks after the server to start it again.
+health-index = What the search holds
+health-index-about = What each search has, against what the database has.
+health-index-records = Records
+health-index-authorities = Authorities
+health-index-subscriptions = Subscriptions
+health-index-acquisitions = Acquisitions
+health-index-pages = Pages of the portal
+health-index-complete = { $documents }, all of them.
+health-index-updating = { $documents } of { $rows }, being brought up to date.
+health-index-differs = { $documents } in the search and { $rows } in the database.
+health-index-unread = it could not be read.
+health-index-trouble = A search does not match the database, and nothing is on its way. Whoever looks after the server makes the search index again.
+health-notices = Notices to patrons
+health-notices-about = What went out, failed, and waits, by channel.
+health-notices-email = E-mail
+health-notices-mobile = Phone
+health-notices-print = Paper
+health-notices-now = in the last { $days } days, { $sent } sent and { $failed } failed. Waiting now: { $waiting }.
+health-notices-off = this library did not set it up. Waiting now: { $waiting }.
+health-notices-stuck = { $channel }: a notice has been waiting for more than two hours. Ask whoever looks after the server to check this channel.
+health-notices-failing = { $channel }: the last notices failed, and not because of the patrons' addresses. Ask whoever looks after the server to check this channel.
+health-notices-see = See the notices
+health-disk = Disk
+health-disk-about = The space where the data is.
+health-disk-free = Free: { $size }.
+health-disk-database = Size of the database: { $size }.
+health-disk-low = Little space left: a backup may need { $least }. With no space nothing can be recorded. Ask whoever looks after the server to free some.
+health-clock = The computer's clock
+health-clock-about = Due dates, fines and notices follow it.
+health-clock-now = It says { $now }, and the last change was recorded on { $last }.
+health-clock-behind = The clock went back, or was ahead before. Ask whoever looks after the server to set the date and the time.
+health-version = Version
+health-version-about = The Elzevir that runs on this server. The server's panel says whether there is a newer one.
+health-version-now = Elzevir { $version }.
+health-version-since = On since { $since }.
 task-name-fines = Fines
 task-about-fines = Calculates the fines of overdue loans, as they stand today.
 task-name-expired-holds = Holds not picked up
@@ -4014,6 +4094,7 @@ rule-kind-chargeperiod = Fine charging interval
 rule-kind-chargeperiod_charge_at = When to charge
 rule-kind-daysmode = Due date calculation (calendar)
 rule-kind-decreaseloanholds = Shorter loan with many holds (days)
+rule-kind-enrolment_fee = Enrolment fee
 rule-kind-expire_reserves_charge = Expired hold charge
 rule-kind-fill_other_biblio_holds_policy = Fill holds from other records
 rule-kind-fine = Fine amount
@@ -7528,6 +7609,7 @@ patron-batch-error-many = The filter finds { $count } patrons, and a batch takes
 patron-batch-error-date = A date could not be read. Choose it again.
 patron-batch-error-no-date = The new end of the enrolment is missing. Choose the date.
 patron-batch-error-no-category = The new category is missing. Choose it, or mark another change.
+patron-batch-fee = Enrolment fee: { $amount } added to the account of each patron who changes.
 patron-batch-error-no-branch = The new branch is missing. Choose it, or mark another change.
 patron-batch-error-no-value = Give { $field } a value, or mark “Leave it empty” when it may be empty; one of the two, not both.
 patron-batch-error-form = What was chosen in a list could not be read. Choose it again.

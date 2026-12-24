@@ -1,0 +1,21 @@
+{# The health of the system (docs/specs/operations/system-health.md). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("health-title") }}{% endblock %}
+{% block content %}
+<div class="registries notice-center">
+<h1>{{ t.get("health-title") }}</h1>
+<p class="form-hint">{{ t.get("health-intro") }}</p>
+<p class="muted">{% if troubled > 0 %}<strong class="notice-run-late">{{ t.get_numbers("health-troubled", [("count", troubled)]) }}</strong>{% else %}{{ t.get("health-all-well") }}{% endif %}</p>
+<table class="notice-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("health-part") }}</th>
+    <th scope="col">{{ t.get("health-now") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for part in parts %}
+    <tr><th scope="row">{{ part.name }}<br><span class="form-hint">{{ part.about }}</span></th><td>{% for line in part.now %}{{ line }}{% if !loop.last %}<br>{% endif %}{% endfor %}{% for trouble in part.troubles %}<br><strong class="notice-run-late">{{ trouble }}</strong>{% endfor %}{% if let Some((url, text)) = part.link %}<br><a href="{{ url }}">{{ text }}</a>{% endif %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

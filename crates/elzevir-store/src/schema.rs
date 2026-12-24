@@ -1341,7 +1341,12 @@ const MIGRATIONS: &[&str] = &[
     include_str!("change_templates.sql"),
     // 321: the call numbers the library keeps as they are (call-number.md, section 44).
     include_str!("kept_numbers.sql"),
-    // 322: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // 322: the enrolment fee (enrolment-fee.md, items 6 and 9): whether a change of category
+    // charges it, and the debit a change of many patrons posted, columns added by
+    // `circulation_settings::add_enrolment_fee_column` and `patron_batches::add_fee_column`
+    // when missing.
+    "SELECT 1;",
+    // 323: the choices about held Items, sign-ins, long overdues and scanned barcodes
     // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
     // `circulation_settings::add_held_items_columns`,
     // `circulation_settings::add_sign_in_columns`,
@@ -1549,8 +1554,10 @@ const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 const LOAN_ENDS_VERSION: i64 = 317;
 /// Migration that adds when a batch of records was emptied, a column added when missing.
 const CHANGE_TEMPLATES_VERSION: i64 = 320;
+/// The migration of the enrolment fee.
+const ENROLMENT_FEE_VERSION: i64 = 322;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
-const DESK_CHOICES_VERSION: i64 = 322;
+const DESK_CHOICES_VERSION: i64 = 323;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1872,6 +1879,10 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_several_copies_column(connection)?;
             crate::circulation_settings::add_fill_holds_column(connection)?;
             crate::circulation_settings::add_hold_subject_columns(connection)?;
+        }
+        ENROLMENT_FEE_VERSION => {
+            crate::circulation_settings::add_enrolment_fee_column(connection)?;
+            crate::patron_batches::add_fee_column(connection)?;
         }
         OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
         LOAN_ENDS_VERSION => {

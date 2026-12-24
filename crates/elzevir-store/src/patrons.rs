@@ -7,6 +7,7 @@ use elzevir_app::patrons::{
     CategoryChange, NewDependent, PatronCommand, PatronField, PatronFields, PatronOutput,
     PatronRefusal, PatronUpdate, ReadingHistory, checked_category, checked_patron,
 };
+use elzevir_domain::enrolment_fee::EnrolmentCharge;
 use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::patron_form::FormField;
@@ -49,9 +50,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
     let output = match command {
         PatronCommand::ChangeCategory(change) => change_category(connection, change)?,
         PatronCommand::ChangeField(change) => crate::patron_fields::change(connection, change)?,
-        PatronCommand::Add(fields) => enrol(connection, fields)?,
-        PatronCommand::AddDependent(new) => add_dependent(connection, new)?,
-        PatronCommand::Update(update) => edit(connection, update)?,
+        PatronCommand::Add(fields) => PatronOutput::Added(enrol(tx, fields)?),
+        PatronCommand::AddDependent(new) => add_dependent(tx, new)?,
+        PatronCommand::Update(update) => edit(tx, update)?,
         PatronCommand::SetGuarantors { .. } | PatronCommand::SetRelationships(_) => {
             crate::guarantors::apply(connection, command)?
         }
@@ -115,26 +116,24 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::MigrateKohaGuarantors(batch) => {
             crate::koha_guarantors::apply(connection, batch)?
         }
-        PatronCommand::ImportSheet(import) => crate::patron_sheet::apply(connection, import)?,
+        PatronCommand::ImportSheet(import) => crate::patron_sheet::apply(tx, import)?,
         PatronCommand::Recovery(command) => crate::password_recovery::apply(connection, command)?,
         PatronCommand::SelfRegister(registration) => {
             crate::self_registration::check_form(connection, registration)?;
-            crate::self_registration::apply(connection, registration)?
+            crate::self_registration::apply(tx, registration)?
         }
         PatronCommand::RegistrationRequest(request) => {
-            crate::self_registration::apply_request(connection, request)?
+            crate::self_registration::apply_request(tx, request)?
         }
         PatronCommand::Enrolment(command) => crate::patron_enrolment::apply(tx, command)?,
-        PatronCommand::Details(command) => crate::patron_details::apply(connection, command)?,
+        PatronCommand::Details(command) => crate::patron_details::apply(tx, command)?,
         PatronCommand::Message(command) => {
             crate::patron_messages::apply(connection, tx.actor(), command)?
         }
         PatronCommand::Erasure(command) => crate::patron_erasure::apply(connection, command)?,
         PatronCommand::AnswerPolicy(answer) => crate::policy_answers::apply(connection, answer)?,
         PatronCommand::CloseAccount(close) => crate::account_closing::apply(tx, close)?,
-        PatronCommand::Batch(command) => {
-            crate::patron_batches::apply(connection, tx.actor(), command)?
-        }
+        PatronCommand::Batch(command) => crate::patron_batches::apply(tx, command)?,
     };
     Ok(WriteOutput::Patrons(output))
 }
@@ -142,9 +141,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
 /// Replaces a patron's details after the checks of the form, the card number and the fields
 /// the library requires.
 fn edit(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     update: &PatronUpdate,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
     check_form(connection, &update.fields, &FormField::ALL)?;
     check_card(connection, &update.fields.cardnumber, Some(update.patron))?;
     check_age(connection, &update.fields, Some(update.patron))?;
@@ -152,7 +152,7 @@ fn edit(
         crate::category_ages::check_change(connection, update.patron, &update.fields, day)?;
     }
     crate::patron_fields::check_required(connection, &update.fields)?;
-    let output = update_patron(connection, update)?;
+    let output = update_patron(tx, update)?;
     if update.category_notices {
         // Item 59: the new category's in place of the patron's.
         crate::due_notices::start_from_category(connection, update.patron, update.fields.category)
@@ -630,7 +630,8 @@ fn next_id(connection: &Connection) -> rusqlite::Result<i64> {
         .query_row([AuditEntity::Patron.number()], |row| row.get(0))
 }
 
-/// Adds a patron whose fields pass every check.
+/// Adds a patron whose fields pass every check, without a fee: an import from another system
+/// brings who is already enrolled there. A person who enrols goes through [`enrolled`].
 pub(crate) fn add(
     connection: &Connection,
     fields: &PatronFields,
@@ -653,18 +654,31 @@ pub(crate) fn add(
     Ok(PatronOutput::Added(PatronId(patron)))
 }
 
-/// Enrols a new patron typed at the desk: the library's form and card length, then
-/// [`add`].
-fn enrol(
-    connection: &Connection,
+/// Adds a patron who enrols now, with the fee of the category (enrolment-fee.md, item 4).
+///
+/// Koha: `Koha::Patron::store`.
+pub(crate) fn enrolled(
+    tx: &WriteTx<'_>,
     fields: &PatronFields,
-) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+) -> Result<PatronId, CommandFailed<WriteRefusal>> {
+    let PatronOutput::Added(patron) = add(tx.connection(), fields)? else {
+        return Err(StoreError::Sqlite("adding a patron answered otherwise".to_owned()).into());
+    };
+    let of = (fields.category, fields.branch);
+    crate::enrolment_fees::charge(tx, patron, of, EnrolmentCharge::Enrolment)?;
+    Ok(patron)
+}
+
+/// Enrols a new patron typed at the desk: the library's form and card length, then
+/// [`enrolled`].
+fn enrol(tx: &WriteTx<'_>, fields: &PatronFields) -> Result<PatronId, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
     check_form(connection, fields, &FormField::ALL)?;
     check_card(connection, &fields.cardnumber, None)?;
     check_age(connection, fields, None)?;
     crate::category_ages::check(connection, fields, fields.enrolled)?;
     crate::patron_fields::check_required(connection, fields)?;
-    add(connection, fields)
+    enrolled(tx, fields)
 }
 
 /// Enrols a new patron and links their guarantor (guarantors.md, item 19). A refusal of
@@ -672,39 +686,40 @@ fn enrol(
 ///
 /// Koha: `members/memberentry.pl`, `add_form` with a `guarantor_id`.
 fn add_dependent(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     new: &NewDependent,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
-    let output = enrol(connection, &new.fields)?;
-    if let PatronOutput::Added(patron) = output {
-        let guarantor = Guarantor::Patron {
-            patron: new.guarantor,
-            relationship: new.relationship.clone(),
-        };
-        crate::guarantors::set(connection, patron, &[guarantor])?;
-    }
-    Ok(output)
+    let patron = enrol(tx, &new.fields)?;
+    let guarantor = Guarantor::Patron {
+        patron: new.guarantor,
+        relationship: new.relationship.clone(),
+    };
+    crate::guarantors::set(tx.connection(), patron, &[guarantor])?;
+    Ok(PatronOutput::Added(patron))
 }
 
+/// Replaces a patron's details; a new category charges its fee when the library chose so
+/// (enrolment-fee.md, item 6).
 pub(crate) fn update_patron(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     update: &PatronUpdate,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
-    let version: Option<i64> = connection
+    let connection = tx.connection();
+    let found: Option<(i64, i64)> = connection
         .query_row(
-            "SELECT row_version FROM patrons WHERE id = ?1",
+            "SELECT row_version, category_id FROM patrons WHERE id = ?1",
             [update.patron.0],
-            |row| row.get(0),
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()
         .map_err(StoreError::from)?;
-    match version {
+    let former = match found {
         None => return Err(refused(PatronRefusal::UnknownPatron)),
-        Some(version) if version != update.row_version => {
+        Some((version, _)) if version != update.row_version => {
             return Err(refused(PatronRefusal::Stale));
         }
-        Some(_) => {}
-    }
+        Some((_, category)) => PatronCategoryId(category),
+    };
     let (fields, expires) = ready(connection, &update.fields, update.patron.0)?;
     let mut values: Vec<Box<dyn rusqlite::ToSql + '_>> =
         values(&fields, expires).into_iter().collect();
@@ -728,5 +743,9 @@ pub(crate) fn update_patron(
     crate::patron_fields::write_values(connection, update.patron.0, &fields)?;
     // A move to a category that says never takes the guarantors (guarantors.md, item 5).
     crate::guarantors::drop_unallowed(connection).map_err(StoreError::from)?;
+    if former != fields.category {
+        let of = (fields.category, fields.branch);
+        crate::enrolment_fees::charge(tx, update.patron, of, EnrolmentCharge::CategoryChange)?;
+    }
     Ok(PatronOutput::Updated(update.patron))
 }

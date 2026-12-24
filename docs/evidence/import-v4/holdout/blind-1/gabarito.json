@@ -1,0 +1,436 @@
+{
+  "semente": 20261224,
+  "convencoes": {
+    "pct_orfas": "percentual das referências não nulas sem correspondência no destino",
+    "cardinalidade": "origem:destino"
+  },
+  "tabelas": {
+    "cat_usr": {
+      "chave": [
+        "cat_sg"
+      ],
+      "linhas": 6
+    },
+    "cpy_fis": {
+      "chave": [
+        "fil_ref",
+        "cpy_nr"
+      ],
+      "linhas": 1240
+    },
+    "edt_hse": {
+      "chave": [
+        "pub_cd"
+      ],
+      "linhas": 60
+    },
+    "fil_unid": {
+      "chave": [
+        "fil_cd"
+      ],
+      "linhas": 4
+    },
+    "fin_mlt": {
+      "chave": [
+        "mlt_id"
+      ],
+      "linhas": 260
+    },
+    "kw_tema": {
+      "chave": [
+        "tema_sg"
+      ],
+      "linhas": 90
+    },
+    "lnk_obr_aut": {
+      "chave": [
+        "obr_ref",
+        "aut_ref"
+      ],
+      "linhas": 941
+    },
+    "lnk_obr_tema": {
+      "chave": [
+        "obr_ref",
+        "tema_ref"
+      ],
+      "linhas": 1327
+    },
+    "mov_emp": {
+      "chave": [
+        "mov_id"
+      ],
+      "linhas": 1550
+    },
+    "obr_reg": {
+      "chave": [
+        "obr_cd"
+      ],
+      "linhas": 720
+    },
+    "pes_aut": {
+      "chave": [
+        "aut_cd"
+      ],
+      "linhas": 360
+    },
+    "rsv_fila": {
+      "chave": [
+        "rsv_id"
+      ],
+      "linhas": 190
+    },
+    "stf_op": {
+      "chave": [
+        "op_cd"
+      ],
+      "linhas": 8
+    },
+    "usr_ldr": {
+      "chave": [
+        "ldr_nr"
+      ],
+      "linhas": 430
+    }
+  },
+  "relacoes": [
+    {
+      "origem": {
+        "tabela": "obr_reg",
+        "colunas": [
+          "pub_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "edt_hse",
+        "colunas": [
+          "pub_cd"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 678,
+      "orfas": 12,
+      "pct_orfas": 1.77
+    },
+    {
+      "origem": {
+        "tabela": "lnk_obr_aut",
+        "colunas": [
+          "obr_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "obr_reg",
+        "colunas": [
+          "obr_cd"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 941,
+      "orfas": 22,
+      "pct_orfas": 2.34
+    },
+    {
+      "origem": {
+        "tabela": "lnk_obr_aut",
+        "colunas": [
+          "aut_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "pes_aut",
+        "colunas": [
+          "aut_cd"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 941,
+      "orfas": 22,
+      "pct_orfas": 2.34
+    },
+    {
+      "origem": {
+        "tabela": "lnk_obr_tema",
+        "colunas": [
+          "obr_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "obr_reg",
+        "colunas": [
+          "obr_cd"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 1327,
+      "orfas": 25,
+      "pct_orfas": 1.88
+    },
+    {
+      "origem": {
+        "tabela": "lnk_obr_tema",
+        "colunas": [
+          "tema_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "kw_tema",
+        "colunas": [
+          "tema_sg"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 1327,
+      "orfas": 26,
+      "pct_orfas": 1.96
+    },
+    {
+      "origem": {
+        "tabela": "cpy_fis",
+        "colunas": [
+          "obr_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "obr_reg",
+        "colunas": [
+          "obr_cd"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 1240,
+      "orfas": 19,
+      "pct_orfas": 1.53
+    },
+    {
+      "origem": {
+        "tabela": "cpy_fis",
+        "colunas": [
+          "fil_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "fil_unid",
+        "colunas": [
+          "fil_cd"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 1240,
+      "orfas": 0,
+      "pct_orfas": 0.0
+    },
+    {
+      "origem": {
+        "tabela": "usr_ldr",
+        "colunas": [
+          "cat_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "cat_usr",
+        "colunas": [
+          "cat_sg"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 430,
+      "orfas": 0,
+      "pct_orfas": 0.0
+    },
+    {
+      "origem": {
+        "tabela": "usr_ldr",
+        "colunas": [
+          "fil_cad"
+        ]
+      },
+      "destino": {
+        "tabela": "fil_unid",
+        "colunas": [
+          "fil_cd"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 430,
+      "orfas": 0,
+      "pct_orfas": 0.0
+    },
+    {
+      "origem": {
+        "tabela": "mov_emp",
+        "colunas": [
+          "ldr_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "usr_ldr",
+        "colunas": [
+          "ldr_nr"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 1550,
+      "orfas": 36,
+      "pct_orfas": 2.32
+    },
+    {
+      "origem": {
+        "tabela": "mov_emp",
+        "colunas": [
+          "fil_ref",
+          "cpy_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "cpy_fis",
+        "colunas": [
+          "fil_ref",
+          "cpy_nr"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 1550,
+      "orfas": 39,
+      "pct_orfas": 2.52
+    },
+    {
+      "origem": {
+        "tabela": "mov_emp",
+        "colunas": [
+          "op_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "stf_op",
+        "colunas": [
+          "op_cd"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 1445,
+      "orfas": 0,
+      "pct_orfas": 0.0
+    },
+    {
+      "origem": {
+        "tabela": "fin_mlt",
+        "colunas": [
+          "mov_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "mov_emp",
+        "colunas": [
+          "mov_id"
+        ]
+      },
+      "cardinalidade": "1:1",
+      "referencias_preenchidas": 260,
+      "orfas": 6,
+      "pct_orfas": 2.31
+    },
+    {
+      "origem": {
+        "tabela": "rsv_fila",
+        "colunas": [
+          "ldr_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "usr_ldr",
+        "colunas": [
+          "ldr_nr"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 190,
+      "orfas": 5,
+      "pct_orfas": 2.63
+    },
+    {
+      "origem": {
+        "tabela": "rsv_fila",
+        "colunas": [
+          "obr_ref"
+        ]
+      },
+      "destino": {
+        "tabela": "obr_reg",
+        "colunas": [
+          "obr_cd"
+        ]
+      },
+      "cardinalidade": "N:1",
+      "referencias_preenchidas": 190,
+      "orfas": 5,
+      "pct_orfas": 2.63
+    }
+  ],
+  "muitos_para_muitos": [
+    {
+      "ligacao": "lnk_obr_aut",
+      "entre": [
+        "obr_reg",
+        "pes_aut"
+      ]
+    },
+    {
+      "ligacao": "lnk_obr_tema",
+      "entre": [
+        "obr_reg",
+        "kw_tema"
+      ]
+    }
+  ],
+  "papeis": {
+    "titulo": {
+      "tabela": "obr_reg",
+      "coluna": "tit_prin"
+    },
+    "autor": {
+      "tabela": "pes_aut",
+      "coluna": "nm_aut"
+    },
+    "isbn": {
+      "tabela": "obr_reg",
+      "coluna": "isbn_nr"
+    },
+    "codigo_barras_exemplar": {
+      "tabela": "cpy_fis",
+      "coluna": "bc_etq"
+    },
+    "nome_leitor": {
+      "tabela": "usr_ldr",
+      "coluna": "nm_compl"
+    }
+  },
+  "falsa_chave": {
+    "tabela": "cpy_fis",
+    "coluna": "id_ex",
+    "motivo": "numérica e quase única, mas com repetições e nulos; nada a referencia"
+  },
+  "colunas_unicas_por_acaso_que_nao_sao_a_chave": {
+    "fil_unid": [
+      "nm_unid",
+      "cid_nm",
+      "uf_sg"
+    ],
+    "cat_usr": [
+      "ds_cat"
+    ],
+    "stf_op": [
+      "nm_op",
+      "lgn_usr"
+    ],
+    "edt_hse": [
+      "nm_fant"
+    ],
+    "kw_tema": [
+      "ds_tema"
+    ],
+    "fin_mlt": [
+      "mov_ref"
+    ]
+  }
+}

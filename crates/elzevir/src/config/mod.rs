@@ -1142,10 +1142,11 @@ fn parse(text: &str, path: &Path) -> Result<Config, String> {
 
 impl Loaded {
     /// The values of the file that the library may save instead, for the store.
-    pub(crate) const fn choices(&self) -> crate::FileChoices {
+    pub(crate) fn choices(&self) -> crate::FileChoices {
         crate::FileChoices {
             circulation: self.circulation,
             opac: self.opac,
+            time_zone: Some(self.time_zone.clone()),
         }
     }
 

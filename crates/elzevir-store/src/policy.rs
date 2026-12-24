@@ -5,8 +5,6 @@
 //! its own. Both read the institution row in the operation's own transaction, so a choice
 //! saved on screen applies to the next operation, with no cache to empty.
 
-use std::borrow::Cow;
-
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::policy::CirculationPolicies;
 use elzevir_domain::barcode_filter::BarcodeFilter;
@@ -35,6 +33,7 @@ use elzevir_domain::staff_policy::StaffRow;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use elzevir_domain::withdrawal::WithdrawalBlocks;
 use rusqlite::{Connection, OptionalExtension, Row};
+use std::borrow::Cow;
 
 use crate::ElzevirStore;
 
@@ -155,6 +154,22 @@ pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
         .unwrap_or(StaffRow::EMPTY))
 }
 
+/// The barcode of the Item that `scanned` asks for, read the way the library chose
+/// (docs/specs/circulation/checkout.md, item 12a). Every look for an Item by a scanned or
+/// typed barcode passes here, so the desk, the OPAC, the API and SIP2 find the same Item.
+pub(crate) fn scanned_barcode<'a>(
+    connection: &Connection,
+    scanned: &'a str,
+) -> rusqlite::Result<Cow<'a, str>> {
+    let filter = connection
+        .prepare_cached("SELECT barcode_filter FROM circulation_settings WHERE id = 1")?
+        .query_row([], |row| named(row, 0, BarcodeFilter::from_koha))
+        .optional()?
+        .flatten()
+        .unwrap_or_default();
+    Ok(filter.read(scanned))
+}
+
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 #[expect(clippy::too_many_lines, reason = "one line for each column")]
@@ -197,7 +212,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     clean_up_return_claims_days, pickup_skips_closed_days,
                     expire_holds_on_closed_days, overdue_restriction_end,
                     debt_blocks_automatic_renewal, renew_when_copies_fill_holds,
-                    block_withdrawing_when, allow_held_item_checkout, barcode_filter
+                    block_withdrawing_when, fee_on_category_change, allow_held_item_checkout,
+                    barcode_filter
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -306,29 +322,14 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(92)?
                         .as_deref()
                         .map(WithdrawalBlocks::from_koha),
-                    allow_held_item_checkout: flag(row, 93)?,
-                    barcode_filter: named(row, 94, BarcodeFilter::from_koha)?,
+                    fee_on_category_change: flag(row, 93)?,
+                    allow_held_item_checkout: flag(row, 94)?,
+                    barcode_filter: named(row, 95, BarcodeFilter::from_koha)?,
                 })
             },
         )
         .optional()?
         .unwrap_or(CirculationRow::EMPTY))
-}
-
-/// The barcode of the Item that `scanned` asks for, read the way the library chose
-/// (docs/specs/circulation/checkout.md, item 12a). Every look for an Item by a scanned or
-/// typed barcode passes here, so the desk, the OPAC, the API and SIP2 find the same Item.
-pub(crate) fn scanned_barcode<'a>(
-    connection: &Connection,
-    scanned: &'a str,
-) -> rusqlite::Result<Cow<'a, str>> {
-    let filter = connection
-        .prepare_cached("SELECT barcode_filter FROM circulation_settings WHERE id = 1")?
-        .query_row([], |row| named(row, 0, BarcodeFilter::from_koha))
-        .optional()?
-        .flatten()
-        .unwrap_or_default();
-    Ok(filter.read(scanned))
 }
 
 /// What a money choice's column holds for the library's "No limit"; any other value is

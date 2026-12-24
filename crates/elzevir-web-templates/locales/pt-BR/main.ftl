@@ -631,6 +631,10 @@ patron-enrolled = Inscrito em
 patron-expired = vencido
 patron-enrolment-title = Inscrição e carteirinha
 patron-enrolment-renew = Renovar inscrição
+patron-enrolment-renew-fee = Renovar inscrição (tarifa de { $amount })
+enrolment-fee-of = Tarifa de inscrição: { $amount }
+enrolment-fee-beside = { $category }, tarifa de inscrição { $amount }
+opac-enrolment-fee = A biblioteca cobra { $amount } pela inscrição. O valor entra na sua conta, e você paga na biblioteca.
 patron-enrolment-ending = A inscrição termina em { $date }.
 enrolment-ending-loans = Nenhum empréstimo vence depois desse dia.
 ending-title = Inscrições perto do fim
@@ -644,6 +648,7 @@ ending-by-name = Por nome
 ending-last-day = Termina em
 ending-change-all = Alterar o fim de todas elas
 patron-enrolment-renewed = Inscrição renovada até { $date }.
+patron-enrolment-renewed-fee = Inscrição renovada até { $date }. A tarifa de { $amount } foi lançada na conta.
 patron-card-new = Nova carteirinha
 patron-card-next = Vazio: o próximo número
 patron-card-replace = Trocar carteirinha
@@ -1016,6 +1021,7 @@ rules-saved = Gravado.
 rules-group-loans = Empréstimo
 rules-group-renewals = Renovação
 rules-group-fines = Multas e suspensão
+rules-group-fees = Tarifas
 rules-group-holds = Reservas
 rules-group-returns = Devolução
 rules-group-recalls = Chamadas de volta
@@ -1614,6 +1620,8 @@ choice-patron-age-restriction = Até que idade a biblioteca cadastra alguém? Ze
 choice-patron-age-restriction-search = idade, anos, criança, menor, nascimento, cadastro, limite, PatronAgeRestriction
 choice-patron-self-registration-age-restriction = Até que idade alguém se cadastra pelo portal? Zero segue o limite do balcão.
 choice-patron-self-registration-age-restriction-search = idade, anos, criança, menor, nascimento, portal, autocadastro, limite, PatronSelfRegistrationAgeRestriction
+choice-fee-on-category-change = O leitor que muda de categoria paga a tarifa de inscrição da nova? O valor vem das regras de circulação; sem regra não há tarifa.
+choice-fee-on-category-change-search = tarifa, cobrança, inscrição, matrícula, categoria, mudança, conta, FeeOnChangePatronCategory
 choice-category-change-by-age = O Elzevir muda sozinho a categoria de quem passou da idade?
 choice-category-change-by-age-search = idade, categoria, aniversário, cresceu, automático, sozinho, crianças, update_patrons_category
 choice-show-patron-first-name = A busca de leitores mostra também o nome de registro de quem usa nome social?
@@ -2285,6 +2293,78 @@ hub-pending-late-tasks = { $count ->
     [one] 1 tarefa automática precisa de atenção
    *[other] { $count } tarefas automáticas precisam de atenção
 }
+
+## A saúde do sistema (docs/specs/operations/system-health.md)
+
+health-title = Saúde do sistema
+health-intro = Cada parte do sistema, como ela está neste momento e o que fazer quando algo não vai bem.
+health-troubled = { $count ->
+    [one] 1 parte precisa de atenção.
+   *[other] { $count } partes precisam de atenção.
+}
+health-all-well = Nada precisa de atenção.
+health-part = Parte
+health-now = Agora
+health-unread = Não foi possível ler. Peça a quem cuida do servidor para ver o registro do servidor.
+health-tasks = Tarefas automáticas
+health-tasks-about = Multas, avisos, renovações e o resto do trabalho que o servidor faz sozinho.
+health-tasks-now = { $count } tarefas.
+health-tasks-behind = { $count ->
+    [one] 1 precisa de atenção.
+   *[other] { $count } precisam de atenção.
+}
+health-tasks-see = Ver as tarefas automáticas
+health-backup = Cópia de segurança
+health-backup-about = A cópia de todos os dados, e a que sai deste computador.
+health-backup-now = No servidor: { $last }
+health-backup-remote = Fora do computador: { $last }
+health-backup-never = Nenhuma cópia de segurança foi feita até hoje. Quem cuida do servidor escolhe os dias no painel; dá para fazer uma agora em Tarefas automáticas.
+health-backup-stays = Nenhuma cópia sai deste computador: se ele quebrar, a cópia de segurança se perde junto. Quem cuida do servidor escolhe um lugar no painel, em Nuvem.
+health-search = Mudanças a caminho da busca
+health-search-about = O que foi mudado e a busca ainda não tem. O balcão continua trabalhando pelo código de barras.
+health-search-now = { $count ->
+    [0] Nenhuma: a busca tem todas as mudanças.
+    [one] 1 mudança a caminho.
+   *[other] { $count } mudanças a caminho.
+}
+health-search-oldest = A mais antiga foi feita em { $since }.
+health-search-failed = A última tentativa de atualizar a busca falhou. Ela tenta de novo sozinha; se isto não sumir, peça a quem cuida do servidor para ver o registro do servidor.
+health-search-late = A busca está atrasada e pode não achar o que foi mudado há pouco. Se isto não sumir, peça a quem cuida do servidor para reiniciá-lo.
+health-index = O que a busca tem
+health-index-about = O que cada busca tem, em comparação com o banco de dados.
+health-index-records = Registros
+health-index-authorities = Autoridades
+health-index-subscriptions = Assinaturas
+health-index-acquisitions = Aquisições
+health-index-pages = Páginas do portal
+health-index-complete = { $documents }, todos.
+health-index-updating = { $documents } de { $rows }, em atualização.
+health-index-differs = { $documents } na busca e { $rows } no banco de dados.
+health-index-unread = não foi possível ler.
+health-index-trouble = Uma busca não confere com o banco de dados, e não há nada a caminho. Quem cuida do servidor refaz o índice da busca.
+health-notices = Avisos aos leitores
+health-notices-about = O que saiu, o que falhou e o que espera, por canal.
+health-notices-email = E-mail
+health-notices-mobile = Telefone
+health-notices-print = Papel
+health-notices-now = nos últimos { $days } dias, { $sent } enviados e { $failed } com falha. Esperando agora: { $waiting }.
+health-notices-off = esta biblioteca não configurou. Esperando agora: { $waiting }.
+health-notices-stuck = { $channel }: há aviso esperando há mais de duas horas. Peça a quem cuida do servidor para conferir este canal.
+health-notices-failing = { $channel }: os últimos avisos falharam, e não por causa do endereço dos leitores. Peça a quem cuida do servidor para conferir este canal.
+health-notices-see = Ver os avisos
+health-disk = Disco
+health-disk-about = O espaço onde ficam os dados.
+health-disk-free = Livre: { $size }.
+health-disk-database = Tamanho do banco de dados: { $size }.
+health-disk-low = Resta pouco espaço: uma cópia de segurança pode precisar de { $least }. Sem espaço, nada pode ser gravado. Peça a quem cuida do servidor para liberar espaço.
+health-clock = O relógio do computador
+health-clock-about = Prazos, multas e avisos seguem este relógio.
+health-clock-now = Ele marca { $now }, e a última mudança foi gravada em { $last }.
+health-clock-behind = O relógio voltou, ou estava adiantado antes. Peça a quem cuida do servidor para acertar a data e a hora.
+health-version = Versão
+health-version-about = O Elzevir que roda neste servidor. O painel do servidor diz se há uma mais nova.
+health-version-now = Elzevir { $version }.
+health-version-since = Ligado desde { $since }.
 task-name-fines = Multas
 task-about-fines = Calcula as multas dos empréstimos atrasados, no valor de hoje.
 task-name-expired-holds = Reservas vencidas
@@ -2355,6 +2435,7 @@ rule-kind-chargeperiod = Intervalo de cobrança da multa
 rule-kind-chargeperiod_charge_at = Quando cobrar
 rule-kind-daysmode = Cálculo do vencimento (calendário)
 rule-kind-decreaseloanholds = Prazo menor com muitas reservas (dias)
+rule-kind-enrolment_fee = Tarifa de inscrição
 rule-kind-expire_reserves_charge = Tarifa de reserva expirada
 rule-kind-fill_other_biblio_holds_policy = Atender reservas de outros registros
 rule-kind-fine = Valor da multa
@@ -5946,6 +6027,7 @@ patron-batch-error-many = O filtro encontra { $count } leitores, e um lote aceit
 patron-batch-error-date = Não foi possível ler uma data. Escolha-a de novo.
 patron-batch-error-no-date = Falta o novo fim da inscrição. Escolha a data.
 patron-batch-error-no-category = Falta a nova categoria. Escolha-a ou marque outra alteração.
+patron-batch-fee = Tarifa de inscrição: { $amount } na conta de cada leitor que muda.
 patron-batch-error-no-branch = Falta a nova unidade. Escolha-a ou marque outra alteração.
 patron-batch-error-no-value = Dê um valor a { $field } ou marque “Deixar em branco”, quando o campo puder ficar em branco; um dos dois, não ambos.
 patron-batch-error-form = Não foi possível ler o que foi escolhido em uma lista. Escolha de novo.
