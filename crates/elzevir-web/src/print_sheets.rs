@@ -876,7 +876,7 @@ async fn new(State(state): State<AppState>, headers: HeaderMap) -> Response {
     };
     let t = &state.inner.i18n;
     let mut posted = blank();
-    if t.get("money-decimal-separator") == "," {
+    if t.decimal_separator() == ',' {
         for field in [
             &mut posted.label_width,
             &mut posted.label_height,

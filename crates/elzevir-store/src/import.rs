@@ -3,9 +3,12 @@
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, ImportRecord, NewRecord};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::import::register::{ImportCommand, ImportSource, ImportStep};
 use elzevir_app::import::{PendingRecord, RecordRejected, RecordSink, SinkClosed};
 use elzevir_app::matching::Matching;
 use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::BatchId;
+use jiff::Timestamp;
 
 use crate::{CommandFailed, ElzevirHandler, ElzevirStore, Pending};
 
@@ -24,26 +27,93 @@ impl RecordSink for ElzevirStore {
     }
 }
 
-/// The same writer queue with a staff actor for audit attribution.
-pub struct StaffRecordSink<'a>(&'a ElzevirStore, StaffId);
+/// The writer queue for one import under its number, which keeps what each record does
+/// (docs/specs/catalog/undoing-an-import.md, item 1).
+pub struct NumberedImport<'a> {
+    store: &'a ElzevirStore,
+    actor: Option<i64>,
+    batch: BatchId,
+}
 
 impl ElzevirStore {
-    /// Uses the existing record commands on behalf of the authenticated operator.
-    #[must_use]
-    pub fn import_as(&self, staff: StaffId) -> StaffRecordSink<'_> {
-        StaffRecordSink(self, staff)
+    /// Gives an import of records its number, on behalf of `staff`, or of nobody at the
+    /// command line.
+    ///
+    /// # Errors
+    /// Why the writer did not open it.
+    pub fn open_import(
+        &self,
+        staff: Option<StaffId>,
+        source: ImportSource,
+        at: Timestamp,
+    ) -> Result<NumberedImport<'_>, String> {
+        let actor = staff.map(|staff| staff.0);
+        let command = ImportCommand::Open { source, at };
+        match import_step(self, actor, command)? {
+            ImportStep::Opened(batch) => Ok(NumberedImport {
+                store: self,
+                actor,
+                batch,
+            }),
+            ImportStep::Closed(_) => Err(UNEXPECTED.to_owned()),
+        }
     }
 }
 
-impl RecordSink for StaffRecordSink<'_> {
+impl NumberedImport<'_> {
+    /// The number.
+    #[must_use]
+    pub const fn batch(&self) -> BatchId {
+        self.batch
+    }
+
+    /// Ends the import of a file of `read` records; the number under which what it did is
+    /// kept, none when it entered nothing.
+    ///
+    /// # Errors
+    /// Why the writer did not end it: what entered stays, under the number.
+    pub fn close(self, read: u64, at: Timestamp) -> Result<Option<BatchId>, String> {
+        let command = ImportCommand::Close {
+            batch: self.batch,
+            read,
+            at,
+        };
+        match import_step(self.store, self.actor, command)? {
+            ImportStep::Closed(batch) => Ok(batch),
+            ImportStep::Opened(_) => Err(UNEXPECTED.to_owned()),
+        }
+    }
+}
+
+const UNEXPECTED: &str = "the writer answered an import with another result";
+
+fn import_step(
+    store: &ElzevirStore,
+    actor: Option<i64>,
+    command: ImportCommand,
+) -> Result<ImportStep, String> {
+    let command = WriteCommand::Catalog(CatalogCommand::Import(command));
+    let pending = store
+        .writer
+        .submit_waiting(actor, command)
+        .map_err(|_| SinkClosed.to_string())?;
+    match pending.wait() {
+        Ok(WriteOutput::Catalog(CatalogOutput::Import(step))) => Ok(step),
+        Ok(_) => Err(UNEXPECTED.to_owned()),
+        Err(failed) => Err(failed.to_string()),
+    }
+}
+
+impl RecordSink for NumberedImport<'_> {
     type Pending = PendingAdd;
 
     fn submit(
         &self,
-        record: NewRecord,
+        mut record: NewRecord,
         matching: Option<Matching>,
     ) -> Result<PendingAdd, SinkClosed> {
-        submit(self.0, Some(self.1.0), record, matching)
+        record.instance.import = Some(self.batch);
+        submit(self.store, self.actor, record, matching)
     }
 }
 

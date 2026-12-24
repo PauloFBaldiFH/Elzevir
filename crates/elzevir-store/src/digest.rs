@@ -12,6 +12,12 @@ use rusqlite::types::ValueRef;
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
+/// An audited command as the digest reads it: opening and ending an import say when, which is
+/// not content (undoing-an-import.md, item 1), as the column `at` of the log is not.
+const AUDITED_COMMAND: &str = "CASE WHEN kind IN ('catalog.open_import', 'catalog.close_import')
+          THEN json_remove(command, '$.Catalog.Import.Open.at', '$.Catalog.Import.Close.at')
+          ELSE command END";
+
 struct Fnv(u64);
 
 impl Fnv {
@@ -63,7 +69,13 @@ pub(crate) fn database(connection: &Connection) -> Result<String, crate::StoreEr
             .collect();
         let list = columns
             .iter()
-            .map(|column| format!("\"{column}\""))
+            .map(|column| {
+                if table == "audit_log" && column == "command" {
+                    AUDITED_COMMAND.to_owned()
+                } else {
+                    format!("\"{column}\"")
+                }
+            })
             .collect::<Vec<_>>()
             .join(", ");
         // Table and column names come from our own schema, never from input; quoting
@@ -109,10 +121,10 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // random per-database value, so either would make two equal imports differ.
         "SELECT name FROM sqlite_master
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'repo_*' AND name NOT GLOB 'patron_field*' AND name NOT GLOB 'patron_names*'
-           AND name NOT IN ('report_definitions', 'report_revisions', 'report_favorites', 'report_categories', 'report_shares', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'staff_reach', 'staff_reach_branches', 'staff_navigation', 'staff_pins', 'staff_hub_order', 'saved_lists', 'saved_list_families', 'saved_searches', 'change_templates', 'patrons',
+           AND name NOT IN ('report_definitions', 'report_revisions', 'report_favorites', 'report_categories', 'report_shares', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'staff_reach', 'staff_reach_branches', 'staff_navigation', 'staff_pins', 'staff_hub_order', 'staff_preferences', 'saved_lists', 'saved_list_families', 'saved_searches', 'change_templates', 'patrons',
                             'patron_categories', 'patron_origins', 'circulation_rules',
                             'calendar_weekly', 'calendar_annual', 'calendar_dates', 'opening_hours',
-                            'loans', 'returned_loans', 'loan_renewals', 'desk_exceptions', 'opac_sign_ins', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits',
+                            'loans', 'returned_loans', 'loan_renewals', 'desk_exceptions', 'opac_sign_ins', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits', 'policy_loss_charges', 'desk_status_rules',
                             'patron_restrictions', 'patron_messages', 'patron_batch_rows', 'restriction_types', 'account_lines', 'account_offsets', 'patron_payment_methods',
                             'holds', 'ended_holds', 'overdue_notice_rules',
                             'notices', 'notice_items', 'notice_suggestions', 'notice_serial_issues', 'notice_cancelled_holds', 'notice_payments', 'notice_payment_lines', 'notice_placed_holds', 'notice_loan_notes', 'loan_notes', 'daily_runs', 'task_runs', 'write_refusals',
@@ -124,7 +136,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'item_status_names', 'return_claims', 'hold_cancellation_reasons', 'hold_cancellation_requests',
                             'instance_datestamps', 'koha_keys', 'koha_external_id_type', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution', 'capture_settings', 'ai_center', 'ai_own_keys',
-                            'source_servers', 'source_server_fields', 'source_server_logins', 'source_server_marks', 'source_server_entry', 'source_server_health', 'source_server_days',
+                            'source_servers', 'source_server_fields', 'source_server_logins', 'source_server_own_network', 'source_server_marks', 'source_server_entry', 'source_server_health', 'source_server_days',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
                             'subscriptions', 'subscription_renewals', 'subscription_batch_rows', 'subscription_irregular', 'serial_issues', 'subscription_history',
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'opac_item_rules', 'opac_settings', 'opac_exempt_categories', 'opac_copy_changes', 'opac_record_changes', 'suggestion_changes',
@@ -138,7 +150,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'work_link_keys', 'instance_link_keys', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',
-                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'operation_batches', 'record_batches', 'record_batch_rows', 'call_batches', 'call_batch_rows', 'kept_call_numbers', 'record_merges', 'records_apart', 'authority_merge_undo', 'authority_merge_works', 'last_renamings', 'last_saves', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
+                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'operation_batches', 'record_batches', 'record_batch_rows', 'import_batches', 'import_batch_rows', 'import_batch_made', 'call_batches', 'call_batch_rows', 'kept_call_numbers', 'spine_labels', 'record_merges', 'records_apart', 'authority_merge_undo', 'authority_merge_works', 'last_renamings', 'last_saves', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
          ORDER BY name",
     )?;
     statement

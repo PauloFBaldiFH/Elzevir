@@ -1249,6 +1249,33 @@ fn the_migration_of_the_opac_languages_keeps_what_was_chosen_when_it_runs_again(
 }
 
 #[test]
+fn the_migration_of_the_written_forms_keeps_what_was_chosen_when_it_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let (before, version) = (WRITTEN_FORMS_VERSION - 1, WRITTEN_FORMS_VERSION);
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    let kept = |connection: &Connection| -> [String; 3] {
+        connection
+            .query_row(
+                "SELECT date_form, time_form, amount_form FROM appearance WHERE id = 1",
+                [],
+                |row| Ok([row.get(0)?, row.get(1)?, row.get(2)?]),
+            )
+            .unwrap()
+    };
+    assert_eq!(kept(&connection), ["language", "24", "language"]);
+    connection
+        .execute(
+            "UPDATE appearance SET date_form = 'mdy', time_form = '12', amount_form = 'space_comma'",
+            [],
+        )
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    assert_eq!(kept(&connection), ["mdy", "12", "space_comma"]);
+}
+
+#[test]
 fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();

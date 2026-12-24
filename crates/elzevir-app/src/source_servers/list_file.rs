@@ -572,6 +572,8 @@ fn entry(cells: &Cells) -> Result<ServerEntry, LineProblem> {
             name: value("login"),
             password: password(cells)?,
         },
+        // An exception is given on the screen, never by a file (item 22).
+        own_network: false,
     }
     .checked()
     .map_err(LineProblem::Entry)
@@ -680,6 +682,7 @@ mod tests {
                 name: "library".to_owned(),
                 password: PasswordState::Needed,
             },
+            own_network: false,
         }
     }
 
@@ -701,6 +704,7 @@ mod tests {
             country: None,
             state: ServerState::Listed,
             login: ServerLogin::default(),
+            own_network: false,
         }
     }
 
