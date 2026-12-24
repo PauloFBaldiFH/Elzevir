@@ -692,6 +692,11 @@ pub(crate) struct Extracted {
 }
 
 impl Extracted {
+    /// The database, which the archive is checked with.
+    pub(crate) fn database(&self) -> std::path::PathBuf {
+        self.directory.path().join("database.sqlite")
+    }
+
     /// The name of the library in the settings of the archive. A backup of the data alone has none.
     pub(crate) fn library(&self) -> Option<String> {
         let file = self.directory.path().join("server.toml");
@@ -793,6 +798,22 @@ pub(crate) fn verify_controlled(
     scratch: Option<&Path>,
 ) -> Result<Manifest, String> {
     Ok(read_archive(input, key_file, control, scratch, ObjectOutput::Verify)?.manifest)
+}
+
+/// Checks a backup of the installation in `directory` whole and extracts it beside its data,
+/// for a rehearsal: the repository's files are compared as they are read, and not written.
+pub(crate) fn rehearse(
+    input: &Path,
+    directory: &Path,
+    control: &Control,
+) -> Result<Extracted, ReadError> {
+    read_archive(
+        input,
+        &directory.join("backup.key"),
+        std::sync::Arc::clone(control),
+        Some(directory),
+        ObjectOutput::Verify,
+    )
 }
 
 /// Check the same private file handle that will be sent, without publishing a path.

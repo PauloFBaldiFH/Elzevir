@@ -202,6 +202,15 @@ impl Draw<'_> {
                 let share = measures[at]["share"] == true;
                 let draw = ["bars", "lines", "shares"][self.below(if share { 3 } else { 2 })];
                 summary["chart"] = json!({"draw": draw, "measure": at + 1});
+                let series = [
+                    (summary["across"].is_string(), "across"),
+                    (groups.len() > 1, "group"),
+                ];
+                for (given, from) in series {
+                    if given && self.below(2) == 1 {
+                        summary["chart"]["series"] = json!(from);
+                    }
+                }
             }
         }
         json!({ "summary": summary })
