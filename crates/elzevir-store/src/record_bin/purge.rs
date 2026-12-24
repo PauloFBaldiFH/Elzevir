@@ -117,6 +117,7 @@ fn empty(connection: &Connection, deletion: i64) -> rusqlite::Result<()> {
         params![deletion],
     )?;
     crate::call_batches::forget(connection, deletion)?;
+    crate::kept_numbers::forget(connection, deletion)?;
     for (kind, also) in [
         (EntityKind::Hub, ""),
         (EntityKind::Work, ""),

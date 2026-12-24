@@ -43,6 +43,18 @@
   </form>
 </section>
 {% endif %}
+{% if let Some(papers) = papers %}
+<section class="currency-form gift-papers" aria-labelledby="gift-papers-title">
+  <h2 id="gift-papers-title">{{ t.get("gift-papers") }}</h2>
+  {% match papers %}
+  {% when GiftPapers::At with (url) %}
+  <p class="form-hint">{{ t.get("gift-papers-hint") }}</p>
+  <p class="gift-papers-links"><a class="tool-btn" href="{{ url }}/termo" target="_blank" rel="noopener">{{ t.get("gift-papers-agreement") }}</a> <a class="tool-btn" href="{{ url }}/agradecimento" target="_blank" rel="noopener">{{ t.get("gift-papers-thanks") }}</a></p>
+  {% when GiftPapers::None with (why) %}
+  <p class="form-hint">{{ why }}</p>
+  {% endmatch %}
+</section>
+{% endif %}
 <form class="vendor-form gift-form" method="post" action="{{ action }}" data-unsaved{% if unsaved %}="true"{% endif %}>
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% if let Some(row_version) = row_version %}<input type="hidden" name="row_version" value="{{ row_version }}">{% endif %}

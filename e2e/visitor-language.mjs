@@ -3,7 +3,8 @@
 // items 1, 2, 7 and 12 to 15; evolution roadmap item W4-10). The library offers two
 // languages on the Appearance page by keyboard; then two visitors whose browsers prefer
 // different languages open the same record in turns, each in their own, and one of them
-// changes the language by keyboard and stays on the page they were on.
+// changes the language by keyboard and stays on the page they were on. The library then
+// writes a news item in both languages, and each visitor reads theirs (items 16 to 18).
 //
 // Usage: node visitor-language.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -59,14 +60,19 @@ async function serve(dir) {
 
 const language = (page) => page.evaluate(() => document.documentElement.lang);
 
-/** The library offers both languages, without the mouse. */
-async function offer(browser, base) {
+async function signIn(browser, base) {
   const page = await browser.newPage();
   await page.goto(`${base}/equipe/login`);
   await page.fill("#login", "adm");
   await page.fill("#password", password);
   await page.press("#password", "Enter");
   await page.waitForURL((url) => !url.pathname.endsWith("/login"));
+  return page;
+}
+
+/** The library offers both languages, without the mouse. */
+async function offer(browser, base) {
+  const page = await signIn(browser, base);
   await page.goto(base + PAGE);
   const other = page.locator('input[name="offered"][value="pt-BR"]');
   assert.ok(!(await other.isChecked()), "a library starts with its own language alone");
@@ -119,6 +125,46 @@ async function read(browser, base) {
   for (const { context } of visitors) await context.close();
 }
 
+/** A news item in English, then its text in Portuguese, reached and written by keyboard. */
+async function write(browser, base) {
+  const visitor = async (locale) => {
+    const context = await browser.newContext({ locale });
+    const page = await context.newPage();
+    await page.goto(`${base}/news`);
+    const text = await page.locator("main").textContent();
+    const marked = await page.locator('main [lang="en"]').count();
+    await context.close();
+    return { text, marked };
+  };
+  const staff = await signIn(browser, base);
+  await staff.goto(`${base}/equipe/conteudo/nova?kind=news`);
+  await staff.fill("#content-title", "Open on Saturday");
+  await staff.fill("#content-text", "We open at nine.");
+  await staff.press("#content-title", "Enter");
+  await staff.waitForURL((url) => !url.pathname.endsWith("/nova"));
+  const before = await visitor("pt-BR");
+  assert.ok(before.text.includes("Open on Saturday"), "the main text while there is no other");
+  assert.ok(before.marked > 0, "marked as English for a screen reader");
+
+  await staff.goto(`${base}/equipe/conteudo/1`);
+  await staff.locator('.content-languages a:not([aria-current])').focus();
+  await staff.keyboard.press("Enter");
+  await staff.waitForURL(`${base}/equipe/conteudo/1/idioma/pt-BR`);
+  assert.equal(await staff.locator("#content-title").getAttribute("lang"), "pt-BR");
+  await staff.fill("#content-title", "Aberto no sábado");
+  await staff.fill("#content-text", "Abrimos às nove.");
+  await staff.press("#content-title", "Enter");
+  await staff.waitForURL((url) => url.search !== "");
+  await staff.close();
+
+  const portuguese = await visitor("pt-BR");
+  assert.ok(portuguese.text.includes("Aberto no sábado") && portuguese.text.includes("Abrimos às nove."));
+  assert.ok(!portuguese.text.includes("Open on Saturday"));
+  assert.equal(portuguese.marked, 0);
+  const english = await visitor("en-GB");
+  assert.ok(english.text.includes("Open on Saturday") && !english.text.includes("Aberto no sábado"));
+}
+
 for (const name of browsers) {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-visitor-language-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
@@ -132,6 +178,7 @@ for (const name of browsers) {
   try {
     await offer(browser, base);
     await read(browser, base);
+    await write(browser, base);
     console.log(`${name}: each visitor reads their own language`);
   } finally {
     await browser.close();

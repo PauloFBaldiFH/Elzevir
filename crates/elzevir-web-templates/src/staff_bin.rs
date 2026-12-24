@@ -37,6 +37,10 @@ pub struct BinPeriodView {
     pub kept: String,
     /// The list of what is past it and "3 deletions are past it", when there is any.
     pub past: Option<(String, String)>,
+    /// "2 batches of changes are past it", when there is any.
+    pub batches: Option<String>,
+    /// The list of the batches, for whoever may open it.
+    pub batch_list: Option<&'static str>,
     /// Where whoever may delete for good does it with all of what is past.
     pub purge: Option<&'static str>,
     /// Where whoever administers the library changes it.
@@ -209,6 +213,12 @@ pub struct BinPastPage<'a> {
     pub most: Option<String>,
     /// How many lines past the period only have a description, and stay.
     pub described: Option<String>,
+    /// How many batches of changes can no longer be undone afterwards.
+    pub batches: Option<String>,
+    /// The list of the batches, for whoever may open it.
+    pub batch_list: Option<&'static str>,
+    /// How many batches the last request emptied.
+    pub emptied: Option<String>,
 }
 
 /// A block deleted before the bin kept images (item 65).

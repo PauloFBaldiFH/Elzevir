@@ -304,6 +304,7 @@ pub(crate) async fn warnings(
     today: jiff::civil::Date,
 ) -> PatronWarnings {
     PatronWarnings {
+        renew: crate::enrolment_fee::renew_button(state, patron.fields.category).await,
         ending: enrolment_ending(state, session, patron, today).await,
         ages: crate::category_ages::warning(state, session, patron, today).await,
     }
