@@ -1,0 +1,26 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="registries record-batch">
+<h1>{{ title }}</h1>
+<p>{{ said }}</p>
+<p class="muted">{{ who }}</p>
+{% if let Some(problem) = problem %}<p class="form-alert" role="alert">{{ problem }}</p>{% endif %}
+{% if let Some(count) = back %}
+<p><strong>{{ count }}</strong></p>
+<form method="post" action="{{ endpoint }}" class="form-actions">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if let Some(text) = button %}<button type="submit" autofocus>{{ text }}</button>{% endif %}
+  <a class="button-link" href="{{ batch_url }}">{{ t.get("record-batch-undo-cancel") }}</a>
+</form>
+{% else %}
+<p role="status">{{ t.get("record-batch-goes-back-none") }}</p>
+<p><a href="{{ batch_url }}" autofocus>{{ t.get("record-batch-undo-cancel") }}</a></p>
+{% endif %}
+{% if !left.is_empty() %}
+<h2>{{ t.get("record-batch-stay-title") }}</h2>
+{% let records = left %}{% include "record_batch_left.html" %}
+{% endif %}
+</div>
+{% endblock %}
