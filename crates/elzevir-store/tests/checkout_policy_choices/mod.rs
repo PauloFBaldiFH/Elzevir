@@ -27,6 +27,8 @@ mod exception_reasons;
 mod file_values;
 mod high_holds;
 mod holds;
+mod lost_items;
+mod opac_account;
 mod overdue_renewals;
 mod patron_blocks;
 mod renewal_fines;
@@ -82,25 +84,32 @@ fn lending(dir: &tempfile::TempDir) -> Library {
 }
 
 #[test]
-fn every_circulation_choice_has_a_column_that_starts_empty() {
+fn every_choice_has_a_column_in_its_row_that_starts_empty() {
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
-    let columns: Vec<String> = {
+    let columns = |table: &str| -> Vec<String> {
         let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
         let mut statement = connection
-            .prepare("SELECT name FROM pragma_table_info('circulation_settings')")
+            .prepare("SELECT name FROM pragma_table_info(?1)")
             .unwrap();
         statement
-            .query_map([], |row| row.get(0))
+            .query_map([table], |row| row.get(0))
             .unwrap()
             .collect::<Result<_, _>>()
             .unwrap()
     };
+    let (circulation, opac) = (
+        columns("circulation_settings"),
+        columns("opac_account_settings"),
+    );
     for choice in ChoiceKey::ALL {
         let info = choice.info();
-        if info.domain == ChoiceDomain::Circulation {
-            assert!(columns.iter().any(|c| c == info.column), "{}", info.key);
-        }
+        let kept = match info.domain {
+            ChoiceDomain::Circulation => &circulation,
+            ChoiceDomain::Opac => &opac,
+            ChoiceDomain::Catalog => panic!("the catalog has an enumeration of its own"),
+        };
+        assert!(kept.iter().any(|c| c == info.column), "{}", info.key);
     }
     let policy = library.store.circulation_policy().unwrap();
     assert_eq!(policy.return_before_expiry().source, Source::KohaDefault);

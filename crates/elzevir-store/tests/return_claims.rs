@@ -36,6 +36,7 @@ use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_domain::return_claim::ClaimOutcome;
 use elzevir_domain::shelf_order::ShelfScheme;
+use elzevir_domain::suspension::RestrictionOrigin;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
 use jiff::{ToSpan, Zoned};
@@ -591,6 +592,12 @@ fn replay(given_up: GivenUp) -> (usize, usize) {
         let (_, replay) = current.as_mut().unwrap();
         replay.step(step);
         let lines = sorted(lines);
+        // The suspension stops at the claim, 5 days late, and not at the finding (DEV-0025).
+        let suspended = if claims != "-" && suspended == "8" {
+            "5"
+        } else {
+            suspended
+        };
         let koha = [lost, loan, suspended, owed, waiting, &lines].map(str::to_owned);
         assert_eq!(replay.state(), koha, "{case}, {step} ({given_up:?})");
         // Koha keeps a claim open when the Item is given up, and settles one found only
@@ -891,4 +898,118 @@ fn anonymizing_the_patron_takes_the_note_out_of_the_claim_and_of_the_history() {
     .unwrap();
     assert_eq!(kept(&library), (0, 0));
     assert_eq!(library.outcomes(lent.item), "found", "the claim stays");
+}
+
+#[test]
+fn a_loan_claimed_before_it_was_due_does_not_suspend_and_a_withdrawn_claim_does_not_count() {
+    let library = library();
+    library.rules(&[("finedays", "1"), ("suspension_chargeperiod", "1")]);
+    let found = DUE.checked_add(8.days()).unwrap();
+
+    let on_time = library.lent();
+    library
+        .claim(&on_time, LENT.checked_add(3.days()).unwrap())
+        .unwrap();
+    library.checkin(&on_time.barcode, found);
+    assert_eq!(library.suspended(on_time.patron, found), "-");
+
+    let mistaken = library.lent();
+    let claim = library
+        .claim(&mistaken, LENT.checked_add(3.days()).unwrap())
+        .unwrap();
+    library
+        .settle(&mistaken, (claim.claim, ClaimSettlement::Withdrawn), DUE)
+        .unwrap();
+    library.checkin(&mistaken.barcode, found);
+    assert_eq!(library.suspended(mistaken.patron, found), "8");
+}
+
+#[test]
+fn a_suspension_keeps_the_day_of_the_claim_that_stopped_the_days_late() {
+    let library = library();
+    library.rules(&[("finedays", "1"), ("suspension_chargeperiod", "1")]);
+    let claimed = DUE.checked_add(5.days()).unwrap();
+    let found = DUE.checked_add(8.days()).unwrap();
+    let lent = library.lent();
+    library.claim(&lent, claimed).unwrap();
+    library.checkin(&lent.barcode, found);
+    assert_eq!(library.suspended(lent.patron, found), "5");
+    let origin: String = library.read(
+        "SELECT origin FROM patron_restrictions WHERE patron_id = ?1",
+        lent.patron.0,
+    );
+    let Ok(RestrictionOrigin::LateReturn(late)) = serde_json::from_str(&origin) else {
+        panic!("{origin}");
+    };
+    assert_eq!(
+        (late.claimed, late.returned, late.days_late),
+        (Some(claimed), found, 5)
+    );
+}
+
+/// The library's choices about a lost Item hold for a claim that charges
+/// (docs/specs/circulation/return-claims.md, items 5 and 14).
+#[test]
+fn a_claim_charges_and_forgives_as_the_library_chose_for_a_loss() {
+    let library = library();
+    library
+        .sql("UPDATE circulation_settings SET charge_lost_items = 0, forgive_lost_item_fine = 1");
+    let lent = library.lent();
+    let (claimed, withdrawn) = (date(2026, 12, 18), date(2026, 12, 20));
+    library.night(claimed);
+    let done = library
+        .make(MakeClaim {
+            charge: true,
+            ..make(&library, &lent, claimed)
+        })
+        .unwrap();
+    assert_eq!(done.charged, []);
+    assert_eq!(done.forgiven, Some(Money(300)));
+    assert_eq!(
+        library.lines(lent.patron),
+        "OVERDUE 300 0 LOST; FORGIVEN -300 0 -"
+    );
+    library
+        .settle(&lent, (done.claim, ClaimSettlement::Withdrawn), withdrawn)
+        .unwrap();
+    // The mistake costs the library nothing: the fine is owed again, and goes on.
+    library.night(withdrawn);
+    assert_eq!(
+        library.lines(lent.patron),
+        "OVERDUE 500 500 UNRETURNED; FORGIVEN -300 0 VOID; VOID 300 0 -"
+    );
+}
+
+/// The terms of a refund count from the day the Item was lost, also when the claim gives back
+/// an earlier charge (docs/specs/circulation/return-claims.md, item 7).
+#[test]
+fn a_claim_gives_an_earlier_charge_back_only_within_the_term() {
+    let library = library();
+    library.rules(&[("lostreturn", "refund"), ("processingreturn", "refund")]);
+    library.sql("UPDATE circulation_settings SET lost_refund_days = 10");
+    let lost = date(2026, 12, 20);
+    for (days, back) in [(9, Some(Money(4_500))), (10, None)] {
+        let lent = library.lent();
+        library.sql(&format!(
+            "UPDATE items SET lost = 2, lost_on = '{}' WHERE id = {}",
+            on(lost),
+            lent.item.0
+        ));
+        library.sql(&format!(
+            "INSERT INTO account_lines (patron_id, item_id, loan_id, debit_type, amount,
+                                        outstanding, created_at, updated_at)
+             VALUES ({}, {}, {}, 'LOST', 4500, 4500, '{at}', '{at}')",
+            lent.patron.0,
+            lent.item.0,
+            lent.loan.0,
+            at = on(lost)
+        ));
+        let done = library
+            .make(MakeClaim {
+                give_back: true,
+                ..make(&library, &lent, lost.saturating_add(days.days()))
+            })
+            .unwrap();
+        assert_eq!(done.given_back.lost_refunded, back, "{days} days");
+    }
 }

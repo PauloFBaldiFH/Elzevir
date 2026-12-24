@@ -300,12 +300,15 @@ impl BadReason {
 }
 
 /// A manual entry that was posted.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ManualPosted {
     /// The line it made.
     pub line: AccountLineId,
     /// What the patron owes now.
     pub owed: Money,
+    /// The credits that paid debts right after, when the library uses them by itself
+    /// (item 40).
+    pub credits: Option<CreditsUsed>,
 }
 
 /// Why a manual entry was not posted (item 42).

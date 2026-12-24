@@ -1,9 +1,10 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("authority-duplicates-title") }}{% endblock %}
-{% block head %}<script type="module" src="/static/elzevir-catalog.js"></script>{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-catalog.js"></script><script type="module" src="/static/elzevir-undo.js"></script>{% endblock %}
 {% block content %}
 <div class="patrons authority-duplicates" data-csrf="{{ csrf }}">
 <h1>{{ t.get("authority-duplicates-title") }}</h1>
+{% include "staff_undo_notice.html" %}
 <p class="form-hint">{{ t.get("authority-duplicates-hint") }}</p>
 <nav class="authority-tabs" aria-label="{{ t.get("authority-duplicates-views") }}"><a href="/equipe/acervo/autoridades/duplicadas"{% if !by_identifier %} aria-current="page"{% endif %}>{{ t.get("authority-duplicates-view-all") }}</a><a href="/equipe/acervo/autoridades/duplicadas?motivo=identificador"{% if by_identifier %} aria-current="page"{% endif %}>{{ t.get("authority-duplicates-view-identifier") }}</a></nav>
 {% if groups.is_empty() %}

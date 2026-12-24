@@ -34,9 +34,20 @@ pub(crate) fn routes() -> Router<AppState> {
 /// Where the patron changes the password.
 const PAGE: &str = "/conta/senha/trocar";
 
-/// Whether signed-in patrons may change their password here (item 59).
-pub(crate) fn offered(state: &AppState) -> bool {
-    state.inner.config.password_change && passwords(state).is_some()
+/// Whether the page serves the patron: always when they have to change the password, and
+/// otherwise when signed-in patrons may change it here (item 59). 404 when it does not, 503
+/// when the library's choice cannot be read.
+async fn serves(state: &AppState, must_change: bool) -> Result<(), StatusCode> {
+    if must_change
+        || crate::policy_in_force::read_opac(state)
+            .await?
+            .password_change()
+            .value
+    {
+        Ok(())
+    } else {
+        Err(StatusCode::NOT_FOUND)
+    }
 }
 
 fn passwords(state: &AppState) -> Option<Arc<dyn OwnPasswords>> {
@@ -142,8 +153,8 @@ pub(crate) async fn form(State(state): State<AppState>, headers: HeaderMap) -> R
         Ok(must_change) => must_change,
         Err(response) => return no_store(response),
     };
-    if !must_change && !offered(&state) {
-        return StatusCode::NOT_FOUND.into_response();
+    if let Err(status) = serves(&state, must_change).await {
+        return status.into_response();
     }
     let step = OwnPasswordStep::Form {
         error: None,
@@ -183,8 +194,8 @@ pub(crate) async fn submit(
         Err(response) => return response,
     };
     let must_change = own.must_change;
-    if !must_change && !offered(&state) {
-        return StatusCode::NOT_FOUND.into_response();
+    if let Err(status) = serves(&state, must_change).await {
+        return status.into_response();
     }
     let refused = |key: &'static str, status| {
         let step = OwnPasswordStep::Form {
