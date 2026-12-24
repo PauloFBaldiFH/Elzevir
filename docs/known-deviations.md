@@ -360,7 +360,7 @@ date: 2026-12-23
 
 In Koha, a patron's claim that they already returned an Item stops the fine but not the suspension: a loan due 8 days ago, claimed at 5 and found at 8, is fined for 5 days and suspends the patron for 8, as seen on the oracle (`tools/koha-parity/return_claims.pl`). The days between are the ones the book spent lost inside the library. Elzevir counts the days late up to the claim for both. The suspension still starts on the day of the check-in, and every other step of the recording is the same as Koha's ([return claims](specs/circulation/return-claims.md), item 18).
 
-## DEV-0025: The `T-prefix` filter leaves alone what is not a number
+## DEV-0026: The `T-prefix` filter leaves alone what is not a number
 
 ```deviation
 id: DEV-0025
