@@ -343,6 +343,7 @@ mod vendor_index;
 mod vendors;
 mod versioned;
 mod waiting_holds;
+mod what_changed;
 mod worklist;
 mod write_refusals;
 mod writer;

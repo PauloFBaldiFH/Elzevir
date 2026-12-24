@@ -1,9 +1,23 @@
--- Undo migration 340 (the groups of the reports of the institution; its columns go with
+-- Undo migration 342 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 339 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 341 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
+-- Undo migration 340 (what each version of the installation had).
+DROP TABLE release_entries;
+DROP TABLE release_photographs;
+-- Undo migration 339 (the days of a hold).
+ALTER TABLE circulation_settings DROP COLUMN later_day;
+ALTER TABLE circulation_settings DROP COLUMN patrons_choose_later_day;
+ALTER TABLE circulation_settings DROP COLUMN required_days;
+ALTER TABLE circulation_settings DROP COLUMN count_days_ahead;
+ALTER TABLE circulation_settings DROP COLUMN later_day_blocks_renewal;
+ALTER TABLE holds DROP COLUMN starts_on;
+ALTER TABLE circulation_settings DROP COLUMN default_end;
+ALTER TABLE circulation_settings DROP COLUMN default_end_after;
+ALTER TABLE circulation_settings DROP COLUMN default_end_unit;
+ALTER TABLE holds DROP COLUMN wanted_until;
 -- Undo migration 338 (each renewal of a loan).
 DROP TABLE loan_renewals;
 -- Undo migration 337 (the statements that a patron owes nothing; the columns of their choices

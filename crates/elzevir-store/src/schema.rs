@@ -1398,11 +1398,17 @@ const MIGRATIONS: &[&str] = &[
     include_str!("discharges.sql"),
     // 338: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
-    // 339: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // 339: the days of a hold (holds.md, items 3b and 9a), columns added by
+    // `circulation_settings::add_hold_end_columns`,
+    // `circulation_settings::add_later_hold_columns`.
+    "",
+    // 340: what each version of this installation had (what-changed.md, items 1 to 5).
+    include_str!("what_changed.sql"),
+    // 341: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
-    // 340: the reports of the institution and their groups (reports.md, "Reports of the
+    // 342: the reports of the institution and their groups (reports.md, "Reports of the
     // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
     include_str!("report_groups.sql"),
 ];
@@ -1536,9 +1542,9 @@ const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
 const LOAN_RENEWALS_VERSION: i64 = 338;
 /// The migration that keeps each desk exception (RS5-04).
-const DESK_COUNTS_VERSION: i64 = 339;
+const DESK_COUNTS_VERSION: i64 = 341;
 /// The migration that gives the institution its reports (RS6-01).
-const INSTITUTION_REPORTS_VERSION: i64 = 340;
+const INSTITUTION_REPORTS_VERSION: i64 = 342;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1631,6 +1637,8 @@ const DEFAULT_PICKUP_VERSION: i64 = 334;
 const WRITTEN_FORMS_VERSION: i64 = 335;
 /// The migration of the statements that a patron owes nothing (Q-01).
 const DISCHARGE_VERSION: i64 = 337;
+/// The migration that adds the days of a hold.
+const HOLD_DAYS_VERSION: i64 = 339;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1989,6 +1997,10 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_default_pickup_column(connection)?;
         }
         WRITTEN_FORMS_VERSION => crate::appearance::add_form_columns(connection)?,
+        HOLD_DAYS_VERSION => {
+            crate::circulation_settings::add_hold_end_columns(connection)?;
+            crate::circulation_settings::add_later_hold_columns(connection)?;
+        }
         _ => {}
     }
     Ok(())

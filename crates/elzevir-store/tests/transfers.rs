@@ -239,6 +239,8 @@ impl Library {
                 barcode: barcode.to_owned(),
                 level: HoldLevel::Record,
                 pickup,
+                from: None,
+                until: None,
                 at: AT.parse().unwrap(),
                 by_patron: false,
             })),
