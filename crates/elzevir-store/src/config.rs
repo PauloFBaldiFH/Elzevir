@@ -6,9 +6,10 @@ use std::num::NonZeroUsize;
 
 use elzevir_domain::opac_policy::OpacFile;
 use elzevir_domain::policy::CirculationFile;
+use jiff::tz::TimeZone;
 
 /// Limits for one institution's store, and the file values its policy starts from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoreConfig {
     /// Commands that may wait in the writer queue before [`crate::SubmitError::Busy`].
     pub queue_capacity: NonZeroUsize,
@@ -22,6 +23,9 @@ pub struct StoreConfig {
     /// The `[opac]` values of `elzevir.toml` that the library may save instead; none when
     /// absent.
     pub opac: OpacFile,
+    /// The library's time zone, in which the writer dates what a command does without
+    /// naming a moment of its own.
+    pub time_zone: TimeZone,
 }
 
 impl Default for StoreConfig {
@@ -32,6 +36,7 @@ impl Default for StoreConfig {
             readers: NonZeroUsize::new(4).unwrap_or(NonZeroUsize::MIN),
             circulation: CirculationFile::default(),
             opac: OpacFile::default(),
+            time_zone: TimeZone::UTC,
         }
     }
 }

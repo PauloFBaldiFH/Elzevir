@@ -7,8 +7,9 @@
   <p class="eyebrow"><a href="/conta">{{ t.get("opac-my-account") }}</a></p>
   <h2 id="own-renewal-title">{{ t.get("opac-self-renewal-title") }}</h2>
   {% match step %}
-  {% when OwnRenewalStep::Form with { dates, details, change, questions, unanswered } %}
+  {% when OwnRenewalStep::Form with { dates, fee, details, change, questions, unanswered } %}
   <p>{{ dates }}</p>
+  {% if let Some(text) = fee %}<p>{{ text }}</p>{% endif %}
   {% if *unanswered %}<p class="login-error" role="alert">{{ t.get("opac-self-renewal-unanswered") }}</p>{% endif %}
   <h3>{{ t.get("opac-self-renewal-check") }}</h3>
   <dl class="account-facts">{% for (name, value) in details %}<dt>{{ name }}</dt><dd>{{ value }}</dd>{% endfor %}</dl>
