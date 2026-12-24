@@ -309,6 +309,7 @@ enum Setting {
     Boolean(bool),
     Text(String),
     Texts(Vec<String>),
+    Integers(Vec<i64>),
 }
 
 /// One table of the configuration.
@@ -412,11 +413,26 @@ fn long_overdue(values: &mut Values) -> Option<Vec<(&'static str, Setting)>> {
     values.place("DefaultLongOverdueDays");
     values.place("DefaultLongOverdueLostValue");
     values.place("DefaultLongOverdueChargeValue");
-    Some(vec![
+    let mut settings = vec![
         ("days", Setting::Integer(i64::from(days))),
         ("lost_status", Setting::Integer(lost_status)),
         ("charge", Setting::Boolean(charge)),
-    ])
+    ];
+    let skipped: Result<Vec<i64>, _> = values
+        .get("DefaultLongOverdueSkipLostStatuses")
+        .split(',')
+        .map(str::trim)
+        .filter(|status| !status.is_empty())
+        .map(str::parse)
+        .collect();
+    // A status that is no number is left for review with the other preferences.
+    if let Ok(skipped) = skipped {
+        values.place("DefaultLongOverdueSkipLostStatuses");
+        if !skipped.is_empty() {
+            settings.push(("skip_lost_statuses", Setting::Integers(skipped)));
+        }
+    }
+    Some(settings)
 }
 
 /// `[privacy]`: when expired patrons are anonymized, and the public page with the library's
@@ -1331,6 +1347,27 @@ pub fn koha_notice_email(primary: &str, precedence: &str, selection: &str) -> Op
     }
 }
 
+/// The lost status `UpdateItemWhenLostFromHoldList` gives, a list of the Item's fields with
+/// their values: 0 for an empty one, and `None` for one that names another field, which
+/// would be lost without a word (holds-to-pull.md, item 10).
+///
+/// Koha: `C4::Context->yaml_preference`, in `circ/pendingreserves.pl`.
+fn lost_status_named(text: &str) -> Option<u32> {
+    let mut status = 0;
+    for line in text.lines().map(str::trim) {
+        if line.is_empty() || line.starts_with('#') || line == "---" {
+            continue;
+        }
+        let (field, value) = line.split_once(':')?;
+        if field.trim() != "itemlost" {
+            return None;
+        }
+        let value = value.trim().trim_matches(['"', '\'']);
+        status = value.parse().ok()?;
+    }
+    Some(status)
+}
+
 /// The value Koha applies for `choice` when its preference holds `text`, or `None` when
 /// the type cannot take it, such as a negative amount: the report then says it was not
 /// brought (policy-choices.md, items 22 and 23).
@@ -1359,6 +1396,9 @@ fn koha_choice_value(
         ChoiceKey::CardnumberLongest => {
             return Some(ChoiceValue::WholeNumber(koha_card_length(text).1));
         }
+        ChoiceKey::UpdateItemWhenLostFromHoldList => {
+            return lost_status_named(text).map(ChoiceValue::WholeNumber);
+        }
         ChoiceKey::PolicyConsent => {
             return elzevir_domain::policy_consent::PolicyConsent::from_koha(text)
                 .map(|value| ChoiceValue::Option(OptionName(value.name())));
@@ -1384,12 +1424,20 @@ fn koha_choice_value(
         {
             OptionName::declared("never").map(ChoiceValue::Option)
         }
+        // A list with an "off" that Koha leaves empty until someone chooses.
+        ChoiceType::Options { koha_default, .. } if text.is_empty() && koha_default == "OFF" => {
+            Some(ChoiceValue::Option(OptionName(koha_default)))
+        }
         // Koha compares the text with each name (`eq`); a text that is none of them is
         // not brought, so the report shows it rather than guessing.
         ChoiceType::Options { values, .. } => values
             .iter()
             .find(|value| **value == text)
             .map(|value| ChoiceValue::Option(OptionName(value))),
+        // The session time has its own way of writing a number (`1d`, `8h`, seconds).
+        ChoiceType::WholeNumber { .. } if choice == ChoiceKey::SessionMinutes => {
+            elzevir_data::policy_choice::koha_minutes(text).map(ChoiceValue::WholeNumber)
+        }
         // Koha reads an empty number as 0 (`|| 0`, and `>` on an empty text); its
         // preference editor keeps the field to digits, so other text is not brought.
         ChoiceType::WholeNumber { .. } if text.is_empty() => Some(ChoiceValue::WholeNumber(0)),
@@ -1503,6 +1551,10 @@ fn setting(value: &Setting) -> String {
         Setting::Integer(number) => number.to_string(),
         Setting::Boolean(on) => on.to_string(),
         Setting::Text(text) => string(text),
+        Setting::Integers(numbers) => {
+            let numbers: Vec<String> = numbers.iter().map(i64::to_string).collect();
+            format!("[{}]", numbers.join(", "))
+        }
         Setting::Texts(texts) => {
             let texts: Vec<String> = texts.iter().map(|text| string(text)).collect();
             format!("[{}]", texts.join(", "))
@@ -1664,6 +1716,7 @@ mod tests {
         let config = prefs_config(&preferences(&[
             ("DefaultLongOverdueDays", "30"),
             ("DefaultLongOverdueLostValue", "2"),
+            ("DefaultLongOverdueSkipLostStatuses", "3, 4"),
             ("DefaultLongOverdueChargeValue", "2"),
             ("PatronAnonymizeDelay", "365"),
             ("QueryAutoTruncate", "0"),
@@ -1690,7 +1743,7 @@ mod tests {
         let toml = table(&config.toml);
         assert_eq!(
             toml["circulation"]["long_overdue"],
-            table("days = 30\nlost_status = 2\ncharge = true").into()
+            table("days = 30\nlost_status = 2\ncharge = true\nskip_lost_statuses = [3, 4]").into()
         );
         assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
         assert_eq!(toml["search"]["complete_words"], false.into());
@@ -1729,7 +1782,7 @@ mod tests {
         assert_eq!(toml["catalog"]["auto_barcode"], "incremental".into());
         assert_eq!(toml["serials"]["staff_issue_count"], 10.into());
         assert_eq!(toml["opac"]["serial_issue_count"], 100.into());
-        assert_eq!(config.report.placed.len(), 24);
+        assert_eq!(config.report.placed.len(), 25);
         assert!(!toml.contains_key("koha_legacy"));
     }
 
@@ -2728,5 +2781,19 @@ mod tests {
                 .problem,
             DumpProblem::MissingPreferences
         );
+    }
+
+    #[test]
+    fn the_status_of_an_item_not_found_comes_only_from_a_list_that_says_nothing_else() {
+        for (text, status) in [
+            ("", Some(0)),
+            ("itemlost: 1", Some(1)),
+            ("---\r\nitemlost: '4'\r\n", Some(4)),
+            ("itemlost: 1\nnotforloan: 4", None),
+            ("itemlost: lost", None),
+            ("itemlost", None),
+        ] {
+            assert_eq!(lost_status_named(text), status, "{text}");
+        }
     }
 }

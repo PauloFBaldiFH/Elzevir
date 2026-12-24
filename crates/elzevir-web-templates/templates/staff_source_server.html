@@ -47,6 +47,8 @@
       {% for choice in form.protocols %}<label><input type="radio" name="protocolo" value="{{ choice.value }}"{% if choice.chosen %} checked{% endif %}> {{ choice.label }}</label>{% endfor %}
     </fieldset>
     {% if form.row_version.is_none() %}<label class="currency-check"><input type="checkbox" name="em_uso" value="1"{% if form.in_use %} checked{% endif %}><span>{{ t.get("sources-ask-now") }}</span></label>{% endif %}
+    <label class="currency-check"><input type="checkbox" name="rede" value="1" aria-describedby="server-own-network-hint"{% if form.own_network %} checked{% endif %}><span>{{ t.get("sources-own-network") }}</span></label>
+    <p class="form-hint" id="server-own-network-hint">{{ t.get("sources-own-network-hint") }}</p>
   </section>
   <section class="currency-form of-z3950" aria-labelledby="server-z3950-title">
     <h2 id="server-z3950-title">Z39.50</h2>

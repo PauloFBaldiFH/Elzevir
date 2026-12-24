@@ -440,6 +440,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::PasswordChange => rows.opac.password_change.is_some(),
         ChoiceKey::ProtectSystemAccounts => rows.staff.protect_system_accounts.is_some(),
         ChoiceKey::RecordSignIns => rows.staff.record_sign_ins.is_some(),
+        ChoiceKey::WrongPasswordsBeforeWait => rows.staff.wrong_passwords_before_wait.is_some(),
+        ChoiceKey::SessionMinutes => rows.staff.session_minutes.is_some(),
         ChoiceKey::ReturnBeforeExpiry => row.return_before_expiry.is_some(),
         ChoiceKey::CheckoutDebtLimit => row.checkout_debt_limit.is_some(),
         ChoiceKey::RenewalDebtLimit => row.renewal_debt_limit.is_some(),
@@ -464,6 +466,8 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ExpireHoldsOnClosedDays => row.expire_holds_on_closed_days.is_some(),
         ChoiceKey::DebtBlocksAutomaticRenewal => row.debt_blocks_automatic_renewal.is_some(),
         ChoiceKey::RenewWhenCopiesFillHolds => row.renew_when_copies_fill_holds.is_some(),
+        ChoiceKey::AllowHeldItemCheckout => row.allow_held_item_checkout.is_some(),
+        ChoiceKey::BarcodeFilter => row.barcode_filter.is_some(),
         ChoiceKey::BlockWithdrawingWhen => row.block_withdrawing_when.is_some(),
         ChoiceKey::OverdueRestrictionEnd => row.overdue_restriction_end.is_some(),
         ChoiceKey::AutoUseCredits => row.auto_use_credits.is_some(),
@@ -511,6 +515,10 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ClaimReturnedTermDays => row.claim_returned_term_days.is_some(),
         ChoiceKey::ClaimReturnedWarningThreshold => row.claim_returned_warning_threshold.is_some(),
         ChoiceKey::CleanUpReturnClaimsDays => row.clean_up_return_claims_days.is_some(),
+        ChoiceKey::CanMarkHoldsToPullAsLost => row.can_mark_holds_to_pull_as_lost.is_some(),
+        ChoiceKey::UpdateItemWhenLostFromHoldList => {
+            row.update_item_when_lost_from_hold_list.is_some()
+        }
         ChoiceKey::UpdateItemLostStatusWhenPaid => row.update_item_lost_status_when_paid.is_some(),
         ChoiceKey::UpdateItemLostStatusWhenWriteoff => {
             row.update_item_lost_status_when_writeoff.is_some()
@@ -987,7 +995,10 @@ pub(crate) async fn save(
         .await
         .unwrap_or_else(|error| Err(CirculationSettingsError::Unavailable(error.to_string())));
     match result {
-        Ok(()) => Redirect::to(&format!("{PAGE}?feito={done}")).into_response(),
+        Ok(()) => {
+            crate::access_limits::refresh(&state).await;
+            Redirect::to(&format!("{PAGE}?feito={done}")).into_response()
+        }
         Err(CirculationSettingsError::Refused(refusal)) => {
             // The page comes back with what is stored now, so the person sees what the
             // other change left before choosing again.

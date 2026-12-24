@@ -16,7 +16,7 @@ use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, SourceResult, 
 use elzevir_app::server_test::{ServerTest, ServerTester, TestStep};
 use elzevir_app::source_search::{AskedServer, Listener, SearchEvent, Stop, limit_of};
 use elzevir_app::source_servers::{
-    ServerEntry, ServerId, ServerPassword, ServerRecords, ServerState,
+    ServerEntry, ServerId, ServerPassword, ServerRecords, ServerState, is_public,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::SubjectKind;
@@ -27,6 +27,9 @@ use elzevir_sources::{
 
 use elzevir_web::AppState;
 use jiff::Timestamp;
+use ureq::http::Uri;
+use ureq::unversioned::resolver::{DefaultResolver, ResolvedSocketAddrs, Resolver};
+use ureq::unversioned::transport::{DefaultConnector, NextTimeout};
 
 use crate::config;
 use crate::http_client::agent;
@@ -230,22 +233,32 @@ pub(crate) fn run_authorities(args: &AuthoritySearchArgs) -> Result<(), String> 
 
 /// Plain GETs with the system's certificates; SRU servers may still be plain `http`.
 pub(crate) struct HttpTransport {
+    /// Connects to any address, for the servers of the library's own network.
     agent: ureq::Agent,
+    /// Connects only to public addresses.
+    public: ureq::Agent,
 }
 
 impl HttpTransport {
     /// The transport, or why TLS cannot be set up.
     pub(crate) fn new() -> Result<Self, String> {
-        Ok(Self {
-            agent: agent(0, MAX_TIMEOUT, false)?,
-        })
+        Ok(Self::of(agent(0, MAX_TIMEOUT, false)?.config()))
+    }
+
+    /// One that nothing stops, with agents of `config`.
+    fn of(config: &ureq::config::Config) -> Self {
+        Self {
+            agent: ureq::Agent::new_with_config(config.clone()),
+            public: public_agent(config.clone()),
+        }
     }
 
     /// One like it for a single search, whose connections end with `stop`
     /// (docs/specs/catalog/copy-cataloging.md, item 15a).
     fn for_search(&self, stop: &Stop) -> Self {
         Self {
-            agent: agent_until(stop, &self.agent),
+            agent: agent_until(stop, &self.agent, DefaultResolver::default()),
+            public: agent_until(stop, &self.public, PublicOnly::default()),
         }
     }
 }
@@ -255,8 +268,14 @@ impl Transport for HttpTransport {
         &self,
         url: &str,
         authorization: Option<&str>,
+        own_network: bool,
         timeout: Duration,
     ) -> Result<HttpAnswer, TransportError> {
+        let agent = if own_network {
+            &self.agent
+        } else {
+            &self.public
+        };
         let started = Instant::now();
         let mut at = url.to_owned();
         // Whether every step so far was for good.
@@ -264,7 +283,11 @@ impl Transport for HttpTransport {
         for _ in 0..=MAX_REDIRECTS {
             let left = timeout.saturating_sub(started.elapsed());
             let allowed = authorization.filter(|_| keeps_login(url, &at));
-            let mut answer = self.get_one(&at, allowed, left)?;
+            // Behind a proxy no name is looked up here, but an address written as one is.
+            if !own_network && is_inside(&at) {
+                return Err(TransportError::NotPublic);
+            }
+            let mut answer = get_one(agent, &at, allowed, left)?;
             let Some(next) = answer.leads_to.take() else {
                 answer.read.moved_to = (for_good && at != url).then_some(at);
                 return Ok(answer.read);
@@ -304,54 +327,108 @@ fn keeps_login(first: &str, next: &str) -> bool {
     }
 }
 
-impl HttpTransport {
-    /// Asks one address, following nothing.
-    fn get_one(
+/// An agent of `config` that connects only to public addresses
+/// (docs/specs/catalog/copy-cataloging.md, item 22).
+fn public_agent(config: ureq::config::Config) -> ureq::Agent {
+    ureq::Agent::with_parts(config, DefaultConnector::default(), PublicOnly::default())
+}
+
+/// Looks up a name and keeps its public addresses, so that the address checked is the one
+/// connected to, on every redirection too.
+#[derive(Debug, Default)]
+struct PublicOnly(DefaultResolver);
+
+/// A name whose addresses are all inside a private network.
+#[derive(Debug, thiserror::Error)]
+#[error("the address is inside a private network")]
+struct NotPublic;
+
+impl Resolver for PublicOnly {
+    fn resolve(
         &self,
-        url: &str,
-        authorization: Option<&str>,
-        timeout: Duration,
-    ) -> Result<Answered, TransportError> {
-        let within = |step| limit_of(step, url.starts_with("https://"), timeout);
-        let mut request = self.agent.get(url);
-        if let Some(authorization) = authorization {
-            request = request.header("Authorization", authorization);
+        uri: &Uri,
+        config: &ureq::config::Config,
+        timeout: NextTimeout,
+    ) -> Result<ResolvedSocketAddrs, ureq::Error> {
+        let found = self.0.resolve(uri, config, timeout)?;
+        // The proxy of the library is its own, and usually inside its network.
+        if config.proxy().is_some_and(|proxy| proxy.uri() == uri) {
+            return Ok(found);
         }
-        let mut response = request
-            .config()
-            .max_redirects(0)
-            .max_redirects_will_error(false)
-            .timeout_global(Some(timeout))
-            .timeout_resolve(Some(within(TestStep::Name)))
-            .timeout_connect(Some(within(TestStep::Connection)))
-            .build()
-            .call()
-            .map_err(|error| unanswered(&error))?;
-        let status = response.status().as_u16();
-        let leads_to = matches!(status, 301 | 302 | 303 | 307 | 308)
-            .then(|| response.headers().get("location")?.to_str().ok())
-            .flatten()
-            .and_then(|next| Some(url::Url::parse(url).ok()?.join(next).ok()?.into()));
-        let retry_after = response
-            .headers()
-            .get("retry-after")
-            .and_then(|value| retry_after(value.to_str().ok()?, Timestamp::now()));
-        let body = response
-            .body_mut()
-            .with_config()
-            .limit(u64::try_from(MAX_RESPONSE_BYTES).unwrap_or(u64::MAX))
-            .read_to_vec()
-            .map_err(|error| unanswered(&error))?;
-        Ok(Answered {
-            read: HttpAnswer {
-                status,
-                body,
-                retry_after,
-                moved_to: None,
-            },
-            leads_to,
-        })
+        let mut public = self.empty();
+        for address in found.iter().filter(|address| is_public(address.ip())) {
+            public.push(*address);
+        }
+        if public.is_empty() {
+            return Err(io::Error::other(NotPublic).into());
+        }
+        Ok(public)
     }
+}
+
+/// Whether the host of `url` is written as an address that is not public.
+fn is_inside(url: &str) -> bool {
+    let host = url::Url::parse(url).ok();
+    match host.as_ref().and_then(url::Url::host) {
+        Some(url::Host::Ipv4(address)) => !is_public(address.into()),
+        Some(url::Host::Ipv6(address)) => !is_public(address.into()),
+        Some(url::Host::Domain(_)) | None => false,
+    }
+}
+
+/// Whether `error` was caused by an `E`.
+fn is_cause<E: std::error::Error + 'static>(error: &io::Error) -> bool {
+    error
+        .get_ref()
+        .is_some_and(<dyn std::error::Error + Send + Sync>::is::<E>)
+}
+
+/// Asks one address, following nothing.
+fn get_one(
+    agent: &ureq::Agent,
+    url: &str,
+    authorization: Option<&str>,
+    timeout: Duration,
+) -> Result<Answered, TransportError> {
+    let within = |step| limit_of(step, url.starts_with("https://"), timeout);
+    let mut request = agent.get(url);
+    if let Some(authorization) = authorization {
+        request = request.header("Authorization", authorization);
+    }
+    let mut response = request
+        .config()
+        .max_redirects(0)
+        .max_redirects_will_error(false)
+        .timeout_global(Some(timeout))
+        .timeout_resolve(Some(within(TestStep::Name)))
+        .timeout_connect(Some(within(TestStep::Connection)))
+        .build()
+        .call()
+        .map_err(|error| unanswered(&error))?;
+    let status = response.status().as_u16();
+    let leads_to = matches!(status, 301 | 302 | 303 | 307 | 308)
+        .then(|| response.headers().get("location")?.to_str().ok())
+        .flatten()
+        .and_then(|next| Some(url::Url::parse(url).ok()?.join(next).ok()?.into()));
+    let retry_after = response
+        .headers()
+        .get("retry-after")
+        .and_then(|value| retry_after(value.to_str().ok()?, Timestamp::now()));
+    let body = response
+        .body_mut()
+        .with_config()
+        .limit(u64::try_from(MAX_RESPONSE_BYTES).unwrap_or(u64::MAX))
+        .read_to_vec()
+        .map_err(|error| unanswered(&error))?;
+    Ok(Answered {
+        read: HttpAnswer {
+            status,
+            body,
+            retry_after,
+            moved_to: None,
+        },
+        leads_to,
+    })
 }
 
 /// The wait a `Retry-After` of `value` asks for at `now`: seconds, or the date it ends.
@@ -384,13 +461,9 @@ fn unanswered(error: &ureq::Error) -> TransportError {
                 step: TestStep::Search,
             },
             io::ErrorKind::ConnectionRefused => TransportError::NotListening,
+            _ if is_cause::<NotPublic>(error) => TransportError::NotPublic,
             // The TLS library reports a certificate it refuses as the cause of an I/O error.
-            _ if error
-                .get_ref()
-                .is_some_and(<dyn std::error::Error + Send + Sync>::is::<rustls::Error>) =>
-            {
-                TransportError::Insecure
-            }
+            _ if is_cause::<rustls::Error>(error) => TransportError::Insecure,
             _ => TransportError::NoResponse,
         },
         _ => TransportError::NoResponse,
@@ -696,6 +769,8 @@ impl AuthoritySource for LoggedSources {
 
 #[cfg(test)]
 mod tests {
+    use std::net::TcpStream;
+
     use super::*;
 
     /// docs/specs/catalog/copy-cataloging.md, item 18.
@@ -743,17 +818,76 @@ mod tests {
         std::thread::spawn(move || {
             for answer in answers {
                 let (mut stream, _) = listener.accept().unwrap();
-                let mut request = Vec::new();
-                let mut part = [0_u8; 1024];
-                while !request.ends_with(b"\r\n\r\n") {
-                    let read = stream.read(&mut part).unwrap();
-                    request.extend(part.iter().take(read));
-                }
-                heard.send(String::from_utf8(request).unwrap()).unwrap();
-                stream.write_all(answer.as_bytes()).unwrap();
+                heard.send(served(&mut stream, &answer)).unwrap();
             }
         });
         (address, requests)
+    }
+
+    /// Reads one request of `stream` and answers it.
+    fn served(stream: &mut TcpStream, answer: &str) -> String {
+        let mut request = Vec::new();
+        let mut part = [0_u8; 1024];
+        while !request.ends_with(b"\r\n\r\n") {
+            let read = stream.read(&mut part).unwrap();
+            assert_ne!(read, 0, "the connection closed before a whole request");
+            request.extend(part.iter().take(read));
+        }
+        stream.write_all(answer.as_bytes()).unwrap();
+        String::from_utf8(request).unwrap()
+    }
+
+    /// A transport that goes through no proxy, whatever this computer has.
+    fn direct() -> HttpTransport {
+        let config = ureq::Agent::config_builder()
+            .proxy(None)
+            .http_status_as_error(false)
+            .build();
+        HttpTransport::of(&config)
+    }
+
+    /// docs/specs/catalog/copy-cataloging.md, items 22 and 22c.
+    #[test]
+    fn a_server_without_the_exception_leads_to_no_private_address() {
+        let limit = Duration::from_secs(20);
+        let found = "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nrows";
+        let (inside, asked) = answering(vec![found.to_owned()]);
+        let port = inside.port();
+        // A name, an address, and an address written so as not to look like one.
+        for host in ["localhost", "127.0.0.1", "127.1", "2130706433"] {
+            let answer = direct().get(&format!("http://{host}:{port}/a"), None, false, limit);
+            assert_eq!(answer, Err(TransportError::NotPublic), "{host}");
+        }
+        assert!(asked.try_recv().is_err(), "nothing was asked");
+        let url = format!("http://localhost:{port}/a");
+        assert_eq!(direct().get(&url, None, true, limit).unwrap().status, 200);
+        assert!(asked.recv_timeout(limit).unwrap().starts_with("GET /a "));
+
+        // The library's proxy is on its network: what is public goes through it, and what
+        // it says that the answer is inside is not followed.
+        let inwards = format!(
+            "HTTP/1.1 301 X\r\nLocation: http://127.0.0.1:{port}/a\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+        );
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let proxy = listener.local_addr().unwrap();
+        let asked = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let opened = served(&mut stream, "HTTP/1.1 200 OK\r\n\r\n");
+            (opened, served(&mut stream, &inwards))
+        });
+        let config = ureq::Agent::config_builder()
+            .proxy(Some(ureq::Proxy::new(&format!("http://{proxy}")).unwrap()))
+            .http_status_as_error(false)
+            .build();
+        let behind = HttpTransport::of(&config);
+        let answer = behind.get("http://sru.example.org/cat", None, false, limit);
+        assert_eq!(answer, Err(TransportError::NotPublic));
+        let (opened, request) = asked.join().unwrap();
+        assert!(
+            opened.starts_with("CONNECT sru.example.org:80 "),
+            "{opened}"
+        );
+        assert!(request.starts_with("GET /cat "), "{request}");
     }
 
     /// docs/specs/catalog/copy-cataloging.md, item 19a.
@@ -766,16 +900,10 @@ mod tests {
         };
         let found =
             || "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\nrows".to_owned();
-        let direct = HttpTransport {
-            agent: ureq::Agent::config_builder()
-                .proxy(None)
-                .http_status_as_error(false)
-                .build()
-                .into(),
-        };
+        let direct = direct();
         let get = |address: SocketAddr| {
             let url = format!("http://{address}/old?q=1");
-            direct.get(&url, Some("Basic c2VjcmV0"), Duration::from_secs(20))
+            direct.get(&url, Some("Basic c2VjcmV0"), true, Duration::from_secs(20))
         };
         let has_login = |request: &str| request.to_lowercase().contains("authorization: basic");
 
@@ -836,6 +964,7 @@ mod tests {
             country: None,
             state: ServerState::InUse,
             login: ServerLogin::default(),
+            own_network: true,
         };
         let z3950 = silent();
         let entries = [
@@ -861,9 +990,6 @@ mod tests {
             ),
         ];
         let stop = Stop::default();
-        let direct = HttpTransport {
-            agent: ureq::Agent::config_builder().proxy(None).build().into(),
-        };
         let servers = entries
             .iter()
             .zip(1..)
@@ -871,7 +997,7 @@ mod tests {
             .collect();
         let sources = DraftSources::new(
             servers,
-            direct.for_search(&stop),
+            direct().for_search(&stop),
             TcpDialer { stop: stop.clone() },
         );
         let query = DraftQuery::new(&TypedQuery {

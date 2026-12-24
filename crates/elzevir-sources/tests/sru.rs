@@ -43,6 +43,7 @@ impl Transport for Recorded {
         &self,
         url: &str,
         authorization: Option<&str>,
+        _: bool,
         timeout: Duration,
     ) -> Result<HttpAnswer, TransportError> {
         self.asked.lock().unwrap().push((url.to_owned(), timeout));
@@ -78,6 +79,7 @@ fn server(name: &str, url: &str) -> SruServer {
             (DraftField::Title, "dc.title".to_owned()),
             (DraftField::Any, "cql.anywhere".to_owned()),
         ]),
+        own_network: false,
         credentials: Credentials::default(),
     }
 }
@@ -425,6 +427,7 @@ impl Transport for TenAtATime {
         &self,
         url: &str,
         _: Option<&str>,
+        _: bool,
         timeout: Duration,
     ) -> Result<HttpAnswer, TransportError> {
         let number = |name: &str| -> u32 {

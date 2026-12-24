@@ -153,6 +153,8 @@ struct DraftSourceEntry {
     login: Option<String>,
     /// Whether it asks for a password, which is typed on the screen and never here.
     needs_password: Option<bool>,
+    /// Whether it is on the library's own network (item 22).
+    own_network: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -242,6 +244,7 @@ impl DraftSourceEntry {
                     PasswordState::None
                 },
             },
+            own_network: self.own_network.unwrap_or_default(),
         }
         .checked()
         .map_err(|problem| problem.to_string())
@@ -714,6 +717,9 @@ struct LongOverdue {
     max_days: Option<u32>,
     /// End the loan even without charging; off when absent.
     mark_returned: Option<bool>,
+    /// Lost statuses whose Items the run leaves alone; none when absent.
+    #[serde(default)]
+    skip_lost_statuses: Vec<i64>,
 }
 
 impl LongOverdue {
@@ -730,6 +736,7 @@ impl LongOverdue {
             lost_status,
             charge: self.charge.unwrap_or(false),
             mark_returned: self.mark_returned.unwrap_or(false),
+            skip_lost_statuses: self.skip_lost_statuses.clone(),
         })
     }
 }
@@ -2140,15 +2147,18 @@ mod tests {
                 lost_status: 1,
                 charge: false,
                 mark_returned: false,
+                skip_lost_statuses: Vec::new(),
             })
         );
         std::fs::write(
             &config,
-            "[circulation.long_overdue]\ndays = 60\nlost_status = 2\ncharge = true\n",
+            "[circulation.long_overdue]\ndays = 60\nlost_status = 2\ncharge = true\n\
+             skip_lost_statuses = [3, 4]\n",
         )
         .unwrap();
         let settings = load(dir.path()).unwrap().long_overdue.unwrap();
         assert_eq!((settings.lost_status, settings.charge), (2, true));
+        assert_eq!(settings.skip_lost_statuses, [3, 4]);
         std::fs::write(
             &config,
             "[circulation.long_overdue]\ndays = 60\nlost_status = 0\n",
