@@ -90,8 +90,10 @@ that you can cancel, with a spending limit set at the provider.
 ## Read photographs of a book
 
 1. Choose one publication's title or cataloging-in-publication pages. Use
-   one to three JPEGs in reading order, at most 2 MiB each and 4 MiB in all.
-   Each image must fit within 3,072 pixels per side and four million pixels.
+   one to three JPEGs in reading order. The browser makes large ones smaller
+   before sending, to at most 2 MiB each and 4 MiB in all, within 3,072 pixels per
+   side and four million pixels. With scripts turned off, choose images
+   already within these limits.
    Crop out faces, personal notes and borrower details. Removing file
    metadata does not hide what appears on the page.
 2. Check the privacy notice before sending. Compare the transcription

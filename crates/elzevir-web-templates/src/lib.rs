@@ -98,6 +98,7 @@ mod staff_desk_record;
 mod staff_detail_lines;
 mod staff_donors;
 mod staff_duplicates;
+mod staff_gifts;
 mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_koha_switch;
@@ -108,6 +109,7 @@ pub use staff_capture::StaffCapture;
 mod patron_sections;
 mod relation_map;
 mod staff_account;
+mod staff_call_audit;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
@@ -287,6 +289,7 @@ pub use staff_budget_funds::{
 pub use staff_budget_move::{MoveTarget, MovedFundRow, StaffBudgetMove};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, HoursLine, StaffCalendar};
+pub use staff_call_audit::{CallAuditCount, CallAuditRow, StaffCallAudit};
 pub use staff_card_batches::{
     CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
 };
@@ -325,6 +328,10 @@ pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDono
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_gifts::{
+    GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftTitleFields, GiftTitleRow, GiftTitleState,
+    GiftTitles, GiftView, StaffGiftEntries, StaffGiftEntry, StaffGiftTitle,
+};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
     StaffHoldQueues,
@@ -465,10 +472,10 @@ pub use staff_shelf_inventory::{
     StaffShelfSessions,
 };
 pub use staff_source_servers::{
-    ChosenServer, ImportedServer, KeptServer, ServerAction, ServerChoice, ServerConflict,
-    ServerForm, ServerImportPage, ServerIndex, ServerLink, ServerPreview, ServerRow, ServerTab,
-    ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer, SourceServerPage,
-    SourceServersPage, SourceSlot, StationSources,
+    ChosenServer, ImportedServer, KeptServer, SearchedServers, ServerAction, ServerChoice,
+    ServerConflict, ServerForm, ServerImportPage, ServerIndex, ServerLink, ServerPreview,
+    ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer,
+    SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
@@ -1670,6 +1677,7 @@ mod tests {
             include_str!("../templates/staff_items_found.html"),
             include_str!("../templates/facet_menus.html"),
             include_str!("../templates/shelf_line.html"),
+            include_str!("../templates/staff_call_audit.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),

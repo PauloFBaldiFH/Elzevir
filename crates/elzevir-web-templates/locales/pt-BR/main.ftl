@@ -83,7 +83,7 @@ help-failed = Ajuda indisponível. Confira se a sessão continua ativa e se voc�
 help-tab = Abre em nova aba
 help-search = No catálogo, busque por título, autor ou ISBN. Para combinar termos ou limitar o ano de publicação, abra a pesquisa avançada com Alt+K.
 help-advanced = Escolha um campo por linha. Use E para exigir os dois termos ou OU para aceitar qualquer um deles. Cada nova linha se combina com todas as anteriores. Pressione Enter para pesquisar.
-help-photos = Selecione de uma a três fotos JPEG de até 2 MiB cada e 4 MiB no total. Evite incluir dados pessoais na imagem. Confira a transcrição e o ISBN no livro antes de aprovar os campos.
+help-photos = Selecione de uma a três fotos JPEG. As grandes, como as de um celular, são reduzidas no navegador antes do envio. Evite incluir dados pessoais na imagem. Confira a transcrição e o ISBN no livro antes de aprovar os campos.
 help-daily = Um limite diário de pedidos à IA foi atingido. Você ainda pode consultar o catálogo, revisar resultados existentes ou catalogar manualmente. Novos pedidos voltam à meia-noite.
 help-settings = Na Central de IA você escolhe o provedor e digita a chave, testa os modelos e liga ou desliga cada função. As mudanças entram em vigor na hora, a não ser que o arquivo do servidor já tenha decidido.
 guided-label = Descreva uma nova busca no catálogo público
@@ -3757,6 +3757,9 @@ trail-part-vendor-purchasing = Endereço e dados de pedido e faturamento
 trail-donor-about = Doador { $name }
 trail-donor-gone = Doador número { $number }, apagado
 trail-donor-back = Voltar ao doador
+trail-gift-entry-about = Doação ou permuta { $name }
+trail-gift-entry-gone = Doação ou permuta número { $number }, apagada
+trail-gift-entry-back = Voltar à doação ou permuta
 trail-gifts-add-donor = Doador cadastrado
 trail-gifts-edit-donor = Doador alterado
 trail-gifts-erase-donor = Dados do doador apagados
@@ -4925,6 +4928,16 @@ draft-any = Qualquer campo
 draft-search = Buscar
 draft-back = ← Voltar
 draft-waiting = Buscando…
+draft-queued = Esperando a vez…
+draft-stop = Parar a busca
+draft-stopped = Não respondeu: a busca foi interrompida.
+draft-search-waiting = Buscando nos servidores…
+draft-search-stopped = Busca interrompida. As respostas que chegaram continuam abaixo.
+draft-search-ended = Busca encerrada: { $answered } de { $asked } { $asked ->
+    [one] servidor respondeu
+   *[other] servidores responderam
+}.
+draft-search-silent = Próximo passo: use as respostas que chegaram ou busque de novo mais tarde. Se um servidor continuar sem resposta, avise quem cuida da lista de servidores.
 draft-failed = A busca não chegou ao servidor.
 draft-found = { $total ->
     [one] 1 achado
@@ -11933,6 +11946,8 @@ donor-called-erased = Doador { $number }, dados apagados
 donor-registered = Doador número { $number }, cadastrado em { $day }.
 donor-withheld-note = Este doador é leitor da biblioteca, e sua conta não pode ver dados de leitores. Você pode alterar as notas da biblioteca sobre o doador.
 donor-erased-note = O nome, o endereço, os contatos e as notas deste doador foram apagados. Só ficou o número.
+donor-gifts = O que veio deste doador
+donor-gifts-new = Registrar uma doação deste doador
 donor-saved = O doador foi salvo.
 donor-erased = Os dados do doador foram apagados.
 donor-other-open = Abrir esse doador
@@ -11960,6 +11975,117 @@ donor-error-has-entries = { $count ->
     [one] Uma doação ou permuta tem este doador
    *[other] { $count } doações ou permutas têm este doador
 }, por isso ele fica. Para tirar os dados da pessoa, use "Apagar os dados".
+gifts-title = Doações e permutas
+gifts-add = Nova doação ou permuta
+gifts-hint = O que chegou à biblioteca sem compra: cada doação ou permuta, com seus títulos e o que foi feito deles. Quem doa está em
+gifts-empty = Ainda não há nada registrado. Quando alguém trouxer livros, registre a doação, anote os títulos e decida cada um: o que fica vira exemplar da biblioteca, e o que não fica diz para onde foi.
+gifts-of = Só o que veio de
+gifts-of-anyone = Ver de todos
+gifts-views = Quais doações e permutas
+gifts-waiting = Com título esperando
+gifts-all = Todas
+gifts-count = { $total ->
+    [0] Nenhuma encontrada.
+    [one] 1 doação ou permuta.
+   *[other] { $pages ->
+        [one] { $total } doações e permutas.
+       *[other] { $total } doações e permutas. Página { $page } de { $pages }.
+    }
+}
+gifts-pages = Páginas de doações e permutas
+gifts-back = Todas as doações e permutas
+gifts-new = Nova doação ou permuta
+gifts-deleted = A doação ou permuta número { $number } foi apagada.
+gift-entry = Doação ou permuta
+gift-title = Título de uma doação ou permuta
+gift-called = Doação { $number }
+gift-called-exchange = Permuta { $number }
+gift-anonymous = Sem nome
+gift-entry-part = Sobre esta doação ou permuta
+gift-kind = Como veio
+gift-kind-gift = Doação
+gift-kind-exchange = Permuta com outra biblioteca ou instituição
+gift-donor = Doador
+gift-donor-hint = Digite o nome ou o número do doador. Deixe em branco quando a pessoa preferir não ser identificada. Para quem ainda não tem cadastro:
+gift-donor-which = Qual é o doador?
+gift-donor-choice = { $name } ({ $kind }, número { $number })
+gift-branch = Biblioteca que recebeu
+gift-received-on = Recebida em
+gift-note = Observações para a equipe
+gift-note-hint = Esta observação é apagada junto com os dados do doador. Não escreva aqui número de documento.
+gift-saved = A doação ou permuta foi salva.
+gift-delete = Apagar esta doação ou permuta
+gift-delete-warning = Para uma registrada por engano. Ela vai embora com seus títulos, e isso não pode ser desfeito. Uma que tem título aceito não é apagada.
+gift-delete-confirm = Apagar
+gift-copies-waiting = Exemplares esperando
+gift-copies-accepted = Aceitos
+gift-copies-refused = Recusados
+gift-titles = Títulos
+gift-titles-none = Nenhum título anotado ainda.
+gift-titles-summary = Exemplares: { $waiting } esperando, { $accepted } aceitos, { $refused } recusados.
+gift-title-add = Anotar um título
+gift-title-add-hint = Leia o ISBN com o leitor de código de barras. Se o catálogo já tiver o livro, o título vem de lá. Se não, digite o título.
+gift-title-add-button = Incluir título
+gift-title-isbn = ISBN
+gift-title-title = Título
+gift-title-author = Autor
+gift-title-year = Ano
+gift-title-copies = Exemplares
+gift-title-added = Incluído: { $title }
+gift-title-decided = { $title }: { $decision }
+gift-title-removed = O título foi retirado.
+gift-title-edit = Corrigir o que foi anotado
+gift-title-items = Ver os exemplares
+gift-title-remove = Retirar este título
+gift-title-remove-warning = Para um título anotado por engano. O título que a biblioteca não vai guardar deve ser recusado, para que fique registrado para onde ele foi.
+gift-title-remove-confirm = Retirar o título
+gift-decision = Decisão
+gift-decision-waiting = Esperando
+gift-decision-accepted = Aceito em { $day }, { $items }
+gift-decision-items = { $count ->
+    [0] sem nenhum exemplar no catálogo
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+gift-decision-refused = Recusado em { $day }: { $destination }
+gift-refuse = Recusar este título
+gift-refuse-hint = Nenhum exemplar é criado. Dá para mudar de ideia depois.
+gift-refuse-confirm = Recusar o título
+gift-destination = Para onde vai
+gift-destination-returned = De volta para quem trouxe
+gift-destination-passed-on = Para outra biblioteca, escola ou pessoa
+gift-destination-discarded = Para a reciclagem
+gift-reopen = Pôr de volta à espera
+gift-reopen-hint = O título volta a esperar uma decisão, e pode ser aceito ou recusado.
+gift-accepted-hint = O título faz parte do acervo. Para decidir de novo, apague antes os exemplares criados a partir dele.
+gift-error-too-long = { $field }: no máximo { $limit } caracteres. Encurte e salve de novo.
+gift-error-not-yet = O dia em que chegou é depois de hoje. Corrija a data.
+gift-error-day = Diga em que dia chegou.
+gift-error-branch = Escolha a biblioteca que recebeu.
+gift-error-exchange = Uma permuta precisa dizer com quem foi feita. Digite o doador, ou escolha "Doação".
+gift-error-title = Digite o título do livro.
+gift-error-copies = Exemplares é um número de 1 a 1.000, e não mais do que chegou.
+gift-error-isbn = Este ISBN não é válido. Digite o título do livro, e corrija o ISBN ou deixe como está impresso.
+gift-error-isbn-new = O catálogo ainda não tem este ISBN. Digite o título do livro.
+gift-error-destination = Escolha para onde o título vai.
+gift-error-entry-gone = Esta doação ou permuta foi apagada.
+gift-error-title-gone = Este título foi retirado.
+gift-error-stale = Outra pessoa mudou isto enquanto a página estava aberta. Abra a página de novo e refaça a mudança.
+gift-error-donor-unknown = Nenhum doador tem este nome ou número. Confira, cadastre o doador, ou deixe o campo em branco quando a pessoa preferir não ser identificada.
+gift-error-donor-several = Mais de um doador tem isto no nome. Escolha um abaixo.
+gift-error-donor-erased = Os dados deste doador foram apagados, por isso ele não pode ser citado em outra doação. Deixe o campo em branco, ou cadastre o doador de novo.
+gift-error-full = Esta doação já tem 2.000 títulos. Registre outra para o restante.
+gift-error-accepted = Este título já foi aceito.
+gift-error-waiting = Este título já está esperando uma decisão.
+gift-error-has-accepted = { $count ->
+    [one] Um título foi aceito
+   *[other] { $count } títulos foram aceitos
+}, por isso esta doação ou permuta não é apagada: os exemplares dizem que vieram nela.
+gift-error-has-items = { $count ->
+    [one] Um exemplar criado a partir deste título ainda está no catálogo
+   *[other] { $count } exemplares criados a partir deste título ainda estão no catálogo
+}. Apague-os antes.
+gift-error-record-gone = Este registro não está mais no catálogo. Procure outro.
 
 vendors-title = Fornecedores
 vendors-add = Novo fornecedor
@@ -13044,6 +13170,32 @@ item-batches-error-empty = A lista não tem nenhum código de barras ou número 
 item-batches-error-too-many = A lista tem { $count } entradas distintas; uma lista aceita no máximo { $max }.
 item-batches-error-too-big = A lista passa de 1 MiB.
 item-batches-error-encoding = O arquivo não é texto UTF-8.
+call-audit-title = Conferir números de chamada
+call-audit-intro = Compara o número de chamada de cada exemplar com o que o perfil daria. Nada muda. Um número diferente pode ser uma escolha da biblioteca, então confira o livro antes de alterar.
+call-audit-back = Voltar aos lotes de exemplares
+call-audit-with = Comparar com
+call-audit-compare = Comparar
+call-audit-results = Resultados
+call-audit-all = Todos os exemplares
+call-audit-missing = Sem número de chamada
+call-audit-unreadable = Sem classificação que se possa ler
+call-audit-other-class = Outra classificação
+call-audit-other-ending = Mesma classificação, outro final
+call-audit-longer = O número do perfil com algo a mais no fim
+call-audit-written = Mesmo número, escrito de outro jeito
+call-audit-same = Mesmo número
+call-audit-unchecked = Não comparado
+call-audit-shared = Repetido em outro livro
+call-audit-shared-with = Outros livros com este número: { $count }. Por exemplo, “{ $title }”.
+call-audit-no-profile = Nenhum perfil vale para este exemplar.
+call-audit-saved = No livro
+call-audit-proposed = Pelo perfil
+call-audit-result = Resultado
+call-audit-reason = Motivo
+call-audit-empty = Nenhum exemplar tem este resultado.
+call-audit-download = Baixar estes exemplares (CSV)
+call-audit-file = numeros-de-chamada.csv
+call-audit-pin = Marca dos perfis e das tabelas de autor usados: { $mark }. Ela muda quando um deles muda.
 item-batches-change = Alterar estes exemplares
 item-batches-change-hint = Cada campo começa em "Sem alteração". Escolha um valor, ou Limpar para esvaziá-lo. Cada exemplar é conferido sozinho: o que falhar é apontado e os outros mudam.
 item-batches-keep = Sem alteração
@@ -13204,7 +13356,9 @@ item-batches-keep-order = Uma linha de pedido não cancelada compra este registr
 
 capture-photos-open = Ler fotografias
 capture-photos-privacy = Escolha a folha de rosto ou a ficha catalográfica de uma única publicação. Ao enviar, você compartilha as imagens com o provedor de IA da biblioteca. Evite fotografar dados pessoais.
-capture-photos-files = Selecione de 1 a 3 imagens JPEG, até 2 MiB por imagem e 4 MiB no total
+capture-photos-files = Selecione de 1 a 3 fotografias em JPEG
+capture-photos-size = Fotografias grandes, como as de um celular, são reduzidas neste navegador antes do envio.
+capture-photos-limits = Este navegador está com os scripts desligados. Escolha imagens de até 2 MiB cada uma e 4 MiB no total.
 capture-photos-read = Enviar para transcrição
 capture-photos-wait = Abrindo a transcrição…
 capture-photos-result = Transcrição das fotografias
