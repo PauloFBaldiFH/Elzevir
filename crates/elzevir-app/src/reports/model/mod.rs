@@ -14,6 +14,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::projections::Owner;
+use crate::accounts::LineKind;
 use crate::holds::{HoldChannel, HoldStanding};
 use crate::material::{CarrierKind, ContentKind};
 use crate::staff::Permission;
@@ -257,8 +258,8 @@ pub enum FixedList {
 
 impl FixedList {
     /// What this value is called whatever the language: its BIBFRAME class or property or,
-    /// for the content and the carrier, its name in the search index. Where a hold stands and
-    /// how it came have a word of their own. Days, months, and main classes are numbers already.
+    /// for the content and the carrier, its name in the search index. Where a hold stands,
+    /// how it came, and what an account line is have a word of their own. Days, months, and main classes are numbers already.
     #[must_use]
     pub fn term(self, code: u8) -> Option<&'static str> {
         match self {
@@ -282,6 +283,9 @@ impl FixedList {
             Self::HoldChannel => (HoldChannel::ALL.iter())
                 .find(|channel| channel.code() == code)
                 .map(|channel| channel.term()),
+            Self::AccountLineKind => (LineKind::all())
+                .find(|kind| kind.number() == code)
+                .map(LineKind::term),
             Self::Weekday | Self::MonthOfYear | Self::MainClass => None,
         }
     }
