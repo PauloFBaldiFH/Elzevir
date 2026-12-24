@@ -7,6 +7,7 @@
 use std::collections::BTreeMap;
 
 use elzevir_data::vocabulary;
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::catalog::{
     AgentKind, AuthorityLinkKind, IdentifierKind, InstanceId, ItemId, NamePartKind, NoteKind,
     SubjectKind, WorkId, WorkRelationKind,
@@ -387,6 +388,7 @@ impl Reader<'_> {
             enumeration: None,
             chronology: None,
             acquired_on: None,
+            source: None,
             status: ItemStatus::default(),
             description: Description {
                 classes: classes(node, "Item"),
@@ -432,12 +434,14 @@ impl Reader<'_> {
                     item.chronology = labelled(object, "Chronology");
                 }
                 "immediateAcquisition" => {
-                    item.acquired_on = match object {
-                        Object::Node(acquisition) => bf_values(acquisition, "date")
+                    if let Object::Node(acquisition) = object {
+                        item.acquired_on = bf_values(acquisition, "date")
                             .find_map(plain)
-                            .map(str::to_owned),
-                        _ => None,
-                    };
+                            .map(str::to_owned);
+                        // Another system's words for it are not guessed from.
+                        item.source =
+                            label(acquisition).and_then(|label| ItemSource::from_name(&label));
+                    }
                 }
                 "usageAndAccessPolicy"
                     if item.policy.is_empty() && labelled(object, "UsePolicy").is_some() =>

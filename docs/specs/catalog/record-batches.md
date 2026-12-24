@@ -6,7 +6,8 @@ A library writes "Ed. Atica" in 500 records and wants "Ática"; a donation of 30
 
 - **PR 1:** the change as a command, in slices, with the measurement of 500 and 5,000 records (items 1 to 25).
 - **PR 2:** the screen, with the choice of the records and the preview.
-- **PR 3:** saved templates, and undoing by the number of the batch.
+- **PR 3:** undoing by the number of the batch, and the list of batches.
+- **PR 4:** saved templates, and how long what is kept for the undoing lasts.
 
 ## 1. Behavior
 
@@ -57,6 +58,17 @@ A library writes "Ed. Atica" in 500 records and wants "Ática"; a donation of 30
 31. **The result** is a page of its own, `/equipe/acervo/registros/lote/{number}`: the number of the batch, who and when, what was asked, how many changed, how many were already right, and every record left out with its reason and a link to it. It reads the register, so it opens again later. A batch that stopped midway says so, and how many records it had not reached or were already right.
 32. When no record would change, the preview says it and has no button.
 33. A form left with something typed warns before it is lost.
+
+### Undoing (PR 3)
+
+34. **Undoing a batch**, `catalog.undo_batch`, gives each record it changed what the property said before. It goes in slices of 50, under the same number, and asks for the same permission. When no record is waiting, the batch says who undid it and when, and is not undone again. A batch that stopped midway can be undone, and from then on takes no more changes.
+35. **Each record is a part** (ADR 0026, decision 9). It goes back when the property is still as the batch left it. A record where the property changed since stays as it is and is listed with that reason, and so does one that is no longer in the catalog. A change of another property, a loan or a return stands in nobody's way and is not touched. Of two batches over one property, the last is undone first.
+36. **The whole property goes back**: the order of the values, the main entry, the visibility of a note, the word a title starts at. What no longer fits follows the undoing of a save ([undo](undo.md), item 12): an authority deleted since is created again with the heading it had; for one merged since, the one that stayed takes its place; a relation to a Work that is gone is left out. In the last two cases the record is listed, for someone to look at it.
+37. **An undoing that stopped midway** is asked again and goes on: a record already looked at is not touched twice.
+38. **The page of the undoing**, `/equipe/acervo/registros/lote/{number}/desfazer`, reached from the page of the batch, writes nothing. It says what the batch changed, how many records go back and which stay, with the reason, and its button says the number, "Undo in 480 records". The function is the one of the writer. When none can go back it says so and has no button. A record that someone changes between the page and the button stays and is listed at the end, so nothing is lost and nothing has to be confirmed again.
+39. **What follows** is what follows from the change (item 21): the versions go up, the Instances are reindexed and the quality rules read again. The History of each record that went back says "Undid batch 12", and the audit log has a line for each slice.
+40. **After it**, the page of the batch says that it was undone, by whom and when, how many records went back, and lists the ones that stayed.
+41. **The list of batches**, `/equipe/acervo/registros/lotes`, has every batch of this kind, the newest first, 50 to a page with the total: its number, what it changed, who and when, how many of how many records, and whether it stopped midway or was undone. It is where the number is found again, from the hub of the Catalog and from the page of a new batch.
 
 ## 2. Origin in Koha
 
