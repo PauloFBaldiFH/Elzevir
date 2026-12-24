@@ -3,15 +3,14 @@
 
 use std::sync::Arc;
 
-use super::questions::Saved;
 use super::{HistoryQuery, Input, access, screen};
 use crate::{AppState, render};
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::reports::studio::{Definition, Draft, PreviewError};
-use elzevir_app::reports::{ReportReader, definition};
-use elzevir_app::staff::{Permission, StaffId};
+use axum::response::{IntoResponse, Response};
+use elzevir_app::reports::definition;
+use elzevir_app::reports::studio::Definition;
+use elzevir_app::staff::Permission;
 use serde::{Deserialize, Serialize};
 
 const MAX_FILE: usize = 32 * 1024;
@@ -114,28 +113,6 @@ async fn read_file(form: &mut Multipart) -> Result<ReportFile, StatusCode> {
     Ok(file)
 }
 
-/// Saves a definition of version 2 as a new report of the operator, and says where it runs.
-/// A conflict is a title the library has already, or a full library.
-pub(super) async fn keep(
-    reader: Arc<dyn ReportReader>,
-    operator: StaffId,
-    name: String,
-    body: String,
-) -> Result<String, StatusCode> {
-    let draft = Draft {
-        id: 0,
-        name,
-        revision: 0,
-        mode: "blocks".into(),
-        body,
-    };
-    match tokio::task::spawn_blocking(move || reader.save_draft(operator, draft)).await {
-        Ok(Ok(id)) => Ok(Saved::Own(id).address()),
-        Ok(Err(PreviewError::Refused | PreviewError::Told(_))) => Err(StatusCode::CONFLICT),
-        _ => Err(StatusCode::SERVICE_UNAVAILABLE),
-    }
-}
-
 pub(super) async fn import(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -167,7 +144,6 @@ pub(super) async fn import(
         ..Input::default()
     };
     match file.definition {
-        // The editor cannot show it, so it goes to the library and opens from there.
         Body::Blocks(Blocks::Version2(report)) => {
             let Ok(body) = serde_json::to_string(&report) else {
                 return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -175,13 +151,7 @@ pub(super) async fn import(
             if definition::Definition::read(&body).is_err() {
                 return invalid(StatusCode::UNPROCESSABLE_ENTITY);
             }
-            return match keep(reader, account.id, input.name, body).await {
-                Ok(address) => Redirect::to(&address).into_response(),
-                Err(StatusCode::CONFLICT) => {
-                    refused(StatusCode::CONFLICT, "studio-import-not-saved")
-                }
-                Err(status) => status.into_response(),
-            };
+            input.definition = body;
         }
         Body::Blocks(Blocks::Version1(blocks)) => {
             if blocks.branch_sql().is_some() {
@@ -216,9 +186,5 @@ pub(super) async fn import(
             input.mode = "sql".into();
         }
     }
-    let page = match super::editor(&state, &session, &account, &input).await {
-        Ok(page) => page,
-        Err(status) => return status.into_response(),
-    };
-    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+    super::start(&state, &session, &account, &input, None).await
 }

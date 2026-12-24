@@ -316,7 +316,7 @@ pub struct ReportStudio<'a> {
 }
 
 /// A saved definition: ID, title, current revision, authoring mode, UTC save time, whether it
-/// is a favorite, category, and whether the editor of this page opens it.
+/// is a favorite, category, and whether the form of this page opens it, not the block editor.
 pub type StudioSaved = (i64, String, i64, String, String, bool, String, bool);
 
 /// Read-only revision history of a saved report.

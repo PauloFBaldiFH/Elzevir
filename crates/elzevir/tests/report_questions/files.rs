@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, csrf, request, sign_in, start};
-use super::{STUDIO, import, run, shelve, stacks};
+use super::{STUDIO, keep, run, shelve, stacks};
 
 /// Every Item of the branches asked for.
 fn shelf_list() -> Value {
@@ -69,7 +69,7 @@ fn a_report_is_downloaded_whole_in_the_order_and_with_the_answers_of_the_page() 
     stacks(&db);
     let (_server, addr) = start(data.path());
     let sender = sign_in(addr, "sender");
-    let named = import(addr, &sender, "Estante: preços", &shelf_list());
+    let named = keep(addr, &sender, "Estante: preços", &shelf_list());
     assert_status(&named, 303);
     let path = format!("{STUDIO}/1/rodar");
     let page = run(addr, &sender, &path, "q.branch=72&size=20&sort=-1");
@@ -145,7 +145,7 @@ fn a_file_is_refused_on_the_page_with_what_to_do() {
     stacks(&db);
     let (_server, addr) = start(data.path());
     let (sender, recipient) = (sign_in(addr, "sender"), sign_in(addr, "recipient"));
-    assert_status(&import(addr, &sender, "Shelf", &shelf_list()), 303);
+    assert_status(&keep(addr, &sender, "Shelf", &shelf_list()), 303);
     let own = format!("{STUDIO}/1/rodar");
     let history = request(addr, "GET", &format!("{STUDIO}/1/historico"), &sender, "");
     let headers = format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n");
@@ -201,7 +201,7 @@ fn a_file_of_300_000_lines_has_them_all_and_takes_no_more_memory() {
     shelve(&db, LINES);
     let (server, addr) = start(data.path());
     let sender = sign_in(addr, "sender");
-    assert_status(&import(addr, &sender, "Shelf", &shelf_list()), 303);
+    assert_status(&keep(addr, &sender, "Shelf", &shelf_list()), 303);
     let path = format!("{STUDIO}/1/rodar");
     let every = "q.branch=71&q.branch=72";
     let page = run(addr, &sender, &path, every);
