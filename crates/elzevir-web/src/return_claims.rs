@@ -46,7 +46,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
 /// Whether the operator reads and settles claims: at the desk, with the reads connected.
 pub(crate) fn hears_claims(state: &AppState, session: &ActiveSession) -> bool {
     crate::staff_bar::circulates(state, session)
-        && state.return_claims.is_some()
+        && state.loan_words.claims.is_some()
         && state.item_statuses.is_some()
 }
 
@@ -61,7 +61,8 @@ struct Desk {
 
 fn open(state: &AppState, headers: &HeaderMap) -> Result<Desk, Box<Response>> {
     let (session, patrons, loans) = crate::circulation::open(state, headers)?;
-    let (Some(claims), Some(statuses)) = (state.return_claims.clone(), state.item_statuses.clone())
+    let (Some(claims), Some(statuses)) =
+        (state.loan_words.claims.clone(), state.item_statuses.clone())
     else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
@@ -532,7 +533,7 @@ pub(crate) async fn on_record(
     patron: PatronId,
     mut loans: Vec<LoanLine>,
 ) -> (Vec<LoanLine>, PatronClaims) {
-    let Some(reader) = state.return_claims.clone() else {
+    let Some(reader) = state.loan_words.claims.clone() else {
         return (loans, PatronClaims::default());
     };
     let read = tokio::task::spawn_blocking(move || {
