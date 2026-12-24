@@ -1008,9 +1008,10 @@ fn a_count_of_a_grouped_report_of_the_corpus_opens_its_rows() {
             }}
         }}),
     ];
-    let mut found = Opened::default();
-    let mut corpus = 0;
+    let mut corpus = Opened::default();
+    let mut reports = 0;
     for sample in samples.into_iter().chain(desk) {
+        let of_corpus = sample["name"].as_str().unwrap().starts_with("C-");
         let text = sample["definition"].to_string();
         let report = definition::open(&text).unwrap();
         let answers: Vec<_> = (report.questions())
@@ -1023,11 +1024,13 @@ fn a_count_of_a_grouped_report_of_the_corpus_opens_its_rows() {
                 }]
             })
             .collect();
-        let grouped = found.every_number(&db, &text, &answers);
-        corpus += usize::from(grouped && sample["name"].as_str().unwrap().starts_with("C-"));
+        // The other samples are drawn, so how many numbers they have changes with the model.
+        let mut others = Opened::default();
+        let found = if of_corpus { &mut corpus } else { &mut others };
+        reports += usize::from(found.every_number(&db, &text, &answers) && of_corpus);
     }
-    assert_eq!(corpus, 8);
-    assert!(found.numbers > 40, "{}", found.numbers);
+    assert_eq!(reports, 8);
+    assert!(corpus.numbers > 10, "{}", corpus.numbers);
 }
 
 /// How many numbers opened their rows, all as many as each said.

@@ -386,7 +386,8 @@ fn sees(entity: EntityId, path: &Path, may: &BTreeSet<Permission>) -> bool {
             return false;
         };
         at = relation.target;
-        if (at.entity().needs).is_some_and(|needed| !may.contains(&needed)) {
+        let needs = at.entity().needs;
+        if !needs.is_empty() && !needs.iter().any(|one| may.contains(one)) {
             return false;
         }
     }
