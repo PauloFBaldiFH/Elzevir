@@ -194,7 +194,7 @@ pub(crate) fn add_return_claim_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &RETURN_CLAIM_COLUMNS)
 }
 
-/// The rest of the group (migration 314; return-claims.md, items 12, 15 and 16): the term of
+/// The rest of the group (migration 315; return-claims.md, items 12, 15 and 16): the term of
 /// an open claim, the number that warns, and how long a settled one is kept.
 const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     (
@@ -214,7 +214,7 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 314: adds the columns of the term, the warning and the keeping of claims that
+/// Migration 315: adds the columns of the term, the warning and the keeping of claims that
 /// the row lacks.
 pub(crate) fn add_return_claim_days_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &RETURN_CLAIM_DAYS_COLUMNS)

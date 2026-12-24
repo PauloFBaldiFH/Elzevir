@@ -1317,7 +1317,9 @@ const MIGRATIONS: &[&str] = &[
     // 313: the languages of the OPAC and where it shows the choice (language.md, item 15),
     // columns added by `appearance::add_language_columns` when missing.
     "SELECT 1;",
-    // 314: the term, the warning and the keeping of claims (return-claims.md), columns added
+    // 314: the permission of the tasks (tasks.md, item 20), to who has the installation's.
+    include_str!("task_permission.sql"),
+    // 315: the term, the warning and the keeping of claims (return-claims.md), columns added
     // by `circulation_settings::add_return_claim_days_columns` when missing.
     "SELECT 1;",
 ];
@@ -1516,7 +1518,7 @@ const RENEWED_NOTICE_VERSION: i64 = 312;
 /// The migration of the languages of the OPAC (W4-10).
 const OPAC_LANGUAGES_VERSION: i64 = 313;
 /// The migration of the term, the warning and the keeping of those claims (W3-19).
-const RETURN_CLAIM_DAYS_VERSION: i64 = 314;
+const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
