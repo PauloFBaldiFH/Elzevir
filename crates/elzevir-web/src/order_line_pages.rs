@@ -3,7 +3,6 @@
 //! 16 and 24): the record search that starts a line, a line's page with its prices and
 //! form, and the rows a basket's page lists.
 
-use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axum::Form;
@@ -12,7 +11,6 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::baskets::{BasketId, StoredBasket};
 use elzevir_app::catalog::NewRecord;
-use elzevir_app::listing::scanned_isbn;
 use elzevir_app::order_line_items::{OrderItems, made_on_ordering};
 use elzevir_app::order_lines::{
     FromSuggestion, FundCheck, FundWarned, LineChangeRefusal, LineCommand, LineId, LineOrder,
@@ -48,20 +46,17 @@ use crate::circulation::{now, ok, refused};
 use crate::currencies::shown_rate;
 use crate::order_line_items::{self, ItemsTyped};
 use crate::order_line_record::{TypedRecord, duplicates, field_of};
-use crate::order_line_source::{self, Asked};
+use crate::order_line_source::{self, Asked, RecordSearch};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::serials::patterns::today;
 use crate::session::ActiveSession;
 use crate::suggestion_cost::fund_groups;
 use crate::vendor_purchasing::scaled_text;
-use crate::{AppState, move_search, render};
+use crate::{AppState, render};
 
 /// Where the lines' pages are.
 const LINES: &str = "/equipe/aquisicao/linhas";
-
-/// How many records the search offers.
-const CHOICES: usize = 10;
 
 /// Most accepted suggestions the record search lists (item 14).
 const SUGGESTIONS: usize = 50;
@@ -1370,55 +1365,28 @@ async fn pick(
     asked: Asked,
 ) -> Response {
     let search: String = search.trim().chars().take(MAX_SEARCH_CHARS).collect();
-    let index = Arc::clone(&state.inner.opac.index);
-    let text = search.clone();
-    let hits = tokio::task::spawn_blocking(move || {
-        if text.is_empty() {
-            Ok(Vec::new())
-        } else {
-            move_search::hits(&*index, &text)
-        }
-    })
-    .await;
-    let Ok(Ok(hits)) = hits else {
-        return unavailable();
-    };
     let action = new_line_of(basket.id);
-    let Ok(known) = order_line_source::known_isbn(state, &search).await else {
-        return unavailable();
-    };
-    let registro = asked.form(&action, "registro");
-    let mut seen = BTreeSet::new();
-    let choices: Vec<OrderLineChoice> = hits
-        .into_iter()
-        .filter(|hit| seen.insert(hit.instance))
-        .take(CHOICES)
-        .map(|hit| OrderLineChoice {
-            url: format!("{registro}{}", hit.instance.0),
-            detail: [hit.main_contributor, hit.date]
-                .into_iter()
-                .flatten()
-                .collect::<Vec<_>>()
-                .join(" · "),
-            title: hit.title,
-        })
-        .collect();
-    // An ISBN of one record is that record: its form comes at once (item 13a).
-    if let Some(known) = known
-        && choices.len() < 2
-    {
-        return Redirect::to(&format!("{registro}{}", known.0)).into_response();
-    }
-    let at_once = choices.is_empty() && scanned_isbn(&search).is_some();
-    let sources = order_line_source::sources(
+    let Ok(RecordSearch {
+        choices,
+        sources,
+        only,
+    }) = order_line_source::look(
         state,
         opened.session.identity.id,
         &action,
         &search,
         asked,
-        at_once,
+        true,
     )
-    .await;
+    .await
+    else {
+        return unavailable();
+    };
+    // An ISBN of one record is that record: its form comes at once (item 13a).
+    if let Some(known) = only {
+        let form = asked.form(&action, "registro");
+        return Redirect::to(&format!("{form}{}", known.0)).into_response();
+    }
     let reader = Arc::clone(lines);
     let accepted = match blocking(move || reader.accepted_suggestions(SUGGESTIONS)).await {
         Ok(accepted) => accepted,
