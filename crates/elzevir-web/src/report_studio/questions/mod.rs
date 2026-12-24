@@ -325,7 +325,7 @@ async fn open(
         let kept = match saved {
             Saved::Own(id) => from.kept_results(operator, id, today)?,
             // A copy of one's own keeps its results.
-            Saved::Received(..) | Saved::Unsaved => Vec::new(),
+            Saved::Received(..) | Saved::Unsaved | Saved::List => Vec::new(),
         };
         let questions = Questions::load(&words.inner.i18n, from.as_ref(), &report, &permissions)?;
         Ok::<_, ReportError>(Some((draft, Some((report, questions, kept)))))

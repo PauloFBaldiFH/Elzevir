@@ -16,7 +16,7 @@ use elzevir_app::reports::kept::{
     Answered, Content, Keep, KeepError, KeptPage, KeptResult, MOST_BYTES, MOST_LINES, MOST_PATRONS,
     OpenError, ResultId, Whole,
 };
-use elzevir_app::reports::run::{ReportPage, RunError, drawn as chart_lines};
+use elzevir_app::reports::run::{Keys, ReportPage, RunError, drawn as chart_lines};
 use elzevir_app::reports::studio::{Cell, Download, Operation, PreviewError, Run, RunRevision};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{I18n, KeptRow, ReportKept, ReportRunLines};
@@ -400,6 +400,7 @@ async fn answer(state: &AppState, reading: &Reading, typed: &Typed) -> Response 
                 totals: content.totals.clone(),
                 drawn,
                 branches: content.branches.clone(),
+                keys: Keys::default(),
                 personal: Vec::new(),
             };
             let mut lines = Runs::Blocks(Arc::new(report)).shown(t, view, whole, Vec::new(), file);
