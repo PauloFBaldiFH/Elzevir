@@ -17,7 +17,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::cached::CachedStatements;
 use crate::catalog::{record_changed, refused};
-use crate::{CommandFailed, StoreError, WriteTx};
+use crate::{CommandFailed, StoreError, WriteTx, spine_labels};
 
 type Failed = CommandFailed<WriteRefusal>;
 
@@ -44,7 +44,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CallBatchCommand) -> Result<Cata
         } => {
             check_slice(numbers).map_err(refuse)?;
             going_on(tx.connection(), *batch, rules)?;
-            let mut slice = write_slice(tx, *batch, numbers)?;
+            let mut slice = write_slice(tx, *batch, numbers, *at)?;
             slice.finished = *last;
             ended(tx.connection(), &slice, last.then_some(*at))?;
             slice
@@ -160,6 +160,7 @@ fn write_slice(
     tx: &WriteTx<'_>,
     batch: BatchId,
     numbers: &[NewNumber],
+    at: Timestamp,
 ) -> Result<CallSlice, StoreError> {
     let connection = tx.connection();
     let mut slice = empty(batch);
@@ -196,6 +197,7 @@ fn write_slice(
         match (obstacle, found) {
             (None, Some(found)) => {
                 set_number(connection, new.item, Some(number))?;
+                spine_labels::changed(connection, new.item, before.as_deref(), batch, at)?;
                 records.insert(found.instance);
                 slice.changed.push((new.item, found.instance));
             }
@@ -303,6 +305,7 @@ fn undo_slice(tx: &WriteTx<'_>, batch: BatchId, at: Timestamp) -> Result<CallSli
         )?;
         if let Some(instance) = row.ours {
             set_number(connection, row.item, row.before.as_deref())?;
+            spine_labels::changed(connection, row.item, Some(&row.after), batch, at)?;
             records.insert(instance);
             slice.changed.push((row.item, instance));
         } else {
@@ -328,6 +331,7 @@ fn undo_slice(tx: &WriteTx<'_>, batch: BatchId, at: Timestamp) -> Result<CallSli
 struct ToUndo {
     item: ItemId,
     before: Option<String>,
+    after: String,
     /// Its record, while the number is still the one the batch wrote.
     ours: Option<InstanceId>,
 }
@@ -336,7 +340,8 @@ fn next_to_undo(connection: &Connection, batch: BatchId) -> Result<Vec<ToUndo>, 
     let limit = i64::try_from(SLICE).unwrap_or(i64::MAX);
     let mut rows = connection.prepare_cached(
         "SELECT r.item_id, r.before, CASE WHEN i.call_number = r.after
-                    AND k.number IS NOT i.call_number THEN i.instance_id END
+                    AND k.number IS NOT i.call_number THEN i.instance_id END,
+                r.after
          FROM call_batch_rows r LEFT JOIN items i ON i.id = r.item_id
          LEFT JOIN kept_call_numbers k ON k.item_id = r.item_id
          WHERE r.batch_id = ?1 AND r.state = ?2 ORDER BY r.item_id LIMIT ?3",
@@ -346,6 +351,7 @@ fn next_to_undo(connection: &Connection, batch: BatchId) -> Result<Vec<ToUndo>, 
             item: ItemId(row.get(0)?),
             before: row.get(1)?,
             ours: row.get::<_, Option<i64>>(2)?.map(InstanceId),
+            after: row.get(3)?,
         })
     })?;
     Ok(rows.collect::<rusqlite::Result<_>>()?)
