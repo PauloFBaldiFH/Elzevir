@@ -318,13 +318,7 @@ fn counts(t: &I18n, key: &str, now: u64, after: u64, value: &str) -> String {
 fn last_text(t: &I18n, choice: ChoiceKey, last: &LastChange) -> (String, String) {
     let when = last.at.as_deref().map_or_else(
         || t.get("history-unknown-time"),
-        |at| {
-            format!(
-                "{} {} UTC",
-                at.get(..10).unwrap_or(at),
-                at.get(11..16).unwrap_or("")
-            )
-        },
+        |at| crate::patrons::logged_text(t, at),
     );
     let who = last
         .actor

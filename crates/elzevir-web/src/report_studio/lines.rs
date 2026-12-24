@@ -591,7 +591,7 @@ fn balance(cell: &Cell) -> Option<Balance> {
 }
 
 pub(super) fn decimal(t: &I18n, number: f64) -> String {
-    format!("{number:.2}").replace('.', &t.get("money-decimal-separator"))
+    format!("{number:.2}").replace('.', &t.decimal_separator().to_string())
 }
 
 impl Heading {
@@ -617,7 +617,10 @@ impl Heading {
             }
             (Holds::Money | Holds::Mean, cell @ (Cell::Integer(_) | Cell::Real(_))) => {
                 let shown = self.holds.write(t, cell);
-                number(shown.replace(&t.get("money-decimal-separator"), "."), shown)
+                number(
+                    shown.replace(&t.decimal_separator().to_string(), "."),
+                    shown,
+                )
             }
             (Holds::AsIs, cell @ (Cell::Integer(_) | Cell::Real(_))) => {
                 let plain = cell.to_string();
@@ -669,11 +672,7 @@ impl Holds {
                 Err(_) => day,
             },
             (Self::Moment, Cell::Text(moment)) => match moment.parse::<DateTime>() {
-                Ok(at) => format!(
-                    "{} {}",
-                    crate::patrons::shown(t, at.date()),
-                    at.strftime("%H:%M")
-                ),
+                Ok(at) => crate::patrons::moment_text(t, at),
                 Err(_) => moment,
             },
             (_, cell) => cell.to_string(),

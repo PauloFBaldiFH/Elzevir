@@ -269,6 +269,7 @@ fn staff(
         }
         StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
         StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
+        StaffCommand::Preferences(saved) => crate::staff_preferences::save(tx, saved),
     }
 }
 

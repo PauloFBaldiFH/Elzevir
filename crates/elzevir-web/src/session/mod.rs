@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 use std::collections::BTreeSet;
 
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
+use elzevir_app::staff_preferences::Preferences;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
 
@@ -61,6 +62,8 @@ struct Session<T> {
     csrf: String,
     /// The staff session's active branch, once chosen; patron sessions have none.
     branch: Option<i64>,
+    /// How the staff account likes its interface; the standard for patron sessions.
+    preferences: Preferences,
     /// The patron being served, for a staff session with a service in progress. It is kept
     /// here alone: the browser never receives it.
     serving: Option<Service>,
@@ -106,6 +109,9 @@ pub(crate) struct Live<T> {
     /// staff-profiles.md, items 50 to 55); `None` until it has one, when the first branch
     /// stands in.
     pub(crate) branch: Option<i64>,
+    /// How the account likes its interface
+    /// (docs/specs/interface/account-preferences.md, item 4).
+    pub(crate) preferences: Preferences,
     /// The patron being served (interface §24.4, item 5). No page may show it outside the
     /// patron's own record.
     pub(crate) serving: Option<PatronId>,
@@ -161,6 +167,7 @@ impl<T: Clone> SessionStore<T> {
                 identity,
                 csrf,
                 branch,
+                preferences: Preferences::default(),
                 serving: None,
                 kept_due: None,
                 lent: Vec::new(),
@@ -196,6 +203,7 @@ impl<T: Clone> SessionStore<T> {
             identity: session.identity.clone(),
             csrf: session.csrf.clone(),
             branch: session.branch,
+            preferences: session.preferences.clone(),
             serving: session.serving.map(|service| service.patron),
             kept_due: session.kept_due.filter(|_| session.serving.is_some()),
         })
@@ -255,6 +263,16 @@ impl Sessions {
                 true
             }
             _ => false,
+        }
+    }
+
+    /// Gives every open session of `staff`, on any computer, the preferences the account
+    /// has now (docs/specs/interface/account-preferences.md, item 4).
+    pub(crate) fn prefer(&self, staff: StaffId, preferences: &Preferences) {
+        for session in self.lock().values_mut() {
+            if session.identity.id == staff {
+                session.preferences.clone_from(preferences);
+            }
         }
     }
 
@@ -500,6 +518,7 @@ mod operational_tests {
                 },
                 csrf: "fictional-csrf".to_owned(),
                 branch: None,
+                preferences: Preferences::default(),
                 serving: None,
                 kept_due: None,
                 lent: Vec::new(),
@@ -567,6 +586,30 @@ mod operational_tests {
         sessions.follow(&[(StaffId(1), without)]);
         sessions.follow(&[(StaffId(1), desk.permissions)]);
         assert_eq!(serving(&here), None);
+    }
+
+    #[test]
+    fn preferences_reach_every_session_of_the_account_and_no_other() {
+        let sessions = Sessions::new(Duration::from_hours(8));
+        let ana = operator(&[Permission::StaffInterface]);
+        let rui = StaffIdentity {
+            id: StaffId(2),
+            ..ana.clone()
+        };
+        let (here, there) = (
+            sessions.start(ana.clone()).unwrap(),
+            sessions.start(ana.clone()).unwrap(),
+        );
+        let other = sessions.start(rui).unwrap();
+        let chosen = Preferences {
+            first_screen: Some("/equipe/acervo".to_owned()),
+            ..Preferences::default()
+        };
+        sessions.prefer(ana.id, &chosen);
+        let preferences = |id: &str| sessions.touch(id).unwrap().preferences;
+        assert_eq!(preferences(&here), chosen);
+        assert_eq!(preferences(&there), chosen);
+        assert_eq!(preferences(&other), Preferences::default());
     }
 
     #[test]

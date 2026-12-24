@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="{{ t.lang() }}"{% block accent %} data-accent="{{ t.brand().accent }}" data-backdrop="{{ t.brand().backdrop }}"{% if t.brand().sheet %} data-sheet{% endif %}{% endblock %}>
+<html lang="{{ t.lang() }}"{% if let Some(form) = t.date_pattern() %} data-date-form="{{ form }}"{% endif %}{% if t.twelve_hours() %} data-time-form="12"{% endif %}{% block accent %} data-accent="{{ t.brand().accent }}" data-backdrop="{{ t.brand().backdrop }}"{% if t.brand().sheet %} data-sheet{% endif %}{% endblock %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
