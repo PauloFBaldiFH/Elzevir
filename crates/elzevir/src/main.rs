@@ -1249,7 +1249,7 @@ impl Background {
         let settings = task_works::WorkSettings {
             time_zone: self.time_zone.clone(),
             phone: !self.phone.is_empty(),
-            long_overdue: self.long_overdue,
+            long_overdue: self.long_overdue.clone(),
             retention,
             policy_published: self.policy_published,
             numbering: elzevir_web::late_numbering(&language_bundle(language)?),
