@@ -6,6 +6,7 @@
 //! other vocabulary codes (languages, relators, locations, collections, schemes,
 //! thesauri) are created on first use with the code as their label.
 
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::barcode_format::BarcodePrefix;
 use elzevir_domain::catalog::{
     AgentId, AgentKind, AuthorityLinkKind, BranchId, CollectionId, HubId, IdentifierKind,
@@ -1756,6 +1757,9 @@ pub struct ItemView {
     /// The acquisition date as recorded (`952 $d`), read by
     /// [`acquisition_day`](crate::search::acquisition_day).
     pub acquired_on: Option<String>,
+    /// How the library came to have it, when that is known
+    /// (docs/specs/acquisitions/gifts.md, item 24).
+    pub source: Option<ItemSource>,
     /// Hidden from the public by a rule (docs/specs/catalog/opac-visibility.md, item 8).
     pub opac_hidden: bool,
 }

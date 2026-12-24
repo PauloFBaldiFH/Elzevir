@@ -652,8 +652,10 @@ fn items_by(
                 items.policy_id, call_number, items.sublocation_id, not_for_loan, damaged,
                 lost, withdrawn, restricted, loans.due, {}, items.collection_id,
                 items.acquired_on,
-                EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
+                EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id),
+                item_sources.source
          FROM items LEFT JOIN loans ON loans.item_id = items.id
+              LEFT JOIN item_sources ON item_sources.item_id = items.id
          WHERE items.{column} IN ({}) ORDER BY items.id",
         crate::catalog::MOVEMENT,
         placeholders(ids.len())
@@ -674,6 +676,7 @@ fn items_by(
             due: crate::catalog::due_day(row, 13)?,
             movement: crate::catalog::movement_at(row, 14)?,
             acquired_on: row.get(16)?,
+            source: crate::gifts::source_at(row, 18)?,
             opac_hidden: row.get(17)?,
         });
     }
