@@ -8,7 +8,7 @@
 {% if let Some(notice) = notice %}<p id="schedule-notice" class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}" tabindex="-1" autofocus>{{ notice.text }}</p>{% endif %}
 <p>{{ limits }}</p>
 {% if !rows.is_empty() %}
-<div class="report-table"><table>
+<div class="studio-table"><table class="report-lines">
 <thead><tr><th scope="col">{{ t.get("report-schedule-name") }}</th><th scope="col">{{ t.get("report-schedule-when") }}</th><th scope="col">{{ t.get("report-schedule-last") }}</th><th scope="col">{{ t.get("report-schedule-next") }}</th><th scope="col">{{ t.get("report-schedule-account") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
 <tbody>{% for row in rows %}<tr>
 <th scope="row">{% if row.mine %}<a href="{{ row.address }}">{{ row.name }}</a>{% else %}{{ row.name }}{% endif %}</th>
