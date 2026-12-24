@@ -99,7 +99,7 @@ fn owner_of(c: &Connection, code: ScanCode<'_>) -> Result<Option<Scanned>, rusql
                  JOIN instances ON instances.id = items.instance_id
                  JOIN works ON works.id = instances.work_id
                  WHERE items.barcode = ?1",
-                params![barcode],
+                params![crate::policy::scanned_barcode(c, barcode)?],
                 owner,
             )
             .optional(),
