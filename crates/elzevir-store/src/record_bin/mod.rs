@@ -23,7 +23,7 @@ pub(crate) use kept_saves::{kept_save, last_save};
 pub(crate) use listing::{deletion, deletions, past_deletions};
 pub(crate) use purge::purge_deletion;
 pub(crate) use restore::{bring_back, restore, restore_deletion};
-pub(crate) use undo::{before, keep, undo_save, write_instance, write_work};
+pub(crate) use undo::{ItemsBack, before, keep, undo_save, write_instance, write_work};
 
 use crate::cached::CachedStatements;
 use crate::catalog::ReadFailure;

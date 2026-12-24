@@ -46,7 +46,7 @@ An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the
 ### Verbs
 
 9. **Identify**: `repositoryName`, `baseURL`, `protocolVersion` 2.0, `adminEmail` (one per address), `earliestDatestamp` (earliest date from item 7, or `0001-01-01T00:00:00Z` when there are no records, as in Koha), `deletedRecord` `persistent`, and `granularity` `YYYY-MM-DDThh:mm:ssZ`. It has no `description`, as in Koha, and no `compression`.
-10. **ListMetadataFormats**: `oai_dc`, `marc21`, and `marcxml`, in that order, with Koha schemas and namespaces. With `identifier`, return the same list for an existing record or `idDoesNotExist`.
+10. **ListMetadataFormats**: `oai_dc`, `marc21`, and `marcxml`, in that order, with Koha schemas and namespaces, then `bibframe` (item 16a), with the namespace of the ontology and the schema the Open Archives Initiative publishes for RDF, `http://www.openarchives.org/OAI/2.0/rdf.xsd`. With `identifier`, return the same list for an existing record or `idDoesNotExist`.
 11. **ListSets**: `noSetHierarchy` because v0 has no sets. `set` in `ListIdentifiers` or `ListRecords` also gives `noSetHierarchy`.
 12. **GetRecord** (`identifier`, `metadataPrefix`): the record in the requested format. A hidden record returns only the deleted header. A missing record gives `idDoesNotExist`.
 13. **ListIdentifiers** and **ListRecords** (`metadataPrefix`, `from`, `until`, `set`, or just `resumptionToken`): records dated between `from` and `until` inclusive, **in ID order**, up to `max_count` per response. A date-only `from` means `T00:00:00Z` and a date-only `until` means `T23:59:59Z`, as in Koha's `ResumptionToken`. No records gives `noRecordsMatch`.
@@ -70,10 +70,16 @@ An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the
     - `dc:rights`: first `$a` from each `506` and each `540`.
     Join subfields with one space. Fields repeat in record order within each tag. Omit elements that would be empty.
 
+16a. `bibframe` is the record **as the catalog holds it** (`W4-17`), in RDF/XML: one `rdf:RDF` with the Work and the Instance the [export](../catalog/complete-bibframe.md) writes (item 28), never made from the MARC. It carries `xsi:schemaLocation`, so that a response with it validates. What the public does not see stays out:
+    - the **Items**, as in `marc21` and `marcxml` (item 15), and the subscriptions' summary holdings, which hold the staff's notes;
+    - a link to a part or a host (`bf:hasPart`, `bf:partOf`) that is hidden from the OPAC or deleted.
+    The covers are there, and so is the published deposit with its public files and its digital collections, as an open access `bf:Item` ([deposit](../repository/deposit.md), items 23 to 25).
+    The IRIs start at `server.iri_base`, as in the staff's export, or else at `/bibframe` under `server.public_address`, or else under the host of the repository's `base_url`. They never follow the host of the request: a harvester keeps what it read.
+
 ### Limits, logging, and performance
 
 17. A response has at most `max_count` records. A request never reads more than `max_count + 1` rows per page. Each record's date comes from the same page query. Its MARC is built one at a time, with no whole page kept in memory beyond the response.
-18. Database failure gives **503** with short text, as in OPAC. Failure building a record (invalid MARC) returns the record as deleted and logs the error so harvesting can continue.
+18. Database failure gives **503** with short text, as in OPAC. Failure building a record (invalid MARC) returns the record as deleted and logs the error so harvesting can continue. `bibframe` does not go through MARC, so such a record still goes out in it.
 19. Each request logs `oai.request` with verb, format, outcome (`answered`, an OAI error code, or `unavailable`), and records returned, without the client address.
 
 ## 2. Origin in Koha
@@ -85,6 +91,7 @@ An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the
 - Intentional differences:
   - typed configuration in `elzevir.toml` with explicit `base_url` instead of building the address from the request;
   - no sets (`oai_sets`) or extra formats file (`OAI-PMH:ConfFile`) in v0;
+  - BIBFRAME, which Koha's repository does not offer without a stylesheet of the library's own;
   - Dublin Core joins subfields and parts of `dc:type` with a space (Koha's `xsl:value-of` joins the text without a separator, or with whitespace from indented MARCXML), does not repeat `520` and `521` in `dc:description`, omits empty elements, and omits `type="original"`, which the `oai_dc` schema does not have;
   - the date is the record version's date instead of `timestamp` from the `biblio_metadata` table;
   - the last page of a continued list carries an empty token.
@@ -93,7 +100,7 @@ An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the
 
 `livre`: OAI-PMH is outside required parity. Koha is the reference for formats, identifier, and token, and the protocol for the rest.
 
-Tests: `insta` snapshots of every verb and error, a full paged harvest with a hidden record in the middle (deleted header, no metadata), `from`/`until` at day and second boundaries, a modified token, and Dublin Core for the MARC import test records compared with Koha XSL output recorded as a fixture.
+Tests: `insta` snapshots of every verb and error, a full paged harvest with a hidden record in the middle (deleted header, no metadata), `from`/`until` at day and second boundaries, a modified token, and `bibframe` beside the staff's export of the same record, with a shown and a hidden part and with no Item, and Dublin Core for the MARC import test records compared with Koha XSL output recorded as a fixture.
 
 ## 4. Outside this task
 

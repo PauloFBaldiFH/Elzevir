@@ -153,7 +153,7 @@ pub(super) async fn draw(
         cardnumber: patron.cardnumber,
         category: patron.category,
         situation,
-        read_at: patron.read_at.strftime("%H:%M").to_string(),
+        read_at: crate::patrons::clock(t, patron.read_at.time()),
     });
     html.ok()
 }

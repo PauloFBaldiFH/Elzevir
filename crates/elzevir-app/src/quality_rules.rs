@@ -54,10 +54,11 @@ pub struct Incomplete {
     pub measured: bool,
 }
 
-/// The effect of an order that brought the first copy the library has of a record (item 27).
+/// The effect of an order, a gift or an exchange that brought the first copy the library has
+/// of a record (item 27).
 pub const FIRST_COPY_RECEIVED: &str = "acquisitions.first_copy_received";
 
-/// The effect of undoing the only receipt of a record (item 27).
+/// The effect of undoing all that was received of a record (item 27).
 pub const FIRST_COPY_RETURNED: &str = "acquisitions.first_copy_returned";
 
 /// What [`FIRST_COPY_RECEIVED`] and [`FIRST_COPY_RETURNED`] carry.

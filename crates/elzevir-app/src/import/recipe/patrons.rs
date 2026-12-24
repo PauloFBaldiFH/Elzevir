@@ -217,6 +217,25 @@ impl Document {
         }
     }
 
+    /// Declares a cleaning step on one source column (spec "Column
+    /// diagnosis and declared cleaning").
+    ///
+    /// # Errors
+    /// Refuses a column the source does not list and a step that does not
+    /// fit the column's destination.
+    pub fn declare(&mut self, edit: super::Edit) -> Result<(), RecipeError> {
+        match self {
+            Self::Catalog(recipe) => {
+                recipe.source.declare(edit)?;
+                recipe.validate()
+            }
+            Self::Patrons(recipe) => {
+                recipe.source.declare(edit)?;
+                recipe.validate()
+            }
+        }
+    }
+
     /// The patron mapping, when the recipe has one.
     #[must_use]
     pub fn patrons(&self) -> Option<&PatronMapping> {
@@ -423,7 +442,7 @@ fn validate_patrons(
             });
         }
     }
-    Ok(())
+    super::validate_steps(patrons.member, member, decisions)
 }
 
 fn valid_agency(agency: &str) -> bool {

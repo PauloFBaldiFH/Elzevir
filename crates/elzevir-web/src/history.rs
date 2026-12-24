@@ -22,6 +22,7 @@ use elzevir_web_templates::{
 
 use crate::form_sections::work_sections;
 use crate::new_record::blank;
+use crate::patrons::logged_text;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
@@ -82,23 +83,13 @@ fn origin_line(t: &I18n, row: ImportOrigin) -> OriginLine {
             .collect()
     };
     OriginLine {
-        when: shown(&row.at),
+        when: logged_text(t, &row.at),
         at: row.at,
         who: row.staff.unwrap_or_else(|| t.get("history-system")),
         origin: row.origin,
         identity: pairs(row.identity),
         preserved: pairs(row.preserved),
     }
-}
-
-/// `2026-11-16T15:32:22Z` reads `2026-11-16 15:32 UTC`; the script shows it in the
-/// viewer's own time.
-fn shown(at: &str) -> String {
-    format!(
-        "{} {} UTC",
-        at.get(..10).unwrap_or(at),
-        at.get(11..16).unwrap_or("")
-    )
 }
 
 async fn history(state: &AppState, headers: &HeaderMap, entity: EntityKind, id: i64) -> Response {
@@ -153,7 +144,7 @@ fn line(
     let when = entry
         .at
         .as_deref()
-        .map_or_else(|| t.get("history-unknown-time"), shown);
+        .map_or_else(|| t.get("history-unknown-time"), |at| logged_text(t, at));
     HistoryLine {
         at: entry.at.unwrap_or_default(),
         when,
@@ -212,6 +203,9 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         Change::LabelTold(LabelNews::OnTheBook) => t.get("history-label-replaced"),
         Change::LabelTold(LabelNews::SetAside) => t.get("history-label-set-aside"),
         Change::LabelTold(LabelNews::Waits) => t.get("history-label-waits"),
+        Change::ImportUndone(batch) => {
+            t.get_with("history-import-undone", "batch", &batch.0.to_string())
+        }
         Change::InBatch(batch) => t.get_with("history-in-batch", "batch", &batch.0.to_string()),
         Change::AuthorityMergeUndone => t.get("trail-catalog-undo-authority-merge"),
         Change::ToldApart => t.get("history-told-apart"),

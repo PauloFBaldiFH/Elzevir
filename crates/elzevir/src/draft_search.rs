@@ -58,6 +58,24 @@ pub(crate) struct DraftSearchArgs {
     /// Words in any field.
     #[arg(long, default_value = "")]
     any: String,
+    /// Year of publication.
+    #[arg(long, default_value = "")]
+    year: String,
+    /// Subject words.
+    #[arg(long, default_value = "")]
+    subject: String,
+    /// Library of Congress call number.
+    #[arg(long, default_value = "")]
+    lc_call_number: String,
+    /// Dewey number.
+    #[arg(long, default_value = "")]
+    dewey: String,
+    /// Number of the record at the other library.
+    #[arg(long, default_value = "")]
+    control_number: String,
+    /// Any standard number, such as an ISBN, an ISSN or a publisher's number.
+    #[arg(long, default_value = "")]
+    standard_identifier: String,
     /// Page of 20 records, from 1.
     #[arg(long, default_value_t = 1)]
     page: u32,
@@ -102,6 +120,12 @@ pub(crate) fn run(args: &DraftSearchArgs) -> Result<(), String> {
         title: &args.title,
         author: &args.author,
         any: &args.any,
+        year: &args.year,
+        subject: &args.subject,
+        lc_call_number: &args.lc_call_number,
+        dewey: &args.dewey,
+        control_number: &args.control_number,
+        standard_identifier: &args.standard_identifier,
     })
     .map_err(|e| e.to_string())?;
     let servers = listed(&args.data_dir, ServerRecords::Bibliographic)?;
