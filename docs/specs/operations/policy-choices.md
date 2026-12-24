@@ -831,6 +831,11 @@
     `DefaultHoldPickupLocation`, the branch of the staff member). It has no key
     in the file and is saved by the switch from Koha. Its effect is in
     [holds](../circulation/holds.md), item 3a.
+50a. **Whether the library issues discharges, in the group "Discharge"** (evolution
+    roadmap item `Q-01`). Migration 337 adds one column for it, empty at first:
+    `circulation.discharges.use_discharge` (Koha: `useDischarge`, no). It has no
+    key in the file and is saved by the switch from Koha. Its effect is in
+    [discharge](../circulation/discharge.md), item 11.
 51. **The day a hold ends by itself, in the group "Holds"** (evolution roadmap
     item `W2-28`, twenty-fifth group). Migration 339 adds three columns, empty
     at first, and the last day asked for to each hold:
@@ -962,12 +967,6 @@
     the permission `change_item_fields` and without cataloguing
     ([item batches](../catalog/item-batches.md), items 40 to 44). With nothing
     marked, they change every field, as in Koha.
-
-51. **Whether the library issues discharges, in the group "Discharge"** (evolution
-    roadmap item `Q-01`). Migration 337 adds one column for it, empty at first:
-    `circulation.discharges.use_discharge` (Koha: `useDischarge`, no). It has no
-    key in the file and is saved by the switch from Koha. Its effect is in
-    [discharge](../circulation/discharge.md), item 11.
 
 ## 2. Koha origins
 
