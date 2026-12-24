@@ -291,6 +291,7 @@ mod shelf_place;
 mod shipments;
 mod short_notices;
 mod source_servers;
+mod spine_labels;
 mod sru;
 mod staff;
 mod staff_account;
@@ -2029,6 +2030,7 @@ fn patron_routes() -> Router<AppState> {
         )
         .merge(patron_batches::routes())
         .merge(call_batches::routes())
+        .merge(spine_labels::routes())
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())

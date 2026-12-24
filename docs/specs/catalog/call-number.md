@@ -1387,7 +1387,7 @@ each would get, and confirms. Nothing is renumbered in any other way.
    latest first, a total and pages of 50.
 9. All of it needs the cataloging permission.
 10. The labels are not printed again by themselves. The page says that they have to be, and
-    CN-18 brings the queue.
+    leads to the ones to replace (section 47).
 
 Parity: `livre`; Koha has no such screen. Evidence (N2, awaiting N4):
 `crates/elzevir/tests/catalog_settings_page/review.rs`, `crates/elzevir-store/tests/call_batches.rs`,
@@ -1426,3 +1426,30 @@ the shelf. Elzevir keeps which labels those are.
 
 Parity: `livre`; Koha keeps no such list. Evidence (N2):
 `crates/elzevir-store/tests/call_batches/labels.rs`.
+
+## 47. The screen of the labels to replace (CN-18 part 2)
+
+"Labels to replace" is a tab of Labels and cards, and a screen of the Catalog. The page of a
+batch says how many labels it left and opens them.
+
+1. **What it shows**, 100 to a page: the barcode, the title, the home branch, the number on the
+   label the book has, the one to print, and the batch. The Items come by branch and then in the
+   order of the old number, which is where the books still stand.
+2. **The four ways a label stands** (section 46, item 3) are links with how many there are. The
+   ones left for later and the ones replaced say when and by whom, the latest replaced first.
+3. A library with more than one branch in the queue chooses one. The batch may be chosen too.
+4. **Printing.** "Print the labels…" opens the print form of [labels](labels.md), item 61, with
+   the Items picked, and that form leads back here. "Add to label batch" gathers more than a
+   page. Both leave out an Item without a number, whose row says to take the label off. Neither
+   writes anything here, so a sheet that failed is printed again by the same button.
+5. **Telling.** "The new label is on the book", "Leave for later" and "Put back among the ones to
+   replace" are for the Items picked. The page then says how many, and how many were left as
+   they were because the number was another one by then.
+6. **After a batch and after its undoing**, the record, the public search, the print form, the
+   label batches and the inventory of the shelves have the same number. All read the Item, and
+   the search index is written again with the record. A label batch made before the change prints
+   the number the Item has when it is printed.
+7. It needs the cataloging permission, as the label batches do.
+
+Parity: `livre`; Koha has no such screen. Evidence (N2, awaiting N4):
+`crates/elzevir/tests/catalog_settings_page/labels.rs`, `e2e/items-as-a-list.mjs`.

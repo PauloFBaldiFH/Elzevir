@@ -746,6 +746,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::label_print::prints_labels,
     },
     Screen {
+        route: "/equipe/etiquetas/trocar",
+        name_key: "spine-labels-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &["reprint", "spine", "reimprimir", "lombada"],
+        allowed: crate::label_batches::keeps_batches,
+    },
+    Screen {
         route: "/equipe/etiquetas/impressao",
         name_key: "label-print-listed-title",
         hub: "catalog",
