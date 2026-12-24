@@ -4,13 +4,17 @@
 //! Koha: `Koha::OAI::Server::Identify`, `ListMetadataFormats`, `ListSets`, `GetRecord`,
 //! `ListBase`, `Record` and `DeletedRecord`.
 
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use elzevir_domain::catalog::InstanceId;
 use elzevir_marc::Record;
 
 use super::dublin_core::{DcElement, dublin_core};
-use super::request::{ListState, MetadataFormat, OaiError, OaiErrorCode, Request, parse};
+use super::request::{
+    ListState, MetadataFormat, OaiError, OaiErrorCode, Request, bad_token, parse,
+};
+use super::sets::{is_within, list_sets};
 use super::{Datestamp, OaiCatalog, OaiHeader, OaiRecordError, OaiSettings, OaiUnavailable};
 
 /// The earliest datestamp of a repository with no records, as Koha answers.
@@ -116,23 +120,35 @@ fn body(
             }
             list_formats()
         }
-        Request::ListSets => return Err(vec![no_sets()].into()),
+        Request::ListSets => {
+            let sets = catalog.oai_sets()?;
+            if sets.is_empty() {
+                return Err(vec![no_sets()].into());
+            }
+            list_sets(&sets)
+        }
         Request::GetRecord { identifier, format } => {
             answer.format = Some(format.prefix());
             let header = header_of(settings, catalog, identifier)?;
             answer.records = 1;
-            let record = record(settings, catalog, &header, *format, &mut answer.broken)?;
+            let sets = sets_of(catalog, std::slice::from_ref(&header), None)?;
+            let record = record(
+                settings,
+                catalog,
+                (&header, named(&sets, &header)),
+                *format,
+                &mut answer.broken,
+            )?;
             format!("<GetRecord>{record}</GetRecord>")
         }
         Request::List {
             records,
             state,
-            set,
             resumed,
         } => {
             answer.format = Some(state.format.prefix());
-            if *set {
-                return Err(vec![no_sets()].into());
+            if let Some(set) = &state.set {
+                known_set(catalog, set, *resumed)?;
             }
             list(settings, catalog, *records, state, *resumed, answer)?
         }
@@ -144,6 +160,52 @@ fn no_sets() -> OaiError {
         OaiErrorCode::NoSetHierarchy,
         "There are no OAI sets defined".to_owned(),
     )
+}
+
+/// Refuses a set nobody defined. One deleted while it was being harvested makes its token
+/// invalid, and the harvester starts again.
+fn known_set(catalog: &dyn OaiCatalog, asked: &str, resumed: bool) -> Result<(), Failure> {
+    let sets = catalog.oai_sets()?;
+    if sets.iter().any(|set| is_within(&set.fields.spec, asked)) {
+        return Ok(());
+    }
+    Err(vec![if resumed {
+        bad_token()
+    } else if sets.is_empty() {
+        no_sets()
+    } else {
+        (
+            OaiErrorCode::NoRecordsMatch,
+            "There is no set with this setSpec".to_owned(),
+        )
+    }]
+    .into())
+}
+
+/// What each header says of its sets: the ones the record is in, and for a deleted one the
+/// set asked for, which it left.
+fn sets_of(
+    catalog: &dyn OaiCatalog,
+    headers: &[OaiHeader],
+    asked: Option<&str>,
+) -> Result<BTreeMap<InstanceId, Vec<String>>, OaiUnavailable> {
+    let (deleted, shown): (Vec<&OaiHeader>, Vec<&OaiHeader>) =
+        headers.iter().partition(|header| header.deleted);
+    let shown: Vec<InstanceId> = shown.iter().map(|header| header.instance).collect();
+    let mut sets = catalog.sets_of(&shown)?;
+    if let Some(asked) = asked {
+        sets.extend(
+            deleted
+                .iter()
+                .map(|header| (header.instance, vec![asked.to_owned()])),
+        );
+    }
+    Ok(sets)
+}
+
+/// The sets of `header` among `sets`.
+fn named<'a>(sets: &'a BTreeMap<InstanceId, Vec<String>>, header: &OaiHeader) -> &'a [String] {
+    sets.get(&header.instance).map_or(&[], Vec::as_slice)
 }
 
 /// The header an identifier names, or `idDoesNotExist`.
@@ -207,6 +269,7 @@ fn list(
         state.next_id,
         state.from.as_ref(),
         state.until.as_ref(),
+        state.set.as_deref(),
         max.saturating_add(1),
     )?;
     let next = (headers.len() > max).then(|| headers.split_off(max));
@@ -222,18 +285,19 @@ fn list(
     } else {
         "ListIdentifiers"
     };
+    let sets = sets_of(catalog, &headers, state.set.as_deref())?;
     let mut xml = format!("<{name}>");
     for header in &headers {
         if records {
             xml.push_str(&record(
                 settings,
                 catalog,
-                header,
+                (header, named(&sets, header)),
                 state.format,
                 &mut answer.broken,
             )?);
         } else {
-            xml.push_str(&header_xml(settings, header));
+            xml.push_str(&header_xml(settings, header, named(&sets, header)));
         }
     }
     answer.records = headers.len();
@@ -261,11 +325,16 @@ fn list(
 fn record(
     settings: &OaiSettings,
     catalog: &dyn OaiCatalog,
-    header: &OaiHeader,
+    (header, sets): (&OaiHeader, &[String]),
     format: MetadataFormat,
     broken: &mut Vec<i64>,
 ) -> Result<String, Failure> {
-    let deleted = || format!("<record>{}</record>", deleted_header(settings, header));
+    let deleted = || {
+        format!(
+            "<record>{}</record>",
+            deleted_header(settings, header, sets)
+        )
+    };
     if header.deleted {
         return Ok(deleted());
     }
@@ -280,7 +349,7 @@ fn record(
     };
     Ok(format!(
         "<record>{}<metadata>{metadata}</metadata></record>",
-        header_xml(settings, header)
+        header_xml(settings, header, sets)
     ))
 }
 
@@ -342,22 +411,33 @@ fn identifier(settings: &OaiSettings, header: &OaiHeader) -> String {
     format!("{}:{}", settings.repository_identifier, header.instance.0)
 }
 
-fn header_xml(settings: &OaiSettings, header: &OaiHeader) -> String {
+fn header_xml(settings: &OaiSettings, header: &OaiHeader, sets: &[String]) -> String {
     if header.deleted {
-        return deleted_header(settings, header);
+        return deleted_header(settings, header, sets);
     }
     format!(
-        "<header><identifier>{}</identifier><datestamp>{}</datestamp></header>",
+        "<header><identifier>{}</identifier><datestamp>{}</datestamp>{}</header>",
         escape(&identifier(settings, header)),
-        header.datestamp
+        header.datestamp,
+        specs_xml(sets)
     )
 }
 
-fn deleted_header(settings: &OaiSettings, header: &OaiHeader) -> String {
+/// One `setSpec` for each set.
+fn specs_xml(sets: &[String]) -> String {
+    let mut xml = String::new();
+    for spec in sets {
+        element(&mut xml, "setSpec", spec);
+    }
+    xml
+}
+
+fn deleted_header(settings: &OaiSettings, header: &OaiHeader, sets: &[String]) -> String {
     format!(
-        "<header status=\"deleted\"><identifier>{}</identifier><datestamp>{}</datestamp></header>",
+        "<header status=\"deleted\"><identifier>{}</identifier><datestamp>{}</datestamp>{}</header>",
         escape(&identifier(settings, header)),
-        header.datestamp
+        header.datestamp,
+        specs_xml(sets)
     )
 }
 

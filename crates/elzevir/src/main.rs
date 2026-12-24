@@ -94,6 +94,7 @@ mod logging;
 mod managed_restore;
 mod managed_tools;
 mod memory;
+mod missed_searches_run;
 mod notice_languages;
 mod notice_mail;
 mod notice_phone;
@@ -1185,7 +1186,7 @@ fn public_catalog(
 /// The OAI-PMH repository and the SRU server that `[oai]` and `[sru]` turn on.
 fn public_services(
     (settings, loaded): (&server_config::Settings, &config::Loaded),
-    catalog: &Arc<dyn elzevir_app::oai::OaiCatalog>,
+    (store, catalog): (&Arc<ElzevirStore>, &Arc<dyn elzevir_app::oai::OaiCatalog>),
     index: &Arc<TantivyIndex>,
     instance: &str,
 ) -> (
@@ -1196,7 +1197,7 @@ fn public_services(
         loaded
             .oai
             .as_ref()
-            .map(|oai| oai_config::repository(oai, settings, catalog, instance)),
+            .map(|oai| oai_config::repository(oai, settings, (store, catalog), instance)),
         loaded
             .sru
             .as_ref()
@@ -1435,7 +1436,8 @@ fn serve_controlled(
         let sources = source_servers(&store, data_dir, &loaded)?;
         let background = Background::from(&loaded);
         let catalog = public_catalog(&store, settings);
-        let (oai, sru) = public_services((settings, &loaded), &catalog, &index, &instance);
+        let (oai, sru) =
+            public_services((settings, &loaded), (&store, &catalog), &index, &instance);
         let listeners = Listeners::open(&loaded, (&store, &catalog), &index, &instance)?;
         let kept = (
             loaded.retention.reading_history_days,
@@ -1458,12 +1460,15 @@ fn serve_controlled(
                 &sources,
                 oai,
                 sru,
-                elzevir_print::TypstPrinter::new(loaded.templates),
+                elzevir_print::TypstPrinter::new(loaded.templates.clone()),
                 loaded.phone.clone(),
             ),
         )?;
         works.reports_by(Some(app.state.clone()));
-        let runs = background.spawn(&runtime, (&works, &store), app.state.texts(), ran_by)?;
+        let missed = missed_searches_run::Keeper::new(&store, &app.state, &loaded, &instance);
+        let mut runs = background.spawn(&runtime, (&works, &store), app.state.texts(), ran_by)?;
+        drop(works);
+        runs.push(runtime.spawn(missed.clone().run(control.receiver())));
         let result = runtime.block_on(run_http(
             settings,
             control,
@@ -1485,6 +1490,7 @@ fn serve_controlled(
         // Runtime drop waits for blocking reads; keep the institution lock until all
         // readers are gone and the existing writer has reported its final checkpoint.
         drop(runtime);
+        missed.finish();
         operations.finish()?;
         drop(probe);
         result.and(close_store(store))

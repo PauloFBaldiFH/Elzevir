@@ -107,6 +107,9 @@ pub(crate) enum Event {
     /// The reports on a schedule that gave a result and that gave none in one round, or `None`
     /// when the round failed (docs/specs/operations/reports.md, "Reports on a schedule").
     ReportsScheduled(Option<[u64; 2]>),
+    /// The counts of searches without a result could not be written; they wait. That they
+    /// were is never logged (docs/specs/opac/searches-without-result.md, item 10).
+    MissedSearchesNotKept,
     /// The claims of returned Items the run gave up at their term and the settled ones it
     /// erased, or `None` when it failed (docs/specs/circulation/return-claims.md, items 12
     /// and 16).
@@ -176,6 +179,9 @@ pub(crate) fn oai_request(instance: &str, event: &elzevir_web::OaiEvent) {
     tracing::info!(target: TARGET, institution = "local", instance, event = "oai.request", verb, format, outcome = event.outcome, records = event.records, "OAI-PMH request");
     for instance_id in &event.broken {
         tracing::warn!(target: TARGET, institution = "local", instance, event = "oai.record_unwritable", instance_id, "OAI-PMH record sent as deleted: its MARC cannot be written");
+    }
+    if let Some(problem) = &event.sets_unread {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "oai.sets_unread", problem, "OAI-PMH sets could not be read again: answered with them as last read");
     }
 }
 
@@ -580,6 +586,9 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::ImportBatchesExpired(counts) => import_batches_expired(instance, counts),
         Event::BinPurged(counts) => bin_purged(instance, counts),
         Event::ReportsScheduled(counts) => reports_scheduled(instance, counts),
+        Event::MissedSearchesNotKept => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "opac.missed_searches_not_kept", "writing the searches without a result failed; retried in a quarter of an hour");
+        }
         Event::AccountsClosed(closed) => accounts_closed(instance, closed),
         Event::TaskNotRecorded(task) => task_not_recorded(instance, task),
         Event::VersionNotRecorded => version_not_recorded(instance),

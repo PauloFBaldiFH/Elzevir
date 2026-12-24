@@ -37,7 +37,7 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
    | `scheduled_reports` | The [reports on a schedule](reports.md) whose day and time came | looked at every minute | never |
 
 3. **The rules do not change.** A task runs the same command as before, in the same order, with the same clock and time zone as parameters. This item only records it.
-4. **What is not here.** The sending of notices that already wait is continuous, and the [notice center](../circulation/notices.md) shows it. The search index follows each change (item 22).
+4. **What is not here.** The sending of notices that already wait is continuous, and the [notice center](../circulation/notices.md) shows it. The counts of the [searches without a result](../opac/searches-without-result.md) are written every fifteen minutes while there is something to write, and as the server stops. The search index follows each change (item 22).
 
 ### The history
 

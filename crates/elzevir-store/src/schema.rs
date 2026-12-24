@@ -1404,19 +1404,27 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 340: what each version of this installation had (what-changed.md, items 1 to 5).
     include_str!("what_changed.sql"),
-    // 341: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // 341: the declared notation system of an author table version (call-number.md,
+    // section 20), a column added by `author_tables::add_system_column` when missing.
+    "SELECT 1;",
+    // 342: the sets offered for harvest and what is in each (oai-pmh.md, items 11 to 11h).
+    include_str!("oai_sets.sql"),
+    // 343: what the public searched for and did not find, by day
+    // (searches-without-result.md, item 8).
+    include_str!("missed_searches.sql"),
+    // 344: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
-    // 342: the reports of the institution and their groups (reports.md, "Reports of the
+    // 345: the reports of the institution and their groups (reports.md, "Reports of the
     // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
     include_str!("report_groups.sql"),
-    // 343: the results of reports that are kept (reports.md, "Kept results"); the choices of
+    // 346: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
-    // 344: the reports that answer by address (reports.md, "Reports by address").
+    // 347: the reports that answer by address (reports.md, "Reports by address").
     include_str!("report_addresses.sql"),
-    // 345: the reports on a schedule and their results (reports.md, "Reports on a schedule").
+    // 348: the reports on a schedule and their results (reports.md, "Reports on a schedule").
     include_str!("report_schedules.sql"),
 ];
 
@@ -1549,11 +1557,11 @@ const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
 const LOAN_RENEWALS_VERSION: i64 = 338;
 /// The migration that keeps each desk exception (RS5-04).
-const DESK_COUNTS_VERSION: i64 = 341;
+const DESK_COUNTS_VERSION: i64 = 344;
 /// The migration that gives the institution its reports (RS6-01).
-const INSTITUTION_REPORTS_VERSION: i64 = 342;
+const INSTITUTION_REPORTS_VERSION: i64 = 345;
 /// The migration of the results of reports that are kept (RS6-03).
-const KEPT_REPORTS_VERSION: i64 = 343;
+const KEPT_REPORTS_VERSION: i64 = 346;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1648,6 +1656,8 @@ const WRITTEN_FORMS_VERSION: i64 = 335;
 const DISCHARGE_VERSION: i64 = 337;
 /// The migration that adds the days of a hold.
 const HOLD_DAYS_VERSION: i64 = 339;
+/// The migration that adds the declared system of author table versions (CN-05).
+pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2011,6 +2021,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_hold_end_columns(connection)?;
             crate::circulation_settings::add_later_hold_columns(connection)?;
         }
+        TABLE_SYSTEM_VERSION => crate::author_tables::add_system_column(connection)?,
         _ => {}
     }
     Ok(())

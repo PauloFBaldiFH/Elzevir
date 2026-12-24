@@ -7,6 +7,9 @@
 mod dublin_core;
 mod request;
 mod response;
+mod sets;
+
+use std::collections::BTreeMap;
 
 use elzevir_domain::catalog::InstanceId;
 use elzevir_marc::{Limits, Record, Tag};
@@ -20,6 +23,11 @@ pub use request::{Datestamp, ListState, MetadataFormat, OaiErrorCode, Request, V
 pub use response::marcxml_element;
 pub use response::{Answer, respond};
 pub(crate) use response::{dc_element, escape};
+pub use sets::{
+    MAX_SET_DESCRIPTION, MAX_SET_NAME, MAX_SETS, MAX_SPEC, OaiSet, OaiSetCommand, OaiSetFields,
+    OaiSetId, OaiSetRefresh, OaiSetRefusal, OaiSetStore, SetFinder, SetReader, SetsNotRead,
+    is_spec,
+};
 
 /// `[oai]` of `elzevir.toml`, checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -74,7 +82,9 @@ pub trait OaiCatalog: RecordSource + Send + Sync {
     fn header(&self, instance: InstanceId) -> Result<Option<OaiHeader>, OaiUnavailable>;
 
     /// Up to `limit` headers from the Instance `from_id` on, in Instance order, with a
-    /// datestamp between `from` and `until`, both inclusive.
+    /// datestamp between `from` and `until`, both inclusive; with `set`, only those of the
+    /// set of that `setSpec` and of the ones below it, and one that left them goes out as
+    /// deleted, dated by its leaving (item 11c).
     ///
     /// # Errors
     ///
@@ -84,8 +94,26 @@ pub trait OaiCatalog: RecordSource + Send + Sync {
         from_id: i64,
         from: Option<&Datestamp>,
         until: Option<&Datestamp>,
+        set: Option<&str>,
         limit: usize,
     ) -> Result<Vec<OaiHeader>, OaiUnavailable>;
+
+    /// Every set, by its `setSpec`.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn oai_sets(&self) -> Result<Vec<OaiSet>, OaiUnavailable>;
+
+    /// The `setSpec` of every set each of `instances` is in.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn sets_of(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, Vec<String>>, OaiUnavailable>;
 }
 
 /// The tag of Koha's Items, left out of the records (`include_items` off, item 15).

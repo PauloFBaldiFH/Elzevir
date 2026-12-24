@@ -805,11 +805,7 @@ impl KeptReports for ElzevirStore {
         report_id: i64,
         result: ResultId,
     ) -> Result<(), PreviewError> {
-        let command = WriteCommand::DeleteReportResult {
-            by: operator,
-            report_id,
-            result,
-        };
+        let command = WriteCommand::DeleteReportResult(operator, report_id, result);
         self.change_reports(operator, command).map(|_| ())
     }
 }
