@@ -14,6 +14,7 @@ use elzevir_app::subscription_search::{
     SubscriptionResults, SubscriptionState, day_number,
 };
 use elzevir_app::subscriptions::SubscriptionId;
+use elzevir_app::system_health::IndexedDocuments;
 use elzevir_domain::catalog::IdentifierKind;
 use tantivy::collector::sort_key::{SortByStaticFastValue, SortByString};
 use tantivy::collector::{Count, TopDocs};
@@ -226,6 +227,16 @@ impl TantivySubscriptions {
             return Ok(Box::new(AllQuery));
         }
         Ok(Box::new(BooleanQuery::new(clauses)))
+    }
+}
+
+impl IndexedDocuments for TantivySubscriptions {
+    fn last_change(&self) -> Result<i64, SearchError> {
+        self.cursor()
+    }
+
+    fn documents(&self) -> Result<u64, SearchError> {
+        Ok(self.reader.searcher().num_docs())
     }
 }
 

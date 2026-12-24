@@ -11,6 +11,7 @@ use elzevir_app::lone_works::{
     LoneWorkBatch, LoneWorkDocument, LoneWorkIndex, LoneWorksFound, MAX_WORDS_CHARS,
 };
 use elzevir_app::search::SearchError;
+use elzevir_app::system_health::IndexedDocuments;
 use elzevir_domain::catalog::WorkId;
 use tantivy::collector::sort_key::{SortByStaticFastValue, SortByString};
 use tantivy::collector::{Count, TopDocs};
@@ -138,6 +139,16 @@ impl TantivyLoneWorks {
             clauses.push(Box::new(TermQuery::new(term, IndexRecordOption::Basic)));
         }
         Ok(clauses)
+    }
+}
+
+impl IndexedDocuments for TantivyLoneWorks {
+    fn last_change(&self) -> Result<i64, SearchError> {
+        self.cursor()
+    }
+
+    fn documents(&self) -> Result<u64, SearchError> {
+        Ok(self.reader.searcher().num_docs())
     }
 }
 

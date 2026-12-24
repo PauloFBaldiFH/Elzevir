@@ -21,6 +21,8 @@ pub enum Owner {
     Circulation,
     /// Patron registrations.
     Patrons,
+    /// Subscriptions and their issues.
+    Serials,
     /// Budgets, funds and order lines.
     Acquisitions,
     /// The library's own registries, such as its branches.

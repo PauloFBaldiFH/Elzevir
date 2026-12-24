@@ -1,0 +1,406 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! How the system is, for the staff page: what each part says of itself, and when it needs
+//! attention (docs/specs/operations/system-health.md).
+//!
+//! Nothing here is measured for the page: the server and the store say what they already
+//! record. No reading names a folder, an address, a patron or a record.
+
+use elzevir_domain::notice::Transport;
+use jiff::civil::Date;
+use jiff::{SignedDuration, Timestamp};
+
+use crate::search::SearchError;
+
+/// A search index of the server (item 9).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum IndexName {
+    /// The records and their Items.
+    Records,
+    /// The Works with no Instance.
+    LoneWorks,
+    /// The agents and the subjects.
+    Authorities,
+    /// The subscriptions.
+    Subscriptions,
+    /// Suggestions, vendors, order lines and invoices.
+    Acquisitions,
+    /// The pages of the portal.
+    Pages,
+}
+
+impl IndexName {
+    /// Every index, in the order the page shows them.
+    pub const ALL: [Self; 6] = [
+        Self::Records,
+        Self::LoneWorks,
+        Self::Authorities,
+        Self::Subscriptions,
+        Self::Acquisitions,
+        Self::Pages,
+    ];
+}
+
+/// Port: what an index says of itself. Each index implements it.
+pub trait IndexedDocuments: Send + Sync {
+    /// The last change it has.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn last_change(&self) -> Result<i64, SearchError>;
+
+    /// The documents, counted and not read. In the index of the records, one per Instance.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn documents(&self) -> Result<u64, SearchError>;
+}
+
+/// What one index holds against the database.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct IndexCount {
+    /// Which index.
+    pub index: IndexName,
+    /// The documents it holds; `None` when it could not be read.
+    pub documents: Option<u64>,
+    /// What the database has for it; `None` when it could not be read.
+    pub rows: Option<u64>,
+}
+
+/// The changes the search does not have yet (item 8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WaitingChanges {
+    /// How many.
+    pub waiting: u64,
+    /// When the oldest was made.
+    pub oldest: Option<Timestamp>,
+}
+
+/// The notices of one channel (item 10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ChannelNotices {
+    /// The channel.
+    pub channel: Transport,
+    /// How many went out in the last days.
+    pub sent: u64,
+    /// How many failed in the last days.
+    pub failed: u64,
+    /// How many wait, however old.
+    pub waiting: u64,
+    /// When the oldest that waits was queued.
+    pub oldest: Option<Timestamp>,
+    /// Whether the last ones tried, [`FAILURES_IN_A_ROW`] of them, all failed for a reason
+    /// that is not the patron's address.
+    pub keeps_failing: bool,
+}
+
+/// The days of notices the page counts.
+pub const NOTICE_DAYS: i32 = 7;
+
+/// How many failures in a row tell a channel that does not work from one wrong number.
+pub const FAILURES_IN_A_ROW: usize = 3;
+
+/// What the database says of itself. Implemented by the store.
+pub trait StoredHealth: Send + Sync {
+    /// The changes after `cursor`, the last one the search has.
+    ///
+    /// # Errors
+    ///
+    /// When storage cannot be read.
+    fn waiting_changes(&self, cursor: i64) -> Result<WaitingChanges, HealthUnread>;
+
+    /// How many documents `index` should hold.
+    ///
+    /// # Errors
+    ///
+    /// When storage cannot be read.
+    fn rows_of(&self, index: IndexName) -> Result<u64, HealthUnread>;
+
+    /// The notices by channel, those that ended counted from `since`.
+    ///
+    /// # Errors
+    ///
+    /// When storage cannot be read.
+    fn channel_notices(&self, since: Date) -> Result<Vec<ChannelNotices>, HealthUnread>;
+
+    /// When the last change was recorded.
+    ///
+    /// # Errors
+    ///
+    /// When storage cannot be read.
+    fn last_change(&self) -> Result<Option<Timestamp>, HealthUnread>;
+
+    /// The size of the database, in bytes.
+    ///
+    /// # Errors
+    ///
+    /// When storage cannot be read.
+    fn database_size(&self) -> Result<u64, HealthUnread>;
+}
+
+/// A part of the system could not be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("a part of the system could not be read")]
+pub struct HealthUnread;
+
+/// The search as a whole.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SearchHealth {
+    /// The changes on their way.
+    pub changes: WaitingChanges,
+    /// Whether the last try to put them there failed.
+    pub failed: bool,
+}
+
+/// The place where the data is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DiskSpace {
+    /// The free bytes.
+    pub free: u64,
+    /// The bytes of the database.
+    pub database: u64,
+}
+
+/// How the server is, as it says at one moment. A part that could not be read is `None`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ServerHealth {
+    /// The search.
+    pub search: Option<SearchHealth>,
+    /// Each index against the database.
+    pub indexes: Vec<IndexCount>,
+    /// The notices by channel, and whether the library set the channel up.
+    pub notices: Option<Vec<(ChannelNotices, bool)>>,
+    /// The disk.
+    pub disk: Option<DiskSpace>,
+    /// When the last change was recorded.
+    pub last_change: Option<Timestamp>,
+    /// The version that runs.
+    pub version: String,
+    /// When this server started.
+    pub up_since: Timestamp,
+}
+
+/// The server's side of the page. Implemented by the binary.
+pub trait HealthReader: Send + Sync {
+    /// How the server is. It blocks.
+    fn read(&self) -> ServerHealth;
+}
+
+/// How long a change may take to get to the search (item 8).
+const CHANGES_LATE: SignedDuration = SignedDuration::from_mins(10);
+/// How long an electronic notice may wait: several rounds of the sender (item 10).
+const NOTICES_LATE: SignedDuration = SignedDuration::from_hours(2);
+/// How far the records may be ahead of the clock (item 12).
+const CLOCK_SLACK: SignedDuration = SignedDuration::from_mins(5);
+/// The free space below which the disk needs attention, whatever the database (item 11).
+pub const LEAST_FREE: u64 = 1_000_000_000;
+
+/// Why the search needs attention.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SearchTrouble {
+    /// The last try to bring it up to date failed.
+    Failed,
+    /// A change has been waiting for too long.
+    Late,
+}
+
+impl SearchHealth {
+    /// Whether the search needs attention at `now`, on a server that started at `up_since`:
+    /// what was already waiting then only counts from there, because an index made again
+    /// reads every change since the first.
+    #[must_use]
+    pub fn trouble(&self, up_since: Timestamp, now: Timestamp) -> Option<SearchTrouble> {
+        if self.failed {
+            return Some(SearchTrouble::Failed);
+        }
+        let since = self.changes.oldest?.max(up_since);
+        (now.duration_since(since) > CHANGES_LATE).then_some(SearchTrouble::Late)
+    }
+}
+
+/// How an index is against the database.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum IndexMatch {
+    /// It holds what the database has.
+    Complete,
+    /// It differs while changes are on their way.
+    Updating,
+    /// It differs with nothing on its way.
+    Differs,
+    /// One of the two could not be read.
+    Unread,
+}
+
+impl IndexCount {
+    /// How the index is, with `waiting` changes on their way.
+    #[must_use]
+    pub fn matches(&self, waiting: u64) -> IndexMatch {
+        match (self.documents, self.rows) {
+            (Some(documents), Some(rows)) if documents == rows => IndexMatch::Complete,
+            (Some(_), Some(_)) if waiting > 0 => IndexMatch::Updating,
+            (Some(_), Some(_)) => IndexMatch::Differs,
+            _ => IndexMatch::Unread,
+        }
+    }
+}
+
+/// Why a channel needs attention.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ChannelTrouble {
+    /// A notice has been waiting for too long.
+    Stuck,
+    /// The last ones tried failed, and not for the patrons' addresses.
+    Failing,
+}
+
+impl ChannelNotices {
+    /// Whether a channel that is `set_up` needs attention at `now`. Paper waits for a
+    /// person, and a channel nobody set up is not a failure.
+    #[must_use]
+    pub fn trouble(&self, set_up: bool, now: Timestamp) -> Option<ChannelTrouble> {
+        if !set_up || self.channel == Transport::Print {
+            return None;
+        }
+        if self.keeps_failing {
+            return Some(ChannelTrouble::Failing);
+        }
+        self.oldest
+            .is_some_and(|oldest| now.duration_since(oldest) > NOTICES_LATE)
+            .then_some(ChannelTrouble::Stuck)
+    }
+}
+
+impl DiskSpace {
+    /// The free space under which the disk needs attention: what a backup may take while it
+    /// is made, and never less than [`LEAST_FREE`].
+    #[must_use]
+    pub fn least(&self) -> u64 {
+        self.database.saturating_mul(2).max(LEAST_FREE)
+    }
+
+    /// Whether the disk needs attention.
+    #[must_use]
+    pub fn is_low(&self) -> bool {
+        self.free < self.least()
+    }
+}
+
+impl ServerHealth {
+    /// Whether the computer's clock is behind the last change recorded.
+    #[must_use]
+    pub fn clock_is_behind(&self, now: Timestamp) -> bool {
+        self.last_change
+            .is_some_and(|last| last.duration_since(now) > CLOCK_SLACK)
+    }
+
+    /// The changes on their way to the search; none when they could not be read.
+    #[must_use]
+    pub fn waiting(&self) -> u64 {
+        self.search.map_or(0, |search| search.changes.waiting)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn at(text: &str) -> Timestamp {
+        text.parse().unwrap()
+    }
+
+    #[test]
+    fn a_change_is_late_after_ten_minutes_of_a_server_that_was_on() {
+        let search = |failed, oldest: Option<&str>| SearchHealth {
+            changes: WaitingChanges {
+                waiting: u64::from(oldest.is_some()),
+                oldest: oldest.map(at),
+            },
+            failed,
+        };
+        let up = at("2026-12-24T08:00:00Z");
+        let now = at("2026-12-24T12:00:00Z");
+        assert_eq!(search(false, None).trouble(up, now), None);
+        let recent = search(false, Some("2026-12-24T11:50:00Z"));
+        assert_eq!(recent.trouble(up, now), None);
+        let old = search(false, Some("2026-12-24T11:49:59Z"));
+        assert_eq!(old.trouble(up, now), Some(SearchTrouble::Late));
+        // An index made again reads the changes of years; it has ten minutes from the start.
+        let years = search(false, Some("2020-01-01T00:00:00Z"));
+        assert_eq!(years.trouble(at("2026-12-24T11:55:00Z"), now), None);
+        assert_eq!(years.trouble(up, now), Some(SearchTrouble::Late));
+        assert_eq!(
+            search(true, None).trouble(up, now),
+            Some(SearchTrouble::Failed)
+        );
+        // A clock that went back does not make a change late.
+        let ahead = search(false, Some("2026-12-25T00:00:00Z"));
+        assert_eq!(ahead.trouble(up, now), None);
+    }
+
+    #[test]
+    fn an_index_that_differs_is_a_failure_only_with_nothing_on_its_way() {
+        let count = |documents, rows| IndexCount {
+            index: IndexName::Records,
+            documents,
+            rows,
+        };
+        assert_eq!(count(Some(3), Some(3)).matches(0), IndexMatch::Complete);
+        assert_eq!(count(Some(2), Some(3)).matches(1), IndexMatch::Updating);
+        assert_eq!(count(Some(2), Some(3)).matches(0), IndexMatch::Differs);
+        assert_eq!(count(Some(4), Some(3)).matches(0), IndexMatch::Differs);
+        assert_eq!(count(None, Some(3)).matches(9), IndexMatch::Unread);
+        assert_eq!(count(Some(3), None).matches(0), IndexMatch::Unread);
+    }
+
+    #[test]
+    fn a_channel_needs_attention_when_it_is_set_up_and_does_not_send() {
+        let now = at("2026-12-24T12:00:00Z");
+        let notices = |channel, oldest: Option<&str>, keeps_failing| ChannelNotices {
+            channel,
+            sent: 0,
+            failed: u64::from(keeps_failing),
+            waiting: u64::from(oldest.is_some()),
+            oldest: oldest.map(at),
+            keeps_failing,
+        };
+        let stuck = notices(Transport::Email, Some("2026-12-24T09:59:59Z"), false);
+        assert_eq!(stuck.trouble(true, now), Some(ChannelTrouble::Stuck));
+        assert_eq!(stuck.trouble(false, now), None, "nobody set it up");
+        let fresh = notices(Transport::Mobile, Some("2026-12-24T10:00:00Z"), false);
+        assert_eq!(fresh.trouble(true, now), None);
+        let failing = notices(Transport::Mobile, None, true);
+        assert_eq!(failing.trouble(true, now), Some(ChannelTrouble::Failing));
+        let paper = notices(Transport::Print, Some("2026-01-01T00:00:00Z"), true);
+        assert_eq!(paper.trouble(true, now), None);
+    }
+
+    #[test]
+    fn the_disk_needs_room_for_a_backup() {
+        let disk = |free, database| DiskSpace { free, database };
+        assert!(!disk(LEAST_FREE, 1).is_low());
+        assert!(disk(LEAST_FREE - 1, 1).is_low());
+        assert!(disk(0, 0).is_low());
+        assert!(disk(1_999_999_999, 1_000_000_000).is_low());
+        assert!(!disk(2_000_000_000, 1_000_000_000).is_low());
+        assert!(disk(5, u64::MAX).is_low());
+    }
+
+    #[test]
+    fn a_record_from_the_future_says_the_clock_is_behind() {
+        let health = |last: Option<&str>| ServerHealth {
+            search: None,
+            indexes: Vec::new(),
+            notices: None,
+            disk: None,
+            last_change: last.map(at),
+            version: "1.0.0".to_owned(),
+            up_since: at("2026-12-24T08:00:00Z"),
+        };
+        let now = at("2026-12-24T12:00:00Z");
+        assert!(!health(None).clock_is_behind(now));
+        assert!(!health(Some("2026-12-24T12:05:00Z")).clock_is_behind(now));
+        assert!(health(Some("2026-12-24T12:05:01Z")).clock_is_behind(now));
+        assert_eq!(health(None).waiting(), 0);
+    }
+}

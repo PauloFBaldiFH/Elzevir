@@ -115,6 +115,9 @@ async fn step(state: &AppState, own: OwnRenewal, unanswered: bool) -> OwnRenewal
                 ("renewed", &shown(t, renewed)),
             ],
         ),
+        fee: own
+            .fee
+            .map(|fee| t.get_with("opac-enrolment-fee", "amount", &money(t, fee))),
         details: [
             ("patron-email", own.email),
             ("patron-phone", own.phone),
