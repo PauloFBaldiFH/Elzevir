@@ -337,6 +337,11 @@ struct RecipeArgs {
     /// Confirm the reviewed page with the stamp its review printed.
     #[arg(long, requires = "write")]
     approve: Option<String>,
+    /// Declare a cleaning step on a source column, as `MEMBER:COLUMN=STEP`
+    /// with `none`, `trim`, `identifier`, `date-dmy`, `date-mdy` or
+    /// `date-ymd`; the recipe is rehearsed with it.
+    #[arg(long = "clean", conflicts_with = "write")]
+    clean: Vec<String>,
     #[command(flatten)]
     catalog: CatalogPage,
     id: String,
@@ -386,11 +391,19 @@ enum RecipeMatch {
 
 impl RecipeArgs {
     fn command(self) -> Result<(Owner, BatchCommand), String> {
-        use elzevir_app::import::recipe::Document;
         use elzevir_app::import::recipe::patron_write::PatronWriteRequest;
         use elzevir_app::import::recipe::write::{Matching, OnMatch, WriteRequest};
+        use elzevir_app::import::recipe::{Document, Edit};
         let bytes = crate::import_batches::read_manifest_bytes(open_path(&self.recipe)?)?;
-        let document = Document::parse(&bytes).map_err(|e| e.to_string())?;
+        let mut document = Document::parse(&bytes).map_err(|e| e.to_string())?;
+        for text in &self.clean {
+            let edit: Edit = text
+                .parse()
+                .map_err(|error| format!("--clean {text:?}: {error}"))?;
+            document
+                .declare(edit)
+                .map_err(|error| format!("--clean {text:?}: {error}"))?;
+        }
         let recipe = match document {
             Document::Patrons(recipe) if !self.write => {
                 return Ok((
