@@ -90,13 +90,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         }
         CatalogCommand::UpdateInstance(update) => crate::editing::update_instance(tx, update)?,
         CatalogCommand::AddInstance(new) => add_instance_of_work(tx, new)?,
-        CatalogCommand::AddWork(record) => {
-            let headings = HeadingSource::of(record);
-            let titles = source_titles(record);
-            CatalogOutput::WorkAdded {
-                work: add_work(connection, record, headings, &titles, None)?,
-            }
-        }
+        CatalogCommand::AddWork(record) => work_alone(connection, record)?,
         CatalogCommand::AddExpression(new) => crate::expression::add_expression(tx, new)?,
         CatalogCommand::AddRelatedWork(new) => crate::expression::add_related_work(tx, new)?,
         CatalogCommand::SaveItems(update) => crate::items::save_items(tx, update)?,
@@ -156,6 +150,18 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     };
     crate::record_bin::keep(tx, before)?;
     Ok(WriteOutput::Catalog(output))
+}
+
+/// Adds the Work of `record`, without its Instance.
+fn work_alone(
+    connection: &Connection,
+    record: &NewRecord,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let headings = HeadingSource::of(record);
+    let titles = source_titles(record);
+    Ok(CatalogOutput::WorkAdded {
+        work: add_work(connection, record, headings, &titles, None)?,
+    })
 }
 
 /// Puts the command being written in the history of `entities`.
