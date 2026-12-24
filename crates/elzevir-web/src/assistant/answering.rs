@@ -144,7 +144,7 @@ impl RunTools for Tools {
                     }),
                     _ => None,
                 };
-                let shelf = state.reports.as_deref().map(|reader| Shelf {
+                let studio = state.reports.as_deref().map(|reader| Shelf {
                     t: &state.inner.i18n,
                     reader,
                     identity: &session.identity,
@@ -166,7 +166,7 @@ impl RunTools for Tools {
                     }),
                     editing: edit::side(&state.inner.staff_ports),
                     deposits: deposit::side(&state, &session.identity),
-                    reports: shelf.as_ref().map(|shelf| ReportSide {
+                    reports: studio.as_ref().map(|shelf| ReportSide {
                         shelf,
                         today: now.date(),
                     }),
