@@ -372,6 +372,41 @@ pub struct HoldSettings {
 
 /// The Koha defaults, for unit tests; operations take theirs from
 /// [`crate::policy::CirculationPolicy`].
+/// The pickup branch a hold placed by the staff starts with (Koha:
+/// `DefaultHoldPickupLocation`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldPickup {
+    /// The branch the staff member works at.
+    Desk,
+    /// The Item's home branch.
+    ItemHome,
+    /// The branch the Item is at.
+    ItemHolding,
+}
+
+impl HoldPickup {
+    /// Koha's name of the value.
+    #[must_use]
+    pub const fn koha_name(self) -> &'static str {
+        match self {
+            Self::Desk => "loggedinlibrary",
+            Self::ItemHome => "homebranch",
+            Self::ItemHolding => "holdingbranch",
+        }
+    }
+
+    /// The value with this name.
+    #[must_use]
+    pub const fn from_koha(name: &str) -> Option<Self> {
+        match name.as_bytes() {
+            b"loggedinlibrary" => Some(Self::Desk),
+            b"homebranch" => Some(Self::ItemHome),
+            b"holdingbranch" => Some(Self::ItemHolding),
+            _ => None,
+        }
+    }
+}
+
 #[cfg(test)]
 impl Default for HoldSettings {
     fn default() -> Self {
