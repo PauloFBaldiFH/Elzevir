@@ -271,7 +271,7 @@ pub(crate) fn cancel_whole(
         params![credit, -amount, at],
     )?;
     let charge = (line, Money(amount));
-    settle(connection, credit, charge.1, &[charge], terms)?;
+    settle(connection, (credit, charge.1), &[charge], terms)?;
     spent(connection, credit).map(drop)
 }
 
