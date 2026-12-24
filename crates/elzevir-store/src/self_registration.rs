@@ -20,24 +20,21 @@ use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::patrons::refused;
-use crate::{CommandFailed, ElzevirStore, StoreError};
+use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
 
 /// Enrols the person inside the writer's transaction (items 37 and 38).
 pub(crate) fn apply(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     registration: &SelfRegistration,
 ) -> Result<PatronOutput, Failed> {
+    let connection = tx.connection();
     if possible_duplicate(connection, registration).map_err(StoreError::from)? {
         return Err(refused(PatronRefusal::PossibleDuplicate));
     }
     let cardnumber = crate::patron_enrolment::next_cardnumber(connection)?;
-    let PatronOutput::Added(patron) =
-        crate::patrons::add(connection, &registration.fields(cardnumber.clone()))?
-    else {
-        return Err(refused(PatronRefusal::UnknownPatron));
-    };
+    let patron = crate::patrons::enrolled(tx, &registration.fields(cardnumber.clone()))?;
     connection
         .execute(
             "UPDATE patrons SET password_hash = ?1 WHERE id = ?2",
@@ -89,9 +86,10 @@ pub(crate) fn check_form(
 /// Keeps, confirms or takes back a registration that waits for its e-mail (items 42
 /// to 44).
 pub(crate) fn apply_request(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     request: &RegistrationRequest,
 ) -> Result<PatronOutput, Failed> {
+    let connection = tx.connection();
     match request {
         RegistrationRequest::Keep {
             key_hash,
@@ -140,7 +138,7 @@ pub(crate) fn apply_request(
             let mut registration: SelfRegistration =
                 serde_json::from_str(&typed).map_err(StoreError::from)?;
             registration.enrolled = *today;
-            apply(connection, &registration)
+            apply(tx, &registration)
         }
         RegistrationRequest::Withdraw { key_hash } => {
             connection

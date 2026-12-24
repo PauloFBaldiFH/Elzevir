@@ -9,6 +9,8 @@
 <div class="content-form-main">
 <p class="contents-back"><a href="/equipe/conteudo">{{ t.get("contents-back") }}</a></p>
 <h1>{{ t.get(heading_key) }}</h1>
+{% if !languages.choices.is_empty() %}<nav class="contents-tabs content-languages" aria-label="{{ t.get("contents-languages") }}">{% for language in languages.choices %}<a href="{{ language.url }}"{% if language.current %} aria-current="page"{% endif %}><span lang="{{ language.tag }}">{{ language.name }}</span> <small>{{ t.get(language.state.key()) }}</small></a>{% endfor %}</nav>{% endif %}
+{% if let Some(language) = languages.other() %}<p class="form-hint">{{ t.get_with("contents-language-hint", "language", language.name) }}</p>{% if language.state.is_behind() %}<p class="codes-alert" role="status">{{ t.get("contents-language-behind-hint") }}</p>{% endif %}{% endif %}
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
 {% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
 {% if !reach.is_empty() %}<div class="content-reach">{% for sentence in reach %}<p>{{ sentence }}</p>{% endfor %}</div>{% endif %}
@@ -19,8 +21,8 @@
   {# Enter in a field saves: the first submit button of a form is the one Enter presses, and the block buttons come before "Save". #}
   <button type="submit" name="action" value="save" class="visually-hidden" tabindex="-1" aria-hidden="true">{{ t.get("contents-save") }}</button>
   <label for="content-title">{{ t.get("contents-field-title") }}</label>
-  <input id="content-title" name="title" type="text" maxlength="250" required value="{{ title }}">
-  {% if kind == "page" %}<label for="content-slug">{{ t.get("contents-field-address") }}</label>
+  <input id="content-title" name="title" type="text" maxlength="250" required value="{{ title }}"{% if let Some(language) = languages.other() %} lang="{{ language.tag }}"{% endif %}>
+  {% if kind == "page" && languages.other().is_none() %}<label for="content-slug">{{ t.get("contents-field-address") }}</label>
   <div class="content-address"><span class="content-address-prefix">{{ address_prefix }}</span><input id="content-slug" name="slug" type="text" maxlength="80" value="{{ slug }}" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="content-slug-hint"></div>
   <p class="form-hint" id="content-slug-hint">{{ t.get("contents-address-hint") }}</p>{% endif %}
   <input type="hidden" name="format" value="{{ format }}">
@@ -35,7 +37,7 @@
     <template id="pb-add-menu"><details class="pb-add-menu"><summary class="quiet">{{ t.get("contents-block-add") }}</summary><div class="pb-add-list">{% for kind in block_kinds %}<button type="button" class="pb-add-choice" data-pb-add="{{ kind.value }}"><svg class="ico pb-add-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#block-{{ kind.value }}"></use></svg><span class="pb-add-name">{{ kind.label }}</span><span class="pb-add-about">{{ kind.about }}</span></button>{% endfor %}</div></details></template>
   </fieldset>{% else %}<label for="content-text">{{ t.get("contents-field-text") }}</label>
   {% let md_image = true %}{% include "markdown_bar.html" %}
-  <textarea id="content-text" name="text" rows="16" required aria-describedby="content-text-hint">{{ text }}</textarea>
+  <textarea id="content-text" name="text" rows="16" required{% if let Some(language) = languages.other() %} lang="{{ language.tag }}"{% endif %} aria-describedby="content-text-hint">{{ text }}</textarea>
   <p class="form-hint" id="content-text-hint">{{ t.get("contents-text-hint") }}</p>
   <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-target="content-text" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>
     <label class="tool-btn" for="content-image">{{ t.get("contents-add-image") }}</label>
@@ -44,7 +46,7 @@
     <p class="content-image-status" role="status" aria-live="polite"></p>
   </div>
   {% if can_convert %}<p class="pb-convert"><button type="submit" name="op" value="convert" class="quiet" formnovalidate aria-describedby="pb-convert-hint">{{ t.get("contents-convert") }}</button> <span class="form-hint" id="pb-convert-hint">{{ t.get("contents-convert-hint") }}</span></p>{% endif %}{% endif %}
-  <div class="content-fields">
+  {% if languages.other().is_some() %}{% for audience in audiences %}{% if audience.selected %}<input type="hidden" name="audience" value="{{ audience.value }}">{% endif %}{% endfor %}{% for place in places %}{% if place.selected %}<input type="hidden" name="place" value="{{ place.value }}">{% endif %}{% endfor %}{% else %}<div class="content-fields">
     {% if kind == "news" %}<label>{{ t.get("contents-field-published") }} <input name="published" type="date" required value="{{ published }}"></label>
     <label>{{ t.get("contents-field-expires") }} <input name="expires" type="date" value="{{ expires }}" aria-describedby="content-expires-hint"><span class="form-hint" id="content-expires-hint">{{ t.get("contents-expires-hint") }}</span></label>{% endif %}
     {% if kind == "page" %}<label>{{ t.get("contents-field-first-day") }} <input name="published" type="date" value="{{ published }}" aria-describedby="content-window-hint"></label>
@@ -62,7 +64,7 @@
     <span class="form-hint" id="content-footer-hint">{{ t.get("contents-link-footer-hint") }}</span>
     <p class="form-hint">{{ t.get("contents-links-standalone") }}</p>
   </fieldset>{% endif %}
-  {% if let Some(confirmation) = closure_confirmation %}<label><input type="checkbox" id="closure-reviewed" required> {{ confirmation }}</label>{% endif %}
+  {% endif %}{% if let Some(confirmation) = closure_confirmation %}<label><input type="checkbox" id="closure-reviewed" required> {{ confirmation }}</label>{% endif %}
   <div class="form-actions">
     {% if page_state == Some(PageStateForm::Draft) %}<button type="submit" name="action" value="save" class="quiet">{{ t.get("contents-save-draft") }}</button>
     <button type="submit" name="action" value="publish">{{ t.get("contents-publish") }}</button>
@@ -71,6 +73,10 @@
     <a href="/equipe/conteudo">{{ t.get("contents-cancel") }}</a>
   </div>
 </form>
+{% if let Some((original_title, original_text)) = languages.original %}<details class="content-history content-original">
+  <summary>{{ t.get("contents-language-original") }}</summary>
+  <div class="content-body"><p class="content-title">{{ original_title }}</p>{{ original_text|safe }}</div>
+</details>{% endif %}
 {% if format != "blocks" %}<section class="content-preview" aria-labelledby="content-preview-title">
   <h2 id="content-preview-title" class="eyebrow">{{ t.get("contents-preview") }}</h2>
   <div id="content-preview" aria-live="polite"><p class="muted">{{ t.get("contents-preview-empty") }}</p></div>
@@ -100,11 +106,11 @@
 {% endif %}
 {% if let Some(url) = remove %}
 <details class="content-remove">
-  <summary>{{ t.get("contents-remove") }}</summary>
+  <summary>{% if let Some(language) = languages.other() %}{{ t.get_with("contents-language-remove", "language", language.name) }}{% else %}{{ t.get("contents-remove") }}{% endif %}</summary>
   <form method="post" action="{{ url }}">
     <input type="hidden" name="csrf" value="{{ csrf }}">
     <input type="hidden" name="row_version" value="{{ row_version }}">
-    <p>{{ t.get("contents-remove-warning") }}</p>
+    <p>{% if languages.other().is_some() %}{{ t.get("contents-language-remove-warning") }}{% else %}{{ t.get("contents-remove-warning") }}{% endif %}</p>
     <button type="submit" class="danger">{{ t.get("contents-remove-confirm") }}</button>
   </form>
 </details>

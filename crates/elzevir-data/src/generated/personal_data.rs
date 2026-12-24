@@ -516,7 +516,7 @@ pub const PERSONAL_TABLES: &[PersonalTable] = &[
         links: &["patron_id"],
         through: None,
         personal: &["before", "after"],
-        other: &["batch_id", "state"],
+        other: &["batch_id", "fee_id", "state"],
         export: &["batches"],
         anonymized: Anonymized::Deleted,
         movement: &[],
