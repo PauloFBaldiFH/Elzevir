@@ -1,8 +1,31 @@
--- Undo migration 308 (which servers records are copied from may be on the library's own network).
+-- Undo migration 316 (which servers records are copied from may be on the library's own network).
 DROP TABLE source_server_own_network;
 -- Undo migration 307 (how the servers records are copied from have been answering).
+-- Undo migration 315 (how the servers records are copied from have been answering).
 DROP TABLE source_server_days;
 DROP TABLE source_server_health;
+-- Undo migration 314 (the permission of the tasks).
+DELETE FROM staff_permissions WHERE permission = 'tasks';
+DELETE FROM staff_profile_permissions WHERE permission = 'tasks';
+-- Undo migration 313 (the languages of the OPAC, whose columns go with `appearance` below).
+-- Undo migration 312 (the message of a renewed enrolment). The rebuilt tables stay: run again,
+-- it gives the same ones.
+-- Undo migration 311 (the choices about staff accounts).
+DROP TABLE staff_settings;
+-- Undo migration 310 (the second copy of a title, holds filled at check-in and what may be held).
+ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
+ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
+ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
+ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
+-- Undo migration 309 (the lost Items).
+DROP INDEX IF EXISTS items_lost;
+-- Undo migration 308 (the history of the server's tasks).
+DROP TABLE task_runs;
+-- Undo migration 307 (what enters without a purchase).
+DROP TRIGGER gift_notes_erased;
+DROP TABLE item_sources;
+DROP TABLE gift_titles;
+DROP TABLE gift_entries;
 -- Undo migration 306 (the change of category by age).
 ALTER TABLE circulation_settings DROP COLUMN category_change_by_age;
 -- Undo migration 305 (the channel of a hold).

@@ -168,6 +168,7 @@ impl TrailReader for ElzevirStore {
             AuditEntity::SourceServer => "SELECT name FROM source_servers WHERE id = ?1",
             // The heading says the number: the name may be a patron's (gifts.md, item 9).
             AuditEntity::Donor => "SELECT CAST(id AS TEXT) FROM donors WHERE id = ?1",
+            AuditEntity::GiftEntry => "SELECT CAST(id AS TEXT) FROM gift_entries WHERE id = ?1",
             AuditEntity::Subscription => {
                 "SELECT n.title FROM subscriptions s JOIN instances n ON n.id = s.instance_id
                  WHERE s.id = ?1"
@@ -187,7 +188,9 @@ impl TrailReader for ElzevirStore {
             AuditEntity::CirculationPolicy => "SELECT name FROM circulation_policies WHERE id = ?1",
             AuditEntity::PatronCategory => "SELECT name FROM patron_categories WHERE id = ?1",
             // One entity each, always there: its heading needs no name.
-            AuditEntity::CirculationRules | AuditEntity::Settings => "SELECT '' WHERE ?1 > 0",
+            AuditEntity::CirculationRules | AuditEntity::Settings | AuditEntity::Task => {
+                "SELECT '' WHERE ?1 > 0"
+            }
             _ => return Ok(None),
         };
         self.readers()

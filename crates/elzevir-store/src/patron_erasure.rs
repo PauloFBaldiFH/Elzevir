@@ -138,9 +138,10 @@ fn at(second: i64) -> Timestamp {
 
 /// The requests that wait, oldest first.
 pub(crate) fn requests(connection: &Connection) -> rusqlite::Result<Vec<ErasureRequest>> {
+    // From the requests, which are few, as `patron_details::requests` reads its own.
     let mut statement = connection.prepare_cached(&format!(
         "SELECT p.id, coalesce(p.preferred_name, p.first_name), p.surname, p.cardnumber, r.asked_at, {OBSTACLES}
-         FROM patron_erasure_requests r JOIN patrons p ON p.id = r.patron_id
+         FROM patron_erasure_requests r CROSS JOIN patrons p ON p.id = r.patron_id
          WHERE r.answered_at IS NULL AND p.anonymized_at IS NULL
          ORDER BY r.asked_at, p.id"
     ))?;
