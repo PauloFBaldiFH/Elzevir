@@ -66,7 +66,7 @@ pub(in crate::reports) fn whole(
         For::Keeping,
         filled,
         limit,
-        |tx, query, heads, granted| {
+        |tx, query, (heads, _), granted| {
             let mut lines = Vec::new();
             let mut patrons = BTreeSet::new();
             let mut bytes = 0;

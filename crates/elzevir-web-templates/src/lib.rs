@@ -265,7 +265,7 @@ pub use report_institution::{
 };
 pub use report_kept::{KeptList, KeptRow, ReportKept};
 pub use report_run::{
-    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer,
+    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportCell,
     ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
 };
 pub use report_schedules::{ReportSchedules, ScheduleForm, ScheduleRow};
