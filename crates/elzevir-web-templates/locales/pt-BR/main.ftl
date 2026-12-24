@@ -1549,6 +1549,8 @@ choice-patron-age-restriction = Até que idade a biblioteca cadastra alguém? Ze
 choice-patron-age-restriction-search = idade, anos, criança, menor, nascimento, cadastro, limite, PatronAgeRestriction
 choice-patron-self-registration-age-restriction = Até que idade alguém se cadastra pelo portal? Zero segue o limite do balcão.
 choice-patron-self-registration-age-restriction-search = idade, anos, criança, menor, nascimento, portal, autocadastro, limite, PatronSelfRegistrationAgeRestriction
+choice-category-change-by-age = O Elzevir muda sozinho a categoria de quem passou da idade?
+choice-category-change-by-age-search = idade, categoria, aniversário, cresceu, automático, sozinho, crianças, update_patrons_category
 choice-show-patron-first-name = A busca de leitores mostra também o nome de registro de quem usa nome social?
 choice-show-patron-first-name-search = nome, nome social, nome de registro, busca, ShowPatronFirstnameIfDifferentThanPreferredname
 choice-notice-email = Para qual dos dois e-mails do leitor vão os avisos?
@@ -1618,6 +1620,11 @@ choice-preview-fine-cap =
     Leitores cujas multas por atraso já chegam ao teto: { $now } agora, { $after } com { $value }; as multas deles param de crescer. Multas já lançadas não mudam.
 choice-preview-not-renewing =
     Empréstimos abertos cuja renovação os atrasos recusam: { $now } agora, { $after } com "{ $value }". Contados neste momento; só as próximas renovações mudam.
+choice-preview-patrons-to-move = { $patrons ->
+    [0] Nenhum leitor passou da idade de uma categoria que diz qual vem depois, por isso hoje ninguém mudaria.
+    [one] 1 leitor vai para a categoria seguinte na próxima hora, num lote que pode ser desfeito.
+   *[other] { $patrons } leitores vão para a categoria seguinte na próxima hora, em lotes que podem ser desfeitos.
+}
 choice-preview-ending-soon =
     Leitores com o aviso de que a inscrição está perto do fim: { $now } agora, { $after } com "{ $value }". Contados neste momento.
 choice-preview-expiry-notice =
@@ -6148,6 +6155,7 @@ studio-try-answer = Este relatório pergunta algo. Responda e rode.
 studio-try-refused = O servidor não aceitou este relatório, e ele não rodou. Procure um bloco que diz algo que outro não permite.
 studio-try-failed = O relatório não rodou. Confira a conexão e se você ainda está na sua conta, e tente de novo. Seus blocos não mudaram.
 studio-editor-source = Estes são os blocos da revisão { $revision }. Salvar faz deles a revisão mais recente.
+studio-editor-copied = Estes são os blocos de “{ $name }”, revisão { $revision }. Dê à cópia um nome próprio e salve.
 studio-editor-refused-name = Não foi salvo: o relatório precisa de um nome de até { $limit } caracteres.
 studio-editor-refused-long = Não foi salvo: o relatório é longo demais. Por extenso ele ocupa { $size } caracteres, e o limite é { $limit }. Tire colunas, condições ou valores.
 studio-editor-refused-invalid = Não foi salvo: o servidor não aceitou este relatório. Procure um bloco que diz algo que outro não permite.
@@ -6163,6 +6171,8 @@ studio-block-columns = mostrando
 studio-block-order = em ordem de
 studio-block-where = somente onde
 studio-block-groups = uma linha para cada
+studio-block-across = e uma coluna para cada
+studio-block-value = valor de { $field }
 studio-block-measures = medindo
 studio-block-totals = somando
 studio-block-total = a coluna { $column }
@@ -6533,7 +6543,6 @@ studio-template-owning = Exemplares por unidade de origem
 studio-template-withdrawn = Exemplares baixados
 studio-open-draft = Abrir como rascunho
 studio-import-invalid = Escolha uma definição de relatório válida, de até 32 KiB.
-studio-import-not-saved = Esta definição não foi salva. Talvez já exista um relatório com o mesmo título em Meus relatórios, ou já haja 100 relatórios ali. Mude o título no arquivo e importe de novo.
 
 opac-results-count = { $count ->
     [one] 1 resultado
@@ -8572,6 +8581,7 @@ patron-category-expiry-notice = Sempre avisar estes leitores de que a inscriçã
 outside-ages-title = Fora da idade da categoria
 outside-ages-intro = Leitores cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora.
 outside-ages-intro-branch = Leitores de { $branch } cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora. Para ver outra unidade, troque-a no cabeçalho.
+outside-ages-by-itself = A biblioteca escolheu que o Elzevir mude a categoria sozinho todos os dias. Quem está acima da idade aqui ficou para você: tem um responsável que a categoria seguinte não aceita, também não caberia nas idades dela, ou voltou de um lote que alguém desfez.
 outside-ages-none = Nenhuma categoria diz as suas idades ainda.
 outside-ages-categories = Escolha nas categorias de leitores
 outside-ages-over = Acima da maior idade

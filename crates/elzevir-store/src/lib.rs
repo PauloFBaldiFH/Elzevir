@@ -54,6 +54,7 @@ mod recipe_catalog;
 pub use recipe_catalog::review_recipe_page;
 mod recipe_patrons;
 pub use recipe_patrons::{recipe_patron_access, recipe_patron_cursor, review_recipe_patron_page};
+mod age_moves;
 mod ai_center;
 mod ai_settings;
 mod authority_matching;
