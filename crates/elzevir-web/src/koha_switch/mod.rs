@@ -174,14 +174,8 @@ fn nothing_recorded(state: &AppState, refused: Option<(StatusCode, String)>) -> 
 }
 
 /// An instant of the audit log as people read it.
-fn when(at: Option<&str>) -> String {
-    at.map_or_else(String::new, |at| {
-        format!(
-            "{} {} UTC",
-            at.get(..10).unwrap_or(at),
-            at.get(11..16).unwrap_or("")
-        )
-    })
+fn when(t: &I18n, at: Option<&str>) -> String {
+    at.map_or_else(String::new, |at| crate::patrons::logged_text(t, at))
 }
 
 /// How the switch started, when it recorded it (before-the-switch.md, item 18).
@@ -200,7 +194,7 @@ fn started_line(t: &I18n, start: &SwitchStart) -> Option<String> {
 
 /// When the switch ran, and that it ran from the command line or by whom.
 fn recorded_line(t: &I18n, recorded: &RecordedSwitch) -> String {
-    let when = when(recorded.at.as_deref());
+    let when = when(t, recorded.at.as_deref());
     let who = recorded
         .actor
         .clone()

@@ -28,7 +28,7 @@ use crate::AppState;
 use crate::circulation::{Outcome, answer, money, now, ok, open, refusal_notices, refused};
 use crate::loan_refusals::{Setting, setting_source};
 use crate::patron_loans::paid_renewals;
-use crate::patrons::shown;
+use crate::patrons::{clock, shown};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 
@@ -79,17 +79,39 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
         .collect()
 }
 
-/// An amount typed at the desk (`2`, `2,5`, `2.50`), in cents; `None` when it is not one.
+/// The digits of `whole`, whose thousands may be grouped in one of the ways an amount is
+/// written, but never by the `decimal` mark after it (docs/specs/opac/written-forms.md, item
+/// 5); `None` when it is not written like that.
+fn ungrouped(whole: &str, decimal: Option<char>) -> Option<String> {
+    let digits = |part: &str| part.bytes().all(|b| b.is_ascii_digit());
+    let Some(grouping) = whole.chars().find(|c| !c.is_ascii_digit()) else {
+        return Some(whole.to_owned());
+    };
+    if !matches!(grouping, '.' | ',' | ' ' | '\u{a0}' | '\'') || Some(grouping) == decimal {
+        return None;
+    }
+    let mut groups = whole.split(grouping);
+    let first = groups.next()?;
+    let well_grouped = (1..=3).contains(&first.len())
+        && digits(first)
+        && groups.all(|group| group.len() == 3 && digits(group));
+    well_grouped.then(|| whole.replace(grouping, ""))
+}
+
+/// An amount typed at the desk (`2`, `2,5`, `2.50`, `1.234,56`), in cents, with either
+/// decimal mark; `None` when it is not one.
 pub(crate) fn typed_amount(text: &str) -> Option<Money> {
     let text = text.trim();
     if text.is_empty() || text.len() > MAX_AMOUNT_LENGTH {
         return None;
     }
-    let (whole, cents) = text.split_once([',', '.']).unwrap_or((text, ""));
+    let (whole, cents) = text.rsplit_once([',', '.']).unwrap_or((text, ""));
     let digits = |part: &str| part.bytes().all(|b| b.is_ascii_digit());
-    if whole.is_empty() || !digits(whole) || !digits(cents) || cents.len() > 2 {
+    if whole.is_empty() || !digits(cents) || cents.len() > 2 {
         return None;
     }
+    let mark = text.get(whole.len()..).and_then(|rest| rest.chars().next());
+    let whole = ungrouped(whole, mark)?;
     let whole: i64 = whole.parse().ok()?;
     let cents: i64 = match cents.len() {
         0 => 0,
@@ -192,7 +214,7 @@ fn already_recorded(t: &I18n, recorded: &AlreadyRecorded) -> NotDone {
     let texts = [
         ("amount", money(t, recorded.amount)),
         ("day", shown(t, recorded.at.date())),
-        ("time", recorded.at.strftime("%H:%M").to_string()),
+        ("time", clock(t, recorded.at.time())),
     ];
     let texts: Vec<(&str, &str)> = texts.iter().map(|(name, text)| (*name, &**text)).collect();
     NotDone {
@@ -452,15 +474,20 @@ mod tests {
         assert_eq!(typed_amount(" 2,5 "), Some(Money(250)));
         assert_eq!(typed_amount("2.50"), Some(Money(250)));
         assert_eq!(typed_amount("0,05"), Some(Money(5)));
-        for wrong in [
-            "",
-            "-1",
-            "2,505",
-            "1.000,00",
-            "abc",
-            ",50",
-            "99999999999999",
+        // As each form of the library writes it.
+        for shown in [
+            "1.234,56",
+            "1,234.56",
+            "1 234,56",
+            "1\u{a0}234,56",
+            "1'234.56",
         ] {
+            assert_eq!(typed_amount(shown), Some(Money(123_456)), "{shown}");
+        }
+        for wrong in ["1.234", "1,234,56", "12.34,56", "1.234 567,8", ".5.5"] {
+            assert_eq!(typed_amount(wrong), None, "{wrong}");
+        }
+        for wrong in ["", "-1", "2,505", "abc", ",50", "99999999999999"] {
             assert_eq!(typed_amount(wrong), None, "{wrong}");
         }
     }
