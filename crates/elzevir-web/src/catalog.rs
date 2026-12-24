@@ -180,6 +180,29 @@ impl CatalogParams {
         }
     }
 
+    /// Whether only the records that miss a property are kept.
+    pub(crate) const fn misses(&self) -> bool {
+        self.incomplete.is_some()
+    }
+
+    /// The name of the saved list asked for, when it is one.
+    pub(crate) fn saved_list(&self) -> Option<String> {
+        self.list
+            .filter(|list| matches!(list, WorkList::Saved(_)))
+            .map(WorkList::name)
+    }
+
+    /// What the store reads for the work list asked for, when there is one.
+    pub(crate) fn work_list(
+        &self,
+        state: &AppState,
+        session: &crate::session::ActiveSession,
+    ) -> Option<WorkListQuery> {
+        let zone = &state.inner.config.time_zone;
+        let (_, query) = list_query(self.list?, session.identity.id, zone)?;
+        Some(query)
+    }
+
     /// What the strip and the next page's link carry.
     pub(crate) fn listing(&self) -> facets::Asked<'_> {
         facets::Asked {
@@ -623,6 +646,11 @@ pub(crate) async fn catalog(
             ..params.listing()
         };
         strip.items_url = Some(items.url());
+    }
+    if let Some(strip) = &mut strip
+        && can_catalogue
+    {
+        strip.batch_url = crate::record_batches::whole(&state, &session, &params);
     }
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
     let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
