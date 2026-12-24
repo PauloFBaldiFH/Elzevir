@@ -79,10 +79,10 @@ impl Outcome {
 }
 
 /// The hour until which what was read at `made` may be confirmed.
-pub(super) fn until(made: &Zoned) -> String {
+pub(super) fn until(t: &I18n, made: &Zoned) -> String {
     made.checked_add(VALID_FOR).map_or_else(
         |_| String::new(),
-        |until| until.strftime("%H:%M").to_string(),
+        |until| crate::patrons::clock(t, until.time()),
     )
 }
 

@@ -102,6 +102,8 @@ pub struct StaffCallBatch<'a> {
     pub left: Option<String>,
     /// How many stay as they are when it is undone, in words.
     pub stay: Option<String>,
+    /// Where the labels it left to replace are, and how many, in words.
+    pub labels: Option<(String, String)>,
     /// How many get their number back when it is undone; zero shows no button.
     pub to_undo: u64,
     /// The Items of the page.

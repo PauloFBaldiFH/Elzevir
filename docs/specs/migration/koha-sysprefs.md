@@ -850,7 +850,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `minPasswordLength` | `8` | Fixed behavior: At least 8 characters for patrons (patron-account.md). Fewer would be unsafe, and a patron who wants a longer one types it. |
 | `patronimages` | `0` | Deferred: A photo is personal data with its own consent. It is decided together with the registration of minors (patron-cards.md, item 17). Resumes when the library's legal review of minors and of photos is done (card `X-02`). |
 | `uppercasesurnames` | `0` | Fixed behavior: The name is kept as the person writes it. Capital letters lose information that cannot be recovered ("de", "da", "McKay"), and a printed card can set its own style. |
-| `useDischarge` | `0` | Planned choice (`Q-01`): The card brings the statement that the patron owes nothing, in two kinds, with a code anyone can check. |
+| `useDischarge` | `0` | Policy choice: `circulation.discharges.use_discharge` of data/elzevir/policy-choices.json, in the group "Discharge" (docs/specs/circulation/discharge.md, item 11), set under Administration > Policy choices; the switch saves the value Koha had. |
 
 ## Preservation
 

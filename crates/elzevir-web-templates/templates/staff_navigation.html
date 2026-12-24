@@ -5,7 +5,7 @@
 {% block content %}
 <div class="content-form my-navigation">
 <h1>{{ t.get("nav-title") }}</h1>
-<p class="muted">{{ t.get("nav-intro") }}</p>
+<p class="muted">{{ t.get("nav-intro") }} <a href="/equipe/preferencias">{{ t.get("prefs-from-nav") }}</a></p>
 {% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
 <form method="post" action="/equipe/navegacao" data-unsaved="false">

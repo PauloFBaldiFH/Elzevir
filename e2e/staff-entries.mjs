@@ -57,14 +57,18 @@ async function serve(dir) {
 
 const focused = (page) => page.evaluate(() => document.activeElement?.id ?? "");
 
-async function check(name, browser, base) {
-  const context = await browser.newContext({ locale: "en-US" });
-  const page = await context.newPage();
+async function signIn(page, base, opens) {
   await page.goto(`${base}/equipe/login`);
   await page.fill("#login", "admin");
   await page.fill("#password", password);
   await page.click("form.login button[type=submit]");
-  await page.waitForURL(`${base}/equipe`);
+  await page.waitForURL(`${base}${opens}`);
+}
+
+async function check(name, browser, base) {
+  const context = await browser.newContext({ locale: "en-US" });
+  const page = await context.newPage();
+  await signIn(page, base, "/equipe");
 
   // The Administration module, reached and opened by keyboard.
   const module = page.locator('a.module-card[href="/equipe/admin"]');
@@ -155,6 +159,47 @@ async function check(name, browser, base) {
   await page.goto(`${base}/equipe/navegacao`);
   await page.getByRole("button", { name: "Back to the standard" }).click();
   await page.waitForURL(`${base}/equipe/navegacao?salvo=1`);
+
+  // How the account likes its interface (account-preferences.md, W4-08), by keyboard: the
+  // lines of the tables take the space chosen, the catalog opens in the view chosen, and
+  // both and the first screen are there in another browser, after its sign-in.
+  await page.goto(`${base}/equipe/acervo`);
+  assert.equal(await page.locator("[data-zoom-screen=catalog]").getAttribute("data-zoom"), "compact", name);
+  await page.keyboard.press("Alt+KeyZ");
+  await page.keyboard.press("Alt+KeyZ");
+  const lines = async (on) => {
+    await on.goto(`${base}/equipe/preferencias`);
+    return on.evaluate(() => {
+      const main = document.querySelector("main");
+      main.insertAdjacentHTML("beforeend", '<table class="notice-table" id="probe"><tbody><tr><td>1</td></tr></tbody></table>');
+      return getComputedStyle(document.querySelector("#probe td")).paddingTop;
+    });
+  };
+  assert.equal(await lines(page), "8px", `${name}: the standard lines`);
+  await page.goto(`${base}/equipe`);
+  await page.locator("summary.user-chip").focus();
+  await page.keyboard.press("Enter");
+  await page.locator('.staff-bar .menu a[href="/equipe/preferencias"]').focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/preferencias`);
+  await page.getByLabel("First screen").selectOption("/equipe/admin/calendario");
+  await page.getByLabel("Lines of the tables").selectOption("compact");
+  await page.getByLabel("Screens with a compact and a full view").selectOption("full");
+  await page.getByRole("button", { name: "Save my preferences" }).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${base}/equipe/preferencias?salvo=1`);
+  assert.equal(await lines(page), "2px", `${name}: compact lines`);
+  await page.goto(`${base}/equipe/acervo`);
+  assert.equal(await page.locator("[data-zoom-screen=catalog]").getAttribute("data-zoom"), "full", name);
+  const elsewhere = await browser.newContext({ locale: "en-US" });
+  const second = await elsewhere.newPage();
+  // The first screen opens after the sign-in.
+  await signIn(second, base, "/equipe/admin/calendario**");
+  assert.equal(await lines(second), "2px", `${name}: the lines on another computer`);
+  await second.getByRole("button", { name: "Back to the standard" }).click();
+  await second.waitForURL(`${base}/equipe/preferencias?salvo=1`);
+  await elsewhere.close();
+  assert.equal(await lines(page), "8px", `${name}: back to the standard in the first browser`);
 
   // The bar and "New" follow the hub (§22 items 4 and 7, W2-10): each hub page takes a
   // search typed at once to its own list, and Alt+N starts with what the hub creates.
