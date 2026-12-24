@@ -350,7 +350,7 @@ In Koha, a patron's claim that they already returned an Item stops the fine but 
 ## DEV-0026: The `T-prefix` filter leaves alone what is not a number
 
 ```deviation
-id: DEV-0025
+id: DEV-0026
 area: circulacao
 koha: C4::Circulation::barcodedecode
 scenarios: crates/elzevir-domain/tests/data/koha-barcode-filter-oracle.tsv
