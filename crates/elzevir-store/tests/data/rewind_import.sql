@@ -1,8 +1,10 @@
--- Undo migration 310 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 311 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 309 (each renewal of a loan).
+-- Undo migration 310 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 309 (the lost Items).
+DROP INDEX IF EXISTS items_lost;
 -- Undo migration 308 (the history of the server's tasks).
 DROP TABLE task_runs;
 -- Undo migration 307 (what enters without a purchase).
