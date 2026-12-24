@@ -14,7 +14,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::label_reading::{LabelReader, label_values};
-use elzevir_domain::catalog::ItemId;
+use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_domain::label_design::Part;
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -205,6 +205,39 @@ fn each_part_reads_the_catalog_as_it_shows_it() {
         .map(|(part, text)| (part.clone(), text.map(str::to_owned)))
         .collect();
     assert_eq!(found, wanted);
+}
+
+#[test]
+fn an_item_not_saved_yet_has_the_parts_of_its_instance_and_work_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let (store, items) = library(dir.path());
+    let saved = label_values(&store.label_sources(&[items["FICT-R1"]]).unwrap()[0]);
+    let instance: i64 = Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT instance_id FROM items WHERE id = ?1",
+            [items["FICT-R1"].0],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let new = store.instance_label(InstanceId(instance)).unwrap().unwrap();
+    let of_the_item = [
+        Part::Branch,
+        Part::CallNumber,
+        Part::ItemType,
+        Part::Location,
+        Part::Collection,
+        Part::CopyNumber,
+        Part::AccessionNumber,
+        Part::Barcode,
+    ];
+    let shared: Vec<_> = saved
+        .0
+        .into_iter()
+        .filter(|(part, _)| !of_the_item.contains(part))
+        .collect();
+    assert_eq!(new.0, shared);
+    assert_eq!(store.instance_label(InstanceId(987_654)).unwrap(), None);
 }
 
 #[test]
