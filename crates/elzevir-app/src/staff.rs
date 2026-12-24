@@ -358,7 +358,7 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 68] = [
+    pub const ALL: [Self; 69] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
