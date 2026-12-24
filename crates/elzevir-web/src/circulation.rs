@@ -24,7 +24,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
-use elzevir_domain::hold::HoldMatch;
+use elzevir_domain::hold::{HoldMatch, HoldPickup};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
@@ -833,12 +833,13 @@ pub(crate) async fn answer(
 }
 
 /// What the record shows beside the operations: whether an Item may be used in the library
-/// without leaving it, the branches the desk may stand at, the messages of the patron, the
+/// without leaving it, the pickup branch a hold starts with, the branches the desk may stand at, the messages of the patron, the
 /// loans as lines, what the patron says they already returned, what was sent to them or waits
 /// to be, and the name of the account form (account.md, item 37).
 struct Beside {
     send: String,
     on_site: bool,
+    default_pickup: HoldPickup,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
     loans: Vec<elzevir_web_templates::LoanLine>,
@@ -865,12 +866,16 @@ async fn beside(
     messages: crate::patron_messages::Shown,
 ) -> Result<Beside, Response> {
     let id = patron.id;
-    // Only the choice asked for is kept: the whole policy would live through every wait below.
-    let on_site = crate::policy_in_force::read(state)
+    // Only the choices asked for are kept: the whole policy would live through every wait below.
+    let (on_site, default_pickup) = crate::policy_in_force::read(state)
         .await
-        .map_err(IntoResponse::into_response)?
-        .on_site_checkouts()
-        .value;
+        .map(|policy| {
+            (
+                policy.on_site_checkouts().value,
+                policy.default_pickup().value,
+            )
+        })
+        .map_err(IntoResponse::into_response)?;
     // The patron's own branch stands in only without branches to read.
     let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
@@ -881,6 +886,7 @@ async fn beside(
     Ok(Beside {
         send,
         on_site,
+        default_pickup,
         desks,
         messages,
         loans,
@@ -985,7 +991,7 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
-        pickup_of_item: crate::patron_holds::pickup_of_item(policy.default_pickup().value)
+        pickup_of_item: crate::patron_holds::pickup_of_item(beside.default_pickup)
             .map(|(value, name)| (value, t.get(name))),
         sent_notices: beside.sent_notices,
         may_pay: session.identity.can(Permission::ReceivePayments),
