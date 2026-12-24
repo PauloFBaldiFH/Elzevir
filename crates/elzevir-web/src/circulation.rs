@@ -30,8 +30,9 @@ use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_domain::written_forms::AmountForm;
 use elzevir_web_templates::{
-    AsideForm, CodeList, DeskOption, I18n, MessagesPanel, Notice, NoticeRow, PatronAlertRow,
-    PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen, StaffCheckin, StaffPatron,
+    AsideForm, AutomaticRenewalBox, CodeList, DeskOption, I18n, MessagesPanel, Notice, NoticeRow,
+    PatronAlertRow, PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen, StaffCheckin,
+    StaffPatron,
 };
 use jiff::Zoned;
 use serde::Deserialize;
@@ -79,6 +80,8 @@ pub(crate) struct Outcome {
     pub(crate) on_site: bool,
     /// What the catalog has for a code no Item has (desk-search.md).
     pub(crate) found: Option<elzevir_web_templates::DeskFound>,
+    /// Whether the box that marks the loan to renew itself stays ticked.
+    pub(crate) automatic_renewal: bool,
     pub(crate) desk: Option<BranchId>,
     /// The barcode just lent, whose cord is drawn.
     pub(crate) lent: Option<String>,
@@ -242,6 +245,12 @@ pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
             "amount",
             &money(t, amount),
         )));
+    }
+    if found.renewed > 0 {
+        let count = u64::from(found.renewed);
+        notices.push(ok(
+            t.get_numbers("credits-renewed-loans", &[("count", count)])
+        ));
     }
     // A term of the library kept the charge: the fact, the value, the choice and the way out.
     if let Some(kept) = found.no_refund {
@@ -839,6 +848,13 @@ pub(crate) async fn answer(
     Box::pin(page(state, session, headers, ports, id, outcome)).await
 }
 
+/// What the hold form of the record starts with (holds.md, items 3b and 9).
+struct HoldForm {
+    pickup: HoldPickup,
+    /// Whether it asks for the first day of the hold.
+    later: bool,
+}
+
 /// What the record shows beside the operations: whether an Item may be used in the library
 /// without leaving it, the pickup branch a hold starts with, the branches the desk may stand
 /// at, the messages of the patron, the loans as lines, what the patron says they already
@@ -848,8 +864,8 @@ struct Beside {
     send: String,
     on_site: bool,
     may_discharge: bool,
-    default_pickup: HoldPickup,
-    hold_later: bool,
+    hold_form: HoldForm,
+    set_renewal: bool,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
     loans: Vec<elzevir_web_templates::LoanLine>,
@@ -877,14 +893,17 @@ async fn beside(
 ) -> Result<Beside, Response> {
     let id = patron.id;
     // Only the choices asked for are kept: the whole policy would live through every wait below.
-    let (on_site, discharges, default_pickup, hold_later) = crate::policy_in_force::read(state)
+    let (on_site, discharges, hold_form, set_renewal) = crate::policy_in_force::read(state)
         .await
         .map(|policy| {
             (
                 policy.on_site_checkouts().value,
                 policy.use_discharge().value,
-                policy.default_pickup().value,
-                policy.holds_for_later_day().value,
+                HoldForm {
+                    pickup: policy.default_pickup().value,
+                    later: policy.holds_for_later_day().value,
+                },
+                policy.staff_set_automatic_renewal().value,
             )
         })
         .map_err(IntoResponse::into_response)?;
@@ -899,8 +918,8 @@ async fn beside(
         send,
         on_site,
         may_discharge: crate::discharges::offered(state, session, discharges),
-        default_pickup,
-        hold_later,
+        hold_form,
+        set_renewal,
         desks,
         messages,
         loans,
@@ -909,6 +928,18 @@ async fn beside(
         serial_alerts,
         routing_lists,
     })
+}
+
+/// The box that marks a loan to renew itself, for a patron who has automatic renewal on or
+/// off (docs/specs/circulation/automatic-renewal.md, item 1).
+fn automatic_box(staff_set: bool, patron_on: bool, ticked: bool) -> AutomaticRenewalBox {
+    if !staff_set {
+        AutomaticRenewalBox::Hidden
+    } else if patron_on {
+        AutomaticRenewalBox::Offered(ticked)
+    } else {
+        AutomaticRenewalBox::TurnedOff
+    }
 }
 
 #[expect(
@@ -1000,6 +1031,11 @@ pub(crate) async fn page(
         found: outcome.found,
         exception_focus: outcome.exception_focus,
         on_site: beside.on_site.then_some(outcome.on_site),
+        automatic_renewal: automatic_box(
+            beside.set_renewal,
+            patron.auto_renew,
+            outcome.automatic_renewal,
+        ),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
         may_refund: session.identity.can(Permission::Refund),
@@ -1010,8 +1046,8 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
-        hold_later: beside.hold_later,
-        pickup_of_item: crate::patron_holds::pickup_of_item(beside.default_pickup)
+        hold_later: beside.hold_form.later,
+        pickup_of_item: crate::patron_holds::pickup_of_item(beside.hold_form.pickup)
             .map(|(value, name)| (value, t.get(name))),
         sent_notices: beside.sent_notices,
         may_pay: session.identity.can(Permission::ReceivePayments),
@@ -1084,6 +1120,10 @@ pub(crate) struct CirculationForm {
     /// The on-site box (checkout.md, item 19), honoured only when the library lends on site.
     #[serde(default)]
     on_site: Option<String>,
+    /// The box that marks the loan to renew itself (automatic-renewal.md, item 1), honoured
+    /// only where the library lets the desk choose.
+    #[serde(default)]
+    automatic_renewal: Option<String>,
     /// The exception's reason as `{id}|{name}`, empty when none was picked.
     #[serde(default)]
     exception_reason: String,
@@ -1106,7 +1146,7 @@ impl CirculationForm {
     pub(crate) fn lending(
         barcode: String,
         desk: BranchId,
-        on_site: bool,
+        (on_site, automatic_renewal): (bool, bool),
         codes: String,
         (due, keep_due): (String, Option<String>),
     ) -> Self {
@@ -1117,6 +1157,7 @@ impl CirculationForm {
             desk: desk.0,
             codes,
             on_site: on_site.then(|| "1".to_owned()),
+            automatic_renewal: automatic_renewal.then(|| "1".to_owned()),
             exception_reason: String::new(),
             exception_note: String::new(),
             keep_loan_period: None,
@@ -1179,6 +1220,7 @@ fn desk_command(
                 exception: None,
                 keep_loan_period: false,
                 chosen_due,
+                automatic_renewal: form.automatic_renewal.is_some(),
                 at,
             })
         }
@@ -1193,6 +1235,7 @@ fn desk_command(
             exception: None,
             keep_loan_period: form.keep_loan_period.is_some(),
             chosen_due,
+            automatic_renewal: form.automatic_renewal.is_some(),
             at,
         }),
         // The exception confirms too: it is asked only of what needs confirming.
@@ -1205,6 +1248,7 @@ fn desk_command(
             exception: Some(form.exception()),
             keep_loan_period: form.keep_loan_period.is_some(),
             chosen_due,
+            automatic_renewal: form.automatic_renewal.is_some(),
             at,
         }),
         // The exception passes the overdue row only (desk-exceptions.md, item 17).
@@ -1532,6 +1576,7 @@ async fn refused_checkout(
     };
     outcome.barcode = code;
     outcome.on_site = on_site;
+    outcome.automatic_renewal = form.automatic_renewal.is_some();
     outcome.keep_offer = asks_shorter_loan(refusal);
     // A shorter loan says its own dates, a chosen date is in its field, and an on-site loan
     // ends today.
@@ -1982,6 +2027,7 @@ mod tests {
                 charged: Some(Money(500)),
                 no_refund: None,
                 credits_used: None,
+                renewed: 0,
             },
         );
         let shown: Vec<(bool, &str)> = notices

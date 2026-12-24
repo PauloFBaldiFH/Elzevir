@@ -117,6 +117,9 @@ pub const fn renewal_answer(check: Result<(), &RenewalRefusal>) -> &'static str 
         Err(RenewalRefusal::Overdue { .. }) => "overdue",
         Err(RenewalRefusal::TooMuchOwing { .. }) => "too_much_owing",
         Err(RenewalRefusal::OnHold) => "on_reserve",
+        Err(RenewalRefusal::AutomaticExpired { .. }) => "auto_account_expired",
+        Err(RenewalRefusal::AutomaticTooLate { .. }) => "auto_too_late",
+        Err(RenewalRefusal::AutomaticDebt { .. }) => "auto_too_much_owing",
         Err(RenewalRefusal::TooSoon { .. }) => "too_soon",
     }
 }

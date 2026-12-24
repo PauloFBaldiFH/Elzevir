@@ -1412,17 +1412,22 @@ const MIGRATIONS: &[&str] = &[
     // 343: what the public searched for and did not find, by day
     // (searches-without-result.md, item 8).
     include_str!("missed_searches.sql"),
-    // 344: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // 344: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
+    // to 55), columns added by `circulation_settings::add_expired_patron_columns`,
+    // `circulation_settings::add_staff_set_automatic_column`,
+    // `circulation_settings::add_renew_when_paid_column`.
+    "",
+    // 345: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
-    // 345: the reports of the institution and their groups (reports.md, "Reports of the
+    // 346: the reports of the institution and their groups (reports.md, "Reports of the
     // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
     include_str!("report_groups.sql"),
-    // 346: the results of reports that are kept (reports.md, "Kept results"); the choices of
+    // 347: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
-    // 347: the reports that answer by address (reports.md, "Reports by address").
+    // 348: the reports that answer by address (reports.md, "Reports by address").
     include_str!("report_addresses.sql"),
 ];
 
@@ -1555,11 +1560,11 @@ const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
 const LOAN_RENEWALS_VERSION: i64 = 338;
 /// The migration that keeps each desk exception (RS5-04).
-const DESK_COUNTS_VERSION: i64 = 344;
+const DESK_COUNTS_VERSION: i64 = 345;
 /// The migration that gives the institution its reports (RS6-01).
-const INSTITUTION_REPORTS_VERSION: i64 = 345;
+const INSTITUTION_REPORTS_VERSION: i64 = 346;
 /// The migration of the results of reports that are kept (RS6-03).
-const KEPT_REPORTS_VERSION: i64 = 346;
+const KEPT_REPORTS_VERSION: i64 = 347;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1656,6 +1661,9 @@ const DISCHARGE_VERSION: i64 = 337;
 const HOLD_DAYS_VERSION: i64 = 339;
 /// The migration that adds the declared system of author table versions (CN-05).
 pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
+
+/// The migration that adds the choices about an ended enrolment and about renewals.
+const RENEWAL_CHOICES_VERSION: i64 = 344;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2020,6 +2028,11 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_later_hold_columns(connection)?;
         }
         TABLE_SYSTEM_VERSION => crate::author_tables::add_system_column(connection)?,
+        RENEWAL_CHOICES_VERSION => {
+            crate::circulation_settings::add_expired_patron_columns(connection)?;
+            crate::circulation_settings::add_staff_set_automatic_column(connection)?;
+            crate::circulation_settings::add_renew_when_paid_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

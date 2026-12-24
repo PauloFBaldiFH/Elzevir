@@ -68,6 +68,7 @@ fn lend_each(
                 barcode: code.clone(),
                 desk: lending.desk,
                 on_site: lending.on_site,
+                automatic_renewal: false,
                 confirmed: false,
                 exception: None,
                 keep_loan_period: false,

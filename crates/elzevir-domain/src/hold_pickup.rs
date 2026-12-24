@@ -205,6 +205,7 @@ mod tests {
     const ALL: [BranchId; 3] = [CENTRAL, NORTH, SOUTH];
 
     const PATRON: HoldPatron = HoldPatron {
+        expired: false,
         branch: CENTRAL,
         category: PatronCategoryId(1),
         suspended: false,
