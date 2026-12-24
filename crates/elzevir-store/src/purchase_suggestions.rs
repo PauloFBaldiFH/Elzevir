@@ -316,6 +316,18 @@ fn delete(
     Ok(())
 }
 
+/// Deletes a suggestion a renewal added, while nobody decided about it
+/// (docs/specs/serials/subscription-batches.md, item 15).
+pub(crate) fn drop_pending(connection: &Connection, id: SuggestionId) -> rusqlite::Result<()> {
+    if !crate::order_line_suggestions::has_line(connection, id)? {
+        connection.execute(
+            "DELETE FROM suggestions WHERE id = ?1 AND status = 'pending' AND archived = 0",
+            [id.0],
+        )?;
+    }
+    Ok(())
+}
+
 /// Whether another reason of `list` than `id` has `name`, ignoring case.
 fn taken(
     connection: &Connection,
