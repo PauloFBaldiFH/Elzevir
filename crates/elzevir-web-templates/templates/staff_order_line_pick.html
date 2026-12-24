@@ -24,7 +24,7 @@
 <h2 id="order-line-sources-title">{{ t.get("order-source-title") }}</h2>
 <p class="muted">{{ t.get("order-source-intro") }}</p>
 <ol class="draft-sources">
-{% for source in sources %}<li class="draft-source" id="order-source-{{ source.index }}" aria-live="polite"{% if source.at_once %} hx-get="{{ source.url }}" hx-trigger="load" hx-select="#order-source-{{ source.index }} > *" hx-swap="innerHTML"{% endif %}>{% include "staff_order_line_source.html" %}</li>
+{% for source in sources %}<li class="draft-source" id="order-source-{{ source.server }}" aria-live="polite"{% if source.at_once %} hx-get="{{ source.url }}" hx-trigger="load" hx-select="#order-source-{{ source.server }} > *" hx-swap="innerHTML"{% endif %}>{% include "staff_order_line_source.html" %}</li>
 {% endfor %}</ol>
 </section>
 {% endif %}

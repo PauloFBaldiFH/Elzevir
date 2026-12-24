@@ -4,8 +4,8 @@
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::{
-    CheckinHold, HoldAside, HoldCancellation, HoldId, HoldLevel, HoldPlaced, HoldRefused,
-    HoldRequest, PatronHold, SetAside, Suspension,
+    CheckinHold, HoldAside, HoldCancellation, HoldChannel, HoldId, HoldLevel, HoldPlaced,
+    HoldRefused, HoldRequest, PatronHold, SetAside, Suspension,
 };
 use elzevir_app::loans::checked_barcode;
 use elzevir_app::undo_checkout::FilledHold;
@@ -15,7 +15,7 @@ use elzevir_domain::high_holds::RecordItem;
 use elzevir_domain::hold::{
     CurrentHold, Found, HoldChoices, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldShelf,
     HoldTarget, QueueState, QueuedHold, ShelvedItem, TransferLimit, check_hold, hold_for_item,
-    holdable_ignoring_counts, pickup_days,
+    holdable_ignoring_counts, kept_from_holds, pickup_days,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
@@ -107,6 +107,7 @@ pub(crate) fn current_holds(
 pub(crate) fn instance_items(
     connection: &Connection,
     instance: i64,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Vec<ShelvedItem>> {
     let mut statement = connection.prepare_cached(
         "SELECT i.id, i.home_branch, i.holding_branch, i.policy_id,
@@ -117,12 +118,14 @@ pub(crate) fn instance_items(
                          OR EXISTS (SELECT 1 FROM holds h
                                     WHERE h.item_id = i.id AND h.found IS NOT NULL) THEN 1
                     ELSE 0
-                END
+                END,
+                i.damaged <> 0 AND NOT ?2
          FROM items i
          WHERE i.instance_id = ?1 ORDER BY i.id",
     )?;
+    let on_damaged = policy.holds_on_damaged_items().value;
     statement
-        .query_map([instance], |row| {
+        .query_map(params![instance, on_damaged], |row| {
             let shelf = match row.get::<_, i64>(4)? {
                 0 => HoldShelf::OnShelf,
                 1 => HoldShelf::Out,
@@ -136,9 +139,45 @@ pub(crate) fn instance_items(
                     policy: PolicyId(row.get(3)?),
                 },
                 shelf,
+                kept_damaged: row.get(5)?,
             })
         })?
         .collect()
+}
+
+/// Whether the patron has an Item of the Instance on loan, in a library that then takes no
+/// hold on it (docs/specs/circulation/holds.md, item 6a).
+///
+/// Koha: `C4::Circulation::CheckIfIssuedToPatron`, with `AllowHoldsOnPatronsPossessions`.
+fn already_lent(
+    connection: &Connection,
+    patron: PatronId,
+    instance: i64,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<bool> {
+    if policy.holds_on_own_loans().value {
+        return Ok(false);
+    }
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM loans l JOIN items i ON i.id = l.item_id
+                        WHERE l.patron_id = ?1 AND i.instance_id = ?2)",
+        params![patron.0, instance],
+        |row| row.get(0),
+    )
+}
+
+/// Whether the Item fills no hold at all, by its statuses and the library's choice.
+fn kept_out(
+    connection: &Connection,
+    item: ItemId,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<bool> {
+    let on_damaged = policy.holds_on_damaged_items().value;
+    connection.query_row(
+        "SELECT not_for_loan, damaged <> 0 FROM items WHERE id = ?1",
+        [item.0],
+        |row| Ok(kept_from_holds(row.get(0)?, row.get(1)?, on_damaged)),
+    )
 }
 
 /// The transfer limits of the policies of `items` (docs/specs/circulation/transfers.md,
@@ -178,12 +217,12 @@ pub(crate) fn hold_choices(
     connection: &Connection,
     patron: PatronId,
     instance: InstanceId,
-    today: Date,
+    (today, policy): (Date, &CirculationPolicy),
 ) -> rusqlite::Result<Option<HoldChoices>> {
     let Some(holder) = hold_patron(connection, patron, today)? else {
         return Ok(None);
     };
-    let items = instance_items(connection, instance.0)?;
+    let items = instance_items(connection, instance.0, policy)?;
     if items.is_empty() {
         return Ok(None);
     }
@@ -201,6 +240,7 @@ pub(crate) fn hold_choices(
         limits: &limits,
         today,
         placer: HoldPlacer::Patron,
+        already_lent: already_lent(connection, patron, instance.0, policy)?,
     };
     Ok(Some(elzevir_domain::hold::hold_choices(&facts)))
 }
@@ -248,6 +288,11 @@ pub(crate) fn place_hold(
         .optional()
         .map_err(storage)?
         .ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
+    let (placer, channel) = if request.by_patron {
+        (HoldPlacer::Patron, HoldChannel::Patron)
+    } else {
+        (HoldPlacer::Staff, HoldChannel::Staff)
+    };
     let hold = NewHold {
         patron: request.patron,
         instance: InstanceId(instance),
@@ -256,14 +301,10 @@ pub(crate) fn place_hold(
             HoldLevel::Record => HoldTarget::Record,
         },
         pickup: request.pickup,
-        placer: if request.by_patron {
-            HoldPlacer::Patron
-        } else {
-            HoldPlacer::Staff
-        },
+        placer,
         at: &request.at,
     };
-    place(connection, &hold, policy)
+    place(connection, &hold, channel, policy)
         .map(|placed| WriteOutput::Circulation(CirculationOutput::HoldPlaced(placed)))
 }
 
@@ -293,7 +334,7 @@ fn check(
     }
     let rules = read_rules(connection).map_err(storage)?;
     let holds = current_holds(connection, hold.patron).map_err(storage)?;
-    let items = instance_items(connection, hold.instance.0).map_err(storage)?;
+    let items = instance_items(connection, hold.instance.0, policy).map_err(storage)?;
     let limits =
         limits_of(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
     let facts = HoldRequestFacts {
@@ -306,15 +347,19 @@ fn check(
         limits: &limits,
         today,
         placer: hold.placer,
+        already_lent: already_lent(connection, hold.patron, hold.instance.0, policy)
+            .map_err(storage)?,
     };
     check_hold(&facts, hold.target, hold.pickup, &policy.hold(hold.placer))
         .map_err(|refusal| refused(HoldRefused::Rules(refusal)))
 }
 
-/// Places `hold` at the end of its Instance's queue when the rules allow it.
+/// Places `hold` at the end of its Instance's queue when the rules allow it, and keeps the
+/// channel it came through.
 pub(crate) fn place(
     connection: &Connection,
     hold: &NewHold<'_>,
+    channel: HoldChannel,
     policy: &CirculationPolicy,
 ) -> Result<HoldPlaced, CommandFailed<WriteRefusal>> {
     check(connection, hold, policy)?;
@@ -329,8 +374,8 @@ pub(crate) fn place(
     connection
         .execute(
             "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
-                                created_at, item_level)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL)",
+                                created_at, item_level, channel)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8)",
             params![
                 hold.patron.0,
                 instance,
@@ -341,7 +386,8 @@ pub(crate) fn place(
                 hold.pickup.0,
                 queued + 1,
                 hold.at.date().to_string(),
-                hold.at.to_string()
+                hold.at.to_string(),
+                channel.code()
             ],
         )
         .map_err(storage)?;
@@ -503,8 +549,6 @@ pub(crate) struct CheckinItem {
     pub(crate) item: HoldItem,
     /// Its Instance.
     pub(crate) instance: i64,
-    /// Its `notforloan` status.
-    pub(crate) not_for_loan: i64,
 }
 
 /// The hold a checked-in Item answers, read before anything changes.
@@ -515,10 +559,12 @@ pub(crate) fn hold_at_checkin(
     connection: &Connection,
     rules: &[CirculationRule],
     item: &CheckinItem,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Option<CheckinHold>> {
+    let kept_out = kept_out(connection, item.item.id, policy)?;
     let queue = instance_queue(connection, item.instance)?;
     let limits = limits_of(connection, [&item.item])?;
-    let Some(found) = hold_for_item(rules, &limits, &queue, &item.item, item.not_for_loan) else {
+    let Some(found) = hold_for_item(rules, &limits, &queue, &item.item, kept_out) else {
         return Ok(None);
     };
     let pickup = queue
@@ -600,6 +646,15 @@ fn find_aside(connection: &Connection, hold: HoldId) -> rusqlite::Result<Option<
 /// Koha: `C4::Reserves::ModReserveAffect`, `Koha::Hold::set_waiting`, `set_transfer`, and
 /// `ModItemTransfer` with reason `Reserve` (`circ/returns.pl`).
 pub(crate) fn set_hold_aside(connection: &Connection, request: &HoldAside) -> Applied {
+    set_aside(connection, request)
+        .map(|done| WriteOutput::Circulation(CirculationOutput::HoldSetAside(done)))
+}
+
+/// Sets the Item aside for the hold, on the desk's confirmation or with the check-in itself.
+pub(crate) fn set_aside(
+    connection: &Connection,
+    request: &HoldAside,
+) -> Result<SetAside, CommandFailed<WriteRefusal>> {
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
     let (item, instance, policy): (i64, i64, i64) = connection
@@ -690,9 +745,7 @@ pub(crate) fn set_hold_aside(connection: &Connection, request: &HoldAside) -> Ap
         send_in_transit(connection, request, &hold, item).map_err(storage)?
     };
     fix_priority(connection, instance).map_err(storage)?;
-    Ok(WriteOutput::Circulation(CirculationOutput::HoldSetAside(
-        set_aside,
-    )))
+    Ok(set_aside)
 }
 
 /// Sends the Item in transit to the hold's pickup branch: the hold is set aside in transit,
@@ -745,11 +798,12 @@ pub(crate) fn hold_for_checkout(
     rules: &[CirculationRule],
     item: &HoldItem,
     instance: i64,
-    not_for_loan: i64,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Option<ItemHold>> {
+    let kept_out = kept_out(connection, item.id, policy)?;
     let queue = instance_queue(connection, instance)?;
     let limits = limits_of(connection, [item])?;
-    let Some(found) = hold_for_item(rules, &limits, &queue, item, not_for_loan) else {
+    let Some(found) = hold_for_item(rules, &limits, &queue, item, kept_out) else {
         return Ok(None);
     };
     let patron = connection.query_row(
@@ -768,7 +822,7 @@ pub(crate) fn hold_for_checkout(
 /// the borrower; `CanItemBeReserved` with `ignore_hold_counts`).
 pub(crate) fn high_holds_record(
     connection: &Connection,
-    rules: &[CirculationRule],
+    (rules, policy): (&[CirculationRule], &CirculationPolicy),
     (patron, instance): (PatronId, i64),
     today: Date,
 ) -> rusqlite::Result<(usize, Vec<RecordItem>)> {
@@ -782,6 +836,8 @@ pub(crate) fn high_holds_record(
     let Some(holder) = hold_patron(connection, patron, today)?.filter(|_| others > 0) else {
         return Ok((others, Vec::new()));
     };
+    let lent = already_lent(connection, patron, instance, policy)?;
+    let on_damaged = policy.holds_on_damaged_items().value;
     let mut statement = connection.prepare_cached(
         "SELECT id, home_branch, holding_branch, policy_id, damaged, lost, withdrawn,
                 not_for_loan
@@ -795,12 +851,14 @@ pub(crate) fn high_holds_record(
                 holding: BranchId(row.get(2)?),
                 policy: PolicyId(row.get(3)?),
             };
+            let damaged = row.get(4)?;
+            let kept = lent || (damaged != 0 && !on_damaged);
             Ok(RecordItem {
-                damaged: row.get(4)?,
+                damaged,
                 lost: row.get(5)?,
                 withdrawn: row.get(6)?,
                 not_for_loan: row.get(7)?,
-                holdable: holdable_ignoring_counts(rules, &holder, &item),
+                holdable: !kept && holdable_ignoring_counts(rules, &holder, &item),
             })
         })?
         .collect::<rusqlite::Result<Vec<_>>>()?;
@@ -864,9 +922,9 @@ pub(crate) fn fill_at_checkout(
     let mut filled = crate::undo_checkout::whole_hold(connection, hold)?;
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
-                                  ended_at, outcome)
+                                  ended_at, outcome, channel)
          SELECT CASE WHEN p.reading_history = 1 THEN h.patron_id END,
-                h.instance_id, ?2, h.pickup_id, h.placed_on, ?3, 'FILLED'
+                h.instance_id, ?2, h.pickup_id, h.placed_on, ?3, 'FILLED', h.channel
          FROM holds h JOIN patrons p ON p.id = h.patron_id
          WHERE h.id = ?1",
         params![hold.0, item.id.0, at],
@@ -921,9 +979,10 @@ pub(crate) fn end_hold(
 ) -> rusqlite::Result<()> {
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
-                                  ended_at, outcome, cancellation_reason)
+                                  ended_at, outcome, cancellation_reason, channel)
          SELECT CASE WHEN p.reading_history = 1 THEN h.patron_id END,
-                h.instance_id, h.item_id, h.pickup_id, h.placed_on, ?2, ?3, ?4
+                h.instance_id, h.item_id, h.pickup_id, h.placed_on, ?2, ?3, ?4,
+                h.channel
          FROM holds h JOIN patrons p ON p.id = h.patron_id
          WHERE h.id = ?1",
         params![hold, at, outcome, reason],

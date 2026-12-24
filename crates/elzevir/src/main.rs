@@ -9,6 +9,7 @@
 mod access_config;
 mod addresses;
 mod admin;
+mod age_run;
 mod authority_export_cli;
 mod auto_renew_koha_cli;
 mod background;
@@ -129,9 +130,11 @@ mod sip2_server;
 mod source_directory;
 mod sru_config;
 mod status;
+mod stoppable;
 mod suggestions_config;
 mod support_archive;
 mod switch_cli;
+mod task_runs;
 mod tools_cli;
 mod tray;
 mod update;
@@ -946,6 +949,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_quality_rules(Arc::clone(store) as _)
         .with_record_defaults(Arc::clone(store) as _)
         .with_record_duplicates(Arc::clone(store) as _)
+        .with_record_batches(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
 }
 
@@ -990,6 +994,7 @@ fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_currencies(Arc::clone(store) as _)
         .with_budgets(Arc::clone(store) as _)
         .with_vendors(Arc::clone(store) as _)
+        .with_donors(Arc::clone(store) as _)
         .with_baskets(Arc::clone(store) as _)
         .with_basket_groups(Arc::clone(store) as _)
         .with_order_lines(Arc::clone(store) as _)
@@ -1187,6 +1192,8 @@ struct Background {
     /// Whether the late run's new expected issue takes the late one's note
     /// (docs/specs/serials/receiving.md, item 20).
     carry_notes: bool,
+    /// How long a staged import batch stays.
+    import_retention: import_config::ImportRetention,
 }
 
 impl From<&config::Loaded> for Background {
@@ -1212,6 +1219,7 @@ impl From<&config::Loaded> for Background {
             }),
             covers: loaded.covers.clone(),
             carry_notes: loaded.carry_notes,
+            import_retention: loaded.import_retention,
         }
     }
 }
@@ -1221,7 +1229,7 @@ impl Background {
     fn spawn(
         self,
         runtime: &tokio::runtime::Runtime,
-        store: &Arc<ElzevirStore>,
+        (data_dir, store): (&Path, &Arc<ElzevirStore>),
         language: &str,
         (instance, control): (&str, &shutdown::Control),
     ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
@@ -1237,8 +1245,9 @@ impl Background {
             });
         }
         let t = Arc::new(language_bundle(language)?);
+        let tasks = task_runs::Tasks::open(Arc::clone(store), instance.to_owned());
         let mut runs = vec![runtime.spawn(overdue_run::run(
-            Arc::clone(store),
+            (tasks.clone(), Arc::clone(store)),
             (self.time_zone.clone(), !self.phone.is_empty()),
             (self.long_overdue, retention),
             self.policy_published,
@@ -1246,7 +1255,7 @@ impl Background {
             control.receiver(),
         ))];
         runs.push(runtime.spawn(late_issues_run::run(
-            Arc::clone(store),
+            (tasks.clone(), Arc::clone(store)),
             self.time_zone.clone(),
             (elzevir_web::late_numbering(&t), self.carry_notes),
             instance.to_owned(),
@@ -1259,7 +1268,15 @@ impl Background {
             control.receiver(),
         )));
         runs.push(runtime.spawn(bin_purge_run::run(
-            Arc::clone(store),
+            (tasks.clone(), Arc::clone(store)),
+            self.time_zone.clone(),
+            instance.to_owned(),
+            control.receiver(),
+        )));
+        runs.push(runtime.spawn(import_expiry_run::run(
+            tasks,
+            data_dir.to_owned(),
+            (self.import_retention, self.time_zone.clone()),
             instance.to_owned(),
             control.receiver(),
         )));
@@ -1384,13 +1401,12 @@ fn serve_controlled(
             ),
         )?;
         let runtime = server_runtime(settings.blocking_threads)?;
-        let mut runs = background.spawn(&runtime, &store, &settings.lang, (&instance, control))?;
-        runs.push(runtime.spawn(import_expiry_run::run(
-            data_dir.clone(),
-            (loaded.import_retention, loaded.time_zone.clone()),
-            instance.clone(),
-            control.receiver(),
-        )));
+        let runs = background.spawn(
+            &runtime,
+            (data_dir, &store),
+            &settings.lang,
+            (&instance, control),
+        )?;
         let result = runtime.block_on(run_http(
             settings,
             control,

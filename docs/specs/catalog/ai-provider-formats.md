@@ -26,6 +26,10 @@ A non-success HTTP status is handled before inspecting the response body. Errors
 never include the request, response, model, endpoint or credential. Provider
 usage is optional. Keep input and output counters as reported. In particular,
 Anthropic's input counter excludes separately reported cache reads and writes.
+Chat Completions includes in its input counter the part it read from its cache
+(`prompt_tokens_details.cached_tokens`), so that part is taken out of the input
+and kept as a cache read. In both protocols the three input counters then add up
+to everything the model read. A cached part larger than the input is ignored.
 Absent usage is unknown. Monetary estimates need separate pricing information.
 
 The text-only pilot accepts up to 256 bytes for the model, 8 KiB of instructions,
@@ -471,7 +475,8 @@ authorizations for photograph batches and suggestion requests, finished
 outcomes, missing outcomes and provider-reported input and output tokens.
 The library's day belongs to the authorization. A completion must match its actor
 and sequence. Show how many exchanges reported counters. Unknown usage
-never means zero. Do not add cache counters to input tokens, infer cost,
+never means zero. The input shown adds the reads and writes of the cache,
+with the part read from the cache beside it. Do not infer cost,
 or expose model fingerprints or evidence. Only the page of use and limits
 names the staff login of each line.
 

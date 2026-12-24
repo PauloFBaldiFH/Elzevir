@@ -115,6 +115,8 @@ pub(crate) enum Count {
     ErasureRequests,
     /// Patrons: enrolments of the active branch about to end.
     EnrolmentsEnding,
+    /// Patrons: those of the active branch over the ages of a category that has a next one.
+    GrownPatrons,
     /// Acquisitions: purchase suggestions waiting on the pending tab.
     PendingSuggestions,
     /// Acquisitions: late order lines.

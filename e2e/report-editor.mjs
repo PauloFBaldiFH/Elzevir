@@ -27,13 +27,13 @@ const samples = JSON.parse(readFileSync(new URL("report-definitions.json", impor
 const dir = mkdtempSync(join(tmpdir(), "elzevir-report-editor-"));
 writeFileSync(join(dir, "elzevir.lock"), "");
 // The staff note of an Item is a field for catalogers only.
-execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing", "--report-studio"], {
+execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing", "--circulation", "--report-studio"], {
   env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
 });
 const db = new DatabaseSync(join(dir, "elzevir.db"));
 db.exec("INSERT INTO branches (id, name) VALUES (1, 'Central'), (2, 'Sul')");
 // The model shows an account what it may read, and the samples read every part of it.
-for (const permission of ["see_patrons", "operate_desk"]) {
+for (const permission of ["see_patrons", "operate_desk", "holds"]) {
   db.prepare("INSERT OR IGNORE INTO staff_permissions (staff_id, permission) SELECT id, ? FROM staff_accounts").run(permission);
 }
 db.exec("INSERT INTO circulation_policies (id, name) VALUES (31, 'Reference'), (32, 'Regular')");
@@ -166,12 +166,152 @@ async function thereAndBack(page, name) {
     { seen: [[{ measure: { distinct: "id" } }, group], [{ measure: { count: "id" } }, group], ["measure", "shown"]], offered: 2 },
     name,
   );
+  // Rows sorted by a column over a list follow the column, not its place.
+  const moved = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const columns = [{ field: "id" }, { list: { of: "contributions" }, read: { joined: "agent.heading" } }];
+    window.editor.show({ version: 2, entity: "work", show: { rows: { columns, order: [{ by: { column: 2 } }] } } });
+    const settled = () => new Promise((next) => setTimeout(next, 50));
+    const seen = () => {
+      const { definition, gaps } = window.editor.read();
+      return definition?.show.rows.order[0].by ?? gaps.map(({ what }) => what);
+    };
+    await settled();
+    workspace.getBlocksByType("column")[0].dispose(true);
+    await settled();
+    const first = seen();
+    const [listed] = workspace.getBlocksByType("listed");
+    listed.setFieldValue("kind", "FIELD0");
+    listed.setFieldValue("is_primary", "FIELD0");
+    await settled();
+    const read = listed.getFieldValue("READ");
+    listed.dispose(true);
+    await settled();
+    return { first, read, gone: seen() };
+  });
+  assert.deepEqual(moved, { first: { column: 1 }, read: "count", gone: ["column", "field"] }, name);
+  // A total follows its column too, and is offered only what adds up. What is there twice is said.
+  const totals = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const settled = () => new Promise((next) => setTimeout(next, 50));
+    const seen = async (part) => {
+      await settled();
+      const { definition, gaps } = window.editor.read();
+      return definition ? part(definition.show) : gaps.map(({ what }) => what);
+    };
+    const added = () => seen(({ rows }) => rows.totals);
+    const columns = [{ field: "id" }, { field: "price" }];
+    window.editor.show({ version: 2, entity: "item", show: { rows: { columns, totals: [2] } } });
+    const found = [await added()];
+    const [id, price] = workspace.getBlocksByType("column");
+    const [total] = workspace.getBlocksByType("total");
+    const offered = total.getField("COLUMN").getOptions(false).length;
+    id.setFieldValue("price", "FIELD0");
+    found.push(await added());
+    id.dispose(true);
+    found.push(await added());
+    price.setFieldValue("id", "FIELD0");
+    found.push(await added());
+
+    const measures = [{ of: { count: "id" } }, { of: { count: "id" }, share: true }];
+    window.editor.show({ version: 2, entity: "item", show: { summary: { measures, totals: true } } });
+    const summary = ({ summary }) => [summary.measures.map(({ share }) => share ?? false), summary.totals ?? false];
+    found.push(await seen(summary));
+    const [report] = workspace.getTopBlocks();
+    const [, share] = workspace.getBlocksByType("measure");
+    report.setFieldValue("FALSE", "TOTALS");
+    found.push(await seen(summary));
+    share.setFieldValue("count", "MEASURE");
+    found.push(await seen(summary));
+    return { found, offered };
+  });
+  assert.deepEqual(
+    totals,
+    { found: [[2], ["again"], [1], ["total"], [[false, true], true], [[false, true], false], ["again"]], offered: 1 },
+    name,
+  );
+  // A part of a day is a field: a month is read in place of a month only, and its name is picked.
+  // One field at most has its values side by side, and it is not one of the groups.
+  const parts = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const settled = () => new Promise((next) => setTimeout(next, 50));
+    const measures = [{ of: { count: "id" } }];
+    const show = { summary: { groups: [{ field: "last_seen.month" }], across: "last_seen.weekday", measures } };
+    const filter = { where: { field: "last_seen.month_of_year", is: { equal: { number: 3 } } } };
+    window.editor.show({ version: 2, entity: "item", show, filter });
+    await settled();
+    const [across] = workspace.getBlocksByType("across");
+    const [group] = workspace.getBlocksByType("column");
+    const [test] = workspace.getBlocksByType("test");
+    group.reshape([""]);
+    const instead = group.getField("FIELD1").getOptions(false).map(([, path]) => path);
+    group.reshape([]);
+    const found = { value: test.getInputTargetBlock("VALUE").getField("VALUE").getText(), more: across.nextConnection };
+    found.months = instead.filter((path) => path.startsWith("acquired_on"));
+    across.setFieldValue("last_seen.month", "FIELD0");
+    await settled();
+    return { ...found, gaps: window.editor.read().gaps.map(({ what }) => what) };
+  });
+  assert.deepEqual(parts, { value: "March", more: null, months: ["acquired_on.month"], gaps: ["again"] }, name);
+  // The conditions of the lines a summary keeps are of measures, and those of its rows are of
+  // fields; a group of conditions takes the sort it has. A measure follows the type of the field.
+  const kept = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const keep = { any: [{ where: { field: { sum: "price" }, is: { more: { amount: 500 } } } }] };
+    window.editor.show({ version: 2, entity: "item", show: { summary: { measures: [{ of: { sum: "price" } }], keep } } });
+    const settled = () => new Promise((next) => setTimeout(next, 50));
+    await settled();
+    const [report] = workspace.getTopBlocks();
+    const [group] = workspace.getBlocksByType("any");
+    const places = { rows: report.getInput("WHERE"), lines: report.getInput("KEEP"), group: group.getInput("WHERE") };
+    const fits = (block, place) => workspace.connectionChecker.canConnect(places[place].connection, block.previousConnection, false);
+    const allowed = {};
+    for (const type of ["test", "some", "kept", "all"]) {
+      const block = workspace.newBlock(type);
+      allowed[type] = Object.keys(places).filter((place) => fits(block, place));
+      block.dispose();
+    }
+    group.unplug();
+    allowed.group = ["rows", "lines"].filter((place) => fits(group, place));
+    places.lines.connection.connect(group.previousConnection);
+    for (const type of ["kept", "measure"]) workspace.getBlocksByType(type)[0].setFieldValue("last_seen", "FIELD0");
+    await settled();
+    const box = workspace.getBlocksByType("kept")[0].getInputTargetBlock("VALUE").type;
+    const measures = ["kept", "measure"].map((type) => workspace.getBlocksByType(type)[0].getFieldValue("MEASURE"));
+    return { allowed, measures, box };
+  });
+  const everywhere = ["rows", "lines", "group"];
+  assert.deepEqual(
+    kept,
+    {
+      allowed: { test: ["rows"], some: ["rows"], kept: ["lines", "group"], all: everywhere, group: ["lines"] },
+      measures: ["count", "count"],
+      box: "number",
+    },
+    name,
+  );
+  // A report with what this account cannot see opens too, and says what is missing.
+  const closed = [
+    { entity: "secret", show: { rows: { columns: [{ field: "id" }] } } },
+    { entity: "item", show: { rows: { columns: [{ field: "id" }] } }, filter: { where: { field: "secret", is: { less: { day: "2026-01-02" } } } } },
+    { entity: "item", show: { rows: { columns: [{ field: "id" }] } }, filter: { some: { of: "secrets", where: { where: { field: "id", is: { equal: { number: 7 } } } } } } },
+  ];
+  const missing = await page.evaluate(async (all) => {
+    const found = [];
+    for (const definition of all) {
+      window.editor.show({ version: 2, ...definition });
+      await new Promise((next) => setTimeout(next, 50));
+      found.push(window.editor.read().gaps.map(({ what }) => what));
+    }
+    return found;
+  }, closed);
+  assert.deepEqual(missing, [["entity", "field"], ["field"], ["list", "field"]], name);
   // Unsaid by the test above: what the blocks do not hold is refused, not lost, and the report
   // that was there stays.
   const rows = { columns: [{ field: "id" }] };
   const refused = {
     "a number over 2^53": { show: { rows }, filter: { where: { field: "id", is: { equal: { number: 2 ** 53 } } } } },
-    "a column over a list": { show: { rows: { columns: [{ list: { of: "instance.identifiers" }, read: { joined: "value" } }] } } },
+    "a part of later": { show: { rows: { ...rows, later: true } } },
   };
   for (const [what, part] of Object.entries(refused)) {
     const stays = await page.evaluate((definition) => {

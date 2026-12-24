@@ -1,5 +1,5 @@
 {
-  "_comment": "The choice registry (ADR 0021, item 6; docs/specs/operations/policy-choices.md; evolution roadmap item W1-8a). `cargo xtask codegen` validates it and writes crates/elzevir-data/src/generated/policy_choices.rs. A choice: its stable key `domain.group.column` (the domain names the settings row, the last part its column), the type of its value and the value a new Koha installation has, the levels allowed an exception (empty until roadmap item R-03), the Koha preferences it comes from (or none, and `koha_job` with the option of the Koha scheduled job that decides it there), its effect (`decides`, `annotation`, or `stored_without_effect` and `hidden` with the roadmap item that ends them), the moment a saved value applies, the Fluent IDs of its group, question and search words, the staff permission that changes it (`circulation_policy` or `money_policy`, and `catalog_policy` for the catalog's), its sensitivity (`ordinary`, `money`, `patron_block`) and the channels it decides in. No code of any institution goes here.",
+  "_comment": "The choice registry (ADR 0021, item 6; docs/specs/operations/policy-choices.md; evolution roadmap item W1-8a). `cargo xtask codegen` validates it and writes crates/elzevir-data/src/generated/policy_choices.rs. A choice: its stable key `domain.group.column` (the domain names the settings row, the last part its column), the type of its value and the value a new Koha installation has, the levels allowed an exception (empty until roadmap item R-03), the Koha preferences it comes from (or none, and `koha_job` with the option of the Koha scheduled job that decides it there), its effect (`decides`, `annotation`, or `stored_without_effect` and `hidden` with the roadmap item that ends them), the moment a saved value applies, the Fluent IDs of its group, question and search words, the staff permission that changes it (`circulation_policy`, `money_policy` or `system`, and `catalog_policy` for the catalog's), its sensitivity (`ordinary`, `money`, `patron_block`) and the channels it decides in. No code of any institution goes here.",
   "choices": [
     {
       "key": "circulation.due_date.return_before_expiry",
@@ -365,6 +365,21 @@
       "permission": "money_policy",
       "sensitivity": "patron_block",
       "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.desk_blocks.allow_several_copies",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["AllowMultipleIssuesOnABiblio"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-allow-several-copies",
+      "search_words": "choice-allow-several-copies-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "sip2"]
     },
     {
       "key": "circulation.desk_blocks.overdues_block_checkout",
@@ -842,6 +857,51 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.holds.fill_holds_at_checkin",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["HoldsAutoFill"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-fill-holds-at-checkin",
+      "search_words": "choice-fill-holds-at-checkin-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.holds.holds_on_damaged_items",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["AllowHoldsOnDamagedItems"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-holds-on-damaged-items",
+      "search_words": "choice-holds-on-damaged-items-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api", "sip2"]
+    },
+    {
+      "key": "circulation.holds.holds_on_own_loans",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["AllowHoldsOnPatronsPossessions"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-holds",
+      "question": "choice-holds-on-own-loans",
+      "search_words": "choice-holds-on-own-loans-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api"]
+    },
+    {
       "key": "circulation.enrolment.membership_expiry_days_notice",
       "type": "whole_number",
       "koha_default": "",
@@ -1079,6 +1139,22 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["desk", "opac", "periodic_run"]
+    },
+    {
+      "key": "circulation.enrolment.category_change_by_age",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": [],
+      "koha_job": "misc/cronjobs/update_patrons_category.pl",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-category-change-by-age",
+      "search_words": "choice-category-change-by-age-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["periodic_run"]
     },
     {
       "key": "circulation.renewal_notices.renewal_notice",
@@ -1388,6 +1464,36 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["opac"]
+    },
+    {
+      "key": "staff.accounts.protect_system_accounts",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["ProtectSuperlibrarianPrivileges"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-protect-system-accounts",
+      "search_words": "choice-protect-system-accounts-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "staff.accounts.record_sign_ins",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["AuthSuccessLog"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-record-sign-ins",
+      "search_words": "choice-record-sign-ins-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
     }
   ]
 }
