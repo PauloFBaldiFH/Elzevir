@@ -27,7 +27,7 @@ use crate::session::ActiveSession;
 use crate::{AppState, render};
 
 /// Where the ways in send their Items.
-const CHOOSE: &str = "/equipe/etiquetas/lotes/adicionar";
+pub(crate) const CHOOSE: &str = "/equipe/etiquetas/lotes/adicionar";
 
 /// The chooser's routes.
 pub(crate) fn routes() -> Router<AppState> {
