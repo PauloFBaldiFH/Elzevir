@@ -24,7 +24,7 @@ const LETTER_NOTICES: [NoticeTextKind; 7] = [
 ];
 
 /// The permissions the acquisitions and suggestions sub-permissions of Koha give (item 32).
-const ACQUISITION_PERMISSIONS: [(Permission, &str); 16] = [
+const ACQUISITION_PERMISSIONS: [(Permission, &str); 17] = [
     (Permission::Currencies, "currencies_manage"),
     (Permission::Vendors, "vendors_manage"),
     (Permission::Contracts, "contracts_manage"),
@@ -36,6 +36,7 @@ const ACQUISITION_PERMISSIONS: [(Permission, &str); 16] = [
     (Permission::BasketGroups, "group_manage"),
     (Permission::DeleteBaskets, "delete_baskets"),
     (Permission::ReceiveOrders, "order_receive"),
+    (Permission::Gifts, "order_receive"),
     (Permission::Invoices, "edit_invoices"),
     (Permission::ReopenInvoices, "reopen_closed_invoices"),
     (Permission::MergeInvoices, "merge_invoices"),

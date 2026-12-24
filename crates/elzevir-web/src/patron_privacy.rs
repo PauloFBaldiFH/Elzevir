@@ -54,6 +54,7 @@ pub(crate) const fn movement_key(kind: Movement) -> &'static str {
         Movement::Cards => "patron-movement-cards",
         Movement::Lists => "patron-movement-lists",
         Movement::Guarantor => "patron-movement-guarantor",
+        Movement::Donor => "patron-movement-donor",
         Movement::Desk => "patron-movement-desk",
     }
 }

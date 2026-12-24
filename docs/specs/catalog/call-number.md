@@ -1157,3 +1157,50 @@ Parity: `livre`. Evidence (N2): why a part does not show in `call_number` (`elze
 answers, the refusals, the permission and nothing written on the running server in
 `crates/elzevir/tests/catalog_settings_page/trial.rs`; a reader's Enter, the field and a change
 of the profile in Chromium and Firefox in `e2e/call-number-apply.mjs`.
+
+## 39. The spine label in the trial (CN-15 part 2)
+
+A number that reads well on the screen may not fit the spine. The trial of section 38 now also
+shows the label.
+
+1. Under the answer comes a drawing of one label, with the proposed number in place of the one
+   on the book today. The rest of the label is of that Item.
+2. It is the label the library prints: its default design on its default labels sheet, from
+   the same plan as the PDF ([labels.md](labels.md), item 81).
+3. **Text that does not fit is told**, below the bottom or past the sides (labels.md, item 82).
+   The person can take parts out of the number or choose smaller letters in the design. The
+   number is not refused.
+4. The lines of the label are also the name of the drawing, for who does not see it.
+5. There is no drawing when there is no number, when the library has no default design or
+   sheet, when that design does not print the call number, or when spine labels come from the
+   library's own Typst template. When the drawing fails, the answer says so and the number
+   stays.
+6. Nothing is saved or printed.
+
+Parity: `livre`. Evidence (N2): the label alone and the line wider than the label in
+`elzevir-domain`; the proposed number, the warning and no label without a number on the running
+server in `crates/elzevir/tests/catalog_settings_page/trial.rs`; the drawing, its name and its
+change with the profile in Chromium and Firefox in `e2e/call-number-apply.mjs`.
+
+## 40. The spine label in the item grid (CN-15 part 3)
+
+The preview of section 4 also shows the label before a number is applied, by the rules of
+section 39.
+
+1. **One row** has the drawing, with its name and the sentence about text that does not fit.
+   When the preview offers other numbers (section 23), the drawing follows the one chosen.
+2. **Several rows** have no drawing. Each row whose number does not fit the label says so
+   under its number, and it can still be applied.
+3. The copy and inventory numbers are the ones in the grid. A saved Item brings the rest of
+   its label. A row not saved yet has the parts of its Instance and Work: a design that prints
+   the branch, the type or the barcode shows them only after the row is saved.
+4. When the label cannot be drawn, the preview says so and the numbers stay.
+
+The number applied is the number of the Item everywhere: the grid, the public catalog and the
+label read the same field, and a test follows one number through the three.
+
+Parity: `livre`. Evidence (N2): the parts of a row not saved yet in
+`crates/elzevir-store/tests/label_reading.rs`; one row, several rows and the same number on the
+three screens on the running server in `crates/elzevir/tests/catalog_settings_page/spine.rs`;
+the drawing that follows the chosen number in Chromium and Firefox in
+`e2e/call-number-apply.mjs`.

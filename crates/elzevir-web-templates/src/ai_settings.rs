@@ -19,6 +19,25 @@ pub struct CaptureOption {
     pub seconds: u64,
 }
 
+/// The tokens the provider counted.
+#[derive(Clone, Copy)]
+pub struct AiTokens {
+    /// Everything the model read.
+    pub input: u128,
+    /// What of it came from the provider's cache.
+    pub cached: u128,
+    /// What it wrote.
+    pub output: u128,
+}
+
+impl AiTokens {
+    /// How much came from the cache, when anything did.
+    fn told_cached(&self, t: &I18n) -> Option<String> {
+        let count = self.cached.to_string();
+        (self.cached > 0).then(|| t.get_with("ai-usage-cached", "count", &count))
+    }
+}
+
 /// One day's institution-wide activity, stripped of audit identities.
 pub struct CaptureTotals {
     /// Operations that may have reached the provider.
@@ -38,7 +57,7 @@ pub struct CaptureTotals {
     /// Outcomes reporting counters.
     pub reported: u64,
     /// Reported input and output tokens, when known.
-    pub tokens: Option<(u128, u128)>,
+    pub tokens: Option<AiTokens>,
 }
 
 /// The profile in service and the selection for the next start.
@@ -78,7 +97,7 @@ pub struct AiUsageLine {
     /// Those that brought no usable answer.
     pub failed: u64,
     /// Reported input and output tokens, when any were.
-    pub tokens: Option<(u128, u128)>,
+    pub tokens: Option<AiTokens>,
 }
 
 /// Use and limits of AI (docs/specs/interface/assistant.md, item 2.7).
