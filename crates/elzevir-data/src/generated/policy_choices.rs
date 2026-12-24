@@ -1932,6 +1932,46 @@ const RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
+/// `circulation.lost_items.update_item_lost_status_when_paid`.
+const UPDATE_ITEM_LOST_STATUS_WHEN_PAID: ChoiceInfo = ChoiceInfo {
+    key: "circulation.lost_items.update_item_lost_status_when_paid",
+    domain: ChoiceDomain::Circulation,
+    column: "update_item_lost_status_when_paid",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateItemLostStatusWhenPaid"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-lost-items",
+    question: "choice-lost-status-when-paid",
+    search_words: "choice-lost-status-when-paid-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.lost_items.update_item_lost_status_when_writeoff`.
+const UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.lost_items.update_item_lost_status_when_writeoff",
+    domain: ChoiceDomain::Circulation,
+    column: "update_item_lost_status_when_writeoff",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateItemLostStatusWhenWriteoff"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-lost-items",
+    question: "choice-lost-status-when-writeoff",
+    search_words: "choice-lost-status-when-writeoff-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.printed_notices.email_overdues_no_email`.
 const EMAIL_OVERDUES_NO_EMAIL: ChoiceInfo = ChoiceInfo {
     key: "circulation.printed_notices.email_overdues_no_email",
@@ -2446,6 +2486,10 @@ pub enum ChoiceKey {
     RecordLocalUse,
     /// `circulation.loans.renewal_base`.
     RenewalBase,
+    /// `circulation.lost_items.update_item_lost_status_when_paid`.
+    UpdateItemLostStatusWhenPaid,
+    /// `circulation.lost_items.update_item_lost_status_when_writeoff`.
+    UpdateItemLostStatusWhenWriteoff,
     /// `circulation.printed_notices.email_overdues_no_email`.
     EmailOverduesNoEmail,
     /// `circulation.printed_notices.print_notices_max_lines`.
@@ -2482,7 +2526,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 98] = [
+    pub const ALL: [Self; 100] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2565,6 +2609,8 @@ impl ChoiceKey {
         Self::PatronsControlAutomaticRenewal,
         Self::RecordLocalUse,
         Self::RenewalBase,
+        Self::UpdateItemLostStatusWhenPaid,
+        Self::UpdateItemLostStatusWhenWriteoff,
         Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
         Self::PolicyConsent,
@@ -2672,6 +2718,8 @@ impl ChoiceKey {
             Self::PatronsControlAutomaticRenewal => &PATRONS_CONTROL_AUTOMATIC_RENEWAL,
             Self::RecordLocalUse => &RECORD_LOCAL_USE,
             Self::RenewalBase => &RENEWAL_BASE,
+            Self::UpdateItemLostStatusWhenPaid => &UPDATE_ITEM_LOST_STATUS_WHEN_PAID,
+            Self::UpdateItemLostStatusWhenWriteoff => &UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF,
             Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
             Self::PolicyConsent => &POLICY_CONSENT,

@@ -1,5 +1,6 @@
 -- Undo migration 328 (which servers records are copied from may be on the library's own network).
 DROP TABLE source_server_own_network;
+-- Undo migration 323 (its columns go with `circulation_settings` below).
 -- Undo migration 322 (the enrolment fee; its choice goes with `circulation_settings` below).
 ALTER TABLE patron_batch_rows DROP COLUMN fee_id;
 -- Undo migration 321 (the call numbers the library keeps).
