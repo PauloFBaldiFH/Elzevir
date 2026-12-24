@@ -1066,3 +1066,29 @@ fn hostile_text_is_refused_before_it_costs_anything() {
         Err(ReadError::Unreadable(_))
     ));
 }
+
+/// The amounts of Acquisitions, kept in millionths, add up and are drawn as those in cents.
+#[test]
+fn a_price_has_a_total_and_a_chart() {
+    let read = |show: Value| {
+        let body = json!({"version": 2, "entity": "fund", "show": show});
+        Definition::read(&body.to_string()).is_ok()
+    };
+    for (place, total) in [(1, false), (2, true)] {
+        let columns = json!([{"field": "code"}, {"field": "ordered_amount"}]);
+        assert_eq!(
+            read(json!({"rows": {"columns": columns, "totals": [place]}})),
+            total
+        );
+    }
+    for measure in ["sum", "average", "least", "greatest"] {
+        assert!(
+            read(json!({"summary": {
+                "groups": [{"field": "code"}],
+                "measures": [{"of": {measure: "ordered_amount"}}],
+                "chart": {"draw": "bars", "measure": 1}
+            }})),
+            "{measure}"
+        );
+    }
+}
