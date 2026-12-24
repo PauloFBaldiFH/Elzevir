@@ -223,6 +223,12 @@ pub enum KeyProblem {
         /// 1-based foreign key on this member.
         index: usize,
     },
+    /// The proposal did not offer this reference as an alternative.
+    #[error("the reference was not offered as an alternative")]
+    NotOffered,
+    /// The child key already has a reference chosen for it.
+    #[error("a reference is already chosen for these columns")]
+    AlreadyChosen,
 }
 
 /// A mapping that does not fit the subject member.
@@ -444,6 +450,19 @@ pub struct ForeignKey {
     /// out (ADR 0022, spec "References with orphans").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orphans: Option<Orphans>,
+    /// The operator chose this reference among the alternatives key
+    /// discovery left ambiguous (ADR 0036, spec "Choosing among
+    /// alternatives"). It records who decided and changes nothing else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chosen: Option<Chosen>,
+}
+
+/// Who chose a reference that key discovery left ambiguous.
+#[derive(Deserialize, Serialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Chosen {
+    /// A person chose it in the proposal's review.
+    Person,
 }
 
 /// What a confirmed reference does with rows that reach no referenced row.

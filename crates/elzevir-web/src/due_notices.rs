@@ -14,8 +14,11 @@ use elzevir_app::patrons::{Patron, PatronCommand, PatronRefusal};
 use elzevir_domain::due_notice::{
     AdvanceNotice, DueNotice, DueNotices, MAX_DAYS_BEFORE, Transports,
 };
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
+use elzevir_web_templates::{
+    DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice,
+};
 
 use crate::AppState;
 use crate::patron_form::{FormPage, form_page, manages, stored_values};
@@ -119,6 +122,7 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String, boxes: Boxes) -> DueN
         serial: choice(notices.serial),
         expiry: choice(notices.expiry),
         hold_reminder: choice(notices.hold_reminder),
+        languages: Vec::new(),
     }
 }
 
@@ -206,6 +210,51 @@ pub(crate) fn read_fields(
     })
 }
 
+/// The languages a patron may read the library's messages in, the library's first and the
+/// patron's `chosen`; none while the library offers one language, when there is nothing to
+/// choose (docs/specs/circulation/notice-language.md, item 1).
+pub(crate) fn languages(state: &AppState, chosen: Option<Language>) -> Vec<NoticeLanguageChoice> {
+    let others = state.other_languages();
+    if others.is_empty() {
+        return Vec::new();
+    }
+    let own = state.library_language();
+    let chosen = chosen.filter(|language| others.contains(language));
+    std::iter::once((own, ""))
+        .chain(
+            others
+                .into_iter()
+                .map(|language| (language, language.tag())),
+        )
+        .map(|(language, value)| NoticeLanguageChoice {
+            value,
+            tag: language.tag(),
+            name: language.own_name(),
+            chosen: chosen.unwrap_or(own) == language,
+        })
+        .collect()
+}
+
+/// The language the form asks the messages in, or the `stored` one when it does not say: the
+/// library's is kept as no choice, so that it goes on being the library's if that changes.
+/// `Err` for a language the library does not offer.
+fn language_asked(
+    state: &AppState,
+    fields: &[(String, String)],
+    stored: Option<Language>,
+) -> Result<Option<Language>, StatusCode> {
+    let Some((_, tag)) = fields.iter().find(|(name, _)| name == "idioma_avisos") else {
+        return Ok(stored);
+    };
+    if tag.is_empty() {
+        return Ok(None);
+    }
+    Language::from_tag(tag)
+        .filter(|language| state.other_languages().contains(language))
+        .map(Some)
+        .ok_or(StatusCode::BAD_REQUEST)
+}
+
 /// The notice of `?avisos=1` after a change.
 pub(crate) fn notice(avisos: Option<&str>) -> Option<&'static str> {
     (avisos == Some("1")).then_some("due-notices-saved")
@@ -213,6 +262,7 @@ pub(crate) fn notice(avisos: Option<&str>) -> Option<&'static str> {
 
 /// The part of the edit form of `patron`.
 pub(crate) fn section(
+    state: &AppState,
     patron: &Patron,
     notice: Option<&'static str>,
     error: Option<&'static str>,
@@ -220,7 +270,10 @@ pub(crate) fn section(
     DueNoticesSection {
         action: format!("/equipe/leitores/{}/avisos", patron.id.0),
         // `form_page` shows the other boxes as the library has them.
-        form: form_of(patron.due_notices, String::new(), Boxes::default()),
+        form: DueNoticesForm {
+            languages: languages(state, patron.notice_language),
+            ..form_of(patron.due_notices, String::new(), Boxes::default())
+        },
         auto_renew: (
             format!("/equipe/leitores/{}/renovacao", patron.id.0),
             patron.auto_renew,
@@ -276,13 +329,20 @@ pub(crate) async fn set_due_notices(
                 None,
             )),
             anonymize: Some(crate::patron_privacy::section(&session, id, None)),
-            due_notices: Some(section(&stored, None, Some(refusal.message_key()))),
+            due_notices: Some(section(&state, &stored, None, Some(refusal.message_key()))),
         };
         return form_page(&state, &session, desk, page).await;
+    };
+    let language = match language_asked(&state, &fields, stored.notice_language) {
+        Ok(language) => language,
+        Err(status) => return (status, "unknown language").into_response(),
     };
     let actor = session.identity.id;
     let patron = PatronId(id);
     let outcome = tokio::task::spawn_blocking(move || {
+        if language != stored.notice_language {
+            desk.apply(actor, PatronCommand::SetNoticeLanguage { patron, language })?;
+        }
         desk.apply(actor, PatronCommand::SetDueNotices { patron, notices })
     })
     .await;
@@ -319,14 +379,26 @@ pub(crate) async fn set_own_due_notices(
     let patron = session.identity.id;
     let reader = Arc::clone(&accounts);
     let stored = match tokio::task::spawn_blocking(move || reader.account(patron)).await {
-        Ok(Ok(Some(account))) => account.due_notices,
+        Ok(Ok(Some(account))) => account,
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Some(notices) = read_fields(&fields, "", stored, Boxes::of(&state).await) else {
+    let Some(notices) = read_fields(&fields, "", stored.due_notices, Boxes::of(&state).await)
+    else {
         return Redirect::to("/conta?aviso=avisos_dias#due-notices-title").into_response();
     };
-    match tokio::task::spawn_blocking(move || accounts.set_due_notices(patron, notices)).await {
+    let language = match language_asked(&state, &fields, stored.notice_language) {
+        Ok(language) => language,
+        Err(status) => return (status, "unknown language").into_response(),
+    };
+    let saved = tokio::task::spawn_blocking(move || {
+        if language != stored.notice_language {
+            accounts.set_notice_language(patron, language)?;
+        }
+        accounts.set_due_notices(patron, notices)
+    })
+    .await;
+    match saved {
         Ok(Ok(())) => Redirect::to("/conta?aviso=avisos#due-notices-title").into_response(),
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }

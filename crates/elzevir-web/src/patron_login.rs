@@ -3,6 +3,7 @@
 //! (docs/specs/opac/patron-account.md, items 5 to 12).
 
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -29,7 +30,7 @@ const LOGIN_CSRF_COOKIE: &str = "elzevir_patron_csrf";
 pub(crate) const PATRON_IDLE: Duration = Duration::from_mins(30);
 
 /// Refusals in a row that lock a card (spec, item 7).
-const MAX_FAILURES: u8 = 5;
+const MAX_FAILURES: u32 = 5;
 /// How long the refusals count, and how long a card stays locked.
 const WINDOW: Duration = Duration::from_mins(15);
 /// Most cards followed at once, so that random card numbers cannot fill memory.
@@ -62,13 +63,28 @@ pub(crate) fn sign_in_then(path: &str) -> Response {
 }
 
 /// Refused sign-ins by card number, in memory (spec, item 7).
-#[derive(Default)]
 pub(crate) struct Attempts {
-    failures: Mutex<HashMap<String, (u8, Instant)>>,
+    failures: Mutex<HashMap<String, (u32, Instant)>>,
+    /// Refusals that start the wait.
+    most: AtomicU32,
+}
+
+impl Default for Attempts {
+    fn default() -> Self {
+        Self {
+            failures: Mutex::default(),
+            most: AtomicU32::new(MAX_FAILURES),
+        }
+    }
 }
 
 impl Attempts {
-    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, (u8, Instant)>> {
+    /// Starts the wait at the `wrong`th refusal; the counts already kept go on.
+    pub(crate) fn wait_after(&self, wrong: u32) {
+        self.most.store(wrong, Ordering::Relaxed);
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, (u32, Instant)>> {
         // A poisoned lock only means a request panicked mid-update of one count.
         self.failures.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -76,7 +92,7 @@ impl Attempts {
     /// Whether `card` is locked at `now`.
     pub(crate) fn locked(&self, card: &str, now: Instant) -> bool {
         self.lock().get(card).is_some_and(|(count, last)| {
-            *count >= MAX_FAILURES && now.duration_since(*last) < WINDOW
+            *count >= self.most.load(Ordering::Relaxed) && now.duration_since(*last) < WINDOW
         })
     }
 
@@ -359,6 +375,13 @@ mod tests {
         }
         attempts.failed("0044", start + WINDOW);
         assert!(!attempts.locked("0044", start + WINDOW));
+
+        // The library chose two.
+        attempts.wait_after(2);
+        attempts.failed("0045", start);
+        assert!(!attempts.locked("0045", start));
+        attempts.failed("0045", start);
+        assert!(attempts.locked("0045", start));
     }
 
     #[test]
