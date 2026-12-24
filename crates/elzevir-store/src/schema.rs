@@ -1331,6 +1331,9 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_renew_with_copies_columns`,
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
+    // 318: how the servers records are copied from have been answering (copy-cataloging.md,
+    // items 17 to 21).
+    include_str!("source_server_health.sql"),
 ];
 
 /// The migration that creates `match_keys`.
