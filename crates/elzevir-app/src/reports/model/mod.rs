@@ -11,6 +11,7 @@ mod entities;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, SubjectKind, WorkRelationKind};
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
+use elzevir_domain::serial::receiving::IssueState;
 use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -327,6 +328,9 @@ impl FixedList {
                 .find(|channel| channel.code() == code)
                 .map(|channel| channel.as_str()),
             Self::NoticeState => (NoticeState::ALL.iter())
+                .find(|state| state.code() == code)
+                .map(|state| state.term()),
+            Self::IssueState => (IssueState::ALL.iter())
                 .find(|state| state.code() == code)
                 .map(|state| state.term()),
             Self::Weekday | Self::MonthOfYear | Self::MainClass => None,
