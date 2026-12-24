@@ -17,6 +17,7 @@ pub mod ready;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod run;
 pub mod spreadsheet;
+pub mod sql;
 pub mod studio;
 
 use elzevir_domain::catalog::{BranchId, Money};
@@ -542,6 +543,32 @@ pub trait ReportReader: kept::KeptReports {
         sql: &str,
         value: i64,
     ) -> Result<studio::Preview, studio::PreviewError>;
+
+    /// Runs a statement over the relations of the report model, as `operator` may read them.
+    ///
+    /// # Errors
+    ///
+    /// When the account may not, when the statement is refused, or when it reads too much.
+    fn run_sql(
+        &self,
+        operator: crate::staff::StaffId,
+        asked: sql::Asked<'_>,
+    ) -> Result<sql::SqlPage, sql::SqlError>;
+
+    /// Gives every line of the answer of a statement to `visit` until it breaks, for an
+    /// account that may export.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::run_sql`].
+    fn visit_sql(
+        &self,
+        operator: crate::staff::StaffId,
+        statement: &str,
+        today: Date,
+        funds: elzevir_domain::acquisitions::totals::FundValues,
+        visit: &mut dyn FnMut(run::Piece) -> std::ops::ControlFlow<()>,
+    ) -> Result<run::Visited, sql::SqlError>;
 
     /// Loans issued and returned in `period`, by branch and category, in name order.
     ///

@@ -126,6 +126,20 @@ impl<'a> Builder<'a> {
         Self {
             questions: &report.definition().questions,
             answers,
+            ..Self::bare(access, rules, today, funds)
+        }
+    }
+
+    /// For a statement that is of no report, so it asks nothing.
+    pub(super) fn bare(
+        access: Access<'a>,
+        rules: Rules,
+        today: Date,
+        fund_values: FundValues,
+    ) -> Self {
+        Self {
+            questions: &[],
+            answers: &[],
             today,
             values: Vec::new(),
             aliases: 0,
@@ -133,7 +147,7 @@ impl<'a> Builder<'a> {
             rules,
             branches: None,
             funds: None,
-            fund_values: funds,
+            fund_values,
             day_of_run: None,
             personal: Vec::new(),
             traces: false,
@@ -210,9 +224,10 @@ impl<'a> Builder<'a> {
 
     /// Notes an entity the account may not open.
     fn open(&mut self, entity: &'static Entity) {
+        let needs = (self.rules.needs)(entity);
         let held = |permission| self.access.permissions.contains(permission);
-        if let [permission, ..] = *entity.needs
-            && !entity.needs.iter().any(held)
+        if let [permission, ..] = *needs
+            && !needs.iter().any(held)
         {
             self.refused.get_or_insert(CompileError::Closed {
                 entity: entity.label,

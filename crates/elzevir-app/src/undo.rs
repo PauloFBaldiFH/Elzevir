@@ -599,6 +599,7 @@ mod tests {
             issue: None,
             order_line: None,
             label_batches: Vec::new(),
+            source: None,
         }))
     }
 

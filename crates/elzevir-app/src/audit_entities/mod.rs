@@ -93,6 +93,8 @@ pub enum AuditEntity {
     SourceServer,
     /// A donor of the library (docs/specs/acquisitions/gifts.md, item 14).
     Donor,
+    /// An entry without a purchase (docs/specs/acquisitions/gifts.md, item 26).
+    GiftEntry,
     /// A saved report, of a person or of the institution.
     Report,
 }
@@ -116,7 +118,7 @@ pub const RECORD_DEFAULTS: i64 = 7;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -142,6 +144,7 @@ impl AuditEntity {
         Self::Settings,
         Self::SourceServer,
         Self::Donor,
+        Self::GiftEntry,
         Self::Report,
     ];
 
@@ -175,7 +178,8 @@ impl AuditEntity {
             Self::Settings => 23,
             Self::SourceServer => 24,
             Self::Donor => 25,
-            Self::Report => 26,
+            Self::GiftEntry => 26,
+            Self::Report => 27,
         }
     }
 
@@ -448,12 +452,15 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Vendors(command) => families::vendor(command, output),
         WriteCommand::SourceServers(command) => families::source_server(command, output),
         WriteCommand::Donors(command) => families::donor(command, output),
+        WriteCommand::Gifts(command) => families::gift(command, output),
         WriteCommand::Baskets(command) => families::basket(command, output),
         WriteCommand::BasketGroups(command) => families::group(command),
         WriteCommand::OrderLines(command) => families::line(command, output),
         WriteCommand::Invoices(command) => families::invoice(command, output),
         WriteCommand::LateOrders(command) => families::late_order(command),
         WriteCommand::Budgets(command) => families::budget(command, output),
+        // The run is in the history of its task (tasks.md, item 5).
+        WriteCommand::Tasks(_) => Touched::Nothing(Untouched::Run),
     }
 }
 

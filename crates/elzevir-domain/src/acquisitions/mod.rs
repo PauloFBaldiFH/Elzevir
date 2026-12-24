@@ -16,6 +16,7 @@ pub mod contract;
 pub mod currency;
 pub mod donor;
 pub mod fund;
+pub mod gift;
 pub mod invoice;
 pub mod late_order;
 pub mod order_line;
