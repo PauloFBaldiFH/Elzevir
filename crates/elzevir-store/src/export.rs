@@ -281,8 +281,10 @@ fn held_items(c: &Connection, instance: i64) -> Result<Vec<HeldItem>, ReadFailur
     let mut statement = c.prepare_cached(
         "SELECT items.id, barcode, inventory_number, home.id, home.name, policy.name,
                 call_number, location.name, collection.name, copy_number, acquired_on,
-                not_for_loan, damaged, lost, withdrawn, restricted, issue.enumeration, issue.chronology, issue.statement
+                not_for_loan, damaged, lost, withdrawn, restricted, issue.enumeration, issue.chronology, issue.statement,
+                origin.source
          FROM items LEFT JOIN item_issues AS issue ON issue.item_id=items.id
+         LEFT JOIN item_sources AS origin ON origin.item_id = items.id
          JOIN branches AS home ON home.id = items.home_branch
          JOIN circulation_policies AS policy ON policy.id = items.policy_id
          LEFT JOIN sublocations AS location ON location.id = items.sublocation_id
@@ -306,6 +308,7 @@ fn held_items(c: &Connection, instance: i64) -> Result<Vec<HeldItem>, ReadFailur
                 enumeration: row.get(16)?,
                 chronology: row.get(17)?,
                 acquired_on: row.get(10)?,
+                source: crate::gifts::source_at(row, 19)?,
                 status: status_at(row, 11)?,
                 description: Description::default(),
             })

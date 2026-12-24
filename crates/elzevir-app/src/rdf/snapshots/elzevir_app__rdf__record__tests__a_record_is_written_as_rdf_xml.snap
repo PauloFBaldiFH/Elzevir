@@ -191,6 +191,7 @@ expression: "crate::rdf::write_rdf_xml(&graph)"
     </bf:enumerationAndChronology>
     <bf:immediateAcquisition>
       <bf:ImmediateAcquisition>
+        <rdfs:label>gift</rdfs:label>
         <bf:date>2020-03-01</bf:date>
       </bf:ImmediateAcquisition>
     </bf:immediateAcquisition>
