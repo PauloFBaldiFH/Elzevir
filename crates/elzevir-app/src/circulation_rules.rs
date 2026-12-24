@@ -152,6 +152,12 @@ pub enum CirculationCommand {
         /// The library's settings.
         settings: LongOverdueSettings,
     },
+    /// Erases the settled claims of returned Items past the days the library keeps them
+    /// (docs/specs/circulation/return-claims.md, item 16).
+    ForgetReturnClaims {
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
     /// Cancels the holds waiting past their last day to pick up
     /// (docs/specs/circulation/holds.md).
     ExpireHolds {
@@ -357,6 +363,7 @@ impl CirculationCommand {
             Self::ChargeOverdues { .. } => "circ.charge_overdues",
             Self::MarkLongOverdue { .. } => "circ.mark_long_overdue",
             Self::ExpireHolds { .. } => "circ.expire_holds",
+            Self::ForgetReturnClaims { .. } => "circ.forget_return_claims",
             Self::MoveHold(_) => "circ.move_hold",
             Self::SuspendHold(_) => "circ.suspend_hold",
             Self::ChangeHoldPickup(_) => "circ.change_hold_pickup",
@@ -569,6 +576,11 @@ pub enum CirculationOutput {
     ItemStatusChanged(crate::item_status::ItemStatusChanged),
     /// A claim was made or settled.
     ReturnClaim(Box<crate::return_claims::ClaimDone>),
+    /// Settled claims were erased.
+    ReturnClaimsForgotten {
+        /// How many.
+        removed: usize,
+    },
     /// A status name was set or removed.
     StatusNameChanged,
     /// A hold was suspended or resumed.
