@@ -257,6 +257,19 @@ pub trait ReportReader: Send + Sync {
         asked: run::Asked<'_>,
     ) -> Result<run::ReportPage, run::RunError>;
 
+    /// The numbers of the first `most` records a block report lists, as this operator may read
+    /// them now, with how many there are, both from one snapshot. The report is one that
+    /// [`definition::Checked::numbered`] gives.
+    ///
+    /// # Errors
+    /// On a refusal, a run over [`run::DEADLINE`], or a storage failure.
+    fn list_records(
+        &self,
+        operator: crate::staff::StaffId,
+        numbered: compiler::Filled<'_>,
+        most: u64,
+    ) -> Result<run::Listed, run::RunError>;
+
     /// Every line of a block report in its order, as this operator may read it now, each given
     /// to `visit` until it breaks, after the values that are columns. All are of one instant,
     /// and none is kept. Gives their totals, when the report has them and nothing broke, and

@@ -3,7 +3,8 @@
 // a report is built with keys on the page itself, saved, run, opened again, and changed, and
 // what is not finished or is behind another revision is not saved and not lost. What is missing
 // is said on its block, and the blocks run beside themselves without being saved. A report of the
-// form editor opens as blocks, and runs with scripts off. A number of a report opens its rows.
+// form editor opens as blocks, and runs with scripts off. A number of a report opens its rows,
+// and what a report lists goes to the tools that work on many Items.
 //
 //   npm run report-page -- ../target/debug/elzevir chromium firefox
 import assert from "node:assert/strict";
@@ -59,6 +60,11 @@ db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUE
     entity: "item",
     show: { summary: { groups: [{ field: "home_branch.name" }], measures: [{ of: { count: "id" }, title: "Copies" }] } },
   }),
+);
+db.prepare("INSERT INTO report_definitions (id, owner, name, revision) VALUES (?, ?, 'Every copy', 1)").run(OLD + 21, author);
+db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUES (?, 1, 'blocks', ?)").run(
+  OLD + 21,
+  JSON.stringify({ version: 2, entity: "item", show: { rows: { columns: [{ field: "barcode" }], order: [{ by: "barcode", descending: true }] } } }),
 );
 db.exec("UPDATE items SET price_cents = 1000 * (2 * id - 1) WHERE id < 3");
 db.close();
@@ -172,6 +178,36 @@ async function numbers(name, page) {
   await beside.close();
   // The blocks and their result are as they were.
   assert.equal(await page.locator("#report-try tbody tr").count(), 1, name);
+}
+
+/** The whole of a report goes to the tools that work on many Items, from a saved report and from
+ * the blocks, with the keyboard. */
+async function sends(name, page) {
+  const press = async (from) => {
+    const [tab] = await Promise.all([page.context().waitForEvent("page"), from.focus().then(() => page.keyboard.press("Enter"))]);
+    await tab.getByRole("status").getByText("3 Items of the report are ready to go.").waitFor();
+    // The focus is on the only button.
+    await tab.keyboard.press("Enter");
+    return tab;
+  };
+  const own = `${base}/equipe/relatorios/estudio/${OLD + 21}`;
+  await page.goto(`${own}/rodar`);
+  await page.locator("main").getByRole("button", { name: "Run report" }).click();
+  await page.locator("main").getByText("Send the whole result to a tool").click();
+  const batch = await press(page.getByRole("button", { name: "Change or delete in batch" }));
+  await batch.locator("#item-batch-change").waitFor();
+  assert.deepEqual(await batch.locator("tbody th").allTextContents(), ["E-3", "E-2", "E-1"], name);
+  await batch.close();
+
+  await page.goto(`${own}/montar`);
+  await ready(page);
+  await page.getByRole("button", { name: "Run report" }).click();
+  await page.locator("#report-try").getByText("Send the whole result to a tool").click();
+  const labels = await press(page.locator("#report-try").getByRole("button", { name: "Add to a label batch" }));
+  await labels.waitForURL(/etiquetas\/lotes\/adicionar/);
+  assert.deepEqual(await labels.locator("main input[name=item]").evaluateAll((all) => all.map((one) => one.value)), ["3", "2", "1"], name);
+  await labels.close();
+  assert.equal(await page.locator("#report-try tbody tr").count(), 3, name);
 }
 
 async function run(name) {
@@ -337,6 +373,7 @@ async function run(name) {
 
     await charts(name, page);
     await numbers(name, page);
+    await sends(name, page);
     await old(name, page, browser);
     await context.close();
     return wrong;

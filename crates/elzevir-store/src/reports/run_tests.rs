@@ -14,7 +14,7 @@ use elzevir_app::staff::StaffId;
 use rusqlite::Connection;
 use serde_json::{Value, json};
 
-use super::run::{choices, page, page_with, visit};
+use super::run::{choices, listed, page, page_with, visit};
 
 const AUTHOR: StaffId = StaffId(7);
 
@@ -329,4 +329,50 @@ fn every_line_is_visited_in_order_until_the_visitor_breaks() {
         &mut slow,
     );
     assert!(matches!(slow, Err(RunError::TooSlow { .. })), "{slow:?}");
+}
+
+#[test]
+fn a_report_gives_the_numbers_of_what_it_lists_in_its_own_order() {
+    let library = library(5);
+    library
+        .writer
+        .execute_batch(
+            "INSERT INTO works (id, title, hub_id) VALUES
+                (1, 'Zebra', 1), (2, 'Ant', 2), (3, 'Moth', 3);",
+        )
+        .unwrap();
+    let numbers = |show: Value, limit: Option<u32>, most: u64| {
+        let mut body = json!({"version": 2, "entity": "hub", "show": show});
+        if let Some(limit) = limit {
+            body["limit"] = limit.into();
+        }
+        let report = open(&body.to_string()).unwrap().numbered().unwrap();
+        listed(
+            &mut library.reader(),
+            StaffId(9),
+            filled(&report),
+            most,
+            DEADLINE,
+        )
+        .unwrap()
+    };
+    let titles = json!({"rows": {
+        "columns": [{"field": "title"}], "order": [{"by": "title", "descending": true}]
+    }});
+    let all = numbers(titles.clone(), None, 10);
+    assert_eq!((all.numbers, all.total), (vec![5, 4, 3, 2, 1], 5));
+    let first = numbers(titles.clone(), Some(3), 10);
+    assert_eq!((first.numbers, first.total), (vec![5, 4, 3], 3));
+    let cut = numbers(titles, None, 2);
+    assert_eq!((cut.numbers, cut.total), (vec![5, 4], 5));
+    // Sorted by a column that reads a list, which the order names by its place.
+    let of_works = json!({"rows": {
+        "columns": [
+            {"field": "title"},
+            {"list": {"of": "works"}, "read": {"joined": "title"}}
+        ],
+        "order": [{"by": {"column": 2}, "descending": true}]
+    }});
+    let by_list = numbers(of_works, Some(3), 10);
+    assert_eq!(by_list.numbers, [1, 3, 2]);
 }
