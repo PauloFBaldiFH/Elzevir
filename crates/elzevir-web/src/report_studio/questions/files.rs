@@ -199,7 +199,7 @@ pub(super) async fn of_kept(
     slot: OwnedSemaphorePermit,
 ) -> Result<Response, Refused> {
     let t = &state.inner.i18n;
-    let columns = headings(t, report, content.heads);
+    let columns = headings(t, report, &content.heads);
     let title = content.name;
     let (words, name) = (state.clone(), title.clone());
     let written = tokio::task::spawn_blocking(move || {
