@@ -96,7 +96,7 @@ fn list_url(filter: &str, page: usize) -> String {
 }
 
 /// The kind of a donor, in words.
-fn kind_text(t: &I18n, kind: DonorKind) -> String {
+pub(crate) fn kind_text(t: &I18n, kind: DonorKind) -> String {
     t.get(match kind {
         DonorKind::Person => "donor-kind-person",
         DonorKind::Institution => "donor-kind-institution",
@@ -105,7 +105,7 @@ fn kind_text(t: &I18n, kind: DonorKind) -> String {
 
 /// How the pages call a donor: by the name, or by the number when it is erased or is a
 /// patron the operator may not see.
-fn called(t: &I18n, id: DonorId, name: &DonorName) -> String {
+pub(crate) fn called(t: &I18n, id: DonorId, name: &DonorName) -> String {
     let number = id.0.to_string();
     match name {
         DonorName::Known(name) => name.clone(),
@@ -293,6 +293,7 @@ fn blank<'a>(t: &'a I18n, session: &'a ActiveSession) -> StaffDonor<'a> {
         row_version: None,
         state: DonorState::New,
         patron: None,
+        gifts: None,
         registered: None,
         fields: DonorFields::default(),
         refused: "",
@@ -350,6 +351,7 @@ fn stored_page<'a>(
         row_version: Some(stored.row_version),
         state,
         patron,
+        gifts: Some(crate::gifts::of_donor(stored.id)),
         registered: Some(t.get_texts(
             "donor-registered",
             &[
