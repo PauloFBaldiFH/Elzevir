@@ -4,7 +4,7 @@
 use elzevir_app::accounts::PaidRenewal;
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::loans::{RenewRefusal, RenewRequest, Renewed, checked_barcode};
+use elzevir_app::loans::{RenewRefusal, RenewRequest, RenewalChannel, Renewed, checked_barcode};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_app::tasks::Task;
@@ -409,10 +409,23 @@ pub(crate) fn renew(
         return Err(refused(RenewRefusal::Changed));
     }
     let from = request.desk.unwrap_or(loan.branch);
+    let who = crate::loan_renewals::channel(request);
+    note(connection, (&loan, from), &request.at, who).map_err(storage)?;
     tell(connection, (&loan, from), &applied.due, &request.at, policy).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::Renewed(
         applied.of(loan.patron),
     )))
+}
+
+/// Keeps the renewal as a row of its own (item 6c).
+fn note(
+    connection: &Connection,
+    (loan, from): (&Loan, BranchId),
+    at: &Zoned,
+    channel: RenewalChannel,
+) -> rusqlite::Result<()> {
+    let made = (loan.id, loan.item.0, from.0);
+    crate::loan_renewals::note(connection, made, &at.to_string(), channel)
 }
 
 /// Queues the notice of a renewal, from the branch it was made at, when the library sends it
@@ -738,6 +751,12 @@ fn auto_renew_loan(
         else {
             return Ok(None);
         };
+        note(
+            connection,
+            (&loan, loan.branch),
+            now,
+            RenewalChannel::Automatic,
+        )?;
         tell(connection, (&loan, loan.branch), &applied.due, now, policy)?;
     }
     let previous: Option<String> = connection.query_row(

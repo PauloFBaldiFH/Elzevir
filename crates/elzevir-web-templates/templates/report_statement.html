@@ -1,5 +1,6 @@
 {% extends "staff_base.html" %}
 {% import "report_lines.html" as shared %}
+{% import "report_questions.html" as asking %}
 {% block title %}{% if id.is_some() %}{{ name }} · {% endif %}{{ t.get("studio-sql-title") }}{% endblock %}
 {% block head %}<script src="/static/elzevir-reports.js?v=42" defer></script>{% endblock %}
 {% block content %}
@@ -16,16 +17,29 @@
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
 <input type="hidden" name="mode" value="sql">
 <label for="studio-sql"><strong>{{ t.get("studio-sql-query") }}</strong></label>
-<textarea id="studio-sql" name="sql" maxlength="{{ limit }}" rows="10" spellcheck="false" autocapitalize="off" required aria-describedby="studio-sql-values"{% if refusal.is_none() && result.is_none() && saved.is_none() %} autofocus{% endif %}>
+<textarea id="studio-sql" name="sql" maxlength="{{ limit }}" rows="10" spellcheck="false" autocapitalize="off" required aria-describedby="studio-sql-values"{% if refusal.is_none() && result.is_none() && saved.is_none() && answering.is_empty() %} autofocus{% endif %}>
 {{ statement }}</textarea>
 <p class="form-hint" id="studio-sql-values">{{ t.get("studio-sql-values") }}</p>
+<details class="report-asking"{% if asks.len() > 1 %} open{% endif %}><summary>{{ t.get("studio-sql-asks") }}</summary>
+<p id="sql-asks">{{ t.get("studio-sql-asks-how") }}</p>
+{% for ask in asks %}<div class="studio-comparison-tools" role="group" aria-label="{{ t.get_numbers("studio-sql-ask", [("count", loop.index as u64)]) }}">
+<label>{{ t.get("studio-sql-ask-name") }} <input name="ask.name" value="{{ ask.name }}" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="sql-asks"></label>
+<label>{{ t.get("studio-sql-ask-title") }} <input name="ask.title" value="{{ ask.title }}" maxlength="100" autocomplete="off"></label>
+<label>{{ t.get("studio-sql-ask-answer") }} <select name="ask.answer">{% for (value, label) in answers %}<option value="{{ value }}"{% if *value == ask.answer %} selected{% endif %}>{{ label }}</option>{% endfor %}
+<optgroup label="{{ t.get("studio-sql-ask-list") }}">{% for (value, label) in lists %}<option value="{{ value }}"{% if *value == ask.answer %} selected{% endif %}>{{ label }}</option>{% endfor %}</optgroup></select></label>
+<label>{{ t.get("studio-sql-ask-many") }} <select name="ask.many"><option value="">{{ t.get("studio-sql-ask-one") }}</option><option value="true"{% if ask.several %} selected{% endif %}>{{ t.get("studio-sql-ask-several") }}</option></select></label>
+</div>
+{% endfor %}</details>
+{% if !answering.is_empty() %}<fieldset class="report-questions" id="sql-answers"><legend>{{ t.get("studio-sql-answers") }}</legend>
+<input type="hidden" name="asked" value="true">
+{% call asking::fields(answering, t) %}{% endcall %}</fieldset>{% endif %}
 <div class="studio-bar">
 <button>{{ t.get("studio-run-report") }}</button>
 <label>{{ t.get("studio-name") }} <input name="name" maxlength="100" value="{{ name }}" autocomplete="off"></label>
-<button name="format" value="save">{{ t.get("studio-save") }}</button>
+<button name="format" value="save" formnovalidate>{{ t.get("studio-save") }}</button>
 </div>
 {% if let (Some(id), Some(newer)) = (id, newer) %}<p class="report-editor-newer"><a href="/equipe/relatorios/estudio/{{ id }}/sql" target="_blank" rel="noopener">{{ t.get_numbers("studio-editor-newer-open", [("revision", *newer as u64)]) }}</a>
-<button name="over" value="{{ newer }}">{{ t.get("studio-editor-newer-over") }}</button></p>{% endif %}
+<button name="over" value="{{ newer }}" formnovalidate>{{ t.get("studio-editor-newer-over") }}</button></p>{% endif %}
 </form>
 {% if let Some(saved) = saved %}<p role="status" tabindex="-1" autofocus>{{ saved }}</p>{% endif %}
 {% if let Some(result) = result %}<strong id="studio-outdated" role="status" data-warning="{{ t.get("studio-outdated") }}"></strong>

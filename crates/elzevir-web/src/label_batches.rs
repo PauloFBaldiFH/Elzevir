@@ -79,11 +79,7 @@ pub(crate) fn moment(state: &AppState, t: &I18n, stored: &str) -> String {
         |_| stored.to_owned(),
         |at| {
             let zoned = at.to_zoned(state.inner.config.time_zone.clone());
-            format!(
-                "{} {}",
-                crate::patrons::shown(t, zoned.date()),
-                zoned.strftime("%H:%M")
-            )
+            crate::patrons::moment_text(t, zoned.datetime())
         },
     )
 }

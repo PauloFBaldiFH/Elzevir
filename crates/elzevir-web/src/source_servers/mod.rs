@@ -154,11 +154,7 @@ async fn last_change(state: &AppState, id: ServerId) -> String {
     };
     let who = entry.actor.unwrap_or_else(|| t.get("trail-no-account"));
     let at = entry.at.unwrap_or_default();
-    let when = format!(
-        "{} {} UTC",
-        at.get(..10).unwrap_or_default(),
-        at.get(11..16).unwrap_or_default()
-    );
+    let when = crate::patrons::logged_text(t, &at);
     t.get_texts("sources-changed-by", &[("who", &who), ("when", &when)])
 }
 

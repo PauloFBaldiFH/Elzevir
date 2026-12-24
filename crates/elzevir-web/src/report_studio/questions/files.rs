@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::file::{FileCell, FileError, FileFormat, ReportFile};
 use elzevir_app::reports::run::{Piece, RunError};
-use elzevir_app::reports::sql::SqlError;
+use elzevir_app::reports::sql::{self, SqlError};
 use elzevir_app::reports::studio::{Cell, Download};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{CsvOptions, I18n, url_encode};
@@ -42,7 +42,7 @@ pub(in crate::report_studio) fn csv_options(t: &I18n, typed: &Typed) -> CsvOptio
 pub(in crate::report_studio) fn first_csv(t: &I18n) -> CsvOptions {
     CsvOptions {
         // Where the comma is the decimal mark, Excel takes the semicolon between cells.
-        semicolon: t.get("money-decimal-separator") == ",",
+        semicolon: t.decimal_separator() == ',',
         bom: true,
     }
 }
@@ -267,9 +267,15 @@ impl Job {
                 };
                 (reader.visit_report(*operator, filled, &mut visit)).map_err(Stopped::Blocks)
             }
-            Runs::Sql(statement) => (reader
-                .visit_sql(*operator, statement, today, funds, &mut visit))
-            .map_err(Stopped::Sql),
+            Runs::Sql(query) => {
+                let filled = sql::Filled {
+                    query,
+                    answers: &self.answers,
+                    today,
+                    funds,
+                };
+                (reader.visit_sql(*operator, filled, &mut visit)).map_err(Stopped::Sql)
+            }
         }?;
         if let Some(stopped) = stopped {
             return Err(stopped);
