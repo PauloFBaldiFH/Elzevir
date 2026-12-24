@@ -648,11 +648,12 @@ impl Opened {
             name: &self.running.name,
             action: &self.saved.address(),
             writes: self.writes,
-            history: match self.saved {
-                Saved::Own(id) if self.writes => Some(id),
+            changes: match self.saved {
+                Saved::Own(id) if self.writes => {
+                    Some((id, matches!(self.running.report, Runs::Sql(_))))
+                }
                 _ => None,
             },
-            sql: matches!(self.running.report, Runs::Sql(_)),
             received: matches!(self.saved, Saved::Received(..)),
             part,
             questions,
