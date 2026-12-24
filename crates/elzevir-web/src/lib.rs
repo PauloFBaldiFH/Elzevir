@@ -116,6 +116,8 @@ mod fund_form;
 mod fund_uses;
 mod funds;
 mod generated;
+mod gift_titles;
+mod gifts;
 mod history;
 mod hold_history;
 mod hold_queue;
@@ -164,6 +166,7 @@ mod label_designs;
 mod label_print;
 mod label_print_defaults;
 mod label_ranges;
+mod language_settings;
 mod late_orders;
 mod library_list_adding;
 mod library_lists;
@@ -283,6 +286,7 @@ mod security;
 mod see_references;
 mod self_renewal;
 mod serials;
+mod server_ports;
 mod service;
 mod session;
 mod shelf_inventory;
@@ -290,6 +294,7 @@ mod shelf_place;
 mod shipments;
 mod short_notices;
 mod source_servers;
+mod source_stream;
 mod sru;
 mod staff;
 mod staff_account;
@@ -303,6 +308,7 @@ mod suggestion_page;
 mod suggestion_worklist;
 mod suspension_reason;
 mod system_map;
+mod tasks;
 mod titles_to_catalog;
 mod trail_lines;
 mod transfer_limits;
@@ -501,6 +507,7 @@ pub struct AppState {
     switch_previews: Option<koha_switch::preview::Previews>,
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
+    server: server_ports::ServerPorts,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
     recovery: Option<Arc<patron_recovery::Recovery>>,
     registration: Option<Arc<patron_registration::Registration>>,
@@ -515,6 +522,8 @@ pub struct AppState {
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
     /// The donors of the library (docs/specs/acquisitions/gifts.md).
     donors: Option<Arc<dyn elzevir_app::donors::Donors>>,
+    /// What enters the library without a purchase (docs/specs/acquisitions/gifts.md, item 17).
+    gifts: Option<Arc<dyn elzevir_app::gifts::Gifts>>,
     /// The baskets of orders (docs/specs/acquisitions/orders.md).
     baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
     /// The basket groups (docs/specs/acquisitions/orders.md, item 9).
@@ -779,6 +788,7 @@ impl AppState {
             switch_previews: None,
             calendar: None,
             notices: None,
+            server: server_ports::ServerPorts::default(),
             phone: None,
             recovery: None,
             registration: None,
@@ -789,6 +799,7 @@ impl AppState {
             budgets: None,
             vendors: None,
             donors: None,
+            gifts: None,
             baskets: None,
             basket_groups: None,
             order_lines: None,
@@ -1156,6 +1167,14 @@ impl AppState {
     #[must_use]
     pub fn with_donors(mut self, donors: Arc<dyn elzevir_app::donors::Donors>) -> Self {
         self.donors = Some(donors);
+        self
+    }
+
+    /// Connects what enters the library without a purchase (docs/specs/acquisitions/gifts.md,
+    /// item 17). Without it, or without the donors, its pages answer 404.
+    #[must_use]
+    pub fn with_gifts(mut self, gifts: Arc<dyn elzevir_app::gifts::Gifts>) -> Self {
+        self.gifts = Some(gifts);
         self
     }
 
@@ -2009,6 +2028,7 @@ fn patron_routes() -> Router<AppState> {
             )),
         )
         .merge(patron_batches::routes())
+        .route("/idioma", post(opac_language::choose))
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())
@@ -2188,6 +2208,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/aparencia/icone/remover",
             post(appearance_images::remove_icon),
+        )
+        .route(
+            "/equipe/admin/aparencia/idiomas",
+            post(language_settings::save),
         )
         .route(
             "/equipe/admin/aparencia/carrossel",
@@ -2447,6 +2471,7 @@ fn suggestion_routes() -> Router<AppState> {
         )
         .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
         .merge(donors::routes())
+        .merge(gifts::routes())
         .route("/equipe/aquisicao/fornecedores", get(vendors::list))
         .route(
             payment_methods::PAGE,
@@ -2799,6 +2824,7 @@ fn admin_routes() -> Router<AppState> {
         )
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
+        .merge(tasks::routes())
         .merge(serial_routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))
@@ -2866,6 +2892,10 @@ fn admin_routes() -> Router<AppState> {
 /// to Works by role (docs/specs/catalog/authorities.md).
 fn authority_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/acervo/fontes-de-autoridade",
+            get(authority_station::search),
+        )
         .route(
             "/equipe/acervo/fontes-de-autoridade/{id}",
             get(authority_station::answer),

@@ -712,7 +712,7 @@
     the staff interface alone: the OPAC, the API and SIP2 change no staff
     account and sign no staff member in by password.
 43. **Closed days in the pickup of a hold, in the group "Closed days"**
-    (evolution roadmap item `W2-28`, fourteenth group). Migration 312 adds two
+    (evolution roadmap item `W2-28`, fourteenth group). Migration 315 adds two
     columns, empty at first:
     `circulation.closed_days.pickup_skips_closed_days` (Koha:
     `ExcludeHolidaysFromMaxPickUpDelay`, no) and
@@ -723,7 +723,7 @@
     `tools/koha-parity/hold_closed_days.pl` and
     `crates/elzevir-domain/src/policy_hold_closed_days_oracle.rs`.
 44. **The end of an overdue suspension and the automatic renewal of who owes**
-    (evolution roadmap item `W2-28`, fifteenth group). Migration 312 adds two
+    (evolution roadmap item `W2-28`, fifteenth group). Migration 315 adds two
     columns, empty at first:
     `circulation.desk_blocks.overdue_restriction_end` (Koha:
     `AutoRemoveOverduesRestrictions`, `no`), in the group "Desk blocks and
@@ -736,7 +736,7 @@
     by `tools/koha-parity/overdue_restrictions.pl` and
     `crates/elzevir-domain/src/policy_overdue_ends_oracle.rs`.
 45. **Renewal when other copies fill the holds, in the group "Holds"**
-    (evolution roadmap item `W2-28`, sixteenth group). Migration 312 adds one
+    (evolution roadmap item `W2-28`, sixteenth group). Migration 315 adds one
     column, empty at first: `circulation.holds.renew_when_copies_fill_holds`
     (Koha: `AllowRenewalIfOtherItemsAvailable`, no). It has no key in the file
     and is saved by the switch from Koha. Its effect is in
@@ -745,7 +745,7 @@
     `crates/elzevir-domain/src/policy_other_copies_oracle.rs`.
 46. **What keeps an Item from being withdrawn, in the group "Desk blocks and
     exceptions"** (evolution roadmap item `W2-28`, seventeenth group).
-    Migration 312 adds one column, empty at first:
+    Migration 315 adds one column, empty at first:
     `circulation.desk_blocks.block_withdrawing_when` (Koha:
     `PreventWithdrawingItemsStatus`, nothing), a set of `checkedout` and
     `intransit`. It has no key in the file and is saved by the switch from
