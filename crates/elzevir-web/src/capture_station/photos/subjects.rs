@@ -33,13 +33,17 @@ use crate::{AppState, CaptureApprovalError, render, undoing};
 /// Most subjects that one request adds: every box a reading can show.
 const MOST: usize = 40;
 
+/// Most bytes of a form that are read. Past the first [`TOTAL`] they are only thrown away.
+const READ: usize = 64 * 1024 * 1024;
+
+/// How long the photographs may take to arrive, and what is left of a refused form.
+const ARRIVAL: Duration = Duration::from_secs(30);
+
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
         .route(
             "/equipe/acervo/instancia/{id}/assuntos-por-foto",
-            get(form)
-                .post(read)
-                .layer(DefaultBodyLimit::max(TOTAL + 64 * 1024)),
+            get(form).post(read).layer(DefaultBodyLimit::max(READ)),
         )
         .route(
             "/equipe/acervo/instancia/{id}/assuntos-por-foto/acrescentar",
@@ -221,7 +225,7 @@ async fn form(
 }
 
 /// The form token and the photographs.
-async fn sent(mut form: Multipart) -> Result<(String, Vec<Vec<u8>>), StatusCode> {
+async fn sent(form: &mut Multipart) -> Result<(String, Vec<Vec<u8>>), StatusCode> {
     let (mut csrf, mut images, mut remaining) = (None, Vec::new(), TOTAL);
     while let Some(mut field) = form.next_field().await.map_err(|error| error.status())? {
         match field.name() {
@@ -238,6 +242,14 @@ async fn sent(mut form: Multipart) -> Result<(String, Vec<Vec<u8>>), StatusCode>
         Some(csrf) if !images.is_empty() => Ok((csrf, images)),
         _ => Err(StatusCode::UNPROCESSABLE_ENTITY),
     }
+}
+
+/// Takes what is left of a refused form and keeps none of it: a browser still sending when
+/// the connection closes shows an error of its own in the place of the refusal.
+async fn throw_away(mut form: Multipart) {
+    let until = tokio::time::Instant::now() + ARRIVAL;
+    // Past the time or the size, the refusal goes out all the same.
+    while let Ok(Ok(Some(_))) = tokio::time::timeout_at(until, form.next_field()).await {}
 }
 
 /// The message of a request that sent no reading back.
@@ -274,17 +286,21 @@ async fn read(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Ok(form) = form else {
+    let Ok(mut form) = form else {
         return StatusCode::BAD_REQUEST.into_response();
     };
     let (t, instance) = (&state.inner.i18n, InstanceId(id));
-    let Ok(_slot) = photos.slot.try_acquire() else {
+    let Ok(slot) = photos.slot.try_acquire() else {
+        throw_away(form).await;
         let busy = Told::refused(t, StatusCode::TOO_MANY_REQUESTS, "capture-photos-busy");
         return shown(&state, &session, instance, busy).await;
     };
-    let (csrf, images) = match tokio::time::timeout(Duration::from_secs(30), sent(form)).await {
+    let (csrf, images) = match tokio::time::timeout(ARRIVAL, sent(&mut form)).await {
         Ok(Ok(sent)) => sent,
         Ok(Err(status)) => {
+            // Another reading does not wait for this one to be thrown away.
+            drop(slot);
+            throw_away(form).await;
             let refused = Told::refused(t, status, "photo-subjects-invalid");
             return shown(&state, &session, instance, refused).await;
         }

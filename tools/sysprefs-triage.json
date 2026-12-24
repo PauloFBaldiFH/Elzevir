@@ -420,14 +420,12 @@
       "nota": "incremental, annual, hbyymmincr (branch_year_month) and EAN13 (ean13); an unknown format stays in [koha_legacy]. See docs/specs/catalog/automatic-barcodes.md, item 19."
     },
     "AutoClaimReturnStatusOnCheckin": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
+      "destino": "fixo",
+      "nota": "Always on: a check-in of the item settles its claim as found, in the patron's favor, and the staff may then say on the claim that the patron brought it (docs/specs/circulation/return-claims.md, items 8 and 10). Koha asks the staff when the preference is empty, with the book in hand."
     },
     "AutoClaimReturnStatusOnCheckout": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
+      "destino": "fixo",
+      "nota": "Always on: a checkout of the item settles its claim as found, in the patron's favor, and the staff may then say on the claim that the patron brought it (docs/specs/circulation/return-claims.md, items 8 and 10). Koha asks the staff when the preference is empty, with the book in hand."
     },
     "autoControlNumber": {
       "destino": "interface",
@@ -758,9 +756,8 @@
       "nota": "`circulation.return_claims.claim_returned_lost_value` of data/elzevir/policy-choices.json, in the group \"Returns the patron claims\" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had; with none, a claimed Item gets the lost status 1, where Koha offers no claims."
     },
     "ClaimReturnedWarningThreshold": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
+      "destino": "escolha",
+      "nota": "`circulation.return_claims.claim_returned_warning_threshold` of data/elzevir/policy-choices.json, in the group \"Returns the patron claims\" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "ClaimsBccCopy": {
       "destino": "fora-v1",
@@ -772,9 +769,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "CleanUpDatabaseReturnClaims": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The card brings the return that the patron claims, from the claim to its two outcomes, with the charge, the warning and the time it is kept as choices."
+      "destino": "escolha",
+      "nota": "`circulation.return_claims.clean_up_return_claims_days` of data/elzevir/policy-choices.json, in the group \"Returns the patron claims\" (docs/specs/circulation/return-claims.md), set under Administration > Policy choices; the switch saves the value Koha had; the hourly run erases, with no job to schedule."
     },
     "CoceHost": {
       "destino": "plataforma",
