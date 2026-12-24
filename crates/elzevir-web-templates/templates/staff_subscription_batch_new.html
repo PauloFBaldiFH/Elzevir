@@ -1,0 +1,64 @@
+{# Many subscriptions changed or renewed at once, with the preview (docs/specs/serials/subscription-batches.md, items 1 to 9). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("subscription-batch-new-title") }}{% endblock %}
+{% block content %}
+<div class="contents-admin subscription-batch">
+<p><a href="/equipe/periodicos/assinaturas">{{ t.get("subscriptions-title") }}</a></p>
+<h1>{{ t.get("subscription-batch-new-title") }}</h1>
+<p class="muted">{{ t.get("subscription-batch-new-hint") }}</p>
+{% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert">{{ text }}</p>{% endif %}
+{% if let Some(preview) = preview %}
+<section aria-labelledby="batch-preview">
+  <h2 id="batch-preview" tabindex="-1" autofocus>{{ t.get("subscription-batch-preview") }}</h2>
+  <ul>{% for count in preview.counts %}<li>{{ count }}</li>{% endfor %}</ul>
+  {% if let Some(button) = preview.button %}<form method="post" action="/equipe/periodicos/assinaturas/lotes/nova">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="lista" value="{{ listed }}">
+    {% for (name, value) in preview.again %}<input type="hidden" name="{{ name }}" value="{{ value }}">
+    {% endfor %}<button type="submit" name="acao" value="gravar" class="tool-btn tool-primary">{{ button }}</button>
+  </form>{% endif %}
+  {% if !preview.left.is_empty() %}<p>{{ t.get("subscription-batch-left-title") }}</p>
+  <ul>{% for line in preview.left %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}
+  {% if !preview.changing.is_empty() %}{% let values = preview.changing.as_slice() %}{% include "subscription_batch_values.html" %}{% endif %}
+</section>
+{% endif %}
+{% if !rows.is_empty() %}
+<form method="post" action="/equipe/periodicos/assinaturas/lotes/nova">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="lista" value="{{ listed }}">
+  <fieldset class="batch-options">
+    <legend>{{ t.get("subscription-batch-what") }}</legend>
+    <p class="muted">{{ t.get("subscription-batch-what-hint") }}</p>
+    {% if form.renews %}<div class="batch-option">
+      <label class="batch-option-name"><input type="radio" name="mudar" value="renovar"{% if form.what == "renovar" %} checked{% endif %} aria-describedby="batch-renew-hint"> {{ t.get("subscription-batch-renew") }}</label>
+      <p id="batch-renew-hint" class="muted">{{ t.get("subscription-batch-renew-hint") }}</p>
+    </div>{% endif %}
+    {% if form.edits %}<div class="batch-option">
+      <label class="batch-option-name"><input type="radio" name="mudar" value="fornecedor"{% if form.what == "fornecedor" %} checked{% endif %}> {{ t.get("subscription-batch-vendor") }}</label>
+      <div class="worklist-filter"><label>{{ t.get("subscription-batch-new-vendor") }}
+        <select name="fornecedor"><option value="">{{ t.get("subscription-batch-choose") }}</option>{% for vendor in form.vendors %}<option value="{{ vendor.value }}"{% if vendor.selected %} selected{% endif %}>{{ vendor.label }}</option>{% endfor %}</select></label></div>
+    </div>
+    <div class="batch-option">
+      <label class="batch-option-name"><input type="radio" name="mudar" value="lugar"{% if form.what == "lugar" %} checked{% endif %}> {{ t.get("subscription-batch-place") }}</label>
+      <div class="worklist-filter"><label>{{ t.get("subscription-batch-new-branch") }}
+        <select name="biblioteca"><option value="">{{ t.get("subscription-batch-choose") }}</option>{% for branch in form.branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></label>
+      {% if !form.sublocations.is_empty() %}<label>{{ t.get("subscription-batch-new-sublocation") }}
+        <select name="sublocalizacao" aria-describedby="batch-place-hint"><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in form.sublocations %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>{% endif %}
+      {% if !form.collections.is_empty() %}<label>{{ t.get("subscription-batch-new-collection") }}
+        <select name="colecao" aria-describedby="batch-place-hint"><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in form.collections %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select></label>{% endif %}</div>
+      {% if !form.sublocations.is_empty() || !form.collections.is_empty() %}<p id="batch-place-hint" class="muted">{{ t.get("subscription-batch-place-hint") }}</p>{% endif %}
+    </div>{% endif %}
+  </fieldset>
+  <p><button type="submit" name="acao" value="ver" class="tool-btn">{{ t.get("subscription-batch-see") }}</button></p>
+  <h2>{{ t.get_numbers("subscription-batch-which", [("count", rows.len() as u64)]) }}</h2>
+  <div class="contents-scroll"><table class="contents-table">
+  <thead><tr><th scope="col">{{ t.get("subscriptions-field-title") }}</th><th scope="col">{{ t.get("subscription-batch-new-branch") }}</th><th scope="col">{{ t.get("subscriptions-vendor") }}</th><th scope="col">{{ t.get("subscriptions-field-end") }}</th></tr></thead>
+  <tbody>
+  {% for row in rows %}<tr><th scope="row"><label><input type="checkbox" name="assinatura" value="{{ row.value }}"{% if row.ticked %} checked{% endif %}> {{ row.title }}</label></th><td>{{ row.branch }}</td><td>{{ row.vendor }}</td><td class="contents-day"><span class="contents-label">{{ t.get("subscriptions-field-end") }}: </span>{{ row.end_date }}</td></tr>
+  {% endfor %}</tbody>
+  </table></div>
+</form>
+{% endif %}
+</div>
+{% endblock %}

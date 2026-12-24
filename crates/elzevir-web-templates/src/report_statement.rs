@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{I18n, ReportRunLines};
+use crate::{ChartShape, I18n, ReportRunLines};
 
 /// A statement to write, run, and save.
 #[derive(Template)]

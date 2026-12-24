@@ -56,7 +56,7 @@ impl Sign {
 }
 
 /// One server asked in a search.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asked {
     /// Which server.
     pub server: ServerId,
@@ -64,6 +64,8 @@ pub struct Asked {
     pub sign: Sign,
     /// How long it took.
     pub took: Duration,
+    /// The address it said it moved to for good (item 19a).
+    pub moved_to: Option<String>,
 }
 
 /// Who keeps the health of the servers and says which ones a search leaves alone.
@@ -157,6 +159,9 @@ pub struct Health {
     pub pauses: u32,
     /// Until when its provider is asked more slowly.
     pub slower_until: Option<Timestamp>,
+    /// The address its last answer said it moved to for good (item 19a).
+    #[serde(skip)]
+    pub moved_to: Option<String>,
     /// Its failures of the last [`A_WHILE`].
     #[serde(skip)]
     recent: Vec<Timestamp>,
@@ -179,6 +184,7 @@ impl Health {
             failures,
             pauses,
             slower_until,
+            moved_to: None,
             recent: Vec::new(),
             cuts: 0,
         }
@@ -600,6 +606,7 @@ mod tests {
                 server: ServerId(id),
                 sign: *sign,
                 took: Duration::ZERO,
+                moved_to: None,
             });
             counted(servers.collect())
                 .iter()
