@@ -70,14 +70,7 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
             t.get(carrier_badge(kind).label_key)
         }),
         FixedList::HoldStanding => all(HoldStanding::ALL, HoldStanding::code, |standing| {
-            t.get(match standing {
-                HoldStanding::Queued => "studio-hold-queued",
-                HoldStanding::Suspended => "studio-hold-suspended",
-                HoldStanding::InTransit => "studio-hold-in-transit",
-                HoldStanding::Waiting => "studio-hold-waiting",
-                HoldStanding::Filled => "hold-history-filled",
-                HoldStanding::Cancelled => "hold-history-cancelled",
-            })
+            t.get(standing_key(standing))
         }),
         FixedList::AccountLineKind => (LineKind::all())
             .map(|kind| {
@@ -118,13 +111,7 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
             })
         }
         FixedList::HoldChannel => all(HoldChannel::ALL, HoldChannel::code, |channel| {
-            t.get(match channel {
-                HoldChannel::Staff => "studio-hold-by-staff",
-                HoldChannel::Patron => "studio-hold-by-patron",
-                HoldChannel::RoutingList => "studio-hold-by-routing-list",
-                HoldChannel::Imported => "studio-hold-imported",
-                HoldChannel::Suggestion => "studio-hold-by-suggestion",
-            })
+            t.get(channel_key(channel))
         }),
         FixedList::Weekday => (0..7)
             .map(|day| (day, t.get(&format!("calendar-weekday-{day}"))))
@@ -135,6 +122,27 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         FixedList::MonthOfYear => (1..13)
             .map(|month| (month, t.get(&format!("calendar-month-{month}"))))
             .collect(),
+    }
+}
+
+const fn standing_key(standing: HoldStanding) -> &'static str {
+    match standing {
+        HoldStanding::Queued => "studio-hold-queued",
+        HoldStanding::Suspended => "studio-hold-suspended",
+        HoldStanding::InTransit => "studio-hold-in-transit",
+        HoldStanding::Waiting => "studio-hold-waiting",
+        HoldStanding::Filled => "hold-history-filled",
+        HoldStanding::Cancelled => "hold-history-cancelled",
+    }
+}
+
+const fn channel_key(channel: HoldChannel) -> &'static str {
+    match channel {
+        HoldChannel::Staff => "studio-hold-by-staff",
+        HoldChannel::Patron => "studio-hold-by-patron",
+        HoldChannel::RoutingList => "studio-hold-by-routing-list",
+        HoldChannel::Imported => "studio-hold-imported",
+        HoldChannel::Suggestion => "studio-hold-by-suggestion",
     }
 }
 
