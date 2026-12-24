@@ -50,6 +50,23 @@ pub struct AssistantReport {
     pub asks: Vec<(String, Option<String>)>,
 }
 
+/// A new report, for the person to check in the editor.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct AssistantNewReport {
+    /// The name it was given.
+    pub name: String,
+    /// What it lists or adds up, in words.
+    pub rows: String,
+    /// The names of the fields it shows.
+    pub shows: Vec<String>,
+    /// What it asks each time it runs.
+    pub asks: Vec<String>,
+    /// The definition, as the editor takes it.
+    pub definition: String,
+    /// Where the editor is.
+    pub action: &'static str,
+}
+
 /// A record that was read in full.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AssistantRead {
@@ -123,6 +140,8 @@ pub struct AssistantTurn {
     pub places: Vec<AssistantPlace>,
     /// The reports it leaves to open.
     pub reports: Vec<AssistantReport>,
+    /// The new report it prepared.
+    pub new_report: Option<AssistantNewReport>,
     /// The searches it made.
     pub searches: Vec<AssistantSearch>,
     /// The numbers of the cards of the patrons it read. The page asks for each card by its
