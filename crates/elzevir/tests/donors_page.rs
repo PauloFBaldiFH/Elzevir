@@ -9,6 +9,7 @@
 
 mod gift_entries;
 mod running_server;
+mod sru_stand_in;
 
 use std::fmt::Write as _;
 use std::net::SocketAddr;
@@ -95,16 +96,30 @@ fn library(data: &Path) {
     store.shutdown().unwrap();
 }
 
+/// Names a circulation policy, which every Item needs.
+fn with_policy(data: &Path, name: &str) {
+    let policy = NamedCode {
+        table: CodeTable::ItemType,
+        code: "LIV".to_owned(),
+        name: name.to_owned(),
+    };
+    run_on(data, CatalogCommand::NameCodes(vec![policy]));
+}
+
 /// Stores `record` in the library of `data`.
 fn with_record(data: &Path, record: elzevir_app::catalog::NewRecord) {
+    run_on(data, CatalogCommand::AddRecord(Box::new(record)));
+}
+
+fn run_on(data: &Path, command: CatalogCommand) {
     let store = ElzevirStore::open(
         &data.join("elzevir.db"),
         &StoreConfig::default(),
         ElzevirHandler,
     )
     .unwrap();
-    let add = WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(record)));
-    store.submit(add).unwrap().wait().unwrap();
+    let command = WriteCommand::Catalog(command);
+    store.submit(command).unwrap().wait().unwrap();
     store.shutdown().unwrap();
 }
 
