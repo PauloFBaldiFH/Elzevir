@@ -319,7 +319,7 @@ impl ReportSchedules for ElzevirStore {
                 let mut named =
                     db.prepare_cached("SELECT name FROM report_definitions WHERE id = ?1")?;
                 (every.into_iter())
-                    .map(|schedule| {
+                    .map(|schedule| -> rusqlite::Result<_> {
                         let report = if kept::runs(db, operator, schedule.report_id)? {
                             Some(named.query_row([schedule.report_id], |row| row.get(0))?)
                         } else {

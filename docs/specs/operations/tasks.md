@@ -30,6 +30,7 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
    | `unused_images` | Images no text mentions ([news and pages](../interface/news-and-pages.md), item 19) | hourly | never |
    | `bin_purge` | The bin past its period ([record bin](../catalog/record-bin.md), item 56) | daily | the library did not choose it |
    | `import_batches` | Staged import batches past their retention ([import recipe](../catalog/import-recipe.md)) | daily | never |
+   | `scheduled_reports` | The [reports on a schedule](reports.md) whose day and time came | looked at every minute | never |
 
 3. **The rules do not change.** A task runs the same command as before, in the same order, with the same clock and time zone as parameters. This item only records it.
 4. **What is not here.** The sending of notices that already wait is continuous, and the [notice center](../circulation/notices.md) shows it. Backups, covers and the index come in the third part.
@@ -59,6 +60,11 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
     - A task that is off does not run, and the refusal says who turns it on.
 19. **What needs attention.** A task whose last run failed, or that has not been done since before yesterday, is marked on the page and counted in Administration, Pending. A task that is off never is, nor one the history knows nothing of. In the first hour after the server starts only a failure counts, because the server is still catching up. A run that ends well clears it.
 20. **Who may.** The pages and "Run now" need the permission **automatic tasks** ([staff profiles](staff-profiles.md), item 43k). Asking for a run is a command of its own (`tasks.run_now`), so the History of the task has who asked and when, and not what the server does every hour.
+
+### The reports on a schedule
+
+24. **Looked at every minute.** `scheduled_reports` has its place in the list and its history like the others, with two differences. A look that finds no report whose time came leaves no line, so the history has the rounds that ran something. A quiet week is therefore no delay: only a failed round needs attention, and the first look that goes well after it is written and clears it. And there is no "Run now", since the last minute left nothing to run. Handled counts the reports that gave a result, and left out counts those that gave none, each with its reason on its page.
+25. **Each schedule.** Below the tasks, one row for each: the report, when it runs, its last run and how it ended, the next, and its account. The page of a report stays the only place where a schedule is made or changed, and its own maker gets there from here. The name of the report and of the schedule show only to an account that may open that report; another learns that the schedule exists, when it runs, and whose it is. No answer of a schedule is shown.
 
 ## 2. Origin in Koha
 

@@ -31,6 +31,25 @@ pub struct ScheduledRound {
     pub stopped: u64,
 }
 
+/// Whether the day and time of a report came, and there is room to run it: the last place is
+/// for a person.
+///
+/// # Errors
+/// When the schedules could not be read.
+pub async fn scheduled_reports_due(state: &AppState) -> Result<bool, ReportError> {
+    let Some(reader) = state.reports.clone() else {
+        return Ok(false);
+    };
+    if state.inner.report_slots.available_permits() < 2 {
+        return Ok(false);
+    }
+    let now = Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
+    let schedules = away(move || reader.running_schedules()).await?;
+    Ok(schedules
+        .iter()
+        .any(|schedule| schedule.due(&now).is_some()))
+}
+
 /// Runs the reports whose day and time came, one after the other, while people leave room for
 /// them. What finds no room waits for the next round.
 ///

@@ -20,6 +20,7 @@ use jiff::{Timestamp, Zoned};
 use serde::Deserialize;
 
 use crate::patrons::shown;
+use crate::report_studio::schedules;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -90,7 +91,7 @@ impl Known {
     }
 
     fn behind(&self, now: &Zoned) -> Option<Behind> {
-        behind(self.switch, self.schedule, &self.past, now)
+        behind(self.task, self.switch, self.schedule, &self.past, now)
     }
 
     /// Whether the task is a daily one that was already done today.
@@ -166,10 +167,15 @@ async fn show(
     ports: Ports,
     asked: Option<(Task, AskedRun)>,
 ) -> Response {
-    let Ok(Ok(all)) = tokio::task::spawn_blocking(move || read_all(&ports)).await else {
+    let now = now(state);
+    let (from, at, operator) = (state.clone(), now.clone(), session.identity.id);
+    let read = tokio::task::spawn_blocking(move || {
+        let all = read_all(&ports).ok()?;
+        Some((all, schedules::every(&from, operator, &at).ok()?))
+    });
+    let Ok(Some((all, schedules))) = read.await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let now = now(state);
     let t = &state.inner.i18n;
     let notice = asked.map(|(task, ran)| {
         let next = all
@@ -190,6 +196,7 @@ async fn show(
         total: number(all.len()),
         behind: number(behind),
         rows: all.iter().map(|known| row(t, known, &now)).collect(),
+        schedules,
     });
     if refused && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -458,13 +465,18 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
         },
         cadence: (!off).then(|| {
             t.get(match known.task.cadence() {
+                Cadence::EachMinute => "task-each-minute",
                 Cadence::Hourly => "task-hourly",
                 Cadence::Daily => "task-daily",
             })
         }),
         // No button that could only be refused.
         done_today: !off && known.done_today(now),
-        can_run: !off && !known.done_today(now) && !known.runs(),
+        // Nor one that could only find what the last minute left.
+        can_run: !off
+            && !known.done_today(now)
+            && !known.runs()
+            && known.task.cadence() != Cadence::EachMinute,
     }
 }
 
