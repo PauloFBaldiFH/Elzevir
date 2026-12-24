@@ -3,6 +3,7 @@
 //! stage 5, item 26): one `856 40` with the stable page, derived at the boundary and never
 //! stored in the record.
 
+use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::ops::Deref;
 
@@ -12,7 +13,7 @@ use elzevir_marc::{Field, Record, Subfield, Tag};
 use super::{ExportedDeposit, HeldItem, InstanceLinks, RecordSource, StoredRecord};
 use crate::catalog::CatalogReadError;
 use crate::covers::CoverId;
-use crate::oai::{Datestamp, OaiCatalog, OaiHeader, OaiUnavailable};
+use crate::oai::{Datestamp, OaiCatalog, OaiHeader, OaiSet, OaiUnavailable};
 use crate::repository::DepositId;
 
 /// A record source with the server's public address, such as `https://library.example`,
@@ -123,9 +124,21 @@ where
         from_id: i64,
         from: Option<&Datestamp>,
         until: Option<&Datestamp>,
+        set: Option<&str>,
         limit: usize,
     ) -> Result<Vec<OaiHeader>, OaiUnavailable> {
-        self.source.headers(from_id, from, until, limit)
+        self.source.headers(from_id, from, until, set, limit)
+    }
+
+    fn oai_sets(&self) -> Result<Vec<OaiSet>, OaiUnavailable> {
+        self.source.oai_sets()
+    }
+
+    fn sets_of(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, Vec<String>>, OaiUnavailable> {
+        self.source.sets_of(instances)
     }
 }
 
