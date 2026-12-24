@@ -162,6 +162,14 @@ def check_state(required, runs):
         return "running", []
     missing = sorted(set(required) - set(latest))
     if missing:
+        # GitHub lists a job that waits for others only once those end, so a check is not
+        # missing while a job of the same app still runs on this commit.
+        apps = set(required.values())
+        if any(
+            run["status"] != "completed" and (run.get("app") or {}).get("id") in apps
+            for run in runs
+        ):
+            return "running", []
         return "missing", missing
     return "passed", []
 
