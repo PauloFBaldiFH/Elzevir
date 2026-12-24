@@ -2411,6 +2411,10 @@ fn the_desk_marks_an_item_lost_and_names_the_statuses() {
     drop(server);
 }
 
+/// A query over a source of format version 1, as the form it keeps sends it.
+const BY_BRANCH: &str = "mode=sql&sql=SELECT+home_branch_id,+count(*)+FROM+inventory_v1+\
+    WHERE+withdrawn+=+:value+GROUP+BY+home_branch_id+ORDER+BY+home_branch_id";
+
 #[test]
 fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     let data = tempfile::tempdir().unwrap();
@@ -2480,15 +2484,19 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     let empty = request(addr, "GET", &query, &other, "");
     assert_status(&empty, 200);
     assert!(empty.contains("id=\"studio-sql\"") && !empty.contains("data-blocks"));
-    // Every source a query can read is described beside it.
-    assert_eq!(empty.matches("_v1</code> · ").count(), 14);
+    // Every relation of the catalog a query can read is described beside it, and none it cannot.
+    for relation in ["work", "instance", "item", "agent", "subject", "branch"] {
+        let described = format!("<summary><code>{relation}</code> · ");
+        assert!(empty.contains(&described), "{relation}: {empty}");
+    }
+    assert!(!empty.contains("<summary><code>loan</code>"), "{empty}");
     let form = format!("{other}Content-Type: application/x-www-form-urlencoded\r\n");
     let export = request(
         addr,
         "POST",
         path,
         &form,
-        &format!("csrf={}&mode=sql&format=json", csrf(&page)),
+        &format!("csrf={}&{BY_BRANCH}&format=json", csrf(&page)),
     );
     assert_status(&export, 200);
     assert!(export.contains("\"rows\":[[2,1]]"), "{export}");
@@ -2611,7 +2619,7 @@ fn check_revoked_report_grants(
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     db.execute("DELETE FROM staff_permissions WHERE permission='report_export' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
     for (format, status) in [("csv", 403), ("tsv", 403), ("json", 403), ("html", 200)] {
-        let sent = format!("csrf={token}&mode=sql&format={format}");
+        let sent = format!("csrf={token}&{BY_BRANCH}&format={format}");
         assert_status(&request(addr, "POST", path, form, &sent), status);
     }
     db.execute("DELETE FROM staff_permissions WHERE permission='report_sql' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
@@ -2647,7 +2655,7 @@ fn check_revoked_report_grants(
             "POST",
             path,
             form,
-            &format!("csrf={token}&mode=sql&format=json"),
+            &format!("csrf={token}&{BY_BRANCH}&format=json"),
         ),
         403,
     );
