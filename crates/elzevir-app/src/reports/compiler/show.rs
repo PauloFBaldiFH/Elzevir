@@ -380,9 +380,7 @@ impl Builder<'_> {
             order,
             parts,
             patrons: patrons.collect(),
-            stored: (groups.iter())
-                .map(|group| Some(group.held()).filter(|held| *held != group.shown()))
-                .collect(),
+            stored: groups.iter().map(held_apart).collect(),
         }
     }
 
@@ -566,6 +564,11 @@ fn in_order(field: &FieldSql, at: Option<usize>) -> String {
         Some(at) if field.sorted() == field.shown() => (at + 1).to_string(),
         _ => field.sorted(),
     }
+}
+
+/// The value of a group as it is stored, where it is not what the group shows.
+fn held_apart(group: &FieldSql) -> Option<String> {
+    Some(group.held()).filter(|held| *held != group.shown())
 }
 
 /// The patrons of several rows in one cell.
