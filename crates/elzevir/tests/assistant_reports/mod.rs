@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The reports of the Studio in the conversation: found, opened with the answers filled in,
-//! and never run or read to the model (docs/specs/interface/assistant.md, sections 5.16 and
-//! 5.17).
+//! or written anew for the editor, and never run, saved or read to the model
+//! (docs/specs/interface/assistant.md, sections 5.16 to 5.19).
 
 use elzevir_app::reports::ReportReader as _;
 use elzevir_app::reports::studio::Draft;
@@ -174,4 +174,97 @@ async fn without_the_studio_nothing_is_read_and_the_page_says_why() {
     let page = site.talk(&desk, "any report").await;
     holds(&page, &["may use the Report Studio"]);
     assert_eq!(site.provider.requests().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_new_report_opens_in_the_editor_and_nothing_is_saved_until_the_person_does() {
+    let site = site();
+    site.grant(DESK, Permission::ReportStudio);
+    let desk = site.sign_in(DESK).await;
+    let new = json!({
+        "title": "Dear <items>",
+        "rows": "item",
+        "questions": [{ "name": "price", "title": "Dearer <than>" }],
+        "show": { "rows": { "columns": [
+            { "field": "barcode", "title": "Made up" }, { "field": "instance.work.title" },
+        ] } },
+        "filter": { "all": [
+            { "where": { "field": "home_branch.id", "is": { "equal": { "named": "biblioteca ficticia" } } } },
+            { "where": { "field": "price", "is": { "more": { "question": "price" } } } },
+        ] },
+    });
+    site.provider.will([
+        Reply::Calls(
+            "report_parts",
+            json!({ "rows": ["item", "branch", "patron"] }),
+        ),
+        Reply::Calls("prepare_report", new),
+        Reply::Says("It lists Items of one branch."),
+    ]);
+    let page = site.talk(&desk, "a list of our dear items").await;
+    holds(
+        &page,
+        &[
+            "<bdi>Dear &#60;items&#62;</bdi>",
+            "Each line is one: Item",
+            "Barcode; ",
+            "Asks each time: <bdi>Dearer &#60;than&#62;</bdi>",
+            "<form method=\"post\" action=\"/equipe/relatorios/estudio/montar\"",
+            "Open in the editor",
+            "Nothing was saved or run.",
+        ],
+    );
+    let card = page.split_once("Nothing was saved").unwrap().0;
+    assert!(!card.contains("Shows: <bdi>Made up"), "{card}");
+    kept(
+        "assistant-new-report-en.html",
+        &page.replace(&desk.csrf, "token"),
+        include_str!("../snapshots/assistant-new-report-en.html"),
+    );
+    // What a report is made of, and never the number of a branch or an account's data.
+    let told = site.provider.requests().concat();
+    holds(
+        &told,
+        &["Biblioteca Fictícia", "acquired_on", "needs_the_permission"],
+    );
+    assert!(!told.contains(DESK) && !told.contains("/equipe/"));
+
+    let definition = value(&page, "definition")
+        .replace("&#34;", "\"")
+        .replace("&#60;", "<")
+        .replace("&#62;", ">");
+    let written: Value = serde_json::from_str(&definition).unwrap();
+    let branch = &written["filter"]["all"][0]["where"]["is"]["equal"]["number"];
+    assert!(branch.is_i64(), "{definition}");
+    let opening = async |token: &str, name: &str, definition: &str| {
+        let form = [
+            ("csrf", token),
+            ("check", "true"),
+            ("revision", "0"),
+            ("name", name),
+            ("definition", definition),
+        ];
+        let encoded = |text: &str| -> String {
+            let bytes = text.bytes().map(|byte| format!("%{byte:02X}"));
+            bytes.collect::<Vec<_>>().concat()
+        };
+        let form = form.map(|(name, value)| format!("{name}={}", encoded(value)));
+        let form = form.join("&");
+        let to = "/equipe/relatorios/estudio/montar";
+        site.send(to, &desk.cookie, &desk.csrf, Some(&form)).await
+    };
+    let opened = opening(&desk.csrf, "Dear <items>", &definition).await;
+    assert_eq!(opened.status, StatusCode::OK, "{}", opened.body);
+    holds(
+        &opened.body,
+        &["value=\"Dear &#60;items&#62;\"", "Dearer", "data-unsaved"],
+    );
+    let refused = opening(&desk.csrf, "Dear <items>", "{}").await;
+    assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
+    let forged = opening("other", "Dear <items>", &definition).await;
+    assert_eq!(forged.status, StatusCode::FORBIDDEN);
+    let owner = site.account(DESK);
+    let saved = tokio::task::block_in_place(|| site.store.library(owner, false)).unwrap();
+    assert!(saved.is_empty(), "nothing is saved");
+    assert_eq!(site.runs(), 0, "nothing ran");
 }
