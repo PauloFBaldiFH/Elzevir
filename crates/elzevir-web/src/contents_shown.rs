@@ -26,6 +26,7 @@ use elzevir_app::page_links::{LinkStyle, Links, PageIcon};
 use elzevir_app::registries::BranchContact;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnLink, FoundPage, I18n, NewsCard,
@@ -139,18 +140,38 @@ impl Side {
     }
 }
 
-/// The contents `reader` sees today; none when they cannot be read, since a home
-/// still works without them.
+/// The contents `reader` sees today, in the language of this page; none when they cannot be
+/// read, since a home still works without them.
 async fn visible(state: &AppState, reader: ContentReader) -> Vec<Content> {
     let Some(library) = state.contents.clone() else {
         return Vec::new();
     };
-    let today = today(state);
-    match tokio::task::spawn_blocking(move || library.visible(reader, today)).await {
-        Ok(Ok(contents)) => contents,
-        // The error is the store's to log; the board shows the notes alone.
-        Ok(Err(_)) | Err(_) => Vec::new(),
-    }
+    let (today, language) = (today(state), state.inner.i18n.language());
+    tokio::task::spawn_blocking(move || seen(&*library, reader, today, language))
+        .await
+        .unwrap_or_default()
+}
+
+/// The contents `reader` sees on `today`, each in `language` when it is written there.
+fn seen(
+    library: &dyn ContentLibrary,
+    reader: ContentReader,
+    today: Date,
+    language: Language,
+) -> Vec<Content> {
+    // The error is the store's to log; the board shows the notes alone.
+    library
+        .visible(reader, today)
+        .and_then(|contents| library.said_in(language, contents))
+        .unwrap_or_default()
+}
+
+/// The language of `content`'s words when it is not the one of the page around them, for
+/// `lang` (docs/specs/opac/language.md, item 18): a content without a text in the
+/// visitor's language shows its own, which is in the library's.
+fn other_language(t: &I18n, content: &Content) -> Option<&'static str> {
+    let said_in = content.language.unwrap_or_else(|| t.library_language());
+    (said_in != t.language()).then(|| said_in.tag())
 }
 
 /// The day a news item was published, as shown; `None` for a page.
@@ -190,6 +211,7 @@ fn home(
                 read: side.url(content),
                 edit: editor.then(|| format!("/equipe/conteudo/{}", content.id.0)),
                 color: note_color(index),
+                lang: other_language(t, content),
             })
             .collect(),
         // Only the pages ticked for the home's list (page-builder.md, item 5).
@@ -199,6 +221,7 @@ fn home(
             .map(|content| PageLink {
                 title: content.draft.title.as_str().to_owned(),
                 url: side.url(content),
+                lang: other_language(t, content),
             })
             .collect(),
         blocks: html(t, narrow, pages_shown),
@@ -537,19 +560,30 @@ fn html<'a>(
 ) -> Vec<String> {
     blocks
         .into_iter()
-        .map(|block| body_html(t, &block.draft.body, pages, Drawn::InArea))
+        .map(|block| {
+            let drawn = body_html(t, &block.draft.body, pages, Drawn::InArea);
+            match other_language(t, block) {
+                // The tag is one of this program's own, so it needs no escaping.
+                Some(tag) => format!("<div lang=\"{tag}\">{drawn}</div>"),
+                None => drawn,
+            }
+        })
         .collect()
 }
 
-/// The blocks of `place` for `patron`; none when they cannot be read, since a page still
-/// works without them.
+/// The blocks of `place` for `patron`, in `language` when written there; none when they
+/// cannot be read, since a page still works without them.
 fn blocks_of(
     library: &dyn ContentLibrary,
     place: BlockPlace,
     patron: Option<PatronId>,
+    language: Language,
 ) -> Vec<Content> {
     // The error is the store's to log; the place is left empty.
-    library.blocks(place, patron).unwrap_or_default()
+    library
+        .blocks(place, patron)
+        .and_then(|blocks| library.said_in(language, blocks))
+        .unwrap_or_default()
 }
 
 /// The routing slip's blocks for every branch and for `branch`, as safe HTML; none when
@@ -574,7 +608,8 @@ async fn blocks(state: &AppState, place: BlockPlace, patron: Option<PatronId>) -
     let Some(library) = state.contents.clone() else {
         return Vec::new();
     };
-    tokio::task::spawn_blocking(move || blocks_of(&*library, place, patron))
+    let language = state.inner.i18n.language();
+    tokio::task::spawn_blocking(move || blocks_of(&*library, place, patron, language))
         .await
         .unwrap_or_default()
 }
@@ -582,13 +617,14 @@ async fn blocks(state: &AppState, place: BlockPlace, patron: Option<PatronId>) -
 /// The pages linked from the OPAC footer among `shown`, what every OPAC reader sees
 /// today: published, within their window, for every branch, in display order
 /// (page-builder.md, item 5).
-fn footer_links(shown: &[Content]) -> Vec<PageLink> {
+fn footer_links(t: &I18n, shown: &[Content]) -> Vec<PageLink> {
     shown
         .iter()
         .filter(|content| content.draft.dates.links().footer)
         .map(|content| PageLink {
             title: content.draft.title.as_str().to_owned(),
             url: Side::Opac.url(content),
+            lang: other_language(t, content),
         })
         .collect()
 }
@@ -598,14 +634,18 @@ fn site_blocks(t: &I18n, library: &dyn ContentLibrary, today: Date) -> SiteBlock
     // A reader with no branch sees only the contents for every branch, which is what the
     // footer may show and its buttons may lead to (page-builder.md, items 5 and 32). The
     // error is the store's to log; the footer goes without links.
-    let shown = library
-        .visible(ContentReader::Opac { patron: None }, today)
-        .unwrap_or_default();
+    let language = t.language();
+    let shown = seen(
+        library,
+        ContentReader::Opac { patron: None },
+        today,
+        language,
+    );
     let pages = PageAddresses::of(&shown, Side::Opac);
-    let place = |place| html(t, &blocks_of(library, place, None), &pages);
+    let place = |place| html(t, &blocks_of(library, place, None, language), &pages);
     SiteBlocks {
         opac_footer: place(BlockPlace::OpacFooter),
-        opac_footer_links: footer_links(&shown),
+        opac_footer_links: footer_links(t, &shown),
         day: today.to_string(),
         opac_sign_in: place(BlockPlace::OpacSignIn),
         staff_sign_in: place(BlockPlace::StaffSignIn),
@@ -691,6 +731,7 @@ pub(crate) struct LibraryPagesLookup {
     reader: ContentReader,
     today: Date,
     words: String,
+    texts: I18n,
 }
 
 /// The lookup of the pages with every word of `words` for this OPAC reader; `None`
@@ -710,6 +751,7 @@ pub(crate) fn library_pages_lookup(
         reader: opac_reader(state, headers),
         today: today(state),
         words: words.to_owned(),
+        texts: state.inner.i18n.clone(),
     })
 }
 
@@ -731,7 +773,10 @@ impl LibraryPagesLookup {
         // The error is the store's to log; the box is left out.
         let shown = self
             .library
-            .and_then(|library| library.visible(self.reader, self.today).ok())
+            .map(|library| {
+                let language = self.texts.language();
+                seen(&*library, self.reader, self.today, language)
+            })
             .unwrap_or_default();
         found
             .iter()
@@ -745,6 +790,7 @@ impl LibraryPagesLookup {
                 title: page.draft.title.as_str().to_owned(),
                 url: Side::Opac.url(page),
                 excerpt: found_excerpt(&page.draft.body),
+                lang: other_language(&self.texts, page),
             })
             .collect()
     }
@@ -801,6 +847,7 @@ fn read(
         day: publication(t, content),
         html: body_html(t, &content.draft.body, pages, Drawn::OwnPage),
         own_heading: own_heading(&content.draft.body),
+        lang: other_language(t, content),
         edit: editor.then(|| format!("/equipe/conteudo/{}", content.id.0)),
     }
 }
@@ -1093,6 +1140,7 @@ mod tests {
                 branch: None,
                 position: None,
             },
+            language: None,
             slug: None,
             author: Some("ana".to_owned()),
             updated_at: jiff::Timestamp::UNIX_EPOCH,

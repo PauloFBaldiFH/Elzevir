@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! What the database says of the health of the system, over the real store
+//! (docs/specs/operations/system-health.md).
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration helpers fail the test on error"
+)]
+
+use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::commands::WriteCommand;
+use elzevir_app::notices::{NoticeFailure, NoticeId, NoticeOutcome};
+use elzevir_app::system_health::{IndexName, StoredHealth as _};
+use elzevir_domain::notice::Transport;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::Zoned;
+use jiff::civil::date;
+use rusqlite::Connection;
+
+struct Library {
+    dir: tempfile::TempDir,
+    store: ElzevirStore,
+}
+
+impl Library {
+    /// A library with a fictional patron, written beside the store's own connection.
+    fn new() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ElzevirStore::open(
+            &dir.path().join("library.db"),
+            &StoreConfig::default(),
+            ElzevirHandler,
+        )
+        .unwrap();
+        let library = Self { dir, store };
+        library.write(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central');
+             INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Estudante', 12);
+             INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled,
+                                  expires)
+             VALUES (1, '00012345', 'Fictícia', 1, 1, '2026-01-31', '2027-01-31');",
+        );
+        library
+    }
+
+    fn write(&self, sql: &str) {
+        Connection::open(self.dir.path().join("library.db"))
+            .unwrap()
+            .execute_batch(sql)
+            .unwrap();
+    }
+
+    fn notice(&self, id: i64, transport: &str, address: Option<&str>, created: &str) {
+        Connection::open(self.dir.path().join("library.db"))
+            .unwrap()
+            .execute(
+                "INSERT INTO notices (id, patron_id, kind, branch_id, transport, to_address, day,
+                                      created_at)
+                 VALUES (?1, 1, 'HOLD', 1, ?2, ?3, substr(?4, 1, 10), ?4)",
+                rusqlite::params![id, transport, address, created],
+            )
+            .unwrap();
+    }
+
+    fn mark(&self, id: i64, outcome: NoticeOutcome, at: &str) {
+        self.store
+            .submit(WriteCommand::Circulation(CirculationCommand::MarkNotice {
+                notice: NoticeId(id),
+                outcome,
+                at: at.parse::<Zoned>().unwrap(),
+            }))
+            .unwrap()
+            .wait()
+            .unwrap();
+    }
+}
+
+#[test]
+fn an_empty_library_has_nothing_waiting_and_a_database_of_some_size() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("library.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let changes = store.waiting_changes(0).unwrap();
+    assert_eq!((changes.waiting, changes.oldest), (0, None));
+    for index in IndexName::ALL {
+        store.rows_of(index).unwrap();
+    }
+    assert!(store.database_size().unwrap() > 0);
+}
+
+#[test]
+fn the_changes_after_the_last_one_the_search_has_are_counted_from_the_oldest() {
+    let library = Library::new();
+    library.write(
+        "INSERT INTO audit_log (seq, kind, command, at) VALUES
+             (900, 'a', '{}', '2026-12-24T10:00:00Z'), (901, 'a', '{}', '2026-12-24T11:00:00Z');
+         INSERT INTO effect_outbox (id, audit_seq, kind, payload) VALUES
+             (700, 900, 'x', '{}'), (701, 901, 'x', '{}'), (702, 901, 'x', '{}');",
+    );
+    let after = |cursor| {
+        let changes = library.store.waiting_changes(cursor).unwrap();
+        (changes.waiting, changes.oldest.map(|at| at.to_string()))
+    };
+    assert_eq!(after(699), (3, Some("2026-12-24T10:00:00Z".to_owned())));
+    assert_eq!(after(700), (2, Some("2026-12-24T11:00:00Z".to_owned())));
+    assert_eq!(after(702), (0, None));
+    let last = library.store.last_change().unwrap().unwrap();
+    assert_eq!(last.to_string(), "2026-12-24T11:00:00Z");
+}
+
+#[test]
+fn a_channel_counts_its_week_and_keeps_failing_only_after_three_in_a_row() {
+    let library = Library::new();
+    let created = "2026-12-20T09:00:00-03:00[America/Sao_Paulo]";
+    for id in 1..=6 {
+        library.notice(id, "mobile", Some("+5511900000000"), created);
+    }
+    library.notice(7, "email", None, created);
+    let since = date(2026, 12, 18);
+    let of = |channel: Transport| {
+        let all = library.store.channel_notices(since).unwrap();
+        *all.iter().find(|one| one.channel == channel).unwrap()
+    };
+    let phone = of(Transport::Mobile);
+    assert_eq!((phone.sent, phone.failed, phone.waiting), (0, 0, 6));
+    assert_eq!(phone.oldest.unwrap().to_string(), "2026-12-20T12:00:00Z");
+    assert!(!phone.keeps_failing);
+
+    let failed = NoticeOutcome::NotDelivered(NoticeFailure::NotTaken);
+    let at = |hour: u8| format!("2026-12-21T{hour:02}:00:00-03:00[America/Sao_Paulo]");
+    // Sent long ago, out of the week.
+    library.mark(
+        1,
+        NoticeOutcome::Sent,
+        "2026-12-01T10:00:00-03:00[America/Sao_Paulo]",
+    );
+    library.mark(2, NoticeOutcome::Sent, &at(10));
+    library.mark(3, failed, &at(11));
+    library.mark(4, failed, &at(12));
+    let phone = of(Transport::Mobile);
+    assert_eq!((phone.sent, phone.failed, phone.waiting), (1, 2, 2));
+    assert!(!phone.keeps_failing, "one of the last three went out");
+    library.mark(5, failed, &at(13));
+    assert!(of(Transport::Mobile).keeps_failing);
+    // The address of a patron says nothing of the channel.
+    let wrong = NoticeOutcome::NotDelivered(NoticeFailure::BadAddress);
+    library.mark(6, wrong, &at(14));
+    let phone = of(Transport::Mobile);
+    assert_eq!((phone.failed, phone.waiting, phone.oldest), (4, 0, None));
+    assert!(!phone.keeps_failing);
+
+    // The notices of an anonymized patron are in no count, as in the notice center.
+    library.write("UPDATE patrons SET anonymized_at = '2026-12-22' WHERE id = 1;");
+    let mail = of(Transport::Email);
+    assert_eq!((mail.sent, mail.failed, mail.waiting), (0, 0, 0));
+    assert_eq!(mail.oldest, None);
+}

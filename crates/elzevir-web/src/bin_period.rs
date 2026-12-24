@@ -33,6 +33,9 @@ pub(crate) const PAGE: &str = "/equipe/admin/lixeira";
 pub(crate) struct Past {
     pub(crate) until: Date,
     pub(crate) count: usize,
+    /// Batches of changes past it that still keep something for their undoing
+    /// (docs/specs/catalog/record-batches.md, item 49).
+    pub(crate) batches: usize,
 }
 
 impl Past {
@@ -62,13 +65,21 @@ pub(crate) async fn past(state: &AppState, period: BinPeriod) -> Option<Past> {
         page: 1,
         ..BinQuery::default()
     };
-    let found = tokio::task::spawn_blocking(move || catalog.deletions(&query))
-        .await
-        .ok()?
-        .ok()?;
+    let batches = state.record_batches.clone();
+    let (found, batches) = tokio::task::spawn_blocking(move || {
+        let found = catalog.deletions(&query).ok()?;
+        let batches = match batches {
+            Some(reader) => reader.past_batches(until).ok()?.len(),
+            None => 0,
+        };
+        Some((found, batches))
+    })
+    .await
+    .ok()??;
     Some(Past {
         until,
         count: found.total,
+        batches,
     })
 }
 

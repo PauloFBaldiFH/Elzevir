@@ -2,7 +2,7 @@
 //! An Instance's Items saved as one batch, all or nothing, and read for the grid
 //! (docs/specs/catalog/items.md).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use elzevir_app::call_number::SavedVolume;
 use elzevir_app::catalog::{
@@ -450,6 +450,12 @@ impl ItemGridSource for ElzevirStore {
                 })
                 .optional()
             })
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn kept_numbers(&self, instance: InstanceId) -> Result<HashSet<ItemId>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::kept_numbers::of_instance(c, instance))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

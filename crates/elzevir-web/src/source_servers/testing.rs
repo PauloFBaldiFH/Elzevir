@@ -15,7 +15,7 @@ use elzevir_app::source_servers::{ServerAccess, ServerEntry, ServerRecords, Sour
 use elzevir_web_templates::{I18n, ServerTestResult, ServerTestStep};
 
 use super::form::{Problem, Typed};
-use super::{Said, list, page};
+use super::{Port, Said, health, list, page};
 use crate::AppState;
 use crate::session::ActiveSession;
 
@@ -28,15 +28,17 @@ const fn default_word(records: ServerRecords) -> &'static str {
 }
 
 /// Tests the server as `typed`, or as `stored` when the list asked, and shows the result on
-/// its page. Nothing is saved.
+/// its page. Nothing is saved. A test that what is kept passes ends what kept searches from
+/// asking the server (item 21b); `listed` says whether there was any.
 pub(super) async fn run(
     state: &AppState,
     session: &ActiveSession,
     tester: Arc<dyn ServerTester>,
-    stored: Option<&SourceServer>,
+    listed: Option<(&SourceServer, &Port, bool)>,
     typed: Typed,
 ) -> Response {
     let t = &state.inner.i18n;
+    let stored = listed.map(|(server, ..)| server);
     let mut typed = typed;
     if let Some(server) = stored
         && typed.testar == "guardado"
@@ -70,14 +72,30 @@ pub(super) async fn run(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let unsaved = typed.password().is_some() || stored.is_none_or(|server| server.entry != entry);
+    let mut shown = result(t, &entry, &word, &found, unsaved);
+    if let Some((server, port, true)) = listed
+        && !unsaved
+        && !shown.failed
+    {
+        let (port, id) = (Arc::clone(port), server.id);
+        // Were it to fail, the server stays as it was and the page says so.
+        tokio::task::spawn_blocking(move || port.passed(id))
+            .await
+            .unwrap_or_default();
+        shown.text = format!("{} {}", shown.text, t.get("sources-try-passed"));
+    }
     let said = Said {
-        tested: Some(result(t, &entry, &word, &found, unsaved)),
+        tested: Some(shown),
+        health: match stored {
+            Some(server) => health::of(state, server.id).await,
+            None => None,
+        },
         ..Said::default()
     };
     page(state, session, stored, &typed, said)
 }
 
-fn millis(took: Duration) -> u64 {
+pub(super) fn millis(took: Duration) -> u64 {
     u64::try_from(took.as_millis()).unwrap_or(u64::MAX)
 }
 
