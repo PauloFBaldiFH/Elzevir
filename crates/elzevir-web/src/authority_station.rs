@@ -12,10 +12,12 @@ use elzevir_app::authority_sources::{
     AuthorityDraft, AuthorityObservation, AuthorityQuery, AuthoritySource, review_page,
 };
 use elzevir_app::drafts::{DRAFTS_PER_PAGE, DraftQueryError, MAX_DRAFT_PAGE, SourceOutcome};
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{AuthorityApproval, DraftAnswer, DraftLine, DraftOutcome, I18n};
 use serde::Deserialize;
 
+use crate::draft_station::silence;
 use crate::record_form::{subject_kind, subject_names};
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -34,11 +36,11 @@ pub(crate) struct AuthorityParams {
     page: Option<u32>,
 }
 
-/// `GET /equipe/acervo/fontes-de-autoridade/{n}`: what authority source `n` answers.
+/// `GET /equipe/acervo/fontes-de-autoridade/{id}`: what one authority server answers.
 pub(crate) async fn answer(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path(index): Path<usize>,
+    Path(server): Path<i64>,
     Query(params): Query<AuthorityParams>,
 ) -> Response {
     let Some(sources) = state.authority_sources.clone() else {
@@ -94,7 +96,7 @@ pub(crate) async fn answer(
         };
         check_access()?;
         let answer = sources(operator.id)
-            .search_one_authority(index, &query, page)
+            .search_one_authority(ServerId(server), &query, page)
             .ok_or(StatusCode::NOT_FOUND)?;
         let outcome = shown(
             &context.inner.i18n,
@@ -149,7 +151,7 @@ fn shown(
                 next_page: (shown_so_far < total && page < MAX_DRAFT_PAGE).then_some(page + 1),
             }
         }
-        SourceOutcome::NoResponse => DraftOutcome::NoResponse,
+        SourceOutcome::NoResponse(why) => DraftOutcome::NoResponse(silence(t, why)),
         SourceOutcome::Refused(message) => DraftOutcome::Refused(message),
     }
 }

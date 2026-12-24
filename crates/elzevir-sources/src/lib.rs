@@ -7,6 +7,7 @@
 pub mod ber;
 mod cql;
 mod credentials;
+mod job;
 mod response;
 mod server_test;
 pub mod z3950;
@@ -14,6 +15,7 @@ mod z3950_client;
 pub mod z3950_server;
 
 use std::collections::HashMap;
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::{Duration, Instant};
 
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
@@ -21,10 +23,14 @@ use elzevir_app::drafts::{
     DRAFTS_PER_PAGE, Draft, DraftField, DraftQuery, DraftSource, MAX_DRAFT_PAGE, ReceivedRecord,
     SourceOutcome, SourceResult,
 };
-
+use elzevir_app::server_test::TestStep;
+use elzevir_app::source_search::{AskedServer, Listener, NoAnswer, SearchEvent, Stop, limit_of};
 use elzevir_app::source_servers::{
-    DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS, ServerAccess, ServerEntry, ServerPassword,
+    DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS, ServerAccess, ServerEntry, ServerId,
+    ServerPassword,
 };
+
+use job::Place;
 
 pub use cql::cql;
 pub use credentials::Credentials;
@@ -105,6 +111,14 @@ impl DraftServer {
             Self::Z3950(server) => &server.name,
         }
     }
+
+    /// Where it is.
+    fn place(&self) -> Place {
+        Place::of(match self {
+            Self::Sru(server) => host_and_port(&server.url).map_or("", |(host, _)| host),
+            Self::Z3950(server) => &server.host,
+        })
+    }
 }
 
 /// What the transport got back.
@@ -124,7 +138,10 @@ pub enum TransportError {
     NoResponse,
     /// The time limit ran out.
     #[error("no response in time")]
-    TimedOut,
+    TimedOut {
+        /// While waiting for this.
+        step: TestStep,
+    },
     /// No address has the server's name.
     #[error("unknown name")]
     UnknownName,
@@ -178,7 +195,7 @@ impl<T: Transport> Transport for &T {
 
 /// The institution's draft servers, SRU and Z39.50, asked together.
 pub struct DraftSources<T, D> {
-    servers: Vec<DraftServer>,
+    servers: Vec<(ServerId, DraftServer)>,
     transport: T,
     dialer: D,
 }
@@ -187,7 +204,7 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
     /// The sources of `servers`, in priority order: SRU over `transport`, Z39.50 over
     /// connections from `dialer`.
     #[must_use]
-    pub const fn new(servers: Vec<DraftServer>, transport: T, dialer: D) -> Self {
+    pub const fn new(servers: Vec<(ServerId, DraftServer)>, transport: T, dialer: D) -> Self {
         Self {
             servers,
             transport,
@@ -224,55 +241,63 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
         }
     }
 
-    /// Every server asked at once, one thread each: a slow one never holds the others
-    /// (spec item 4).
-    fn ask_all<R: Send>(
+    /// Every server asked, each when its turn comes, until the last one or `stop`
+    /// (docs/specs/catalog/copy-cataloging.md, items 13 to 15a).
+    fn ask_each<R: Send>(
         &self,
         fields: &[(DraftField, &str)],
         page: u32,
         read: &(dyn Fn(ReceivedRecord, &str) -> Option<R> + Sync),
-    ) -> Vec<SourceResult<R>> {
-        std::thread::scope(|scope| {
-            let asked: Vec<_> = self
-                .servers
-                .iter()
-                .map(|server| {
-                    (
-                        server,
-                        scope.spawn(move || self.ask(server, fields, page, read)),
-                    )
-                })
-                .collect();
-            asked
-                .into_iter()
-                .map(|(server, handle)| SourceResult {
-                    source: server.name().to_owned(),
-                    // A panicking parser would be a bug; the server then counts as silent.
-                    outcome: handle.join().unwrap_or(SourceOutcome::NoResponse),
-                })
-                .collect()
-        })
+        stop: &Stop,
+        hear: &Listener<'_, R>,
+    ) {
+        hear(SearchEvent::Asking(self.asked()));
+        let places: Vec<Place> = self
+            .servers
+            .iter()
+            .map(|(_, server)| server.place())
+            .collect();
+        job::each_in_turn(&places, stop, &|index| {
+            let Some((id, server)) = self.servers.get(index) else {
+                return;
+            };
+            hear(SearchEvent::Started(*id));
+            // A panicking parser would be a bug; the server then counts as silent.
+            let outcome = catch_unwind(AssertUnwindSafe(|| self.ask(server, fields, page, read)))
+                .unwrap_or(SourceOutcome::NoResponse(NoAnswer::Broken));
+            // What a stop interrupted is no answer of the server's.
+            if !stop.is_stopped() {
+                hear(SearchEvent::Answered {
+                    server: *id,
+                    outcome,
+                });
+            }
+        });
     }
 
-    /// Server `index` asked alone.
+    /// One server asked alone.
     fn ask_one<R>(
         &self,
-        index: usize,
+        server: ServerId,
         fields: &[(DraftField, &str)],
         page: u32,
         read: &(dyn Fn(ReceivedRecord, &str) -> Option<R> + Sync),
     ) -> Option<SourceResult<R>> {
-        let server = self.servers.get(index)?;
+        let (_, server) = self.servers.iter().find(|(id, _)| *id == server)?;
         Some(SourceResult {
             source: server.name().to_owned(),
             outcome: self.ask(server, fields, page, read),
         })
     }
 
-    fn names(&self) -> Vec<String> {
+    /// The servers, in their order.
+    fn asked(&self) -> Vec<AskedServer> {
         self.servers
             .iter()
-            .map(|server| server.name().to_owned())
+            .map(|(id, server)| AskedServer {
+                id: *id,
+                name: server.name().to_owned(),
+            })
             .collect()
     }
 }
@@ -317,7 +342,9 @@ fn ask_sru<R>(
     let first = sru_url_of(server, fields, first_of(page), DRAFTS_PER_PAGE);
     let (total, records, skipped) = match retrieve(transport, server, &first, server.timeout) {
         Ok(answer) => answer,
-        Err(Unanswered::Silent(_)) => return SourceOutcome::NoResponse,
+        Err(Unanswered::Silent(error)) => {
+            return SourceOutcome::NoResponse(no_answer(error, server));
+        }
         Err(Unanswered::Refused(message)) => return SourceOutcome::Refused(message),
     };
     let mut found = Page::new(page, total);
@@ -333,6 +360,45 @@ fn ask_sru<R>(
             .is_ok_and(|(_, records, skipped)| found.add(records, skipped));
     }
     found.outcome(&format!("sru:{}", server.name), read)
+}
+
+/// The host and the port of an SRU address, without the brackets of an IPv6 one.
+fn host_and_port(url: &str) -> Option<(&str, u16)> {
+    let (rest, default) = match url.strip_prefix("https://") {
+        Some(rest) => (rest, 443),
+        None => (url.strip_prefix("http://")?, 80),
+    };
+    let authority = rest.split('/').next()?;
+    let place = authority.rsplit('@').next()?;
+    let (host, port) = match place.strip_prefix('[') {
+        Some(inner) => {
+            let (host, after) = inner.split_once(']')?;
+            (host, after.strip_prefix(':'))
+        }
+        None => match place.split_once(':') {
+            Some((host, port)) => (host, Some(port)),
+            None => (place, None),
+        },
+    };
+    let port = match port {
+        Some(port) => port.parse().ok()?,
+        None => default,
+    };
+    (!host.is_empty()).then_some((host, port))
+}
+
+/// Why `server` did not answer, in the application's terms.
+fn no_answer(error: TransportError, server: &SruServer) -> NoAnswer {
+    match error {
+        TransportError::UnknownName => NoAnswer::NoAddress,
+        TransportError::NotListening => NoAnswer::NotListening,
+        TransportError::Insecure => NoAnswer::Insecure,
+        TransportError::NoResponse | TransportError::TooLarge => NoAnswer::Broken,
+        TransportError::TimedOut { step } => NoAnswer::TimedOut {
+            step,
+            limit: limit_of(step, server.url.starts_with("https://"), server.timeout),
+        },
+    }
 }
 
 /// Why a searchRetrieve brought no records.
@@ -498,43 +564,43 @@ fn authority(received: ReceivedRecord, origin: &str) -> Option<AuthorityDraft> {
 }
 
 impl<T: Transport, D: Dialer> DraftSource for DraftSources<T, D> {
-    fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult> {
-        self.ask_all(&query.fields().collect::<Vec<_>>(), page, &bibliographic)
+    fn sources(&self) -> Vec<AskedServer> {
+        self.asked()
     }
 
-    fn sources(&self) -> Vec<String> {
-        self.names()
+    fn search_one(&self, server: ServerId, query: &DraftQuery, page: u32) -> Option<SourceResult> {
+        let fields: Vec<_> = query.fields().collect();
+        self.ask_one(server, &fields, page, &bibliographic)
     }
 
-    fn search_one(&self, index: usize, query: &DraftQuery, page: u32) -> Option<SourceResult> {
-        self.ask_one(
-            index,
-            &query.fields().collect::<Vec<_>>(),
-            page,
-            &bibliographic,
-        )
+    fn search_each(&self, query: &DraftQuery, page: u32, stop: &Stop, hear: &Listener<'_>) {
+        let fields: Vec<_> = query.fields().collect();
+        self.ask_each(&fields, page, &bibliographic, stop, hear);
     }
 }
 
 impl<T: Transport, D: Dialer> AuthoritySource for DraftSources<T, D> {
-    fn search_authorities(
-        &self,
-        query: &AuthorityQuery,
-        page: u32,
-    ) -> Vec<SourceResult<AuthorityDraft>> {
-        self.ask_all(&[(query.field(), query.name())], page, &authority)
-    }
-
-    fn authority_sources(&self) -> Vec<String> {
-        self.names()
+    fn authority_sources(&self) -> Vec<AskedServer> {
+        self.asked()
     }
 
     fn search_one_authority(
         &self,
-        index: usize,
+        server: ServerId,
         query: &AuthorityQuery,
         page: u32,
     ) -> Option<SourceResult<AuthorityDraft>> {
-        self.ask_one(index, &[(query.field(), query.name())], page, &authority)
+        self.ask_one(server, &[(query.field(), query.name())], page, &authority)
+    }
+
+    fn search_each_authority(
+        &self,
+        query: &AuthorityQuery,
+        page: u32,
+        stop: &Stop,
+        hear: &Listener<'_, AuthorityDraft>,
+    ) {
+        let fields = [(query.field(), query.name())];
+        self.ask_each(&fields, page, &authority, stop, hear);
     }
 }

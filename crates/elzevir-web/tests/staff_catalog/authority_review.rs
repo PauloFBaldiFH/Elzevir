@@ -18,21 +18,17 @@ struct Namesakes {
 }
 
 impl AuthoritySource for Namesakes {
-    fn authority_sources(&self) -> Vec<String> {
-        vec!["Nomes".into()]
-    }
-
-    fn search_authorities(&self, _: &AuthorityQuery, _: u32) -> Vec<SourceResult<AuthorityDraft>> {
-        vec![namesakes()]
+    fn authority_sources(&self) -> Vec<AskedServer> {
+        asked(&["Nomes"])
     }
 
     fn search_one_authority(
         &self,
-        index: usize,
+        server: ServerId,
         _: &AuthorityQuery,
         _: u32,
     ) -> Option<SourceResult<AuthorityDraft>> {
-        assert_eq!(index, 0);
+        assert_eq!(server, ServerId(0));
         self.started.notify_one();
         if let Some(resume) = &self.resume {
             resume

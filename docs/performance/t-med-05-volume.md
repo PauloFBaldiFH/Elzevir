@@ -75,6 +75,17 @@ Chromium reported no first contentful paint for the staff home at normal speed i
 - **The vendor list is the slow list, and the cost is in the browser.** The server sends it in 85 ms, and Chromium needs 1.4 s to draw 10,000 rows, 5.4 s on a CPU four times slower, with one run at 8.9 s. Nothing shows for the first 184 ms, and the page is not usable until it is drawn. This is M-3 of Pass 3, now measured: the fix is the list pattern (page, sorting, true total), and the "Lists" budget of document 20 (a response bounded by the page, not by the base, with 10,000 rows) already asks for it. The paged patron search shows what that gives: 148 ms with the list capped at 50 rows.
 - **A record with many loans is drawn in under a second even on a slow CPU, after the cord fix.** 300 loans is rare (an institutional account), and 342 KB of HTML at about 1.1 KB per loan is what remains.
 
+## The vendor list, in pages
+
+The vendor list now follows the list pattern: 50 vendors a page, the range and the total in words, and a search box that looks through every vendor ([specification](../specs/acquisitions/vendors.md), item 9). The same script on 2026-12-23, over the same 10,000 vendors, with Chromium 159:
+
+| Vendor list, 10,000 vendors | Size | Rows | Drawn, 1× | Slowest, 1× | Drawn, 4× | Slowest, 4× |
+|---|---|---|---|---|---|---|
+| Before (2026-12-21) | 3,259 KB | 10,000 | 1,362 | 1,544 | 5,363 | 8,872 |
+| After (2026-12-23) | 34 KB | 50 | **84** | 94 | **199** | 249 |
+
+The two rows come from two days and two containers. The container of 2026-12-23 was the slower one for the server's pages, so the gain is not the machine's. The size and the number of rows, which make the cost, do not depend on it.
+
 ## What was not measured
 
 - Windows and a spinning disk: the script below is for Paulo's machine.
@@ -82,7 +93,7 @@ Chromium reported no first contentful paint for the staff home at normal speed i
 - Firefox: the draw times are Chromium's only.
 - Real Koha data: everything is fictional.
 - The OPAC and the catalog search with 2 million Items: the seeded Items were written straight to the database, and the public search bench (`opac`) covers the index separately.
-- The vendor list at sizes between 2,000 and 10,000, and other lists without paging.
+- Other lists without paging.
 
 ## Script for Paulo's machine (Windows, spinning disk)
 
