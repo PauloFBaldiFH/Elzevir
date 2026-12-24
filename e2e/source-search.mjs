@@ -38,7 +38,7 @@ const found = (socket) => socket.once("data", () => {
   socket.end(`HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: ${length}\r\nConnection: close\r\n\r\n${FOUND}`);
 });
 
-async function walk(browser, base, password, silent) {
+async function walk(browser, base, password, silent, quick) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
   page.on("dialog", (dialog) => dialog.accept());
   await page.goto(`${base}/equipe/login`);
@@ -81,7 +81,10 @@ async function walk(browser, base, password, silent) {
   assert.equal(await page.evaluate(() => document.activeElement.name), "isbn", "the focus stays in the query");
 
   // Stop: the connection closes, what came stays, and the focus goes to the first draft.
+  // The quick server is not asked for the same thing twice: its answer was kept (item 16).
   const second = await search();
+  assert.match(await answer("Quick").textContent(), /Kept answer: the server sent it on/);
+  assert.equal(quick.asked, 1);
   await stop.focus();
   await page.keyboard.press("Enter");
   await second.closed;
@@ -89,7 +92,17 @@ async function walk(browser, base, password, silent) {
   assert.equal(await answer("Quick").getByText("O rio das águas claras").count(), 1);
   assert.equal(await status(), "Search stopped. The answers that came stay below.");
   assert.ok(await stop.isHidden());
-  assert.equal(await page.evaluate(() => document.activeElement.dataset.action), "draft-approve");
+  const focused = () => page.evaluate(() => document.activeElement.dataset.action);
+  assert.equal(await focused(), "draft-approve");
+
+  // By keyboard, Ask again brings the answer of the server itself, and the focus to it.
+  await page.keyboard.press("ArrowDown");
+  assert.equal(await focused(), "draft-again");
+  await page.keyboard.press("Enter");
+  await answer("Quick").getByText("Kept answer").waitFor({ state: "detached" });
+  await shows(answer("Quick"), "O rio das águas claras");
+  await page.waitForFunction(() => document.activeElement.dataset.action === "draft-approve");
+  assert.equal(quick.asked, 2);
 
   // Going back to the form stops the search too.
   await station.locator('[name="isbn"]').focus();
@@ -142,7 +155,11 @@ async function tryNow(page, base, silent) {
 /** Walks the search in `browser`, over a library of its own that `serve` starts. */
 export async function searchServers(binary, browser, serve, password) {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-search-"));
-  const quick = await listen(found);
+  const asked = { asked: 0 };
+  const quick = await listen((socket) => {
+    asked.asked += 1;
+    found(socket);
+  });
   const silent = await listen(() => {});
   writeFileSync(join(dir, "elzevir.lock"), "");
   // Two hosts, so that neither waits for the other.
@@ -167,7 +184,7 @@ isbn = "bath.isbn"
   });
   const { server, base } = await serve(dir);
   try {
-    await walk(browser, base, password, silent.server);
+    await walk(browser, base, password, silent.server, asked);
   } finally {
     server.removeAllListeners("exit");
     server.kill();
