@@ -1,0 +1,32 @@
+<ol class="assistant-turns">
+  <li class="assistant-turn">
+
+
+    <p class="assistant-question"><span class="visually-hidden">You asked: </span>what did we buy since november</p>
+    <div class="assistant-answer">
+
+      <p>It lists Items. Press the button.</p>
+
+    </div>
+
+
+    <div class="assistant-patron" role="group" aria-label="Report found by the assistant">
+      <p><strong><bdi>Bought &#60;lately&#62;</bdi></strong> <small>From your reports</small></p>
+      <ul class="assistant-reasons">
+        <li><bdi>Bought &#60;since&#62; Iolanda left</bdi>: <strong><bdi>2026-11-01</bdi></strong></li>
+        <li><bdi>Home branch</bdi>: <strong><bdi>Biblioteca Fictícia</bdi></strong></li>
+        <li><bdi>Barcode</bdi>: <strong><bdi>FIC00; FIC01</bdi></strong></li>
+      </ul>
+      <form method="post" action="/equipe/relatorios/estudio/1/rodar" class="assistant-actions">
+        <input type="hidden" name="csrf" value="token"><input type="hidden" name="fill" value="1">
+        <input type="hidden" name="q.since" value="2026-11-01">
+        <input type="hidden" name="q.where" value="1">
+        <input type="hidden" name="q.codes" value="FIC00
+FIC01">
+        <button class="tool-btn">Open the report</button>
+      </form>
+      <small>Nothing was run. Check the answers and run it on its page.</small>
+    </div>
+
+  </li>
+</ol>

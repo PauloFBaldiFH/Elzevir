@@ -3457,6 +3457,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         allowed: crate::staff_bar::catalogues,
     },
     PendingEntry {
+        route: "/equipe/acervo/autoridades/ligar",
+        text_key: "hub-pending-headings-to-link",
+        hub: "authorities",
+        count: Count::HeadingsToLink,
+        allowed: crate::staff_bar::catalogues,
+    },
+    PendingEntry {
         route: "/equipe/acervo/autoridades/sem-uso",
         text_key: "hub-pending-unused-authorities",
         hub: "authorities",
