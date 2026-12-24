@@ -36,13 +36,13 @@ pub enum ChatDialect {
 /// Counters reported by the provider for this request. No pricing is inferred.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize)]
 pub struct Usage {
-    /// The provider's input counter, whose cache accounting depends on the protocol.
+    /// Input tokens that neither went to the provider's cache nor came from it.
     pub input_tokens: u64,
     /// The provider's output counter.
     pub output_tokens: u64,
-    /// Input tokens written to an Anthropic cache, when reported separately.
+    /// Input tokens written to the provider's cache, when reported.
     pub cache_creation_input_tokens: Option<u64>,
-    /// Input tokens read from an Anthropic cache, when reported separately.
+    /// Input tokens read from the provider's cache, when reported.
     pub cache_read_input_tokens: Option<u64>,
 }
 

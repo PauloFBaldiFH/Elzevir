@@ -5,7 +5,6 @@
 
 use elzevir_app::reports;
 use elzevir_app::reports::definition::Definition;
-use elzevir_app::reports::model::DayPart;
 use serde_json::{Value, json};
 
 #[path = "../../../elzevir-app/src/reports/compiler/any_report.rs"]
@@ -157,11 +156,6 @@ fn odd() -> Value {
 /// Whether the editor has a block for every part of what the report shows. It refuses the
 /// others, and a part it gains is added here.
 fn held(definition: &Value) -> bool {
-    // It says that a part of a day (`acquired_on.month`) is a field missing there.
-    let text = definition.to_string();
-    if (DayPart::ALL.iter()).any(|part| text.contains(&format!(".{}", part.name()))) {
-        return false;
-    }
     let only = |part: &Value, names: &[&str]| {
         let part = part.as_object().unwrap();
         part.keys().all(|name| names.contains(&name.as_str()))
@@ -169,16 +163,26 @@ fn held(definition: &Value) -> bool {
     let each = |parts: &Value, held: &dyn Fn(&Value) -> bool| {
         parts.as_array().is_none_or(|parts| parts.iter().all(held))
     };
-    let column = |one: &Value| only(one, &["field", "title"]);
+    let column = |one: &Value| {
+        let list = one.get("list").is_some();
+        let names: &[&str] = if list {
+            &["list", "read", "title"]
+        } else {
+            &["field", "title"]
+        };
+        only(one, names)
+    };
     if let Some(rows) = definition["show"].get("rows") {
-        return only(rows, &["columns", "order"])
-            && each(&rows["columns"], &column)
-            && each(&rows["order"], &|level| level["by"].is_string());
+        return only(rows, &["columns", "order", "totals"]) && each(&rows["columns"], &column);
     }
     let summary = &definition["show"]["summary"];
-    only(summary, &["groups", "measures", "order"])
-        && each(&summary["groups"], &column)
-        && each(&summary["measures"], &|one| only(one, &["of", "title"]))
+    only(
+        summary,
+        &["groups", "across", "measures", "order", "keep", "totals"],
+    ) && each(&summary["groups"], &column)
+        && each(&summary["measures"], &|one| {
+            only(one, &["of", "title", "share"])
+        })
 }
 
 /// Reports drawn with choices that are the same each time, without those the editor refuses.

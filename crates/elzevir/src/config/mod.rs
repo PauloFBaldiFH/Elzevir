@@ -766,6 +766,9 @@ struct Privacy {
     /// The public page with the library's privacy policy
     /// (docs/specs/opac/privacy-policy-consent.md, item 1; Koha: `PrivacyPolicyURL`).
     policy_url: Option<String>,
+    /// Days after which a person who is a donor and not a patron loses their data; never
+    /// when absent (docs/specs/acquisitions/gifts.md, item 11).
+    donor_days: Option<u32>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -1053,12 +1056,9 @@ pub(crate) struct Loaded {
     /// The OPAC's public address, when patrons share their lists by link
     /// (docs/specs/opac/lists.md, item 21).
     pub(crate) list_sharing: Option<String>,
-    /// Whether patrons ask to change their details, and whether those apply at once
-    /// (docs/specs/opac/patron-account.md, items 47 and 50); `None` when off.
-    pub(crate) patron_details: Option<bool>,
-    /// Whether signed-in patrons change their own password
-    /// (docs/specs/opac/patron-account.md, item 59).
-    pub(crate) password_change: bool,
+    /// The `[opac]` values the library may save instead, handed once to the store
+    /// (docs/specs/operations/policy-choices.md, item 36).
+    pub(crate) opac: elzevir_domain::opac_policy::OpacFile,
     /// Self-registration's names, found in the store when the server starts
     /// (docs/specs/opac/patron-account.md, item 35).
     pub(crate) self_registration: Option<crate::opac_config::SelfRegistrationNames>,
@@ -1140,6 +1140,14 @@ fn parse(text: &str, path: &Path) -> Result<Config, String> {
 }
 
 impl Loaded {
+    /// The values of the file that the library may save instead, for the store.
+    pub(crate) const fn choices(&self) -> crate::FileChoices {
+        crate::FileChoices {
+            circulation: self.circulation,
+            opac: self.opac,
+        }
+    }
+
     /// The circulation policy the file gives, each value with its source, before anything
     /// the library saved; the server asks the store, which reads both.
     #[cfg(test)]
@@ -1246,8 +1254,7 @@ pub(crate) fn from_text(
         mail,
         password_reset,
         list_sharing,
-        patron_details: config.opac.details(),
-        password_change: config.opac.password_change(),
+        opac: config.opac.choices(),
         self_registration,
         numbers,
         phone,
@@ -1284,6 +1291,7 @@ fn retention(config: &Config, path: &Path) -> Result<elzevir_app::patrons::Reten
     Ok(elzevir_app::patrons::Retention {
         reading_history_days: config.privacy.reading_history_days,
         anonymize_expired_days: config.privacy.anonymize_expired_days,
+        donor_days: config.privacy.donor_days,
         suggestions_days: config
             .suggestions
             .keep_days()
@@ -1599,12 +1607,14 @@ mod tests {
         let config = dir.path().join("elzevir.toml");
         std::fs::write(
             &config,
-            "[privacy]\nreading_history_days = 730\nanonymize_expired_days = 1095\n",
+            "[privacy]\nreading_history_days = 730\nanonymize_expired_days = 1095\n\
+             donor_days = 1825\n",
         )
         .unwrap();
         let retention = load(dir.path()).unwrap().retention;
         assert_eq!(retention.reading_history_days, Some(730));
         assert_eq!(retention.anonymize_expired_days, Some(1095));
+        assert_eq!(retention.donor_days, Some(1825));
         std::fs::write(
             &config,
             "[privacy]\npolicy_url = \" https://biblioteca.example.org/privacidade \"\n",

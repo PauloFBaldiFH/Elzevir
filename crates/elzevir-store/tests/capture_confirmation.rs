@@ -650,12 +650,20 @@ fn unrelated_evidence_cannot_be_attributed_to_the_operator_or_the_wrong_capabili
         suggested(),
     );
     assert!(prepare(ticket(&store), &changed).is_err());
-    let wrong = proposal(&store, Operation::SuggestGaps, review.photograph.clone());
-    let invalid = prepare(ticket(&store), &wrong).unwrap();
-    assert!(matches!(
-        store.confirm_capture(ACTOR, invalid),
-        Err(CommandFailed::Rejected(WriteRefusal::CaptureConflict))
-    ));
+    // Only the reading of a title page answers for one, not the subjects of a photograph.
+    let subjects = Operation::Subjects {
+        images: 1,
+        bytes: 400,
+    };
+    let others = [Operation::SuggestGaps, subjects]
+        .map(|operation| proposal(&store, operation, review.photograph.clone()));
+    for wrong in &others {
+        let invalid = prepare(ticket(&store), wrong).unwrap();
+        assert!(matches!(
+            store.confirm_capture(ACTOR, invalid),
+            Err(CommandFailed::Rejected(WriteRefusal::CaptureConflict))
+        ));
+    }
     let valid = prepare(ticket(&store), &photo).unwrap();
     db.execute(
         "UPDATE audit_log SET command=json_set(command,'$.outcome','rejected') WHERE seq=4",
@@ -707,8 +715,8 @@ fn one_daily_allowance_spans_operators_models_and_operations() {
     let usage = today();
     assert_eq!((usage.photos, usage.suggestions, usage.finished), (1, 1, 1));
     assert_eq!(
-        (usage.reported, usage.input_tokens, usage.output_tokens),
-        (1, 21, 0)
+        (usage.reported, usage.input_tokens, usage.cached_tokens),
+        (1, 29, 8)
     );
     // A reply today to yesterday's request must not affect today's totals.
     db.execute(
@@ -770,7 +778,7 @@ fn concurrent_authorizations_cannot_spend_the_last_slot_twice() {
 }
 
 #[test]
-fn daily_usage_keeps_large_exact_counters_separate_from_cache_counts() {
+fn daily_usage_keeps_large_exact_counters_and_says_what_came_from_the_cache() {
     use elzevir_app::ai_settings::CaptureSettings;
     let (_dir, store, _db) = institution();
     let scope = store.capture_institution().unwrap();
@@ -791,7 +799,8 @@ fn daily_usage_keeps_large_exact_counters_separate_from_cache_counts() {
         .unwrap()
         .unwrap();
     assert_eq!(usage.reported, 2);
-    assert_eq!(usage.input_tokens, 2 * u128::from(u64::MAX));
+    assert_eq!(usage.input_tokens, 2 * (u128::from(u64::MAX) + 8));
+    assert_eq!(usage.cached_tokens, 16);
     assert_eq!(usage.output_tokens, 84);
 }
 
@@ -920,7 +929,7 @@ fn the_use_of_a_period_is_told_by_person_and_function() {
     };
     let zelia = || Some("zelia".to_owned());
     let mut expected = vec![
-        (zelia(), AiFunction::Photos, 1, 0, (1, 21, 0)),
+        (zelia(), AiFunction::Photos, 1, 0, (1, 29, 0)),
         (zelia(), AiFunction::Suggestions, 2, 1, (0, 0, 0)),
     ];
     assert_eq!(told(), expected);
