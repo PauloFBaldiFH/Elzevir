@@ -8,6 +8,7 @@
 {% if let Some(patron) = patron %}<p class="donor-patron">{{ t.get("donor-is-patron") }} <a class="currency-link" href="{{ patron.url }}">{{ patron.name }}</a></p>{% endif %}
 {% if let Some(registered) = registered %}<p class="form-hint">{{ registered }}</p>{% endif %}
 {% if row_version.is_some() %}<p class="vendor-history"><a href="{{ action }}/historico">{{ t.get("trail-item-link") }}</a></p>{% endif %}
+{% if let Some((gifts, new_gift)) = gifts %}<p class="donor-gifts"><a class="currency-link" href="{{ gifts }}">{{ t.get("donor-gifts") }}</a>{% if state != DonorState::Erased %} <a class="currency-link" href="{{ new_gift }}">{{ t.get("donor-gifts-new") }}</a>{% endif %}</p>{% endif %}
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}{% if notice.refused %}{% if let Some(url) = other %} <a href="{{ url }}">{{ t.get("donor-other-open") }}</a>{% endif %}{% endif %}</p>{% endfor %}
 {% if state == DonorState::Erased %}
 <p>{{ t.get("donor-erased-note") }}</p>

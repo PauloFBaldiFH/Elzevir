@@ -459,14 +459,14 @@ fn circulation_blocks_keep_periods_and_grants_out_of_saved_revisions() {
         ),
         422,
     );
-    for action in ["browse", "count", "full_csv"] {
-        assert_status(&run(action), 422);
+    for action in ["browse", "count", "full_csv", "to_sql"] {
+        assert_status(&run(action), 400);
     }
-    assert_status(&run("to_sql"), 403);
     assert_status(&run("save"), 303);
     assert_status(&run("save&id=1&revision=1"), 303);
     let inventory = r#"{"version":1,"columns":["item_id"]}"#;
-    assert_status(&post(inventory, "2026-03-02", "save&id=1&revision=2"), 409);
+    // A report of the catalog is not saved from this form.
+    assert_status(&post(inventory, "2026-03-02", "save&id=1&revision=2"), 400);
     assert!(get(&cir, "").contains("DeskTotals"));
     // A test of a total has no block, so changing the report leads to the form, not back here.
     for change in ["/1/montar", "/1/historico?edit=true"] {
@@ -550,11 +550,12 @@ fn patron_blocks_use_current_home_grants_and_an_inclusive_activity_threshold() {
     assert!(post(blocks, "2026-03-03", "csv").ends_with("Biblioteca Central,2,0\r\n"));
     assert_status(&post(blocks, "2026-02-29", "html"), 422);
     assert_status(&run("html&to=2026-03-03"), 422);
-    assert_status(&run("full_csv"), 422);
-    for field in ["checkouts", "item_id", "patron_id"] {
+    assert_status(&run("full_csv"), 400);
+    // A field of other rows, and one that no source has.
+    for (field, status) in [("checkouts", 422), ("item_id", 422), ("patron_id", 400)] {
         assert_status(
             &post(&blocks.replace("active", field), "2026-03-02", "save"),
-            422,
+            status,
         );
     }
     assert_status(&run("save"), 303);

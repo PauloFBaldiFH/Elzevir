@@ -1,17 +1,19 @@
--- Undo migration 312 (the results of reports that are kept).
+-- Undo migration 313 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 311 (the groups of the reports of the institution; its columns go with
+-- Undo migration 312 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 310 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 311 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 309 (each renewal of a loan).
+-- Undo migration 310 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 309 (the lost Items).
+DROP INDEX IF EXISTS items_lost;
 -- Undo migration 308 (the history of the server's tasks).
 DROP TABLE task_runs;
 -- Undo migration 307 (what enters without a purchase).
