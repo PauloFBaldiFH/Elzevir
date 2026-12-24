@@ -8,7 +8,7 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::authority_linking::{LinkPlan, MAX_LINKS, plan};
+use elzevir_app::authority_linking::{LinkPlan, MAX_LINKS};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::CatalogRefusal;
 use elzevir_app::editing::{Edit, EditFailed};
@@ -107,10 +107,17 @@ fn page(t: &I18n, csrf: &str, found: &LinkPlan, notice: Option<UnusedNotice>) ->
 
 async fn read(state: &AppState) -> Option<LinkPlan> {
     let reader = Arc::clone(&state.inner.staff_ports.authorities);
-    match tokio::task::spawn_blocking(move || reader.link_input()).await {
-        Ok(Ok(input)) => Some(plan(&input)),
+    match tokio::task::spawn_blocking(move || reader.link_plan()).await {
+        Ok(Ok(found)) => Some(found),
         _ => None,
     }
+}
+
+/// How many headings the list links as it opens, for the Authorities hub page (interface
+/// §22 item 19); `None` when the catalog cannot be read. The ambiguous ones are not
+/// counted: no command of this list settles them.
+pub(crate) async fn opening_count(state: &AppState) -> Option<u64> {
+    read(state).await.map(|found| number(found.links.len()))
 }
 
 /// `GET /equipe/acervo/autoridades/ligar` (item 33).
