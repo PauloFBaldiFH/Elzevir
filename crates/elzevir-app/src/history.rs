@@ -105,7 +105,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::Merged(merged) => merged.entities(),
         CatalogOutput::Unmerged(unmerged) => unmerged.entities(),
         CatalogOutput::Batch(slice) => slice.changed.clone(),
-        CatalogOutput::CallNumbers(slice) => each_instance(slice.records()),
+        CatalogOutput::CallNumbers(_) | CatalogOutput::NumbersKept(_) => each_numbered(output),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -141,6 +141,12 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         },
         _ => Vec::new(),
     }
+}
+
+/// The records of the Items whose call number, or its mark, changed.
+fn each_numbered(output: &CatalogOutput) -> Vec<EntityRef> {
+    let items = crate::call_batches::items_of(output);
+    each_instance(items.iter().map(|(_, record)| *record))
 }
 
 /// Each of `instances` once, in number order.
@@ -341,6 +347,9 @@ pub enum Change {
     /// It undid this batch, which had changed it: of many records (record-batches.md, item
     /// 39) or of call numbers (call-number.md, section 43). One register numbers both.
     BatchUndone(BatchId),
+    /// It marked the call number of an Item as chosen by the library, or took the mark away
+    /// (docs/specs/catalog/call-number.md, section 44).
+    NumberKept(bool),
     /// It undid a merge of authorities (docs/specs/catalog/authority-merge.md, item 62).
     AuthorityMergeUndone,
     /// It said that records with a number in common are not one
@@ -492,12 +501,9 @@ fn change_of(command: &WriteCommand) -> Change {
             kept: merge.kept.entity(),
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
-        CatalogCommand::Batch(command) => match &**command {
-            RecordBatchCommand::Open { .. } => Change::Other,
-            RecordBatchCommand::Change { batch, .. } => Change::InBatch(*batch),
-            RecordBatchCommand::Undo { batch, .. } => Change::BatchUndone(*batch),
-        },
+        CatalogCommand::Batch(command) => batched(command),
         CatalogCommand::CallNumbers(command) => numbered(command),
+        CatalogCommand::KeepNumbers(command) => Change::NumberKept(command.keep),
         CatalogCommand::UndoAuthorityMerge(_) => Change::AuthorityMergeUndone,
         CatalogCommand::TellApart(told) => match told {
             TellApart::From { .. } => Change::ToldApart,
@@ -526,6 +532,15 @@ fn linked_fields(linking: &RecordLinking) -> Vec<Part> {
         })
         .map(|field| Part::Field(field.to_owned()))
         .collect()
+}
+
+/// What a command of a batch of records did.
+const fn batched(command: &RecordBatchCommand) -> Change {
+    match command {
+        RecordBatchCommand::Open { .. } | RecordBatchCommand::Empty { .. } => Change::Other,
+        RecordBatchCommand::Change { batch, .. } => Change::InBatch(*batch),
+        RecordBatchCommand::Undo { batch, .. } => Change::BatchUndone(*batch),
+    }
 }
 
 /// What a command of a batch of call numbers did.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Changing one property in many records at once (docs/specs/catalog/record-batches.md,
-//! items 26 to 41).
+//! items 26 to 50).
 
 use askama::Template;
 
@@ -65,6 +65,10 @@ pub struct RecordBatchPage<'a> {
     pub how: &'static str,
     /// The fields of its value; `None` before a property is chosen.
     pub values: Option<RecordBatchValues>,
+    /// The templates, by name (item 44).
+    pub templates: Vec<RecordBatchChoice>,
+    /// The template chosen: its number and what it does.
+    pub using: Option<(i64, String)>,
 }
 
 /// One record that would change.
@@ -90,6 +94,8 @@ pub struct RecordBatchPreview<'a> {
     pub problem: Option<String>,
     /// The change, in one sentence.
     pub said: Option<String>,
+    /// Whether the change may be saved as a template from here (item 43).
+    pub keeps: bool,
     /// How many records change; `None` when none does.
     pub changing: Option<String>,
     /// How many are already right.
@@ -114,6 +120,7 @@ impl<'a> RecordBatchPreview<'a> {
             t,
             problem: None,
             said: None,
+            keeps: false,
             changing: None,
             right: None,
             left: Vec::new(),
@@ -164,6 +171,8 @@ pub struct RecordBatchResult<'a> {
     pub back: Option<String>,
     /// Where it is undone; `None` when there is nothing to undo.
     pub undo_url: Option<String>,
+    /// That what was kept for the undoing is gone, or for how long it is kept.
+    pub kept: Option<String>,
     /// The records that stayed as they were at the undoing.
     pub stayed: Vec<RecordBatchLeft>,
     /// The ones that went back without something no longer there.
@@ -227,4 +236,51 @@ pub struct RecordBatches<'a> {
     pub previous_url: Option<String>,
     /// The page after.
     pub next_url: Option<String>,
+}
+
+/// What became of saving a template, placed under the preview (item 43).
+#[derive(Template)]
+#[template(path = "record_template_saved.html")]
+pub struct RecordTemplateSaved<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What happened, or why nothing did.
+    pub text: String,
+    /// Whether it was saved.
+    pub saved: bool,
+    /// The template that has the name, with its version: the button replaces it.
+    pub replaces: Option<(i64, i64)>,
+}
+
+/// A template in the list of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordTemplateRow {
+    /// Where its form posts.
+    pub endpoint: String,
+    /// Its number.
+    pub id: i64,
+    /// The version read.
+    pub version: i64,
+    /// Its name.
+    pub name: String,
+    /// What it does.
+    pub said: String,
+    /// Who saved it last and when.
+    pub who: String,
+}
+
+/// `GET /equipe/acervo/registros/modelos` (item 46).
+#[derive(Template)]
+#[template(path = "staff_record_templates.html")]
+pub struct RecordTemplates<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Why the last write was refused.
+    pub problem: Option<String>,
+    /// How many there are.
+    pub summary: String,
+    /// The templates, by name.
+    pub rows: Vec<RecordTemplateRow>,
 }

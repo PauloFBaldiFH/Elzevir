@@ -14,6 +14,7 @@ use elzevir_app::patrons::{
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::due_notice::DueNotices;
+use elzevir_domain::enrolment_fee::enrolment_fee;
 use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
@@ -404,6 +405,7 @@ impl PatronDesk for ElzevirStore {
     fn categories(&self) -> Result<Vec<PatronCategory>, PatronDeskError> {
         self.readers()
             .read(|c| {
+                let fees = crate::enrolment_fees::rules(c)?;
                 let mut statement = c.prepare_cached(
                     "SELECT c.id, c.name, c.enrolment_months, c.enrolment_until,
                             (SELECT count(*) FROM patrons p WHERE p.category_id = c.id),
@@ -424,8 +426,9 @@ impl PatronDesk for ElzevirStore {
                         // a failure rather than inventing a period.
                         (None, None) => return Err(rusqlite::Error::InvalidQuery),
                     };
+                    let id = PatronCategoryId(row.get(0)?);
                     Ok(PatronCategory {
-                        id: PatronCategoryId(row.get(0)?),
+                        id,
                         name: row.get(1)?,
                         enrolment,
                         patrons: u64::try_from(row.get::<_, i64>(4)?).unwrap_or(0),
@@ -440,6 +443,7 @@ impl PatronDesk for ElzevirStore {
                         expiry_notice: row.get(9)?,
                         self_renewal: crate::self_renewal::rule(row, 10)?,
                         ages: crate::category_ages::ages(row, 16)?,
+                        fee: enrolment_fee(&fees, id),
                     })
                 })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()

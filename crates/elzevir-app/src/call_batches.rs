@@ -10,7 +10,7 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 use crate::call_number::ShelfArea;
-use crate::catalog::CatalogRefusal;
+use crate::catalog::{CatalogOutput, CatalogRefusal};
 
 /// Most Items of one batch.
 pub const MAX_ITEMS: usize = 20_000;
@@ -98,6 +98,8 @@ impl CallBatchCommand {
 pub enum CallObstacle {
     /// The Item was deleted.
     Gone,
+    /// The library chose to keep the number it has (section 44).
+    Kept,
     /// The Item or its record changed after the review.
     ChangedMeanwhile,
     /// Another book has the number.
@@ -110,6 +112,7 @@ impl CallObstacle {
     pub const fn name(self) -> &'static str {
         match self {
             Self::Gone => "gone",
+            Self::Kept => "kept",
             Self::ChangedMeanwhile => "changed_meanwhile",
             Self::Taken => "taken",
         }
@@ -134,10 +137,12 @@ pub struct CallSlice {
     pub finished: bool,
 }
 
-impl CallSlice {
-    /// The records of the Items whose number changed.
-    pub fn records(&self) -> impl Iterator<Item = InstanceId> + '_ {
-        self.changed.iter().map(|(_, record)| *record)
+/// The Items whose call number `output` changed, or marked, with their records.
+pub(crate) fn items_of(output: &CatalogOutput) -> &[(ItemId, InstanceId)] {
+    match output {
+        CatalogOutput::CallNumbers(slice) => &slice.changed,
+        CatalogOutput::NumbersKept(kept) => &kept.changed,
+        _ => &[],
     }
 }
 

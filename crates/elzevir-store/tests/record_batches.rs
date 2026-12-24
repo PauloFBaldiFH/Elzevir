@@ -7,7 +7,9 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+mod batch_emptying;
 mod batch_undoing;
+mod change_templates;
 
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogRefusal, InstanceChange, InstanceUpdate, NewInstance,

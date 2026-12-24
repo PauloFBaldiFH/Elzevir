@@ -1,0 +1,308 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `/equipe/admin/saude`: how each part of the system is, what is wrong and what to do
+//! (docs/specs/operations/system-health.md, items 1 to 13).
+
+use axum::Router;
+use axum::extract::State;
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::routing::get;
+use elzevir_app::staff::Permission;
+use elzevir_app::system_health::{
+    ChannelNotices, ChannelTrouble, DiskSpace, IndexCount, IndexMatch, IndexName, NOTICE_DAYS,
+    SearchTrouble, ServerHealth,
+};
+use elzevir_domain::notice::Transport;
+use elzevir_web_templates::{HealthPart, I18n, StaffHealth};
+use jiff::Zoned;
+
+use crate::session::ActiveSession;
+use crate::staff::current_session;
+use crate::tasks::{self, TasksHealth, moment, now};
+use crate::{AppState, render};
+
+/// The page's address.
+const PATH: &str = "/equipe/admin/saude";
+
+/// The page.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new().route(PATH, get(page))
+}
+
+/// Whether the operator sees the page.
+pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
+    state.server.health.is_some() && session.identity.can(Permission::Tasks)
+}
+
+/// `GET /equipe/admin/saude`.
+///
+/// Koha: `about.pl`, which tells versions and settings, not how the system is.
+async fn page(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(session) = current_session(&state, &headers) else {
+        return Redirect::to("/equipe/login").into_response();
+    };
+    let Some(reader) = state.server.health.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if !session.identity.can(Permission::Tasks) {
+        return crate::refusal::lacks(&[Permission::Tasks]);
+    }
+    let now = now(&state);
+    let tasks = tasks::health(&state, &now).await;
+    let Ok(server) = tokio::task::spawn_blocking(move || reader.read()).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let t = &state.inner.i18n;
+    let center = crate::staff_bar::circulates(&state, &session);
+    let parts = parts(t, tasks.as_ref(), &server, center, &now);
+    let troubled = parts.iter().filter(|part| !part.troubles.is_empty());
+    render(&StaffHealth {
+        t,
+        troubled: u64::try_from(troubled.count()).unwrap_or(u64::MAX),
+        parts,
+    })
+}
+
+/// A part, by the name its texts begin with.
+fn part(t: &I18n, name: &str, now: Vec<String>, troubles: Vec<String>) -> HealthPart {
+    HealthPart {
+        name: t.get(&format!("health-{name}")),
+        about: t.get(&format!("health-{name}-about")),
+        now,
+        troubles,
+        link: None,
+    }
+}
+
+/// A part that could not be read (item 4).
+fn unread(t: &I18n, name: &str) -> HealthPart {
+    part(t, name, Vec::new(), vec![t.get("health-unread")])
+}
+
+/// Every part, in the order of the page; `center` is whether the operator may open the
+/// notice center.
+fn parts(
+    t: &I18n,
+    tasks: Option<&TasksHealth>,
+    server: &ServerHealth,
+    center: bool,
+    now: &Zoned,
+) -> Vec<HealthPart> {
+    let mut parts = vec![automatic(t, tasks), copies(t, tasks)];
+    parts.push(search(t, server, now));
+    parts.push(indexes(t, server));
+    parts.push(notices(t, server, center, now));
+    parts.push(
+        server
+            .disk
+            .map_or_else(|| unread(t, "disk"), |disk| space(t, disk)),
+    );
+    if let Some(last) = server
+        .last_change
+        .filter(|_| server.clock_is_behind(now.timestamp()))
+    {
+        let texts = [
+            ("last", moment(t, last, now)),
+            ("now", moment(t, now.timestamp(), now)),
+        ];
+        let texts = texts.each_ref().map(|(name, text)| (*name, text.as_str()));
+        parts.push(part(
+            t,
+            "clock",
+            vec![t.get_texts("health-clock-now", &texts)],
+            vec![t.get("health-clock-behind")],
+        ));
+    }
+    let since = moment(t, server.up_since, now);
+    parts.push(part(
+        t,
+        "version",
+        vec![
+            t.get_with("health-version-now", "version", &server.version),
+            t.get_with("health-version-since", "since", &since),
+        ],
+        Vec::new(),
+    ));
+    parts
+}
+
+/// The automatic tasks (item 6).
+fn automatic(t: &I18n, tasks: Option<&TasksHealth>) -> HealthPart {
+    let mut row = tasks.map_or_else(
+        || unread(t, "tasks"),
+        |tasks| {
+            let behind = (tasks.behind > 0)
+                .then(|| t.get_numbers("health-tasks-behind", &[("count", tasks.behind)]));
+            part(
+                t,
+                "tasks",
+                vec![t.get_numbers("health-tasks-now", &[("count", tasks.total)])],
+                behind.into_iter().collect(),
+            )
+        },
+    );
+    row.link = Some((tasks::PATH.to_owned(), t.get("health-tasks-see")));
+    row
+}
+
+/// The backup and the copy that leaves the computer (item 7).
+fn copies(t: &I18n, tasks: Option<&TasksHealth>) -> HealthPart {
+    let Some(tasks) = tasks else {
+        return unread(t, "backup");
+    };
+    let (backup, remote) = (&tasks.backup, &tasks.remote);
+    let mut troubles = Vec::new();
+    if let Some(why) = &backup.behind {
+        troubles.push(why.clone());
+    } else if !backup.ever {
+        troubles.push(t.get("health-backup-never"));
+    }
+    if remote.off {
+        troubles.push(t.get("health-backup-stays"));
+    } else if let Some(why) = &remote.behind {
+        troubles.push(why.clone());
+    }
+    let mut now = vec![t.get_with("health-backup-now", "last", &backup.last)];
+    if !remote.off {
+        now.push(t.get_with("health-backup-remote", "last", &remote.last));
+    }
+    part(t, "backup", now, troubles)
+}
+
+/// The changes on their way to the search (item 8).
+fn search(t: &I18n, server: &ServerHealth, now: &Zoned) -> HealthPart {
+    let Some(search) = server.search else {
+        return unread(t, "search");
+    };
+    let waiting = search.changes.waiting;
+    let mut lines = vec![t.get_numbers("health-search-now", &[("count", waiting)])];
+    if let Some(oldest) = search.changes.oldest {
+        lines.push(t.get_with("health-search-oldest", "since", &moment(t, oldest, now)));
+    }
+    let trouble = search
+        .trouble(server.up_since, now.timestamp())
+        .map(|trouble| {
+            t.get(match trouble {
+                SearchTrouble::Failed => "health-search-failed",
+                SearchTrouble::Late => "health-search-late",
+            })
+        });
+    part(t, "search", lines, trouble.into_iter().collect())
+}
+
+/// What the index `name` holds, in words.
+const fn holds(name: IndexName) -> &'static str {
+    match name {
+        IndexName::Records => "health-index-records",
+        IndexName::LoneWorks => "health-index-lone-works",
+        IndexName::Authorities => "health-index-authorities",
+        IndexName::Subscriptions => "health-index-subscriptions",
+        IndexName::Acquisitions => "health-index-acquisitions",
+        IndexName::Pages => "health-index-pages",
+    }
+}
+
+/// What each index holds against the database (item 9).
+fn indexes(t: &I18n, server: &ServerHealth) -> HealthPart {
+    let waiting = server.waiting();
+    let line = |count: &IndexCount| {
+        let held = [
+            ("documents", count.documents.unwrap_or(0)),
+            ("rows", count.rows.unwrap_or(0)),
+        ];
+        let said = match count.matches(waiting) {
+            IndexMatch::Complete => t.get_numbers("health-index-complete", &held),
+            IndexMatch::Updating => t.get_numbers("health-index-updating", &held),
+            IndexMatch::Differs => t.get_numbers("health-index-differs", &held),
+            IndexMatch::Unread => t.get("health-index-unread"),
+        };
+        format!("{}: {said}", t.get(holds(count.index)))
+    };
+    let any = |wanted: IndexMatch| {
+        let mut counts = server.indexes.iter();
+        counts.any(|count| count.matches(waiting) == wanted)
+    };
+    let mut troubles = Vec::new();
+    if any(IndexMatch::Differs) {
+        troubles.push(t.get("health-index-trouble"));
+    }
+    if any(IndexMatch::Unread) {
+        troubles.push(t.get("health-unread"));
+    }
+    let lines = server.indexes.iter().map(line).collect();
+    part(t, "index", lines, troubles)
+}
+
+/// The notices, one line a channel (item 10).
+fn notices(t: &I18n, server: &ServerHealth, center: bool, now: &Zoned) -> HealthPart {
+    let Some(channels) = &server.notices else {
+        return unread(t, "notices");
+    };
+    let name = |notices: &ChannelNotices| {
+        t.get(match notices.channel {
+            Transport::Email => "health-notices-email",
+            Transport::Mobile => "health-notices-mobile",
+            Transport::Print => "health-notices-print",
+        })
+    };
+    let days = u64::try_from(NOTICE_DAYS).unwrap_or(0);
+    let lines = channels.iter().map(|(notices, set_up)| {
+        let said = if *set_up {
+            let counts = [
+                ("sent", notices.sent),
+                ("failed", notices.failed),
+                ("waiting", notices.waiting),
+                ("days", days),
+            ];
+            t.get_numbers("health-notices-now", &counts)
+        } else {
+            t.get_numbers("health-notices-off", &[("waiting", notices.waiting)])
+        };
+        format!("{}: {said}", name(notices))
+    });
+    let troubles = channels.iter().filter_map(|(notices, set_up)| {
+        let trouble = notices.trouble(*set_up, now.timestamp())?;
+        let why = match trouble {
+            ChannelTrouble::Stuck => "health-notices-stuck",
+            ChannelTrouble::Failing => "health-notices-failing",
+        };
+        Some(t.get_with(why, "channel", &name(notices)))
+    });
+    let mut row = part(t, "notices", lines.collect(), troubles.collect());
+    row.link = center.then(|| {
+        let path = crate::notice_center::PATH.to_owned();
+        (path, t.get("health-notices-see"))
+    });
+    row
+}
+
+/// The disk (item 11).
+fn space(t: &I18n, disk: DiskSpace) -> HealthPart {
+    let low = disk
+        .is_low()
+        .then(|| t.get_with("health-disk-low", "least", &size(disk.least())));
+    part(
+        t,
+        "disk",
+        vec![
+            t.get_with("health-disk-free", "size", &size(disk.free)),
+            t.get_with("health-disk-database", "size", &size(disk.database)),
+        ],
+        low.into_iter().collect(),
+    )
+}
+
+/// Bytes as a person reads them, rounded down, in the units disks are sold by.
+fn size(bytes: u64) -> String {
+    const MEGABYTE: u64 = 1_000_000;
+    const GIGABYTE: u64 = 1_000 * MEGABYTE;
+    if bytes >= 10 * GIGABYTE {
+        format!("{} GB", bytes / GIGABYTE)
+    } else {
+        format!("{} MB", bytes / MEGABYTE)
+    }
+}
+
+#[cfg(test)]
+#[path = "system_health_tests.rs"]
+mod tests;

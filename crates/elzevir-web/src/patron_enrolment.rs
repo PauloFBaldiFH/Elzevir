@@ -18,7 +18,7 @@ use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::Notice;
 
 use crate::AppState;
-use crate::circulation::{Outcome, answer, ok, open, refused};
+use crate::circulation::{Outcome, answer, money, ok, open, refused};
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
 
@@ -203,6 +203,14 @@ async fn run(
 fn done_notice(state: &AppState, output: &EnrolmentOutput) -> Notice {
     let t = &state.inner.i18n;
     match output {
+        EnrolmentOutput::Renewed {
+            expires,
+            fee: Some(fee),
+            ..
+        } => ok(t.get_texts(
+            "patron-enrolment-renewed-fee",
+            &[("date", &shown(t, *expires)), ("amount", &money(t, *fee))],
+        )),
         // Accepting a registration answers from its own list (waiting_registrations.rs).
         EnrolmentOutput::Renewed { expires, .. }
         | EnrolmentOutput::RegistrationAccepted { expires, .. } => {
