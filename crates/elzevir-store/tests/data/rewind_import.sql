@@ -1,4 +1,4 @@
--- Undo migration 317 (the days of a hold).
+-- Undo migration 322 (the days of a hold).
 ALTER TABLE circulation_settings DROP COLUMN later_day;
 ALTER TABLE circulation_settings DROP COLUMN patrons_choose_later_day;
 ALTER TABLE circulation_settings DROP COLUMN required_days;
@@ -9,25 +9,35 @@ ALTER TABLE circulation_settings DROP COLUMN default_end;
 ALTER TABLE circulation_settings DROP COLUMN default_end_after;
 ALTER TABLE circulation_settings DROP COLUMN default_end_unit;
 ALTER TABLE holds DROP COLUMN wanted_until;
--- Undo migration 316 (the pickup branch a hold starts with).
+-- Undo migration 321 (the pickup branch a hold starts with).
 ALTER TABLE circulation_settings DROP COLUMN default_pickup;
--- Undo migration 315 (the status an Item gets at the desk).
+-- Undo migration 320 (the status an Item gets at the desk).
 DROP TABLE desk_status_rules;
--- Undo migration 314 (what a circulation policy says of its lost Items).
+-- Undo migration 319 (what a circulation policy says of its lost Items).
 DROP TABLE policy_loss_charges;
--- Undo migration 313 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
+-- Undo migration 318 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
 ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
 ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;
 ALTER TABLE staff_settings DROP COLUMN session_minutes;
 ALTER TABLE staff_settings DROP COLUMN wrong_passwords_before_wait;
 ALTER TABLE circulation_settings DROP COLUMN allow_held_item_checkout;
--- Undo migration 312 (the choices about closed days, overdue restrictions, renewals and withdrawing).
+-- Undo migration 317 (the choices about closed days, overdue restrictions, renewals and withdrawing).
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
 ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
 ALTER TABLE circulation_settings DROP COLUMN overdue_restriction_end;
 ALTER TABLE circulation_settings DROP COLUMN debt_blocks_automatic_renewal;
 ALTER TABLE circulation_settings DROP COLUMN expire_holds_on_closed_days;
 ALTER TABLE circulation_settings DROP COLUMN pickup_skips_closed_days;
+-- Undo migration 316 (the batches of call numbers).
+DROP TABLE call_batch_rows;
+DROP TABLE call_batches;
+-- Undo migration 315 (its columns go with `circulation_settings` below).
+-- Undo migration 314 (the permission of the tasks).
+DELETE FROM staff_permissions WHERE permission = 'tasks';
+DELETE FROM staff_profile_permissions WHERE permission = 'tasks';
+-- Undo migration 313 (the languages of the OPAC, whose columns go with `appearance` below).
+-- Undo migration 312 (the message of a renewed enrolment). The rebuilt tables stay: run again,
+-- it gives the same ones.
 -- Undo migration 311 (the choices about staff accounts).
 DROP TABLE staff_settings;
 -- Undo migration 310 (the second copy of a title, holds filled at check-in and what may be held).

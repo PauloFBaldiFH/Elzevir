@@ -2,6 +2,7 @@
 //! What it means that a patron says a book on loan was already returned
 //! (docs/specs/circulation/return-claims.md).
 
+use jiff::civil::Date;
 use jiff::{ToSpan, Zoned};
 use serde::{Deserialize, Serialize};
 
@@ -87,6 +88,29 @@ pub enum ClaimRefusal {
     /// A loan has at most one claim (item 1).
     #[error("the loan already has a claim")]
     AlreadyClaimed,
+}
+
+/// Whether a claim made on `made` reached the library's term of `days` by `today`, and its
+/// Item is given up (item 12). A term of 0 days never comes.
+#[must_use]
+pub fn term_over(made: Date, days: u32, today: Date) -> bool {
+    days > 0 && days_after(made, days).is_some_and(|last| last <= today)
+}
+
+/// Whether a claim settled on `settled` is past the `days` the library keeps it on `today`
+/// (item 16). 0 days keeps it always.
+///
+/// Koha: `misc/cronjobs/cleanup_database.pl --return-claims`, through
+/// `Koha::Objects::filter_by_last_update`.
+#[must_use]
+pub fn past_keeping(settled: Date, days: u32, today: Date) -> bool {
+    days > 0 && days_after(settled, days).is_some_and(|last| last < today)
+}
+
+/// `None` past the end of the calendar, which no claim reaches.
+fn days_after(day: Date, days: u32) -> Option<Date> {
+    day.checked_add(jiff::Span::new().try_days(i64::from(days)).ok()?)
+        .ok()
 }
 
 /// Decides a claim, with `lost_status` for the Item and `charge` for the patron.
@@ -181,6 +205,20 @@ mod tests {
         assert_eq!(answers(ClaimCharge::Ask), (false, true));
         assert_eq!(answers(ClaimCharge::Charge), (true, true));
         assert_eq!(answers(ClaimCharge::NoCharge), (false, false));
+    }
+
+    #[test]
+    fn a_term_ends_on_its_last_day_and_keeping_the_day_after() {
+        let day = |day| jiff::civil::date(2026, 12, day);
+        assert!(!term_over(day(1), 10, day(10)));
+        assert!(term_over(day(1), 10, day(11)));
+        assert!(!past_keeping(day(1), 10, day(11)));
+        assert!(past_keeping(day(1), 10, day(12)));
+        // Zero is none, and a number past the calendar never comes.
+        for days in [0, u32::MAX] {
+            assert!(!term_over(day(1), days, day(31)));
+            assert!(!past_keeping(day(1), days, day(31)));
+        }
     }
 
     #[test]

@@ -36,6 +36,63 @@ pub struct StaffCallAudit<'a> {
     pub pin: String,
 }
 
+/// The page of the comparison of a whole search, read in parts (section 42).
+#[derive(Template)]
+#[template(path = "staff_call_audit_whole.html")]
+pub struct StaffCallAuditWhole<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The fields of the search, kept by the form.
+    pub kept: Vec<(String, String)>,
+    /// The list the Items come from.
+    pub list_url: String,
+    /// Every Item of the result shown, as a file.
+    pub file_url: String,
+    /// The next part.
+    pub next: Option<String>,
+    /// The first part with one result, whose code comes last.
+    pub show_url: String,
+    /// The profile chosen, or empty for the one each Item takes.
+    pub profile: String,
+    /// The classification schemes that choose the records.
+    pub schemes: Vec<CallAuditScheme>,
+    /// How many Items this part read.
+    pub read: u64,
+    /// How many are left after it.
+    pub left: u64,
+    /// Whether this part is not the first.
+    pub later: bool,
+    /// How many Items of this part have each result.
+    pub counts: Vec<CallAuditCount>,
+    /// The Items of the result shown.
+    pub rows: Vec<CallAuditRow>,
+    /// The profiles of the library.
+    pub names: Vec<String>,
+    /// The mark of the profiles and author tables read.
+    pub pin: String,
+}
+
+impl StaffCallAuditWhole<'_> {
+    /// How far the reading went, in the words the script fills in too.
+    fn status(&self) -> String {
+        self.t
+            .get("call-audit-read")
+            .replace("{read}", &self.read.to_string())
+            .replace("{left}", &self.left.to_string())
+    }
+}
+
+/// A classification scheme as a choice.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CallAuditScheme {
+    /// Its code.
+    pub code: &'static str,
+    /// Its words.
+    pub label: String,
+    /// Whether it is the one chosen.
+    pub chosen: bool,
+}
+
 /// One result and its Items.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallAuditCount {

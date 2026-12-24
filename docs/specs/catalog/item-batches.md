@@ -24,7 +24,7 @@ Task 2.17b changes the branch, policy, location and collection of every Item of 
    - not found: the barcode as typed, under "Not found";
    - repeated: the count of repeated lines, shown once.
 
-   Nothing has changed yet. The list stays in the form, so a correction re-reads it. A cataloguer can compare the call numbers of the list with the library's profiles ([call-number.md](call-number.md), section 41), which changes nothing either.
+   Nothing has changed yet. The list stays in the form, so a correction re-reads it. A cataloguer can compare the call numbers of the list with the library's profiles ([call-number.md](call-number.md), section 41), which changes nothing either; a longer one is checked from the [Items as a list](items-as-a-list.md).
 7. **The change form.** Under the report, each field starts at "No change":
    - home branch, current branch, circulation policy, location and collection (as in [batch](batch.md), item 9);
    - call number, copy number, accession number;
