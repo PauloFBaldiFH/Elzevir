@@ -194,6 +194,32 @@ pub(crate) fn add_return_claim_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &RETURN_CLAIM_COLUMNS)
 }
 
+/// The rest of the group (migration 315; return-claims.md, items 12, 15 and 16): the term of
+/// an open claim, the number that warns, and how long a settled one is kept.
+const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
+    (
+        "claim_returned_term_days",
+        "ALTER TABLE circulation_settings ADD COLUMN claim_returned_term_days INTEGER
+             CHECK (claim_returned_term_days BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "claim_returned_warning_threshold",
+        "ALTER TABLE circulation_settings ADD COLUMN claim_returned_warning_threshold INTEGER
+             CHECK (claim_returned_warning_threshold BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "clean_up_return_claims_days",
+        "ALTER TABLE circulation_settings ADD COLUMN clean_up_return_claims_days INTEGER
+             CHECK (clean_up_return_claims_days BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 315: adds the columns of the term, the warning and the keeping of claims that
+/// the row lacks.
+pub(crate) fn add_return_claim_days_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RETURN_CLAIM_DAYS_COLUMNS)
+}
+
 /// Migration 262: adds the column of the group "Search at the desk" when the row lacks it.
 pub(crate) fn add_desk_search_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DESK_SEARCH_COLUMNS)
@@ -820,6 +846,70 @@ pub(crate) fn add_block_columns(connection: &Connection) -> rusqlite::Result<()>
     add_missing(connection, &BLOCK_COLUMNS)
 }
 
+/// Closed days in the pickup of a hold (migration 317; policy-choices.md, item 43), empty at first.
+const HOLD_CLOSED_DAYS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "pickup_skips_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN pickup_skips_closed_days INTEGER
+             CHECK (pickup_skips_closed_days IN (0, 1))",
+    ),
+    (
+        "expire_holds_on_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN expire_holds_on_closed_days INTEGER
+             CHECK (expire_holds_on_closed_days IN (0, 1))",
+    ),
+];
+
+/// Migration 317: adds the columns of the choices above.
+pub(crate) fn add_hold_closed_days_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_CLOSED_DAYS_COLUMNS)
+}
+
+/// The end of an overdue restriction and the automatic renewal of who owes (migration 317; policy-choices.md, item 44), empty at first.
+const OVERDUE_ENDS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "debt_blocks_automatic_renewal",
+        "ALTER TABLE circulation_settings ADD COLUMN debt_blocks_automatic_renewal INTEGER
+             CHECK (debt_blocks_automatic_renewal IN (0, 1))",
+    ),
+    (
+        "overdue_restriction_end",
+        "ALTER TABLE circulation_settings ADD COLUMN overdue_restriction_end TEXT
+             CHECK (overdue_restriction_end IN
+                 ('no', 'when_no_overdue', 'when_no_overdue_causing_debarment'))",
+    ),
+];
+
+/// Migration 317: adds the columns of the choices above.
+pub(crate) fn add_overdue_ends_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &OVERDUE_ENDS_COLUMNS)
+}
+
+/// Renewing a loan whose holds other copies can fill (migration 317; policy-choices.md, item 45), empty at first.
+const RENEW_WITH_COPIES_COLUMNS: [(&str, &str); 1] = [(
+    "renew_when_copies_fill_holds",
+    "ALTER TABLE circulation_settings ADD COLUMN renew_when_copies_fill_holds INTEGER
+             CHECK (renew_when_copies_fill_holds IN (0, 1))",
+)];
+
+/// Migration 317: adds the columns of the choices above.
+pub(crate) fn add_renew_with_copies_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RENEW_WITH_COPIES_COLUMNS)
+}
+
+/// What keeps an Item from being withdrawn (migration 317; policy-choices.md, item 46), empty
+/// at first.
+const BLOCK_WITHDRAWING_COLUMNS: [(&str, &str); 1] = [(
+    "block_withdrawing_when",
+    "ALTER TABLE circulation_settings ADD COLUMN block_withdrawing_when TEXT
+         CHECK (length(block_withdrawing_when) <= 64)",
+)];
+
+/// Migration 317: adds the column of the choice above.
+pub(crate) fn add_block_withdrawing_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &BLOCK_WITHDRAWING_COLUMNS)
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 fn add_missing(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::Result<()> {
     for (column, sql) in columns.iter().copied() {
@@ -865,6 +955,7 @@ const fn table(domain: ChoiceDomain) -> &'static str {
 }
 
 /// The column that holds the choice in its domain's row.
+#[expect(clippy::too_many_lines, reason = "one match arm per choice")]
 const fn column(choice: ChoiceKey) -> &'static str {
     match choice {
         ChoiceKey::ReturnBeforeExpiry => "return_before_expiry",
@@ -888,6 +979,12 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::FillHoldsAtCheckin => "fill_holds_at_checkin",
         ChoiceKey::HoldsOnDamagedItems => "holds_on_damaged_items",
         ChoiceKey::HoldsOnOwnLoans => "holds_on_own_loans",
+        ChoiceKey::PickupSkipsClosedDays => "pickup_skips_closed_days",
+        ChoiceKey::ExpireHoldsOnClosedDays => "expire_holds_on_closed_days",
+        ChoiceKey::DebtBlocksAutomaticRenewal => "debt_blocks_automatic_renewal",
+        ChoiceKey::RenewWhenCopiesFillHolds => "renew_when_copies_fill_holds",
+        ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
+        ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",
@@ -944,6 +1041,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
         ChoiceKey::ClaimReturnedChargeFee => "claim_returned_charge_fee",
         ChoiceKey::ClaimReturnedLostValue => "claim_returned_lost_value",
+        ChoiceKey::ClaimReturnedTermDays => "claim_returned_term_days",
+        ChoiceKey::ClaimReturnedWarningThreshold => "claim_returned_warning_threshold",
+        ChoiceKey::CleanUpReturnClaimsDays => "clean_up_return_claims_days",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
@@ -1223,6 +1323,12 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let asks = policy.policy_consent().value.asks();
                 crate::account_closing::impact(connection, at, days, asks)
+            }
+            (ChoiceKey::ClaimReturnedTermDays, ChoiceValue::WholeNumber(days)) => {
+                crate::return_claims::term_impact(connection, days, at.date())
+            }
+            (ChoiceKey::CleanUpReturnClaimsDays, ChoiceValue::WholeNumber(days)) => {
+                crate::return_claims::keeping_impact(connection, days, at.date())
             }
             (ChoiceKey::CategoryChangeByAge, ChoiceValue::Boolean(true)) => {
                 let patrons = crate::age_moves::to_move(connection, at)?;
