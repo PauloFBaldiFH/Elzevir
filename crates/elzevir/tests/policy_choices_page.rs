@@ -168,7 +168,8 @@ fn library(data: &Path) {
         ("policy", &[Permission::CirculationPolicy]),
         ("money", &[Permission::MoneyPolicy]),
         ("privacy", &[Permission::PrivacyPolicy]),
-        ("sistema", &[Permission::System]),
+        // The choices about staff accounts belong to who has the installation's permission.
+        ("system", &[Permission::System]),
     ] {
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {
@@ -1094,7 +1095,7 @@ fn the_wrong_passwords_chosen_hold_for_staff_and_patrons() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
     let (server, address) = start(data.path());
-    let admin = sign_in(address, "sistema");
+    let admin = sign_in(address, "system");
     let page = request(address, "GET", PAGE, &admin, "");
     assert_says(
         &page,
