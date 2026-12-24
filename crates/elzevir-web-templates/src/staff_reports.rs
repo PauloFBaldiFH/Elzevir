@@ -307,6 +307,8 @@ pub struct ReportHistory<'a> {
     pub latest_revision: i64,
     /// Saved definition at this revision.
     pub body: &'a str,
+    /// What a query asks when it runs: how it writes each question, its words, and its answer.
+    pub asks: Vec<(String, Option<String>, String)>,
     /// Whether the block editor opens this revision, to change or copy it.
     pub edited_here: bool,
     /// Revision number, mode, UTC save time, and the login of who saved it.
