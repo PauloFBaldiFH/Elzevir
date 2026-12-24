@@ -103,6 +103,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/static/elzevir-capture.js",
             get(crate::assets::capture_script),
         )
+        .route("/equipe/acervo/fontes", get(crate::draft_station::search))
         .route(
             "/static/elzevir-photos.js",
             get(crate::assets::photos_script),
