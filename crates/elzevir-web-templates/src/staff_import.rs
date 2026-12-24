@@ -167,6 +167,9 @@ pub enum ImportView {
     Relations(Box<RelationsView>),
     /// An import recipe checked and rehearsed against one source set.
     Recipe(Box<RecipeView>),
+    /// A catalog recipe proposed for one source set, with the references
+    /// in doubt for the operator to choose (ADR 0036, 5a).
+    Proposal(Box<ProposalView>),
     /// The review of the next recipe page, or what writing it did.
     RecipeWrite(Box<RecipeWriteView>),
     /// A recipe for a set captured for patrons, checked and rehearsed.
@@ -197,6 +200,62 @@ pub struct RelationsView {
     pub edges: Vec<RelationView>,
     /// Complete private evidence with field paths, digest and record positions.
     pub json: String,
+}
+
+/// A proposed catalog recipe and the references in doubt, without cell values.
+pub struct ProposalView {
+    /// Batch ID for the forms and the way back.
+    pub batch: String,
+    /// Reviewed revision.
+    pub revision: u64,
+    /// Proposal number, staged position and file name of each table.
+    pub members: Vec<(usize, usize, String)>,
+    /// Proposal number of the table that describes the titles.
+    pub subject: usize,
+    /// Child and parent of each reference written into the draft, and
+    /// whether the operator chose it.
+    pub written: Vec<(String, String, bool)>,
+    /// Child, parent, orphan rows and distinct orphan values of each
+    /// reference with orphans listed apart (ADR 0022).
+    pub with_orphans: Vec<(String, String, u64, u64)>,
+    /// The references in doubt, each with the tables it may refer to.
+    pub alternatives: Vec<AlternativesView>,
+    /// Canonical draft, sent to the recipe review.
+    pub canonical: String,
+}
+
+/// One child key in doubt and the parents on offer.
+pub struct AlternativesView {
+    /// Form field of its choice.
+    pub field: String,
+    /// The child key, as table and column names.
+    pub child: String,
+    /// Child rows with a value.
+    pub nonblank: u64,
+    /// Distinct child values.
+    pub distinct: u64,
+    /// Whether no parent is chosen.
+    pub undecided: bool,
+    /// The parents on offer, heaviest first.
+    pub options: Vec<AlternativeOption>,
+}
+
+/// One parent a child key may refer to, with the inventory's numbers.
+pub struct AlternativeOption {
+    /// Form value of the choice.
+    pub value: String,
+    /// The parent key, as table and column names.
+    pub parent: String,
+    /// Child rows whose value one parent row holds.
+    pub matched: u64,
+    /// Child rows whose value no parent row holds.
+    pub orphans: u64,
+    /// Overlap weight in centibits.
+    pub weight: u64,
+    /// Whether other tables hold the same values.
+    pub competing: bool,
+    /// Whether the operator chose it.
+    pub chosen: bool,
 }
 
 /// Value-free rehearsal of an import recipe and its canonical text.

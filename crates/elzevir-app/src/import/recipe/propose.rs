@@ -129,6 +129,35 @@ pub struct Choice {
     pub key: Vec<usize>,
 }
 
+impl std::str::FromStr for Choice {
+    type Err = String;
+
+    /// Reads `member:column[+column...]=member:column[+column...]`, the
+    /// child key and then the parent key, in proposal numbering.
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let side = |side: &str| -> Option<(usize, Vec<usize>)> {
+            let (member, columns) = side.split_once(':')?;
+            let columns = columns
+                .split('+')
+                .map(|column| column.parse().ok())
+                .collect::<Option<Vec<usize>>>()?;
+            Some((member.parse().ok()?, columns))
+        };
+        let parsed = text
+            .split_once('=')
+            .and_then(|(child, parent)| Some((side(child)?, side(parent)?)));
+        let Some(((member, columns), (parent, key))) = parsed else {
+            return Err("a choice is CHILD=PARENT, each member:column[+column]".into());
+        };
+        Ok(Self {
+            member,
+            columns,
+            parent,
+            key,
+        })
+    }
+}
+
 /// A proposed draft and what the operator still chooses.
 #[derive(Serialize, Debug)]
 pub struct Proposal {

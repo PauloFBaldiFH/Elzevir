@@ -324,9 +324,21 @@ in the evidence.
    command. Nothing is stored or rehearsed: the operator edits the
    decisions and runs `elzevir import recipe` next. It needs the same
    permission as `import recipe`.
-6. **Scope.** Key discovery, its weights and ADR 0022's bands do not change.
-   The Staff surface of the catalog proposal is the next slice of 5a, with
-   the same contract.
+6. **Staff.** The source set page has a "Propose recipe" button
+   (`POST /equipe/acervo/importar/{id}/receita/propor`, the source inventory
+   permission, the form token and the current revision). The proposal page
+   lists the tables with their proposal number, staged position and file
+   name, a choice of the table that describes the titles (the first by
+   default), the references in the draft and who decided each, the
+   references with orphans, and one group of choices per key in doubt
+   (`choose-{member}-{columns joined by +}`, empty to leave it undecided,
+   or `{parent}:{key}`). "Propose again" posts the choices and runs the
+   same command as the CLI; "Review this recipe" sends the draft to the
+   recipe review. Names are table file names and column headers, never a
+   cell. A repeated or unknown field, a malformed choice, more than 64
+   choices or an option not offered refuses the form, and nothing is
+   stored.
+7. **Scope.** Key discovery, its weights and ADR 0022's bands do not change.
 
 ## Earlier plans
 

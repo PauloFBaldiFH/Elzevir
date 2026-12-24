@@ -1352,6 +1352,13 @@ const MIGRATIONS: &[&str] = &[
     // 324: the subscriptions changed at once, and their domain in the register of batches
     // (subscription-batches.md, item 11).
     include_str!("subscription_batches.sql"),
+    // 325: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
+    // `circulation_settings::add_held_items_columns`,
+    // `circulation_settings::add_sign_in_columns`,
+    // `circulation_settings::add_long_overdue_column`,
+    // `circulation_settings::add_barcode_filter_column`.
+    "",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1560,6 +1567,8 @@ const CHANGE_TEMPLATES_VERSION: i64 = 320;
 const ENROLMENT_FEE_VERSION: i64 = 322;
 /// The migration of the lost status of a loss paid or written off (W3-19).
 const SETTLED_LOSS_VERSION: i64 = 323;
+/// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
+const DESK_CHOICES_VERSION: i64 = 325;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1899,6 +1908,12 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_block_withdrawing_columns(connection)?;
         }
         CHANGE_TEMPLATES_VERSION => crate::change_templates::add_column(connection)?,
+        DESK_CHOICES_VERSION => {
+            crate::circulation_settings::add_held_items_columns(connection)?;
+            crate::circulation_settings::add_sign_in_columns(connection)?;
+            crate::circulation_settings::add_long_overdue_column(connection)?;
+            crate::circulation_settings::add_barcode_filter_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

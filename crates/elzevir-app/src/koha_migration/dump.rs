@@ -795,6 +795,8 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "finesMode",
     "useDaysMode",
     "ReservesMaxPickUpDelay",
+    "DefaultLongOverduePatronCategories",
+    "DefaultLongOverdueSkipPatronCategories",
 ];
 
 impl Table {

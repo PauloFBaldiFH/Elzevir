@@ -165,6 +165,11 @@
       <label for="relation-from">{{ t.get("import-rel-from") }}</label><input type="number" id="relation-from" name="from" value="1" min="1" required>
       <button type="submit">{{ t.get("import-rel-review") }}</button>
     </form>
+    <form method="post" action="/equipe/acervo/importar/{{ id }}/receita/propor">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+      <p>{{ t.get("import-propose-help") }}</p>
+      <button type="submit">{{ t.get("import-propose") }}</button>
+    </form>
     <form method="post" action="/equipe/acervo/importar/{{ id }}/receita">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
       <label for="recipe-text">{{ t.get("import-recipe-text") }}</label><textarea id="recipe-text" name="recipe" rows="3" required></textarea>
@@ -192,6 +197,33 @@
     <tbody>{% for (child, reason, parents, chain) in edge.page %}<tr><th scope="row">{{ child }}</th><td>{{ reason }}</td><td>{{ parents }}</td><td>{{ chain }}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% endfor %}
     <details><summary>{{ t.get("import-rel-evidence") }}</summary><pre>{{ report.json }}</pre></details>
+  {% when ImportView::Proposal with (proposal) %}
+    <p><a href="/equipe/acervo/importar/{{ proposal.batch }}">{{ t.get("import-source-set") }}</a></p>
+    <h2>{{ t.get("import-propose-title") }}</h2>
+    <p>{{ t.get("import-propose-nothing-stored") }}</p>
+    <form method="post" action="/equipe/acervo/importar/{{ proposal.batch }}/receita/propor" class="import-proposal">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ proposal.revision }}">
+      <label for="proposal-subject">{{ t.get("import-propose-subject") }}</label>
+      <select id="proposal-subject" name="subject">{% for (number, position, file) in proposal.members %}<option value="{{ number }}"{% if *number == proposal.subject %} selected{% endif %}>{{ number }} · {{ file }} ({{ t.get("import-source-position") }} {{ position }})</option>{% endfor %}</select>
+      {% if !proposal.written.is_empty() %}<table><caption>{{ t.get("import-propose-written") }}</caption>
+      <thead><tr><th scope="col">{{ t.get("import-propose-child") }}</th><th scope="col">{{ t.get("import-propose-parent") }}</th><th scope="col">{{ t.get("import-propose-by") }}</th></tr></thead>
+      <tbody>{% for (child, parent, chosen) in proposal.written %}<tr><th scope="row">{{ child }}</th><td>{{ parent }}</td><td>{% if chosen %}{{ t.get("import-propose-by-you") }}{% else %}{{ t.get("import-propose-by-values") }}{% endif %}</td></tr>{% endfor %}</tbody></table>{% endif %}
+      {% if !proposal.with_orphans.is_empty() %}<table><caption>{{ t.get("import-propose-with-orphans") }}</caption>
+      <thead><tr><th scope="col">{{ t.get("import-propose-child") }}</th><th scope="col">{{ t.get("import-propose-parent") }}</th><th scope="col">{{ t.get("import-propose-orphans") }}</th><th scope="col">{{ t.get("import-propose-orphan-values") }}</th></tr></thead>
+      <tbody>{% for (child, parent, orphans, values) in proposal.with_orphans %}<tr><th scope="row">{{ child }}</th><td>{{ parent }}</td><td>{{ orphans }}</td><td>{{ values }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+      {% if !proposal.alternatives.is_empty() %}<h3>{{ t.get("import-propose-alternatives") }}</h3><p>{{ t.get("import-propose-alternatives-help") }}</p>
+      {% for key in proposal.alternatives %}<fieldset><legend>{{ key.child }} · {{ t.get("import-propose-rows") }} {{ key.nonblank }} · {{ t.get("import-propose-distinct") }} {{ key.distinct }}</legend>
+        <label><input type="radio" name="{{ key.field }}" value=""{% if key.undecided %} checked{% endif %}> {{ t.get("import-propose-none") }}</label>
+        {% for option in key.options %}<label><input type="radio" name="{{ key.field }}" value="{{ option.value }}"{% if option.chosen %} checked{% endif %}> {{ option.parent }} · {{ t.get("import-propose-matched") }} {{ option.matched }} · {{ t.get("import-propose-orphans") }} {{ option.orphans }} · {{ t.get("import-propose-weight") }} {{ option.weight }}{% if option.competing %} · {{ t.get("import-propose-competing") }}{% endif %}</label>{% endfor %}
+      </fieldset>{% endfor %}{% endif %}
+      <button type="submit">{{ t.get("import-propose-again") }}</button>
+    </form>
+    <form method="post" action="/equipe/acervo/importar/{{ proposal.batch }}/receita">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ proposal.revision }}">
+      <label for="proposal-canonical">{{ t.get("import-recipe-canonical") }}</label>
+      <textarea id="proposal-canonical" name="recipe" rows="20" required>{{ proposal.canonical }}</textarea>
+      <button type="submit">{{ t.get("import-propose-review") }}</button>
+    </form>
   {% when ImportView::Recipe with (recipe) %}
     <p><a href="/equipe/acervo/importar/{{ recipe.batch }}">{{ t.get("import-source-set") }}</a></p>
     <h2>{% if recipe.offerable %}{{ t.get("import-recipe-offerable") }}{% else if recipe.complete %}{{ t.get("import-recipe-blocked") }}{% else %}{{ t.get("import-recipe-draft") }}{% endif %}</h2>
