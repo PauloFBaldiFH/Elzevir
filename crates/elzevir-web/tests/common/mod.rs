@@ -796,6 +796,13 @@ fn batch_output(
             right: 0,
             finished: *last,
         },
+        RecordBatchCommand::Undo { batch, .. } => RecordSlice {
+            batch: *batch,
+            changed: Vec::new(),
+            left: Vec::new(),
+            right: 0,
+            finished: true,
+        },
     })
 }
 

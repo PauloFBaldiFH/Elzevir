@@ -43,6 +43,26 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
     ),
     ("branches", "row_version", "edit control"),
     (
+        "account_lines",
+        "loan_id",
+        "the Item says what was lent, and a line can outlive its loan",
+    ),
+    (
+        "account_lines",
+        "staff_id",
+        "who posted it, which the History tells",
+    ),
+    (
+        "account_lines",
+        "note",
+        "what the staff wrote about the line, in free words",
+    ),
+    (
+        "account_lines",
+        "send_id",
+        "keeps one form from being recorded twice",
+    ),
+    (
         "holds",
         "created_at",
         "the moment of `placed_on`, which an ended hold does not keep",
@@ -126,7 +146,12 @@ fn the_model_names_the_schema_as_it_is() {
         assert_eq!(key, sorted(entity.key), "{}", entity.name);
         if let Scope::GrantedBranch(columns) = entity.scope {
             for column in columns {
-                assert!(references(&db, entity, column, EntityId::Branch.entity()));
+                let kept = entity.relations.iter().any(|relation| {
+                    relation.link == Link::Column(column)
+                        && KEPT_NUMBERS.contains(&(entity.name, relation.name))
+                });
+                let branch = EntityId::Branch.entity();
+                assert!(kept || references(&db, entity, column, branch), "{column}");
             }
         }
         if let Some(erased) = entity.erased {
@@ -316,7 +341,13 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
 }
 
 /// Relations from a number a row keeps after what it names was deleted.
-const KEPT_NUMBERS: [(&str, &str); 3] = [("loan", "item"), ("hold", "instance"), ("hold", "item")];
+const KEPT_NUMBERS: [(&str, &str); 5] = [
+    ("loan", "item"),
+    ("hold", "instance"),
+    ("hold", "item"),
+    ("account_line", "item"),
+    ("account_line", "branch"),
+];
 
 /// Whether a foreign key leads from this column to the entity, wherever the column is stored.
 fn references(db: &Connection, entity: &Entity, column: &str, target: &Entity) -> bool {
@@ -324,7 +355,12 @@ fn references(db: &Connection, entity: &Entity, column: &str, target: &Entity) -
         let is = arm.map_or(Some(column), |arm| {
             (arm.iter()).find_map(|(name, is)| (*name == column).then_some(*is))
         });
-        is == Some("NULL") || is.is_some_and(|is| refers(db, table, is, target))
+        // The home branch of the patron the row is about.
+        let of_patron =
+            format!("(SELECT p.branch_id FROM patrons p WHERE p.id = {table}.patron_id)");
+        is == Some("NULL")
+            || is == Some(&of_patron) && refers(db, "patrons", "branch_id", target)
+            || is.is_some_and(|is| refers(db, table, is, target))
     })
 }
 

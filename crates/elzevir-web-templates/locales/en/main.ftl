@@ -244,6 +244,10 @@ hub-pending-unrecorded-headings = { $count ->
     [one] 1 heading without an authority record
    *[other] { $count } headings without an authority record
 }
+hub-pending-headings-to-link = { $count ->
+    [one] 1 heading to link to its authority record
+   *[other] { $count } headings to link to their authority records
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 authority no Work names
    *[other] { $count } authorities no Work names
@@ -879,6 +883,43 @@ record-batch-why-has-another = It already had another value, and this property t
 record-batch-why-no-title = It would have no title
 record-batch-why-does-not-fit = The value did not fit the rest of its description
 record-batch-why-itself = The Work would be related to itself
+record-batch-why-partly = Something it named was merged or is no longer in the catalog
+record-batch-undo = Undo this batch…
+record-batch-undo-title = Undo batch { $number }
+record-batch-goes-back = { $count ->
+    [one] { $count } record goes back to what it was
+   *[other] { $count } records go back to what they were
+}
+record-batch-goes-back-none = No record of this batch can go back.
+record-batch-undo-do = { $count ->
+    [one] Undo in { $count } record
+   *[other] Undo in { $count } records
+}
+record-batch-undo-cancel = Back to the batch
+record-batch-undo-stopped = The undoing stopped midway. The records that went back stay so. The button goes on with the ones that are missing.
+record-batch-undone-who = Undone by { $who }, on { $when }
+record-batch-back = { $count ->
+    [0] No record went back
+    [one] { $count } record went back to what it was
+   *[other] { $count } records went back to what they were
+}
+record-batch-stay-title = Records that stay as they are
+record-batch-stayed-title = Records that stayed as they were
+record-batch-partly-title = Records that went back, but are worth a look
+record-batches-title = Changes in many records
+record-batches-hint = Each batch has a number, which also shows in the History of the records. Open one to see what it did, or to undo it.
+record-batches-found = { $count ->
+    [0] No batch yet
+    [one] { $count } batch
+   *[other] { $count } batches
+}
+record-batches-number = Batch
+record-batches-change = Change
+record-batches-made = Made
+record-batches-state = Result
+record-batch-state-done = { $changed } of { $asked } records changed
+record-batch-state-stopped = Stopped midway: { $changed } of { $asked } records changed
+record-batch-state-undone = Undone; { $changed } of { $asked } records had changed
 batch-items-title = Change the items of the selected families
 batch-items-hint = Every item of every record of the selected families changes at once, or none does.
 batch-items-keep = Do not change
@@ -941,6 +982,10 @@ facet-item-status-withdrawn = Withdrawn
 facet-item-status-damaged = Damaged
 facet-item-status-restricted = Restricted
 facet-item-status-not-for-loan = Not for loan
+facet-item-source = How the Item came
+facet-item-source-purchase = Purchase
+facet-item-source-gift = Gift
+facet-item-source-exchange = Exchange
 facet-acquired = Acquired
 advanced-acquired-from = Acquired from
 advanced-acquired-to = Acquired until
@@ -7637,6 +7682,20 @@ studio-hold-by-patron = The patron, on the OPAC or by the API
 studio-hold-by-routing-list = Routing list
 studio-hold-imported = Brought from another system
 studio-hold-by-suggestion = A purchase suggestion
+studio-entity-account-line = Account line
+studio-many-account-lines = Account lines
+studio-field-line-id = Line number
+studio-field-line-debit = Is a debit
+studio-field-line-kind = Type of account line
+studio-field-line-void = Voided
+studio-field-line-amount = Amount
+studio-field-line-outstanding = Outstanding
+studio-field-line-owed = Owed
+studio-field-line-created-on = Posted on
+studio-field-line-created-at = Posted at
+studio-field-line-changed-on = Last changed on
+studio-field-line-payment-method = Payment method
+studio-relation-line-branch = Branch of the account line
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-sampled = Source rows in sample
@@ -10029,6 +10088,7 @@ assistant-lost-patrons = The patrons could not be read. Try again in a moment.
 assistant-patrons-off = The library does not accept questions about patrons to the assistant. Whoever looks after the AI Center can change that.
 assistant-failed-patrons = The assistant answers about patrons only to people whose account may operate the circulation desk. Whoever manages the staff profiles can give this permission.
 assistant-failed-cataloguing = The assistant prepares changes to records only for people whose account may catalog. Whoever manages the staff profiles can give this permission.
+assistant-failed-reports = The assistant finds reports only for people whose account may use the Report Studio. Whoever manages the staff profiles can give this permission.
 assistant-patron-loans = { $loans ->
     [0] No loans
     [one] 1 loan
@@ -10185,6 +10245,13 @@ assistant-found = { $count ->
 }
 assistant-approximate = Only words with a similar spelling were found.
 assistant-open-search = Open in search
+assistant-report = Report found by the assistant
+assistant-report-own = From your reports
+assistant-report-received = Shared with you
+assistant-report-ready = Ready report: take your copy on the page that opens
+assistant-report-blank = you answer it on the page
+assistant-report-open = Open the report
+assistant-report-not-run = Nothing was run. Check the answers and run it on its page.
 assistant-empty = Write a question.
 assistant-too-long = The question is too long. It can have up to { $limit } characters.
 assistant-busy = The previous question is still being answered. Wait for it to finish.
@@ -10323,7 +10390,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When they ask for a report, sends the names of the reports they may open and of what each one shows and asks, with short lists to choose from, such as the branches, and never a line of a report. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
 ai-sends-photos = Sends the images of the book that the cataloger chooses, of its pages or covers.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
@@ -12230,6 +12297,16 @@ gift-decision-items = { $count ->
    *[other] { $count } Items
 }
 gift-decision-refused = Refused on { $day }: { $destination }
+gift-accept = Accept this title
+gift-accept-search-hint = The books that stay need a record in the catalog. Choose one the library has, bring one from a source, or type a new one.
+gift-accept-record = Record in the catalog
+gift-accept-other = Use another record
+gift-accept-new-hint = The record is created when the title is accepted. The cataloger reviews it later.
+gift-accept-copies = Copies that stay
+gift-accept-copies-hint = When fewer stay than came, the others keep waiting for a decision.
+gift-accept-items = Items
+gift-accept-items-hint = One Item for each copy that stays, available at once, with these fields. The place of the last title accepted comes filled in.
+gift-accept-confirm = Accept the title
 gift-refuse = Refuse this title
 gift-refuse-hint = No Item is made. You can change your mind later.
 gift-refuse-confirm = Refuse the title
