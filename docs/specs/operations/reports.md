@@ -1041,7 +1041,7 @@ Running, editing, the revisions, and the copies are the pages of the Studio, the
 
 In Koha a member of the staff may run the saved reports without being able to write one. In the Studio both came with the same permission, so whoever needed one list also got the editor.
 
-1. **The permission.** "Run the institution's reports" (`run_reports`) opens the list of the reports of the institution, their questions, and their results. It opens no editor, no revision, no copy, and no personal report. The Studio runs reports as well, so an account with the Studio needs nothing more, and no account or profile loses anything.
+1. **The permission.** "Run the institution's reports" (`run_reports`) opens the list of the reports of the institution, their questions, and their results. It opens no editor, no revision, no copy, no personal report, and not the rows behind a number ("From a number to its rows"), which are a report of their own. The Studio runs reports as well, so an account with the Studio needs nothing more, and no account or profile loses anything.
 2. **What is listed.** The reports that run without the editor. One written in SQL, and one of version 1 that only the editor opens, are left out of the list of an account that only runs, and answer with the refusal page at their address.
 3. **What each account sees.** The run asks the account for the same as before: the branches granted to it, and the permission of each entity and field. A report with patrons asks for the permission to see patrons of whoever runs it, whoever wrote it, and the History notes who read which fields.
 4. **Files** still ask for the permission to export (`report_export`), now with running or with the Studio.
