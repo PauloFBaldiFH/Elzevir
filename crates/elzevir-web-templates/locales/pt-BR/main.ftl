@@ -2271,6 +2271,7 @@ tasks-next = Próxima vez
 tasks-run-now = Executar agora
 task-hourly = A cada hora
 task-daily = Uma vez por dia
+task-monthly = Uma vez a cada 30 dias
 task-scheduled = Nos dias que a biblioteca escolheu
 task-next-soon = Em poucos minutos
 task-next-remote-copy = Depois da próxima cópia de segurança, ou no horário escolhido para ela
@@ -2297,6 +2298,7 @@ task-done-today = Já feita hoje
 task-behind-failed = A última tentativa falhou. O servidor tenta de novo a cada hora. Próximo passo: use “Executar agora”; se falhar outra vez, mostre isto a quem cuida do servidor.
 task-behind-failed-backup = A última cópia de segurança falhou. O servidor tenta de novo sozinho até três vezes no dia. Próximo passo: use “Executar agora”; se falhar outra vez, mostre isto a quem cuida do servidor.
 task-behind-failed-remote-copy = A última cópia não saiu deste computador. O servidor tenta de novo sozinho quando pode. Próximo passo: se isto continuar aqui amanhã, mostre a quem cuida do servidor.
+task-behind-failed-restore-rehearsal = A última cópia de segurança não abriu no ensaio, então ela pode não servir se for preciso. O servidor tenta de novo amanhã. Próximo passo: faça uma cópia de segurança nova e use “Executar agora” aqui; se falhar de novo, mostre isto a quem cuida do servidor.
 task-behind-since = Não é feita desde { $date }. Próximo passo: use “Executar agora”; se não der certo, mostre isto a quem cuida do servidor.
 task-off = Desligada nesta biblioteca.
 task-off-age-moves = Desligada nesta biblioteca: quem passou da idade da categoria espera a equipe mudar. A escolha fica em Administração, Escolhas de política.
@@ -2306,6 +2308,7 @@ task-off-bin-purge = Desligada: nada da lixeira é apagado para sempre sozinho. 
 task-off-covers = Desligada nesta biblioteca: nenhuma fonte externa de capas é consultada. Quem cuida do servidor escolhe as fontes na seção [covers] do elzevir.toml.
 task-off-backup = Sem dias escolhidos: a cópia só é feita quando alguém pede. Quem cuida do servidor escolhe os dias no painel do servidor, em Backup.
 task-off-remote-copy = Desligada: nenhuma cópia sai deste computador sozinha. Se o computador quebrar, as cópias que estão nele se perdem junto. Quem cuida do servidor escolhe o lugar no painel do servidor, em Backup.
+task-off-restore-rehearsal = Espera a primeira cópia de segurança feita neste servidor.
 task-ran = { $task }: concluída agora. { $did }
 task-ran-copy = { $task }: concluída agora.
 task-goes-on = { $task }: começou e continua rodando. Abra esta página de novo em alguns minutos para ver como terminou.
@@ -2334,6 +2337,10 @@ hub-pending-late-tasks = { $count ->
     [one] 1 tarefa automática precisa de atenção
    *[other] { $count } tarefas automáticas precisam de atenção
 }
+hub-pending-health-troubles = { $count ->
+    [one] 1 parte do sistema precisa de atenção
+   *[other] { $count } partes do sistema precisam de atenção
+}
 
 ## A saúde do sistema (docs/specs/operations/system-health.md)
 
@@ -2359,8 +2366,10 @@ health-backup = Cópia de segurança
 health-backup-about = A cópia de todos os dados, e a que sai deste computador.
 health-backup-now = No servidor: { $last }
 health-backup-remote = Fora do computador: { $last }
+health-backup-rehearsal = Ensaio de restauração: { $last }
 health-backup-never = Nenhuma cópia de segurança foi feita até hoje. Quem cuida do servidor escolhe os dias no painel; dá para fazer uma agora em Tarefas automáticas.
 health-backup-stays = Nenhuma cópia sai deste computador: se ele quebrar, a cópia de segurança se perde junto. Quem cuida do servidor escolhe um lugar no painel, em Nuvem.
+health-backup-unrehearsed = Ainda não se sabe se a cópia de segurança pode ser restaurada: ela nunca foi ensaiada. O servidor faz isso sozinho; também dá para fazer agora em Tarefas automáticas.
 health-search = Mudanças a caminho da busca
 health-search-about = O que foi mudado e a busca ainda não tem. O balcão continua trabalhando pelo código de barras.
 health-search-now = { $count ->
@@ -2456,6 +2465,8 @@ task-name-backup = Cópia de segurança
 task-about-backup = Guarda no servidor uma cópia de todos os dados da biblioteca.
 task-name-remote-copy = Cópia fora do computador
 task-about-remote-copy = Manda a cópia de segurança para o lugar que a biblioteca escolheu, para ela não se perder junto com o computador.
+task-name-restore-rehearsal = Ensaio de restauração
+task-about-restore-rehearsal = Abre a última cópia de segurança num lugar separado, para provar que ela pode ser restaurada, e depois apaga o que abriu. Os dados da biblioteca não são tocados.
 task-index-name = Índice da busca
 task-index-about = Põe na busca o que foi catalogado ou mudado.
 task-index-next = Acompanha cada mudança, em segundos
