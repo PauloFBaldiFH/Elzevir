@@ -23,7 +23,7 @@ macro_rules! as_variant {
 mod accounts;
 mod families;
 
-use elzevir_domain::catalog::PolicyId;
+use elzevir_domain::catalog::{ItemId, PolicyId};
 use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
