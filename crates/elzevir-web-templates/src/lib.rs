@@ -254,8 +254,8 @@ pub use relation_map::{
 };
 pub use report_editor::ReportEditor;
 pub use report_run::{
-    ChartJoint, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportHeading,
-    ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
+    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer,
+    ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
 };
 pub use report_statement::{ReportStatement, SqlAsk, SqlColumn, SqlRelation};
 pub use self_renewal::{

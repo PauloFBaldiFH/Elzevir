@@ -464,7 +464,7 @@ fn tell(
 
 /// Renews the late loan whose growing fine the credit has just paid whole, when the library
 /// wants it, as the desk would without going past any refusal; what happened, or `None` when
-/// there is nothing to renew (docs/specs/circulation/renewal.md, item 6c). `paid` names the
+/// there is nothing to renew (docs/specs/circulation/renewal.md, item 6d). `paid` names the
 /// credit and the debit.
 ///
 /// Koha: `Koha::Account::Line::is_renewable` and `renew_item`, in `apply`.

@@ -27,6 +27,7 @@ fn tasks() -> TasksHealth {
         behind: 0,
         backup: copy(None, true, false),
         remote: copy(None, true, false),
+        rehearsal: copy(None, true, false),
     }
 }
 
@@ -121,12 +122,18 @@ fn a_new_library_is_told_of_the_backup_and_of_the_copy_outside() {
     let mut new = tasks();
     new.backup = copy(None, false, false);
     new.remote = copy(None, false, true);
+    new.rehearsal = copy(None, false, true);
     let row = copies(&t, Some(&new));
     assert_eq!(row.troubles.len(), 2, "{row:?}");
     // The failure of the last one says more than that there is none.
     new.backup = copy(Some("It failed."), false, false);
     let row = copies(&t, Some(&new));
     assert_eq!(row.troubles.first().map(String::as_str), Some("It failed."));
+    // With a backup made, whether it opens is the next question.
+    let mut made = tasks();
+    made.rehearsal = copy(None, false, false);
+    let row = copies(&t, Some(&made));
+    assert_eq!((row.now.len(), row.troubles.len()), (3, 1), "{row:?}");
 }
 
 #[test]
