@@ -26,7 +26,6 @@ use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
 use elzevir_domain::hold::HoldMatch;
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
 use elzevir_web_templates::{
@@ -870,39 +869,63 @@ pub(crate) async fn answer(
     Box::pin(page(state, session, headers, ports, id, outcome)).await
 }
 
-/// What the library told or sends the patron: the alerts of serials, the routing lists they
-/// are on and the notices.
-async fn told(
-    state: &AppState,
-    session: &ActiveSession,
-    id: PatronId,
-) -> (Vec<PatronAlertRow>, Vec<PatronRoutingRow>, Vec<NoticeRow>) {
-    let (alerts, lists) = crate::serials::patron_rows(state, session, id).await;
-    let notices = crate::notice_center::patron_rows(state, id).await;
-    (alerts, lists, notices)
+/// What the record shows beside the operations: whether an Item may be used in the library
+/// without leaving it, the branches the desk may stand at, the messages of the patron, the
+/// loans as lines, what the patron says they already returned, what was sent to them or waits
+/// to be, and the name of the account form (account.md, item 37).
+struct Beside {
+    send: String,
+    on_site: bool,
+    desks: Vec<DeskOption>,
+    messages: Option<MessagesPanel>,
+    loans: Vec<elzevir_web_templates::LoanLine>,
+    claims: elzevir_web_templates::PatronClaims,
+    sent_notices: Vec<NoticeRow>,
+    serial_alerts: Vec<PatronAlertRow>,
+    routing_lists: Vec<PatronRoutingRow>,
 }
 
-/// What the record needs besides the patron: the desks of the forms, the messages and the
-/// library's choices.
-type Around = (Vec<DeskOption>, Option<MessagesPanel>, CirculationPolicy);
+impl Beside {
+    /// Whether the section of the notices has something to show.
+    fn told(&self) -> bool {
+        !(self.sent_notices.is_empty()
+            && self.serial_alerts.is_empty()
+            && self.routing_lists.is_empty())
+    }
+}
 
-/// Reads it, with the name of the account form (account.md, item 37), or gives the answer
-/// that ends the request.
-async fn around(
+async fn beside(
     state: &AppState,
-    at: Option<BranchId>,
-    patron: &Patron,
+    session: &ActiveSession,
+    (at, patron): (Option<BranchId>, &Patron),
+    loans: Vec<elzevir_web_templates::LoanLine>,
     messages: crate::patron_messages::Shown,
-) -> Result<(Around, String), Response> {
-    let policy = crate::policy_in_force::read(state)
+) -> Result<Beside, Response> {
+    let id = patron.id;
+    // Only the choice asked for is kept: the whole policy would live through every wait below.
+    let on_site = crate::policy_in_force::read(state)
         .await
-        .map_err(IntoResponse::into_response)?;
-    let messages = crate::patron_messages::panel(state, patron, messages).await?;
+        .map_err(IntoResponse::into_response)?
+        .on_site_checkouts()
+        .value;
     // The patron's own branch stands in only without branches to read.
     let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
+    let messages = crate::patron_messages::panel(state, patron, messages).await?;
+    let (serial_alerts, routing_lists) = crate::serials::patron_rows(state, session, id).await;
+    let (loans, claims) = crate::return_claims::on_record(state, id, loans).await;
     let send = crate::security::random_token()
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE.into_response())?;
-    Ok(((desks, messages, policy), send))
+    Ok(Beside {
+        send,
+        on_site,
+        desks,
+        messages,
+        loans,
+        claims,
+        sent_notices: crate::notice_center::patron_rows(state, id).await,
+        serial_alerts,
+        routing_lists,
+    })
 }
 
 /// The box that marks a loan to renew itself, for a patron who has automatic renewal on or
@@ -946,18 +969,16 @@ pub(crate) async fn page(
     };
     // The record is open: this patron is the service in progress (interface §24.4, item 5).
     crate::service::begin(state, session, headers, id).await;
-    let around = around(state, at, &patron, outcome.messages).await;
-    let ((desks, messages, policy), send) = match around {
-        Ok(read) => read,
+    let lines = loan_lines(t, &current, &moment, (outcome.lent.as_deref(), &held));
+    let beside = match beside(state, session, (at, &patron), lines, outcome.messages).await {
+        Ok(beside) => beside,
         Err(response) => return response,
     };
-    let (serial_alerts, routing_lists, sent_notices) = told(state, session, id).await;
-    let unsent = sent_notices.is_empty() && serial_alerts.is_empty() && routing_lists.is_empty();
     let may_hold = session.identity.can(Permission::Holds);
     let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
         PatronSection::Loans => !current.is_empty(),
         PatronSection::Holds => may_hold || !holds.is_empty(),
-        PatronSection::Notices => !unsent,
+        PatronSection::Notices => beside.told(),
         PatronSection::Account | PatronSection::History | PatronSection::Registration => true,
     });
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
@@ -977,13 +998,14 @@ pub(crate) async fn page(
         situation,
         warnings: crate::patron_situation::warnings(state, session, &patron, day).await,
         card_length: crate::patron_form_rules::card_length(state).await,
-        messages,
+        messages: beside.messages,
         sections,
         section,
         keeps_history: patron.fields.reading_history == ReadingHistory::Kept,
         owed: (owed.0 > 0).then(|| t.get_with("patron-owes", "amount", &money(t, owed))),
-        loans: loan_lines(t, &current, &moment, (outcome.lent.as_deref(), &held)),
-        desks,
+        loans: beside.loans,
+        claims: beside.claims,
+        desks: beside.desks,
         due_preview,
         due_awaiting,
         chosen_due: crate::chosen_due::field(state, session, headers, (id, outcome.chosen_due)),
@@ -992,7 +1014,7 @@ pub(crate) async fn page(
         codes: crate::code_list::shown(outcome.codes, &current),
         notices: outcome.notices,
         receipt: outcome.receipt,
-        send,
+        send: beside.send,
         confirm: outcome.confirm,
         keep_offer: outcome.keep_offer,
         exception: outcome.exception,
@@ -1002,7 +1024,7 @@ pub(crate) async fn page(
         takes_words: crate::desk_search::chosen(state).await,
         found: outcome.found,
         exception_focus: outcome.exception_focus,
-        on_site: policy.on_site_checkouts().value.then_some(outcome.on_site),
+        on_site: beside.on_site.then_some(outcome.on_site),
         automatic_renewal: automatic_box(&policy, patron.auto_renew, outcome.automatic_renewal),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
@@ -1019,13 +1041,13 @@ pub(crate) async fn page(
         hold_later: policy.holds_for_later_day().value,
         pickup_of_item: crate::patron_holds::pickup_of_item(policy.default_pickup().value)
             .map(|(value, name)| (value, t.get(name))),
-        sent_notices,
+        sent_notices: beside.sent_notices,
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),
         may_merge: session.identity.can(Permission::MergePatrons),
         may_restrict: session.identity.can(Permission::ManageRestrictions),
-        serial_alerts,
-        routing_lists,
+        serial_alerts: beside.serial_alerts,
+        routing_lists: beside.routing_lists,
     });
     answered(response, status, reveal_cpf)
 }
