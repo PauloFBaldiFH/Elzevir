@@ -253,6 +253,36 @@ fn post(
     })
 }
 
+/// Cancels a charge nobody paid any of: a `CANCELLATION` credit of its amount, of its patron
+/// and branch, spent on it.
+///
+/// Koha: `Koha::Account::Line::cancel`.
+pub(crate) fn cancel_whole(
+    connection: &Connection,
+    line: i64,
+    terms: (&jiff::Zoned, &CirculationPolicy),
+) -> rusqlite::Result<()> {
+    let at = terms.0.to_string();
+    let amount: i64 = connection.query_row(
+        "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, branch_id,
+                                    created_at, updated_at)
+         SELECT patron_id, ?2, -amount, -amount, branch_id, ?3, ?3
+         FROM account_lines WHERE id = ?1
+         RETURNING -amount",
+        params![line, CreditType::Cancellation.code(), at],
+        |row| row.get(0),
+    )?;
+    let credit = connection.last_insert_rowid();
+    connection.execute(
+        "INSERT INTO account_offsets (credit_id, kind, amount, created_at)
+         VALUES (?1, 'CREATE', ?2, ?3)",
+        params![credit, -amount, at],
+    )?;
+    let charge = (line, Money(amount));
+    settle(connection, credit, charge.1, &[charge], terms)?;
+    spent(connection, credit).map(drop)
+}
+
 /// The credit has nothing left.
 fn spent(connection: &Connection, credit: i64) -> rusqlite::Result<usize> {
     connection.execute(

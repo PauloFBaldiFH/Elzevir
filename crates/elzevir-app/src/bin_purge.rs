@@ -4,6 +4,7 @@
 //! of its own, `catalog.purge_deletion`, so the writer's queue is never held for all of them
 //! and one that cannot go keeps only itself.
 
+use elzevir_domain::catalog::BatchId;
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp};
@@ -51,6 +52,9 @@ pub struct PastPurged {
     pub blocks: BinCounts,
     /// How many deletions stayed because another one needs them (item 43).
     pub needed: usize,
+    /// How many batches of changes were emptied (docs/specs/catalog/record-batches.md, item
+    /// 49).
+    pub batches: usize,
 }
 
 /// Purges up to `most` of `deletions`, the oldest first, with `purge`. One that is gone
@@ -80,6 +84,25 @@ pub fn purge_all<E>(
         }
     }
     (done, Ok(()))
+}
+
+/// How many batches one request of the screen empties; the rest waits for the next one.
+pub const BATCHES_PER_REQUEST: usize = 20;
+
+/// Empties up to `most` of `batches`, the oldest first, with `empty`
+/// (docs/specs/catalog/record-batches.md, items 47 to 49): how many went, and the first
+/// failure, which stops it.
+pub fn empty_all<E>(
+    batches: &[BatchId],
+    most: usize,
+    mut empty: impl FnMut(BatchId) -> Result<(), E>,
+) -> (usize, Result<(), E>) {
+    for (done, batch) in batches.iter().take(most).enumerate() {
+        if let Err(error) = empty(*batch) {
+            return (done, Err(error));
+        }
+    }
+    (batches.len().min(most), Ok(()))
 }
 
 #[cfg(test)]
