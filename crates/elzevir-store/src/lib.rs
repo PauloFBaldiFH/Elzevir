@@ -269,6 +269,8 @@ pub use patron_import::review_patrons;
 mod call_batches;
 mod call_batches_read;
 mod import_register;
+mod import_shared;
+mod import_undo;
 mod patron_list_privacy;
 mod patron_lists;
 mod patron_loan_log;

@@ -32,6 +32,7 @@ mod sql_lexer;
 mod sql_rows;
 pub mod table;
 pub mod thesaurus;
+pub mod undoing;
 mod unimarc;
 
 use std::collections::VecDeque;
