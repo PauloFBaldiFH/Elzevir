@@ -37,5 +37,44 @@
   </form>
 </section>
 {% endfor %}
+<section aria-labelledby="balcao">
+  <h2 id="balcao">{{ t.get("desk-status-title") }}</h2>
+  <p class="form-hint">{{ t.get("desk-status-hint") }}</p>
+  {% if desk.lines.is_empty() %}<p>{{ t.get("desk-status-empty") }}</p>{% else %}
+  <table class="registry-table">
+    <thead><tr><th scope="col">{{ t.get("desk-status-moment") }}</th><th scope="col">{{ t.get("rules-policy") }}</th><th scope="col">{{ t.get("desk-status-from") }}</th><th scope="col">{{ t.get("desk-status-to") }}</th><th scope="col"></th></tr></thead>
+    <tbody>
+    {% for line in desk.lines %}
+    <tr>
+      <td>{{ line.moment_name }}</td>
+      <td>{{ line.policy_name }}</td>
+      <td>{{ line.from_name }}</td>
+      <td>{{ line.to_name }}</td>
+      <td>{% if desk.locked.is_none() %}<form method="post" action="/equipe/circulacao/situacoes/balcao">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="momento" value="{{ line.moment }}">
+        <input type="hidden" name="policy" value="{{ line.policy }}">
+        <input type="hidden" name="from" value="{{ line.from }}">
+        <input type="hidden" name="remove" value="1">
+        <button type="submit" class="quiet" aria-label="{{ t.get("desk-status-remove") }}: {{ line.moment_name }}, {{ line.policy_name }}, {{ line.from_name }}">{{ t.get("desk-status-remove") }}</button>
+      </form>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if let Some(reason) = desk.locked %}
+  <p class="form-hint">{{ reason }}</p>
+  {% else %}
+  <form method="post" action="/equipe/circulacao/situacoes/balcao" class="registry-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label>{{ t.get("desk-status-moment") }} <select name="momento"{% if desk.refused %} autofocus{% endif %}><option value="devolucao">{{ t.get("desk-status-check-in") }}</option><option value="emprestimo"{% if desk.lending %} selected{% endif %}>{{ t.get("desk-status-check-out") }}</option></select></label>
+    <label>{{ t.get("rules-policy") }} <select name="policy">{% for choice in desk.policies %}<option value="{{ choice.id }}"{% if choice.chosen %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}</select></label>
+    <label>{{ t.get("desk-status-from") }} <select name="from">{% for choice in desk.from %}<option value="{{ choice.id }}"{% if choice.chosen %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}</select></label>
+    <label>{{ t.get("desk-status-to") }} <select name="to">{% for choice in desk.to %}<option value="{{ choice.id }}"{% if choice.chosen %} selected{% endif %}>{{ choice.name }}</option>{% endfor %}<option value="avisar"{% if desk.only_tell %} selected{% endif %}>{{ t.get("desk-status-only-tell") }}</option></select></label>
+    <button type="submit">{{ t.get("registries-save") }}</button>
+  </form>
+  {% endif %}
+</section>
 </div>
 {% endblock %}

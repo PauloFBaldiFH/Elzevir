@@ -164,6 +164,10 @@ pub struct ServerIndex {
 
 /// The fields of the form, as typed.
 #[derive(Default)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is a box of the form, ticked on its own"
+)]
 pub struct ServerForm {
     /// Where it is sent.
     pub action: String,
@@ -207,6 +211,8 @@ pub struct ServerForm {
     pub password_again: bool,
     /// Whether the password kept is to be erased.
     pub no_password: bool,
+    /// Whether the server may be on the library's own network.
+    pub own_network: bool,
     /// The time limit.
     pub timeout: String,
     /// The country.
