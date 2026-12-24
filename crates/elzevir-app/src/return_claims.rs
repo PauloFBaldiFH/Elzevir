@@ -273,6 +273,32 @@ pub struct ReturnClaim {
     pub found: Option<Zoned>,
 }
 
+/// Rows of a page of the books to look for.
+pub const LOOKED_FOR_PER_PAGE: usize = 50;
+
+/// An Item somebody says is back, to be looked for on the shelves. It says nothing of whose
+/// loan it is.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LookedFor {
+    /// The claim.
+    pub claim: ReturnClaimId,
+    /// The book.
+    pub book: ClaimedBook,
+    /// Its shelving location, when it has one.
+    pub location: Option<String>,
+    /// When the claim was made.
+    pub made: Zoned,
+}
+
+/// A page of the books to look for.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct LookedForPage {
+    /// How many there are in all.
+    pub total: u64,
+    /// Those of the page.
+    pub rows: Vec<LookedFor>,
+}
+
 /// Reads the claims.
 pub trait ReturnClaimReader: Send + Sync {
     /// The claims of a patron, newest first.
@@ -289,6 +315,18 @@ pub trait ReturnClaimReader: Send + Sync {
     /// When storage fails.
     fn claimable_loans(&self, patron: PatronId)
     -> Result<Vec<ClaimableLoan>, CirculationDeskError>;
+
+    /// The Items of open claims that should be at `branch`, or at any branch, in the order
+    /// of the shelves: location by location, then by call number (item 27).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn looked_for(
+        &self,
+        branch: Option<BranchId>,
+        page: usize,
+    ) -> Result<LookedForPage, CirculationDeskError>;
 
     /// What the library chose about claims.
     ///

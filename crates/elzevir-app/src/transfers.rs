@@ -17,6 +17,75 @@ pub const LATE_AFTER_DAYS: i64 = 3;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct TransferId(pub i64);
 
+/// Why an Item travels, for the lists that name it (docs/specs/circulation/transfers.md,
+/// item 6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TransferWhy {
+    /// The staff sent it.
+    Manual,
+    /// Back to its home branch.
+    ToHome,
+    /// Back to the branch that held it.
+    ToHolding,
+    /// To the pickup branch of a hold.
+    ForHold,
+    /// The hold that had set it aside was cancelled past its pickup days.
+    HoldCancelled,
+}
+
+impl TransferWhy {
+    /// Every reason the interface names.
+    pub const ALL: &[Self] = &[
+        Self::Manual,
+        Self::ToHome,
+        Self::ToHolding,
+        Self::ForHold,
+        Self::HoldCancelled,
+    ];
+
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::Manual => "manual",
+            Self::ToHome => "to-home",
+            Self::ToHolding => "to-holding",
+            Self::ForHold => "for-hold",
+            Self::HoldCancelled => "hold-cancelled",
+        }
+    }
+
+    /// The name stored with the transfer, which is Koha's.
+    #[must_use]
+    pub const fn stored(self) -> &'static str {
+        match self {
+            Self::Manual => "Manual",
+            Self::ToHome => "ReturnToHome",
+            Self::ToHolding => "ReturnToHolding",
+            Self::ForHold => "Reserve",
+            Self::HoldCancelled => "CancelReserve",
+        }
+    }
+
+    /// The reason stored under this name; `None` for one this version does not know.
+    #[must_use]
+    pub fn from_stored(name: &str) -> Option<Self> {
+        (Self::ALL.iter().copied()).find(|why| why.stored() == name)
+    }
+
+    /// The number a report has for it.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Manual => 1,
+            Self::ToHome => 2,
+            Self::ToHolding => 3,
+            Self::ForHold => 4,
+            Self::HoldCancelled => 5,
+        }
+    }
+}
+
 /// An Item sent by hand from the desk's branch to another (item 1).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TransferRequest {
