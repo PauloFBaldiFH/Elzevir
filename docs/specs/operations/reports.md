@@ -658,6 +658,33 @@ A summary whose author asked for a chart ("Report definition", item 3) shows it 
 10. **From Koha.** Koha draws in the browser, with the C3 library, the page of lines shown or, after running the report again, all of them (`koha-tmpl/intranet-tmpl/prog/js/charts.js`, `includes/chart.inc`). The type and the columns are picked each time and kept nowhere. Here the author picks them once, they are saved with the report, and lines and chart come from one run. Koha's pie is the shares of item 5, and its bars, upright or not, are those of item 3, where a long name fits. Its box to leave out the last line is not needed, because a total is never drawn. Koha can also put any columns in one chart, some as a line, and save the chart as an SVG file. Here the series of a chart are of one measure, because two measures have two scales, and one axis for both would compare what is not comparable; two measures are two reports, each with its chart. The chart leaves the system by printing the page, because the numbers go in the files.
 11. **Proof.** A test compares, for one run, each name and value of the chart with the table and with each file.
 
+## From a number to its rows
+
+> Status: `RS5-02`.
+
+In a summary, each number opens the rows it is made of: a cell, a value across, and a total.
+
+1. **What opens.** Pressing the number opens another tab, so that the report stays as it is. The tab has the rows as a report of their own, run at that moment, and says what they are of in the words of the report: `Branch: Main library · Copies`. A zero, and a cell with nothing, open nothing. The report itself is unchanged, and so are its files.
+2. **How many.** The rows are those the filter of the report lets in, with the values of the line in its groups and, under a value across, with that value. What the number is decides the list:
+
+   | The number | What opens |
+   |---|---|
+   | how many | the rows that have a value in the field counted, as many as the number says |
+   | how many different | one line for each value, as many as the number says, with how many rows have it. When the field is the number of another record, such as a Work, its title is beside it |
+   | sum, mean | the rows that have a value, with it in a column; a sum has its total under them |
+   | least, greatest | the rows that have a value, that one first |
+   | percentage | the rows of what it is a percentage of |
+
+   The rows are read when the tab opens, at one instant as any run ("Report run"). When the collection changed since the report ran, the list has what there is now, and the report run again agrees with it.
+3. **Totals.** A total is of every row the filter lets in, and opens them. In a report that keeps only its first lines, or those that measure so much, it is of those lines: it opens their rows when all the lines are on the page, and otherwise the page says to show more lines per page.
+4. **Columns.** What a person knows such a row by, as the barcode, title, call number, and branch of an Item, and before them the groups when the number is of several lines. A column the account may not see is left out.
+5. **Patrons.** The rows of loans, holds, account lines, and notices have the name of the patron only for an account that sees patrons; without that permission they open with no name. A number of a report that uses a patron opens only with the permission, asked again at that moment. Each opening with personal data is in the History of the staff account as any run ("Patrons in a report", item 6).
+6. **It is a report.** **Open these rows in the blocks** opens the definition as blocks, not saved yet: a column more, another order, a name, and it stays in the library, with its files. What the summary asked of its rows is asked again. A personal value of a patron, such as the name in a group, is never written in the definition: it is one more question, and goes only as an answer, so a report that is kept or shared does not name who it was made for.
+7. **What has no list.** Lines of an instant each, as the time of a checkout, because a filter asks for days: no number of such a report is a button, and grouping by the day has them. The same goes for lines of an amount of Acquisitions, which is kept in parts of a cent and asked for in cents: two lines can show the same amount. A line of a date that is not in the calendar, which an import can bring, and a total of more lines than a definition can tell apart (its limits are in "Report definition"): the page says so and what to open instead.
+8. **What the page carries.** The definition that ran and the stored value of each group, because two values of a list can have one name. So the rows are those of the report on the screen, also when it was changed or is not saved, and they are read with what the account may read, whatever the page sends.
+9. **From Koha.** Koha's statistics wizards show totals with no way to the rows (`reports/issues_stats.pl` and its template), and for a saved report somebody writes the list as another report in SQL. Here every number of every summary has its rows, and nobody writes anything.
+10. **Proof.** A test draws reports at random over the whole model and compares every count, each value across and each total included, with the lines of the list it opens, and every sum with the total of its list; another does so for the grouped reports of the [corpus](report-acceptance-corpus.md).
+
 ## Report files
 
 > Status: `RS1-06`.
