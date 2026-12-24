@@ -22,7 +22,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
 use elzevir_domain::hold_days::{HoldDaysRefusal, HoldDaysRules};
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::policy::HoldPlacer;
+use elzevir_domain::policy::{CirculationPolicy, HoldPlacer};
 use elzevir_web_templates::{
     HoldDayField, HoldGivingUp, HoldItemChoice, HoldSuspensionAction, I18n, OpacHoldForm,
     OpacHoldRow, PickupChoice,
