@@ -17,11 +17,13 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 
+pub use clean::{Clean, DateOrder, Edit, Form, Step};
 pub use links::{LINK, LinkMapping, LinkProblem, VERSION_LINKS};
 pub use patrons::{
     Choice, Document, PatronMapping, PatronOnly, PatronProblem, PatronRecipe, VERSION_PATRONS,
 };
 
+pub mod clean;
 pub mod convert;
 pub mod item_write;
 pub mod link_keys;
@@ -206,6 +208,12 @@ pub enum ColumnProblem {
     /// The separator is the delimiter, a quote or a line break.
     #[error("invalid list separator")]
     Separator,
+    /// The declared cleaning step cannot serve the column's destination.
+    #[error("the cleaning step does not fit the column's destination")]
+    Clean,
+    /// The member or the column is not listed.
+    #[error("no such column")]
+    Unknown,
 }
 
 /// An invalid key.
@@ -434,6 +442,10 @@ pub struct Column {
     /// Remove surrounding whitespace before interpretation.
     #[serde(default, skip_serializing_if = "is_false")]
     pub trim: bool,
+    /// One declared cleaning step (ADR 0036, spec "Column diagnosis and
+    /// declared cleaning").
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub clean: Option<Clean>,
 }
 
 /// A reference from columns of one member to a key of another.
@@ -623,7 +635,7 @@ impl Recipe {
                 }));
             }
         }
-        Ok(())
+        validate_steps(self.mapping.subject, subject, decisions)
     }
 
     /// The version 2 rules on where Items are mapped.
@@ -670,7 +682,8 @@ impl Recipe {
         {
             return problem(ItemProblem::Key);
         }
-        validate_item_decisions(&items.columns, member.columns.len())
+        validate_item_decisions(&items.columns, member.columns.len())?;
+        validate_steps(items.member, member, &items.columns)
     }
 
     /// The subject member, when the mapping names a listed one.
@@ -829,6 +842,30 @@ fn validate_item_decisions(decisions: &[Decision], width: usize) -> Result<(), R
         }
     }
     Ok(())
+}
+
+/// Refuses a cleaning step that cannot serve its column's destination.
+fn validate_steps(
+    number: usize,
+    member: &Member,
+    decisions: &[Decision],
+) -> Result<(), RecipeError> {
+    let misfit = decisions
+        .iter()
+        .zip(&member.columns)
+        .find(|(decision, column)| {
+            column
+                .clean
+                .is_some_and(|clean| !clean.fits(&decision.target))
+        });
+    match misfit {
+        Some((decision, _)) => Err(RecipeError::Column {
+            member: number,
+            position: decision.position,
+            problem: ColumnProblem::Clean,
+        }),
+        None => Ok(()),
+    }
 }
 
 fn is_digest(text: &str) -> bool {

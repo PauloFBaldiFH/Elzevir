@@ -96,6 +96,13 @@ pub const fn usual_attributes(field: DraftField) -> &'static [(u8, u16)] {
         DraftField::Name => &[(1, 1002)],
         DraftField::Subject => &[(1, 21)],
         DraftField::UniformTitle => &[(1, 6)],
+        DraftField::Year => &[(1, 31)],
+        DraftField::LcCallNumber => &[(1, 16), (2, 3), (3, 1), (4, 1), (5, 1), (6, 1)],
+        // Koha asks the index of LC call numbers for a Dewey number, whose own one is 13
+        // (docs/specs/catalog/copy-cataloging.md, item 16d).
+        DraftField::Dewey => &[(1, 16)],
+        DraftField::ControlNumber => &[(1, 12)],
+        DraftField::StandardIdentifier => &[(1, 1007)],
     }
 }
 
@@ -242,7 +249,7 @@ mod tests {
         assert!(checked("1=1016", DraftField::Isbn, "5=100").is_ok());
         assert!(checked("", DraftField::Any, "1=1035").is_ok());
         assert!(matches!(
-            checked("", DraftField::Subject, "1=21"),
+            checked("", DraftField::PersonalName, "1=1"),
             Err(ServerProblem::Field { .. })
         ));
         assert_eq!(

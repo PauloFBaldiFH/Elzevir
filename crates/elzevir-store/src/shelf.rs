@@ -40,16 +40,7 @@ pub(crate) fn matches(
     probes: &[ShelfProbe],
 ) -> rusqlite::Result<Vec<Vec<ShelfMatch>>> {
     let snapshot = c.unchecked_transaction()?;
-    matches_in(&snapshot, instance, probes)
-}
-
-/// [`matches`] on a connection that is already in a transaction, as the writer's is.
-pub(crate) fn matches_in(
-    c: &Connection,
-    instance: InstanceId,
-    probes: &[ShelfProbe],
-) -> rusqlite::Result<Vec<Vec<ShelfMatch>>> {
-    let mut query = c.prepare_cached(CHECK)?;
+    let mut query = snapshot.prepare_cached(CHECK)?;
     probes
         .iter()
         .map(|probe| {
@@ -79,6 +70,34 @@ pub(crate) fn matches_in(
                 .collect()
         })
         .collect()
+}
+
+/// Whether another book has the number of `probe`, for the writer: it stops at the first one,
+/// so a number of thousands of books does not hold the desk.
+pub(crate) fn taken(
+    c: &Connection,
+    instance: InstanceId,
+    probe: &ShelfProbe,
+) -> rusqlite::Result<bool> {
+    c.prepare_cached(
+        "SELECT EXISTS (
+             SELECT 1 FROM items
+             WHERE withdrawn = 0 AND call_number IS NOT NULL
+               AND upper(trim(call_number)) = upper(trim(?2))
+               AND instance_id <> ?1
+               AND (?3 IS NULL OR home_branch = ?3)
+               AND (NOT ?4 OR collection_id IS ?5))",
+    )?
+    .query_row(
+        params![
+            instance.0,
+            probe.number,
+            probe.branch,
+            probe.within_collection,
+            probe.collection
+        ],
+        |row| row.get(0),
+    )
 }
 
 /// Every call number of an area. The order is a rule of the domain, not of the database,

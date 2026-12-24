@@ -11,13 +11,13 @@ use axum::{
     response::IntoResponse,
 };
 use elzevir_app::advanced_search::{Mode, Operator};
-use elzevir_app::contextual_help::{DepositStep, ReportStep, Topic};
+use elzevir_app::contextual_help::{CallNumberStep, DepositStep, ReportStep, Topic};
 use elzevir_app::staff::StaffIdentity;
 use serde_json::{Value, json};
 use std::sync::Arc;
 
 /// Every topic, by the name the page asks for it with.
-const NAMED: [(&str, Topic); 13] = [
+const NAMED: [(&str, Topic); 19] = [
     ("search", Topic::Search),
     ("advanced", Topic::Advanced),
     ("photos", Topic::Photos),
@@ -42,6 +42,12 @@ const NAMED: [(&str, Topic); 13] = [
         "deposit-collection",
         Topic::Deposit(DepositStep::Collection),
     ),
+    ("call-profiles", Topic::CallNumber(CallNumberStep::Profiles)),
+    ("call-tables", Topic::CallNumber(CallNumberStep::Tables)),
+    ("call-generate", Topic::CallNumber(CallNumberStep::Generate)),
+    ("call-check", Topic::CallNumber(CallNumberStep::Check)),
+    ("call-batch", Topic::CallNumber(CallNumberStep::Batch)),
+    ("call-labels", Topic::CallNumber(CallNumberStep::Labels)),
     ("other", Topic::Other),
 ];
 
@@ -104,6 +110,34 @@ pub(crate) struct Procedure {
     pub(crate) href: &'static str,
 }
 
+const fn call_number(step: CallNumberStep) -> Procedure {
+    let (text, label, href) = match step {
+        CallNumberStep::Profiles => (
+            "help-call-profiles",
+            "tool-catalog-settings",
+            "/equipe/admin/catalogo#call-profiles",
+        ),
+        CallNumberStep::Tables => (
+            "help-call-tables",
+            "tool-catalog-settings",
+            "/equipe/admin/catalogo#table-preview",
+        ),
+        CallNumberStep::Generate => ("help-call-generate", "staff-home-catalog", "/equipe/acervo"),
+        CallNumberStep::Check => ("help-call-check", "items-found", facets::STAFF_ITEMS),
+        CallNumberStep::Batch => (
+            "help-call-batch",
+            "call-batches-title",
+            crate::call_batches::LIST,
+        ),
+        CallNumberStep::Labels => (
+            "help-call-labels",
+            "spine-labels-title",
+            "/equipe/etiquetas/trocar",
+        ),
+    };
+    Procedure { text, label, href }
+}
+
 const fn written(topic: Topic) -> Procedure {
     const ADVANCED: &str = "/equipe/acervo?advanced=1";
     const GUIDED: &str = "/equipe/relatorios/estudio/assistente";
@@ -133,6 +167,7 @@ const fn written(topic: Topic) -> Procedure {
             };
             (text, "bar-scope-repositories", "/equipe/repositorio")
         }
+        Topic::CallNumber(step) => return call_number(step),
         Topic::Other => ("help-other", "staff-home-title", "/equipe"),
     };
     Procedure { text, label, href }
@@ -144,7 +179,18 @@ fn in_use(state: &AppState, topic: Topic) -> bool {
         Topic::Photos | Topic::Daily => state.photos.is_open(),
         Topic::Settings => state.capture_settings.is_some(),
         Topic::Deposit(_) => state.desk.is_some(),
-        Topic::Search | Topic::Advanced | Topic::CirculationReport(_) | Topic::Other => true,
+        Topic::CallNumber(CallNumberStep::Profiles | CallNumberStep::Tables) => {
+            state.catalog_settings.is_some()
+        }
+        Topic::CallNumber(CallNumberStep::Check) => state.items_found.is_some(),
+        Topic::CallNumber(CallNumberStep::Batch | CallNumberStep::Labels) => {
+            state.batches.call_numbers.is_some()
+        }
+        Topic::Search
+        | Topic::Advanced
+        | Topic::CirculationReport(_)
+        | Topic::CallNumber(CallNumberStep::Generate)
+        | Topic::Other => true,
     }
 }
 

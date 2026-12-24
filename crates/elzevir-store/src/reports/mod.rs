@@ -196,6 +196,19 @@ impl ReportReader for ElzevirStore {
         run::page(&mut reader, operator, asked, DEADLINE)
     }
 
+    fn list_records(
+        &self,
+        operator: StaffId,
+        numbered: elzevir_app::reports::compiler::Filled<'_>,
+        most: u64,
+    ) -> Result<elzevir_app::reports::run::Listed, RunError> {
+        let mut reader = self
+            .readers()
+            .export_reader()
+            .map_err(|error| RunError::Unavailable(error.to_string()))?;
+        run::listed(&mut reader, operator, numbered, most, DEADLINE)
+    }
+
     fn visit_report(
         &self,
         operator: StaffId,

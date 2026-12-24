@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use elzevir_domain::language::Language;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -14,6 +15,7 @@ use crate::contents::{
     BlockPlace, ContentAudience, ContentDates, ContentText, ContentTitle, MAX_POSITION,
     MAX_TITLE_CHARS, Position,
 };
+use crate::koha_languages::language_of;
 
 /// Characters of the text a row without a title takes as its title (item 23).
 pub const UNTITLED_CHARS: usize = 80;
@@ -95,6 +97,10 @@ pub struct KohaContent {
     pub title: ContentTitle,
     /// Its text, with the images it wrote into the HTML.
     pub text: KohaHtml,
+    /// What it says in the other languages Elzevir has (docs/specs/opac/language.md,
+    /// item 25).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub translations: Vec<KohaTranslation>,
     /// Where it shows.
     pub audience: ContentAudience,
     /// Its branch's Koha code; `None` is every branch.
@@ -103,6 +109,17 @@ pub struct KohaContent {
     pub position: Option<Position>,
     /// The login of its author's staff account.
     pub author: Option<String>,
+}
+
+/// What a Koha news item, page or block says in another language, ready for the writer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KohaTranslation {
+    /// The language.
+    pub language: Language,
+    /// Its title there.
+    pub title: ContentTitle,
+    /// Its text there, with the images it wrote into the HTML.
+    pub text: KohaHtml,
 }
 
 /// The news and pages of a switch, written in one command (item 24).
@@ -125,6 +142,8 @@ pub struct KohaContentsMigrated {
     pub replaced: usize,
     /// Images kept now.
     pub images_added: usize,
+    /// Texts in other languages written.
+    pub translations: usize,
     /// Images the server already kept.
     pub images_known: usize,
     /// Contents whose author's staff account is not in the Elzevir.
@@ -136,7 +155,8 @@ pub struct KohaContentsMigrated {
 pub struct ContentsRead {
     /// Rows left out, by category, location and why.
     pub left: BTreeMap<(String, String, ContentLeftover), usize>,
-    /// Localizations not kept, since one text comes per content (item 21).
+    /// Localizations not kept: in a language without an interface here, the `default` one
+    /// beside the library's language, or empty (docs/specs/opac/language.md, item 25).
     pub other_languages: usize,
     /// What the HTML lost, by kind (item 22).
     pub dropped: BTreeMap<HtmlDropped, usize>,
@@ -299,14 +319,61 @@ fn content(
     {
         return Err(ContentLeftover::UnknownBranch);
     }
+    let own = language_of(language);
     let chosen = row
         .texts
         .iter()
         .find(|text| text.lang == language)
+        .or_else(|| {
+            let mut texts = row.texts.iter();
+            texts.find(|text| own.is_some() && language_of(&text.lang) == own)
+        })
         .or_else(|| row.texts.iter().find(|text| text.lang == "default"))
         .or_else(|| row.texts.first())
         .ok_or(ContentLeftover::NoText)?;
-    let converted = html_to_markdown(&chosen.html);
+    let (title, text) = said(chosen, read)?;
+    let mut translations = Vec::new();
+    for other in &row.texts {
+        if other.lang == chosen.lang {
+            continue;
+        }
+        let known = language_of(&other.lang).filter(|spoken| {
+            // One for the staff alone has only its main text (language.md, item 21).
+            audience != ContentAudience::Staff
+                && Some(*spoken) != own
+                && Some(*spoken) != language_of(&chosen.lang)
+                && translations
+                    .iter()
+                    .all(|kept: &KohaTranslation| kept.language != *spoken)
+        });
+        match known.map(|spoken| (spoken, said(other, read))) {
+            Some((language, Ok((title, text)))) => translations.push(KohaTranslation {
+                language,
+                title,
+                text,
+            }),
+            Some((_, Err(_))) | None => read.other_languages += 1,
+        }
+    }
+    Ok(KohaContent {
+        koha_id: row.id,
+        dates,
+        title,
+        text,
+        translations,
+        audience,
+        branch: row.branch.clone(),
+        position: None,
+        author: row.author.clone(),
+    })
+}
+
+/// A localization's title and text, or why the Elzevir cannot keep it.
+fn said(
+    text: &KohaContentText,
+    read: &mut ContentsRead,
+) -> Result<(ContentTitle, KohaHtml), ContentLeftover> {
+    let converted = html_to_markdown(&text.html);
     let longest: Vec<String> = converted
         .images
         .iter()
@@ -319,23 +386,13 @@ fn content(
         }
         Err(_) => return Err(ContentLeftover::NoText),
     }
-    let (title, untitled) = title(&chosen.title, &converted.plain)?;
+    let (title, untitled) = title(&text.title, &converted.plain)?;
     read.untitled += usize::from(untitled);
-    read.other_languages += row.texts.len().saturating_sub(1);
     read.images += converted.images.len();
     for (kind, count) in &converted.dropped {
         *read.dropped.entry(*kind).or_default() += count;
     }
-    Ok(KohaContent {
-        koha_id: row.id,
-        dates,
-        title,
-        text: converted,
-        audience,
-        branch: row.branch.clone(),
-        position: None,
-        author: row.author.clone(),
-    })
+    Ok((title, converted))
 }
 
 /// What a row becomes and where it shows, or why it does not come.
