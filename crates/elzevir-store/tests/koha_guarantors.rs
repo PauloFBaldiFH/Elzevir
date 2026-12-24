@@ -9,7 +9,7 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{KohaGuarantorsMigrated, KohaPlan, LinkLeftover, plan};
-use elzevir_app::patrons::{PatronCommand, PatronOutput};
+use elzevir_app::patrons::{PatronCommand, PatronDesk as _, PatronOutput};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use jiff::tz::TimeZone;
@@ -80,6 +80,40 @@ fn the_plan_reads_rules_links_and_choices() {
     assert_eq!(left(LinkLeftover::Category), 1);
     assert_eq!(left(LinkLeftover::TooMany), 0);
     assert_eq!(plan.links.len(), 3);
+}
+
+/// Koha's two lists of the long overdue run become a mark on each category (account.md,
+/// item 25a): the list to skip wins, and codes are compared in capital letters.
+#[test]
+fn the_categories_the_long_overdue_run_leaves_alone_are_marked() {
+    let spared = |only: &str, skipped: &str| {
+        let with = format!(
+            "('DefaultLongOverduePatronCategories','{only}'),\
+             ('DefaultLongOverdueSkipPatronCategories','{skipped}'),('OpacUserCSS','')"
+        );
+        let dump = GUARANTORS.replace("('OpacUserCSS','')", &with);
+        assert_ne!(dump, GUARANTORS);
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        let plan = plan(dump.as_bytes(), date(2026, 12, 5), &zone).unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("elzevir.db");
+        let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        for batch in plan.batches() {
+            run(&store, PatronCommand::MigrateKoha(Box::new(batch)));
+        }
+        let mut names: Vec<String> = store
+            .categories()
+            .unwrap()
+            .into_iter()
+            .filter(|category| category.long_overdue_spared)
+            .map(|category| category.name)
+            .collect();
+        names.sort();
+        names
+    };
+    assert!(spared("", "").is_empty());
+    assert_eq!(spared("ADU,vis", ""), ["Estudante", "Infantil"]);
+    assert_eq!(spared("ADU,VIS", "est"), ["Estudante"]);
 }
 
 #[test]

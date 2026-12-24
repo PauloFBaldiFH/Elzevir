@@ -14,6 +14,7 @@ use elzevir_domain::patron_form::FormField;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::long_overdue::spare;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -93,6 +94,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         }
         PatronCommand::SetAutoRenew { patron, on } => {
             crate::renewals::set_auto_renew(connection, *patron, *on)?
+        }
+        PatronCommand::SetNoticeLanguage { patron, language } => {
+            crate::notice_languages::set_patron(connection, *patron, *language)?
         }
         PatronCommand::MigrateKoha(batch) => crate::koha_migration::apply(connection, batch)?,
         PatronCommand::MigrateKohaCirculation(batch) => {
@@ -401,6 +405,7 @@ fn change_category(
         CategoryChange::SetAges { category, ages } => {
             crate::category_ages::set_category(connection, category, ages)
         }
+        CategoryChange::SetLongOverdue { category, spared } => spare(connection, category, spared),
         CategoryChange::SetSelfRenewal { category, rule } => {
             crate::self_renewal::set_category(connection, category, &rule)
         }
