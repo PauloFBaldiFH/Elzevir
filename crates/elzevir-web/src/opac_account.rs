@@ -275,14 +275,7 @@ pub(crate) async fn account(
             .then(|| t.get_with("opac-owes", "amount", &money(t, circulation.owed))),
         notice: notice(t, &params, &circulation.loans, account.expires),
         can_renew: circulation.restrictions.is_empty() && !expired,
-        loans: circulation
-            .loans
-            .iter()
-            .map(|loan| OpacLoan {
-                note: own_note(loan, circulation.notes.as_deref()),
-                ..loan_line(t, loan, &moment)
-            })
-            .collect(),
+        loans: own_loans(t, &circulation, &moment),
         account: account_rows(t, &circulation.lines),
         holds: hold_rows(
             t,
@@ -318,6 +311,18 @@ pub(crate) async fn account(
         serial_alerts: serial_alerts_link(&state),
         routing_lists,
     }))
+}
+
+/// The patron's loans, each with the note the patron may write.
+fn own_loans(t: &I18n, circulation: &Circulation, now: &Zoned) -> Vec<OpacLoan> {
+    circulation
+        .loans
+        .iter()
+        .map(|loan| OpacLoan {
+            note: own_note(loan, circulation.notes.as_deref()),
+            ..loan_line(t, loan, now)
+        })
+        .collect()
 }
 
 /// Where the patron's new-issue alerts are, while the library keeps subscriptions.
