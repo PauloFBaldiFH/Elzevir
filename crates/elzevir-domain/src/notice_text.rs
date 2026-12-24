@@ -147,6 +147,7 @@ impl NoticeTextKind {
             Self::Order => "order",
             Self::OrderClaim => "order-claim",
             Self::EnrolmentEnding => "enrolment-ending",
+            Self::EnrolmentRenewed => "enrolment-renewed",
             Self::HoldCancelled => "hold-cancelled",
             Self::HoldReminder => "hold-reminder",
             Self::Welcome => "welcome",
@@ -228,6 +229,7 @@ impl NoticeTextKind {
             Self::SerialAlert => 26,
             Self::Order => 27,
             Self::OrderClaim => 28,
+            Self::EnrolmentRenewed => 29,
         }
     }
 
