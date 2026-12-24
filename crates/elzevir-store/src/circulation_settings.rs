@@ -912,6 +912,15 @@ const fn table(domain: ChoiceDomain) -> &'static str {
     }
 }
 
+/// The column of one of the two choices of how long the results of reports stay.
+const fn kept_column(choice: ChoiceKey) -> &'static str {
+    if matches!(choice, ChoiceKey::KeptPatronReports) {
+        "kept_patron_reports"
+    } else {
+        "kept_reports"
+    }
+}
+
 /// The column that holds the choice in its domain's row.
 const fn column(choice: ChoiceKey) -> &'static str {
     match choice {
@@ -996,8 +1005,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ClaimReturnedWarningThreshold => "claim_returned_warning_threshold",
         ChoiceKey::CleanUpReturnClaimsDays => "clean_up_return_claims_days",
         ChoiceKey::PolicyConsent => "policy_consent",
-        ChoiceKey::KeptPatronReports => "kept_patron_reports",
-        ChoiceKey::KeptReports => "kept_reports",
+        ChoiceKey::KeptPatronReports | ChoiceKey::KeptReports => kept_column(choice),
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
         ChoiceKey::LoanCountFields => "loan_count_fields",
