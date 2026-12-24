@@ -448,20 +448,9 @@ fn pairs(row: &Row, column: &str) -> Vec<(String, String)> {
 ///
 /// Koha: `C4::Breeding::_bib_build_query` and `_auth_build_query`.
 fn search_field(key: &str, records: ServerRecords) -> Option<DraftField> {
-    match (records, key) {
-        (_, "srchany") => Some(DraftField::Any),
-        (ServerRecords::Bibliographic, "author") => Some(DraftField::Author),
-        (ServerRecords::Bibliographic, "isbn") => Some(DraftField::Isbn),
-        (ServerRecords::Bibliographic, "issn") => Some(DraftField::Issn),
-        (ServerRecords::Bibliographic, "title") => Some(DraftField::Title),
-        (ServerRecords::Authority, "authorpersonal") => Some(DraftField::PersonalName),
-        (ServerRecords::Authority, "authorcorp") => Some(DraftField::CorporateName),
-        (ServerRecords::Authority, "authormeetingcon") => Some(DraftField::MeetingName),
-        (ServerRecords::Authority, "nameany") => Some(DraftField::Name),
-        (ServerRecords::Authority, "subject") => Some(DraftField::Subject),
-        (ServerRecords::Authority, "uniformtitle") => Some(DraftField::UniformTitle),
-        _ => None,
-    }
+    DraftField::ALL
+        .into_iter()
+        .find(|field| field.searches(records) && field.koha_name() == key)
 }
 
 #[cfg(test)]
@@ -585,7 +574,8 @@ mod tests {
             ("sru_options", "sru=get, sru_version = 1.1,schema=dc"),
             (
                 "sru_fields",
-                "title=dc.title,isbn=bath.isbn,srchany=cql.anywhere,author=,issn=bath.issn",
+                "title=dc.title,isbn=bath.isbn,srchany=cql.anywhere,author=,issn=bath.issn,\
+                 publicationyear=y,subject=s,lccall=l,dewey=d,controlnumber=c,stdid=n",
             ),
         ]);
         assert_eq!(notes, []);
@@ -599,7 +589,13 @@ mod tests {
                 DraftField::Any,
                 DraftField::Isbn,
                 DraftField::Issn,
-                DraftField::Title
+                DraftField::Title,
+                DraftField::Subject,
+                DraftField::Year,
+                DraftField::LcCallNumber,
+                DraftField::Dewey,
+                DraftField::ControlNumber,
+                DraftField::StandardIdentifier
             ]
         );
         let (entry, notes) = one(&[
@@ -608,7 +604,7 @@ mod tests {
             ("port", "443"),
             ("db", "/view/sru"),
             ("sru_options", "sru=post,password=segredo,sru_version=2.0"),
-            ("sru_fields", "title=t,subject=s"),
+            ("sru_fields", "title=t,authorcorp=s"),
         ]);
         assert_eq!(
             notes,

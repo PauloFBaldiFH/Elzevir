@@ -166,32 +166,11 @@ pub fn search_request_of(
     )
 }
 
-/// The name Koha gives `field`, whose alphabetical order is the one of the terms (item
-/// 7): for a draft search `author`, `isbn`, `issn`, `srchany` (Elzevir's `any`) and
-/// `title`.
-///
-/// Koha: `C4::Breeding::_bib_build_query` and `_auth_build_query`.
-const fn koha_name(field: DraftField) -> &'static str {
-    match field {
-        DraftField::Author => "author",
-        DraftField::Isbn => "isbn",
-        DraftField::Issn => "issn",
-        DraftField::Any => "srchany",
-        DraftField::Title => "title",
-        DraftField::PersonalName => "authorpersonal",
-        DraftField::CorporateName => "authorcorp",
-        DraftField::MeetingName => "authormeetingcon",
-        DraftField::Name => "nameany",
-        DraftField::Subject => "subject",
-        DraftField::UniformTitle => "uniformtitle",
-    }
-}
-
 /// The RPN structure: the terms joined by `and` from the left, like Koha's
 /// `@and @and t1 t2 t3` (item 7.3).
 fn rpn(fields: &[(DraftField, &str)], settings: &QuerySettings) -> Vec<u8> {
     let mut fields = fields.to_vec();
-    fields.sort_by_key(|(field, _)| koha_name(*field));
+    fields.sort_by_key(|(field, _)| field.koha_name());
     let mut terms = fields.into_iter().map(|(field, value)| {
         let attributes: Vec<Vec<u8>> = settings
             .of(field)

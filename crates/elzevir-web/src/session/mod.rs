@@ -47,6 +47,8 @@ pub(crate) struct HeldReview {
     pub(crate) source: String,
     /// Declared edition of the reviewed publication.
     pub(crate) edition: String,
+    /// Declared notation system of the reviewed publication.
+    pub(crate) system: Option<elzevir_app::call_number::System>,
     /// After this instant the comparison must be made again.
     pub(crate) until: Instant,
 }
@@ -697,6 +699,7 @@ mod operational_tests {
             baseline: Baseline::New(None),
             source: "Synthetic",
             edition: "1",
+            system: None,
             profiles: &profiles,
         }
         .review()
@@ -707,6 +710,7 @@ mod operational_tests {
             mapping,
             source: "Synthetic".to_owned(),
             edition: "1".to_owned(),
+            system: None,
             until: Instant::now(),
         })
     }
