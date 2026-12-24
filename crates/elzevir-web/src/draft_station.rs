@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The capture station of a new family (docs/specs/catalog/capture-station.md): each
-//! draft source asked on its own, and the drafts it found kept in memory until approved.
+//! answer of the draft sources as it comes, and the drafts it found kept in memory until approved.
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex, PoisonError};
@@ -16,11 +16,12 @@ use elzevir_app::drafts::{
 use elzevir_app::server_test::TestStep;
 use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::ServerId;
-use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 use elzevir_web_templates::{DraftAnswer, DraftLine, DraftOutcome, I18n};
 use serde::Deserialize;
 
 use crate::security::random_token;
+use crate::source_stream::{Asker, told};
 use crate::staff::current_session;
 use crate::{AppState, render};
 
@@ -101,6 +102,39 @@ pub(crate) struct StationParams {
     page: Option<u32>,
 }
 
+impl StationParams {
+    /// The search, or why it cannot be made.
+    fn query(&self, t: &I18n) -> Result<DraftQuery, String> {
+        DraftQuery::new(&TypedQuery {
+            isbn: &self.isbn,
+            issn: "",
+            title: &self.title,
+            author: &self.author,
+            any: &self.any,
+        })
+        .map_err(|error| {
+            t.get(match error {
+                DraftQueryError::Empty => "draft-query-empty",
+                DraftQueryError::TooLong => "draft-query-long",
+            })
+        })
+    }
+}
+
+/// Who catalogs, in the session of `headers`.
+pub(crate) fn cataloguer(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<StaffIdentity, StatusCode> {
+    match current_session(state, headers) {
+        None => Err(StatusCode::UNAUTHORIZED),
+        Some(session) if !session.identity.can(Permission::Cataloguing) => {
+            Err(StatusCode::FORBIDDEN)
+        }
+        Some(session) => Ok(session.identity),
+    }
+}
+
 /// `GET /equipe/acervo/fontes/{id}`: what one server answers (items 5 and 7).
 pub(crate) async fn answer(
     State(state): State<AppState>,
@@ -111,29 +145,14 @@ pub(crate) async fn answer(
     let Some(drafts) = state.drafts.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let staff = match current_session(&state, &headers) {
-        None => return StatusCode::UNAUTHORIZED.into_response(),
-        Some(session) if !session.identity.can(Permission::Cataloguing) => {
-            return StatusCode::FORBIDDEN.into_response();
-        }
-        Some(session) => session.identity.id,
+    let staff = match cataloguer(&state, &headers) {
+        Ok(operator) => operator.id,
+        Err(status) => return status.into_response(),
     };
     let t = &state.inner.i18n;
-    let query = match DraftQuery::new(&TypedQuery {
-        isbn: &params.isbn,
-        issn: "",
-        title: &params.title,
-        author: &params.author,
-        any: &params.any,
-    }) {
+    let query = match params.query(t) {
         Ok(query) => query,
-        Err(error) => {
-            let key = match error {
-                DraftQueryError::Empty => "draft-query-empty",
-                DraftQueryError::TooLong => "draft-query-long",
-            };
-            return (StatusCode::UNPROCESSABLE_ENTITY, t.get(key)).into_response();
-        }
+        Err(why) => return (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
     };
     let page = params.page.unwrap_or(1).clamp(1, MAX_DRAFT_PAGE);
     match ask(&drafts, t, staff, ServerId(server), query, page).await {
@@ -141,6 +160,36 @@ pub(crate) async fn answer(
         Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(()) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
+}
+
+/// `GET /equipe/acervo/fontes`: the first page of every server the operator asks, each
+/// answer told as it comes (docs/specs/catalog/copy-cataloging.md, items 13 to 15b).
+pub(crate) async fn search(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<StationParams>,
+) -> Response {
+    let Some(drafts) = state.drafts.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let operator = match cataloguer(&state, &headers) {
+        Ok(operator) => operator,
+        Err(status) => return status.into_response(),
+    };
+    let query = match params.query(&state.inner.i18n) {
+        Ok(query) => query,
+        Err(why) => return (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
+    };
+    let source = drafts.of(operator.id);
+    told(
+        Asker {
+            state,
+            headers,
+            operator,
+        },
+        move |stop, hear| source.search_each(&query, 1, stop, hear),
+        move |t, outcome| shown(&drafts, t, outcome, 1),
+    )
 }
 
 /// What `server`, one of those `staff` asks, answers to `query`, its drafts kept for

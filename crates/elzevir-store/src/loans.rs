@@ -182,10 +182,25 @@ fn holder(
     }))
 }
 
+/// Whether the patron has another Item of the Item's Instance on loan. An Instance the
+/// library subscribes to never counts: each issue is an Item of it.
+///
+/// Koha: `C4::Circulation::CanBookBeIssued` (`BIBLIO_ALREADY_ISSUED`) and
+/// `C4::Serials::CountSubscriptionFromBiblionumber`.
+fn title_on_loan(connection: &Connection, item: &Item, patron: PatronId) -> rusqlite::Result<bool> {
+    connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM loans l JOIN items i ON i.id = l.item_id
+                         WHERE l.patron_id = ?1 AND i.instance_id = ?2 AND i.id <> ?3)
+                AND NOT EXISTS (SELECT 1 FROM subscriptions WHERE instance_id = ?2)",
+        params![patron.0, item.instance, item.id],
+        |row| row.get(0),
+    )
+}
+
 /// The Item as the holds see it, and the hold it answers where it is now.
 fn item_hold(
     connection: &Connection,
-    rules: &[CirculationRule],
+    (rules, policy): (&[CirculationRule], &CirculationPolicy),
     item: &Item,
 ) -> rusqlite::Result<(HoldItem, Option<ItemHold>)> {
     let hold_item = HoldItem {
@@ -194,13 +209,7 @@ fn item_hold(
         holding: item.holding_branch,
         policy: item.policy,
     };
-    let answered = hold_for_checkout(
-        connection,
-        rules,
-        &hold_item,
-        item.instance,
-        item.facts.not_for_loan,
-    )?;
+    let answered = hold_for_checkout(connection, rules, &hold_item, item.instance, policy)?;
     Ok((hold_item, answered))
 }
 
@@ -294,6 +303,7 @@ fn return_first(
         at: request.at.clone(),
         returned: None,
         at_desk: false,
+        fill_hold: false,
     };
     let settings = policy.checkin().at_checkout();
     match crate::returns::checkin_with(connection, &checkin, (policy, settings))? {
@@ -390,7 +400,7 @@ fn shortened_loan(
     };
     let (other_holds, items) = high_holds_record(
         connection,
-        rules,
+        (rules, policy),
         (request.patron, instance),
         request.at.date(),
     )
@@ -521,7 +531,7 @@ pub(crate) fn checkout(
     let rules = read_rules(connection).map_err(storage)?;
     let loans = current_loans(connection, request.patron).map_err(storage)?;
     let (owed, suspended, overdue) = standing(connection, request).map_err(storage)?;
-    let (hold_item, answered) = item_hold(connection, &rules, &item).map_err(storage)?;
+    let (hold_item, answered) = item_hold(connection, (&rules, policy), &item).map_err(storage)?;
     let query = LimitQuery {
         branch: item.holding_branch,
         category,
@@ -540,6 +550,7 @@ pub(crate) fn checkout(
             item: item.facts,
             too_many: too_many(&rules, &query, &loans),
             held_for_another: held_for_another(answered, request.patron),
+            title_on_loan: title_on_loan(connection, &item, request.patron).map_err(storage)?,
         },
         &policy.checkout(),
     );
