@@ -721,6 +721,72 @@ fn a_server_left_alone_says_why_and_is_asked_again_once_it_answers() {
     );
 }
 
+/// An SRU server on this computer that answers every request with `answer`.
+fn catalog(answer: String) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut request = vec![0_u8; 4096];
+            // The connection a test opens only to time it says nothing.
+            if stream.read(&mut request).unwrap_or(0) > 0 {
+                stream.write_all(answer.as_bytes()).unwrap();
+            }
+        }
+    });
+    port
+}
+
+/// docs/specs/catalog/copy-cataloging.md, item 19a.
+#[test]
+fn the_address_a_server_moved_to_is_suggested_and_never_adopted() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+    let none =
+        "<searchRetrieveResponse><numberOfRecords>0</numberOfRecords></searchRetrieveResponse>";
+    let new = catalog(format!(
+        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{none}",
+        none.len()
+    ));
+    let there = format!("http://127.0.0.1:{new}/cat");
+    let old = catalog(format!(
+        "HTTP/1.1 301 Moved\r\nLocation: {there}?operation=searchRetrieve\r\n\
+         Content-Length: 0\r\nConnection: close\r\n\r\n"
+    ));
+    let here = format!("http://127.0.0.1:{old}/sru");
+    ana.add(
+        "Old",
+        &format!("em_uso=1&protocolo=sru&url={here}&indice_title=dc.title"),
+    );
+    assert!(!ana.get(LIST).contains("moved: see the new address"));
+
+    let answer = Person::of(address, "cata").get("/equipe/acervo/fontes/1?title=rio");
+    assert!(answer.starts_with("HTTP/1.0 200"), "{answer}");
+    assert!(ana.get(LIST).contains("moved: see the new address"));
+    let page = ana.get(&format!("{LIST}/1"));
+    let says = format!("moved for good to “{there}”");
+    assert!(page.contains(&says), "{page}");
+    assert!(page.contains(&format!("name=\"url\" value=\"{here}\"")));
+    // The link fills the form in and saves nothing.
+    let page = ana.get(&format!("{LIST}/1?endereco=novo"));
+    assert!(
+        page.contains(&format!("name=\"url\" value=\"{there}\"")),
+        "{page}"
+    );
+    assert!(page.contains("data-unsaved=\"true\""), "{page}");
+    let kept = ana.get(&format!("{LIST}/1"));
+    assert!(kept.contains(&format!("name=\"url\" value=\"{here}\"")));
+
+    // Saved, there is nothing left to suggest.
+    let typed = format!("row_version=1&protocolo=sru&url={there}&indice_title=dc.title");
+    ana.post(&format!("{LIST}/1"), &fields("Old", &typed));
+    let list = ana.get(LIST);
+    assert!(list.contains(&there), "{list}");
+    assert!(!list.contains("moved: see the new address"));
+}
+
 #[test]
 fn a_test_that_cannot_start_says_what_to_correct() {
     let data = tempfile::tempdir().unwrap();

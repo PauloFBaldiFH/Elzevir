@@ -27,6 +27,7 @@ pub struct ServerChoice {
 }
 
 /// A link with its words: a filter to remove, or another page of the list.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ServerLink {
     /// Where it leads.
     pub url: String,
@@ -62,6 +63,8 @@ pub struct ServerRow {
     pub needs_password: bool,
     /// Why no search asks it now, in a few words.
     pub alone: Option<String>,
+    /// Whether it said it moved to another address for good.
+    pub moved: bool,
     /// Its address, with the databases.
     pub address: String,
     /// The protocol and the record format asked for.
@@ -88,6 +91,8 @@ pub struct ServerHealth {
     pub standing: Vec<String>,
     /// Whether it is left alone and can be tried now.
     pub can_try: bool,
+    /// The address it said it moved to for good, with the form that has it filled in.
+    pub moved: Option<ServerLink>,
     /// What the days say together.
     pub summary: String,
     /// Each day it was asked, the latest first, and then the total: the day, and the count

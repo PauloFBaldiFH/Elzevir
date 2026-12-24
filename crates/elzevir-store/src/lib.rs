@@ -267,6 +267,7 @@ mod patron_privacy;
 mod patron_reading_history;
 pub use patron_import::review_patrons;
 mod call_batches;
+mod call_batches_read;
 mod patron_list_privacy;
 mod patron_lists;
 mod patron_loan_log;
