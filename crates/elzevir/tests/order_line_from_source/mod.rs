@@ -34,7 +34,8 @@ fn sru() -> String {
     url
 }
 
-/// The library of the other tests with two sources: one that answers and one that does not.
+/// The library of the other tests with two sources: one that answers and one that does not,
+/// with time for Windows, which takes two seconds to say that a port is closed.
 fn with_sources(data: &Path) -> BasketId {
     let (basket, _) = library(data);
     let closed = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -46,7 +47,7 @@ fn with_sources(data: &Path) -> BasketId {
             "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{}\"\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n\
              [[draft_sources]]\nname = \"Fechada\"\nkind = \"sru\"\nurl = \"{closed_url}\"\n\
-             timeout_seconds = 2\n",
+             timeout_seconds = 20\n",
             sru()
         ),
     )
