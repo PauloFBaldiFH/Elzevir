@@ -1292,29 +1292,33 @@ const MIGRATIONS: &[&str] = &[
     // 305: the channel each hold was placed through (holds.md, item 7), two columns and an
     // index that `hold_channel::migrate` adds when missing.
     "SELECT 1;",
-    // 306: the second copy of a title, holds filled at check-in and what may be held
+    // 306: whether who grew past the ages of their category goes to the next one by itself
+    // (category-ages.md, item 16), a column added by
+    // `circulation_settings::add_age_move_column` when missing.
+    "SELECT 1;",
+    // 307: the second copy of a title, holds filled at check-in and what may be held
     // (desk-exceptions.md, item 33; holds.md, items 6a and 14a), columns added by
     // `circulation_settings::add_several_copies_column`,
     // `circulation_settings::add_fill_holds_column`,
     // `circulation_settings::add_hold_subject_columns`.
     "",
-    // 307: the choices about staff accounts (policy-choices.md, item 42).
+    // 308: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
-    // 308: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // 309: the choices about closed days, overdue restrictions, renewals and withdrawing
     // (policy-choices.md, items 43 to 46), columns added by
     // `circulation_settings::add_hold_closed_days_columns`,
     // `circulation_settings::add_overdue_ends_columns`,
     // `circulation_settings::add_renew_with_copies_columns`,
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
-    // 309: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // 310: the choices about held Items, sign-ins, long overdues and scanned barcodes
     // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
     // `circulation_settings::add_held_items_columns`,
     // `circulation_settings::add_sign_in_columns`,
     // `circulation_settings::add_long_overdue_column`,
     // `circulation_settings::add_barcode_filter_column`.
     "",
-    // 310: what a circulation policy says of its lost Items (lost-items.md, item 4a).
+    // 311: what a circulation policy says of its lost Items (lost-items.md, item 4a).
     "CREATE TABLE IF NOT EXISTS policy_loss_charges (
          policy_id           INTEGER PRIMARY KEY
              REFERENCES circulation_policies (id) ON DELETE CASCADE,
@@ -1322,9 +1326,9 @@ const MIGRATIONS: &[&str] = &[
          fee_note            TEXT CHECK (length(fee_note) BETWEEN 1 AND 255),
          CHECK (default_price_cents IS NOT NULL OR fee_note IS NOT NULL)
      ) STRICT;",
-    // 311: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
+    // 312: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
     include_str!("desk_status_rules.sql"),
-    // 312: the pickup branch a hold starts with (policy-choices.md, item 50), added by
+    // 313: the pickup branch a hold starts with (policy-choices.md, item 50), added by
     // `circulation_settings::add_default_pickup_column`.
     "",
 ];
@@ -1514,14 +1518,16 @@ const RETURN_CLAIMS_VERSION: i64 = 298;
 const CATEGORY_AGES_VERSION: i64 = 302;
 /// The migration that adds the choices about the money of a lost Item and about credits.
 const MONEY_CHOICES_VERSION: i64 = 304;
+/// The version that adds the choice of changing the category by age.
+const AGE_MOVE_VERSION: i64 = 306;
 /// The migration that adds the second copy of a title, holds filled at check-in and what may be held.
-const HOLD_SUBJECTS_VERSION: i64 = 306;
+const HOLD_SUBJECTS_VERSION: i64 = 307;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
-const LOAN_ENDS_VERSION: i64 = 308;
+const LOAN_ENDS_VERSION: i64 = 309;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
-const DESK_CHOICES_VERSION: i64 = 309;
+const DESK_CHOICES_VERSION: i64 = 310;
 /// The migration that adds the pickup branch a hold starts with.
-const DEFAULT_PICKUP_VERSION: i64 = 312;
+const DEFAULT_PICKUP_VERSION: i64 = 313;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1824,6 +1830,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_lost_item_columns(connection)?;
             crate::circulation_settings::add_auto_credits_column(connection)?;
         }
+        AGE_MOVE_VERSION => crate::circulation_settings::add_age_move_column(connection)?,
         HOLD_SUBJECTS_VERSION => {
             crate::circulation_settings::add_several_copies_column(connection)?;
             crate::circulation_settings::add_fill_holds_column(connection)?;
