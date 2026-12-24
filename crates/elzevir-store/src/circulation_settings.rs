@@ -235,6 +235,26 @@ pub(crate) fn add_pull_loss_columns(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &PULL_LOSS_COLUMNS)
 }
 
+/// The choices about the statements that a patron owes nothing (migration 337; discharge.md,
+/// items 11 and 22).
+const DISCHARGE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "use_discharge",
+        "ALTER TABLE circulation_settings ADD COLUMN use_discharge INTEGER
+             CHECK (use_discharge IN (0, 1))",
+    ),
+    (
+        "discharge_on_date_at_once",
+        "ALTER TABLE circulation_settings ADD COLUMN discharge_on_date_at_once INTEGER
+             CHECK (discharge_on_date_at_once IN (0, 1))",
+    ),
+];
+
+/// Migration 337: adds the columns of the statements that the row lacks.
+pub(crate) fn add_discharge_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DISCHARGE_COLUMNS)
+}
+
 /// The lost status an Item gets when its loss is settled (migration 323; lost-items.md, item
 /// 21).
 const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
@@ -1168,6 +1188,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",
         ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
         ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
+        ChoiceKey::UseDischarge => "use_discharge",
         ChoiceKey::PatronFoldedFields => "patron_folded_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
         ChoiceKey::UpdateExpiryDateOnCategoryChange => "update_expiry_date_on_category_change",

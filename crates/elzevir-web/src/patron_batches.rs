@@ -203,11 +203,7 @@ async fn list(
 /// The moment and the account, when it still exists.
 pub(crate) fn about(state: &AppState, at: Timestamp, who: Option<&String>) -> String {
     let at = at.to_zoned(state.inner.config.time_zone.clone());
-    let moment = format!(
-        "{} {}",
-        shown(&state.inner.i18n, at.date()),
-        at.strftime("%H:%M")
-    );
+    let moment = crate::patrons::moment_text(&state.inner.i18n, at.datetime());
     match who {
         Some(who) => format!("{moment} · {who}"),
         None => moment,

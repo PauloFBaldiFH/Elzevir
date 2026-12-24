@@ -487,8 +487,10 @@ fn header_of<'a>(
         new_entries,
         modules: modules(state, session, &personal),
         pins: personal.pins,
-        customize: crate::personal_nav::offered(state, session)
-            .then_some(crate::personal_nav::PATH),
+        customize: crate::personal_nav::offered(state, session).then_some([
+            (crate::personal_nav::PATH, "nav-title"),
+            (crate::staff_preferences::PATH, "prefs-title"),
+        ]),
         search: if chosen == Some(CATALOG_SCOPE) || chosen == Some(REPOSITORY_SCOPE) {
             catalog_search(pairs, &state.inner.i18n)
         } else {
@@ -621,6 +623,9 @@ pub(crate) fn opens_new(state: &AppState, session: &ActiveSession) -> bool {
 const SHORT_HEADER_OPEN: &str =
     r#"<header class="topbar staff-bar" id="staff-bar" hx-get="/equipe/barra?"#;
 
+/// How the page's root element opens, before its attributes.
+const ROOT_ELEMENT: &str = "<html";
+
 /// How the short header ends.
 const SHORT_HEADER_CLOSE: &str = "</header>";
 
@@ -685,7 +690,8 @@ pub(crate) async fn draw_header(
     Response::from_parts(parts, Body::from(page))
 }
 
-/// `page` with the operator's header in place of the short one; `None` when the page has
+/// `page` with the operator's header in place of the short one, and with what the account's
+/// preferences say on its root element; `None` when the page has
 /// no short header or the header cannot be drawn, and the page then goes out as it is.
 fn with_header(
     page: &str,
@@ -695,6 +701,8 @@ fn with_header(
     around: Around,
 ) -> Option<String> {
     let start = page.find(SHORT_HEADER_OPEN)?;
+    let root = page.find(ROOT_ELEMENT)? + ROOT_ELEMENT.len();
+    let attributes = crate::staff_preferences::root_attributes(&session.preferences);
     let query_start = start + SHORT_HEADER_OPEN.len();
     let query = page.get(query_start..)?;
     let query = query.get(..query.find('"')?)?;
@@ -707,8 +715,10 @@ fn with_header(
     let header = header_of(state, session, &pairs, at, around)
         .render()
         .ok()?;
-    let mut drawn = String::with_capacity(page.len() + header.len());
-    drawn.push_str(page.get(..start)?);
+    let mut drawn = String::with_capacity(page.len() + attributes.len() + header.len());
+    drawn.push_str(page.get(..root)?);
+    drawn.push_str(attributes);
+    drawn.push_str(page.get(root..start)?);
     drawn.push_str(&header);
     drawn.push_str(page.get(end..)?);
     Some(drawn)

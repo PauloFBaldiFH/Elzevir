@@ -943,6 +943,28 @@ const ITEM_BARCODE_FALLBACK_SEARCH: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.discharges.use_discharge`.
+const USE_DISCHARGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.discharges.use_discharge",
+    domain: ChoiceDomain::Circulation,
+    column: "use_discharge",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["useDischarge"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-discharges",
+    question: "choice-use-discharge",
+    search_words: "choice-use-discharge-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.due_date.return_before_expiry`.
 const RETURN_BEFORE_EXPIRY: ChoiceInfo = ChoiceInfo {
     key: "circulation.due_date.return_before_expiry",
@@ -2549,6 +2571,8 @@ pub enum ChoiceKey {
     RestrictionBlocksRenewing,
     /// `circulation.desk_search.item_barcode_fallback_search`.
     ItemBarcodeFallbackSearch,
+    /// `circulation.discharges.use_discharge`.
+    UseDischarge,
     /// `circulation.due_date.return_before_expiry`.
     ReturnBeforeExpiry,
     /// `circulation.enrolment.cardnumber_longest`.
@@ -2689,7 +2713,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 107] = [
+    pub const ALL: [Self; 108] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2729,6 +2753,7 @@ impl ChoiceKey {
         Self::RestrictFailedNotices,
         Self::RestrictionBlocksRenewing,
         Self::ItemBarcodeFallbackSearch,
+        Self::UseDischarge,
         Self::ReturnBeforeExpiry,
         Self::CardnumberLongest,
         Self::CardnumberShortest,
@@ -2843,6 +2868,7 @@ impl ChoiceKey {
             Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
             Self::RestrictionBlocksRenewing => &RESTRICTION_BLOCKS_RENEWING,
             Self::ItemBarcodeFallbackSearch => &ITEM_BARCODE_FALLBACK_SEARCH,
+            Self::UseDischarge => &USE_DISCHARGE,
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::CardnumberLongest => &CARDNUMBER_LONGEST,
             Self::CardnumberShortest => &CARDNUMBER_SHORTEST,
