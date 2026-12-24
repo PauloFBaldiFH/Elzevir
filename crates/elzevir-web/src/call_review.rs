@@ -17,7 +17,7 @@ use elzevir_domain::catalog::{BatchId, InstanceId, ItemId};
 use elzevir_web_templates::{CallReviewRow, I18n, StaffCallReview};
 use jiff::Timestamp;
 
-use super::{Asked, Audit, Line, read};
+use super::{Asked, Audit, Line, SharedNumbers, read};
 use crate::call_batches::{DONE, LIST, STOPPED};
 use crate::item_batches::{number, refusal_text, session_of};
 use crate::security::tokens_match;
@@ -67,6 +67,7 @@ fn reviewed(state: &AppState, list: &ItemList, profile: &str) -> Result<Review, 
         ..Review::default()
     };
     let twice = proposed_twice(&lines);
+    let mut numbers = SharedNumbers::default();
     for line in lines {
         let Some(read) = versions.get(&line.item) else {
             review.gone += 1;
@@ -79,7 +80,7 @@ fn reviewed(state: &AppState, list: &ItemList, profile: &str) -> Result<Review, 
             number: line.proposed.clone(),
             shelf: line.area,
         };
-        if let Some(why) = in_the_way(state, &line, &new, &twice)? {
+        if let Some(why) = in_the_way(state, &line, &new, &twice, &mut numbers)? {
             review.left.push((line, why));
         } else {
             let record = line.instance;
@@ -118,6 +119,7 @@ fn in_the_way(
     line: &Line,
     new: &NewNumber,
     twice: &BTreeSet<ItemId>,
+    numbers: &mut SharedNumbers,
 ) -> Result<Option<String>, ()> {
     let t = &state.inner.i18n;
     if line.standing == Standing::Kept {
@@ -138,12 +140,11 @@ fn in_the_way(
     let Some(probe) = &line.probe else {
         return Ok(None);
     };
-    let items = &state.inner.staff_ports.items;
-    let taken = items.shelf_matches(line.instance, std::slice::from_ref(probe));
-    let taken = taken.map_err(drop)?.concat();
+    let items = &*state.inner.staff_ports.items;
+    let taken = numbers.others(items, line.instance, probe.clone(), false);
     Ok(taken
-        .first()
-        .map(|found| t.get_with("call-review-taken", "title", &found.title)))
+        .map_err(drop)?
+        .map(|(_, title)| t.get_with("call-review-taken", "title", &title)))
 }
 
 /// `POST /equipe/acervo/exemplares/numeros/revisao`: what would change, or the change when the
