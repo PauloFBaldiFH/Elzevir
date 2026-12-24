@@ -187,6 +187,9 @@ pub enum WriteCommand {
     /// (docs/specs/acquisitions/gifts.md, item 14).
     #[serde(skip)]
     Donors(crate::donors::DonorCommand),
+    /// A change of what enters without a purchase; the entry's note stays out of the log
+    /// (docs/specs/acquisitions/gifts.md, item 26).
+    Gifts(crate::gifts::GiftCommand),
     /// Creates or changes a basket of orders (docs/specs/acquisitions/orders.md).
     Baskets(BasketCommand),
     /// Creates, changes or deletes a basket group (docs/specs/acquisitions/orders.md,
@@ -498,6 +501,8 @@ pub enum WriteOutput {
     Vendors(crate::vendors::VendorOutput),
     /// The result of a donor command.
     Donors(crate::donors::DonorOutput),
+    /// The result of a command of the entries without a purchase.
+    Gifts(crate::gifts::GiftOutput),
     /// A basket command succeeded.
     Baskets(crate::baskets::BasketOutput),
     /// A basket group command succeeded.
@@ -658,6 +663,9 @@ pub enum WriteRefusal {
     /// A donor command was refused.
     #[error(transparent)]
     Donors(#[from] crate::donors::DonorChangeRefusal),
+    /// A command of the entries without a purchase was refused.
+    #[error(transparent)]
+    Gifts(#[from] crate::gifts::GiftChangeRefusal),
     /// A basket command was refused.
     #[error(transparent)]
     Baskets(#[from] crate::baskets::BasketChangeRefusal),
@@ -1120,6 +1128,7 @@ impl WriteCommand {
             Self::Currencies(command) => command.kind(),
             Self::Vendors(command) => command.kind(),
             Self::Donors(command) => command.kind(),
+            Self::Gifts(command) => command.kind(),
             Self::Baskets(command) => command.kind(),
             Self::BasketGroups(command) => command.kind(),
             Self::OrderLines(command) => command.kind(),
@@ -1181,7 +1190,7 @@ impl WriteCommand {
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
             // Koha has none: a gift there is an order (gifts.md, item 13).
-            Self::Donors(_) => Permission::Gifts,
+            Self::Donors(_) | Self::Gifts(_) => Permission::Gifts,
             // Koha: `acquisition.group_manage`, to close into a new group too (orders.md,
             // item 9).
             Self::BasketGroups(_) | Self::Baskets(BasketCommand::Close { group: true, .. }) => {
