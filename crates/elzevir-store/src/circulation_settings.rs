@@ -750,6 +750,19 @@ pub(crate) fn add_suggester_hold_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &[SUGGESTER_HOLD_COLUMN])
 }
 
+/// Whether who grew past the ages of their category goes to the next one by itself
+/// (category-ages.md, item 16); empty means Koha's default, no.
+const AGE_MOVE_COLUMN: [(&str, &str); 1] = [(
+    "category_change_by_age",
+    "ALTER TABLE circulation_settings ADD COLUMN category_change_by_age INTEGER
+         CHECK (category_change_by_age IN (0, 1))",
+)];
+
+/// Migration 306: adds that column when the row lacks it.
+pub(crate) fn add_age_move_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &AGE_MOVE_COLUMN)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -858,6 +871,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         }
         ChoiceKey::ShowPatronFirstName => "show_patron_first_name",
         ChoiceKey::NoticeEmail => "notice_email",
+        ChoiceKey::CategoryChangeByAge => "category_change_by_age",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::ServiceIdle => "service_idle",
@@ -1156,6 +1170,10 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let asks = policy.policy_consent().value.asks();
                 crate::account_closing::impact(connection, at, days, asks)
+            }
+            (ChoiceKey::CategoryChangeByAge, ChoiceValue::Boolean(true)) => {
+                let patrons = crate::age_moves::to_move(connection, at)?;
+                Ok(Some(Impact::PatronsToMove { patrons }))
             }
             (ChoiceKey::ChangeStaffPassword, ChoiceValue::Boolean(true)) => {
                 crate::staff_set_passwords::impact(connection).map(Some)
