@@ -641,3 +641,122 @@ In Elzevir that would undo, in one step, the patron boundary, the audit trail, t
 **What is recommended: one controlled extension point**, `W7-17`. Elzevir tells an address the library registered that something happened: a signed message with the kind of event and the *identifiers*, sent from the queue of effects, tried again, and listed. The outside program asks for the details through the API, with an account whose reach the library set. Outside code never runs inside; it can be late, wrong, or offline, and the desk does not notice. A patron's data never travels in the message. An address on the internal network is refused unless the person who operates the server allows it in `elzevir.toml`. It depends on `U-04`. A sandbox for code inside the server (WebAssembly) was considered and is not recommended now: it is a large surface to keep safe forever for a need nobody has shown.
 
 **CSS alone** was considered apart. It runs no code, but it can hide a warning, imitate a button, and send data out through an address in a style. What the library cannot do today with appearance should become an option of appearance, asked for by name. ADR [0046](../adr/0046-controlled-extension-points.md).
+
+## 11. Order, size, and what fits the stable version
+
+The stable version (`1.0`) closes with evolution wave 4 and its session with people. It depends on none of the seven, and that is worth keeping: each module added to it moves its date.
+
+**What fits `1.0` without moving it:** `W7-01`, `W6-02`, and `W7-02`, ten pull requests. What they wait for is on `main`, they serve the smallest library as much as the largest, and they stay clear of the hold queue and the catalog. `W7-01` belongs there in any case, since building the switch after the modules would mean going back through each one. If wave 4 ends first, `1.0` does not wait for them.
+
+**What comes after:** the rest, in `1.x`, in this order.
+
+| Order | Card | Pull requests | Size | Why here |
+|---|---|---|---|---|
+| 1 | `W7-01` Modules that can be off | 3 | S | Everything stands on it |
+| 2 | `W6-02` Offline circulation by file | 3 | S/M | Protects the desk on the day the server or the network stops. Touches little |
+| 3 | `W7-02` Cash register | 4 | M | A public library that takes money accounts for it daily |
+| | *Stable version, `1.0`* | | | |
+| 4 | `W6-01` Course reserves and reading lists | 5 | M | The first thing a university asks for. The overlay is the smallest change in the rule engine, and it opens the path |
+| 5 | `W6-03` Interlibrary loan | 7 | L | Serves every segment, and copies of articles stand on it |
+| 6 | `H-01a` Recall | 4 | M | Over the queue as it is |
+| 7 | `W7-04`, `W7-05`, `W7-06` Electronic resources | 11 | XL | The largest, with the most value for universities. Useful from the first card |
+| 8 | `H-01b` Item booking | 5 | L | The riskiest: it enters the test of which Item fills a hold. After `U-03`, or in whole days before it |
+| 9 | `W7-03` Point of sale | 3 | S/M | Alone with the account table |
+| 10 | `W7-07`, `W7-08` EDIFACT | 8 | L | Depends on a vendor that few libraries have |
+| 11 | `H-03` Offline in the desktop application | 3 | M | When `W6-02` shows use |
+
+**Fifty-six pull requests** for the seven modules and the switch. The ten evaluated fronts that enter are thirty more, and fit between the others as their dependencies close: `W7-09` and `W7-10` after enabler R; `W7-11` after `W6-03`; `W7-15` after `W4-17`; `H-02`, `W7-12`, `W7-13`, `W7-14`, and `W7-16` when a lane is free; `W7-17` with enabler U. These counts are an estimate from the size of cards of the same kind, not a measure.
+
+**One lane.** The modules go in one lane, "M", one card at a time, one pull request at a time. Its hot files are `schema.rs`, the `Permission` enumeration, `staff-screens.json`, `policy-choices.json`, and the two `main.ftl`. The turn to create a migration is asked for in the shared queue, like every lane, and work of the approved roadmap goes first when both want it.
+
+**No coupling that hinders Turso.** SQLite stays the official engine. Every card keeps to what the store already uses: ordinary tables and unique keys, whole numbers for money, text for moments, one writer. None asks for an extension, a trigger with business rules, a virtual table, or a second file of data.
+
+### Points of coherence Paulo set
+
+| Point | Where it is answered |
+|---|---|
+| Cash uses the account lines and payment type that exist, in cents | [Section 7](#7-cash-register-and-point-of-sale-w7-02-and-w7-03): the line gains only the number of its session |
+| Recall does not break the hold queue | [Section 6](#6-recall-and-item-booking-h-01): a recall is an act on a hold, with no second queue |
+| Sending the same offline file again duplicates nothing, and every conflict shows | [Section 5](#5-offline-circulation-w6-02-and-h-03): identity of the line under a unique key, and a list nothing leaves without an end |
+| Interlibrary loan apart from transit, and ISO 18626 studied | [Section 3](#3-interlibrary-loan-w6-03) |
+| EDIFACT uses the orders, receiving, and invoices of Acquisitions | [Section 8](#8-edifact-with-vendors-w7-07-and-w7-08): another way into the same commands |
+| The temporary rule goes back by itself | [Section 4](#4-course-reserves-and-reading-lists-w6-01): the date decides at the moment of the loan, and no task has to run |
+| One "Online access" | [Section 9](#9-electronic-resources-w7-04-to-w7-06) |
+
+## 12. Suggested destination of each preference
+
+`tools/sysprefs-triage.json` was **not** changed. The change goes with the approval. A preference marked `planejada` becomes `escolha` in the pull request that delivers it.
+
+| Koha preference | Today | Suggested | Note |
+|---|---|---|---|
+| **Interlibrary loan** | | | |
+| `ILLModule`, `CirculateILL`, `ILLCheckAvailability`, `ILLDefaultStaffEmail`, `ILLHiddenRequestStatuses`, `ILLHistoryCheck`, `ILLModuleDisclaimerByType`, `ILLModuleUnmediated`, `ILLSendStaffNotices` | `planejada`, `W6-03` | `planejada`, `W6-03` (unchanged) | Choices of the module |
+| `ILLPartnerCode` | `planejada`, `W6-03` | `regra`, `W6-03` | Partners are a registry, not a patron category |
+| `ILLRequestsTabs` | `planejada`, `W6-03` | `interface` | The queue groups by next step |
+| `AutoILLBackendPriority`, `ILLOpacbackends` | `planejada`, `W6-03` | `plataforma` | They choose among Perl backends |
+| `ILLOpacUnauthenticatedRequest` | `planejada`, `W6-03` | `fora-v1` | Resumes when a library in use receives requests from people it has not registered |
+| **Course reserves** | | | |
+| `UseCourseReserves` | `planejada`, `W6-01` | `planejada`, `W6-01` (unchanged) | The switch of the module |
+| **Recall and booking** | | | |
+| `UseRecalls`, `RecallsMaxPickUpDelay`, `EnableBooking` | `fora-v1` | `planejada`, `H-01` | Two switches and the pickup period |
+| `RecallsLog` | `fixo` | `fixo` (unchanged) | The History always records |
+| **Cash register and point of sale** | | | |
+| `UseCashRegisters`, `RequireCashRegister` | `fora-v1` | `planejada`, `W7-02` | The switch, and "a payment needs an open session" |
+| `EnablePointOfSale` | `fora-v1` | `planejada`, `W7-03` | The switch of the module |
+| `RequirePaymentType`, `AccountAutoReconcile`, `RoundFinesAtPayment` | `escolha`; `fixo` | unchanged | `W2-13` and `W2-28` settled them |
+| `AutoCreditNumber`, `FinePaymentAutoPopup` | `planejada`, `W2-13` | `planejada`, `W7-02` | They name `W2-13`, which is on `main` without them. The number of a receipt and the receipt that opens by itself belong with the register |
+| **EDIFACT** | | | |
+| `EDIFACT` | `fora-v1` | `planejada`, `W7-07` | The switch of the module |
+| `EdifactLSL`, `EdifactLSQ` | `fora-v1` | `regra`, `W7-07` | Data of each vendor's connection |
+| `EdifactInvoiceImport` | `fora-v1` | `regra`, `W7-08` | By vendor and kind of message, review by default |
+| `MarcOrderingAutomation` | `fora-v1` | `planejada`, `W7-08` | One more kind of file from the same folder |
+| **Electronic resources** | | | |
+| `ERMModule` | `fora-v1` | `planejada`, `W7-04` | The switch of the module |
+| `ERMProviders`, `ERMProviderEbscoApiKey`, `ERMProviderEbscoCustomerID` | `fora-v1` | `fora-v1` | Resumes when a library in use has the contract with the service. Its list comes by KBART meanwhile |
+| **Networks** | | | |
+| `StockRotation`, `UseLibraryFloatLimits` | `fora-v1` | `planejada`, `W7-09` |  |
+| `UseCirculationDesks` | `fora-v1` | `regra`, `W7-10` | Desks are data of the branch: the second one makes the choice appear |
+| `UseTransportCostMatrix`, `LocalHoldsPriority`, `LocalHoldsPriorityItemControl`, `LocalHoldsPriorityPatronControl` | `fora-v1` | `fora-v1` (unchanged) | ADR 0033 |
+| **Services** | | | |
+| `ArticleRequests`, `ArticleRequestsMandatoryFields`, `ArticleRequestsMandatoryFieldsItemOnly`, `ArticleRequestsMandatoryFieldsRecordOnly`, `ArticleRequestsSupportedFormats` | `fora-v1` | `planejada`, `W7-11` |  |
+| `ArticleRequestsLinkControl`, `ArticleRequestsOpacHostRedirection` | `fora-v1` | `interface`, with `W7-11` | The link shows where a copy can be asked for, and a part leads to its host |
+| `HouseboundModule` | `fora-v1` | `planejada`, `W7-12` |  |
+| `CurbsidePickup` | `fora-v1` | `fora-v1` | Resumes when a library in use works by appointment |
+| `WebBasedSelfCheck`, `SelfCheckInModule`, `SelfCheckoutByLogin`, `SelfCheckTimeout`, `SelfCheckInTimeout`, `SelfCheckReceiptPrompt`, `SelfCheckAllowByIPRanges`, `SCOAllowCheckin`, `SCOBatchCheckoutsValidCategories`, `SCOLoadCheckoutsByDefault`, `SCOLoadHoldsByDefault`, `AllowItemsOnHoldCheckoutSCO`, `FineNoRenewalsBlockSelfCheckRenew`, `OpacTrustedCheckout` | `fora-v1` | `planejada`, `H-02` | Choices of the station |
+| `AutoSelfCheckAllowed`, `AutoSelfCheckID`, `AutoSelfCheckPass` | `fora-v1` | `interface`, with `H-02` | The station is authorized as a device; no staff password stays in it |
+| `ShowPatronImageInWebBasedSelfCheck` | `fora-v1` | `fora-v1` | Resumes with the photo of patrons (card `X-02`) |
+| `SCOUserCSS`, `SCOUserJS`, `SelfCheckInUserCSS`, `SelfCheckInUserJS` | `plataforma` | unchanged | No code of the library in a page |
+| **Collection** | | | |
+| `BundleLostValue`, `BundleNotLoanValue` | `fora-v1` | `regra`, `W7-13` | A piece of a kit has a state of its own, not a not-for-loan number |
+| `EnableItemGroups`, `EnableItemGroupHolds` | `fora-v1` | `planejada`, `W7-14` | Hold by volume |
+| `OAI-PMH:HarvestEmailReport` | `fora-v1` | `planejada`, `W7-15` |  |
+| `PreservationModule`, `PreservationNotForLoanDefaultTrainIn`, `PreservationNotForLoanWaitingListIn` | `fora-v1` | `fora-v1` (unchanged) |  |
+| **OPAC** | | | |
+| `HTML5MediaEnabled`, `HTML5MediaExtensions` | `fora-v1` | `planejada`, `W7-16` |  |
+| `HTML5MediaYouTube` | `fora-v1` | `fixo` | Always a link, never a frame of a third party |
+| `OPACComments`, `OpacShowRecentComments`, `OpacStarRatings`, `ShowReviewer`, `ShowReviewerPhoto` | `fora-v1` | `fora-v1` (unchanged) | Paulo, 2026-12-22 |
+| `TagsEnabled`, `TagsExternalDictionary`, `TagsInputOnDetail`, `TagsInputOnList`, `TagsModeration`, `TagsShowOnDetail`, `TagsShowOnList` | `fora-v1` | `fixo` | No readers' tags: lists, local subjects and free terms serve. The switch exports what a Koha has |
+| `OPACPlayMusicalInscripts`, `OPACShowMusicalInscripts` | `fora-v1` | `fora-v1` (unchanged) |  |
+| `OPACOverDrive`, `OverDriveAuthName`, `OverDriveCirculation`, `OverDriveClientKey`, `OverDriveClientSecret`, `OverDriveLibraryID`, `OverDrivePasswordRequired`, `OverDriveUsername`, `OverDriveWebsiteID` | `fora-v1` | `fora-v1` | The condition says what is missing: borrowing inside our OPAC. Finding the title is served by `W7-04` |
+| **Extensions** | | | |
+| `IntranetUserCSS`, `IntranetUserJS`, `OPACUserCSS`, `OPACUserJS`, `OpacAdditionalStylesheet` | `interface` | `interface` (unchanged) | Appearance. ADR 0046 |
+That is 113 preferences looked at. The remaining Block B entries of the triage, those of paid services (Syndetics, NoveList, LibraryThing, Babeltheque) and of telephone notices, are not part of the request and stay as they are.
+
+## 13. What the oracle has to prove
+
+For stage 2, card by card, before the rule is written. Everything with fictional rows, inside a transaction undone at the end, as the recordings in `tools/koha-parity/` do, or after a backup of the oracle's database that is restored and compared.
+
+| Card | Scenarios |
+|---|---|
+| `W6-01` | Course on and off; the Item in two courses; the Item edited meanwhile; stored and current values as the migration reads them |
+| `W6-02` | The four checkouts, the return, and the payment of the queue; the due date from a past time; the same file twice, as the record of the defect not reproduced |
+| `W6-03` | Forced due date; the state after check-in, with one and with two requests on the record; what the limits count |
+| `H-01a` | The shortened date and when it is not shortened; the fine; renewal; checkout by another; **one Item with a recall and a hold**; expiry |
+| `H-01b` | Overlap at the start, at the end, inside and around; days before and after; early checkout; a confirmed checkout over somebody else's booking |
+| `W7-02`, `W7-03` | What a cash-up adds, with payments, refunds, payouts, and voids; an anonymous sale and its refund |
+| `W7-04` | What one KBART file creates, and the same file again; COUNTER sums by month |
+| `W7-07`, `W7-08` | The sample files of Koha's tests: lines, prices, funds, quantities; the text of an order, **without sending it** |
+| `W7-09` | The next stage of a rota; the branch chosen by the limits, with and without a tie |
+| `W7-11`, `W7-13`, `W7-14` | Limit and fee of a copy; check-in of a kit with a piece missing; a hold on a group of volumes in a queue with ordinary holds |
+
+**A condition to settle first.** Nothing that could send mail, an order, or a request leaves the oracle until its isolation is confirmed. Recording never needs to send: the notice waiting in the queue, the text of the order, and the state of the request are read in the database. If a card ever needed a real connection, it stops and asks.
