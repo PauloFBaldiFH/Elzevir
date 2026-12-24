@@ -10,6 +10,7 @@ mod described;
 mod field;
 mod filter;
 mod joins;
+mod published;
 mod show;
 #[cfg(test)]
 mod tests;
@@ -27,6 +28,7 @@ use crate::staff::Permission;
 pub use described::{RESOURCE, WordRule};
 pub use field::names;
 use joins::Builder;
+pub use published::{Published, Storage, columns, key, published, rows, storage};
 pub use text::{FUNCTIONS, MAIN_CLASS, NumberRule, Rule, YEAR};
 
 /// Columns the values of one field can make at most, all measures together.
@@ -230,17 +232,21 @@ pub fn compile_across(
     compile_under(filled, access, DECLARED, heads)
 }
 
-/// Where the compiler learns what an account may read. Always the model, except in the tests
-/// of an entity with a scope that no entity of the model has yet.
+/// Where the compiler learns what an account may read. Always the model for a block report,
+/// except in the tests of an entity with a scope that no entity of the model has yet; the
+/// relations of SQL open a patron without its personal columns.
 #[derive(Clone, Copy)]
 struct Rules {
     scope: fn(&'static Entity) -> Scope,
     exposure: fn(&'static Field) -> Exposure,
+    /// What an account needs to read any row.
+    needs: fn(&'static Entity) -> Option<Permission>,
 }
 
 const DECLARED: Rules = Rules {
     scope: |entity| entity.scope,
     exposure: |field| field.exposure,
+    needs: |entity| entity.needs,
 };
 
 fn compile_under(

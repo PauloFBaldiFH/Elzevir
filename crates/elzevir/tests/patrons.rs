@@ -64,6 +64,7 @@ mod refusal_pages;
 mod renewals_on_the_opac;
 mod report_favorites;
 mod report_questions;
+mod return_claims_page;
 mod shelf_pickup;
 mod shelf_sessions;
 mod store_access;
