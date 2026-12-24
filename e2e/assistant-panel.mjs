@@ -55,7 +55,7 @@ function record(title) {
 function library() {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-assistant-"));
   writeFileSync(join(dir, "elzevir.lock"), "");
-  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing", "--circulation"], {
+  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing", "--circulation", "--report-studio"], {
     env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
   });
   writeFileSync(join(dir, "records.mrc"), Buffer.concat(["Fictional porch", "Fictional bridge"].map(record)));
