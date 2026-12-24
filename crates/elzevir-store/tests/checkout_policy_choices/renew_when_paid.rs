@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Renewing a late loan whose whole fine is paid, against the cases recorded on the Koha
 //! oracle by `tools/koha-parity/renew_when_paid.pl` (docs/specs/circulation/renewal.md,
-//! item 6c).
+//! item 6d).
 
 use elzevir_app::accounts::{ManualEntry, PaidRenewal, SendId, UseCredits};
 use elzevir_domain::account::ManualKind;
