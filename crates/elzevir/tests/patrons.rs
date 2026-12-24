@@ -2397,7 +2397,11 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     assert_status(&request(addr, "POST", path, &form, "csrf=x"), 403);
     let saved = post("format=save&name=Current");
     assert_status(&saved, 303);
+    // A report of the catalog opens by running; its blocks are one link away.
     let opened = request(addr, "GET", &format!("{path}?id=1"), &design, "");
+    assert_status(&opened, 303);
+    assert!(opened.contains(&format!("location: {path}/1/rodar")));
+    let opened = request(addr, "GET", &format!("{path}/1/montar"), &design, "");
     assert_status(&opened, 200);
     assert!(opened.contains("name=\"revision\" value=\"1\""));
     assert_status(&post("format=save&name=Updated&id=1&revision=1"), 303);
@@ -2461,12 +2465,11 @@ fn check_inventory_templates(
     let relations = get("template=work_relations", designer);
     assert_status(&relations, 200);
     assert!(
-        relations.contains("Relationships between Works")
-            && relations.contains("relation_property")
+        relations.contains("Relationships between Works") && relations.contains("work_relation")
     );
     let subjects = get("template=subjects", designer);
     assert_status(&subjects, 200);
-    assert!(subjects.contains("Catalog subjects") && subjects.contains("has_assignments"));
+    assert!(subjects.contains("Catalog subjects") && subjects.contains("report-board"));
     let holding = get("template=holding_branch&branch=2", designer);
     assert_status(&holding, 200);
     assert!(holding.contains("Items by holding branch"));
@@ -2474,7 +2477,10 @@ fn check_inventory_templates(
     let branch = get("template=owning_branch&branch=2", designer);
     assert_status(&branch, 200);
     assert!(branch.contains("Items by owning branch"));
-    assert!(branch.contains(r#"name="value" value="2""#));
+    assert!(
+        branch.contains("{&#34;equal&#34;:{&#34;number&#34;:2}}"),
+        "{branch}"
+    );
     assert!(branch.contains(r#"name="revision" value="0""#));
     assert_status(&get("template=owning_branch&branch=0", designer), 400);
     assert_status(&get("template=owning_branch", designer), 400);
@@ -2544,7 +2550,9 @@ fn check_revoked_report_grants(
     assert_status(&history("2/definicao?revision=1"), 403);
     assert_status(&history("2/historico?revision=2"), 404);
     assert_status(&history("3/historico?revision=1"), 404);
-    assert_status(&history("2/historico?revision=1&edit=true"), 200);
+    assert_status(&history("2/historico?revision=1&edit=true"), 303);
+    assert_status(&history("2/montar?revision=1"), 200);
+    assert_status(&history("2/montar?revision=2"), 404);
     assert_status(&history("2/historico?revision=2&edit=true"), 404);
     assert_status(&history("3/historico?revision=1&edit=true"), 404);
     let copy = |id, rev| {

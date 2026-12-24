@@ -6,6 +6,7 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{RenewRefusal, RenewRequest, Renewed, checked_barcode};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
+use elzevir_app::tasks::Task;
 use elzevir_domain::account::{CreditType, DebitType, OverdueStatus};
 use elzevir_domain::auto_renewal::{AutoRenewal, RunResult, auto_renewal};
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
@@ -661,7 +662,7 @@ pub(crate) fn auto_renew(
     policy: &CirculationPolicy,
 ) -> Applied {
     let (mut renewed, mut refused) = (0, 0);
-    if first_run_today(connection, "auto_renewals", now.date()).map_err(storage)? {
+    if first_run_today(connection, Task::AutoRenewals.as_str(), now.date()).map_err(storage)? {
         let rules = read_rules(connection).map_err(storage)?;
         let items: Vec<i64> = connection
             .prepare(
