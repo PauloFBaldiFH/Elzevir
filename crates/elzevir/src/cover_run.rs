@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The hourly lookup of covers in the outside sources while the server is up
-//! (docs/specs/catalog/covers.md, items 20 to 31). The first run waits ten minutes after
-//! the server starts, so a server opened for a moment, as in a test, asks nobody.
+//! (docs/specs/catalog/covers.md, items 20 to 31), one of the server's tasks
+//! (docs/specs/operations/tasks.md, item 2).
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -13,15 +13,12 @@ use elzevir_app::cover_lookup::{
     StoppedSources, look_up,
 };
 use elzevir_app::covers::{CoverCommand, CoverOutput};
+use elzevir_app::tasks::TaskEnd;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_store::ElzevirStore;
 
 use crate::covers_config::CoverSettings;
 
-/// How long after the start the first run waits.
-const FIRST: Duration = Duration::from_mins(10);
-/// How long between runs.
-const EVERY: Duration = Duration::from_hours(1);
 /// The least time between two requests (item 23).
 const PACE: Duration = Duration::from_secs(1);
 /// How long one request may take (item 23).
@@ -303,50 +300,41 @@ const fn stop_name(stop: RunStop) -> &'static str {
     }
 }
 
-/// Runs the lookups every hour until shutdown; nothing when no source is on (edge case 16).
-pub(crate) async fn run(
-    store: Arc<ElzevirStore>,
-    settings: CoverSettings,
-    instance: String,
-    mut shutdown: tokio::sync::watch::Receiver<bool>,
-) {
-    if settings.sources.is_empty() {
-        return;
-    }
+/// The hour's lookups in the sources that are on. The covers found were handled, and the
+/// titles looked up without one were left; the run failed when no source answered or the
+/// catalog could not be read or written.
+pub(crate) async fn look(
+    store: &Arc<ElzevirStore>,
+    settings: &CoverSettings,
+    instance: &str,
+) -> TaskEnd {
     let Ok(agent) = crate::http_client::secure_agent(5, TIMEOUT) else {
-        crate::logging::covers_looked(&instance, 0, 0, "stopped", "");
-        return;
+        crate::logging::covers_looked(instance, 0, 0, "stopped", "");
+        return TaskEnd::FAILED;
     };
-    let user_agent = user_agent(settings.contact.as_deref());
-    let mut wait = FIRST;
-    loop {
-        tokio::select! {
-            () = tokio::time::sleep(wait) => {}
-            changed = shutdown.changed() => {
-                if changed.is_err() || *shutdown.borrow() {
-                    return;
-                }
-            }
-        }
-        wait = EVERY;
-        let store = Arc::clone(&store);
-        let mut network = Network::for_run(agent.clone(), user_agent.clone());
-        let sources = settings.sources.clone();
-        let ran = tokio::task::spawn_blocking(move || {
-            let ran = run_once(&store, &mut network, &sources);
-            let outcome = ran.outcome(&sources);
-            (ran, outcome)
-        })
-        .await;
-        if let Ok((ran, outcome)) = ran {
-            crate::logging::covers_looked(
-                &instance,
-                u64::try_from(ran.looked).unwrap_or(u64::MAX),
-                u64::try_from(ran.kept).unwrap_or(u64::MAX),
-                outcome,
-                &ran.failures(),
-            );
-        }
+    let mut network = Network::for_run(agent, user_agent(settings.contact.as_deref()));
+    let (store, sources) = (Arc::clone(store), settings.sources.clone());
+    let ran = tokio::task::spawn_blocking(move || {
+        let ran = run_once(&store, &mut network, &sources);
+        let outcome = ran.outcome(&sources);
+        (ran, outcome)
+    })
+    .await;
+    let Ok((ran, outcome)) = ran else {
+        return TaskEnd::FAILED;
+    };
+    let count = |count: usize| u64::try_from(count).unwrap_or(u64::MAX);
+    crate::logging::covers_looked(
+        instance,
+        count(ran.looked),
+        count(ran.kept),
+        outcome,
+        &ran.failures(),
+    );
+    TaskEnd {
+        done: !matches!(outcome, "storage" | "stopped"),
+        handled: count(ran.kept),
+        left_out: count(ran.looked.saturating_sub(ran.kept)),
     }
 }
 

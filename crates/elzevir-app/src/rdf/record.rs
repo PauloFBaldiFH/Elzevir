@@ -508,6 +508,7 @@ pub(super) mod tests {
             enumeration: Some("v. 12".into()),
             chronology: Some("2020".into()),
             acquired_on: Some("2020-03-01".to_owned()),
+            source: Some(elzevir_domain::acquisitions::gift::ItemSource::Gift),
             status: ItemStatus::default(),
             description: Description::default(),
         };
@@ -520,6 +521,7 @@ pub(super) mod tests {
             collection: None,
             copy_number: None,
             acquired_on: None,
+            source: None,
             status: ItemStatus {
                 lost: 1,
                 restricted: 2,

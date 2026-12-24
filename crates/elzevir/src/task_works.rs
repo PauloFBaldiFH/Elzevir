@@ -10,19 +10,25 @@ use std::time::Duration;
 
 use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::patrons::Retention;
+use elzevir_app::search::SearchIndex;
 use elzevir_app::serial_issues::LateNumbering;
 use elzevir_app::staff::StaffId;
-use elzevir_app::tasks::{AskedRun, Task, TaskEnd, TaskRunner, TaskSchedule, TaskSwitch};
+use elzevir_app::tasks::{
+    AskedRun, IndexState, Task, TaskEnd, TaskRunner, TaskSchedule, TaskSwitch,
+};
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_store::ElzevirStore;
 use jiff::tz::TimeZone;
 use jiff::{SignedDuration, Timestamp, Zoned};
 
 use crate::bin_purge_run::{self, Asked};
+use crate::covers_config::CoverSettings;
+use crate::health::Probe;
 use crate::import_config::ImportRetention;
 use crate::logging::{self, Event};
+use crate::task_copies::Copies;
 use crate::task_runs::{Tasks, Tried};
-use crate::{age_run, import_expiry_run, late_issues_run, overdue_run};
+use crate::{age_run, cover_run, import_expiry_run, late_issues_run, overdue_run};
 
 /// How long between the tries of a task.
 const EVERY: Duration = Duration::from_hours(1);
@@ -51,6 +57,15 @@ const ROUND: [Task; 14] = [
     Task::LongOverdue,
 ];
 
+/// The tasks that wait [`FIRST`] after the start, each in a loop of its own: a slow outside
+/// source of covers holds no other task.
+const LATER: [Task; 4] = [
+    Task::LateIssues,
+    Task::BinPurge,
+    Task::ImportBatches,
+    Task::Covers,
+];
+
 /// What the tasks need of the installation's settings.
 pub(crate) struct WorkSettings {
     /// The library's time zone.
@@ -71,6 +86,8 @@ pub(crate) struct WorkSettings {
     pub data_dir: PathBuf,
     /// How long a staged import batch stays.
     pub import_retention: ImportRetention,
+    /// The outside sources of covers; without one the task is off.
+    pub covers: CoverSettings,
 }
 
 /// Every task of this server.
@@ -87,6 +104,22 @@ pub(crate) struct Works {
     running: BTreeMap<Task, tokio::sync::Mutex<()>>,
     /// Turns true when the server is closing.
     closing: tokio::sync::watch::Receiver<bool>,
+}
+
+/// What the installation's file decides about whether a task runs.
+#[derive(Clone, Copy)]
+struct Set {
+    long_overdue: bool,
+    covers: bool,
+}
+
+impl WorkSettings {
+    fn set(&self) -> Set {
+        Set {
+            long_overdue: self.long_overdue.is_some(),
+            covers: !self.covers.sources.is_empty(),
+        }
+    }
 }
 
 impl Works {
@@ -118,7 +151,7 @@ impl Works {
         runtime: &tokio::runtime::Runtime,
     ) -> Vec<tokio::task::JoinHandle<()>> {
         let mut loops = vec![runtime.spawn(round(Arc::clone(self)))];
-        for task in [Task::LateIssues, Task::BinPurge, Task::ImportBatches] {
+        for task in LATER {
             loops.push(runtime.spawn(later(Arc::clone(self), task)));
         }
         loops
@@ -168,8 +201,8 @@ impl Works {
     /// Whether the library wants `task` to run at `at`.
     async fn asked(&self, task: Task, at: &Zoned) -> TaskSwitch {
         let (store, now) = (Arc::clone(&self.store), at.timestamp());
-        let overdue = self.settings.long_overdue.is_some();
-        tokio::task::spawn_blocking(move || switch(&store, overdue, task, now))
+        let set = self.settings.set();
+        tokio::task::spawn_blocking(move || switch(&store, set, task, now))
             .await
             .unwrap_or(TaskSwitch::Unread)
     }
@@ -216,6 +249,10 @@ impl Works {
                 import_expiry_run::remove(&settings.data_dir, settings.import_retention, instance)
                     .await
             }
+            Task::Covers => cover_run::look(store, &settings.covers, instance).await,
+            // The operations worker makes the copies, and nothing here begins them
+            // (`task_copies.rs`).
+            Task::Backup | Task::RemoteCopy => TaskEnd::FAILED,
         }
     }
 
@@ -246,7 +283,7 @@ impl Works {
 }
 
 /// Whether the library wants `task` to run `now` (item 11).
-fn switch(store: &ElzevirStore, long_overdue: bool, task: Task, now: Timestamp) -> TaskSwitch {
+fn switch(store: &ElzevirStore, set: Set, task: Task, now: Timestamp) -> TaskSwitch {
     let on = |on: bool| if on { TaskSwitch::On } else { TaskSwitch::Off };
     match task {
         Task::ExpiredHolds
@@ -265,7 +302,8 @@ fn switch(store: &ElzevirStore, long_overdue: bool, task: Task, now: Timestamp) 
                 _ => policy.hold_reminder_days().value > 0,
             })
         }
-        Task::LongOverdue => on(long_overdue),
+        Task::LongOverdue => on(set.long_overdue),
+        Task::Covers => on(set.covers),
         Task::BinPurge => match bin_purge_run::asked(store, now) {
             Asked::Until(_) => TaskSwitch::On,
             Asked::No => TaskSwitch::Off,
@@ -320,37 +358,72 @@ pub(crate) struct Runner {
     works: Arc<Works>,
     /// Where the run a staff member asks for goes on.
     runtime: tokio::runtime::Handle,
+    copies: Copies,
+    /// The catalog's index, which the others follow in the same round.
+    index: Arc<dyn SearchIndex>,
+    probe: Arc<Probe>,
 }
 
 impl Runner {
-    /// The door to `works`, whose asked runs go on in `runtime`.
-    pub(crate) fn new(works: &Arc<Works>, runtime: &tokio::runtime::Runtime) -> Self {
+    /// The door to `works`, whose asked runs go on in `runtime`, to the copies, and to how
+    /// the index is, as `probe` last saw it.
+    pub(crate) fn new(
+        works: &Arc<Works>,
+        runtime: &tokio::runtime::Runtime,
+        copies: Copies,
+        (index, probe): (Arc<dyn SearchIndex>, Arc<Probe>),
+    ) -> Self {
         Self {
             works: Arc::clone(works),
             runtime: runtime.handle().clone(),
+            copies,
+            index,
+            probe,
         }
     }
 }
 
 impl TaskRunner for Runner {
     fn switch(&self, task: Task) -> TaskSwitch {
-        let overdue = self.works.settings.long_overdue.is_some();
-        switch(&self.works.store, overdue, task, Timestamp::now())
+        if !task.has_runs() {
+            return self.copies.switch(task);
+        }
+        let set = self.works.settings.set();
+        switch(&self.works.store, set, task, Timestamp::now())
     }
 
     fn schedule(&self, task: Task) -> TaskSchedule {
+        let up_since = self.works.up_since;
+        if !task.has_runs() {
+            return self.copies.schedule(task, up_since, Timestamp::now());
+        }
         let next = self
             .works
             .next
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
         TaskSchedule {
-            up_since: self.works.up_since,
+            up_since,
             next: next.get(&task).copied(),
+            expected: None,
         }
     }
 
+    fn index(&self) -> Option<IndexState> {
+        let cursor = self.index.cursor().ok()?;
+        Some(IndexState {
+            waiting: self.works.store.effects_after(cursor).ok()?.into(),
+            failed: self.probe.index_failed(),
+        })
+    }
+
     fn run_now(&self, task: Task, staff: StaffId) -> AskedRun {
+        match task {
+            Task::Backup => return self.copies.back_up(&self.works.store, staff, PATIENCE),
+            // It follows the backup, or its own plan.
+            Task::RemoteCopy => return AskedRun::Off,
+            _ => {}
+        }
         let (send, receive) = std::sync::mpsc::sync_channel(1);
         let works = Arc::clone(&self.works);
         self.runtime.spawn(async move {

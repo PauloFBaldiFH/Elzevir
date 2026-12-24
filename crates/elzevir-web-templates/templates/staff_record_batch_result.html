@@ -8,14 +8,21 @@
 <p class="muted">{{ who }}</p>
 {% if let Some(stopped) = stopped %}<p class="form-alert" role="alert">{{ stopped }}</p>{% endif %}
 <ul><li><strong>{{ changed }}</strong></li>{% if let Some(count) = right %}<li>{{ count }}</li>{% endif %}<li class="muted">{{ asked }}</li></ul>
+{% if let Some(who) = undone %}<p role="status"><strong>{{ who }}</strong></p>{% endif %}
+{% if let Some(count) = back %}<p>{{ count }}</p>{% endif %}
+{% if let Some(url) = undo_url %}<p><a class="button-link" href="{{ url }}">{{ t.get("record-batch-undo") }}</a></p>{% endif %}
+{% if !stayed.is_empty() %}
+<h2>{{ t.get("record-batch-stayed-title") }}</h2>
+{% let records = stayed %}{% include "record_batch_left.html" %}
+{% endif %}
+{% if !partly.is_empty() %}
+<h2>{{ t.get("record-batch-partly-title") }}</h2>
+{% let records = partly %}{% include "record_batch_left.html" %}
+{% endif %}
 {% if !left.is_empty() %}
 <h2>{{ t.get("record-batch-left-title") }}</h2>
-<table>
-  <thead><tr><th scope="col">{{ t.get("record-batch-record") }}</th><th scope="col">{{ t.get("record-batch-why") }}</th></tr></thead>
-  <tbody>{% for record in left %}<tr><th scope="row">{% if let Some(href) = record.href %}<a href="{{ href }}">{{ record.title }}</a>{% else %}{{ record.title }}{% endif %}</th><td>{{ record.why }}</td></tr>
-  {% endfor %}</tbody>
-</table>
+{% let records = left %}{% include "record_batch_left.html" %}
 {% endif %}
-<p><a href="/equipe/acervo">{{ t.get("record-batch-to-catalog") }}</a></p>
+<p><a href="/equipe/acervo/registros/lotes">{{ t.get("record-batches-title") }}</a> · <a href="/equipe/acervo">{{ t.get("record-batch-to-catalog") }}</a></p>
 </div>
 {% endblock %}
