@@ -1,9 +1,17 @@
--- Undo migration 318 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
+-- Undo migration 321 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
 ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
 ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;
 ALTER TABLE staff_settings DROP COLUMN session_minutes;
 ALTER TABLE staff_settings DROP COLUMN wrong_passwords_before_wait;
 ALTER TABLE circulation_settings DROP COLUMN allow_held_item_checkout;
+-- Undo migration 320 (the templates of changes). The rows of the batches stay as they are:
+-- the next statements drop them.
+DROP TABLE change_templates;
+-- Undo migration 319 (the texts of the contents in other languages).
+DROP TABLE content_translations;
+-- Undo migration 318 (how the servers records are copied from have been answering).
+DROP TABLE source_server_days;
+DROP TABLE source_server_health;
 -- Undo migration 317 (the choices about closed days, overdue restrictions, renewals and withdrawing).
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
 ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
@@ -358,7 +366,6 @@ DELETE FROM staff_permissions WHERE permission IN
 DELETE FROM staff_profile_permissions WHERE permission IN
     ('operate_desk', 'manage_restrictions', 'circulation_back_office', 'receive_payments', 'write_off');
 -- Undo migration 231 (its columns go with `circulation_settings` below).
--- Undo migration 230 (its columns go with `circulation_settings` below).
 -- Undo migration 229 (its column goes with `circulation_settings` below).
 -- Undo migration 228 (Studio runs index).
 DROP INDEX audit_report_runs;

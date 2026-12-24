@@ -1331,7 +1331,15 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_renew_with_copies_columns`,
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
-    // 318: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // 318: how the servers records are copied from have been answering (copy-cataloging.md,
+    // items 17 to 21).
+    include_str!("source_server_health.sql"),
+    // 319: what the contents say in other languages (language.md, item 16).
+    include_str!("content_translations.sql"),
+    // 320: templates of changes, and batches whose images can go (record-batches.md, items 42
+    // to 50); `record_batches.emptied_at` is added by `change_templates::add_column`.
+    include_str!("change_templates.sql"),
+    // 321: the choices about held Items, sign-ins, long overdues and scanned barcodes
     // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
     // `circulation_settings::add_held_items_columns`,
     // `circulation_settings::add_sign_in_columns`,
@@ -1537,8 +1545,10 @@ const OPAC_LANGUAGES_VERSION: i64 = 313;
 const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
 const LOAN_ENDS_VERSION: i64 = 317;
+/// Migration that adds when a batch of records was emptied, a column added when missing.
+const CHANGE_TEMPLATES_VERSION: i64 = 320;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
-const DESK_CHOICES_VERSION: i64 = 318;
+const DESK_CHOICES_VERSION: i64 = 321;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1868,6 +1878,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_renew_with_copies_columns(connection)?;
             crate::circulation_settings::add_block_withdrawing_columns(connection)?;
         }
+        CHANGE_TEMPLATES_VERSION => crate::change_templates::add_column(connection)?,
         DESK_CHOICES_VERSION => {
             crate::circulation_settings::add_held_items_columns(connection)?;
             crate::circulation_settings::add_sign_in_columns(connection)?;
