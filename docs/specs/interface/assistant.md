@@ -207,7 +207,9 @@ same text the privacy policy carries.
    with another request. A request whose end is unknown counts. A question
    with a key of the person's own does not (item 2.11).
 3. Use is recorded by function and by operator, with input and output
-   tokens as the provider reports them. Absent counts are shown as
+   tokens as the provider reports them. The input shown is everything the
+   model read, and beside it how much of that came from the provider's
+   cache, which costs less (section 4, item 18). Absent counts are shown as
    unknown. The record is the audit log: no second table holds it.
    `/equipe/admin/ia/uso` shows it for today and for the last 7, 30 or 90
    days, one line per person and function, to whoever has the system
@@ -427,7 +429,8 @@ without both knowing it.
    result already reduced (for a record: reference, title, first
    contributor and year).
 3. A turn has a ceiling of time, two minutes, and of tokens: after
-   100,000 tokens reported by the provider it asks for nothing more. Each
+   100,000 tokens reported by the provider it asks for nothing more. What
+   the provider read from its cache counts too. Each
    reply has at most 4,096 tokens, which also count the reasoning of the
    model. What was found before the ceiling still shows.
 4. A few exchanges run at once for an institution; the next ones wait in
@@ -487,6 +490,21 @@ without both knowing it.
 17. **The chosen patron** reaches the model in a line like the one of item
    15, as `p1`, and nothing else of the patron does. The mark `[p1]` never
    shows in the text.
+18. **What repeats costs less.** Each step of a turn sends the
+   instructions, the tools and the conversation again, because the
+   provider keeps nothing between requests. Providers charge less for a
+   beginning that they read a few minutes before.
+   - In Anthropic Messages, each request marks two points for this cache:
+     the end of the instructions, which are after the tools, and the end
+     of the conversation so far. The marks are of the request and never
+     enter the history.
+   - In Chat Completions there is nothing to mark: the providers that
+     have a cache apply it by themselves.
+   - Both depend on a request beginning exactly as the one before it.
+     The instructions and the tools have no date, name or count, and the
+     conversation only grows, until its oldest turn leaves (item 2).
+   - The cache is the provider's, lasts minutes, and holds nothing that
+     was not in the request anyway.
 
 ## 5. Tools
 
