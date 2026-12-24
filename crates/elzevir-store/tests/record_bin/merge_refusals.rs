@@ -204,7 +204,8 @@ fn everything_that_stands_in_the_way_of_undoing_is_named_at_once() {
     library.write(&format!(
         "UPDATE subscriptions SET instance_id = {third};
          UPDATE order_lines SET instance_id = {third};
-         UPDATE suggestions SET instance_id = {third};"
+         UPDATE suggestions SET instance_id = {third};
+         UPDATE gift_titles SET instance_id = {third};"
     ));
     library.describe(third_block, Vec::new());
 
@@ -218,6 +219,7 @@ fn everything_that_stands_in_the_way_of_undoing_is_named_at_once() {
             Standing::Subscription(1),
             Standing::OrderLine(9),
             Standing::Suggestion(5),
+            Standing::GiftTitle(13),
             Standing::Named(third_block),
         ]))
     );

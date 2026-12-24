@@ -1149,6 +1149,11 @@ fn relink_item(
             unfits.link(MissingLink::OrderLine);
         }
     }
+    if let Some(source) = item.source
+        && !crate::gifts::restore_source(connection, item.id, item.instance, source)?
+    {
+        unfits.link(MissingLink::GiftTitle);
+    }
     for place in &item.label_batches {
         let joined = connection.execute_cached(
             "INSERT INTO label_batch_entries (batch_id, position, item_id)

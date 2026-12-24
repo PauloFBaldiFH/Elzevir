@@ -24,7 +24,7 @@
     |---|---|
     | Items | They move with everything that names them: loans, item-level holds, transfers, labels, statuses, order and serial links. An Item keeps its number, barcode and state |
     | Holds on the record | They move, and the queue is ordered again (item 6) |
-    | Subscriptions, order lines (cancelled ones too), purchase suggestions | They move |
+    | Subscriptions, order lines (cancelled ones too), purchase suggestions, titles of gifts and exchanges | They move |
     | Lists | Each place moves. In a list that has both, the kept one's place stays and the other goes with the absorbed record |
     | Covers | They go after the covers of the kept one. A cover link moves when the kept one has neither cover nor link |
     | The deposit in the repository | It moves with its files and its identifier |
@@ -57,7 +57,7 @@
 17. **What stands in the way**, all listed at once:
     - a part of the kept record that the merge changed and that changed since;
     - the kept record is gone, or was itself absorbed: that merge is undone first;
-    - an Item, a subscription, an order line, a suggestion or the deposit that is now with a third record, or an Item in the bin;
+    - an Item, a subscription, an order line, a suggestion, a title of a gift or the deposit that is now with a third record, or an Item in the bin;
     - a hold that waits for pickup or is in transit with an Item of the other record;
     - another entity whose changed statements changed since;
     - the merge was undone already, or its manifest was deleted for good.
