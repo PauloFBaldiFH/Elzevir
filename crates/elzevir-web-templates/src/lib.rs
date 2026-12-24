@@ -187,7 +187,7 @@ pub use ai_settings::{
     AiUseShown, CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings,
     StaffOwnKey,
 };
-pub use appearance::{CarouselGroup, LanguagesGroup, StaffAppearance};
+pub use appearance::{CarouselGroup, FormsGroup, LanguagesGroup, StaffAppearance};
 pub use board::{ArrivalRow, ArrivalsCard, BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
@@ -530,6 +530,7 @@ use std::sync::{Arc, RwLock};
 
 use askama::Template;
 use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
+use elzevir_domain::written_forms::{DateForm, TimeForm, WrittenForms};
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentResource, FluentValue};
 use unic_langid::{LanguageIdentifier, langid};
@@ -572,6 +573,8 @@ struct Site {
     // The language the library writes in, which its staff interface is in.
     library: Language,
     languages: RwLock<LanguagesOffered>,
+    // How the library writes dates, times and amounts (docs/specs/opac/written-forms.md).
+    forms: RwLock<WrittenForms>,
     brand: RwLock<Brand>,
     // Whether the institution has the repository, which adds the Repository scope to the
     // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
@@ -590,6 +593,7 @@ impl Site {
                 languages: OpacLanguages::only(language),
                 selector: LanguageSelector::default(),
             }),
+            forms: RwLock::default(),
             brand: RwLock::default(),
             repository: AtomicBool::default(),
             public_lists: AtomicBool::default(),
@@ -867,6 +871,48 @@ impl I18n {
             .languages
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = offered;
+    }
+
+    /// How the library writes dates, times and amounts now.
+    #[must_use]
+    pub fn forms(&self) -> WrittenForms {
+        *self
+            .site
+            .forms
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Writes dates, times and amounts as `forms` says from now on, in every language
+    /// (docs/specs/opac/written-forms.md, item 1).
+    pub fn set_forms(&self, forms: WrittenForms) {
+        *self
+            .site
+            .forms
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = forms;
+    }
+
+    /// The library's form of a date for the scripts, which write some in the browser; none
+    /// while the language decides, as the browser knows how each language does.
+    #[must_use]
+    pub fn date_pattern(&self) -> Option<&'static str> {
+        match self.forms().date {
+            DateForm::Language => None,
+            form => Some(form.as_str()),
+        }
+    }
+
+    /// Whether the library writes the time with the twelve hours clock.
+    #[must_use]
+    pub fn twelve_hours(&self) -> bool {
+        self.forms().time == TimeForm::Hours12
+    }
+
+    /// The mark before the decimals, in what is shown and in what is typed.
+    #[must_use]
+    pub fn decimal_separator(&self) -> char {
+        self.forms().amount.decimal_mark(self.language).character()
     }
 
     /// The other languages the bar offers the reader; none when there is no choice there

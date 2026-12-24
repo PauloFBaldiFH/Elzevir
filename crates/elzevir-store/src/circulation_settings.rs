@@ -235,7 +235,7 @@ pub(crate) fn add_pull_loss_columns(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &PULL_LOSS_COLUMNS)
 }
 
-/// The choices about the statements that a patron owes nothing (migration 335; discharge.md,
+/// The choices about the statements that a patron owes nothing (migration 336; discharge.md,
 /// items 11 and 22).
 const DISCHARGE_COLUMNS: [(&str, &str); 2] = [
     (
@@ -250,7 +250,7 @@ const DISCHARGE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 335: adds the columns of the statements that the row lacks.
+/// Migration 336: adds the columns of the statements that the row lacks.
 pub(crate) fn add_discharge_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DISCHARGE_COLUMNS)
 }
