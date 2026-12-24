@@ -16,7 +16,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
 };
-use elzevir_data::personal_data::{Anonymized, PERSONAL_TABLES, PersonalTable};
+use elzevir_data::personal_data::{ANONYMOUS_TABLES, Anonymized, PERSONAL_TABLES, PersonalTable};
 use elzevir_domain::patron::{Cpf, Enrolment, PatronId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -178,6 +178,29 @@ fn every_column_of_a_declared_table_is_classified() {
         .collect();
         let declared: BTreeSet<String> = entry.columns().map(str::to_owned).collect();
         assert_eq!(declared, schema, "the columns of `{}`", entry.table);
+    }
+}
+
+/// Item 27a: a table declared without personal data has exactly the columns that were
+/// judged, and no link to anything.
+#[test]
+fn a_table_without_personal_data_has_only_the_columns_judged() {
+    let (dir, _store, _patron) = library();
+    let connection = connection(&dir);
+    for entry in ANONYMOUS_TABLES {
+        let columns = strings(
+            &connection,
+            &format!("SELECT name FROM pragma_table_info('{}')", entry.table),
+        );
+        assert_eq!(columns, entry.columns, "the columns of `{}`", entry.table);
+        let links = strings(
+            &connection,
+            &format!(
+                "SELECT \"table\" FROM pragma_foreign_key_list('{}')",
+                entry.table
+            ),
+        );
+        assert!(links.is_empty(), "`{}` leads to {links:?}", entry.table);
     }
 }
 

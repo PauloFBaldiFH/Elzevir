@@ -1,3 +1,5 @@
+-- Undo migration 343 (what the public searched for and did not find).
+DROP TABLE missed_searches;
 -- Undo migration 342 (the sets offered for harvest).
 DROP TABLE oai_sets_read;
 DROP TABLE oai_set_records;

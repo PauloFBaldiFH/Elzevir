@@ -1409,6 +1409,9 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 342: the sets offered for harvest and what is in each (oai-pmh.md, items 11 to 11h).
     include_str!("oai_sets.sql"),
+    // 343: what the public searched for and did not find, by day
+    // (searches-without-result.md, item 8).
+    include_str!("missed_searches.sql"),
 ];
 
 /// The migration that creates `match_keys`.
