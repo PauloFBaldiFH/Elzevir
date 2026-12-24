@@ -192,7 +192,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     clean_up_return_claims_days, pickup_skips_closed_days,
                     expire_holds_on_closed_days, overdue_restriction_end,
                     debt_blocks_automatic_renewal, renew_when_copies_fill_holds,
-                    block_withdrawing_when,
+                    block_withdrawing_when, fee_on_category_change,
                     update_item_lost_status_when_paid, update_item_lost_status_when_writeoff,
                     can_mark_holds_to_pull_as_lost, update_item_when_lost_from_hold_list
                FROM circulation_settings WHERE id = 1",
@@ -303,10 +303,11 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(92)?
                         .as_deref()
                         .map(WithdrawalBlocks::from_koha),
-                    update_item_lost_status_when_paid: whole(row, 93)?,
-                    update_item_lost_status_when_writeoff: whole(row, 94)?,
-                    can_mark_holds_to_pull_as_lost: named(row, 95, PullLoss::from_koha)?,
-                    update_item_when_lost_from_hold_list: whole(row, 96)?,
+                    fee_on_category_change: flag(row, 93)?,
+                    update_item_lost_status_when_paid: whole(row, 94)?,
+                    update_item_lost_status_when_writeoff: whole(row, 95)?,
+                    can_mark_holds_to_pull_as_lost: named(row, 96, PullLoss::from_koha)?,
+                    update_item_when_lost_from_hold_list: whole(row, 97)?,
                 })
             },
         )

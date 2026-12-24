@@ -1081,6 +1081,26 @@ const ENROLMENT_RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.enrolment.fee_on_category_change`.
+const FEE_ON_CATEGORY_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.fee_on_category_change",
+    domain: ChoiceDomain::Circulation,
+    column: "fee_on_category_change",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FeeOnChangePatronCategory"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-fee-on-category-change",
+    search_words: "choice-fee-on-category-change-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
 /// `circulation.enrolment.membership_expiry_days_notice`.
 const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.membership_expiry_days_notice",
@@ -2435,6 +2455,8 @@ pub enum ChoiceKey {
     DependentPrefillFields,
     /// `circulation.enrolment.enrolment_renewal_base`.
     EnrolmentRenewalBase,
+    /// `circulation.enrolment.fee_on_category_change`.
+    FeeOnCategoryChange,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
     /// `circulation.enrolment.notice_email`.
@@ -2551,7 +2573,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 101] = [
+    pub const ALL: [Self; 102] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2597,6 +2619,7 @@ impl ChoiceKey {
         Self::ChangeStaffPassword,
         Self::DependentPrefillFields,
         Self::EnrolmentRenewalBase,
+        Self::FeeOnCategoryChange,
         Self::MembershipExpiryDaysNotice,
         Self::NoticeEmail,
         Self::NotifyBorrowerDeparture,
@@ -2705,6 +2728,7 @@ impl ChoiceKey {
             Self::ChangeStaffPassword => &CHANGE_STAFF_PASSWORD,
             Self::DependentPrefillFields => &DEPENDENT_PREFILL_FIELDS,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
+            Self::FeeOnCategoryChange => &FEE_ON_CATEGORY_CHANGE,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
             Self::NoticeEmail => &NOTICE_EMAIL,
             Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,

@@ -2,6 +2,7 @@
 //! A patron renewing their own enrolment from their account
 //! (docs/specs/circulation/self-renewal.md).
 
+use elzevir_domain::catalog::Money;
 use elzevir_domain::patron::{EnrolmentRenewalBase, PatronId};
 use elzevir_domain::self_renewal::{SelfRenewal, SelfRenewalBlock};
 use jiff::Zoned;
@@ -23,6 +24,8 @@ pub struct OwnRenewal {
     pub rule: SelfRenewal,
     /// Why the patron cannot renew now, if they cannot.
     pub block: Option<SelfRenewalBlock>,
+    /// What renewing costs, when it does (enrolment-fee.md, item 12).
+    pub fee: Option<Money>,
     /// The e-mail address the library has.
     pub email: Option<String>,
     /// The phone.
