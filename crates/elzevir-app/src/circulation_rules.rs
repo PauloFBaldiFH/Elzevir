@@ -9,6 +9,7 @@ use elzevir_domain::circulation_rules::{
     rule_effect,
 };
 use elzevir_domain::due_notice::{DueNotices, DueNoticesError};
+use elzevir_domain::language::Language;
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::notice::{LevelsError, OverdueLevel};
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
@@ -175,6 +176,10 @@ pub enum CirculationCommand {
     SetNoticeText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The language it is written in; `None` is the library's
+        /// (docs/specs/circulation/notice-language.md, item 5).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<NoticeText>,
     },
@@ -186,6 +191,9 @@ pub enum CirculationCommand {
     SetShortNoticeText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The language it is written in; `None` is the library's.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<String>,
     },
@@ -411,6 +419,11 @@ pub struct NoticeRules {
     pub texts: Vec<(NoticeTextKind, NoticeText)>,
     /// The short texts for the phone the library wrote.
     pub short_texts: Vec<(NoticeTextKind, String)>,
+    /// The texts the library wrote in other languages than its own
+    /// (docs/specs/circulation/notice-language.md, item 5).
+    pub other_texts: Vec<(Language, NoticeTextKind, NoticeText)>,
+    /// The short texts for the phone the library wrote in other languages.
+    pub other_short_texts: Vec<(Language, NoticeTextKind, String)>,
     /// The message preferences of each category with any.
     pub due: Vec<(PatronCategoryId, DueNotices)>,
 }
@@ -431,6 +444,8 @@ pub enum NoticeChange {
     Text {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The language it is written in; `None` is the library's.
+        language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<NoticeText>,
     },
@@ -438,6 +453,8 @@ pub enum NoticeChange {
     ShortText {
         /// Which notice.
         kind: NoticeTextKind,
+        /// The language it is written in; `None` is the library's.
+        language: Option<Language>,
         /// The text; `None` is the built-in one.
         text: Option<String>,
     },
@@ -449,8 +466,24 @@ impl NoticeChange {
     pub fn command(self) -> CirculationCommand {
         match self {
             Self::Overdue(rule) => CirculationCommand::SetOverdueNoticeRule(rule),
-            Self::Text { kind, text } => CirculationCommand::SetNoticeText { kind, text },
-            Self::ShortText { kind, text } => CirculationCommand::SetShortNoticeText { kind, text },
+            Self::Text {
+                kind,
+                language,
+                text,
+            } => CirculationCommand::SetNoticeText {
+                kind,
+                language,
+                text,
+            },
+            Self::ShortText {
+                kind,
+                language,
+                text,
+            } => CirculationCommand::SetShortNoticeText {
+                kind,
+                language,
+                text,
+            },
             Self::Due { category, notices } => {
                 CirculationCommand::SetDueNotices { category, notices }
             }

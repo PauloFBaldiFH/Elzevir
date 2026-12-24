@@ -6,7 +6,7 @@
 <div class="contents-admin subscription-list">
 <header class="contents-head">
   <h1>{{ t.get("subscriptions-title") }}</h1>
-  {% if let Some(url) = new_url %}<p class="contents-new"><a class="tool-btn" href="{{ url }}">{{ t.get("subscription-new") }}</a></p>{% endif %}
+  {% if new_url.is_some() || batches_url.is_some() %}<p class="contents-new">{% if let Some(url) = batches_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("subscription-batches-title") }}</a>{% endif %}{% if let Some(url) = new_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("subscription-new") }}</a>{% endif %}</p>{% endif %}
 </header>
 <p class="muted">{{ t.get("subscriptions-intro") }}</p>
 {% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
@@ -32,6 +32,7 @@
 <p class="worklist-empty" role="status">{% if search.is_empty() %}{{ t.get("subscriptions-none") }}{% else %}{{ t.get_with("subscriptions-none-search", "search", search) }}{% endif %}</p>
 {% else %}
 <p class="muted subscription-total" role="status">{{ total }}</p>
+{% if let Some(url) = change_url %}<p><a href="{{ url }}">{{ t.get("subscription-batch-change-these") }}</a></p>{% endif %}
 <div class="contents-scroll"><table class="contents-table subscription-table">
   <thead><tr>
     <th scope="col">{{ t.get("subscriptions-field-title") }}</th>

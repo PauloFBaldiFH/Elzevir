@@ -2,6 +2,7 @@
 //! An Instance's Items saved as one batch, all or nothing, and read for the grid
 //! (docs/specs/catalog/items.md).
 
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use elzevir_app::call_number::SavedVolume;
@@ -25,6 +26,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::automatic_barcodes::AutomaticRun;
 use crate::catalog::{Places, insert_item, lookup, record_changed, refused, status_at};
 use crate::editing::{check_version, version};
+use crate::policy::scanned_barcode;
 use crate::registries::{barcode_prefix, with_first_place};
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
@@ -49,6 +51,7 @@ pub(crate) fn save_items(tx: &WriteTx<'_>, update: &ItemsUpdate) -> Saved {
             automatic: Vec::new(),
         });
     }
+    let update = &with_read_barcodes(connection, update).map_err(StoreError::from)?;
     let mut refusals = refusals(connection, instance, &update.rows)?;
     if !refusals.is_empty() {
         refusals.sort_by_key(|refusal| refusal.row);
@@ -95,6 +98,34 @@ pub(crate) fn save_items(tx: &WriteTx<'_>, update: &ItemsUpdate) -> Saved {
         items,
         automatic,
     })
+}
+
+/// The batch with each barcode read the way a scan of it will be (docs/specs/circulation/
+/// checkout.md, item 12a), so a label scanned into the grid is found at the desk.
+///
+/// Koha: `Koha::Item::store`, `cataloguing/additem.pl`.
+fn with_read_barcodes<'a>(
+    connection: &Connection,
+    update: &'a ItemsUpdate,
+) -> rusqlite::Result<Cow<'a, ItemsUpdate>> {
+    let mut update = Cow::Borrowed(update);
+    for index in 0..update.rows.len() {
+        let Some(typed) = update
+            .rows
+            .get(index)
+            .and_then(|row| row.fields.barcode.as_deref())
+        else {
+            continue;
+        };
+        let read = scanned_barcode(connection, typed)?;
+        if read != typed {
+            let read = read.into_owned();
+            if let Some(row) = update.to_mut().rows.get_mut(index) {
+                row.fields.barcode = Some(read);
+            }
+        }
+    }
+    Ok(update)
 }
 
 /// The automatic barcode of each new row left without one, in the batch's order, given
