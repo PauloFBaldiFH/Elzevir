@@ -9,7 +9,8 @@ use super::text::{MAIN_CLASS, TextOrder, YEAR};
 use super::{Statement, described};
 use crate::reports::definition::Reach;
 use crate::reports::model::{
-    CodeList, DayPart, EntryOf, Exposure, Field, FixedList, Kind, Pick, Rows, Source, Stored,
+    AnswerOf, CodeList, DayPart, EntryOf, Exposure, Field, FixedList, Kind, Pick, Rows, Source,
+    Stored,
 };
 
 /// A field as expressions. An expression is NULL when the row is not there.
@@ -70,6 +71,15 @@ impl FieldSql {
             name: None,
             beside: None,
             part: None,
+        }
+    }
+
+    /// A value worked out for a row, which would answer for one that is not there as well.
+    fn of_row(value: String, row: &Reached) -> Self {
+        if row.optional {
+            Self::guarded(value, format!("{} IS NOT NULL", row.key()))
+        } else {
+            Self::plain(value)
         }
     }
 
@@ -194,21 +204,15 @@ impl Builder<'_> {
         let of = |column: &str| format!("{}.{column}", row.alias);
         let column = match field.source {
             Source::Column(column) => of(column),
-            Source::Name(surname, preferred, first) => {
-                format!(
-                    "{} || coalesce(', ' || nullif(coalesce({}, {}), ''), '')",
-                    of(surname),
-                    of(preferred),
-                    of(first)
-                )
-            }
+            Source::Name(surname, preferred, first) => person([surname, preferred, first].map(of)),
+            Source::Answer(answer) => self.answer(row, answer),
             Source::Set(column) => {
-                return where_there(row, format!("({} IS NOT NULL)", of(column)));
+                let value = format!("({} IS NOT NULL)", of(column));
+                return FieldSql::of_row(value, row);
             }
             Source::Rows(rows) => {
                 let value = self.rows(row, rows, kind);
-                // Counting for a row that is not there would answer zero.
-                return where_there(row, value);
+                return FieldSql::of_row(value, row);
             }
             Source::First => return FieldSql::plain(self.first(row)),
             Source::Year(column) => {
@@ -236,9 +240,13 @@ impl Builder<'_> {
                     FieldSql::price(value)
                 };
             }
+            Source::Granted => {
+                let value = self.granted(&row.key());
+                return FieldSql::of_row(value, row);
+            }
             Source::Overdue => {
                 let value = self.overdue(row, kind);
-                return where_there(row, value);
+                return FieldSql::of_row(value, row);
             }
         };
         // Whatever the anonymization left in the column, such as the number that took the place
@@ -283,6 +291,19 @@ impl Builder<'_> {
                 None => FieldSql::plain(column),
             },
         }
+    }
+
+    /// What was typed, or the name of what was picked.
+    fn answer(&mut self, row: &Reached, answer: AnswerOf) -> String {
+        let choice = self.alias();
+        format!(
+            "coalesce({row}.{}, (SELECT {choice}.{} FROM {} {choice} WHERE {choice}.id = {row}.{}))",
+            answer.typed,
+            answer.label,
+            answer.table,
+            answer.picked,
+            row = row.alias,
+        )
     }
 
     /// Whether a loan is overdue on the day of the run, or by how many days it is or was.
@@ -435,6 +456,11 @@ impl Builder<'_> {
     }
 }
 
+/// The name of a person, from the surname, the name they prefer, and the first name.
+fn person([surname, preferred, first]: [String; 3]) -> String {
+    format!("{surname} || coalesce(', ' || nullif(coalesce({preferred}, {first}), ''), '')")
+}
+
 /// How many rows of these tables are linked so, or whether there is any.
 fn counted(kind: Kind, tables: &[String], links: &[String]) -> String {
     let (tables, belongs) = (tables.join(" JOIN "), links.join(" AND "));
@@ -498,6 +524,8 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::WorkRelationKind
         | FixedList::ContentKind
         | FixedList::CarrierKind
+        | FixedList::MovementKind
+        | FixedList::RenewalChannel
         | FixedList::HoldStanding
         | FixedList::HoldChannel
         | FixedList::AccountLineKind
@@ -519,13 +547,4 @@ fn terms(list: FixedList) -> Option<String> {
             .collect::<Vec<_>>()
             .join(", "),
     )
-}
-
-/// A value worked out for a row, which has none when the row is not there.
-fn where_there(row: &Reached, value: String) -> FieldSql {
-    if row.optional {
-        FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
-    } else {
-        FieldSql::plain(value)
-    }
 }

@@ -345,6 +345,15 @@ const GUARANTEES_OWE: &str = "SELECT coalesce(sum(outstanding), 0) FROM account_
      WHERE debit_type IS NOT NULL
        AND patron_id IN (SELECT guarantee_id FROM patron_guarantors WHERE guarantor_id = ?1)";
 
+/// What the patron's guarantees owe together, whether the category limits it or not
+/// (docs/specs/circulation/discharge.md, item 5).
+pub(crate) fn guarantees_owe(connection: &Connection, patron: PatronId) -> rusqlite::Result<Money> {
+    connection
+        .prepare_cached(GUARANTEES_OWE)?
+        .query_row([patron.0], |row| row.get(0))
+        .map(Money)
+}
+
 /// What the family owes: the patron's guarantors, or for a patron without any the
 /// guarantors of their guarantees, and all those guarantors' guarantees, each once.
 const FAMILY_OWES: &str = "WITH mine AS (

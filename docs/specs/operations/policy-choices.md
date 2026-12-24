@@ -831,6 +831,48 @@
     `DefaultHoldPickupLocation`, the branch of the staff member). It has no key
     in the file and is saved by the switch from Koha. Its effect is in
     [holds](../circulation/holds.md), item 3a.
+50a. **Whether the library issues discharges, in the group "Discharge"** (evolution
+    roadmap item `Q-01`). Migration 337 adds one column for it, empty at first:
+    `circulation.discharges.use_discharge` (Koha: `useDischarge`, no). It has no
+    key in the file and is saved by the switch from Koha. Its effect is in
+    [discharge](../circulation/discharge.md), item 11.
+51. **The day a hold ends by itself, in the group "Holds"** (evolution roadmap
+    item `W2-28`, twenty-fifth group). Migration 339 adds three columns, empty
+    at first, and the last day asked for to each hold:
+
+    1. `circulation.holds.default_end` (Koha: `DefaultHoldExpirationdate`, off):
+       whether a hold nobody gave a last day to ends after a time.
+    2. `circulation.holds.default_end_after` (Koha:
+       `DefaultHoldExpirationdatePeriod`, 0): how many units of time, with zero
+       for never.
+    3. `circulation.holds.default_end_unit` (Koha:
+       `DefaultHoldExpirationdateUnitOfTime`, days): days, weeks, months or
+       years.
+
+    They have no key in the file and are saved by the switch from Koha, which
+    also brings the last day of each hold. Their effect is in
+    [holds](../circulation/holds.md), item 9a.
+52. **Holds for a later day, in the group "Holds"** (evolution roadmap item
+    `W2-28`, twenty-sixth group). Migration 339 adds five columns, empty at
+    first, and the first day asked for to each hold:
+
+    1. `circulation.holds.later_day` (Koha: `AllowHoldDateInFuture`, off):
+       whether a hold may enter the queue on a later day.
+    2. `circulation.holds.patrons_choose_later_day` (Koha:
+       `OPACAllowHoldDateInFuture`, off): whether patrons may choose it too,
+       where the first one is on.
+    3. `circulation.holds.required_days` (Koha: `OPACMandatoryHoldDates`,
+       none): the days a patron must give, `OFF`, `start`, `end` or `both`.
+       Koha leaves the first one empty.
+    4. `circulation.holds.count_days_ahead` (Koha: `ConfirmFutureHolds`, 0):
+       how many days before its first day such a hold already counts.
+    5. `circulation.holds.later_day_blocks_renewal` (Koha:
+       `FutureHoldsBlockRenewals`, off): whether it also stops a renewal then.
+
+    They have no key in the file and are saved by the switch from Koha, which
+    also brings the first day of each hold. Their effect is in
+    [holds](../circulation/holds.md), item 3b, and
+    [renewal](../circulation/renewal.md), item 2b.
 
 ## 2. Koha origins
 

@@ -439,7 +439,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // The run is in the history of its task (tasks.md, item 5).
         // What a person asked for, and not what the server does every hour.
         WriteCommand::Tasks(TaskCommand::Ask { task, .. }) => one(E::Task, task.number()),
-        WriteCommand::Tasks(_) => Touched::Nothing(Untouched::Run),
+        WriteCommand::Tasks(_) | WriteCommand::Photograph(_) => Touched::Nothing(Untouched::Run),
     }
 }
 
@@ -899,6 +899,7 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
                 .maybe(E::Patron, ended.map(|(_, patron)| patron.0))
                 .or(Untouched::Run)
         }
+        CirculationCommand::Discharge(command) => one(E::Patron, command.patron().0),
         CirculationCommand::ReturnClaim(command) => {
             let (patron, item) = command.about();
             Touches::default()

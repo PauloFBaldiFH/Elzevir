@@ -400,17 +400,20 @@ fn until(db: &mut Connection, deadline: Instant) -> rusqlite::Result<()> {
 }
 
 /// Creates the relation of an entity with these columns and those of its key, and returns
-/// them in their order.
+/// them in their order. One with no key has a column at least, because its rows can be counted.
 fn create(
     db: &Connection,
     entity: EntityId,
     only: &[&'static str],
 ) -> rusqlite::Result<Vec<&'static str>> {
     let key = key(entity);
-    let kept: Vec<_> = columns(entity)
+    let mut kept: Vec<_> = columns(entity)
         .filter(|column| only.contains(column) || key.contains(column))
         .collect();
-    let columns: Vec<_> = (kept.iter())
+    if kept.is_empty() {
+        kept.extend(columns(entity).next());
+    }
+    let mut columns: Vec<_> = (kept.iter())
         .map(|column| {
             let kind = match storage(entity, column) {
                 Storage::Integer => "INTEGER",
@@ -419,12 +422,14 @@ fn create(
             format!("{column} {kind}")
         })
         .collect();
-    let rowid = if key.len() == 1 { "" } else { " WITHOUT ROWID" };
+    if !key.is_empty() {
+        columns.push(format!("PRIMARY KEY ({})", key.join(", ")));
+    }
+    let rowid = if key.len() > 1 { " WITHOUT ROWID" } else { "" };
     db.execute_batch(&format!(
-        "CREATE TABLE {}({}, PRIMARY KEY ({})){rowid}",
+        "CREATE TABLE {}({}){rowid}",
         entity.entity().name,
-        columns.join(", "),
-        key.join(", ")
+        columns.join(", ")
     ))?;
     Ok(kept)
 }

@@ -34,7 +34,7 @@
       "table": "holds",
       "links": ["patron_id"],
       "personal": [],
-      "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until", "channel"],
+      "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until", "channel", "wanted_until", "starts_on"],
       "export": ["holds"],
       "movement": {"patron_id": "holds"},
       "anonymize": "refused",
@@ -95,6 +95,16 @@
       "movement": {"patron_id": "loans"},
       "anonymize": "clear",
       "why": "The claim stays on the anonymized record, which names no one; what the staff wrote goes, here and in the audit log (return-claims.md, item 1)."
+    },
+    {
+      "table": "patron_discharges",
+      "links": ["patron_id"],
+      "personal": ["closed_reason", "reversal_reason"],
+      "other": ["id", "kind", "requested_at", "requested_by", "closed_as", "closed_at", "closed_by", "issued_at", "issued_by", "branch_id", "code", "batch_id", "restriction_id", "enrolment_ended", "former_expires", "reversed_at", "reversed_by"],
+      "export": ["discharges"],
+      "movement": {},
+      "anonymize": "delete",
+      "why": "A statement says that a person owed nothing: with no person it says nothing, and its code is no longer confirmed (discharge.md, items 23 and 26)."
     },
     {
       "table": "patron_restrictions",
