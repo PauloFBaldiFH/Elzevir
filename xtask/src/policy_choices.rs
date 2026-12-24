@@ -660,13 +660,29 @@ fn enumeration(
     for choice in choices {
         writeln!(out, "Self::{},", choice.variant)?;
     }
-    out.push_str(
+    // Clippy counts the `match` and its closing brace besides each choice, which takes three
+    // lines when it is wider than rustfmt lets a line be.
+    let lines: usize = choices
+        .iter()
+        .map(|choice| {
+            let width =
+                "            Self:: => &,".len() + choice.variant.len() + choice.column.len();
+            if width > 100 { 3 } else { 1 }
+        })
+        .sum();
+    let long = if lines + 2 > 100 {
+        "#[expect(clippy::too_many_lines, reason = \"one line for each choice\")]\n"
+    } else {
+        ""
+    };
+    write!(
+        out,
         "];\n\n\
          /// What the registry declares about this choice.\n\
-         #[must_use]\n\
-         pub const fn info(self) -> &'static ChoiceInfo {\n\
-         match self {\n",
-    );
+         #[must_use]\n{long}\
+         pub const fn info(self) -> &'static ChoiceInfo {{\n\
+         match self {{\n",
+    )?;
     for choice in choices {
         writeln!(
             out,

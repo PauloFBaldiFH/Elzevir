@@ -1,3 +1,10 @@
+-- Undo migration 317 (the choices about closed days, overdue restrictions, renewals and withdrawing).
+ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;
+ALTER TABLE circulation_settings DROP COLUMN renew_when_copies_fill_holds;
+ALTER TABLE circulation_settings DROP COLUMN overdue_restriction_end;
+ALTER TABLE circulation_settings DROP COLUMN debt_blocks_automatic_renewal;
+ALTER TABLE circulation_settings DROP COLUMN expire_holds_on_closed_days;
+ALTER TABLE circulation_settings DROP COLUMN pickup_skips_closed_days;
 -- Undo migration 316 (the batches of call numbers).
 DROP TABLE call_batch_rows;
 DROP TABLE call_batches;
