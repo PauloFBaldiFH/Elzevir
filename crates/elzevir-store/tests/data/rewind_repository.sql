@@ -1,28 +1,33 @@
--- Undo migration 349 (who gets the results of a schedule).
+-- Undo migration 350 (who gets the results of a schedule).
 DROP TABLE report_deliveries;
 DROP TABLE report_sent_empty;
 DROP TABLE report_recipients;
 DROP TABLE report_account_mail;
 DROP TABLE report_destinations;
--- Undo migration 348 (the reports on a schedule).
+-- Undo migration 349 (the reports on a schedule).
 DROP TABLE report_scheduled_results;
 DROP TABLE report_schedules;
--- Undo migration 347 (the reports that answer by address).
+-- Undo migration 348 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 346 (the results of reports that are kept).
+-- Undo migration 347 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 345 (the groups of the reports of the institution; its columns go with
+-- Undo migration 346 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 344 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 345 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
+-- Undo migration 344 (the choices about an ended enrolment and about renewals).
+ALTER TABLE circulation_settings DROP COLUMN renew_when_fine_is_paid;
+ALTER TABLE circulation_settings DROP COLUMN staff_set_automatic_renewal;
+ALTER TABLE circulation_settings DROP COLUMN expired_patron_may_not;
+ALTER TABLE circulation_settings DROP COLUMN credits_lower_renewal_debt;
 -- Undo migration 343 (what the public searched for and did not find).
 DROP TABLE missed_searches;
 -- Undo migration 342 (the sets offered for harvest).

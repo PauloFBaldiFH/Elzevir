@@ -33,6 +33,7 @@ use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
 use jiff::civil::date;
 use store_access::{open, submit};
 
+mod automatic_renewal_box;
 mod charge_reduction_page;
 mod circulation_reports;
 #[path = "../../elzevir-web/tests/contract/mod.rs"]
@@ -60,6 +61,7 @@ mod patron_restrictions_page;
 mod payment_methods_page;
 mod payment_sent_again;
 mod refusal_pages;
+mod renewals_on_the_opac;
 mod report_favorites;
 mod report_questions;
 mod return_claims_page;
@@ -1626,90 +1628,6 @@ fn patron_sign_in(address: SocketAddr) -> String {
     format!("Cookie: {}\r\n", session_cookie(&signed, "elzevir_patron"))
 }
 
-#[test]
-fn the_patron_renews_a_loan_on_the_opac_while_renewals_are_left() {
-    let data = tempfile::tempdir().unwrap();
-    let ana = library(data.path());
-    stock(data.path());
-    let store = open(data.path());
-    submit(
-        &store,
-        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
-            scope: RuleScopeKey::default(),
-            values: vec![
-                ("renewalsallowed".to_owned(), Some("1".to_owned())),
-                ("renewalperiod".to_owned(), Some("7".to_owned())),
-            ],
-        })),
-    );
-    submit(
-        &store,
-        WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
-            patron: PatronId(ana),
-            barcode: "0001".to_owned(),
-            desk: BranchId(1),
-            on_site: false,
-            confirmed: true,
-            exception: None,
-            keep_loan_period: false,
-            chosen_due: None,
-            at: "2026-11-19T10:00:00-03:00[America/Sao_Paulo]"
-                .parse()
-                .unwrap(),
-        })),
-    );
-    store.shutdown().unwrap();
-    let (_server, address) = start_with_password(data.path(), ana);
-    let patron = patron_sign_in(address);
-    let page = request(address, "GET", "/conta", &patron, "");
-    assert!(page.contains("One renewal left"), "{page}");
-    assert!(page.contains("action=\"/conta/renovar\""));
-    let token = csrf(&page).to_owned();
-    let renew = |token: &str, barcode: &str| {
-        request(
-            address,
-            "POST",
-            "/conta/renovar",
-            &format!("{patron}Content-Type: application/x-www-form-urlencoded\r\n"),
-            &format!("csrf={token}&barcode={barcode}"),
-        )
-    };
-    assert_status(&renew("forged", "0001"), 403);
-    let renewed = renew(&token, "0001");
-    assert_status(&renewed, 303);
-    assert!(
-        renewed.contains("location: /conta?renovado=0001#loans-title"),
-        "{renewed}"
-    );
-    let page = request(address, "GET", "/conta?renovado=0001", &patron, "");
-    assert!(
-        page.contains("Renewed “Dom Casmurro”; it is now due 2026-12-03."),
-        "{page}"
-    );
-    assert!(page.contains("No renewals left"));
-    assert!(!page.contains("action=\"/conta/renovar\""));
-
-    let again = renew(&token, "0001");
-    assert!(
-        again.contains("location: /conta?recusa=too_many"),
-        "{again}"
-    );
-    let page = request(address, "GET", "/conta?recusa=too_many", &patron, "");
-    assert!(page.contains("This loan has no renewals left."));
-    let unknown = renew(&token, "9999");
-    assert!(unknown.contains("recusa=no_loan"), "{unknown}");
-    // Without a patron session the renewal leads to the sign-in form.
-    let visitor = request(
-        address,
-        "POST",
-        "/conta/renovar",
-        "Content-Type: application/x-www-form-urlencoded\r\n",
-        &format!("csrf={token}&barcode=0001"),
-    );
-    assert_status(&visitor, 303);
-    assert!(visitor.contains("location: /conta/entrar"));
-}
-
 /// The value of the first `selected` option of the page.
 fn selected_option(page: &str) -> &str {
     page.split_once("\" selected>")
@@ -1936,15 +1854,10 @@ fn api_token(address: SocketAddr) -> String {
     body.get("token").unwrap().as_str().unwrap().to_owned()
 }
 
-#[test]
-fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
-    let data = tempfile::tempdir().unwrap();
-    let ana = library(data.path());
-    stock(data.path());
-    late_return(data.path(), ana);
-    let store = open(data.path());
+/// Every loan may be renewed once, for seven days.
+fn allow_one_renewal(store: &elzevir_store::ElzevirStore) {
     submit(
-        &store,
+        store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
             scope: RuleScopeKey::default(),
             values: vec![
@@ -1953,6 +1866,16 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
             ],
         })),
     );
+}
+
+#[test]
+fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    stock(data.path());
+    late_return(data.path(), ana);
+    let store = open(data.path());
+    allow_one_renewal(&store);
     // Lent now, as the server reads the real clock: the loan is not overdue.
     submit(
         &store,
@@ -1965,6 +1888,7 @@ fn the_patron_reads_the_account_and_renews_a_loan_through_the_api() {
             exception: None,
             keep_loan_period: false,
             chosen_due: None,
+            automatic_renewal: false,
             at: jiff::Zoned::now()
                 .with_time_zone(jiff::tz::TimeZone::get("America/Sao_Paulo").unwrap()),
         })),

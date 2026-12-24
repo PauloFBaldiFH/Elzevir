@@ -96,6 +96,36 @@
       "consumers": ["opac"]
     },
     {
+      "key": "circulation.loans.staff_set_automatic_renewal",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["AllowSetAutomaticRenewal"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-staff-set-automatic-renewal",
+      "search_words": "choice-staff-set-automatic-renewal-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "circulation.loans.renew_when_fine_is_paid",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["RenewAccruingItemWhenPaid"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-renew-when-fine-is-paid",
+      "search_words": "choice-renew-when-fine-is-paid-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "circulation.loans.on_site_checkouts",
       "type": "boolean",
       "koha_default": false,
@@ -1089,6 +1119,22 @@
       "consumers": ["desk", "opac", "api"]
     },
     {
+      "key": "circulation.enrolment.expired_patron_may_not",
+      "type": "option_set",
+      "options": ["hold", "renew"],
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["BlockExpiredPatronOpacActions"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-expired-patron-may-not",
+      "search_words": "choice-expired-patron-may-not-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["opac", "api", "periodic_run"]
+    },
+    {
       "key": "circulation.enrolment.membership_expiry_days_notice",
       "type": "whole_number",
       "koha_default": "",
@@ -1700,6 +1746,21 @@
       "permission": "circulation_policy",
       "sensitivity": "ordinary",
       "consumers": ["periodic_run"]
+    },
+    {
+      "key": "circulation.debt.credits_lower_renewal_debt",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["FineNoRenewalsIncludeCredits"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-debt-and-fines",
+      "question": "choice-credits-lower-renewal-debt",
+      "search_words": "choice-credits-lower-renewal-debt-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk", "opac", "api", "sip2", "periodic_run"]
     },
     {
       "key": "circulation.debt.debt_blocks_automatic_renewal",

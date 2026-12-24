@@ -11,6 +11,7 @@ use elzevir_domain::category_move::OnCategoryChange;
 use elzevir_domain::checkout::LostItemCheckout;
 use elzevir_domain::checkout::OverduesBlockCheckout;
 use elzevir_domain::circulation::RenewalBase;
+use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::{SharedField, SharedFields};
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuses};
@@ -774,6 +775,16 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::RequiredDays => named_by(policy.required_hold_days(), RequiredHoldDays::name),
         ChoiceKey::CountDaysAhead => whole(policy.count_holds_days_ahead()),
         ChoiceKey::LaterDayBlocksRenewal => boolean(policy.later_day_blocks_renewal()),
+        ChoiceKey::ExpiredPatronMayNot => {
+            let resolved = policy.expired_patron_may_not();
+            set_of(
+                resolved.value.iter().map(OwnAction::koha_name),
+                resolved.source,
+            )
+        }
+        ChoiceKey::CreditsLowerRenewalDebt => boolean(policy.credits_lower_renewal_debt()),
+        ChoiceKey::RenewWhenFineIsPaid => boolean(policy.renew_when_fine_is_paid()),
+        ChoiceKey::StaffSetAutomaticRenewal => boolean(policy.staff_set_automatic_renewal()),
         ChoiceKey::BlockWithdrawingWhen => {
             let resolved = policy.block_withdrawing_when();
             set_of(

@@ -873,6 +873,39 @@
     also brings the first day of each hold. Their effect is in
     [holds](../circulation/holds.md), item 3b, and
     [renewal](../circulation/renewal.md), item 2b.
+53. **The patron whose enrolment ended, and credits in the renewal debt**
+    (evolution roadmap item `W2-28`, twenty-seventh group). Migration 344 adds
+    two columns, empty at first:
+
+    1. `circulation.enrolment.expired_patron_may_not` (Koha:
+       `BlockExpiredPatronOpacActions`, none), in the group "Enrolment": which
+       of `hold` and `renew` a patron whose enrolment ended no longer does on
+       their own. Koha's third action, `ill_request`, has no counterpart while
+       there are no interlibrary loans, and the switch from Koha leaves it out.
+    2. `circulation.debt.credits_lower_renewal_debt` (Koha:
+       `FineNoRenewalsIncludeCredits`, on), in the group "Debt and fines":
+       whether unused credits lower the debt that stops a renewal.
+
+    They have no key in the file and are saved by the switch from Koha. Koha
+    also lets a patron category replace the first one; that waits for the
+    exceptions by level (`R-03`), and the switch reads the library's value.
+    Their effect is in [patron account](../opac/patron-account.md), item 23a,
+    [renewal](../circulation/renewal.md), item 2, and
+    [automatic renewal](../circulation/automatic-renewal.md), item 5.
+54. **Marking one loan to renew itself, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-28`, twenty-eighth group). Migration 344 adds
+    `circulation.loans.staff_set_automatic_renewal` (Koha:
+    `AllowSetAutomaticRenewal`, on), empty at first: whether the desk may mark
+    one loan for automatic renewal when the rule does not. It has no key in the
+    file and is saved by the switch from Koha. Its effect is in
+    [automatic renewal](../circulation/automatic-renewal.md), item 1.
+55. **Renewing a loan when its fine is paid, in the group "Loans and due
+    dates"** (evolution roadmap item `W2-28`, twenty-ninth group). Migration 344
+    adds `circulation.loans.renew_when_fine_is_paid` (Koha:
+    `RenewAccruingItemWhenPaid`, off), empty at first. It has no key in the file
+    and is saved by the switch from Koha. Its effect is in
+    [renewal](../circulation/renewal.md), item 6d. `RenewAccruingItemInOpac`
+    waits for a payment in the OPAC.
 
 53. **How long the results of reports are kept** (evolution roadmap item
     `RS6-03`; [report studio](reports.md#kept-results), item 5), two
