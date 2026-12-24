@@ -3,6 +3,7 @@
 
 use elzevir_domain::catalog::{BranchId, InstanceId, Money};
 use elzevir_domain::category_ages::{BadCategoryAges, CategoryAges, OutsideAges};
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::{Cpf, Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId, PatronId};
 use elzevir_domain::patron_form::{FormField, PatronForm};
 use elzevir_domain::self_renewal::{BadSelfRenewal, SelfRenewal, SelfRenewalBlock};
@@ -142,6 +143,14 @@ pub enum PatronCommand {
         /// Whether the loans are renewed automatically.
         on: bool,
     },
+    /// Sets the language the patron reads the library's messages in
+    /// (docs/specs/circulation/notice-language.md, item 1; Koha: `borrowers.lang`).
+    SetNoticeLanguage {
+        /// The patron.
+        patron: PatronId,
+        /// The language; `None` is the library's.
+        language: Option<Language>,
+    },
     /// Replaces the patron's guarantors (docs/specs/circulation/guarantors.md, items 3
     /// and 4).
     SetGuarantors {
@@ -270,6 +279,14 @@ pub enum CategoryChange {
         /// Its limits on the family's debt (item 10).
         #[serde(default)]
         limits: elzevir_domain::guarantor::GuaranteeLimits,
+    },
+    /// Whether the overdue Items of the category's patrons are never declared lost by the
+    /// periodic run (docs/specs/circulation/account.md, item 25a).
+    SetLongOverdue {
+        /// The category.
+        category: PatronCategoryId,
+        /// Left out of the run.
+        spared: bool,
     },
     /// Whether every patron of the category is told that the enrolment is about to end
     /// (docs/specs/circulation/expiry-notices.md, item 3).
@@ -518,6 +535,8 @@ pub enum PatronOutput {
     DueNoticesSet(PatronId),
     /// The patron's automatic renewal was turned on or off.
     AutoRenewSet(PatronId),
+    /// The language of the patron's messages was set.
+    NoticeLanguageSet(PatronId),
     /// The patron was anonymized.
     Anonymized(PatronId),
     /// The record made by mistake was deleted; the number is not used again.
@@ -988,7 +1007,8 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
             }
         }
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
-        change @ CategoryChange::SetExpiryNotice { .. } => change,
+        change @ (CategoryChange::SetExpiryNotice { .. }
+        | CategoryChange::SetLongOverdue { .. }) => change,
         CategoryChange::SetSelfRenewal { category, rule } => CategoryChange::SetSelfRenewal {
             category,
             rule: rule.checked().map_err(PatronRefusal::BadSelfRenewal)?,
@@ -1136,6 +1156,9 @@ pub struct Patron {
     /// Whether the patron's loans are renewed automatically
     /// (docs/specs/circulation/automatic-renewal.md, item 2).
     pub auto_renew: bool,
+    /// The language the patron asked the library's messages in; `None` is the library's
+    /// (docs/specs/circulation/notice-language.md, item 1).
+    pub notice_language: Option<Language>,
 }
 
 /// Shortest OPAC password (docs/specs/opac/patron-account.md, item 3).
@@ -1258,6 +1281,8 @@ pub struct PatronCategory {
     /// What enrolling and renewing cost, when they do
     /// (docs/specs/circulation/enrolment-fee.md).
     pub fee: Option<Money>,
+    /// Whether the periodic run never declares its patrons' overdue Items lost.
+    pub long_overdue_spared: bool,
 }
 
 /// What a patron search looks for: a card number, a CPF or an external identifier exactly,
