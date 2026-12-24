@@ -1,3 +1,19 @@
+-- Undo migration 311 (the choices about staff accounts).
+DROP TABLE staff_settings;
+-- Undo migration 310 (the second copy of a title, holds filled at check-in and what may be held).
+ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
+ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
+ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
+ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
+-- Undo migration 309 (the lost Items).
+DROP INDEX IF EXISTS items_lost;
+-- Undo migration 308 (the history of the server's tasks).
+DROP TABLE task_runs;
+-- Undo migration 307 (what enters without a purchase).
+DROP TRIGGER gift_notes_erased;
+DROP TABLE item_sources;
+DROP TABLE gift_titles;
+DROP TABLE gift_entries;
 -- Undo migration 306 (the change of category by age).
 ALTER TABLE circulation_settings DROP COLUMN category_change_by_age;
 -- Undo migration 305 (the channel of a hold).
