@@ -411,6 +411,7 @@ async fn run(
     };
     shown.answering = questions.shown(t, typed, &[], false);
     let running = Running {
+        blocks: None,
         operator: account.id,
         can_export: account.permissions.contains(&Permission::ReportExport),
         reader: Arc::clone(&reader),

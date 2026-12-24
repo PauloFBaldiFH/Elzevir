@@ -6,7 +6,9 @@ use std::time::Duration;
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::{Checked, open};
 use elzevir_app::reports::model::{BRANCHES, EntityId, Kind, Pick};
-use elzevir_app::reports::run::{Asked, DEADLINE, MAX_PAGE, Narrow, Piece, ReportPage, RunError};
+use elzevir_app::reports::run::{
+    Asked, DEADLINE, Keys, MAX_PAGE, Narrow, Piece, ReportPage, RunError,
+};
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::StaffId;
 use rusqlite::Connection;
@@ -107,6 +109,7 @@ fn a_page_comes_with_the_total_of_the_whole() {
             total: 450,
             totals: None,
             drawn: Vec::new(),
+            keys: Keys::default(),
             branches: None,
             personal: Vec::new(),
         }
