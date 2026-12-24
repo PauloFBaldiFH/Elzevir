@@ -31,6 +31,8 @@ use tower::ServiceExt as _;
 const SCREEN: &str = "/equipe/acervo/instancia/1/assuntos-por-foto";
 const JPEG: &[u8] = &[0xff, 0xd8, 0xff, 0xe0, 1, 2, 3];
 
+const PHOTOS: &str = "multipart/form-data; boundary=edge";
+
 struct NoCounters;
 impl MemoryProbe for NoCounters {
     fn report(&self) -> MemoryReport {
@@ -140,14 +142,27 @@ impl Library {
     }
 
     async fn send(&self, path: &str, cookie: &str, form: Option<(&str, Vec<u8>)>) -> Answer {
-        let (kind, body) = form.clone().unwrap_or_default();
+        let method = if form.is_some() { "POST" } else { "GET" };
+        let (kind, body) = form.unwrap_or_default();
+        self.request(method, path, cookie, kind, Body::from(body))
+            .await
+    }
+
+    async fn request(
+        &self,
+        method: &str,
+        path: &str,
+        cookie: &str,
+        kind: &str,
+        body: Body,
+    ) -> Answer {
         let request = Request::builder()
-            .method(if form.is_some() { "POST" } else { "GET" })
+            .method(method)
             .uri(path)
             .header(header::HOST, "library.example.org")
             .header(header::COOKIE, cookie)
             .header(header::CONTENT_TYPE, kind)
-            .body(Body::from(body))
+            .body(body)
             .unwrap();
         let (parts, body) = self
             .app
@@ -198,12 +213,7 @@ impl Library {
     /// Sends these photographs, for a reading that answers `reading`.
     async fn read(&self, who: &Person, photos: &[&[u8]], reading: Option<Reading>) -> Answer {
         *self.next.lock().unwrap() = reading;
-        let mut body = part("csrf", None, who.csrf.as_bytes());
-        for photo in photos {
-            body.extend(part("photo", Some("IMG_0001.jpg"), photo));
-        }
-        body.extend(b"--edge--\r\n");
-        let form = Some(("multipart/form-data; boundary=edge", body));
+        let form = Some((PHOTOS, with_photos(who, photos)));
         self.send(SCREEN, &who.cookie, form).await
     }
 
@@ -325,6 +335,16 @@ async fn only_a_subject_that_the_library_has_and_a_person_marks_goes_in() {
     assert_eq!(library.subjects(), after);
 }
 
+/// The form of the screen with these photographs.
+fn with_photos(who: &Person, photos: &[&[u8]]) -> Vec<u8> {
+    let mut body = part("csrf", None, who.csrf.as_bytes());
+    for photo in photos {
+        body.extend(part("photo", Some("IMG_0001.jpg"), photo));
+    }
+    body.extend(b"--edge--\r\n");
+    body
+}
+
 /// Compares with the page kept beside the tests, which `e2e/photo-subjects.mjs` also shows
 /// in a browser. `UPDATE_PHOTO_SUBJECTS_SNAPSHOT=1` writes it again.
 fn kept(main: &str, csrf: &str) {
@@ -348,6 +368,31 @@ fn other_subject(library: &Library, own: &[String]) -> (i64, String) {
         .find(|heading| !own.iter().any(|one| one == heading))
         .unwrap();
     (library.id_of(heading), heading.to_owned())
+}
+
+/// A server that answers and closes with bytes still on their way makes Firefox show
+/// "the connection was reset" in the place of the answer.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_photograph_is_read_to_its_end_so_that_the_refusal_is_seen() {
+    let library = open().await;
+    let who = library.sign_in("fictional-shelver").await;
+    let phone = [JPEG, &vec![0; 12 * 1024 * 1024]].concat();
+    let form = with_photos(&who, &[&phone, &phone, &phone]);
+    let (whole, taken) = (form.len(), Arc::new(AtomicUsize::new(0)));
+    let chunks: Vec<Vec<u8>> = form.chunks(64 * 1024).map(<[u8]>::to_vec).collect();
+    let counter = Arc::clone(&taken);
+    let chunks = futures_util::stream::iter(chunks.into_iter().map(move |chunk| {
+        counter.fetch_add(chunk.len(), Ordering::Relaxed);
+        Ok::<_, std::io::Error>(chunk)
+    }));
+    let body = Body::from_stream(chunks);
+    let read = library
+        .request("POST", SCREEN, &who.cookie, PHOTOS, body)
+        .await;
+    assert_eq!(read.status, StatusCode::PAYLOAD_TOO_LARGE);
+    assert!(read.body.contains("Nothing was sent to the provider"));
+    assert_eq!(taken.load(Ordering::Relaxed), whole);
+    assert_eq!(library.asked.load(Ordering::Relaxed), 0);
 }
 
 #[tokio::test(flavor = "multi_thread")]
