@@ -28,6 +28,8 @@ const fn situation_key(situation: MatrixSituation) -> &'static str {
         MatrixSituation::RestrictedAtRenewal => "block-matrix-restricted-renewal",
         MatrixSituation::WithdrawnAtCheckin => "block-matrix-withdrawn-return",
         MatrixSituation::LostAtCheckin => "block-matrix-lost-return",
+        MatrixSituation::WithdrawnOnLoan => "block-matrix-withdraw-on-loan",
+        MatrixSituation::WithdrawnInTransit => "block-matrix-withdraw-in-transit",
     }
 }
 
