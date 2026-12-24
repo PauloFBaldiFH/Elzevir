@@ -34,6 +34,7 @@ fn late(returned: jiff::civil::Date, days_late: i64, until: jiff::civil::Date) -
         until,
         due: date(2026, 11, 19),
         returned,
+        claimed: None,
         days_late,
         grace: 1,
         days: 2,

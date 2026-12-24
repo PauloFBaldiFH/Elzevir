@@ -136,8 +136,14 @@ pub(crate) async fn list(
             current: one == order,
         })
         .collect(),
-        change_url: (read.total > 0 && state.patron_batches.is_some())
-            .then(|| crate::patron_batches::filled(filter.branch, filter.from, filter.to)),
+        change_url: (read.total > 0 && state.patron_batches.is_some()).then(|| {
+            crate::patron_batches::Filled {
+                branch: filter.branch,
+                ends: Some((filter.from, filter.to)),
+                ..Default::default()
+            }
+            .address()
+        }),
         previous_url: (page > 1).then(|| address(order, page - 1)),
         next_url: (page < last).then(|| address(order, page + 1)),
         rows: read
