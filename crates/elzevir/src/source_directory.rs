@@ -7,9 +7,11 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
 use elzevir::ai_key::{KeyFile, Secrets};
+use elzevir_app::source_health::{Asked, DaySums, Health, Heard, Watch, counted};
+use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::{
     MAX_ASKED, PasswordState, ServerCommand, ServerEntry, ServerError, ServerId, ServerOutput,
     ServerPassword, ServerRecords, ServerRefusal, SourceServer, SourceServers, asked_by,
@@ -17,6 +19,7 @@ use elzevir_app::source_servers::{
 use elzevir_app::staff::StaffId;
 use elzevir_sources::DraftServer;
 use jiff::Timestamp;
+use jiff::tz::TimeZone;
 
 /// The library's list, over the store that keeps it. Every change of the running program
 /// goes through here; no other process changes the database meanwhile.
@@ -27,6 +30,10 @@ pub(crate) struct Directory {
     servers: RwLock<Vec<SourceServer>>,
     /// The marks of each operator who searched since the start.
     marks: RwLock<HashMap<StaffId, BTreeMap<ServerId, bool>>>,
+    /// How the servers have been answering (items 17 to 21).
+    health: Mutex<BTreeMap<ServerId, Health>>,
+    /// The library's time zone, which says what day it is.
+    zone: TimeZone,
 }
 
 impl Directory {
@@ -35,6 +42,7 @@ impl Directory {
     pub(crate) fn open(
         store: Arc<dyn SourceServers>,
         folder: &Path,
+        zone: TimeZone,
         of_file: Vec<ServerEntry>,
     ) -> Result<Self, String> {
         if !of_file.is_empty() {
@@ -43,7 +51,10 @@ impl Directory {
                 .map_err(|error| format!("the servers of [[draft_sources]]: {error}"))?;
             println!("{}", summary(&output));
         }
+        let health = store.health().map_err(|error| error.to_string())?;
         let mut directory = Self {
+            health: Mutex::new(health),
+            zone,
             store,
             folder: folder.to_owned(),
             servers: RwLock::default(),
@@ -151,7 +162,67 @@ fn summary(output: &ServerOutput) -> String {
     }
 }
 
+impl Directory {
+    fn known(&self) -> MutexGuard<'_, BTreeMap<ServerId, Health>> {
+        // Each change is of one server at a time, so a panic leaves the others whole.
+        self.health.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// A changed server is asked again (item 17b).
+    fn forget(&self, server: Option<ServerId>) {
+        if let Some(server) = server {
+            self.known().remove(&server);
+        }
+    }
+}
+
+impl Watch for Directory {
+    fn leave_alone(&self, server: ServerId) -> Option<NoAnswer> {
+        self.known().get(&server)?.leave_alone(Timestamp::now())
+    }
+
+    fn is_slower(&self, server: ServerId) -> bool {
+        let now = Timestamp::now();
+        self.known()
+            .get(&server)
+            .is_some_and(|health| health.is_slower(now))
+    }
+
+    fn heard(&self, asked: Vec<Asked>) {
+        let now = Timestamp::now();
+        let day = now.to_zoned(self.zone.clone()).date();
+        // The nanoseconds of the clock are chance enough to spread libraries apart.
+        let chance = u16::try_from(now.subsec_millisecond()).unwrap_or_default();
+        let mut known = self.known();
+        let heard: Vec<Heard> = counted(asked)
+            .into_iter()
+            .map(|one| {
+                let health = known.entry(one.server).or_default();
+                health.note(one.sign, one.took, now, chance);
+                Heard {
+                    server: one.server,
+                    health: health.clone(),
+                    day,
+                    sums: DaySums::of(one.sign, one.took),
+                }
+            })
+            .collect();
+        // Written under the lock, so that of two searches the later one stays.
+        if !heard.is_empty() {
+            // Not kept, it is only counted again after a restart.
+            self.store
+                .change_server(None, ServerCommand::Heard(heard))
+                .map(drop)
+                .unwrap_or_default();
+        }
+    }
+}
+
 impl SourceServers for Directory {
+    fn health(&self) -> Result<BTreeMap<ServerId, Health>, ServerError> {
+        Ok(self.known().clone())
+    }
+
     fn servers(&self) -> Result<Vec<SourceServer>, ServerError> {
         Ok(self
             .servers
@@ -179,7 +250,12 @@ impl SourceServers for Directory {
         command: ServerCommand,
     ) -> Result<ServerOutput, ServerError> {
         let marks = command.is_mark();
+        let changed = match &command {
+            ServerCommand::Edit { id, .. } | ServerCommand::Remove { id, .. } => Some(*id),
+            _ => None,
+        };
         let output = self.store.change_server(staff, command)?;
+        self.forget(changed);
         if marks {
             if let Some(staff) = staff {
                 let mut known = self.marks.write().unwrap_or_else(PoisonError::into_inner);
@@ -219,8 +295,14 @@ impl SourceServers for Directory {
         .and_then(elzevir::ai_key::StagedKey::publish)
         .map_err(|_| ServerError::Unavailable)?;
         entry.login.password = PasswordState::Kept(name);
+        let changed = match &command {
+            ServerCommand::Edit { id, .. } => Some(*id),
+            _ => None,
+        };
         let output = self.store.change_server(staff, command);
-        if output.is_err() {
+        if output.is_ok() {
+            self.forget(changed);
+        } else {
             // Were it to stay, the next change or start erases it.
             file.remove().unwrap_or_default();
         }
@@ -232,6 +314,9 @@ impl SourceServers for Directory {
 
 #[cfg(test)]
 mod tests {
+    use std::time::Duration;
+
+    use elzevir_app::source_health::{PauseReason, Sign};
     use elzevir_app::source_servers::{
         QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerLogin, ServerState,
         Z3950Access,
@@ -286,7 +371,13 @@ mod tests {
             server("Off", Bibliographic, ServerState::Listed),
             server("Names", Authority, ServerState::InUse),
         ];
-        let directory = Directory::open(Arc::clone(&store) as _, dir.path(), file.clone()).unwrap();
+        let directory = Directory::open(
+            Arc::clone(&store) as _,
+            dir.path(),
+            TimeZone::UTC,
+            file.clone(),
+        )
+        .unwrap();
         assert_eq!(names(&directory, Bibliographic), ["Books"]);
         assert_eq!(names(&directory, Authority), ["Names"]);
 
@@ -315,7 +406,7 @@ mod tests {
             assert_eq!(names(&directory, Bibliographic), expected);
         }
         // A second start with the same file keeps what the library decided.
-        let again = Directory::open(store, dir.path(), file).unwrap();
+        let again = Directory::open(store, dir.path(), TimeZone::UTC, file).unwrap();
         assert_eq!(names(&again, Bibliographic), ["Off"]);
     }
 
@@ -380,7 +471,13 @@ mod tests {
             .unwrap();
         assert_eq!(names(&directory, entry.records), ["Closed"]);
         std::fs::remove_dir_all(dir.path().join("server-passwords")).unwrap();
-        let again = Directory::open(Arc::clone(&directory.store), dir.path(), vec![]).unwrap();
+        let again = Directory::open(
+            Arc::clone(&directory.store),
+            dir.path(),
+            TimeZone::UTC,
+            vec![],
+        )
+        .unwrap();
         assert!(again.servers().unwrap()[0].entry.needs_password());
 
         // A server deleted takes its password along.
@@ -404,8 +501,62 @@ mod tests {
              INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'catalog_servers');",
         )
         .unwrap();
-        let directory = Directory::open(Arc::new(store), dir.path(), Vec::new()).unwrap();
+        let directory =
+            Directory::open(Arc::new(store), dir.path(), TimeZone::UTC, Vec::new()).unwrap();
         (directory, path)
+    }
+
+    /// docs/specs/catalog/copy-cataloging.md, items 17, 17b and 20.
+    #[test]
+    fn a_pause_survives_a_restart_and_a_change_to_the_server_ends_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (directory, _) = library(&dir);
+        let keeper = Some(StaffId(1));
+        let entry = server("Quiet", ServerRecords::Bibliographic, ServerState::InUse);
+        let add = ServerCommand::Add(Box::new(entry.clone()));
+        directory.change_server(keeper, add).unwrap();
+        let id = directory.servers().unwrap()[0].id;
+        let silent = |server| Asked {
+            server,
+            sign: Sign::Silent(NoAnswer::NotListening),
+            took: Duration::from_millis(20),
+        };
+
+        // A search that reaches nobody blames the network, and counts none of them.
+        for _ in 0..3 {
+            directory.heard([id.0, 98, 99].map(|id| silent(ServerId(id))).to_vec());
+        }
+        assert_eq!(directory.leave_alone(id), None);
+
+        for _ in 0..3 {
+            assert_eq!(directory.leave_alone(id), None);
+            directory.heard(vec![silent(id)]);
+        }
+        let paused = |directory: &Directory| {
+            matches!(
+                directory.leave_alone(id),
+                Some(NoAnswer::Paused {
+                    why: PauseReason::Failures,
+                    ..
+                })
+            )
+        };
+        assert!(paused(&directory));
+        let open = || {
+            let store = Arc::clone(&directory.store);
+            Directory::open(store, dir.path(), TimeZone::UTC, Vec::new()).unwrap()
+        };
+        let again = open();
+        assert!(paused(&again));
+
+        let edit = ServerCommand::Edit {
+            id,
+            row_version: 1,
+            entry: Box::new(entry),
+        };
+        again.change_server(keeper, edit).unwrap();
+        assert_eq!(again.leave_alone(id), None);
+        assert_eq!(open().leave_alone(id), None);
     }
 
     #[test]

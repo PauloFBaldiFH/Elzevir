@@ -7,7 +7,9 @@
 //! code as an order line's, so an Item given has nothing an Item bought has not.
 
 use elzevir_domain::acquisitions::gift::{Destination, GiftKind, GiftRefusal, GiftTitle};
-use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
+use elzevir_domain::catalog::{
+    BranchId, CollectionId, InstanceId, ItemId, PolicyId, SublocationId,
+};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -426,6 +428,19 @@ pub struct EntryPage {
     pub total: usize,
 }
 
+/// Where Items stand and how they are lent.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ItemPlace {
+    /// The home branch.
+    pub branch: BranchId,
+    /// The circulation policy; none when it is still to choose.
+    pub policy: Option<PolicyId>,
+    /// The sublocation.
+    pub location: Option<SublocationId>,
+    /// The collection.
+    pub collection: Option<CollectionId>,
+}
+
 /// The entries without a purchase.
 pub trait Gifts: Send + Sync {
     /// A page of the entries.
@@ -443,6 +458,13 @@ pub trait Gifts: Send + Sync {
         id: GiftEntryId,
         sees_patrons: bool,
     ) -> Result<Option<StoredEntry>, GiftsError>;
+
+    /// The place of the Item made last from the entry, which the next one mostly shares
+    /// (item 31).
+    ///
+    /// # Errors
+    /// [`GiftsError::Unavailable`].
+    fn last_place(&self, id: GiftEntryId) -> Result<Option<ItemPlace>, GiftsError>;
 
     /// Changes the entries.
     ///

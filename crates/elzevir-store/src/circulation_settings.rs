@@ -214,7 +214,7 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// What the list of holds to pull does with an Item not found (migration 319;
+/// What the list of holds to pull does with an Item not found (migration 321;
 /// holds-to-pull.md, item 10).
 const PULL_LOSS_COLUMNS: [(&str, &str); 2] = [
     (
@@ -230,12 +230,12 @@ const PULL_LOSS_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 319: adds the columns of an Item not found that the row lacks.
+/// Migration 321: adds the columns of an Item not found that the row lacks.
 pub(crate) fn add_pull_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &PULL_LOSS_COLUMNS)
 }
 
-/// The lost status an Item gets when its loss is settled (migration 318; lost-items.md, item
+/// The lost status an Item gets when its loss is settled (migration 320; lost-items.md, item
 /// 21).
 const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
     (
@@ -250,7 +250,7 @@ const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 318: adds the columns of the status of a settled loss that the row lacks.
+/// Migration 320: adds the columns of the status of a settled loss that the row lacks.
 pub(crate) fn add_settled_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SETTLED_LOSS_COLUMNS)
 }
