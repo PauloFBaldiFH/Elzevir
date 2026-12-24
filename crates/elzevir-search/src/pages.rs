@@ -11,6 +11,7 @@ use std::sync::{Mutex, PoisonError};
 use elzevir_app::contents::ContentId;
 use elzevir_app::page_search::{MAX_FOUND, PageBatch, PageIndex, PageSearchDocument};
 use elzevir_app::search::SearchError;
+use elzevir_app::system_health::IndexedDocuments;
 use tantivy::collector::TopDocs;
 use tantivy::directory::MmapDirectory;
 use tantivy::query::{BooleanQuery, BoostQuery, Occur, Query, TermQuery};
@@ -167,6 +168,16 @@ impl PagesIndex {
             })
             .collect();
         Some(BooleanQuery::new(all))
+    }
+}
+
+impl IndexedDocuments for PagesIndex {
+    fn last_change(&self) -> Result<i64, SearchError> {
+        Ok(self.cursor()?.unwrap_or(0))
+    }
+
+    fn documents(&self) -> Result<u64, SearchError> {
+        Ok(self.reader.searcher().num_docs())
     }
 }
 

@@ -4,7 +4,7 @@
 //! the writer share.
 
 use elzevir_domain::statement::{
-    self, Description, EntityKind, Resource, Statement, StatementRefusal, Value,
+    self, Description, EntityKind, EntityRef, Resource, Statement, StatementRefusal, Value,
 };
 use serde::{Deserialize, Serialize};
 
@@ -166,6 +166,33 @@ impl RecordChange {
             Self::Property { property, .. } => Some(*property),
             Self::ShownToPublic(_) => None,
         }
+    }
+
+    /// The Works and Instances it would write as a value, by number (item 45).
+    #[must_use]
+    pub fn records_named(&self) -> Vec<EntityRef> {
+        let Self::Property { action, .. } = self else {
+            return Vec::new();
+        };
+        let written = match &**action {
+            Action::Add(value) | Action::Swap { to: value, .. } => std::slice::from_ref(value),
+            Action::Set(values) => values,
+            Action::Remove(_) | Action::ReplaceText { .. } => &[],
+        };
+        written
+            .iter()
+            .filter_map(|value| match value {
+                PropertyValue::Work(work) => Some(EntityRef {
+                    entity: EntityKind::Work,
+                    id: work.0,
+                }),
+                PropertyValue::Statement(Value::Entity(named)) => {
+                    matches!(named.entity, EntityKind::Work | EntityKind::Instance)
+                        .then_some(*named)
+                }
+                _ => None,
+            })
+            .collect()
     }
 
     /// The change with its values as the record form would store them (item 17).

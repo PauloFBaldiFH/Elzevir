@@ -344,6 +344,7 @@ fn credits_pay_by_themselves_when_the_library_chose_so() {
             used: Money(500),
             lines: vec![credit.line, charge.line],
             owed: Money(300),
+            items: Vec::new(),
             renewals: Vec::new(),
         })
     );

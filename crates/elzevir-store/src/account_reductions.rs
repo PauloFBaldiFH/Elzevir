@@ -180,6 +180,7 @@ fn post(
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<Reduced> {
     let (at, amount) = (request.at.to_string(), request.amount);
+    let terms = (&request.at, policy);
     connection.execute(
         "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, item_id,
                                     branch_id, note, created_at, updated_at, send_id)
@@ -205,11 +206,14 @@ fn post(
     };
     offset(Some(credit), None, "CREATE", -amount.0)?;
     let handed = request.reduction == Reduction::Refund(RefundTo::Patron);
-    let (credited, when) = ((credit, amount), (&request.at, policy));
+    let mut items = Vec::new();
+    let credited = (credit, amount);
     let mut renewals = Vec::new();
     if !handed && charge.outstanding >= amount {
-        let debt = (request.line.0, charge.outstanding);
-        renewals = settle(connection, credited, &[debt], when)?.renewals;
+        let owing = [(request.line.0, charge.outstanding)];
+        let settled = settle(connection, credited, &owing, terms)?;
+        items = settled.items;
+        renewals = settled.renewals;
     } else {
         // A movement of zero ties the credit to the charge it is about, as Koha's does.
         offset(Some(credit), Some(request.line.0), "APPLY", 0)?;
@@ -232,13 +236,43 @@ fn post(
         )?;
         let line = connection.last_insert_rowid();
         offset(None, Some(line), "CREATE", amount.0)?;
-        settle(connection, credited, &[(line, amount)], when)?;
+        settle(connection, credited, &[(line, amount)], terms)?;
         payout = Some(AccountLineId(line));
     }
     Ok(Reduced {
         credit: AccountLineId(credit),
         payout,
         owed: owed(connection, request.patron)?,
+        items,
         renewals,
     })
+}
+
+/// Cancels a charge nobody paid any of: a `CANCELLATION` credit of its amount, of its patron
+/// and branch, spent on it.
+///
+/// Koha: `Koha::Account::Line::cancel`.
+pub(crate) fn cancel_whole(
+    connection: &Connection,
+    line: i64,
+    terms: (&jiff::Zoned, &CirculationPolicy),
+) -> rusqlite::Result<()> {
+    let at = terms.0.to_string();
+    let amount: i64 = connection.query_row(
+        "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, branch_id,
+                                    created_at, updated_at)
+         SELECT patron_id, ?2, -amount, -amount, branch_id, ?3, ?3
+         FROM account_lines WHERE id = ?1
+         RETURNING -amount",
+        params![line, CreditType::Cancellation.code(), at],
+        |row| row.get(0),
+    )?;
+    let credit = connection.last_insert_rowid();
+    connection.execute(
+        "INSERT INTO account_offsets (credit_id, kind, amount, created_at)
+         VALUES (?1, 'CREATE', ?2, ?3)",
+        params![credit, -amount, at],
+    )?;
+    let charge = (line, Money(amount));
+    settle(connection, (credit, charge.1), &[charge], terms).map(drop)
 }

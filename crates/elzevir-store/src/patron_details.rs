@@ -18,27 +18,25 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::patron_desk::{PATRON, patron_of};
 use crate::patrons::refused;
-use crate::{CommandFailed, ElzevirStore, StoreError};
+use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
 type Failed = CommandFailed<WriteRefusal>;
 
 /// Runs the command inside the writer's transaction.
-pub(crate) fn apply(
-    connection: &Connection,
-    command: &DetailsCommand,
-) -> Result<PatronOutput, Failed> {
+pub(crate) fn apply(tx: &WriteTx<'_>, command: &DetailsCommand) -> Result<PatronOutput, Failed> {
+    let connection = tx.connection();
     let output = match command {
         DetailsCommand::Ask {
             patron,
             changes,
             at,
             approve,
-        } => ask(connection, *patron, changes, *at, *approve)?,
+        } => ask(tx, *patron, changes, *at, *approve)?,
         DetailsCommand::Approve(patron) => {
             let Some(changes) = waiting(connection, *patron)? else {
                 return Err(refused(PatronRefusal::NoDetailRequest));
             };
-            apply_changes(connection, *patron, &changes)?;
+            apply_changes(tx, *patron, &changes)?;
             DetailsOutput::Applied(*patron)
         }
         DetailsCommand::Deny(patron) => {
@@ -56,12 +54,13 @@ pub(crate) fn apply(
 ///
 /// Koha: `Koha::Patron::request_modification`.
 fn ask(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     patron: PatronId,
     changes: &DetailChanges,
     at: Timestamp,
     approve: bool,
 ) -> Result<DetailsOutput, Failed> {
+    let connection = tx.connection();
     let (_, fields) = record(connection, patron)?;
     let before = fields.date_of_birth;
     let asked = checked_patron(applied(fields, changes).map_err(refused)?).map_err(refused)?;
@@ -80,7 +79,7 @@ fn ask(
     check_required(changes, crate::policy::patron_form(connection)?).map_err(refused)?;
     forget(connection, patron)?;
     if approve {
-        apply_changes(connection, patron, changes)?;
+        apply_changes(tx, patron, changes)?;
         return Ok(DetailsOutput::Applied(patron));
     }
     let typed = serde_json::to_string(changes).map_err(StoreError::from)?;
@@ -99,10 +98,11 @@ fn ask(
 ///
 /// Koha: `Koha::Patron::Modification::approve`.
 fn apply_changes(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     patron: PatronId,
     changes: &DetailChanges,
 ) -> Result<(), Failed> {
+    let connection = tx.connection();
     check_required(changes, crate::policy::patron_form(connection)?).map_err(refused)?;
     let (row_version, fields) = record(connection, patron)?;
     let update = PatronUpdate {
@@ -112,7 +112,7 @@ fn apply_changes(
         checked_on: None,
         fields: applied(fields, changes).map_err(refused)?,
     };
-    crate::patrons::update_patron(connection, &update)?;
+    crate::patrons::update_patron(tx, &update)?;
     forget(connection, patron)?;
     Ok(())
 }
