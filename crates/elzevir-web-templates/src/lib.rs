@@ -9,6 +9,7 @@ mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
 mod report_run;
+mod report_statement;
 mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
@@ -118,6 +119,7 @@ mod staff_card_print;
 mod staff_claims_to_look_for;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
+mod staff_health;
 mod staff_hold_queue;
 mod staff_hold_slip;
 mod staff_hub_series;
@@ -247,6 +249,7 @@ pub use relation_map::{
 };
 pub use report_editor::ReportEditor;
 pub use report_run::{ReportAnswer, ReportHeading, ReportQuestion, ReportRun, ReportRunLines};
+pub use report_statement::{ReportStatement, SqlColumn, SqlRelation};
 pub use self_renewal::{
     OpacSelfRenewal, OwnRenewalOffer, OwnRenewalStep, SelfRenewalForm, StaffSelfRenewal,
 };
@@ -341,10 +344,11 @@ pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_gifts::{
-    GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftRecord,
-    GiftSearch, GiftTitleFields, GiftTitleRow, GiftTitleState, GiftTitles, GiftView,
+    GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftPapers,
+    GiftRecord, GiftSearch, GiftTitleFields, GiftTitleRow, GiftTitleState, GiftTitles, GiftView,
     StaffGiftEntries, StaffGiftEntry, StaffGiftTitle,
 };
+pub use staff_health::{HealthPart, StaffHealth};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
     StaffHoldQueues,
