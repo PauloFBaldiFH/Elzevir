@@ -1398,7 +1398,11 @@ const MIGRATIONS: &[&str] = &[
     include_str!("discharges.sql"),
     // 338: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
-    // 339: what each version of this installation had (what-changed.md, items 1 to 5).
+    // 339: the days of a hold (holds.md, items 3b and 9a), columns added by
+    // `circulation_settings::add_hold_end_columns`,
+    // `circulation_settings::add_later_hold_columns`.
+    "",
+    // 340: what each version of this installation had (what-changed.md, items 1 to 5).
     include_str!("what_changed.sql"),
 ];
 
@@ -1622,6 +1626,8 @@ const DEFAULT_PICKUP_VERSION: i64 = 334;
 const WRITTEN_FORMS_VERSION: i64 = 335;
 /// The migration of the statements that a patron owes nothing (Q-01).
 const DISCHARGE_VERSION: i64 = 337;
+/// The migration that adds the days of a hold.
+const HOLD_DAYS_VERSION: i64 = 339;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1977,6 +1983,10 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_default_pickup_column(connection)?;
         }
         WRITTEN_FORMS_VERSION => crate::appearance::add_form_columns(connection)?,
+        HOLD_DAYS_VERSION => {
+            crate::circulation_settings::add_hold_end_columns(connection)?;
+            crate::circulation_settings::add_later_hold_columns(connection)?;
+        }
         _ => {}
     }
     Ok(())

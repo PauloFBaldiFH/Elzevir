@@ -633,7 +633,8 @@ fn holds_come(store: &ElzevirStore) {
         [
             "A0001|0|T|B101|-",
             "A0002|1|-|-|-",
-            "A0006|2|-|-|-",
+            // The day it ends by itself comes too (holds.md, item 9a).
+            "A0006|2|-|-|2027-01-31",
             "A0001|0|W|B110|2026-12-01",
         ]
     );

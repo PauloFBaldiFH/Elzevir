@@ -368,7 +368,7 @@ pub(crate) fn circulation_report(plan: &KohaPlan, done: &KohaCirculationMigrated
         ));
     }
     lines.push(format!(
-        "holds: {} migrated, {} left out, {} suspended, {} with a cancellation request ({} repeated requests dropped), {} queued with an end date (dropped)",
+        "holds: {} migrated, {} left out, {} suspended, {} with a cancellation request ({} repeated requests dropped), {} queued with an end date",
         done.holds,
         holds_left.len(),
         plan.suspended_holds,

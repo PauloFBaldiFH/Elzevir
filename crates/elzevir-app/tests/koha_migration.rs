@@ -410,6 +410,12 @@ fn holds_come_in_queue_order() {
     );
     assert!(plan.holds_left.is_empty());
     assert_eq!((plan.suspended_holds, plan.holds_with_end), (1, 1));
+    let ends: Vec<_> = plan
+        .holds
+        .iter()
+        .filter_map(|hold| Some((hold.reserve_id, hold.ends_on?)))
+        .collect();
+    assert_eq!(ends, [(2, date(2027, 1, 31))]);
     // Item 5a: the first request of each hold, in the queue or waiting.
     let requests: Vec<_> = plan
         .holds
@@ -426,6 +432,28 @@ fn holds_come_in_queue_order() {
     // Hold 3's patron asked twice: the first request comes, and the other is counted.
     assert_eq!(plan.holds_with_cancellation_request, 2);
     assert_eq!(plan.repeated_cancellation_requests, 1);
+}
+
+/// Koha keeps the first day of a hold for a later day in the place of the day it was placed,
+/// so the day the row last changed tells the two apart (koha-circulation.md, item 4).
+#[test]
+fn a_hold_for_a_later_day_comes_with_its_first_day() {
+    let first = |dump: &str| {
+        let plan = read(dump.as_bytes());
+        let hold = plan.holds.iter().find(|hold| hold.reserve_id == 1).unwrap();
+        (hold.placed_on, hold.starts_on)
+    };
+    let dump = std::str::from_utf8(DUMP).unwrap();
+    assert_eq!(first(dump), (date(2026, 11, 10), None));
+    let changed_before = dump.replacen(
+        "1,NULL,'2026-11-10 10:00:00'",
+        "1,NULL,'2026-11-05 10:00:00'",
+        1,
+    );
+    assert_eq!(
+        first(&changed_before),
+        (date(2026, 11, 5), Some(date(2026, 11, 10)))
+    );
 }
 
 #[test]
