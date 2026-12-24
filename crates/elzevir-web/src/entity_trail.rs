@@ -741,23 +741,7 @@ async fn history(
             .zip(&earlier)
             .map(|(entry, earlier)| describe(entry, earlier.as_ref()))
             .collect();
-        let mut branches = desks(trail.as_ref(), &read.entries)?;
-        for what in &whats {
-            let named: &[i64] = match what {
-                What::Reports { branch, .. } | What::ActiveBranch { branch } => {
-                    std::slice::from_ref(branch)
-                }
-                What::Reach {
-                    branches: Some(branches),
-                } => branches,
-                _ => &[],
-            };
-            for branch in named {
-                if let Some(name) = trail.name(AuditEntity::Branch, *branch)? {
-                    branches.insert(*branch, name);
-                }
-            }
-        }
+        let branches = branches_named(trail.as_ref(), &read.entries, &whats)?;
         Ok::<_, CatalogReadError>(Read {
             name: trail.name(entity, id)?,
             whats,
@@ -821,6 +805,33 @@ async fn history(
         pages: u64::try_from(pages).unwrap_or(u64::MAX),
         address: (kept.address)(id),
     })
+}
+
+/// The names of the branches the lines speak of: where each act happened, and those the act
+/// itself is about.
+fn branches_named(
+    trail: &dyn TrailReader,
+    entries: &[TrailEntry],
+    whats: &[What],
+) -> Result<BTreeMap<i64, String>, CatalogReadError> {
+    let mut branches = desks(trail, entries)?;
+    for what in whats {
+        let named: &[i64] = match what {
+            What::Reports { branch, .. } | What::ActiveBranch { branch } => {
+                std::slice::from_ref(branch)
+            }
+            What::Reach {
+                branches: Some(branches),
+            } => branches,
+            _ => &[],
+        };
+        for branch in named {
+            if let Some(name) = trail.name(AuditEntity::Branch, *branch)? {
+                branches.insert(*branch, name);
+            }
+        }
+    }
+    Ok(branches)
 }
 
 /// "Undo the merge of …", and where.

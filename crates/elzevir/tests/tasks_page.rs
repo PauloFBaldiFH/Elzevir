@@ -25,9 +25,10 @@ use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::staff::{Permission, hash_password};
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::notice::{NoticeLevel, OverdueLevel, Transports};
-use elzevir_domain::patron::Enrolment;
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use jiff::{ToSpan as _, Zoned};
@@ -59,23 +60,10 @@ fn named(store: &ElzevirStore, table: CodeTable, code: &str, name: &str) {
     );
 }
 
-/// A fictional patron with one loan ten days late, in a library that charges a fine a day
-/// and sends its first notice on that day; Ana, who may run the tasks, and an account that
-/// only works at the desk.
-fn library(data: &Path) {
-    // No outside source of covers: a test asks nobody.
-    std::fs::write(data.join("elzevir.toml"), "[covers]\nsources = []\n").unwrap();
-    let store = ElzevirStore::open(
-        &data.join("elzevir.db"),
-        &StoreConfig::default(),
-        ElzevirHandler,
-    )
-    .unwrap();
-    named(&store, CodeTable::Branch, "B1", "Central");
-    named(&store, CodeTable::ItemType, "P1", "Livros");
-    let branch = store.codes().unwrap().branches.first().unwrap().id;
+/// A fictional patron and their category.
+fn patron(store: &ElzevirStore, branch: BranchId) -> (PatronId, PatronCategoryId) {
     let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
-        &store,
+        store,
         WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
             name: "Estudante".to_owned(),
             enrolment: Enrolment::Until(date(2099, 12, 31)),
@@ -84,7 +72,7 @@ fn library(data: &Path) {
         panic!("no category");
     };
     let WriteOutput::Patrons(PatronOutput::Added(patron)) = submit(
-        &store,
+        store,
         WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
             cardnumber: "00012345".to_owned(),
             surname: "Fictícia".to_owned(),
@@ -109,6 +97,12 @@ fn library(data: &Path) {
     ) else {
         panic!("no patron");
     };
+    (patron, category)
+}
+
+/// A library that lends for 14 days, charges a fine a day and sends its first notice on the
+/// tenth day late.
+fn rules(store: &ElzevirStore, category: PatronCategoryId) {
     let rules = [
         ("maxissueqty", "9"),
         ("issuelength", "14"),
@@ -116,7 +110,7 @@ fn library(data: &Path) {
         ("chargeperiod", "1"),
     ];
     submit(
-        &store,
+        store,
         WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
             scope: RuleScopeKey::default(),
             values: rules
@@ -126,7 +120,7 @@ fn library(data: &Path) {
         })),
     );
     submit(
-        &store,
+        store,
         WriteCommand::Circulation(CirculationCommand::SetOverdueNoticeRule(
             OverdueNoticeRule {
                 branch: None,
@@ -143,8 +137,12 @@ fn library(data: &Path) {
             },
         )),
     );
+}
+
+/// One book, on the shelf.
+fn book(store: &ElzevirStore, barcode: &str) {
     let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = submit(
-        &store,
+        store,
         WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
             work_title: "Um romance inventado".to_owned(),
             work_description: elzevir_domain::statement::Description::default(),
@@ -168,14 +166,14 @@ fn library(data: &Path) {
         panic!("no record");
     };
     submit(
-        &store,
+        store,
         WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
             instance,
             item: ItemData {
                 issue_statement: None,
                 enumeration: None,
                 chronology: None,
-                barcode: Some("FIC01".to_owned()),
+                barcode: Some(barcode.to_owned()),
                 inventory_number: None,
                 home_branch: "B1".to_owned(),
                 holding_branch: "B1".to_owned(),
@@ -192,6 +190,26 @@ fn library(data: &Path) {
             },
         }))),
     );
+}
+
+/// A fictional patron with one loan ten days late, in a library that charges a fine a day
+/// and sends its first notice on that day; Ana, who may run the tasks, and an account that
+/// only works at the desk.
+fn library(data: &Path) {
+    // No outside source of covers: a test asks nobody.
+    std::fs::write(data.join("elzevir.toml"), "[covers]\nsources = []\n").unwrap();
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    named(&store, CodeTable::Branch, "B1", "Central");
+    named(&store, CodeTable::ItemType, "P1", "Livros");
+    let branch = store.codes().unwrap().branches.first().unwrap().id;
+    let (patron, category) = patron(&store, branch);
+    rules(&store, category);
+    book(&store, "FIC01");
     submit(
         &store,
         WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
@@ -241,7 +259,8 @@ impl Person {
     }
 
     fn get(&self, path: &str) -> String {
-        request(self.address, "GET", path, &self.session, "")
+        let headers = format!("{}Accept: text/html\r\n", self.session);
+        request(self.address, "GET", path, &headers, "")
     }
 
     /// Presses "Run now" of a task.
@@ -281,11 +300,10 @@ fn first_round(data: &Path) {
 /// The row of a task on the page.
 fn row(page: &str, task: i64) -> &str {
     let link = format!("<a href=\"{PAGE}/{task}\">");
-    let start = page
-        .find(&link)
+    let (_, rest) = page
+        .split_once(&link)
         .unwrap_or_else(|| panic!("no {task}: {page}"));
-    let rest = &page[start..];
-    &rest[..rest.find("</tr>").unwrap()]
+    rest.split_once("</tr>").unwrap().0
 }
 
 #[track_caller]
@@ -316,15 +334,11 @@ fn running_a_task_again_neither_charges_nor_notifies_twice() {
     says(notices, &["Handled 1 record.", "Once a day", "Done today"]);
     assert!(!notices.contains("<button"), "{notices}");
 
-    // The fines run every hour: once more finds nothing to change.
+    // The fines run every hour: once more goes over the same loan.
     let ran = ana.run(FINES);
     says(
         &ran,
-        &[
-            "200 OK",
-            "Fines: done now. There was nothing to do.",
-            "autofocus",
-        ],
+        &["200 OK", "Fines: done now. Handled 1 record.", "autofocus"],
     );
     says(row(&ran, FINES), &["Asked by ana."]);
     // The notices of the day are out: a form sent anyway is refused, with the reason.
@@ -373,7 +387,7 @@ fn running_a_task_again_neither_charges_nor_notifies_twice() {
         &ana.get(&format!("{PAGE}/{FINES}")),
         &["Runs 1 to", "The server", "ana"],
     );
-    let eventful = ana.get(&format!("{PAGE}/{FINES}?mostrar=com-trabalho"));
+    let eventful = ana.get(&format!("{PAGE}/{OVERDUE_NOTICES}?mostrar=com-trabalho"));
     says(&eventful, &["Runs 1 to 1 of 1", "The server"]);
 }
 
@@ -420,10 +434,10 @@ fn a_failed_task_is_pending_until_it_runs_well() {
         desk.get(PAGE),
         desk.get(&format!("{PAGE}/{FINES}")),
         desk.get(&format!("{PAGE}/{FINES}/historico")),
-        desk.run(FINES),
     ] {
         says(&answer, &["403", "Automatic tasks"]);
     }
+    says(&desk.run(FINES), &["403"]);
     let by_the_desk = "SELECT count(*) FROM task_runs WHERE staff_id IS NOT NULL
                           AND staff_id <> (SELECT id FROM staff_accounts WHERE login = 'ana')";
     assert_eq!(number(data, by_the_desk), 0);

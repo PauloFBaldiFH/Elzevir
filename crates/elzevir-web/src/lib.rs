@@ -635,6 +635,16 @@ struct Inner {
     shared: Arc<Shared>,
 }
 
+impl Inner {
+    /// The texts of the pages beside what every request shares.
+    fn of(i18n: I18n, shared: Shared) -> Arc<Self> {
+        Arc::new(Self {
+            i18n,
+            shared: Arc::new(shared),
+        })
+    }
+}
+
 impl std::ops::Deref for Inner {
     type Target = Shared;
 
@@ -845,10 +855,7 @@ impl AppState {
             label_printer: None,
             reports: None,
             languages: opac_language::Languages::of(i18n.clone()),
-            inner: Arc::new(Inner {
-                i18n,
-                shared: Arc::new(Shared::new(staff, memory, opac, staff_ports, config)),
-            }),
+            inner: Inner::of(i18n, Shared::new(staff, memory, opac, staff_ports, config)),
         }
     }
 

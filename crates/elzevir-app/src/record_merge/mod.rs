@@ -313,6 +313,9 @@ pub struct Moved {
     pub order_lines: Vec<i64>,
     /// Purchase suggestions.
     pub suggestions: Vec<i64>,
+    /// Titles of gifts and exchanges. A merge made before they existed moved none.
+    #[serde(default)]
+    pub gift_titles: Vec<i64>,
     /// Places in lists.
     pub list_entries: Vec<i64>,
     /// Covers.
@@ -519,6 +522,8 @@ pub enum Standing {
     OrderLine(i64),
     /// This purchase suggestion is with a third record.
     Suggestion(i64),
+    /// This title of a gift or an exchange is with a third record.
+    GiftTitle(i64),
     /// The deposit is with a third record.
     Deposit,
     /// This hold waits for pickup, or is in transit, with an Item of the other record.

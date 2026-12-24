@@ -1,8 +1,13 @@
--- Undo migration 308 (the permission of the tasks).
+-- Undo migration 309 (the permission of the tasks).
 DELETE FROM staff_permissions WHERE permission = 'tasks';
 DELETE FROM staff_profile_permissions WHERE permission = 'tasks';
--- Undo migration 307 (the history of the server's tasks).
+-- Undo migration 308 (the history of the server's tasks).
 DROP TABLE task_runs;
+-- Undo migration 307 (what enters without a purchase).
+DROP TRIGGER gift_notes_erased;
+DROP TABLE item_sources;
+DROP TABLE gift_titles;
+DROP TABLE gift_entries;
 -- Undo migration 306 (the change of category by age).
 ALTER TABLE circulation_settings DROP COLUMN category_change_by_age;
 -- Undo migration 305 (the channel of a hold).
