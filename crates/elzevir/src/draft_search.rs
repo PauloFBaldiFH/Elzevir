@@ -807,6 +807,8 @@ impl AuthoritySource for LoggedSources {
 
 #[cfg(test)]
 mod tests {
+    use std::net::TcpStream;
+
     use super::*;
 
     /// docs/specs/catalog/copy-cataloging.md, item 18.
