@@ -58,7 +58,10 @@ fn scheduled(on: bool, stored: Option<String>) -> rusqlite::Result<Option<Schedu
 impl LoanDesk for ElzevirStore {
     fn loans_held_by_others(&self, patron: PatronId) -> Result<Vec<ItemId>, CirculationDeskError> {
         self.readers()
-            .read(|c| crate::renewals::held_by_others(c, &read_rules(c)?, patron))
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::renewals::held_by_others(c, &read_rules(c)?, patron, &policy)
+            })
             .map_err(|error| unavailable(&error))
     }
 
@@ -295,7 +298,10 @@ impl LoanDesk for ElzevirStore {
         today: Date,
     ) -> Result<Option<HoldChoices>, CirculationDeskError> {
         self.readers()
-            .read(|c| crate::holds::hold_choices(c, patron, instance, today))
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::holds::hold_choices(c, patron, instance, (today, &policy))
+            })
             .map_err(|error| unavailable(&error))
     }
 
@@ -328,7 +334,10 @@ impl LoanDesk for ElzevirStore {
         part: elzevir_app::holds_to_pull::PullPart,
     ) -> Result<elzevir_app::holds_to_pull::PullPage, CirculationDeskError> {
         self.readers()
-            .read(|c| crate::holds_to_pull::pull_list(c, filter, order, part))
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::holds_to_pull::pull_list(c, filter, &policy, order, part)
+            })
             .map_err(|error| unavailable(&error))
     }
 
@@ -354,7 +363,10 @@ impl LoanDesk for ElzevirStore {
         instance: InstanceId,
     ) -> Result<Option<elzevir_app::hold_queue::TitleQueue>, CirculationDeskError> {
         self.readers()
-            .read(|c| crate::hold_queue::title_queue(c, instance))
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                crate::hold_queue::title_queue(c, instance, &policy)
+            })
             .map_err(|error| unavailable(&error))
     }
 

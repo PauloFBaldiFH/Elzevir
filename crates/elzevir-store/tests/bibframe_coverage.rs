@@ -19,7 +19,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::description::{concept, printed_book};
 use elzevir_data::bibframe::{self, PropertyKind, properties_of};
 use elzevir_data::vocabulary;
-use elzevir_domain::catalog::HubId;
+use elzevir_domain::catalog::{HubId, Vocabulary};
 use elzevir_domain::statement::{
     Description, EntityKind, EntityRef, Resource, Statement, StatementRefusal, TYPED, Value,
     is_typed,
@@ -226,6 +226,18 @@ fn catalog() -> Catalog {
         path,
         subjects,
     }
+}
+
+/// The local ID of a term of a vocabulary.
+fn term(catalog: &Catalog, vocabulary: Vocabulary, code: &str) -> i64 {
+    rusqlite::Connection::open(&catalog.path)
+        .unwrap()
+        .query_row(
+            "SELECT id FROM terms WHERE vocabulary = ?1 AND code = ?2",
+            rusqlite::params![vocabulary.code(), code],
+            |row| row.get(0),
+        )
+        .unwrap()
 }
 
 fn version(catalog: &Catalog, subject: EntityRef) -> i64 {
@@ -645,12 +657,7 @@ fn the_report_counts_one_agent_in_two_contribution_roles() {
         let works = catalog.store.inventory_preview(&sql, *agent).unwrap();
         assert_eq!(works.rows, [vec![Some(Cell::Integer(work.0))]]);
     }
-    let roles = catalog
-        .store
-        .term_choices(elzevir_domain::catalog::Vocabulary::Relator)
-        .unwrap();
-    let role_ids =
-        ["aut", "ill"].map(|code| roles.iter().find(|r| r.code == code).unwrap().id.as_str());
+    let role_ids = ["aut", "ill"].map(|code| term(&catalog, Vocabulary::Relator, code).to_string());
     let sql = format!(
         "SELECT work_id FROM works_v1 WHERE has_any_role(work_id, {}) ORDER BY work_id",
         role_ids.join(", ")
@@ -727,17 +734,12 @@ fn work_language_entries_exclude_the_language_of_the_original() {
         "SELECT DISTINCT work_id, language_id FROM work_languages_v1 ORDER BY work_id, language_id",0
     ).unwrap();
     assert_eq!(ids.rows.len(), 3);
-    let choices = catalog
-        .store
-        .term_choices(elzevir_domain::catalog::Vocabulary::Language)
-        .unwrap();
-    let portuguese = choices.iter().find(|choice| choice.code == "por").unwrap();
-    assert_eq!(portuguese.label, "Portuguese");
+    let portuguese = term(&catalog, Vocabulary::Language, "por");
     let selected = catalog
         .store
         .inventory_preview(
             "SELECT work_id FROM works_v1 WHERE has_any_language(work_id, :value)",
-            portuguese.id.parse().unwrap(),
+            portuguese,
         )
         .unwrap();
     assert_eq!(selected.rows, [vec![Some(Cell::Integer(work.0))]]);

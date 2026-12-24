@@ -9,7 +9,7 @@ use elzevir_app::item_status::StatusKind;
 use elzevir_app::loans::{CheckedIn, CheckinRefusal};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
-use elzevir_domain::hold::HoldMatch;
+use elzevir_domain::hold::{Found, HoldMatch};
 use elzevir_web_templates::{DeskOption, I18n, Notice};
 use jiff::tz::TimeZone;
 
@@ -144,6 +144,9 @@ pub(crate) fn facts(
             HoldMatch::Waiting(_) => t.get("checkin-hold-waiting"),
         }));
     }
+    if done.set_aside.is_some() {
+        notices.push(ok(t.get("hold-set-aside-done")));
+    }
     notices
 }
 
@@ -163,6 +166,14 @@ pub(crate) fn next_step(
     };
     if done.lost == LostOutcome::StaysLost {
         return attention(t.get("checkin-next-stays-lost"));
+    }
+    if let Some(aside) = done.set_aside {
+        return attention(match aside.expires_on {
+            Some(until) if aside.found == Found::Waiting => {
+                t.get_with("hold-set-aside-waiting", "date", &shown(t, until))
+            }
+            _ => to("hold-set-aside-transit", aside.pickup),
+        });
     }
     match (done.destination, done.hold.map(|hold| hold.found)) {
         (Destination::WrongBranch { to: branch }, _) => {

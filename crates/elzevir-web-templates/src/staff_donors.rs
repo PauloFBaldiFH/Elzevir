@@ -106,6 +106,8 @@ pub struct StaffDonor<'a> {
     pub state: DonorState,
     /// The patron the donor is.
     pub patron: Option<DonorPatron>,
+    /// Where what came from the donor is, and where more is registered.
+    pub gifts: Option<(String, String)>,
     /// The day it was registered, in words.
     pub registered: Option<String>,
     /// The fields.

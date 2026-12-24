@@ -165,6 +165,7 @@ impl Library {
                 at: AT.parse().unwrap(),
                 returned: None,
                 at_desk: false,
+                fill_hold: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done,

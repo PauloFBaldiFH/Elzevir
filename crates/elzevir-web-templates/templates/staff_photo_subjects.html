@@ -2,6 +2,7 @@
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get("photo-subjects-title") }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-photos.js"></script>{% endblock %}
 {% block content %}
 <div class="contents-admin photo-subjects">
 <p class="contents-back"><a href="/equipe/acervo?q={{ instance }}&amp;in=record">{{ t.get("covers-back") }}</a></p>
@@ -37,7 +38,9 @@
   <h2>{{ t.get("photo-subjects-read") }}</h2>
   <p id="photo-subjects-notice">{{ t.get("photo-subjects-notice") }}</p>
   <label for="photo-subjects-files">{{ t.get("capture-photos-files") }}</label>
-  <input type="file" id="photo-subjects-files" name="photo" accept="image/jpeg,.jpg,.jpeg" multiple required aria-describedby="photo-subjects-notice">
+  <input type="file" id="photo-subjects-files" name="photo" accept="image/jpeg,.jpg,.jpeg" multiple required data-photos aria-describedby="photo-subjects-notice photo-subjects-size">
+  <p id="photo-subjects-size">{{ t.get("capture-photos-size") }}</p>
+  <noscript><p>{{ t.get("capture-photos-limits") }}</p></noscript>
   <button type="submit">{{ t.get("photo-subjects-send") }}</button>
 </form>
 </div>
