@@ -818,6 +818,14 @@ pub struct Many {
     pub column: &'static str,
 }
 
+/// Whether what an entity is charged is asked of a fund, or of a line that is charged to one.
+#[cfg(test)]
+fn charged_to_a_fund(entity: &Entity, charge: Charge) -> bool {
+    let of_a_line = matches!(charge, Charge::Ordered | Charge::Spent)
+        && entity.stored.table() == Some("order_lines");
+    of_a_line || entity.stored.table() == Some("funds")
+}
+
 /// What is wrong with a declaration, for the tests that hold the model together.
 #[cfg(test)]
 fn flaws(entity: &Entity) -> Vec<String> {
@@ -898,11 +906,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 false
             }
             Source::Charged(charge) => {
-                let of_a_line = matches!(charge, Charge::Ordered | Charge::Spent)
-                    && entity.stored.table() == Some("order_lines");
-                if !(of_a_line || entity.stored.table() == Some("funds"))
-                    || field.kind != Kind::Price
-                {
+                if !charged_to_a_fund(entity, charge) || field.kind != Kind::Price {
                     flaws.push(format!("{} is charged to no fund", field.name));
                 }
                 false
