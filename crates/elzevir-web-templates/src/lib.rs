@@ -98,6 +98,7 @@ mod staff_desk_record;
 mod staff_detail_lines;
 mod staff_donors;
 mod staff_duplicates;
+mod staff_gifts;
 mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_koha_switch;
@@ -327,6 +328,10 @@ pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDono
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_gifts::{
+    GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftTitleFields, GiftTitleRow, GiftTitleState,
+    GiftTitles, GiftView, StaffGiftEntries, StaffGiftEntry, StaffGiftTitle,
+};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
     StaffHoldQueues,
