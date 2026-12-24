@@ -1,3 +1,5 @@
+-- Undo migration 321 (the call numbers the library keeps).
+DROP TABLE kept_call_numbers;
 -- Undo migration 320 (the templates of changes). The rows of the batches stay as they are:
 -- the next statements drop them.
 DROP TABLE change_templates;
