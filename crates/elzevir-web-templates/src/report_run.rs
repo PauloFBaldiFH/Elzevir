@@ -22,10 +22,9 @@ pub struct ReportRun<'a> {
     pub writes: bool,
     /// Whether only the questions and the lines are wanted, to go beside the blocks.
     pub part: bool,
-    /// The report's own history, for its owner.
-    pub history: Option<i64>,
-    /// Whether it is written in SQL, and not in blocks.
-    pub sql: bool,
+    /// The report with a history and an editor, for who changes it, and whether it is written in
+    /// SQL and not in blocks.
+    pub changes: Option<(i64, bool)>,
     /// Whether a colleague shared it, so that changing it starts a report of one's own.
     pub received: bool,
     /// What is asked, in order.
