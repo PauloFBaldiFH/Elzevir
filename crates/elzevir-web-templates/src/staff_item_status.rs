@@ -5,7 +5,7 @@
 
 use askama::Template;
 
-use crate::{I18n, Notice};
+use crate::{Choice, I18n, Notice};
 
 /// The page of an Item's statuses.
 #[derive(Template)]
@@ -69,6 +69,49 @@ pub struct StaffStatusNames<'a> {
     pub notices: Vec<Notice>,
     /// Each kind, with its names.
     pub kinds: Vec<StatusKindNames>,
+    /// The status an Item gets when it passes the desk.
+    pub desk: DeskStatusPart,
+}
+
+/// The rules of the status an Item gets when it passes the desk
+/// (docs/specs/circulation/lost-items.md, item 2a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeskStatusPart {
+    /// The rules.
+    pub lines: Vec<DeskStatusLine>,
+    /// Whether the form starts with the checkout, and not the check-in.
+    pub lending: bool,
+    /// The policies, "any" first.
+    pub policies: Vec<Choice>,
+    /// The status the Item has.
+    pub from: Vec<Choice>,
+    /// The status it gets.
+    pub to: Vec<Choice>,
+    /// Whether the form starts with only telling the staff.
+    pub only_tell: bool,
+    /// Whether what was typed was refused, so the first field takes the focus.
+    pub refused: bool,
+    /// Why the account cannot change them.
+    pub locked: Option<String>,
+}
+
+/// One rule.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DeskStatusLine {
+    /// The moment, as the form sends it.
+    pub moment: &'static str,
+    /// The moment, by name.
+    pub moment_name: String,
+    /// The policy, `0` for all.
+    pub policy: i64,
+    /// The policy, by name.
+    pub policy_name: String,
+    /// The number of the status the Item has.
+    pub from: i64,
+    /// Its name.
+    pub from_name: String,
+    /// The name of the status it gets, or that the staff are only told.
+    pub to_name: String,
 }
 
 /// The names of one kind.

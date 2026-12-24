@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Overlap weighted by value frequency replaces the integer veto in version 3
-//! (definition `keys-1`, ADR 0014 decision 6).
+//! (definition `keys-1`, ADR 0014 decision 6; `keys-2` adds the coverage
+//! tie-break of ADR 0037 and keeps these weights).
 use elzevir_app::import::{
     evidence::keys::{self, pass},
     scratch::MemoryScratch,
@@ -64,7 +65,7 @@ fn rare_numeric_identifiers_become_a_candidate() {
     let records = csv("id,title,pages\n1001,Alpha,1\n1002,Beta,2\n1003,Gamma,3\n1004,Delta,1");
     let tables = [items, records];
     let three = version_three(&tables).unwrap();
-    assert_eq!(three["weights"], "keys-1");
+    assert_eq!(three["weights"], "keys-2");
     let pair = link(&three, 2, 1);
     assert_eq!(pair["child"]["numeric_only"], true);
     // Each record number is held by these two columns alone: 14 other

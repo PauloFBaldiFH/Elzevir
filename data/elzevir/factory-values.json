@@ -71,6 +71,7 @@
     "circulation.hold_notices.hold_placed_patron_email": false,
     "circulation.hold_notices.hold_reminder_days": "",
     "circulation.holds.can_mark_holds_to_pull_as_lost": "do_not_allow",
+    "circulation.holds.default_pickup": "loggedinlibrary",
     "circulation.holds.expire_waiting_holds": false,
     "circulation.holds.fill_holds_at_checkin": false,
     "circulation.holds.hold_for_suggester": false,

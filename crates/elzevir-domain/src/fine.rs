@@ -176,13 +176,14 @@ pub fn calc_fine(due: &Zoned, end: &Zoned, context: &FineContext<'_>) -> Fine {
     {
         amount = cap;
     }
-    let replacement_price = match context.replacement_price {
-        Some(Money(price)) if price != 0 => Some(price),
-        _ => context.default_replacement_cost.map(|Money(cost)| cost),
+    // A price of zero is one: Koha reads "0.000000" from the database, which Perl takes as
+    // true, so the fine stops at nothing (`tools/koha-parity/default_replacement_cost.pl`).
+    let replacement_price = match (context.replacement_price, context.default_replacement_cost) {
+        (None | Some(Money(0)), Some(Money(cost))) => Some(cost),
+        (price, _) => price.map(|Money(price)| price),
     };
     if rule.cap_to_replacement_price
         && let Some(price) = replacement_price
-        && price != 0
         && amount > price
     {
         amount = price;
