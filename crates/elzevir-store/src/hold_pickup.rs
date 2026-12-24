@@ -89,12 +89,12 @@ fn serving(
     connection: &Connection,
     patron: PatronId,
     hold: &Movable,
-    today: Date,
+    (today, policy): (Date, &CirculationPolicy),
 ) -> rusqlite::Result<Vec<BranchId>> {
     let Some(holder) = hold_patron(connection, patron, today)? else {
         return Ok(Vec::new());
     };
-    let items: Vec<HoldItem> = instance_items(connection, hold.instance)?
+    let items: Vec<HoldItem> = instance_items(connection, hold.instance, policy)?
         .into_iter()
         .map(|shelved| shelved.item)
         .filter(|item| hold.item.is_none_or(|asked| asked == item.id.0))
@@ -122,7 +122,7 @@ pub(crate) fn choices(
     if let Err(refusal) = may_move(&hold, policy.patron_changes_pickup().value) {
         return Ok(Some(Err(refusal)));
     }
-    let serving = serving(connection, patron, &hold, today)?;
+    let serving = serving(connection, patron, &hold, (today, policy))?;
     let mut statement = connection.prepare_cached("SELECT id, name FROM branches ORDER BY name")?;
     let branches = statement
         .query_map([], |row| Ok((BranchId(row.get(0)?), row.get(1)?)))?
@@ -163,9 +163,14 @@ pub(crate) fn change(
     {
         return Err(refused(HoldRefused::UnknownBranch));
     }
-    let serves = serving(connection, request.patron, &hold, request.at.date())
-        .map_err(storage)?
-        .contains(&request.pickup);
+    let serves = serving(
+        connection,
+        request.patron,
+        &hold,
+        (request.at.date(), policy),
+    )
+    .map_err(storage)?
+    .contains(&request.pickup);
     if !serves {
         return Err(refused(HoldRefused::Rules(HoldRefusal::PickupNotValid)));
     }

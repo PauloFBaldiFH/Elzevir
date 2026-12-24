@@ -7,6 +7,9 @@
 pub use elzevir_data::policy_choice::ChoiceKey;
 use elzevir_data::policy_choice::{ChoiceDomain, ChoicePermission, ChoiceType, Sensitivity};
 use elzevir_domain::category_move::OnCategoryChange;
+use elzevir_domain::checkout::LostItemCheckout;
+use elzevir_domain::checkout::OverduesBlockCheckout;
+use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedField;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuses};
@@ -14,12 +17,14 @@ use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::loan_counts::LoanCountField;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
+use elzevir_domain::patron::EnrolmentRenewalBase;
 use elzevir_domain::patron_form::{FormField, FormFields};
 pub use elzevir_domain::policy::MoneyLimit;
 use elzevir_domain::policy::{CirculationPolicy, CirculationRow, Resolved, Source};
 use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
+use elzevir_domain::staff_policy::{StaffPolicy, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -221,6 +226,7 @@ pub const fn choice_permission(choice: ChoiceKey) -> Permission {
         ChoicePermission::MoneyPolicy => Permission::MoneyPolicy,
         ChoicePermission::PrivacyPolicy => Permission::PrivacyPolicy,
         ChoicePermission::CatalogPolicy => Permission::CatalogPolicy,
+        ChoicePermission::System => Permission::System,
     }
 }
 
@@ -635,6 +641,8 @@ pub struct PolicyRows {
     pub circulation: CirculationRow,
     /// `opac_account_settings`.
     pub opac: OpacRow,
+    /// `staff_settings`.
+    pub staff: StaffRow,
 }
 
 impl PolicyRows {
@@ -642,6 +650,7 @@ impl PolicyRows {
     pub const EMPTY: Self = Self {
         circulation: CirculationRow::EMPTY,
         opac: OpacRow::EMPTY,
+        staff: StaffRow::EMPTY,
     };
 
     /// The version of the row that keeps `choice`, which a change of it compares.
@@ -652,6 +661,7 @@ impl PolicyRows {
             ChoiceDomain::Opac => self.opac.row_version,
             // The catalog's choices have an enumeration of their own, and none is here.
             ChoiceDomain::Catalog => 0,
+            ChoiceDomain::Staff => self.staff.row_version,
         }
     }
 }
@@ -663,6 +673,8 @@ pub struct Policies {
     pub circulation: CirculationPolicy,
     /// The patron's account in the OPAC.
     pub opac: OpacPolicy,
+    /// The staff accounts.
+    pub staff: StaffPolicy,
 }
 
 impl Policies {
@@ -672,6 +684,7 @@ impl Policies {
         Self {
             circulation: CirculationPolicy::koha_defaults(),
             opac: OpacPolicy::koha_defaults(),
+            staff: StaffPolicy::koha_defaults(),
         }
     }
 }
@@ -686,6 +699,8 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronDetails => boolean(policies.opac.patron_details()),
         ChoiceKey::ApproveDetails => boolean(policies.opac.approve_details()),
         ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
+        ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
+        ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),
         ChoiceKey::RequirePaymentMethod => boolean(policy.require_payment_method()),
         ChoiceKey::AllowFineOverride => boolean(policy.allow_fine_override()),
@@ -697,18 +712,21 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::AllowTooManyOverride => boolean(policy.allow_too_many_override()),
         ChoiceKey::AllowNotForLoanOverride => boolean(policy.allow_not_for_loan_override()),
         ChoiceKey::LostItemCheckout => {
-            let resolved = policy.lost_item_checkout();
-            named(resolved.value.koha_name(), resolved.source)
+            named_by(policy.lost_item_checkout(), LostItemCheckout::koha_name)
         }
-        ChoiceKey::OverduesBlockCheckout => {
-            let resolved = policy.overdues_block_checkout();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::OverduesBlockCheckout => named_by(
+            policy.overdues_block_checkout(),
+            OverduesBlockCheckout::koha_name,
+        ),
         ChoiceKey::AutoReturnCheckedOut => boolean(policy.auto_return_checked_out()),
         ChoiceKey::ChargeLostItems => boolean(policy.charge_lost_items()),
         ChoiceKey::ForgiveLostItemFine => boolean(policy.forgive_lost_item_fine()),
         ChoiceKey::LostRefundDays => whole(policy.lost_refund_days()),
         ChoiceKey::PaidLostRefundDays => whole(policy.paid_lost_refund_days()),
+        ChoiceKey::AllowSeveralCopies => boolean(policy.allow_several_copies()),
+        ChoiceKey::FillHoldsAtCheckin => boolean(policy.fill_holds_at_checkin()),
+        ChoiceKey::HoldsOnDamagedItems => boolean(policy.holds_on_damaged_items()),
+        ChoiceKey::HoldsOnOwnLoans => boolean(policy.holds_on_own_loans()),
         ChoiceKey::AutoUseCredits => boolean(policy.auto_use_credits()),
         ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
         ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),
@@ -797,13 +815,9 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
                 resolved.source,
             )
         }
-        ChoiceKey::RenewalBase => {
-            let resolved = policy.renewal_base();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::RenewalBase => named_by(policy.renewal_base(), RenewalBase::koha_name),
         ChoiceKey::AutomaticRenewalBase => {
-            let resolved = policy.automatic_renewal_base();
-            named(resolved.value.koha_name(), resolved.source)
+            named_by(policy.automatic_renewal_base(), RenewalBase::koha_name)
         }
         ChoiceKey::AutomaticRenewalNotices => {
             let resolved = policy.automatic_renewal_notices();
@@ -823,10 +837,10 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::ExpireWaitingHolds => boolean(policy.expire_waiting_holds()),
         ChoiceKey::TotalHoldsLimit => whole(policy.total_holds_limit()),
         ChoiceKey::RecordLocalUse => boolean(policy.record_local_use()),
-        ChoiceKey::EnrolmentRenewalBase => {
-            let resolved = policy.enrolment_renewal_base();
-            named(resolved.value.koha_name(), resolved.source)
-        }
+        ChoiceKey::EnrolmentRenewalBase => named_by(
+            policy.enrolment_renewal_base(),
+            EnrolmentRenewalBase::koha_name,
+        ),
         ChoiceKey::DecreaseLoanHighHoldsDuration => {
             whole(policy.decrease_loan_high_holds_duration())
         }
