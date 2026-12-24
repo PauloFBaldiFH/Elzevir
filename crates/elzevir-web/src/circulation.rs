@@ -851,6 +851,7 @@ struct Beside {
     on_site: bool,
     default_pickup: HoldPickup,
     hold_later: bool,
+    set_renewal: bool,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
     loans: Vec<elzevir_web_templates::LoanLine>,
@@ -878,13 +879,14 @@ async fn beside(
 ) -> Result<Beside, Response> {
     let id = patron.id;
     // Only the choices asked for are kept: the whole policy would live through every wait below.
-    let (on_site, default_pickup, hold_later) = crate::policy_in_force::read(state)
+    let (on_site, default_pickup, hold_later, set_renewal) = crate::policy_in_force::read(state)
         .await
         .map(|policy| {
             (
                 policy.on_site_checkouts().value,
                 policy.default_pickup().value,
                 policy.holds_for_later_day().value,
+                policy.staff_set_automatic_renewal().value,
             )
         })
         .map_err(IntoResponse::into_response)?;
@@ -900,6 +902,7 @@ async fn beside(
         on_site,
         default_pickup,
         hold_later,
+        set_renewal,
         desks,
         messages,
         loans,
@@ -912,8 +915,8 @@ async fn beside(
 
 /// The box that marks a loan to renew itself, for a patron who has automatic renewal on or
 /// off (docs/specs/circulation/automatic-renewal.md, item 1).
-fn automatic_box(policy: &CirculationPolicy, patron_on: bool, ticked: bool) -> AutomaticRenewalBox {
-    if !policy.staff_set_automatic_renewal().value {
+fn automatic_box(staff_set: bool, patron_on: bool, ticked: bool) -> AutomaticRenewalBox {
+    if !staff_set {
         AutomaticRenewalBox::Hidden
     } else if patron_on {
         AutomaticRenewalBox::Offered(ticked)
@@ -1010,7 +1013,11 @@ pub(crate) async fn page(
         found: outcome.found,
         exception_focus: outcome.exception_focus,
         on_site: beside.on_site.then_some(outcome.on_site),
-        automatic_renewal: automatic_box(&policy, patron.auto_renew, outcome.automatic_renewal),
+        automatic_renewal: automatic_box(
+            beside.set_renewal,
+            patron.auto_renew,
+            outcome.automatic_renewal,
+        ),
         credits_wait: crate::patron_account::credits_wait(&account),
         may_discount: session.identity.can(Permission::Discount),
         may_refund: session.identity.can(Permission::Refund),
