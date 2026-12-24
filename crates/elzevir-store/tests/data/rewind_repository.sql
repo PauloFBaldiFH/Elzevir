@@ -1,6 +1,5 @@
 -- Undo migration 316 (which servers records are copied from may be on the library's own network).
 DROP TABLE source_server_own_network;
--- Undo migration 307 (how the servers records are copied from have been answering).
 -- Undo migration 315 (how the servers records are copied from have been answering).
 DROP TABLE source_server_days;
 DROP TABLE source_server_health;
