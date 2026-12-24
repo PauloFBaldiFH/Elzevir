@@ -8,7 +8,6 @@ use elzevir_app::import::{
     scratch::MemoryScratch,
 };
 use serde_json::{Value, json};
-use std::fmt::Write as _;
 
 type Table = Vec<Vec<String>>;
 
@@ -22,7 +21,8 @@ fn csv(text: &str) -> Table {
 fn column(header: &str, values: impl IntoIterator<Item = u64>) -> Table {
     let mut text = header.to_owned();
     for value in values {
-        let _ = write!(text, "\n{value}");
+        text.push('\n');
+        text.push_str(&value.to_string());
     }
     csv(&text)
 }
@@ -38,14 +38,16 @@ fn open(
     }
 }
 
-fn version_three(tables: &[Table]) -> Value {
+fn version_three(tables: &[Table]) -> Result<Value, String> {
     let mut scratch = MemoryScratch::default();
-    let inventory = pass::analyze(1, tables.len(), open(tables), &mut scratch, u64::MAX).unwrap();
-    serde_json::to_value(&inventory).unwrap()
+    let inventory = pass::analyze(1, tables.len(), open(tables), &mut scratch, u64::MAX)
+        .map_err(|e| e.to_string())?;
+    serde_json::to_value(&inventory).map_err(|e| e.to_string())
 }
 
-fn version_one(tables: &[Table]) -> Value {
-    serde_json::to_value(keys::analyze(1, tables.len(), open(tables)).unwrap()).unwrap()
+fn version_one(tables: &[Table]) -> Result<Value, String> {
+    let inventory = keys::analyze(1, tables.len(), open(tables)).map_err(|e| e.to_string())?;
+    serde_json::to_value(&inventory).map_err(|e| e.to_string())
 }
 
 /// The pair from child column 1 to the first column of `member`.
@@ -74,7 +76,7 @@ fn copies(codes: u64, repeat: u64) -> Table {
 #[test]
 fn a_child_using_every_code_of_a_small_table_wins_over_long_numberings() {
     let tables = [copies(4, 5), column("code", 1..=4), column("fine", 1..=260)];
-    let three = version_three(&tables);
+    let three = version_three(&tables).unwrap();
     assert_eq!(three["weights"], "keys-2");
     let branches = link(&three, 2);
     assert_eq!(branches["competing"], false);
@@ -90,7 +92,7 @@ fn a_child_using_every_code_of_a_small_table_wins_over_long_numberings() {
     assert!(fines.get("share").is_none());
     assert_eq!(fines["assessment"], "ambiguous");
     // Versions 1 and 2 keep their rules: both parents compete.
-    let one = version_one(&tables);
+    let one = version_one(&tables).unwrap();
     assert_eq!(link(&one, 2)["competing"], true);
     assert!(link(&one, 2).get("share").is_none());
 }
@@ -99,17 +101,17 @@ fn a_child_using_every_code_of_a_small_table_wins_over_long_numberings() {
 fn no_tie_break_below_the_share_or_without_the_margin() {
     // 3 of 4 codes is 75%, below 90%.
     let partial = [copies(3, 5), column("code", 1..=4), column("fine", 1..=260)];
-    let three = version_three(&partial);
+    let three = version_three(&partial).unwrap();
     assert_eq!(link(&three, 2)["competing"], true);
     assert!(link(&three, 2).get("share").is_none());
     // The other parent uses 4 of 7 codes, more than half of 100%.
     let close = [copies(4, 5), column("code", 1..=4), column("unit", 1..=7)];
-    let three = version_three(&close);
+    let three = version_three(&close).unwrap();
     assert_eq!(link(&three, 2)["competing"], true);
     assert_eq!(link(&three, 3)["competing"], true);
     // Exactly half: 4 of 8 codes is 50% against 100%, so the margin holds.
     let half = [copies(4, 5), column("code", 1..=4), column("unit", 1..=8)];
-    let three = version_three(&half);
+    let three = version_three(&half).unwrap();
     assert_eq!(link(&three, 2)["competing"], false);
 }
 
@@ -121,12 +123,12 @@ fn one_to_one_children_and_a_single_parent_are_untouched() {
         column("code", 1..=4),
         column("fine", 1..=260),
     ];
-    let three = version_three(&once);
+    let three = version_three(&once).unwrap();
     assert_eq!(link(&three, 2)["competing"], true);
     assert!(link(&three, 2).get("share").is_none());
     // One parent only: nothing competes, nothing is reported.
     let alone = [copies(4, 5), column("code", 1..=4)];
-    let three = version_three(&alone);
+    let three = version_three(&alone).unwrap();
     assert_eq!(link(&three, 2)["competing"], false);
     assert!(link(&three, 2).get("share").is_none());
 }
