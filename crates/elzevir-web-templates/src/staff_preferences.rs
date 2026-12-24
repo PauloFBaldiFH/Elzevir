@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The page where a staff account chooses how it likes its interface
+//! (docs/specs/interface/account-preferences.md).
+
+use askama::Template;
+
+use crate::{I18n, PinGroup};
+
+/// `/equipe/preferencias`: the first screen, the lines of tables and the opening view.
+#[derive(Template)]
+#[template(path = "staff_preferences.html")]
+pub struct StaffPreferences<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token.
+    pub csrf: &'a str,
+    /// The revision the form is drawn from.
+    pub revision: i64,
+    /// What was just done.
+    pub notice: Option<String>,
+    /// Why the preferences were not saved.
+    pub refused: Option<String>,
+    /// Route and name of the stored first screen, when the account may not open it now.
+    pub kept_first: Option<(String, String)>,
+    /// The route of the first screen; empty for the home.
+    pub first_screen: String,
+    /// The screens this account may choose, by hub.
+    pub groups: Vec<PinGroup>,
+    /// The stored name of the space between lines; empty for the standard.
+    pub density: &'static str,
+    /// The stored name of the opening view; empty for each screen's own.
+    pub opening_view: &'static str,
+}

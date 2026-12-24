@@ -3,8 +3,10 @@
 //! opens in (interface §24).
 
 use axum::http::HeaderMap;
+use axum::response::Response;
 use elzevir_app::loans::{LoanUrgency, PatronLoan};
 use elzevir_app::patrons::{Patron, PatronRow, ReadingHistory};
+use elzevir_app::staff_preferences::OpeningView;
 use elzevir_domain::catalog::{ItemId, Money};
 use elzevir_domain::patron::is_expired;
 use elzevir_web_templates::{GuarantorRow, I18n, LoanLine, PatronHeader, PatronLine, StatusChip};
@@ -13,7 +15,8 @@ use jiff::civil::Date;
 
 use crate::circulation::{due_text, money};
 use crate::patrons::{full_name, shown};
-use crate::staff::cookie;
+use crate::session::ActiveSession;
+use crate::staff::{cookie, set_cookie};
 use crate::staff_bar::query_value;
 
 /// The screens that remember their zoom, each in its own cookie.
@@ -28,6 +31,8 @@ pub(crate) enum ZoomScreen {
 }
 
 impl ZoomScreen {
+    const ALL: [Self; 3] = [Self::PatronRecord, Self::PatronList, Self::Catalog];
+
     const fn cookie(self) -> &'static str {
         match self {
             Self::PatronRecord => "elzevir_zoom_patron",
@@ -44,12 +49,35 @@ impl ZoomScreen {
     }
 }
 
-/// The zoom `screen` opens in: what this browser chose last, else the screen's own.
-pub(crate) fn zoom(headers: &HeaderMap, screen: ZoomScreen) -> &'static str {
+/// The zoom `screen` opens in: what this browser chose last, else the view the account
+/// prefers (docs/specs/interface/account-preferences.md, items 11 and 12), else the
+/// screen's own.
+pub(crate) fn zoom(
+    headers: &HeaderMap,
+    session: &ActiveSession,
+    screen: ZoomScreen,
+) -> &'static str {
     match cookie(headers, screen.cookie()).as_deref() {
         Some("full") => "full",
         Some("compact") => "compact",
-        _ => screen.default(),
+        _ => session
+            .preferences
+            .opening_view
+            .map_or(screen.default(), OpeningView::as_str),
+    }
+}
+
+/// Makes the browser forget the zoom of every screen, so that the account's preference
+/// counts again.
+pub(crate) fn forget_zooms(response: &mut Response) {
+    for screen in ZoomScreen::ALL {
+        set_cookie(
+            response,
+            &format!(
+                "{}=; Path=/equipe; SameSite=Lax; Max-Age=0",
+                screen.cookie()
+            ),
+        );
     }
 }
 

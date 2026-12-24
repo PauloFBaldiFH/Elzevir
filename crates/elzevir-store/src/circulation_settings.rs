@@ -214,6 +214,27 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
+/// What the list of holds to pull does with an Item not found (migration 329;
+/// holds-to-pull.md, item 10).
+const PULL_LOSS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "can_mark_holds_to_pull_as_lost",
+        "ALTER TABLE circulation_settings ADD COLUMN can_mark_holds_to_pull_as_lost TEXT
+             CHECK (can_mark_holds_to_pull_as_lost
+                    IN ('do_not_allow', 'allow', 'allow_and_notify'))",
+    ),
+    (
+        "update_item_when_lost_from_hold_list",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_when_lost_from_hold_list INTEGER
+             CHECK (update_item_when_lost_from_hold_list BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 329: adds the columns of an Item not found that the row lacks.
+pub(crate) fn add_pull_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PULL_LOSS_COLUMNS)
+}
+
 /// The lost status an Item gets when its loss is settled (migration 323; lost-items.md, item
 /// 21).
 const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
@@ -1012,6 +1033,19 @@ pub(crate) fn add_barcode_filter_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &BARCODE_FILTER_COLUMNS)
 }
 
+/// The pickup branch a hold starts with (migration 334; policy-choices.md, item 50), empty
+/// at first.
+const DEFAULT_PICKUP_COLUMNS: [(&str, &str); 1] = [(
+    "default_pickup",
+    "ALTER TABLE circulation_settings ADD COLUMN default_pickup TEXT
+         CHECK (default_pickup IN ('loggedinlibrary', 'homebranch', 'holdingbranch'))",
+)];
+
+/// Migration 334: adds the column of the choice above.
+pub(crate) fn add_default_pickup_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DEFAULT_PICKUP_COLUMNS)
+}
+
 /// Migration 325: whether the periodic run leaves the overdue Items of a patron category
 /// alone (account.md, item 25a). No category starts so, as in Koha.
 pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -1114,6 +1148,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RenewWhenCopiesFillHolds => "renew_when_copies_fill_holds",
         ChoiceKey::AllowHeldItemCheckout => "allow_held_item_checkout",
         ChoiceKey::BarcodeFilter => "barcode_filter",
+        ChoiceKey::DefaultPickup => "default_pickup",
         ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",
@@ -1178,6 +1213,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ClaimReturnedTermDays => "claim_returned_term_days",
         ChoiceKey::ClaimReturnedWarningThreshold => "claim_returned_warning_threshold",
         ChoiceKey::CleanUpReturnClaimsDays => "clean_up_return_claims_days",
+        ChoiceKey::CanMarkHoldsToPullAsLost => "can_mark_holds_to_pull_as_lost",
+        ChoiceKey::UpdateItemWhenLostFromHoldList => "update_item_when_lost_from_hold_list",
         ChoiceKey::UpdateItemLostStatusWhenPaid => "update_item_lost_status_when_paid",
         ChoiceKey::UpdateItemLostStatusWhenWriteoff => "update_item_lost_status_when_writeoff",
         ChoiceKey::PolicyConsent => "policy_consent",

@@ -136,7 +136,7 @@ pub(super) fn check_revoked_sql(addr: std::net::SocketAddr, path: &str, form: &s
 
 pub(super) fn check_page_clamping(db: &rusqlite::Connection, library: impl Fn(&str) -> String) {
     db.execute(
-        "INSERT INTO report_favorites SELECT id FROM report_definitions WHERE name='Shelf-10'",
+        "INSERT INTO report_favorites (report_id, staff_id) SELECT id, owner FROM report_definitions WHERE name='Shelf-10'",
         [],
     )
     .unwrap();
