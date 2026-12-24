@@ -3,7 +3,7 @@
 //! (docs/specs/operations/reports.md, "Delivery of a report").
 
 use std::io::{BufRead as _, BufReader, Write as _};
-use std::net::{TcpListener, TcpStream};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::Duration;
@@ -184,8 +184,9 @@ fn a_schedule_offers_only_who_can_get_its_result() {
         form.contains("name=\"vazio\" value=\"sim\" checked"),
         "{form}"
     );
-    let many: String = (1..12).map(|id| format!("&conta={id}")).collect();
-    let page = sender.post(&list, &format!("nome=Many&{DAILY}&{ANSWERS}{many}"));
+    let many: Vec<_> = (1..12).map(|id| format!("conta={id}")).collect();
+    let many = many.join("&");
+    let page = sender.post(&list, &format!("nome=Many&{DAILY}&{ANSWERS}&{many}"));
     refuses(&page, "Pick up to 10 accounts");
 }
 
@@ -210,6 +211,21 @@ fn an_account_gives_the_address_for_its_messages() {
     assert!(!Who::new(addr, "other").get(SENT).contains("recipient@"));
     let page = recipient.post(SENT, "email=");
     assert!(page.contains("You no longer get messages."), "{page}");
+}
+
+/// An account that gives its address, as the field that picks it.
+fn gives_an_address(db: &rusqlite::Connection, addr: SocketAddr, login: &str) -> String {
+    let account = Who::new(addr, login);
+    let set = account.post_from(SENT, SENT, &format!("email={login}@example.org"));
+    assert_status(&set, 200);
+    let id: i64 = db
+        .query_row(
+            "SELECT id FROM staff_accounts WHERE login = ?1",
+            [login],
+            |row| row.get(0),
+        )
+        .unwrap();
+    format!("conta={id}")
 }
 
 #[test]
@@ -245,20 +261,8 @@ fn a_result_reaches_each_as_it_may() {
         let fields = format!("acao=criar&nome={name}&email={name}@example.org{personal}");
         assert_status(&sender.post(DESTINATIONS, &fields), 200);
     }
-    let mut ids = String::new();
-    for login in ["recipient", "other"] {
-        let account = Who::new(addr, login);
-        let set = account.post_from(SENT, SENT, &format!("email={login}@example.org"));
-        assert_status(&set, 200);
-        let id: i64 = db
-            .query_row(
-                "SELECT id FROM staff_accounts WHERE login = ?1",
-                [login],
-                |row| row.get(0),
-            )
-            .unwrap();
-        ids += &format!("&conta={id}");
-    }
+    let ids = ["recipient", "other"].map(|login| gives_an_address(&db, addr, login));
+    let ids = ids.join("&");
     sender.keep("Shelf");
     let surnames = json!({"version": 2, "entity": "patron",
         "show": {"rows": {"columns": [{"field": "surname"}]}}});
@@ -266,7 +270,7 @@ fn a_result_reaches_each_as_it_may() {
     for (report, name, answers) in [(1, "Shelf", ANSWERS), (2, "Readers", "")] {
         assert_status(&sender.give(report, name, "grupo=&subgrupo="), 303);
         let list = format!("{STUDIO}/{report}/agendas");
-        let fields = format!("nome=Daily&{DAILY}&{answers}{ids}&destino=1&destino=2");
+        let fields = format!("nome=Daily&{DAILY}&{answers}&{ids}&destino=1&destino=2");
         led_to(&sender.post(&list, &fields), &list);
     }
     drop(server);
