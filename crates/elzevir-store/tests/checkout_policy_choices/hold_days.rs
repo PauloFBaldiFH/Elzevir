@@ -133,7 +133,7 @@ fn a_check_in_passes_over_a_hold_for_a_later_day() {
         ChoiceValue::WholeNumber(5),
     );
     assert_eq!(answered(NOW), HoldMatch::Reserved(first.hold));
-    // Set aside before its day, the Item is that patron's (DEV-0028).
+    // Set aside before its day, the Item is that patron's (DEV-0029).
     library
         .set_aside(first.hold, "0001", (library.annex, NOW))
         .unwrap();
