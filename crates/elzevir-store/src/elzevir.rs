@@ -146,7 +146,7 @@ fn import_registrations(
         crate::authority_import::apply(tx, a)?;
     }
     if let (Some(command), Some(create)) = (catalog, selection) {
-        crate::joint_catalog::apply(tx, command, create)?;
+        crate::joint_catalog::apply(tx, origin, command, create)?;
     }
     Ok(WriteOutput::RegistrationsImported)
 }

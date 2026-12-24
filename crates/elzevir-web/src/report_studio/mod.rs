@@ -1,7 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of bounded analytical projections.
 
+mod asks;
 mod assisted;
+#[expect(
+    clippy::float_arithmetic,
+    reason = "a chart is lengths on the screen, and means and percentages are real numbers already; \
+              every amount is written from its cents by the table's own code"
+)]
+mod chart;
 mod circulation;
 mod editor;
 mod fund_orders;
@@ -580,6 +587,9 @@ async fn history(
                 input.revision = latest_revision;
                 return start(&state, &session, &account, &input, None).await;
             }
+            let query = (selected.mode == "sql")
+                .then(|| elzevir_app::reports::sql::Query::read(&selected.body).ok())
+                .flatten();
             let page = ReportHistory {
                 csrf: &session.csrf,
                 recipients: &history.recipients,
@@ -588,7 +598,10 @@ async fn history(
                 name: &selected.name,
                 revision: selected.revision,
                 latest_revision,
-                body: &selected.body,
+                body: (query.as_ref()).map_or(&selected.body, |query| &query.statement),
+                asks: (query.as_ref())
+                    .map(|query| asks::described(&state.inner.i18n, query))
+                    .unwrap_or_default(),
                 edited_here,
                 revisions: &history.revisions,
                 can_export: account.permissions.contains(&Permission::ReportExport),

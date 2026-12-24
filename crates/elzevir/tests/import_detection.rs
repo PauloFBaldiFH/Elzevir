@@ -98,7 +98,9 @@ fn iso_input_larger_than_the_detection_buffer_keeps_its_bytes() {
     std::fs::write(&file, &bytes).unwrap();
     let imported = import(&file, &data, false);
     assert!(imported.status.success(), "{imported:?}");
-    assert!(String::from_utf8_lossy(&imported.stdout).contains("1 records read, 1 stored"));
+    let said = String::from_utf8_lossy(&imported.stdout);
+    assert!(said.contains("1 records read, 1 stored"), "{said}");
+    assert!(said.contains("elzevir: this is import 1\n"), "{said}");
     let exported = Command::new(env!("CARGO_BIN_EXE_elzevir"))
         .args(["export", "--data-dir"])
         .arg(&data)

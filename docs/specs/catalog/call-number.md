@@ -1280,9 +1280,9 @@ counts and the file over 2,360 Items in both browsers in `e2e/items-as-a-list.mj
 
 ## 43. Applying the numbers and undoing it (CN-17 part 1)
 
-What writes the reviewed numbers in many Items, and gives the old ones back. **It has no screen
-yet:** the page that reviews and confirms, and the mark that protects a number chosen by hand,
-come in the next parts. Until then nothing in the interface runs it.
+What writes the reviewed numbers in many Items, and gives the old ones back. The page that
+reviews and confirms is of section 45, and the mark that protects a number chosen by hand is of
+section 44.
 
 1. **A numbered batch** of the common register, `operation_batches` with the domain `items`
    (ADR 0026, decision 10), with who asked, when, for how many Items, how many changed, and the
@@ -1351,3 +1351,80 @@ Items leaves them alone.
 
 Parity: `livre`; Koha has no such mark. Evidence (N2): `crates/elzevir-store/tests/call_batches.rs`,
 `crates/elzevir/tests/catalog_settings_page/audit.rs`, `e2e/items-as-a-list.mjs`.
+
+## 45. Reviewing, confirming and undoing (CN-17 part 3)
+
+The screen of section 43. A person picks Items in the check of a list (section 41), sees what
+each would get, and confirms. Nothing is renumbered in any other way.
+
+1. **Asking.** "Use the numbers of the profile…" on the check of a list sends the Items picked,
+   at most 1,000, with the profile chosen there or the one each Item takes. The reading of a
+   whole collection (section 42) opens the Items picked as such a list first.
+2. **The review** shows, for each Item, the number it has and the one it would get. It writes
+   nothing. The Items that stay as they are come in a second table, with the reason:
+   1. the library keeps the number (section 44);
+   2. the profile gives none, and why;
+   3. it already has the number;
+   4. the number is too long to be written (section 43, limits);
+   5. another book has the number, in the area its profile compares (section 7);
+   6. another book of the same list would get the same number. **Neither** is changed: nothing
+      here tells which of the two should have it.
+3. **Confirming.** The button says how many numbers it changes, and sends the mark of the
+   review: the profiles and author tables, and each Item with both numbers. The server reads
+   everything again. If the mark is another one, nothing is written, and the page says so and
+   shows the new review.
+4. **Writing** is the batch of section 43. The versions are read before the numbers are proposed,
+   so an edit made between the reading and the writing leaves the Item as it is. What the batch
+   itself does to a record with Items in two slices is not taken for an edit.
+5. **The page of the batch** opens afterwards: who, when, how many of how many, and each Item
+   with the number before, the one reviewed and what became of it: changed, changed and then
+   given another number, kept or deleted since, given back, or left, with the reason. The Items
+   left come first. Pages of 50.
+6. **A change that stops midway** opens the same page, which says that it did not finish. What was
+   written stays. To go on, the person checks the list again: the Items done are right already.
+7. **Undoing** is behind "Undo this batch…", which says how many Items get their number back,
+   and the page says how many do not and why. It is what the undoing does (section 43, item 9),
+   also for a batch that stopped midway, and it can be asked again if it stops itself.
+8. **The list of the batches**, "Changes to call numbers", is a screen of the Catalog, with the
+   latest first, a total and pages of 50.
+9. All of it needs the cataloging permission.
+10. The labels are not printed again by themselves. The page says that they have to be, and
+    CN-18 brings the queue.
+
+Parity: `livre`; Koha has no such screen. Evidence (N2, awaiting N4):
+`crates/elzevir/tests/catalog_settings_page/review.rs`, `crates/elzevir-store/tests/call_batches.rs`,
+`e2e/items-as-a-list.mjs`.
+
+## 46. The labels to replace (CN-18 part 1)
+
+A batch changes the number of the record, and the label stays on the book until somebody goes to
+the shelf. Elzevir keeps which labels those are.
+
+1. **What enters.** Each Item whose number a batch wrote (section 43), or gave back when it was
+   undone, with the number on the label the book has. Nothing else enters: an Item the batch left
+   alone has the right label, and whoever changes one Item by hand has the book at hand. The Items
+   of the batches applied before the queue existed enter when the library is updated.
+2. **The label the book has** is what the queue remembers. Changes made before the label is
+   replaced do not alter it, so two batches in a row need one new label. The number to print is
+   always the one the Item has now, whoever wrote it.
+3. **Where a label stands:**
+   1. it waits;
+   2. a person left it for later;
+   3. it was replaced: a person said that the new one is on the book;
+   4. the number came back before that, so the label on the book is right and none is printed.
+4. **Printing proves nothing.** A sheet may jam, or come out crooked. Only a person who says that
+   the label is on the book takes it from the queue, so a print that failed is asked again, and
+   the number of the Item is not written a second time.
+5. What a person says is of the number they saw. An Item with another number by then, deleted, or
+   that no batch changed, is left as it was and counted.
+6. A label said to be replaced goes back to the queue when a person says that it was not, or when
+   another batch, or the undoing of one, changes the number again. One left for later also waits
+   again when its number changes.
+7. An Item that was left without a number has a label to take off, and is told the same way.
+8. Neither the Item nor its record changes, so their versions stay. The History of both says what
+   was told of the label and by whom. A list has at most 1,000 Items, each once.
+9. The queue is by the Item's own number: an Item in the bin is not in it, comes back with its
+   label, and leaves for good with it. It needs the cataloging permission.
+
+Parity: `livre`; Koha keeps no such list. Evidence (N2):
+`crates/elzevir-store/tests/call_batches/labels.rs`.

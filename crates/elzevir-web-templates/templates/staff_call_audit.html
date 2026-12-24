@@ -10,7 +10,7 @@
 <div class="item-batches call-audit">
 <h1>{{ t.get("call-audit-title") }}</h1>
 <p class="form-hint">{{ t.get("call-audit-intro") }}</p>
-<p><a class="currency-link" href="/equipe/acervo/exemplares/lote">{{ t.get("call-audit-back") }}</a></p>
+<p><a class="currency-link" href="/equipe/acervo/exemplares/lote">{{ t.get("call-audit-back") }}</a> · <a class="currency-link" href="/equipe/acervo/exemplares/numeros">{{ t.get("call-batches-title") }}</a></p>
 {% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert">{{ text }}</p>{% else %}
 <section class="currency-form" aria-labelledby="call-audit-with">
   <h2 id="call-audit-with">{{ t.get("call-audit-with") }}</h2>
@@ -42,6 +42,10 @@
     <input type="hidden" name="profile" value="{{ profile }}">
     <input type="hidden" name="show" value="{{ show }}">
   {% include "call_audit_table.html" %}
+    <p class="form-hint" id="call-review-use-hint">{{ t.get("call-review-use-hint") }}</p>
+    <div class="call-kept-buttons">
+      <button type="submit" formaction="/equipe/acervo/exemplares/numeros/revisao" aria-describedby="call-review-use-hint">{{ t.get("call-review-use") }}</button>
+    </div>
     <p class="form-hint" id="call-kept-hint">{{ t.get("call-kept-hint") }}</p>
     <div class="call-kept-buttons">
       <button type="submit" class="quiet" name="mark" value="keep" aria-describedby="call-kept-hint">{{ t.get("call-kept-keep") }}</button>

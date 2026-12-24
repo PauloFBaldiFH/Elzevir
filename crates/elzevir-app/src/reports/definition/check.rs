@@ -2,17 +2,18 @@
 //! What makes a written definition a report that can be compiled.
 
 use super::{
-    By, Column, Condition, Definition, Filter, Keep, ListColumn, MAX_TEXT, Measure, Measurement,
-    Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read, Related, Rows, Show,
-    Shown, Summary, Test,
+    By, Chart, Column, Condition, Definition, Drawing, Filter, Keep, ListColumn, MAX_TEXT, Measure,
+    Measurement, Operand, Order, Path, Question, Rank, Ranked, Reach, ReachMany, Read, Related,
+    Rows, Show, Shown, Summary, Test,
 };
 use crate::reports::model::{
-    BRANCHES, CodeList, DayPart, EntityId, Field, FixedList, Kind, Relation,
+    BRANCHES, BUDGETS, CodeList, DayPart, EntityId, Field, FixedList, Kind, Relation,
 };
 use crate::reports::search_text;
 
 const MAX_COLUMNS: usize = 64;
-const MAX_QUESTIONS: usize = 16;
+/// Questions one report asks at most.
+pub const MAX_QUESTIONS: usize = 16;
 const MAX_ORDER: usize = 8;
 /// Enough for the largest version 1 filter once converted: 16 tests of a list, denied, become
 /// five parts each, and join in 15 groups.
@@ -123,6 +124,10 @@ pub enum Flaw {
     /// A total of a column that is not there, is not an amount or a number, or has one.
     #[error("no total for the column {0}")]
     NoTotal(usize),
+    /// A chart of a measure that is not there or has no size to draw, of the shares of one that
+    /// is not a percentage, or of a summary with no group.
+    #[error("no chart of the measure {0}")]
+    NoChart(usize),
     /// "Yes" or "no" on a field that is neither.
     #[error("{0} is not a yes or no")]
     NotYesNo(String),
@@ -165,7 +170,7 @@ impl Kind {
         match self {
             Self::Text | Self::CallNumber => Answer::Text,
             Self::Date | Self::Moment => Answer::Day,
-            Self::Money => Answer::Amount,
+            Self::Money | Self::Price => Answer::Amount,
             Self::Identifier | Self::Number | Self::YesNo | Self::Coded(_) | Self::Fixed(_) => {
                 Answer::Number
             }
@@ -213,13 +218,15 @@ impl Choice {
             Kind::Fixed(list) => Some(Self::Fixed(list)),
             Kind::YesNo => Some(Self::YesNo),
             Kind::Identifier if entity == EntityId::Branch => Some(Self::Named(BRANCHES)),
+            Kind::Identifier if entity == EntityId::Budget => Some(Self::Named(BUDGETS)),
             Kind::Identifier
             | Kind::Number
             | Kind::Text
             | Kind::CallNumber
             | Kind::Date
             | Kind::Moment
-            | Kind::Money => None,
+            | Kind::Money
+            | Kind::Price => None,
         }
     }
 }
@@ -458,7 +465,7 @@ fn measurement(entity: EntityId, of: Measurement) -> Result<Measurement<Reach>, 
     let measured = |path: Path, days: bool| {
         let field = reach(entity, &path)?;
         match field.kind() {
-            Kind::Number | Kind::Money => Ok(field),
+            Kind::Number | Kind::Money | Kind::Price => Ok(field),
             Kind::Date | Kind::Moment if days => Ok(field),
             _ => Err(Flaw::NotMeasured(path.0)),
         }
@@ -509,7 +516,10 @@ fn totalled(totals: &[usize], columns: &[Shown<Reach, ReachMany>]) -> Result<(),
     for (at, place) in totals.iter().enumerate() {
         let adds = match place.checked_sub(1).and_then(|at| columns.get(at)) {
             Some(Shown::Field(column)) => {
-                matches!(column.field.kind(), Kind::Number | Kind::Money)
+                matches!(
+                    column.field.kind(),
+                    Kind::Number | Kind::Money | Kind::Price
+                )
             }
             Some(Shown::List(column)) => matches!(
                 column.read,
@@ -522,6 +532,25 @@ fn totalled(totals: &[usize], columns: &[Shown<Reach, ReachMany>]) -> Result<(),
         }
     }
     Ok(())
+}
+
+/// A chart is of a number or an amount of each group, and its shares are of a percentage.
+fn drawn(chart: Chart, groups: &[Column<Reach>], measures: &[Measure<Reach>]) -> Result<(), Flaw> {
+    let Chart { draw, measure } = chart;
+    let draws = (measure.checked_sub(1))
+        .and_then(|at| measures.get(at))
+        .is_some_and(|Measure { of, share, .. }| match (draw, of) {
+            (Drawing::Shares, _) => *share,
+            (_, Measurement::Least(field) | Measurement::Greatest(field)) => {
+                matches!(field.kind(), Kind::Number | Kind::Money | Kind::Price)
+            }
+            _ => true,
+        });
+    if draws && !groups.is_empty() {
+        Ok(())
+    } else {
+        Err(Flaw::NoChart(measure))
+    }
 }
 
 struct Check {
@@ -609,6 +638,7 @@ impl Check {
             order,
             keep,
             totals,
+            chart,
         } = summary;
         within(Part::Columns, groups.len() + measures.len(), MAX_COLUMNS)?;
         within(Part::Order, order.len(), MAX_ORDER)?;
@@ -644,7 +674,10 @@ impl Check {
                 let of = measurement(entity, of)?;
                 Ok(Measure { of, share, title })
             })
-            .collect::<Result<_, Flaw>>()?;
+            .collect::<Result<Vec<_>, Flaw>>()?;
+        if let Some(chart) = chart {
+            drawn(chart, &groups, &measures)?;
+        }
         let keep = keep.map(|keep| self.keep(entity, keep, 1)).transpose()?;
         Ok(Summary {
             groups,
@@ -653,6 +686,7 @@ impl Check {
             order,
             keep,
             totals,
+            chart,
         })
     }
 
@@ -908,22 +942,28 @@ fn distinct<'a>(paths: impl Iterator<Item = &'a Path>) -> Result<(), Flaw> {
 
 fn titled(title: Option<&str>) -> Result<(), Flaw> {
     match title {
-        Some(title)
-            if title.trim().is_empty()
-                || title.chars().count() > MAX_TITLE
-                || title.chars().any(char::is_control) =>
-        {
-            Err(Flaw::BadTitle(title.to_owned()))
-        }
+        Some(title) if !is_title(title) => Err(Flaw::BadTitle(title.to_owned())),
         _ => Ok(()),
     }
+}
+
+/// Whether a heading or a question can have these words.
+pub(in crate::reports) fn is_title(title: &str) -> bool {
+    !title.trim().is_empty()
+        && title.chars().count() <= MAX_TITLE
+        && !title.chars().any(char::is_control)
+}
+
+/// Whether a question can have this name: lower-case letters, digits, and `_`.
+pub(in crate::reports) fn is_question_name(name: &str) -> bool {
+    let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_';
+    !name.is_empty() && name.len() <= MAX_QUESTION_NAME && name.bytes().all(plain)
 }
 
 fn named(questions: &[Question]) -> Result<Vec<(String, Option<Asked>)>, Flaw> {
     let mut names: Vec<(String, Option<Asked>)> = Vec::new();
     for Question { name, title } in questions {
-        let plain = |b: u8| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_';
-        if name.is_empty() || name.len() > MAX_QUESTION_NAME || !name.bytes().all(plain) {
+        if !is_question_name(name) {
             return Err(Flaw::BadQuestionName(name.clone()));
         }
         if names.iter().any(|(earlier, _)| earlier == name) {
