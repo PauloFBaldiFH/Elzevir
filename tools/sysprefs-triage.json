@@ -645,9 +645,8 @@
       "nota": "Always allowed: a line is cancelled with a reason and the day, in an open or a closed basket (orders.md, item 19), and the audit log names who did it. Refusing it would force the library to reopen an order it already sent."
     },
     "CanMarkHoldsToPullAsLost": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes."
+      "destino": "escolha",
+      "nota": "`circulation.holds.can_mark_holds_to_pull_as_lost` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/holds-to-pull.md, item 10), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "canreservefromotherbranches": {
       "destino": "planejada",
@@ -3846,9 +3845,8 @@
       "nota": "`circulation.lost_items.update_item_lost_status_when_writeoff` of data/elzevir/policy-choices.json, in the group \"Lost items\" (docs/specs/circulation/lost-items.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemWhenLostFromHoldList": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "The list of holds to pull does not mark an item not found on the shelf (holds-to-pull.md). The card brings the search on the shelf and its two outcomes."
+      "destino": "escolha",
+      "nota": "`circulation.holds.update_item_when_lost_from_hold_list` of data/elzevir/policy-choices.json, in the group \"Holds and loan period\" (docs/specs/circulation/holds-to-pull.md, item 10), set under Administration > Policy choices; the switch saves the number of `itemlost`, and brings nothing of a list that names other fields."
     },
     "UpdateMessagingPrefsOnCategoryChange": {
       "destino": "escolha",

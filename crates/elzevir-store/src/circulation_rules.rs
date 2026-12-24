@@ -16,6 +16,8 @@ use rusqlite::{Connection, params};
 use crate::catalog::exists;
 use crate::hold_suspension::{resume_suspended_holds, suspend_hold};
 use crate::item_status::set_status;
+use crate::manual_restrictions::apply as restrict;
+use crate::notices::migrate_koha_texts;
 use crate::overdue_fines::charge_overdues;
 use crate::patron_payment_methods::change as change_method;
 use crate::renewal_rehearsal::rehearse;
@@ -23,8 +25,8 @@ use crate::undo_checkout::undo;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages,
     account_reductions, accounts, due_notices, hold_pickup, hold_reasons, holds, item_status,
-    loan_notes, loans, notice_center, notices, renewals, return_claims, returns, starting_rules,
-    transfers, waiting_holds,
+    loan_notes, loans, notice_center, notice_languages, notices, renewals, return_claims, returns,
+    starting_rules, transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -85,6 +87,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::ChangePaymentMethod(change) => change_method(connection, change),
         CirculationCommand::SetItemStatus(change) => set_status(connection, change, &policy),
+        CirculationCommand::NotOnShelf(asked) => {
+            crate::holds_to_pull::not_on_shelf(connection, asked, &policy)
+        }
         CirculationCommand::ReturnClaim(command) => return_claims::apply(tx, command),
         CirculationCommand::ChangeStatusName(name) => item_status::change_name(connection, name),
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
@@ -131,20 +136,22 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
             crate::long_overdue::mark_long_overdue(connection, at, settings, &policy)
         }
         CirculationCommand::SetOverdueNoticeRule(rule) => notices::set_rule(connection, rule),
-        CirculationCommand::SetNoticeText { kind, text } => {
-            notices::set_text(connection, *kind, text.clone())
-        }
-        CirculationCommand::MigrateKohaNoticeTexts(texts) => {
-            notices::migrate_koha_texts(connection, texts)
-        }
+        CirculationCommand::SetNoticeText {
+            kind,
+            language,
+            text,
+        } => notice_languages::set_text(connection, (*kind, *language), text.as_ref()),
+        CirculationCommand::MigrateKohaNoticeTexts(texts) => migrate_koha_texts(connection, texts),
         CirculationCommand::ReadTelegram {
             changes,
             next_update,
             at,
         } => crate::telegram::read_telegram(connection, changes, *next_update, at),
-        CirculationCommand::SetShortNoticeText { kind, text } => {
-            notices::set_short_text(connection, *kind, text.as_deref())
-        }
+        CirculationCommand::SetShortNoticeText {
+            kind,
+            language,
+            text,
+        } => notice_languages::set_short_text(connection, (*kind, *language), text.as_deref()),
         CirculationCommand::MarkNotice {
             notice,
             outcome,
@@ -154,9 +161,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::LiftRestriction { patron, kind } => {
             lift_restriction(connection, *patron, *kind)
         }
-        CirculationCommand::StaffRestriction(command) => {
-            crate::manual_restrictions::apply(connection, command, tx.actor())
-        }
+        CirculationCommand::StaffRestriction(command) => restrict(connection, command, tx.actor()),
         CirculationCommand::QueueOverdueNotices { at } => {
             notices::queue_overdue_notices(connection, at, &policy)
         }

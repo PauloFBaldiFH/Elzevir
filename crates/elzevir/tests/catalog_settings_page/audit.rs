@@ -36,7 +36,7 @@ pub(super) fn shelf(data: &Path) {
 }
 
 /// The cells of the row of `barcode`, without their tags.
-fn row(page: &str, barcode: &str) -> String {
+pub(super) fn row(page: &str, barcode: &str) -> String {
     let cell = format!("<span class=\"currency-code\">{barcode}</span></th>");
     let after = page.split_once(&cell).unwrap().1;
     let row = after.split_once("</tr>").unwrap().0;
@@ -56,11 +56,18 @@ fn row(page: &str, barcode: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// The value of the box of an Item, as the page writes it.
+pub(super) fn pick(page: &str, barcode: &str) -> String {
+    let label = format!("\" aria-label=\"Pick {barcode}\"");
+    let before = page.split_once(&label).unwrap().0;
+    before.rsplit_once("value=\"").unwrap().1.to_owned()
+}
+
 /// The chief's session, its token and the server's address.
 pub(super) struct Desk {
     pub(super) address: SocketAddr,
     pub(super) chief: String,
-    token: String,
+    pub(super) token: String,
 }
 
 impl Desk {
@@ -75,7 +82,7 @@ impl Desk {
     }
 
     /// The answer for every book of the shelf and a barcode no Item has.
-    fn ask(&self, more: &[(&str, &str)]) -> String {
+    pub(super) fn ask(&self, more: &[(&str, &str)]) -> String {
         let list = "B1 B2 B3 B4 B5 B6 B7 B8 B9 B10 NONE";
         let mut fields = vec![
             ("csrf", self.token.as_str()),
@@ -239,12 +246,6 @@ fn a_number_the_library_keeps_is_marked_on_the_list_and_in_the_history() {
     let desk = Desk::open(address);
     desk.create_profiles();
     let numbers = written(data.path()).1;
-    // The value of the box of an Item, as the page writes it.
-    let pick = |page: &str, barcode: &str| {
-        let label = format!("\" aria-label=\"Pick {barcode}\"");
-        let before = page.split_once(&label).unwrap().0;
-        before.rsplit_once("value=\"").unwrap().1.to_owned()
-    };
     let page = desk.ask(&[]);
     let [hand, bare] = ["B7", "B9"].map(|barcode| pick(&page, barcode));
     assert!(hand.ends_with(" 340 ASS 1998"), "{hand}");

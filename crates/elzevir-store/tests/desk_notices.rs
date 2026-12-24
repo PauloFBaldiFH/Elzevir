@@ -27,6 +27,7 @@ use jiff::Zoned;
 use jiff::civil::date;
 
 mod event_notices;
+mod notice_languages;
 
 fn submit(
     store: &ElzevirStore,
@@ -569,6 +570,7 @@ fn each_transport_has_its_own_notice_and_the_number_gets_the_mobile_one() {
         &library.store,
         WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
             kind: elzevir_domain::notice_text::NoticeTextKind::Checkout,
+            language: None,
             text: Some(" {library}: {items} ".to_owned()),
         }),
     )

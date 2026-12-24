@@ -360,6 +360,13 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn pull_loss(&self) -> Result<elzevir_app::holds_to_pull::PullLoss, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::policy::circulation_policy(c, &self.circulation))
+            .map(|policy| policy.can_mark_holds_to_pull_as_lost().value)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn waiting_holds(
         &self,
         branch: Option<BranchId>,

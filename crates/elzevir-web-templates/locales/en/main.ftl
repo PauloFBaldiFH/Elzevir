@@ -1498,6 +1498,9 @@ history-in-batch = Changed in batch { $batch }
 history-batch-undone = Undid batch { $batch }
 history-number-kept = Marked the call number as chosen by the library
 history-number-not-kept = Took away the mark of a call number chosen by the library
+history-label-replaced = Said that the new spine label is on the book
+history-label-set-aside = Left the spine label for later
+history-label-waits = Put the spine label back among the ones to replace
 history-told-apart = Marked as not the same record
 history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
@@ -1990,6 +1993,7 @@ draft-nothing = Nothing found.
 draft-no-address = No response: no computer on the network answers to the server’s name.
 draft-not-listening = No response: nothing answers on the server’s port.
 draft-insecure = No response: the server’s certificate is not valid.
+draft-not-public = Not asked: the server’s address is inside a private network. If it is a server of this library, whoever looks after the list of servers has to say so on its page.
 draft-broken = No response: the server closed the connection.
 draft-slow-name = No response: the server’s name was not found in { $limit } s.
 draft-slow-connection = No response: the connection did not open in { $limit } s.
@@ -2089,6 +2093,7 @@ import-cancel-copy = Canceling deletes the original file and saved edits.
 import-confirm-cancel = Delete this batch
 import-acknowledge = I checked the catalog after the interrupted confirmation.
 import-result = Import result
+import-numbered = This is import { $number }. What it did to the catalog is kept under this number.
 import-removed = The original file and saved edits were deleted.
 import-download = Download report (JSON)
 import-more-refusals = Additional refusal locations are in the downloaded report.
@@ -3242,6 +3247,13 @@ choice-print-notices-max-lines = How many items does a printed overdue notice li
 choice-print-notices-max-lines-search = printed notice, overdue, paper, form, lines, items, limit, PrintNoticesMaxLines
 choice-email-overdues-no-email = Is the library told by e-mail of the day's overdue notices that wait on paper because the patron has no e-mail address?
 choice-email-overdues-no-email-search = overdue, notice, paper, print, no e-mail, staff, library, report, EmailOverduesNoEmail, AddressForFailedOverdueNotices
+choice-pull-not-found = May the list of holds to pull mark as lost an item that is not on the shelf?
+choice-pull-not-found-search = hold, pull, shelf, missing, lost, not found, notify, CanMarkHoldsToPullAsLost
+choice-pull-not-found-do_not_allow = No
+choice-pull-not-found-allow = Yes
+choice-pull-not-found-allow_and_notify = Yes, and tell the patron whose hold is cancelled
+choice-pull-not-found-status = Which lost status number does an item get when it is not on the shelf to pull? Zero uses number 1.
+choice-pull-not-found-status-search = hold, pull, shelf, missing, lost, status, number, UpdateItemWhenLostFromHoldList
 choice-group-lost-items = Lost items
 choice-lost-status-when-paid = Which lost status number does an item get once its loss is paid in full? Zero leaves the one it has.
 choice-lost-status-when-paid-search = lost, paid, payment, replacement, status, number, UpdateItemLostStatusWhenPaid
@@ -3594,6 +3606,10 @@ notices-error-days = Days overdue are a whole number above zero.
 notices-due-hint = What a new patron of each category starts with. A patron, or the staff on the patron's record, can change it afterwards; a change here does not reach patrons already enrolled.
 notices-texts = Notice texts
 notices-texts-hint = Each notice starts from the built-in text in the server's language. Change it here to use the library's own; placeholders between braces are filled in when the notice goes out, and {"{items}"} becomes one line per item.
+notices-languages = Language of the texts
+notices-language-hint = The texts for the patrons who chose to get the library's messages in { $language }. While a notice has no text here, they get the one the library wrote in its own language or, without it, the built-in text in { $language }.
+notices-text-main = the text in the library's language
+notices-text-remove = Remove this text
 notices-text-overdue1 = First overdue notice
 notices-text-overdue2 = Second overdue notice
 notices-text-overdue3 = Third overdue notice
@@ -3697,6 +3713,18 @@ pull-call-number = Call number
 pull-barcode = Barcode
 pull-place = Where
 pull-copy = Copy
+pull-lost = Not on the shelf
+pull-lost-any = The item is marked as lost and leaves this list. The hold stays in the queue, for another item of the title.
+pull-lost-only = The item is marked as lost, and the hold is cancelled, because it asks for this item only. The patron is not told.
+pull-lost-only-told = The item is marked as lost, and the hold is cancelled, because it asks for this item only. The patron is told by e-mail.
+pull-lost-button = Mark as lost
+pull-lost-reason = The item was not found on the shelf.
+pull-lost-done = Item marked as lost. The hold stays in the queue, for another item of the title.
+pull-lost-done-ended = Item marked as lost, and the hold that asked for it alone was cancelled. The patron was not told: speak to them.
+pull-lost-done-told = Item marked as lost, and the hold that asked for it alone was cancelled. The patron is told by e-mail.
+pull-lost-error-choice = Nothing changed: the library does not mark items as lost from this list. Source: the policy choice “{ choice-pull-not-found }”. Next: use the page of the item, or ask for the choice to be changed.
+pull-lost-error-stale = Nothing changed: the item or its hold is no longer as the list showed it. Source: the item and the hold now. Next: look at the list again, below.
+trail-circ-not-on-shelf = Not on the shelf when a hold was pulled: the item was marked as lost
 pull-no-barcode = no barcode
 pull-summary-every = Holds placed from { $first } to { $last }, on the shelves of every branch.
 pull-summary-branch = Holds placed from { $first } to { $last }, on the shelves of { $branch }.
@@ -4117,6 +4145,16 @@ health-notices-off = this library did not set it up. Waiting now: { $waiting }.
 health-notices-stuck = { $channel }: a notice has been waiting for more than two hours. Ask whoever looks after the server to check this channel.
 health-notices-failing = { $channel }: the last notices failed, and not because of the patrons' addresses. Ask whoever looks after the server to check this channel.
 health-notices-see = See the notices
+health-writes = Recording what is done
+health-writes-about = Every loan, return and edit waits its turn to be recorded. With too many at once, the system refuses the next ones instead of losing them in silence.
+health-writes-refused = { $count ->
+    [0] Nothing was refused in the last { $days } days.
+    [one] One change refused in the last { $days } days.
+   *[other] { $count } changes refused in the last { $days } days.
+}
+health-writes-last = The last time was on { $last }.
+health-writes-peak = The most that waited at once since the server was started: { $peak }, of { $capacity } places.
+health-writes-trouble = What was refused was not recorded, and the screen told whoever did it to try again. If it repeats, ask whoever looks after the server to see what keeps it busy.
 health-disk = Disk
 health-disk-about = The space where the data is.
 health-disk-free = Free: { $size }.
@@ -5681,6 +5719,7 @@ trail-patrons-set-reading-history = Reading history { $state ->
    *[off] not kept
 }
 trail-patrons-set-due-notices = Due-date notices changed
+trail-patrons-set-notice-language = Language of the messages changed
 trail-patrons-set-auto-renew = Automatic renewal { $state ->
     [on] turned on
    *[off] turned off
@@ -5784,6 +5823,9 @@ trail-catalog-keep-call-numbers = { $state ->
     [on] Marked the call number as chosen by the library
    *[off] Took away the mark of a call number chosen by the library
 }
+trail-catalog-spine-labels-replaced = Said that the new spine label is on the book
+trail-catalog-spine-labels-set-aside = Left the spine label for later
+trail-catalog-spine-labels-wait = Put the spine label back among the ones to replace
 trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
@@ -6449,6 +6491,7 @@ notice-serial-alert-body =
 notice-serial-alert-no-date = not given
 due-notices-title = Notices about loans
 due-notices-hint = E-mails about loans and holds: loans due soon or today, the result of automatic renewals, a hold waiting for pickup, and each checkout and return. "One e-mail for all" sends a single e-mail for the day instead of one per loan or hold.
+due-notices-language = Language of the library's messages
 due-notices-advance = E-mail before the due date
 due-notices-days = Days before
 due-notices-digest = One e-mail for all loans due that day
@@ -8361,6 +8404,12 @@ studio-measure-share = { $measure } (%)
 studio-run-no-value = No value
 studio-run-too-wide = The report has a column for each value of a field, and here it can have { $most }. There are more. Filter the report to fewer values, or group its lines by that field.
 studio-run-totals = Total of the report
+studio-chart-name = { $measure }, for each { $groups }
+studio-chart-table = The table below has the same numbers.
+studio-chart-first = The chart draws the first { $shown } lines of { $total }, in the order of the table. To see others in it, sort the report by a heading, or give it a filter.
+studio-chart-rest = The rest
+studio-chart-below-zero = A part of this report is under zero, so its lines are not parts of a whole. Choose bars to draw them.
+studio-chart-no-whole = There is nothing to add up in this report, so there are no parts to draw.
 studio-field-main-class = Main class (Dewey)
 studio-part-year = { $field }: year
 studio-part-month = { $field }: month
@@ -8411,6 +8460,11 @@ studio-block-totals = adding up
 studio-block-total = the column { $column }
 studio-block-last-line = last line with the totals: { $totals }
 studio-block-keep = only the lines where
+studio-block-chart = with the chart
+studio-block-drawing = { $drawing } of { $measure }
+studio-block-chart-bars = bars
+studio-block-chart-lines = lines
+studio-block-chart-shares = parts of the whole
 studio-block-limit = first lines only: { $limit }
 studio-block-gap-in = { $gap } In “{ $block }”.
 studio-block-gap-report = The report has no block yet. Start with the one that lists or the one that sums up.
@@ -8425,6 +8479,9 @@ studio-block-gap-listed = A summary has no column of a list. Take this block out
 studio-block-gap-again = This is in the report already. Choose another, or delete this block.
 studio-block-gap-total = Choose a column of numbers or amounts to add up.
 studio-block-gap-joined = These values cannot be joined in one text. Choose how to count or measure them.
+studio-block-gap-chart = Choose one of the measures of this summary to draw.
+studio-block-gap-chart-group = A chart needs groups. Add one under “one line for each”.
+studio-block-gap-chart-share = Parts of the whole are of a measure shown as a percentage. Add one under “measuring” and choose it here.
 studio-block-gap-instead = Choose another field to read when the first one has no value.
 studio-block-gap-list = Choose what the report looks for.
 studio-block-gap-test = Choose what the field is compared by.
@@ -9374,6 +9431,11 @@ staff-refusal-next-review = Ask whoever manages staff accounts at your library t
 staff-not-found-title = Nothing at this address
 staff-not-found-text = Nothing answers at { $address }. The address may be mistyped, or what it showed no longer exists.
 staff-not-found-search = Type in the search field above to look for what you wanted.
+staff-busy-title = The system did not finish
+staff-busy-fact = The system is busy at this moment and did not finish what was asked.
+staff-busy-check = Go back, see whether it was recorded, and if it was not, try again. What was already recorded before is safe.
+staff-busy-next = If this repeats, tell whoever looks after the server.
+opac-busy-next = If this repeats, tell the library.
 staff-page-home = Back to the home
 staff-account-password = Password
 staff-account-set-password = Set password
@@ -10521,6 +10583,9 @@ sources-password-kept = The password is kept. Leave its field blank to keep it, 
 sources-password-needed = This server needs its password, and no search asks it until you type it here.
 sources-password-again = The password you typed is never shown again. Type it once more before saving.
 sources-no-password = This server takes no password. Erase the one of this list
+sources-own-network = This server is on the library’s own network
+sources-own-network-hint = Mark it only for a server inside the library or the institution it belongs to. Without the mark, Elzevir does not follow an address that leads into the private network, even when another library publishes it.
+sources-own-network-short = On the library’s own network
 sources-index-any = Any field
 sources-index-isbn = ISBN
 sources-index-issn = ISSN
@@ -10566,6 +10631,9 @@ sources-try-passed = The next search asks this server again.
 sources-health = How it has been answering
 sources-health-asked = Nothing stands in the way: no pause, and nothing to correct.
 sources-health-slower = It asked for fewer searches, so until { $when } the servers of the same provider are asked one at a time.
+sources-moved-short = moved: see the new address
+sources-moved = The server says it moved for good to “{ $address }”. The searches follow it, and the address kept here is still the old one. Next step: open the form with the new address, test it and save.
+sources-moved-use = Open the form with the new address
 sources-days-none = No search asked it in the last { $days } days.
 sources-days-some = In the last { $days } days it answered { $answered } of the { $asked } times a search asked it.
 sources-days = Day by day
@@ -10604,6 +10672,7 @@ sources-test-timed-out-connection = The connection did not open in { $limit } s.
 sources-test-not-listening = The computer at “{ $address }” exists, and nothing answers on this port. Next step: check the port with what the other library publishes.
 sources-test-broken = The server closed the connection without answering. Next step: check that the protocol and the port are the ones the other library publishes, and try again later.
 sources-test-insecure = The certificate of “{ $address }” is not valid, so the connection was not used. Next step: tell the library that runs the server.
+sources-test-not-public = “{ $address }” leads to an address inside a private network, so nothing was asked. Next step: if the server is of this library, mark “This server is on the library’s own network” on its page. If it is of another library, check the address it publishes.
 sources-test-refused = The server refused, and said: “{ $said }”. Next step: check the databases, the format and the search indexes with the library that runs it.
 sources-test-not-sent = The search found records, and the server sent none. Next step: choose another format, or another record schema.
 sources-test-unreadable = A record came, and it is not one Elzevir can use. Next step: check whether the server answers with bibliographic or authority records, then its format and its character set.
@@ -14234,6 +14303,82 @@ call-kept-other = Changed or deleted since the page was opened, and left alone: 
 call-kept-empty = Without a call number to keep: { $count }.
 call-kept-none = Pick at least one item with a call number.
 call-kept-failed = The numbers could not be marked. Nothing changed. Try again.
+call-review-use = Use the numbers of the profile…
+call-review-use-hint = Pick the items that should get the number of the profile. The next page shows each change, and nothing is written before you confirm.
+call-review-title = Change call numbers
+call-review-intro = What each picked item would get from its profile. Nothing was changed yet. After the change, the labels of these books have to be printed again.
+call-review-back = Back to the comparison
+call-review-none = Pick at least one item.
+call-review-changes = { $count ->
+    [0] No item would change
+    [one] 1 item changes
+   *[other] { $count } items change
+}
+call-review-left = { $count ->
+    [one] 1 item stays as it is
+   *[other] { $count } items stay as they are
+}
+call-review-gone = { $count ->
+    [one] 1 picked item was deleted and is not here.
+   *[other] { $count } picked items were deleted and are not here.
+}
+call-review-hint = The change gets a number and can be undone as a whole. An item somebody edits meanwhile is left as it is.
+call-review-do = { $count ->
+    [one] Change 1 number
+   *[other] Change { $count } numbers
+}
+call-review-same = It already has this number.
+call-review-unwritable = The number of the profile is too long to be written. Look at the record and at the profile.
+call-review-twice = Another book of this list would get the same number. Change one of them by hand first.
+call-review-taken = Another book already has this number: “{ $title }”.
+call-review-moved = Nothing was changed. An item, a record, a profile or an author table changed after you saw the review. Look at the new review and confirm again.
+call-review-failed = Nothing was changed: the catalog did not answer. Try again.
+call-batches-title = Changes to call numbers
+call-batches-hint = Each change of many call numbers has a number. Open one to see each item, or to undo it as a whole.
+call-batches-found = { $count ->
+    [0] No change of many call numbers yet
+    [one] 1 batch
+   *[other] { $count } batches
+}
+call-batch-title = Batch { $batch } of call numbers
+call-batch-state-done = { $changed } of { $asked } items changed
+call-batch-state-stopped = Not finished: { $changed } of { $asked } items changed
+call-batch-state-undone = Undone; { $changed } of { $asked } items had changed
+call-batch-done = Done. The labels of the changed items have to be printed again.
+call-batch-undone-now = The batch was undone.
+call-batch-stopped = The change stopped before its end. The items below keep the new number. To go on, check the same list again; to go back, undo this batch.
+call-batch-already-undone = Somebody had already undone this batch.
+call-batch-undo-failed = The undoing stopped before its end. Choose “Undo” again to go on from there.
+call-batch-undone = Undone on { $about }
+call-batch-left = { $count ->
+    [one] 1 item was left as it was; it is first in the list, with the reason.
+   *[other] { $count } items were left as they were; they are first in the list, with the reason.
+}
+call-batch-stay = { $count ->
+    [one] 1 changed item does not get the old number back: somebody gave it another number, kept this one or deleted the item.
+   *[other] { $count } changed items do not get the old number back: somebody gave them another number, kept this one or deleted the items.
+}
+call-batch-undo-hint = { $count ->
+    [one] 1 item gets back the number it had before the batch.
+   *[other] { $count } items get back the number they had before the batch.
+}
+call-batch-undo-do = { $count ->
+    [one] Undo for 1 item
+   *[other] Undo for { $count } items
+}
+call-batch-nothing = This batch has no item to show: each one already had its number, or was deleted for good.
+call-batch-deleted = Deleted item
+call-fate-changed = Changed
+call-fate-kept-since = Changed, and kept by the library since
+call-fate-changed-since = Has another number now: { $number }
+call-fate-emptied-since = Has no number now
+call-fate-deleted-since = Changed, and deleted since
+call-fate-given-back = Got its old number back
+call-fate-left-at-undoing = Not undone: somebody changed, kept or deleted it since
+call-fate-gone = Left: it was deleted
+call-fate-kept = Left: the library keeps its number
+call-fate-changed-meanwhile = Left: the item or its record was edited after the review
+call-fate-taken = Left: another book has this number
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change
