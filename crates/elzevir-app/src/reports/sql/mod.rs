@@ -6,14 +6,17 @@
 //! analyzed to decide what the account may see: here it is only looked at to tell which kind
 //! of report it is, and to keep the clock of the computer out of it.
 
+mod query;
+
 use std::time::Duration;
 
 use jiff::civil::Date;
 
 use super::catalog::{INTEGER_AGGREGATES, InventorySource};
-use super::compiler::CompileError;
+use super::compiler::{CompileError, Given};
 use super::model::EntityId;
 use super::studio::Cell;
+pub use query::{BadQuestion, Listed, Query, Question, ReadError, Takes, VALUE, lists};
 
 /// Bytes a statement can have.
 pub const MAX_STATEMENT: usize = 4096;
@@ -69,13 +72,22 @@ pub fn is_function(name: &str) -> bool {
     (INTEGER_AGGREGATES.iter().chain(&FUNCTIONS)).any(|known| name.eq_ignore_ascii_case(known))
 }
 
-/// Which page of which statement.
+/// A query with what was answered to it.
 #[derive(Debug, Clone, Copy)]
-pub struct Asked<'a> {
+pub struct Filled<'a> {
     /// What the operator wrote.
-    pub statement: &'a str,
+    pub query: &'a Query,
+    /// The answers to each question, in their order.
+    pub answers: &'a [Vec<Given>],
     /// The day of the library.
     pub today: Date,
+}
+
+/// Which page of which query.
+#[derive(Debug, Clone, Copy)]
+pub struct Asked<'a> {
+    /// The query.
+    pub filled: Filled<'a>,
     /// Lines before the page.
     pub skip: u64,
     /// Lines of the page, up to [`super::run::MAX_PAGE`].
@@ -150,8 +162,10 @@ pub enum Wrong {
     Ambiguous(String),
     /// It calls this function, which is not one of those it can.
     Function(String),
-    /// It asks for this parameter, which is not [`TODAY`].
+    /// It asks for this parameter, which is neither [`TODAY`] nor a question of one answer.
     Parameter(String),
+    /// It does not use the answer to this question.
+    Unused(String),
     /// It reads the clock of the computer.
     Clock,
     /// It is not SQL from this word on, or it ends too early.
@@ -173,10 +187,11 @@ impl From<Wrong> for SqlError {
 }
 
 /// Whether the statement is of the first kind, which reads the first rows of one source of
-/// format version 1.
+/// format version 1. One with questions never is.
 #[must_use]
 pub fn reads_sample(statement: &str) -> bool {
-    pieces(statement).any(
+    !query::has_questions(statement)
+        && pieces(statement).any(
         |(_, piece)| matches!(piece, Piece::Word(word) if InventorySource::from_name(word).is_some()),
     )
 }
@@ -253,6 +268,7 @@ mod tests {
             "SELECT id FROM item -- was inventory_v1",
             "SELECT id /* inventory_v1 */ FROM item",
             "SELECT id AS inventory_v10 FROM item",
+            r#"{"statement":"SELECT id FROM item","questions":[{"name":"inventory_v1"}]}"#,
         ] {
             assert!(!reads_sample(relation), "{relation}");
         }

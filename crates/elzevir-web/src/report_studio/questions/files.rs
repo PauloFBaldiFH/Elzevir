@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::compiler::{Filled, Given};
 use elzevir_app::reports::file::{FileCell, FileError, FileFormat, ReportFile};
 use elzevir_app::reports::run::{Piece, RunError};
-use elzevir_app::reports::sql::SqlError;
+use elzevir_app::reports::sql::{self, SqlError};
 use elzevir_app::reports::studio::{Cell, Download};
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{CsvOptions, I18n, url_encode};
@@ -265,8 +265,13 @@ impl Job {
                 };
                 (reader.visit_report(*operator, filled, &mut visit)).map_err(Stopped::Blocks)
             }
-            Runs::Sql(statement) => {
-                (reader.visit_sql(*operator, statement, today, &mut visit)).map_err(Stopped::Sql)
+            Runs::Sql(query) => {
+                let filled = sql::Filled {
+                    query,
+                    answers: &self.answers,
+                    today,
+                };
+                (reader.visit_sql(*operator, filled, &mut visit)).map_err(Stopped::Sql)
             }
         }?;
         if let Some(stopped) = stopped {

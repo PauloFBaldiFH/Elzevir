@@ -5,14 +5,18 @@
 use std::ops::ControlFlow;
 use std::time::Duration;
 
-use elzevir_app::reports::compiler::{CompileError, Filled, columns};
+use elzevir_app::reports::compiler::{CompileError, Filled, Given, columns};
 use elzevir_app::reports::definition::open;
 use elzevir_app::reports::model::{EntityId, Exposure};
 use elzevir_app::reports::run::{self as app_run, DEADLINE, Piece};
-use elzevir_app::reports::sql::{Asked, MAX_VALUE, SqlError, SqlPage, Wrong};
+use elzevir_app::reports::sql::{
+    Asked, Filled as Answered, MAX_VALUE, Query, Question, SqlError, SqlPage, Takes, Wrong,
+};
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_data::personal_data::PERSONAL_TABLES;
+use elzevir_domain::catalog::Money;
+use jiff::civil::date;
 use rusqlite::Connection;
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use serde_json::json;
@@ -51,10 +55,17 @@ fn reader(dir: &tempfile::TempDir) -> Connection {
     crate::schema::open_reader(&dir.path().join("elzevir.db")).unwrap()
 }
 
-fn asked(statement: &str) -> Asked<'_> {
+fn filled<'a>(query: &'a Query, answers: &'a [Vec<Given>]) -> Answered<'a> {
+    Answered {
+        query,
+        answers,
+        today: date(2024, 3, 15),
+    }
+}
+
+fn asked(query: &Query) -> Asked<'_> {
     Asked {
-        statement,
-        today: jiff::civil::date(2024, 3, 15),
+        filled: filled(query, &[]),
         skip: 0,
         most: 200,
     }
@@ -62,13 +73,25 @@ fn asked(statement: &str) -> Asked<'_> {
 
 /// Runs it as a page and, where the account may export, as a file, which must say the same.
 fn run(dir: &tempfile::TempDir, operator: i64, statement: &str) -> Result<SqlPage, SqlError> {
-    let asked = asked(statement);
+    answer(dir, operator, filled(&Query::plain(statement), &[]))
+}
+
+fn answer(
+    dir: &tempfile::TempDir,
+    operator: i64,
+    filled: Answered<'_>,
+) -> Result<SqlPage, SqlError> {
+    let asked = Asked {
+        filled,
+        skip: 0,
+        most: 200,
+    };
     let read = page(reader(dir), StaffId(operator), asked, DEADLINE);
     let mut lines = Vec::new();
     let file = visit(
         reader(dir),
         StaffId(operator),
-        (statement, asked.today),
+        filled,
         DEADLINE,
         &mut |piece| {
             match piece {
@@ -97,6 +120,10 @@ fn run(dir: &tempfile::TempDir, operator: i64, statement: &str) -> Result<SqlPag
 /// Each line as its cells, `-` for one with no value.
 fn lines(dir: &tempfile::TempDir, operator: i64, statement: &str) -> Vec<String> {
     let page = run(dir, operator, statement).unwrap_or_else(|error| panic!("{statement}: {error}"));
+    cells(page)
+}
+
+fn cells(page: SqlPage) -> Vec<String> {
     assert_eq!(page.total, page.lines.len() as u64);
     (page.lines.into_iter())
         .map(|line| {
@@ -204,7 +231,7 @@ fn a_statement_reads_what_blocks_read() {
         let filled = Filled {
             report: &report,
             answers: &[],
-            today: asked("").today,
+            today: date(2024, 3, 15),
         };
         let blocks = super::run::page(
             &mut reader(&dir),
@@ -406,17 +433,12 @@ fn the_day_is_that_of_the_library() {
     let late = "SELECT count(*), sum(overdue), count(nullif(days_overdue, 0)),
                        sum(days_overdue = julianday(:today) - julianday(due_on))
                 FROM loan WHERE open = 1";
-    let today = jiff::civil::date(2031, 1, 1);
-    let page = page(
-        reader(&dir),
-        StaffId(EAST),
-        Asked {
-            today,
-            ..asked(late)
-        },
-        DEADLINE,
-    )
-    .unwrap();
+    let late = Query::plain(late);
+    let filled = Answered {
+        today: date(2031, 1, 1),
+        ..filled(&late, &[])
+    };
+    let page = answer(&dir, EAST, filled).unwrap();
     assert_eq!(page.lines, [vec![Some(Cell::Integer(2)); 4]]);
     for clock in [
         "SELECT date('now')",
@@ -554,7 +576,12 @@ fn a_run_over_a_limit_stops_and_says_which() {
         item h, item i, item j, item k, item l, item m, item n, item o, item p, item q, item r";
     let limit = Duration::from_millis(200);
     assert_eq!(
-        page(reader(&dir), StaffId(EAST), asked(endless), limit),
+        page(
+            reader(&dir),
+            StaffId(EAST),
+            asked(&Query::plain(endless)),
+            limit
+        ),
         Err(SqlError::TooSlow {
             limit,
             copying: Vec::new(),
@@ -593,7 +620,7 @@ fn an_account_without_the_grant_runs_nothing() {
         page(
             reader(&dir),
             StaffId(EAST),
-            asked("SELECT id FROM item"),
+            asked(&Query::plain("SELECT id FROM item")),
             DEADLINE
         )
         .is_ok()
@@ -602,7 +629,7 @@ fn an_account_without_the_grant_runs_nothing() {
         visit(
             reader(&dir),
             StaffId(EAST),
-            ("SELECT id FROM item", asked("").today),
+            filled(&Query::plain("SELECT id FROM item"), &[]),
             DEADLINE,
             &mut |_| ControlFlow::Continue(())
         ),
@@ -613,11 +640,12 @@ fn an_account_without_the_grant_runs_nothing() {
 #[test]
 fn a_page_is_part_of_the_whole_answer() {
     let dir = library();
+    let query = Query::plain("SELECT id FROM item ORDER BY id");
     let read = |skip, most| {
         let asked = Asked {
             skip,
             most,
-            ..asked("SELECT id FROM item ORDER BY id")
+            ..asked(&query)
         };
         let page = page(reader(&dir), StaffId(EAST), asked, DEADLINE).unwrap();
         (page.lines.len(), page.total)
@@ -651,7 +679,12 @@ fn a_personal_column_is_not_even_copied_unless_the_statement_reads_it() {
     let dir = library();
     let run = |operator, statement: &str| {
         let library = no_personal_column(&dir);
-        page(library, StaffId(operator), asked(statement), DEADLINE)
+        page(
+            library,
+            StaffId(operator),
+            asked(&Query::plain(statement)),
+            DEADLINE,
+        )
     };
     // Everything an account that does not see patrons can read.
     for entity in EntityId::ALL {
@@ -674,4 +707,154 @@ fn a_personal_column_is_not_even_copied_unless_the_statement_reads_it() {
         run(EAST, "SELECT phone FROM patron"),
         Err(SqlError::Unavailable(_))
     ));
+}
+
+/// A query that asks these: name, what it takes, and whether it takes several.
+fn asking(statement: &str, questions: &[(&str, Takes, bool)]) -> Query {
+    let query = Query {
+        statement: statement.into(),
+        questions: (questions.iter().cloned())
+            .map(|(name, answer, several)| Question {
+                name: name.into(),
+                title: None,
+                answer,
+                several,
+            })
+            .collect(),
+    };
+    query.check().unwrap();
+    query
+}
+
+#[test]
+fn an_answer_is_what_the_statement_compares_with() {
+    let dir = library();
+    let read = |query: &Query, answers: &[Vec<Given>]| {
+        assert!(accepts(&query.write().unwrap()), "{}", query.statement);
+        cells(answer(&dir, EAST, filled(query, answers)).unwrap())
+    };
+    let text = |text: &str| Given::Text(text.into());
+    let one = asking(
+        "SELECT id FROM item WHERE barcode = :code",
+        &[("code", Takes::Text, false)],
+    );
+    assert_eq!(read(&one, &[vec![text("A2")]]), ["2"]);
+    // It is a value and never a part of the statement.
+    for hostile in [
+        "A2' OR '1'='1",
+        "A2'; DROP TABLE item; --",
+        "x\" OR 1=1",
+        ":today",
+    ] {
+        assert!(read(&one, &[vec![text(hostile)]]).is_empty(), "{hostile}");
+    }
+    let since = asking(
+        "SELECT id, :least FROM loan WHERE issued_on >= :since AND :since <= :today ORDER BY id",
+        &[
+            ("least", Takes::Amount, false),
+            ("since", Takes::Day, false),
+        ],
+    );
+    let march = |day| {
+        vec![
+            vec![Given::Amount(Money(150))],
+            vec![Given::Day(date(2024, 3, day))],
+        ]
+    };
+    assert_eq!(read(&since, &march(1)), ["20 | 150", "21 | 150"]);
+    assert!(read(&since, &march(11)).is_empty());
+    let branch = asking(
+        "SELECT count(*) FROM item WHERE home_branch = :branch",
+        &[("branch", Takes::Choice("branch.id".into()), false)],
+    );
+    assert_eq!(read(&branch, &[vec![Given::Number(2)]]), ["1"]);
+}
+
+#[test]
+fn several_answers_are_a_relation_of_the_statement() {
+    let dir = library();
+    let text = |text: &str| Given::Text(text.into());
+    let read = |statement: &str, given: &[Given]| {
+        let query = asking(statement, &[("codes", Takes::Text, true)]);
+        assert!(accepts(&query.write().unwrap()), "{statement}");
+        cells(answer(&dir, CATALOG, filled(&query, &[given.to_vec()])).unwrap())
+    };
+    let within = "SELECT id FROM item WHERE barcode IN codes ORDER BY id";
+    assert_eq!(
+        read(within, &[text("A3"), text("A1"), text("none")]),
+        ["1", "3"]
+    );
+    assert!(read(within, &[text("A1') OR ('1'='1")]).is_empty());
+    // The ones the library does not have are found the same way.
+    assert_eq!(
+        read(
+            "SELECT c.value FROM codes c LEFT JOIN item i ON i.barcode = c.value
+             WHERE i.id IS NULL",
+            &[text("A1"), text("lost, 1")],
+        ),
+        ["lost, 1"]
+    );
+    assert_eq!(
+        read("SELECT count(*) FROM codes", &[text("a"), text("a")]),
+        ["2"]
+    );
+    // A name the language keeps for itself goes between double quotes.
+    let order = asking(
+        "SELECT id FROM item WHERE id IN \"order\"",
+        &[("order", Takes::Number, true)],
+    );
+    let given = [vec![Given::Number(2)]];
+    assert_eq!(
+        cells(answer(&dir, CATALOG, filled(&order, &given)).unwrap()),
+        ["2"]
+    );
+    let longest: Vec<_> = (0..10_000).map(|n| text(&format!("A{n}"))).collect();
+    assert_eq!(read(within, &longest), ["1", "2", "3"]);
+}
+
+#[test]
+fn a_question_and_the_statement_must_agree() {
+    let dir = library();
+    let refused = |statement: &str, several| {
+        let query = asking(statement, &[("codes", Takes::Text, several)]);
+        assert!(!accepts(&query.write().unwrap()), "{statement}");
+        let given = [vec![Given::Text("A1".into())]];
+        match answer(&dir, EAST, filled(&query, &given)) {
+            Err(SqlError::Wrong(flaw)) => flaw.what,
+            other => panic!("{statement}: {other:?}"),
+        }
+    };
+    let unused = || Wrong::Unused("codes".into());
+    assert_eq!(refused("SELECT id FROM item", false), unused());
+    assert_eq!(refused("SELECT id AS codes FROM item", true), unused());
+    // One is not read as several, nor the other way round.
+    let relation = Wrong::Relation("codes".into());
+    assert_eq!(
+        refused("SELECT id FROM item WHERE barcode IN codes", false),
+        relation
+    );
+    let parameter = Wrong::Parameter(":codes".into());
+    assert_eq!(
+        refused("SELECT id FROM item WHERE barcode = :codes", true),
+        parameter
+    );
+    assert_eq!(
+        refused("SELECT id FROM item WHERE barcode = $codes", false),
+        Wrong::Parameter("$codes".into())
+    );
+    assert_eq!(
+        refused("SELECT rowid FROM codes", true),
+        Wrong::Relation("codes".into())
+    );
+
+    let query = asking(
+        "SELECT id FROM item WHERE id = :one",
+        &[("one", Takes::Number, false)],
+    );
+    for given in [vec![], vec![vec![]], vec![vec![Given::Text("1".into())]]] {
+        assert!(matches!(
+            answer(&dir, EAST, filled(&query, &given)),
+            Err(SqlError::Refused(_))
+        ));
+    }
 }

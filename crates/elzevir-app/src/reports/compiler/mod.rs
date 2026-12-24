@@ -160,7 +160,7 @@ pub enum Given {
 }
 
 impl Given {
-    const fn answer(&self) -> Answer {
+    pub(in crate::reports) const fn answer(&self) -> Answer {
         match self {
             Self::Text(_) => Answer::Text,
             Self::Number(_) => Answer::Number,
