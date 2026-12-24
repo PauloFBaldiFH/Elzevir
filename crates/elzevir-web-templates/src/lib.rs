@@ -114,6 +114,7 @@ mod patron_sections;
 mod relation_map;
 mod staff_account;
 mod staff_call_audit;
+mod staff_call_batches;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
@@ -254,7 +255,10 @@ pub use report_institution::{
     ReportsOfAll,
 };
 pub use report_kept::{KeptList, KeptRow, ReportKept};
-pub use report_run::{ReportAnswer, ReportHeading, ReportQuestion, ReportRun, ReportRunLines};
+pub use report_run::{
+    ChartJoint, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportHeading,
+    ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
+};
 pub use report_statement::{ReportStatement, SqlColumn, SqlRelation};
 pub use self_renewal::{
     OpacSelfRenewal, OwnRenewalOffer, OwnRenewalStep, SelfRenewalForm, StaffSelfRenewal,
@@ -305,6 +309,10 @@ pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, HoursLine, StaffCalendar};
 pub use staff_call_audit::{
     CallAuditCount, CallAuditRow, CallAuditScheme, StaffCallAudit, StaffCallAuditWhole,
+};
+pub use staff_call_batches::{
+    CallBatchItemRow, CallBatchLine, CallReviewRow, StaffCallBatch, StaffCallBatches,
+    StaffCallReview,
 };
 pub use staff_card_batches::{
     CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
@@ -1788,6 +1796,9 @@ mod tests {
             include_str!("../templates/staff_call_audit.html"),
             include_str!("../templates/staff_call_audit_whole.html"),
             include_str!("../templates/call_audit_table.html"),
+            include_str!("../templates/staff_call_review.html"),
+            include_str!("../templates/staff_call_batches.html"),
+            include_str!("../templates/staff_call_batch.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),

@@ -8,7 +8,7 @@ use elzevir_app::reports::run::{Asked, DEADLINE, ReportPage, RunError};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
-use elzevir_domain::acquisitions::totals::{Balance, FundValues, PriceRounding};
+use elzevir_domain::acquisitions::totals::{Balance, FundValues, PriceRounding, Totals};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::suggestion::SuggestionStatus;
 use jiff::civil::date;
@@ -209,6 +209,31 @@ fn the_ordered_and_the_spent_of_a_fund_are_those_of_the_budget_page() {
         );
     }
     assert_eq!(different.len(), EVERY_WAY.len(), "each way gives its own");
+}
+
+/// The line of totals adds the prices as they are kept, with their fractions of a cent.
+#[test]
+fn the_total_of_the_funds_is_the_sum_of_those_of_the_budget_page() {
+    let (dir, db) = purchases();
+    let mut of_funds = rows("fund", &["id", "ordered_amount", "spent_amount"]);
+    of_funds["show"]["rows"]["totals"] = json!([2, 3]);
+    for values in EVERY_WAY {
+        let sum = |of: fn(&Totals) -> Balance| -> i128 {
+            [1, 2, 4]
+                .map(|fund| of(&own_totals(&db, FundId(fund), values, None).unwrap()).millionths())
+                .iter()
+                .sum()
+        };
+        let read = ask_by(values, &dir, EAST, &of_funds, &[]).unwrap();
+        let totals: Vec<_> = (read.totals.unwrap().iter().flatten())
+            .map(ToString::to_string)
+            .collect();
+        assert_eq!(
+            totals,
+            [sum(|own| own.ordered), sum(|own| own.spent)].map(|total| total.to_string()),
+            "{values:?}"
+        );
+    }
 }
 
 /// A statement in SQL reads the funds the blocks read, summed in the way of the library.
