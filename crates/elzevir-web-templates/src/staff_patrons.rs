@@ -161,6 +161,9 @@ pub struct StaffPatron<'a> {
     pub cancel_reasons: Vec<(i64, String)>,
     /// Whether the staff member may place and cancel holds (the holds permission).
     pub may_hold: bool,
+    /// The entry of the pickup list the library's choice starts with, by value and name,
+    /// when the branch comes from the Item (holds.md, item 3a).
+    pub pickup_of_item: Option<(&'static str, String)>,
     /// Whether the staff member may receive payments and settle debts by replacement or
     /// compensation (docs/specs/operations/staff-profiles.md, item 41).
     pub may_pay: bool,

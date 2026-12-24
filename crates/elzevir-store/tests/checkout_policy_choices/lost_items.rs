@@ -4,6 +4,8 @@
 //! given back.
 
 use elzevir_app::item_status::NoRefund;
+use elzevir_app::loss_charges::{LossCharge, LossChargeChange, LossChargeRefusal};
+use elzevir_domain::catalog::PolicyId;
 use elzevir_domain::patron::PatronCategoryId;
 use jiff::ToSpan;
 
@@ -324,4 +326,115 @@ fn losing_and_finding_write_the_same_account_lines_as_koha() {
         .unwrap();
         assert_eq!(account(&library), found, "{case:?}");
     }
+}
+
+/// The policy of the library's Items.
+fn policy_of(library: &Library) -> PolicyId {
+    PolicyId(library.read("SELECT min(id) FROM circulation_policies"))
+}
+
+/// Every case of `tools/koha-parity/default_replacement_cost.pl`: what the loss charges, by
+/// the Item's price, the policy's and the note, and where a capped fine stops. A policy
+/// has a price only above zero, and a preference turned off is a policy without a price.
+/// The fine stops elsewhere in the four cases of `DEV-0027`.
+#[test]
+fn the_policy_answers_for_an_item_without_a_price_as_koha_does() {
+    let mut compared = 0;
+    for line in include_str!("../data/koha-default-replacement-cost-oracle.tsv")
+        .lines()
+        .filter(|line| !line.starts_with('#'))
+    {
+        let [used, price, of_type, note, charged, capped] =
+            line.split('\t').collect::<Vec<_>>()[..]
+        else {
+            panic!("{line:?}");
+        };
+        let cents = |text: &str| text.parse::<i64>().ok().map(Money);
+        let of_policy = cents(of_type).filter(|cost| used == "1" && cost.0 > 0);
+        let capped = match (used, price, of_type) {
+            ("1", "-", "0") => "10000",
+            ("1", "0", "-") => "0",
+            _ => capped,
+        };
+        let dir = tempfile::tempdir().unwrap();
+        let library = library(&dir);
+        library.rules(&[
+            ("maxissueqty", "9"),
+            ("issuelength", "7"),
+            ("fine", "10"),
+            ("chargeperiod", "1"),
+            ("cap_fine_to_replacement_price", "1"),
+            ("lost_item_processing_fee", "3.00"),
+        ]);
+        library.priced_item("0001", ItemStatus::default(), cents(price));
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::SetLossCharge(LossChargeChange {
+                policy: policy_of(&library),
+                charge: LossCharge {
+                    default_price: of_policy,
+                    fee_note: Some(note.to_owned()).filter(|note| note != "-"),
+                },
+            })),
+        )
+        .unwrap();
+        library
+            .lend("0001", "2026-10-26T10:00:00-03:00", false)
+            .unwrap();
+        // Due on November 2: ten days late.
+        charge_overdues(&library, "2026-11-12T23:59:00-03:00");
+        let fine: i64 = library.read(
+            "SELECT coalesce(sum(amount), 0) FROM account_lines WHERE debit_type = 'OVERDUE'",
+        );
+        assert_eq!(fine, cents(capped).unwrap().0, "{line}");
+        lose(&library);
+        let lines: String = library.read(
+            "SELECT group_concat(debit_type || ' ' || amount || ' ' || coalesce(note, '-'), ', ')
+             FROM (SELECT * FROM account_lines WHERE debit_type IN ('PROCESSING', 'LOST')
+                   ORDER BY id)",
+        );
+        assert_eq!(lines, charged, "{line}");
+        compared += 1;
+    }
+    assert_eq!(compared, 36);
+}
+
+/// A price that is not above zero, a note too long and a policy that is gone are refused,
+/// and nothing said leaves nothing kept.
+#[test]
+fn a_loss_charge_is_refused_with_what_to_type() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    let set = |policy: PolicyId, price: Option<i64>, note: &str| {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::SetLossCharge(LossChargeChange {
+                policy,
+                charge: LossCharge {
+                    default_price: price.map(Money),
+                    fee_note: Some(note.to_owned()),
+                },
+            })),
+        )
+    };
+    let refused = |refusal: CirculationRefusal| {
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(refusal)))
+    };
+    let kept = || library.read::<i64>("SELECT count(*) FROM policy_loss_charges");
+    assert_eq!(
+        set(policy_of(&library), Some(0), "").map(|_| ()),
+        refused(LossChargeRefusal::BadPrice.into())
+    );
+    assert_eq!(
+        set(policy_of(&library), None, &"a".repeat(256)).map(|_| ()),
+        refused(LossChargeRefusal::NoteTooLong.into())
+    );
+    assert_eq!(
+        set(PolicyId(999), Some(100), "").map(|_| ()),
+        refused(CirculationRefusal::UnknownPolicy)
+    );
+    set(policy_of(&library), Some(4500), "").unwrap();
+    assert_eq!(kept(), 1);
+    set(policy_of(&library), None, " ").unwrap();
+    assert_eq!(kept(), 0);
 }
