@@ -145,6 +145,7 @@ fn dictionary(t: &I18n, account: &StaffAccount) -> Vec<SqlRelation> {
     let access = Access {
         branches: &[],
         permissions: &permissions,
+        funds: &[],
     };
     (published(access).into_iter())
         .map(|published| {

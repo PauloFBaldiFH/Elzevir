@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Tables of a statement, each under an alias, and the rows a relation leads to.
 
+use elzevir_domain::acquisitions::totals::FundValues;
 use jiff::civil::Date;
 
 use super::{Access, Bound, CompileError, Filled, Given, Rules, Statement};
@@ -20,6 +21,10 @@ pub(super) struct Builder<'a> {
     rules: Rules,
     /// The parameter with the branches of the account, once something is limited by them.
     branches: Option<String>,
+    /// The parameter with the funds the account may use, once something is limited by them.
+    funds: Option<String>,
+    /// How the library sums its funds.
+    pub(super) fund_values: FundValues,
     /// The parameter with the day of the run, once a field counts from it.
     day_of_run: Option<String>,
     /// The personal fields used, by name.
@@ -91,16 +96,22 @@ impl<'a> Builder<'a> {
             report,
             answers,
             today,
+            funds,
         } = filled;
         Self {
             questions: &report.definition().questions,
             answers,
-            ..Self::bare(access, rules, today)
+            ..Self::bare(access, rules, today, funds)
         }
     }
 
     /// For a statement that is of no report, so it asks nothing.
-    pub(super) fn bare(access: Access<'a>, rules: Rules, today: Date) -> Self {
+    pub(super) fn bare(
+        access: Access<'a>,
+        rules: Rules,
+        today: Date,
+        fund_values: FundValues,
+    ) -> Self {
         Self {
             questions: &[],
             answers: &[],
@@ -110,6 +121,8 @@ impl<'a> Builder<'a> {
             access,
             rules,
             branches: None,
+            funds: None,
+            fund_values,
             day_of_run: None,
             personal: Vec::new(),
             refused: None,
@@ -155,8 +168,10 @@ impl<'a> Builder<'a> {
 
     /// Notes an entity the account may not open.
     fn open(&mut self, entity: &'static Entity) {
-        if let Some(permission) = (self.rules.needs)(entity)
-            && !self.access.permissions.contains(&permission)
+        let needs = (self.rules.needs)(entity);
+        let held = |permission| self.access.permissions.contains(permission);
+        if let [permission, ..] = *needs
+            && !needs.iter().any(held)
         {
             self.refused.get_or_insert(CompileError::Closed {
                 entity: entity.label,
@@ -168,8 +183,10 @@ impl<'a> Builder<'a> {
     /// What keeps the rows under this alias to those the account may read, if anything does.
     pub(super) fn scope(&mut self, entity: &'static Entity, alias: &str) -> Option<String> {
         self.open(entity);
-        let Scope::GrantedBranch(columns) = (self.rules.scope)(entity) else {
-            return None;
+        let columns = match (self.rules.scope)(entity) {
+            Scope::Institution => return None,
+            Scope::GrantedBranch(columns) => columns,
+            Scope::NamedFund(column) => return Some(self.named_fund(alias, column)),
         };
         let branches = if let Some(known) = &self.branches {
             known.clone()
@@ -186,6 +203,18 @@ impl<'a> Builder<'a> {
             [one] => one.clone(),
             several => format!("({})", several.join(" OR ")),
         })
+    }
+
+    /// What keeps rows to those of the funds the account may use.
+    fn named_fund(&mut self, alias: &str, column: &str) -> String {
+        let funds = if let Some(known) = &self.funds {
+            known.clone()
+        } else {
+            let list: serde_json::Value = self.access.funds.iter().map(|id| id.0).collect();
+            let list = self.bind(Bound::Text(list.to_string()));
+            self.funds.insert(list).clone()
+        };
+        format!("{alias}.{column} IN (SELECT value FROM json_each({funds}))")
     }
 
     /// Binds a value and returns its parameter.
