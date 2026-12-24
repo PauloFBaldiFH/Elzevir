@@ -41,6 +41,10 @@ fn wall_clock(at: Timestamp) -> String {
 /// widest offset before `now` is past whatever its zone, and one more than that after is
 /// not yet due: those are counted by the index on `due` without reading a row. Only the
 /// loans due in the two days around `now` are read and compared as times.
+///
+/// The loans surely past due are counted without their Items, and those of lost Items are
+/// then taken off, found by the index `items_lost`: looking each Item up made the count grow
+/// with the overdue loans (docs/performance/t-med-05-volume.md).
 fn overdue(
     connection: &Connection,
     now: Timestamp,
@@ -70,8 +74,11 @@ impl Overdue {
         let late = wall_clock(now.checked_add(WIDEST_OFFSET).unwrap_or(Timestamp::MAX));
         let surely: i64 = connection
             .prepare_cached(
-                "SELECT count(*) FROM loans l JOIN items i ON i.id = l.item_id
-             WHERE l.due < ?1 AND i.lost = 0 AND (?2 IS NULL OR l.branch_id = ?2)",
+                "SELECT (SELECT count(*) FROM loans l
+                         WHERE l.due < ?1 AND (?2 IS NULL OR l.branch_id = ?2))
+                      - (SELECT count(*) FROM items i JOIN loans l ON l.item_id = i.id
+                         WHERE i.lost <> 0 AND l.due < ?1
+                           AND (?2 IS NULL OR l.branch_id = ?2))",
             )?
             .query_row(rusqlite::params![early, at(branch)], |row| row.get(0))?;
         let mut statement = connection.prepare_cached(
@@ -306,7 +313,8 @@ mod tests {
                  CREATE TABLE items (id INTEGER PRIMARY KEY, lost INTEGER NOT NULL,
                                      barcode TEXT, instance_id INTEGER NOT NULL DEFAULT 1);
                  CREATE TABLE loans (id INTEGER PRIMARY KEY, item_id INTEGER NOT NULL, due TEXT, branch_id INTEGER);
-                 CREATE INDEX loans_by_due ON loans (due);",
+                 CREATE INDEX loans_by_due ON loans (due);
+                 CREATE INDEX items_lost ON items (id) WHERE lost <> 0;",
             )
             .unwrap();
         let now: Timestamp = "2026-03-08T06:30:00Z".parse().unwrap();
