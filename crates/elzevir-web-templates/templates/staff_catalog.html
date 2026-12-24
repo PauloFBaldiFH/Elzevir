@@ -412,6 +412,7 @@
   <div class="row-sources" data-from="{{ t.get("authority-from") }}">
     <button type="button" class="row-sources-close" data-action="row-sources-close" aria-label="{{ t.get("authority-sources-close") }}">×</button>
     <p class="draft-query-error" role="alert" hidden></p>
+    {% include "staff_search_state.html" %}
     <ol class="draft-sources" data-endpoint="/equipe/acervo/fontes-de-autoridade" data-waiting="{{ t.get("draft-waiting") }}" data-failed="{{ t.get("draft-failed") }}">
       {% for source in authority_sources %}
       <li class="draft-source" data-server="{{ source.server }}">
