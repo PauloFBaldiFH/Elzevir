@@ -18,7 +18,7 @@ use elzevir_web_templates::I18n;
 use jiff::civil::Date;
 use jiff::{Timestamp, Zoned};
 
-use super::{Saved, Typed, field_of, given, kept, lists_of, offered, values, word};
+use super::{Saved, Typed, field_of, given, kept, lists_of, offers, values, word};
 use crate::AppState;
 use crate::budgets::decimal_mark;
 
@@ -150,12 +150,12 @@ fn result(
         .ok_or(Stopped::Account)?;
     let report = definition::open_in(&draft.body, &|named| Some(t.get(word(named))))
         .map_err(|_| Stopped::Questions)?;
-    let open_to = |asked: &Asked| asked.field.exposure.open_to(&account.permissions);
-    if !report.questions().all(|(_, asked)| open_to(&asked)) {
+    let may = &account.permissions;
+    if !(report.questions()).all(|(_, asked)| asked.field.exposure.open_to(may)) {
         return Err(Stopped::Permission);
     }
-    let lists = lists_of(reader, &report, &open_to).map_err(|_| Stopped::Failed)?;
-    let offered = offered(t, &report, lists, &open_to);
+    let lists = (reader.list_choices(lists_of(&report, may))).map_err(|_| Stopped::Failed)?;
+    let offered = offers(t, &report, lists, may);
     let typed = on(&report, &schedule.plan.typed, today).ok_or(Stopped::Questions)?;
     let answers =
         given(&report, &offered, &typed, decimal_mark(t)).map_err(|_| Stopped::Questions)?;
