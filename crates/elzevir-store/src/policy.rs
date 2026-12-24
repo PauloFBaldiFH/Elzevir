@@ -301,8 +301,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                         .get::<_, Option<String>>(92)?
                         .as_deref()
                         .map(WithdrawalBlocks::from_koha),
-                    update_item_lost_status_when_paid: whole(row, 92)?,
-                    update_item_lost_status_when_writeoff: whole(row, 93)?,
+                    update_item_lost_status_when_paid: whole(row, 93)?,
+                    update_item_lost_status_when_writeoff: whole(row, 94)?,
                 })
             },
         )
