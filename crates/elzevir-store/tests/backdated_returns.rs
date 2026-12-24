@@ -255,6 +255,7 @@ impl Library {
                 at: zoned(NOW),
                 returned,
                 at_desk: false,
+                fill_hold: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),

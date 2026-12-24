@@ -70,6 +70,7 @@ fn lent_and_damaged(data: &Path, ana: i64) -> i64 {
             at: at("2026-03-05T10:00:00"),
             returned: None,
             at_desk: false,
+            fill_hold: false,
         })),
     );
     submit(
