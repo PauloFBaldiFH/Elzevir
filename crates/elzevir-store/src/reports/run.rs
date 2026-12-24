@@ -162,20 +162,27 @@ pub(super) fn listed(
     most: u64,
     limit: Duration,
 ) -> Result<Listed, RunError> {
-    reading(db, operator, STUDIO, numbered, limit, |tx, query, _, _| {
-        let mut numbers = Vec::new();
-        read(tx, &query.lines(0, most), |line| {
-            if let Some(Some(Cell::Integer(number))) = line.last() {
-                numbers.push(*number);
-            }
-            ControlFlow::Continue(())
-        })?;
-        Ok(Listed {
-            numbers,
-            total: totals(tx, query)?.0,
-            personal: query.personal().to_vec(),
-        })
-    })
+    reading(
+        db,
+        operator,
+        For::Page,
+        numbered,
+        limit,
+        |tx, query, _, _| {
+            let mut numbers = Vec::new();
+            read(tx, &query.lines(0, most), |line| {
+                if let Some(Some(Cell::Integer(number))) = line.last() {
+                    numbers.push(*number);
+                }
+                ControlFlow::Continue(())
+            })?;
+            Ok(Listed {
+                numbers,
+                total: totals(tx, query)?.0,
+                personal: query.personal().to_vec(),
+            })
+        },
+    )
 }
 
 /// Gives every line to `visit` until it breaks, and returns the totals when it does not, with

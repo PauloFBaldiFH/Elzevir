@@ -26,7 +26,6 @@ use crate::bin_purge_run::{self, Asked};
 use crate::covers_config::CoverSettings;
 use crate::health::Probe;
 use crate::import_config::ImportRetention;
-use crate::logging::{self, Event};
 use crate::task_copies::Copies;
 use crate::task_runs::{Tasks, Tried};
 use crate::{
@@ -211,16 +210,8 @@ impl Works {
     }
 
     async fn begin(&self, task: Task, at: &Zoned, staff: Option<StaffId>) -> Tried {
-        match (self.asked(task, at).await, task) {
-            (TaskSwitch::Off, _) => Tried::Off,
-            // Whether the library ends these holds is not known, so none ends.
-            (TaskSwitch::Unread, Task::ExpiredHolds) => {
-                let unread = async {
-                    logging::emit(&self.instance, Event::HoldsExpiryFailed);
-                    TaskEnd::FAILED
-                };
-                self.tasks.run(task, at, staff, unread).await
-            }
+        match self.asked(task, at).await {
+            TaskSwitch::Off => Tried::Off,
             _ => self.tasks.run(task, at, staff, self.work(task, at)).await,
         }
     }
@@ -334,16 +325,11 @@ impl Works {
 fn switch(store: &ElzevirStore, set: Set, task: Task, now: Timestamp) -> TaskSwitch {
     let on = |on: bool| if on { TaskSwitch::On } else { TaskSwitch::Off };
     match task {
-        Task::ExpiredHolds
-        | Task::ExpiryNotices
-        | Task::HoldReminders
-        | Task::ReturnClaims
-        | Task::AgeMoves => {
+        Task::ExpiryNotices | Task::HoldReminders | Task::ReturnClaims | Task::AgeMoves => {
             let Ok(policy) = store.policy_in_force() else {
                 return TaskSwitch::Unread;
             };
             on(match task {
-                Task::ExpiredHolds => policy.expire_waiting_holds().value,
                 Task::AgeMoves => policy.category_change_by_age().value,
                 Task::ReturnClaims => policy.settles_claims_by_itself(),
                 Task::ExpiryNotices => policy.membership_expiry_days_notice().value > 0,
