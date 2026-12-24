@@ -2684,6 +2684,13 @@ rules-not-scoped-policy = Not set per circulation policy.
 rules-save = Save the rules
 policy-locked = Only an account with the “{ $permission }” permission changes this.
 rules-saved = Saved.
+loss-charge-title = Lost Items of { $policy }
+loss-charge-hint = What the patron is charged when an Item of this policy is lost and has no replacement price of its own. The note goes with the processing fee, and the staff read it in the account of the patron.
+loss-charge-price = Default replacement price
+loss-charge-note = Note of the processing fee
+loss-charge-none = None
+loss-charge-error-price = The default replacement price must be an amount above zero, such as 45.00. To charge nothing, leave the field empty.
+loss-charge-error-note = The note of the processing fee has more than 255 characters. Shorten it.
 rules-group-loans = Loans
 rules-group-renewals = Renewals
 rules-group-fines = Fines and suspensions
@@ -3003,6 +3010,11 @@ choice-on-site-checkouts = Does the desk lend items to be used inside the librar
 choice-on-site-checkouts-search = on-site, reading room, local use, inside the library, OnSiteCheckouts
 choice-record-local-use = When an item that is not on loan is returned, is it counted as used inside the library?
 choice-record-local-use-search = local use, in-house use, return, statistics, RecordLocalUseOnReturn
+choice-default-pickup = Which pickup branch does a hold placed by the staff start with?
+choice-default-pickup-loggedinlibrary = The branch where the staff member works
+choice-default-pickup-homebranch = The home branch of the Item
+choice-default-pickup-holdingbranch = The branch where the Item is
+choice-default-pickup-search = hold, pickup, branch, home, default, DefaultHoldPickupLocation
 choice-barcode-filter = What is done to a scanned barcode before the Item is looked for?
 choice-barcode-filter-OFF = Nothing, only the spaces around it go
 choice-barcode-filter-whitespace = Every space goes, inside it too
@@ -5842,6 +5854,8 @@ trail-circ-set-rules = Circulation rules changed
 trail-circ-set-starting-rules = Starting rule of the new library written by the installation
 trail-circ-change-calendar = Calendar changed
 trail-circ-set-transfer-limits = Transfer limits changed
+trail-circ-set-loss-charge = Charge for lost Items changed
+trail-circ-change-desk-status = Status at the desk changed
 trail-circ-set-overdue-notice-rules = Overdue notice rules changed
 trail-categories-back = Back to the patron categories
 trail-category-about = Patron category { $name }
@@ -5965,6 +5979,8 @@ holds-place-title = Place a hold
 holds-level-record = Any item of the record
 holds-level-item = This item
 holds-pickup-label = Pick up at
+holds-pickup-item-home = The home branch of the Item
+holds-pickup-item-holding = The branch where the Item is
 holds-place = Place hold
 hold-placed = Hold placed, place { $position } in the queue.
 hold-cancelled = Hold cancelled.
@@ -7198,6 +7214,22 @@ status-names-hint = Name the numbers your library uses for each status. A number
 status-names-number = Number
 status-names-label = Name
 status-names-remove = Remove name
+desk-status-title = When the Item passes the desk
+desk-status-hint = The library can say which "not for loan" status an Item gets when it is returned or lent: for example, an Item on order becomes available when it is returned for the first time. A circulation policy with a rule of its own does not follow the rules for all.
+desk-status-empty = No rule: returning and lending leave the status as it is.
+desk-status-moment = When
+desk-status-check-in = The Item is returned
+desk-status-check-out = The Item is lent
+desk-status-from = Status it has
+desk-status-to = Status it gets
+desk-status-only-tell = Keep the status and tell the staff
+desk-status-remove = Remove rule
+desk-status-saved = Rules of the desk saved.
+desk-status-error-number = The status must be a number from -99 to 99.
+desk-status-error-same = The rule gives the status the Item already has. Choose another one.
+desk-status-error-checkout = When an Item is lent, the rule must give a status. Telling the staff works only for returns.
+checkin-status-moved = The status of the Item changed from "{ $from }" to "{ $to }".
+checkin-status-told = Status of this Item: { $status }.
 checkin-lost-refunded = The replacement charge was refunded: { $amount }.
 checkin-processing-refunded = The processing fee was refunded: { $amount }.
 checkin-lost-fine-restored = The overdue fine stopped by the loss counts again.
@@ -14202,6 +14234,55 @@ call-fate-gone = Left: it was deleted
 call-fate-kept = Left: the library keeps its number
 call-fate-changed-meanwhile = Left: the item or its record was edited after the review
 call-fate-taken = Left: another book has this number
+call-batch-labels = { $count ->
+    [one] { $count } label to replace
+   *[other] { $count } labels to replace
+}
+spine-labels-title = Labels to replace
+spine-labels-hint = The call number of these items changed, and the book still has the old label. They are in the order of the old number, which is where the books are on the shelf. Print the new labels, put them on the books and then say so here.
+spine-labels-of-batch = Only the labels of batch { $batch } of call numbers.
+spine-labels-open-batch = Open the batch
+spine-labels-every-batch = See all the labels
+spine-labels-every-branch = All branches
+spine-labels-views = How the labels stand
+spine-labels-waiting = To replace
+spine-labels-set-aside = Left for later
+spine-labels-replaced = Replaced
+spine-labels-came-back = No need to replace
+spine-labels-came-back-hint = The number changed and came back before the label was replaced. The label on the book is right.
+spine-labels-empty = No label here.
+spine-labels-on-book = On the book
+spine-labels-number = New label
+spine-labels-batch = Batch
+spine-labels-told = Said on
+spine-labels-no-label = No label
+spine-labels-take-off = Take the label off: the item has no number now
+spine-labels-do-print = Print the labels…
+spine-labels-do-replaced = The new label is on the book
+spine-labels-do-set-aside = Leave for later
+spine-labels-do-again = Put back among the ones to replace
+spine-labels-done-hint = Say it only with the label already on the book. If the print failed, just print again: nothing changes here.
+spine-labels-again-hint = For a label that was not on the book after all, or has to be printed once more.
+spine-labels-none-to-print = Pick at least one item that has a call number.
+spine-labels-none-picked = Pick at least one item.
+spine-labels-failed = It was not possible to record it now. Try again.
+spine-labels-back = Back to the labels to replace
+spine-labels-done-replaced = { $count ->
+    [one] { $count } label replaced.
+   *[other] { $count } labels replaced.
+}
+spine-labels-done-set-aside = { $count ->
+    [one] { $count } label left for later.
+   *[other] { $count } labels left for later.
+}
+spine-labels-done-waits = { $count ->
+    [one] { $count } label is among the ones to replace.
+   *[other] { $count } labels are among the ones to replace.
+}
+spine-labels-done-other = { $count ->
+    [one] { $count } item was left as it was: its number changed since this page was opened, or it was deleted. Look at the label before you put it on the book.
+   *[other] { $count } items were left as they were: their numbers changed since this page was opened, or they were deleted. Look at the labels before you put them on the books.
+}
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change

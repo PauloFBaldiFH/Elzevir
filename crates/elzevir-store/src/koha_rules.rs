@@ -5,6 +5,7 @@
 
 use elzevir_app::circulation_rules::{OverdueNoticeRule, RuleChange};
 use elzevir_app::commands::WriteRefusal;
+use elzevir_app::desk_statuses::DeskStatusRule;
 use elzevir_app::koha_migration::{
     KohaOverdueRule, KohaRule, KohaRulesBatch, KohaRulesMigrated, OverdueLeftover, RuleLeftover,
 };
@@ -66,6 +67,29 @@ pub(crate) fn apply(
             )
             .map_err(StoreError::from)?;
         done.transfer_limits += added;
+    }
+    for loss in &batch.loss_charges {
+        if let Some(policy) = by_code(connection, Coded::Policy, &loss.item_type)? {
+            crate::loss_charges::write(connection, PolicyId(policy), &loss.charge)
+                .map_err(StoreError::from)?;
+            done.loss_charges += 1;
+        }
+    }
+    for status in &batch.desk_statuses {
+        let policy = match &status.item_type {
+            Some(code) => by_code(connection, Coded::Policy, code)?.map(|id| Some(PolicyId(id))),
+            None => Some(None),
+        };
+        if let Some(policy) = policy {
+            let rule = DeskStatusRule {
+                policy,
+                ..status.rule
+            };
+            crate::desk_statuses::write(connection, &rule).map_err(StoreError::from)?;
+            done.desk_statuses += 1;
+        } else {
+            done.desk_statuses_unknown += 1;
+        }
     }
     for rule in &batch.overdue_rules {
         match set_overdue_rule(connection, rule)? {
