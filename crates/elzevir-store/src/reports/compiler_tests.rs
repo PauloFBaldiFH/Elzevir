@@ -953,11 +953,13 @@ fn wide_with(report: &Checked, answers: &[Vec<Given>], heads: &[Option<Bound>]) 
     let access = Access {
         branches: &[BranchId(1)],
         permissions: &BTreeSet::from(Permission::ALL),
+        funds: &[],
     };
     let filled = Filled {
         report,
         answers,
         today: jiff::civil::date(2026, 3, 15),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     reports::compiler::compile_across(filled, access, heads).unwrap()
 }
