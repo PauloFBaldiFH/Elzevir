@@ -343,7 +343,9 @@ pub(crate) async fn hold_reminders(
     told(instance, (Event::HoldReminders { done }, queued))
 }
 
-/// Cancels the holds past their last day to pick up.
+/// Cancels the holds past their last day in the queue, and those past their last day to
+/// pick up when the library chose it; the choice is read at each run
+/// (docs/specs/circulation/holds.md, item 18).
 pub(crate) async fn expire_holds(
     store: &Arc<ElzevirStore>,
     at: &jiff::Zoned,

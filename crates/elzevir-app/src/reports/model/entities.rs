@@ -1279,6 +1279,8 @@ pub(super) static HOLD: Entity = Entity {
                 ("suspended_until", "suspended_until"),
                 ("waiting_since", "waiting_since"),
                 ("expires_on", "expires_on"),
+                ("starts_on", "starts_on"),
+                ("wanted_until", "wanted_until"),
                 (
                     "cancel_requested",
                     "CAST(EXISTS (SELECT 1 FROM hold_cancellation_requests r \
@@ -1309,6 +1311,8 @@ pub(super) static HOLD: Entity = Entity {
                 ("suspended_until", "NULL"),
                 ("waiting_since", "NULL"),
                 ("expires_on", "NULL"),
+                ("starts_on", "NULL"),
+                ("wanted_until", "NULL"),
                 ("cancel_requested", "NULL"),
                 ("ended_at", "ended_at"),
                 ("cancellation_reason", "cancellation_reason"),
@@ -1342,6 +1346,8 @@ pub(super) static HOLD: Entity = Entity {
         .optional(),
         Field::new("waiting_since", "studio-field-waiting-since", Kind::Date).optional(),
         Field::new("expires_on", "studio-field-pickup-by", Kind::Date).optional(),
+        Field::new("starts_on", "studio-field-hold-starts-on", Kind::Date).optional(),
+        Field::new("wanted_until", "studio-field-hold-wanted-until", Kind::Date).optional(),
         Field::new(
             "cancel_requested",
             "studio-field-cancel-requested",

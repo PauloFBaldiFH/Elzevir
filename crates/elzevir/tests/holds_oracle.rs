@@ -120,6 +120,8 @@ fn place(
             barcode: barcode.to_owned(),
             level,
             pickup: library.branches[pickup],
+            from: None,
+            until: None,
             at: at(),
             by_patron: false,
         })),

@@ -175,6 +175,8 @@ fn four_reasons(data: &Path) -> i64 {
             pickup: desk,
             at,
             by_patron: false,
+            from: None,
+            until: None,
         }),
     );
     library.shutdown().unwrap();

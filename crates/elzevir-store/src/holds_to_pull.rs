@@ -24,7 +24,9 @@ use crate::{CommandFailed, StoreError};
 /// The holds not yet set aside; the set-aside ones neither count nor add patrons.
 fn queued_holds(connection: &Connection) -> rusqlite::Result<Vec<PullHold>> {
     let mut statement = connection.prepare_cached(
-        "SELECT id, instance_id, patron_id, item_id, placed_on, priority, suspended
+        // A hold for a later day enters the list on that day, as Koha's `reservedate`.
+        "SELECT id, instance_id, patron_id, item_id, coalesce(starts_on, placed_on), priority,
+                suspended
          FROM holds WHERE found IS NULL",
     )?;
     statement
@@ -139,7 +141,8 @@ fn sorting_titles(connection: &Connection) -> rusqlite::Result<HashMap<InstanceI
 /// The first hold of a row, with its patron.
 fn first_hold(connection: &Connection, hold: HoldId) -> rusqlite::Result<PullListHold> {
     let mut statement = connection.prepare_cached(
-        "SELECT h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name), h.placed_on, b.name, i.barcode
+        "SELECT h.patron_id, p.surname, coalesce(p.preferred_name, p.first_name),
+                coalesce(h.starts_on, h.placed_on), b.name, i.barcode
          FROM holds h
          JOIN patrons p ON p.id = h.patron_id
          JOIN branches b ON b.id = h.pickup_id
