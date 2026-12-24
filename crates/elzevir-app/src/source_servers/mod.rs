@@ -78,9 +78,9 @@ named!(ServerRecords { Bibliographic => "bibliographic", Authority => "authority
 
 impl ServerRecords {
     /// Refuses a search field that a server of these records is never asked. `any` serves
-    /// both kinds of server; every other field belongs to one.
+    /// both kinds of server, as does `subject`; every other field belongs to one.
     fn searched_by(self, field: DraftField) -> Result<(), ServerProblem> {
-        if field == DraftField::Any || field.is_authority() == (self == Self::Authority) {
+        if field.searches(self) {
             Ok(())
         } else {
             Err(ServerProblem::Field {

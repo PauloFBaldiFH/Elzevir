@@ -11,6 +11,7 @@ use sha2::{Digest, Sha256};
 use super::super::patron_rows::{PatronProjector, PatronReason, PatronRow};
 use super::super::patrons::{PatronMapping, PatronRecipe};
 use super::super::{Column, Member, Status};
+use super::columns::{Accepted, ColumnCount, Diagnosis, Side};
 use super::{Budget, MAX_KEY_ENTRIES, RehearsalError, Tuple, present};
 
 /// How many rows were refused for one reason.
@@ -65,6 +66,8 @@ pub struct PatronRehearsal {
     pub status: Status,
     /// The patron member.
     pub patrons: PatronCount,
+    /// What keeps the values of each column from their destination.
+    pub columns: Vec<ColumnCount>,
 }
 
 impl PatronRehearsal {
@@ -124,6 +127,7 @@ where
         row: 1,
     })?;
     let mut side = PatronSide::new(number, mapping, member);
+    let mut diagnosis = Diagnosis::new(number, member, &Side::Patrons(mapping), std::iter::empty());
     let mut budget = Budget { left: key_entries };
     let mut rows = rows.into_iter();
     let Some(Ok(header)) = rows.next() else {
@@ -153,12 +157,17 @@ where
                 row,
             });
         }
-        side.observe(row, &cells, &mut budget)?;
+        let accepted = Accepted {
+            patron: side.observe(row, &cells, &mut budget)?,
+            ..Accepted::default()
+        };
+        diagnosis.observe(row, &cells, accepted);
     }
     Ok(PatronRehearsal {
         recipe_sha256: recipe.recipe_sha256()?,
         status: recipe.status(),
         patrons: side.finish(),
+        columns: diagnosis.finish().collect(),
     })
 }
 
@@ -200,13 +209,14 @@ impl<'r> PatronSide<'r> {
         self.count.member
     }
 
-    /// Counts one row; checks it only when the mapping is complete.
+    /// Counts one row; checks it only when the mapping is complete. Returns
+    /// whether the row's own cells make a registration.
     pub(super) fn observe(
         &mut self,
         row: u64,
         cells: &[String],
         budget: &mut Budget,
-    ) -> Result<(), RehearsalError> {
+    ) -> Result<bool, RehearsalError> {
         self.count.rows += 1;
         let Some(projector) = &self.projector else {
             if self
@@ -217,16 +227,16 @@ impl<'r> PatronSide<'r> {
             {
                 self.count.blank += 1;
             }
-            return Ok(());
+            return Ok(false);
         };
         let patron = match projector.project(row, cells) {
             PatronRow::Blank => {
                 self.count.blank += 1;
-                return Ok(());
+                return Ok(false);
             }
             PatronRow::Refused(reason) => {
                 self.reasons.insert(row, reason);
-                return Ok(());
+                return Ok(false);
             }
             PatronRow::Patron(patron) => patron,
         };
@@ -235,7 +245,7 @@ impl<'r> PatronSide<'r> {
             // The earlier row keeps its own outcome; the key is its.
             Entry::Occupied(_) => {
                 self.reasons.insert(row, PatronReason::DuplicateKey);
-                return Ok(());
+                return Ok(true);
             }
             Entry::Vacant(entry) => {
                 entry.insert(row);
@@ -267,7 +277,7 @@ impl<'r> PatronSide<'r> {
             }
             None => self.count.valid += 1,
         }
-        Ok(())
+        Ok(true)
     }
 
     /// The counts, once every row is read.

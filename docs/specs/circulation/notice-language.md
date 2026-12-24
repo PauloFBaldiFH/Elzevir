@@ -36,6 +36,6 @@ A patron may get the library's messages in another language than the library's o
 
 ## 4. Out of scope
 
-- The form of dates, times and amounts chosen by the library ([language](../opac/language.md), the next slice).
+- The form of dates, times and amounts chosen by the library ([written forms](../opac/written-forms.md)).
 - The answers of the Telegram bot, which writes to a chat before it knows whose it is: they stay in the library's language.
 - A language chosen on the self-registration form: the patron chooses it on the account afterwards.

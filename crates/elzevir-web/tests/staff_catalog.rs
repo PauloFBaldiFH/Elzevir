@@ -821,6 +821,13 @@ impl elzevir_app::printing::Printer for Labels {
         Ok(b"%PDF-".to_vec())
     }
 
+    fn discharge(
+        &self,
+        _: &elzevir_app::printing::DischargePaper,
+    ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
+        Ok(b"%PDF-".to_vec())
+    }
+
     fn basket_group_order(
         &self,
         _: &elzevir_app::printing::GroupOrder,
@@ -2974,6 +2981,8 @@ mod new_record;
 mod parts_and_host;
 #[path = "staff_catalog/saved_searches.rs"]
 mod saved_searches;
+#[path = "staff_catalog/search_fields.rs"]
+mod search_fields;
 #[path = "staff_catalog/series.rs"]
 mod series;
 #[path = "staff_catalog/suggesting.rs"]
