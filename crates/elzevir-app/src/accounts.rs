@@ -111,7 +111,7 @@ pub struct Paid {
 }
 
 /// A late loan that the library tried to renew because its fine was paid whole
-/// (docs/specs/circulation/renewal.md, item 6c).
+/// (docs/specs/circulation/renewal.md, item 6d).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PaidRenewal {
     /// The Item on loan.
