@@ -5490,6 +5490,8 @@ trail-catalog-merge-instances = Merged with another record
 trail-catalog-undo-merge = Undid a merge of records
 trail-catalog-open-batch = Opened a batch of records
 trail-catalog-change-batch = Changed in a batch
+trail-catalog-apply-call-batch = Call number changed in batch { $batch }
+trail-catalog-undo-call-batch = Batch { $batch } undone: the call number it had before is back
 trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
@@ -6470,6 +6472,10 @@ loan-notes-marked = { $count ->
 }
 loan-notes-error-none = Choose at least one note.
 loan-notes-error-too-many = Choose at most 100 notes at once.
+hub-pending-claimed-items = { $count ->
+    [one] 1 book to look for that a patron says was returned
+   *[other] { $count } books to look for that patrons say were returned
+}
 hub-pending-loan-notes = { $count ->
     [one] 1 patron’s note on a loan not seen
    *[other] { $count } patrons’ notes on loans not seen
@@ -6945,6 +6951,17 @@ return-claims-opened = Claim recorded. Look for the book on the shelf.
 return-claims-given-up = The book was given up as lost.
 return-claims-withdrawn = Claim withdrawn. The loan goes on as before.
 return-claims-brought = Recorded that the patron brought the book.
+claims-list-title = Books to look for that patrons say they returned
+claims-list-intro = Books on loan that a patron says are already back. They are in the order of the shelves, and no patron is named.
+claims-list-intro-branch = Books on loan that a patron says are already back, and that should be at { $branch }. They are in the order of the shelves, and no patron is named. To see another branch, change it in the header.
+claims-list-next = When you find one, check it in: that settles the claim and leaves the list. One seen in an inventory leaves it too.
+claims-list-empty = No book to look for.
+claims-list-range = Books { $first } to { $last } of { $total }.
+claims-list-location = Location
+claims-list-call-number = Call number
+claims-list-made = Claimed on
+claims-list-no-location = No location
+claims-list-no-call-number = No call number
 return-claim-error-loan = This patron no longer has this loan. Open the record again to see it as it is now.
 return-claim-error-claimed = This loan already has a claim that the item was returned.
 return-claim-error-note = A note has at most 1,000 characters.
@@ -10337,6 +10354,13 @@ assistant-report-ready = Ready report: take your copy on the page that opens
 assistant-report-blank = you answer it on the page
 assistant-report-open = Open the report
 assistant-report-not-run = Nothing was run. Check the answers and run it on its page.
+assistant-new-report = New report, prepared by the assistant
+assistant-new-report-lists = Each line is one: { $rows }
+assistant-new-report-adds = Each line adds up several: { $rows }
+assistant-new-report-shows = Shows
+assistant-new-report-asks = Asks each time
+assistant-new-report-open = Open in the editor
+assistant-new-report-not-saved = Nothing was saved or run. Check the blocks, above all the conditions, before you use it.
 assistant-empty = Write a question.
 assistant-too-long = The question is too long. It can have up to { $limit } characters.
 assistant-busy = The previous question is still being answered. Wait for it to finish.
@@ -10475,7 +10499,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When they ask for a report, sends the names of the reports they may open and of what each one shows and asks, with short lists to choose from, such as the branches, and never a line of a report. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When they ask for a report, sends the names of the reports they may open and of what each one shows and asks, with short lists to choose from, such as the branches, and never a line of a report. When they ask for a new one, it writes the report and leaves it in the editor for them to review, and sends the names of what a report can be made of. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
 ai-sends-photos = Sends the images of the book that the cataloger chooses, of its pages or covers.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
