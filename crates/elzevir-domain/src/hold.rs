@@ -55,6 +55,8 @@ pub enum QueueState {
     /// Keeping its place, but no Item fills it (Koha: `suspend`). A hold set aside is never
     /// suspended.
     Suspended,
+    /// Keeping its place, but its first day has not come (Koha: `reservedate` ahead).
+    Later,
     /// Set aside for its patron.
     Found(Found),
 }
@@ -132,8 +134,8 @@ pub const fn kept_from_holds(not_for_loan: i64, damaged: bool, holds_on_damaged:
 }
 
 /// The hold the Item answers, if any: a hold already set aside with it, or else the first
-/// hold in the queue the rules let it fill, passing over suspended holds and holds picked up
-/// where it may not travel from where it is. `queue` holds the Instance's holds, and
+/// hold in the queue the rules let it fill, passing over suspended holds, holds for a later day
+/// and holds picked up where it may not travel from where it is. `queue` holds the Instance's holds, and
 /// `kept_out` is [`kept_from_holds`] of the Item.
 ///
 /// Koha: `C4::Reserves::CheckReserves` and `_Findgroupreserve` (`suspend = 0`; without the
@@ -158,7 +160,7 @@ pub fn hold_for_item(
         match hold.state {
             QueueState::Found(Found::Waiting) => return Some(HoldMatch::Waiting(hold.id)),
             QueueState::Found(Found::InTransit) => return Some(HoldMatch::InTransit(hold.id)),
-            QueueState::Queued | QueueState::Suspended => {}
+            QueueState::Queued | QueueState::Suspended | QueueState::Later => {}
         }
     }
     candidates
@@ -370,8 +372,6 @@ pub struct HoldSettings {
     pub max_reserves: Option<u32>,
 }
 
-/// The Koha defaults, for unit tests; operations take theirs from
-/// [`crate::policy::CirculationPolicy`].
 /// The pickup branch a hold placed by the staff starts with (Koha:
 /// `DefaultHoldPickupLocation`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -407,6 +407,8 @@ impl HoldPickup {
     }
 }
 
+/// The Koha defaults, for unit tests; operations take theirs from
+/// [`crate::policy::CirculationPolicy`].
 #[cfg(test)]
 impl Default for HoldSettings {
     fn default() -> Self {

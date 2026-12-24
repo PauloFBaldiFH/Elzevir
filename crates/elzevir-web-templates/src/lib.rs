@@ -13,6 +13,7 @@ mod report_statement;
 mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
+pub use staff_discharges::{DischargeRow, StaffDischarges, StoppedBy};
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
@@ -117,6 +118,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_claims_to_look_for;
+mod staff_discharges;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
 mod staff_health;
@@ -209,11 +211,11 @@ pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, Notice
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
-    HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
-    OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
-    OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRegistration, OpacRelative,
-    OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep,
-    RegistrationValues,
+    HoldDayField, HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView,
+    OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice,
+    OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy,
+    OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure,
+    PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,

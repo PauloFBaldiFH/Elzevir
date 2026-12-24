@@ -574,7 +574,7 @@ stands alone.
 5. The inspection of a managed section states the declared system or its
    absence, and the version list shows it per version. The startup file
    cannot declare a system, so version 0 has none.
-6. Migration 337 adds the column. Versions saved earlier have no declaration.
+6. Migration 341 adds the column. Versions saved earlier have no declaration.
    Snapshot verification (section 16) compares it with the audit record.
    Images from before the migration stay valid.
 7. The declaration changes no lookup, number, profile or saved Item. Warning

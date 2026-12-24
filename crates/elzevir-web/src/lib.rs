@@ -106,6 +106,7 @@ mod desk_registration;
 mod desk_search;
 mod desk_statuses;
 mod detail_lines;
+mod discharges;
 mod donors;
 mod draft_station;
 mod due_notices;
@@ -286,6 +287,7 @@ mod record_use;
 mod refusal;
 mod registries;
 mod relation_map;
+mod release_inventory;
 mod renewal_desk;
 mod report_download;
 mod report_studio;
@@ -358,6 +360,7 @@ pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use print_notices::{notice_text, overdue_report_text};
+pub use release_inventory::release_inventory;
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
@@ -2044,6 +2047,7 @@ fn patron_routes() -> Router<AppState> {
         .merge(opac_loan_note::routes())
         .merge(loan_notes::routes())
         .merge(return_claims::routes())
+        .merge(discharges::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))

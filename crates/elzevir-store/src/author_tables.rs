@@ -22,7 +22,7 @@ fn refused(reason: Refusal) -> Failed {
     CommandFailed::Rejected(WriteRefusal::AuthorTable(reason))
 }
 
-/// Migration 337: adds the declared system when the table lacks it, so that a step run
+/// Migration 341: adds the declared system when the table lacks it, so that a step run
 /// again changes nothing.
 pub(crate) fn add_system_column(db: &rusqlite::Connection) -> rusqlite::Result<()> {
     let present: bool = db.query_row(

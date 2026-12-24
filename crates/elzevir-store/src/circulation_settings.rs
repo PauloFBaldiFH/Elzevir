@@ -235,6 +235,26 @@ pub(crate) fn add_pull_loss_columns(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &PULL_LOSS_COLUMNS)
 }
 
+/// The choices about the statements that a patron owes nothing (migration 337; discharge.md,
+/// items 11 and 22).
+const DISCHARGE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "use_discharge",
+        "ALTER TABLE circulation_settings ADD COLUMN use_discharge INTEGER
+             CHECK (use_discharge IN (0, 1))",
+    ),
+    (
+        "discharge_on_date_at_once",
+        "ALTER TABLE circulation_settings ADD COLUMN discharge_on_date_at_once INTEGER
+             CHECK (discharge_on_date_at_once IN (0, 1))",
+    ),
+];
+
+/// Migration 337: adds the columns of the statements that the row lacks.
+pub(crate) fn add_discharge_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DISCHARGE_COLUMNS)
+}
+
 /// The lost status an Item gets when its loss is settled (migration 323; lost-items.md, item
 /// 21).
 const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
@@ -1024,6 +1044,90 @@ pub(crate) fn add_default_pickup_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &DEFAULT_PICKUP_COLUMNS)
 }
 
+/// The time a hold nobody gave a last day to stays in the queue (migration 339;
+/// policy-choices.md, item 51), empty at first.
+const HOLD_END_COLUMNS: [(&str, &str); 3] = [
+    (
+        "default_end",
+        "ALTER TABLE circulation_settings ADD COLUMN default_end INTEGER
+             CHECK (default_end IN (0, 1))",
+    ),
+    (
+        "default_end_after",
+        "ALTER TABLE circulation_settings ADD COLUMN default_end_after INTEGER
+             CHECK (default_end_after BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "default_end_unit",
+        "ALTER TABLE circulation_settings ADD COLUMN default_end_unit TEXT
+             CHECK (default_end_unit IN ('days', 'weeks', 'months', 'years'))",
+    ),
+];
+
+/// Migration 339: adds the columns of the choices above, and to each hold the last day it
+/// was asked for (holds.md, item 9a). No hold of before has one.
+pub(crate) fn add_hold_end_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_END_COLUMNS)?;
+    add_hold_day(
+        connection,
+        "wanted_until",
+        "ALTER TABLE holds ADD COLUMN wanted_until TEXT",
+    )
+}
+
+/// The holds for a later day (migration 339; policy-choices.md, item 52), empty at first.
+const LATER_HOLD_COLUMNS: [(&str, &str); 5] = [
+    (
+        "later_day",
+        "ALTER TABLE circulation_settings ADD COLUMN later_day INTEGER
+             CHECK (later_day IN (0, 1))",
+    ),
+    (
+        "patrons_choose_later_day",
+        "ALTER TABLE circulation_settings ADD COLUMN patrons_choose_later_day INTEGER
+             CHECK (patrons_choose_later_day IN (0, 1))",
+    ),
+    (
+        "required_days",
+        "ALTER TABLE circulation_settings ADD COLUMN required_days TEXT
+             CHECK (required_days IN ('OFF', 'start', 'end', 'both'))",
+    ),
+    (
+        "count_days_ahead",
+        "ALTER TABLE circulation_settings ADD COLUMN count_days_ahead INTEGER
+             CHECK (count_days_ahead BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "later_day_blocks_renewal",
+        "ALTER TABLE circulation_settings ADD COLUMN later_day_blocks_renewal INTEGER
+             CHECK (later_day_blocks_renewal IN (0, 1))",
+    ),
+];
+
+/// Migration 339: adds the columns of the choices above, and to each hold the day it enters
+/// the queue (holds.md, item 3b). Every hold of before is in it already.
+pub(crate) fn add_later_hold_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &LATER_HOLD_COLUMNS)?;
+    add_hold_day(
+        connection,
+        "starts_on",
+        "ALTER TABLE holds ADD COLUMN starts_on TEXT",
+    )
+}
+
+/// Adds the day `name` to the holds with `statement`, unless it is already there.
+fn add_hold_day(connection: &Connection, name: &str, statement: &str) -> rusqlite::Result<()> {
+    let present: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('holds') WHERE name = ?1)",
+        [name],
+        |row| row.get(0),
+    )?;
+    if !present {
+        connection.execute_batch(statement)?;
+    }
+    Ok(())
+}
+
 /// Migration 325: whether the periodic run leaves the overdue Items of a patron category
 /// alone (account.md, item 25a). No category starts so, as in Koha.
 pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -1118,6 +1222,14 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::AllowHeldItemCheckout => "allow_held_item_checkout",
         ChoiceKey::BarcodeFilter => "barcode_filter",
         ChoiceKey::DefaultPickup => "default_pickup",
+        ChoiceKey::DefaultEnd => "default_end",
+        ChoiceKey::DefaultEndAfter => "default_end_after",
+        ChoiceKey::DefaultEndUnit => "default_end_unit",
+        ChoiceKey::LaterDay => "later_day",
+        ChoiceKey::PatronsChooseLaterDay => "patrons_choose_later_day",
+        ChoiceKey::RequiredDays => "required_days",
+        ChoiceKey::CountDaysAhead => "count_days_ahead",
+        ChoiceKey::LaterDayBlocksRenewal => "later_day_blocks_renewal",
         ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",
@@ -1168,6 +1280,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",
         ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
         ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
+        ChoiceKey::UseDischarge => "use_discharge",
         ChoiceKey::PatronFoldedFields => "patron_folded_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
         ChoiceKey::UpdateExpiryDateOnCategoryChange => "update_expiry_date_on_category_change",

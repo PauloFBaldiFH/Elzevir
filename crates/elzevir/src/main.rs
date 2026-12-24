@@ -146,6 +146,7 @@ mod update;
 mod update_journal;
 mod update_recovery;
 mod verify_cli;
+mod version_started;
 mod z3950_server;
 
 use std::future::IntoFuture;
@@ -991,6 +992,7 @@ fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_erasure_requests(Arc::clone(store) as _)
         .with_loan_notes(Arc::clone(store) as _)
         .with_return_claims(Arc::clone(store) as _)
+        .with_discharges(Arc::clone(store) as _)
         .with_policy_answers(Arc::clone(store) as _)
         .with_own_enrolments(Arc::clone(store) as _)
         .with_patron_batches(Arc::clone(store) as _)
@@ -1304,6 +1306,7 @@ impl Background {
             import_retention: self.import_retention,
             covers: self.covers.clone(),
         };
+        version_started::record(store, instance);
         Ok(Arc::new(task_works::Works::open(
             Arc::clone(store),
             settings,
