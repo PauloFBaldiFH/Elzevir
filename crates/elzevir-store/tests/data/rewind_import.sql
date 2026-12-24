@@ -1,3 +1,5 @@
+-- Undo migration 326 (the changes refused by a full write queue).
+DROP TABLE write_refusals;
 -- Undo migration 325 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
 ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
 ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;

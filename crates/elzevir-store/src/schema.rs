@@ -1359,6 +1359,8 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_long_overdue_column`,
     // `circulation_settings::add_barcode_filter_column`.
     "",
+    // 326: the changes refused by a full write queue, by day (system-health.md, item 14).
+    include_str!("write_refusals.sql"),
 ];
 
 /// The migration that creates `match_keys`.
