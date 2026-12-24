@@ -6,7 +6,9 @@ use std::collections::BTreeMap;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::drafts::DraftField;
-use elzevir_app::source_health::{Health, Heard, Misconfigured, PauseReason, Standing};
+use elzevir_app::source_health::{
+    DaySums, Health, Heard, KEPT_DAYS, Misconfigured, PauseReason, Standing,
+};
 use elzevir_app::source_servers::{
     Brought, PasswordState, QuerySettings, RecordCharset, RecordSyntax, ServerAccess,
     ServerCommand, ServerEntry, ServerError, ServerId, ServerLogin, ServerOutput, ServerRecords,
@@ -15,6 +17,7 @@ use elzevir_app::source_servers::{
 };
 use elzevir_app::staff::{Permission, StaffId};
 use jiff::Timestamp;
+use jiff::civil::Date;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, named_params, params, types::Type};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
@@ -331,9 +334,6 @@ fn step_over(db: &Connection, id: ServerId, step: Step) -> Result<ServerOutput, 
     Ok(ServerOutput::Moved)
 }
 
-/// Days the sums are kept (item 21).
-const KEPT_DAYS: i64 = 90;
-
 /// Keeps how one server is after a search, unless the list lost it meanwhile.
 fn hear(db: &Connection, heard: &Heard) -> rusqlite::Result<()> {
     let Heard {
@@ -370,6 +370,9 @@ fn hear(db: &Connection, heard: &Heard) -> rusqlite::Result<()> {
                 health.slower_until.map(|at| at.to_string()),
             ],
         )?;
+    }
+    if sums.asked() == 0 {
+        return Ok(());
     }
     db.execute(
         "INSERT INTO source_server_days (server_id, day, answered, no_name, no_connection,
@@ -452,6 +455,20 @@ fn read_health(row: &Row<'_>) -> rusqlite::Result<(ServerId, Health)> {
         at("slower_until")?,
     );
     Ok((ServerId(row.get("server_id")?), health))
+}
+
+fn read_day(row: &Row<'_>) -> rusqlite::Result<(Date, DaySums)> {
+    let day: String = row.get("day")?;
+    let sums = DaySums {
+        answered: row.get("answered")?,
+        no_name: row.get("no_name")?,
+        no_connection: row.get("no_connection")?,
+        no_answer: row.get("no_answer")?,
+        blocked: row.get("blocked")?,
+        asked_for_less: row.get("asked_for_less")?,
+        answered_in: u64::try_from(row.get::<_, i64>("answered_in")?).unwrap_or_default(),
+    };
+    Ok((day.parse().map_err(|_| unknown("day"))?, sums))
 }
 
 fn mark(
@@ -690,6 +707,18 @@ impl SourceServers for ElzevirStore {
                 db.prepare_cached("SELECT * FROM source_server_health")?
                     .query_map([], read_health)?
                     .collect()
+            })
+            .map_err(|_: rusqlite::Error| ServerError::Unavailable)
+    }
+
+    fn days(&self, server: ServerId) -> Result<Vec<(Date, DaySums)>, ServerError> {
+        self.readers()
+            .read(|db| {
+                db.prepare_cached(
+                    "SELECT * FROM source_server_days WHERE server_id = ?1 ORDER BY day DESC",
+                )?
+                .query_map([server.0], read_day)?
+                .collect()
             })
             .map_err(|_: rusqlite::Error| ServerError::Unavailable)
     }
