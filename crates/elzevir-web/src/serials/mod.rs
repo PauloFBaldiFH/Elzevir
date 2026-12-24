@@ -2,6 +2,8 @@
 //! The staff pages of the serial frequencies and numbering patterns
 //! (docs/specs/serials/frequencies-and-patterns.md, items 13 to 19): what both lists share.
 
+mod batch_change;
+pub(crate) mod batches;
 pub(crate) mod claims;
 pub(crate) mod cover;
 pub(crate) mod expiry;

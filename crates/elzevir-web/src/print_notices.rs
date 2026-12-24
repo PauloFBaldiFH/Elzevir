@@ -468,13 +468,16 @@ pub(crate) async fn print_notices(
         t,
         csrf: &session.csrf,
         notices: pending
-            .iter()
-            .map(|notice| {
-                let (subject, text) = notice_text(t, notice, time_zone);
+            .into_iter()
+            .map(|mut notice| {
+                let own = state.library_language();
+                let language = notice.choose_language(own);
+                let (subject, text) = notice_text(state.texts_in(language), &notice, time_zone);
                 PrintedNotice {
+                    lang: (language != own).then(|| language.tag()),
                     id: notice.id.0,
-                    name: notice.name.clone(),
-                    address: notice.address.clone(),
+                    name: notice.name,
+                    address: notice.address,
                     subject,
                     text,
                 }

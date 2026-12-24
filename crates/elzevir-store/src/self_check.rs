@@ -67,7 +67,10 @@ fn item_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<SelfCheckItem> {
 impl SelfCheck for ElzevirStore {
     fn item(&self, barcode: &str) -> Result<Option<SelfCheckItem>, CirculationDeskError> {
         self.readers()
-            .read(|c| c.query_row(ITEM, [barcode], item_of).optional())
+            .read(|c| {
+                let barcode = crate::policy::scanned_barcode(c, barcode)?;
+                c.query_row(ITEM, [barcode], item_of).optional()
+            })
             .map_err(|error| unavailable(&error))
     }
 
