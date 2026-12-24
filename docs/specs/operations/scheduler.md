@@ -104,3 +104,7 @@ Schedules and the [Cloud page](cloud.md#the-cloud-page) let an operator enable o
 already authorized folder. Confirmation shows the account and folder. Changes
 to the destination or its daily setting invalidate an open review. Pausing
 leaves local scheduling and manual copies available.
+
+**On the staff's page.** Automatic tasks ([tasks](tasks.md), item 21) shows the
+last and the next backup to whoever has the permission, from this same history,
+and may ask for one. It names no folder, address or file.

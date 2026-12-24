@@ -2,10 +2,13 @@
 //! The pages of what enters without a purchase (docs/specs/acquisitions/gifts.md, items 27
 //! to 30), with fictitious people and books.
 
+use std::path::Path;
+
 use elzevir_app::order_record::ShortRecord;
 
 use super::{Desk, LIST as DONORS, assert_status, library};
 use crate::running_server::{header, start};
+use crate::sru_stand_in::{ISBN, draft_key, sru};
 
 const GIFTS: &str = "/equipe/aquisicao/doacoes";
 
@@ -242,4 +245,179 @@ fn the_entries_need_the_permission_and_hide_a_patron() {
     };
     let version = [("row_version", "2")];
     assert_status(&forged.post(&format!("{page}/apagar"), &version), 403);
+}
+
+/// What the database of `data` answers to `sql`.
+fn number(data: &Path, sql: &str) -> i64 {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .query_row(sql, [], |row| row.get(0))
+        .unwrap()
+}
+
+/// The place of the Items, with `more`.
+fn placed<'a>(more: &[(&'a str, &'a str)]) -> Vec<(&'a str, &'a str)> {
+    let mut fields = vec![
+        ("row_version", "1"),
+        ("accepted", "1"),
+        ("item_branch", "1"),
+        ("item_policy", "1"),
+    ];
+    fields.extend_from_slice(more);
+    fields
+}
+
+#[test]
+fn a_title_the_catalog_has_is_accepted_and_the_next_starts_in_the_same_place() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    super::with_policy(data.path(), "Livro");
+    let short = ShortRecord {
+        title: "Atlas fictício das marés".to_owned(),
+        isbn: "9788535902778".to_owned(),
+        ..ShortRecord::default()
+    };
+    super::with_record(data.path(), short.record().unwrap());
+    let (_server, address) = start(data.path());
+    let desk = Desk::sign_in(address, "gifts");
+    let page = desk.give("gift", "");
+    let titles = format!("{page}/titulos");
+    desk.sent(&titles, &[("isbn", "9788535902778"), ("copies", "3")]);
+    let title = format!("{titles}/1");
+
+    // The ISBN names the record, so its form comes at once, with what the library has.
+    let form = desk.get(&title);
+    assert_status(&form, 200);
+    for part in [
+        "Accept this title",
+        r#"name="record" value="1""#,
+        "<dt>Items in the library</dt><dd>0</dd>",
+        r#"name="accepted" value="3" min="1" max="3""#,
+        // The branch is the entry's, so the policy is asked first.
+        r#"<select name="item_policy" autofocus>"#,
+    ] {
+        assert!(form.contains(part), "{part}: {form}");
+    }
+
+    // Without a policy, with more copies than came or of no record, nothing is made.
+    let accept = format!("{title}/aceitar");
+    let refused = |fields: &[(&str, &str)], why: &str| {
+        let page = desk.post(&accept, fields);
+        assert_status(&page, 422);
+        assert!(page.contains(why), "{why}: {page}");
+        page
+    };
+    let stored = [("record", "1")];
+    let mut no_policy = placed(&stored);
+    no_policy[3].1 = "";
+    refused(&no_policy, "Choose the library and the circulation policy");
+    let mut many = placed(&stored);
+    many[1].1 = "4";
+    let kept = refused(&many, "no more than came");
+    assert!(kept.contains(r#"value="4" min="1""#), "{kept}");
+    refused(&placed(&[("record", "99")]), "no longer in the catalog");
+    let items = || number(data.path(), "SELECT count(*) FROM items");
+    assert_eq!(items(), 0);
+
+    // Two of three stay: the third waits, and starts where the others went.
+    let mut two = placed(&stored);
+    two[1].1 = "2";
+    let done = desk.sent(&accept, &two);
+    assert_eq!(done, format!("{page}?decidido=1"));
+    let after = desk.get(&done);
+    assert!(after.contains("1 waiting, 2 accepted, 0 refused."));
+    let gifts = "SELECT count(*) FROM item_sources WHERE source = 'gift'";
+    assert_eq!(number(data.path(), gifts), 2);
+    // The same form sent twice makes the Items once.
+    assert_status(&desk.post(&accept, &two), 422);
+    assert_eq!(items(), 2);
+    let accepted = desk.get(&title);
+    assert!(!accepted.contains("Accept this title"), "{accepted}");
+    assert!(accepted.contains("/equipe/acervo/instancia/1/exemplares"));
+    let rest = desk.get(&format!("{titles}/2"));
+    assert!(rest.contains("<dt>Items in the library</dt><dd>2</dd>"));
+    assert!(rest.contains(r#"<option value="1" selected>Livro</option>"#));
+    assert!(rest.contains(r#"aria-describedby="order-line-barcode-hint" autofocus>"#));
+
+    let history = desk.get(&format!("{page}/historico"));
+    assert!(history.contains("Title accepted"), "{history}");
+    let cat = Desk::sign_in(address, "cat");
+    assert_status(&cat.post(&accept, &two), 403);
+}
+
+#[test]
+fn a_new_title_is_accepted_as_typed_unless_it_repeats_a_record() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    super::with_policy(data.path(), "Livro");
+    let short = ShortRecord {
+        title: "O rio fictício".to_owned(),
+        author: "Souza, Bia Fictícia".to_owned(),
+        ..ShortRecord::default()
+    };
+    super::with_record(data.path(), short.record().unwrap());
+    let (_server, address) = start(data.path());
+    let desk = Desk::sign_in(address, "gifts");
+    let page = desk.give("gift", "");
+    let title = desk.write_down(&page, "O rio fictício");
+    // The catalog is searched by what was written down; no draft source is configured.
+    let search = desk.get(&title);
+    assert!(search.contains(r#"name="busca" value="O rio fictício""#));
+    assert!(!search.contains("draft-source"));
+    let typing = desk.get(&format!("{title}?novo=1"));
+    assert!(typing.contains(r#"name="title" value="O rio fictício""#));
+
+    let accept = format!("{title}/aceitar");
+    let author = ("author", "Souza, Bia Fictícia");
+    let nameless = desk.post(&accept, &placed(&[("novo", "1"), ("title", ""), author]));
+    assert_status(&nameless, 422);
+    assert!(nameless.contains(r#"value="Souza, Bia Fictícia""#));
+    let mut typed = placed(&[("novo", "1"), ("title", "O rio fictício"), author]);
+    let repeats = desk.post(&accept, &typed);
+    assert_status(&repeats, 422);
+    assert!(repeats.contains("This may already be in the catalog"));
+    assert!(repeats.contains(&format!(r#"href="{title}?registro=1""#)));
+    let records = || number(data.path(), "SELECT count(*) FROM instances");
+    assert_eq!(records(), 1);
+    typed.push(("confirmed", "1"));
+    desk.sent(&accept, &typed);
+    assert_eq!(records(), 2);
+    assert_eq!(number(data.path(), "SELECT count(*) FROM items"), 1);
+}
+
+#[test]
+fn a_title_is_accepted_as_a_source_describes_it() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    super::with_policy(data.path(), "Livro");
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        format!(
+            "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{}\"\n\
+             [draft_sources.fields]\nisbn = \"bath.isbn\"\n",
+            sru()
+        ),
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let desk = Desk::sign_in(address, "gifts");
+    let page = desk.give("gift", "");
+    let fields = [("isbn", ISBN), ("title", "O rio"), ("copies", "1")];
+    desk.sent(&format!("{page}/titulos"), &fields);
+    let title = format!("{page}/titulos/1");
+    // An ISBN the catalog does not have is asked of the source by the page itself.
+    assert!(desk.get(&title).contains("hx-trigger=\"load\""));
+    let key = draft_key(&desk.get(&format!("{title}?busca={ISBN}&fonte=1")));
+    let form = desk.get(&format!("{title}?rascunho={key}"));
+    assert!(form.contains("Record described by Local"), "{form}");
+    let accept = format!("{title}/aceitar");
+    let lost = desk.post(&accept, &placed(&[("rascunho", "unknown")]));
+    assert_status(&lost, 422);
+    assert!(lost.contains("The draft expired"), "{lost}");
+    assert!(lost.contains(r#"name="title" value="O rio""#), "{lost}");
+    desk.sent(&accept, &placed(&[("rascunho", &key)]));
+    let brought = "SELECT count(*) FROM instances";
+    assert_eq!(number(data.path(), brought), 1);
+    let after = desk.get(&format!("{page}?decidido=1"));
+    assert!(after.contains("0 waiting, 1 accepted"), "{after}");
 }

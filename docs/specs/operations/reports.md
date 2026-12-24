@@ -417,7 +417,7 @@ sources, inventory operations, handwritten SQL and SQL conversion.
 
 ## Report model
 
-> Status: `RS1-01`, `RS1-02`, `RS1-08`, `RS4-01`, and `RS4-02` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. Every report of blocks over the catalog, the loans, and the patrons reads it. Reports written in SQL, and those that add up circulation, patrons, or funds, keep the sources of "Reporting Studio".
+> Status: `RS1-01`, `RS1-02`, `RS1-08`, `RS4-01`, and `RS4-02` ([doc 03](../../architecture/03-reconstruction-strategy.md), "Report Studio: phases R1 to R4"). Basis: [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2. Every report of blocks over the catalog, the loans, and the patrons reads it. So does every report written in SQL since `RS7-02` ("Relations for SQL"). Those that add up circulation, patrons, or funds, and those written in SQL before, keep the sources of "Reporting Studio".
 
 The report model is one declaration, in `elzevir_app::reports::model`, of what a report can read. The compiler of block reports (`RS1-03`) takes every identifier of a query from it, so no text written by an operator can become part of a statement.
 
@@ -672,11 +672,11 @@ Blocks over the catalog run on the whole collection, beside the blocks as from t
 3. **Summaries** count, add up, and compare every row the filter lets in. A total is never of a part of the collection, and there is no limit of groups other than the pages.
 4. **What a value looks like.** As in "Report result", 12: names, not codes. A summary by owning or holding branch shows the number of the branch, as the author chose, and its name beside it, also in the file.
 5. **Limits and refusals** are those of a run: 5 seconds for a page, 60 for a file, two jobs at a time, and the reason on the page with the draft untouched.
-6. **What stays on a sample.** A report written in SQL, whose first 1,000 rows are copied apart ([ADR 0009](../../adr/0009-report-studio.md)); the page says so, and its files are of that preview.
+6. **What stays on a sample.** A report written in SQL over a source of version 1, whose first 1,000 rows are copied apart ([ADR 0009](../../adr/0009-report-studio.md)); the page says so, and its files are of that preview.
 
 ## Relations for SQL
 
-> Status: `RS7-02`, the engine. The page of the Studio that writes and runs these reports comes in its second pull request; until then the box for SQL reads the sources of version 1. Basis: [ADR 0035](../../adr/0035-sql-mode-over-the-report-model.md) and [the cost of publishing the relations](../../performance/report-publish-cost.md).
+> Status: `RS7-02`. Basis: [ADR 0035](../../adr/0035-sql-mode-over-the-report-model.md) and [the cost of publishing the relations](../../performance/report-publish-cost.md).
 
 A statement an operator writes in SQL reads the entities of the report model, whole and joined, and never the library's database. It runs over a copy made for that run.
 
@@ -693,6 +693,12 @@ A statement an operator writes in SQL reads the entities of the report model, wh
 9. **Refusals.** They say what and what to do, and the text stays as it was: a relation or a column that does not exist, by name; a function that is not one of these; a syntax error, near what; a permission, with the field or the relation; too long, naming the relations that were still being copied; too large. Where SQLite knows it, the place in the text is given. No refusal answers with part of a relation.
 10. **History.** A run that reads a personal column writes the same line as a block report with one ("Patrons in a report"), before anything is shown. It names every personal column read, also one used only in a condition.
 11. **Reports written before** over a source of version 1 (`inventory_v1` and the others) run as before, on its first 1,000 rows, and say so. A statement that names one of them is of that kind, and cannot also read a relation.
+12. **The page.** **New query in SQL** on the page of the Studio opens `/equipe/relatorios/estudio/sql`, for an account with the permission of SQL. It starts with a query that joins two relations and runs as it is. The page has the box of the query, its name, **Run report**, and **Save privately**, needs no script, and lists at its end every relation and column the account can read, with what each is and which relation a column leads to.
+   - The answer shows under the query, with its pages and files, saved or not. The way to another page takes the text that ran along with it.
+   - A refusal comes first, with the focus. Where the place is known, a link puts the caret there. The text, the name, and the revision stay.
+   - Saving works as in the page of the blocks: a query that cannot run is not saved, and a revision that came in between can be seen in another tab or saved over. With a script, leaving with a query that is not in the library asks first, also after it ran.
+   - A query over a source of version 1 goes to the form it had.
+13. **From the library** a report in SQL opens where every report runs, `/equipe/relatorios/estudio/{id}/rodar`, with **Change the query**, which opens `/equipe/relatorios/estudio/{id}/sql`. One shared by a colleague runs at the address it was received, for an account with the permission of SQL, over what that account may see.
 
 ## Loans in a report
 
@@ -973,7 +979,7 @@ In Koha a member of the staff may run the saved reports without being able to wr
 
 A statistic of last month cannot be read again next year: the loans went on, and the patrons were anonymized. Koha stores a result when a scheduled task asks for it, and deletes it only if the server was told to.
 
-1. **Keeping.** The page of a result has **Keep this result**, when it has a line. The whole report runs again with the same answers and in the same order, and what it gives at that instant is kept: its columns, every line, the totals, and the branches it read. The page of the report lists what is kept, the newest first. A report given by somebody as a copy is kept after it is among one's own.
+1. **Keeping.** The page of a result has **Keep this result**, when it has a line. The whole report runs again with the same answers and in the same order, and what it gives at that instant is kept: its columns, every line, the totals, and the branches it read. The page of the report lists what is kept, the newest first. A report given by somebody as a copy is kept after it is among one's own. A report in SQL keeps nothing: a statement does not tell which patrons its lines came from, so its result could not leave with them (point 6). It is taken as a file.
 2. **Opening.** A kept result opens at its own address without a new run. It says when it was run, by whom, with which answers, and until when it is kept. It pages as a result does, and it leaves as a file with the permission to export. It does not sort: it is a record. One button runs the report again with these answers, and a link opens its questions.
 3. **It does not change.** It keeps the columns and the names of the day it ran, when the report, a category, or an Item was changed since. Deleting the report deletes what was kept of it, and the page of deletion says how many results go.
 4. **Who opens it.** Whoever may run the report: its owner, or for a report of the institution every account that runs reports. The account is asked on every opening for what the run would ask: the permission of each entity and field it reads, in a column or in a test, and every branch and fund the result was read with. An account with fewer branches than whoever kept it does not see it cut, because a total has no parts to take away: it is refused, by name, and can run the report for itself.

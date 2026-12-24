@@ -156,7 +156,7 @@ impl Opened {
 }
 
 /// The library's branches and other places.
-async fn codes(state: &AppState) -> Result<CodeLists, Box<Response>> {
+pub(crate) async fn codes(state: &AppState) -> Result<CodeLists, Box<Response>> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     blocking(move || catalog.codes()).await
 }
