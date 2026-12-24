@@ -11439,7 +11439,7 @@ opac-on-the-way = { $count ->
 
 ## What waits for the cataloger (docs/specs/catalog/quality-rules.md, section 5).
 to-catalog-title = Titles received to catalog
-to-catalog-intro = The first copy of each of these titles came on an order, and its record may still be as short as the order wrote it. A title leaves by itself when its record has everything the library expects, or when you say its cataloging is done.
+to-catalog-intro = The first copy of each of these titles came on an order, as a gift or in an exchange, and its record may still be as short as it was written then. A title leaves by itself when its record has everything the library expects, or when you say its cataloging is done.
 to-catalog-total = { $count ->
         [0] No title waits for cataloging.
         [one] 1 title waits for cataloging.
@@ -11452,7 +11452,7 @@ to-catalog-finish = Cataloging done
 to-catalog-finish-of = Cataloging done: { $title }
 to-catalog-done = Off the list: { $title }.
 to-catalog-done-untitled = The title is off the list.
-to-catalog-gone = Nothing changed: this title was no longer on the list. Someone finished it, its record became complete, or its receipt was undone.
+to-catalog-gone = Nothing changed: this title was no longer on the list. Someone finished it, its record became complete, or its arrival was undone.
 to-catalog-pages = Pages of the titles received
 desk-record-heading = Minimal record at the desk
 desk-record-intro = For a book of the library that nobody has cataloged. The record is born hidden from the public and waits for the cataloger, and the book can be lent at once.

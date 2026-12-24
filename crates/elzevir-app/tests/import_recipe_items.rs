@@ -19,6 +19,7 @@ fn columns(headers: &[&str]) -> Vec<Column> {
             null: Vec::new(),
             separator: None,
             trim: false,
+            clean: None,
         })
         .collect()
 }

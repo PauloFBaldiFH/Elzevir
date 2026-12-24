@@ -32,6 +32,7 @@ fn member(digest: &str, header: &[&str], primary_key: Vec<usize>) -> Member {
                 null: Vec::new(),
                 separator: None,
                 trim: false,
+                clean: None,
             })
             .collect(),
         primary_key: Some(primary_key),
