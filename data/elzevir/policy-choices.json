@@ -1221,6 +1221,22 @@
       "consumers": ["desk", "opac", "periodic_run"]
     },
     {
+      "key": "circulation.enrolment.category_change_by_age",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": [],
+      "koha_job": "misc/cronjobs/update_patrons_category.pl",
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-category-change-by-age",
+      "search_words": "choice-category-change-by-age-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["periodic_run"]
+    },
+    {
       "key": "circulation.renewal_notices.renewal_notice",
       "type": "boolean",
       "koha_default": false,

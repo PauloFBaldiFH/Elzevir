@@ -228,7 +228,8 @@ async fn expire_holds(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &st
 }
 
 /// Runs the overdue fines, resumes the suspended holds whose day came and queues the overdue
-/// notices, closes the accounts whose days to change one's mind are over, applies the
+/// notices, closes the accounts whose days to change one's mind are over, changes the
+/// category of who grew past its ages when the library chose it, applies the
 /// retention periods, and then the expired holds and the long overdue
 /// Items, when they are configured, now and then every hour, until `shutdown` turns true.
 pub(crate) async fn run(
@@ -274,6 +275,8 @@ pub(crate) async fn run(
         queue_notices(&store, &at, phone, &instance).await;
         forget_images(&store, &instance).await;
         close_accounts(&store, &at, policy_published, &instance).await;
+        let waiting = retention.waiting.map(|waiting| waiting.category);
+        crate::age_run::run(&store, &at, waiting, &instance).await;
         retain(&store, at.date(), retention, &instance).await;
         if let Some(settings) = long_overdue.clone() {
             let event = match submit(&store, CirculationCommand::MarkLongOverdue { at, settings })
