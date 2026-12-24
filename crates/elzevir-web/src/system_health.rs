@@ -2,8 +2,6 @@
 //! `/equipe/admin/saude`: how each part of the system is, what is wrong and what to do
 //! (docs/specs/operations/system-health.md, items 1 to 13).
 
-use std::sync::Arc;
-
 use axum::Router;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
@@ -11,8 +9,8 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::staff::Permission;
 use elzevir_app::system_health::{
-    ChannelNotices, ChannelTrouble, DiskSpace, HealthReader, IndexCount, IndexMatch, IndexName,
-    NOTICE_DAYS, SearchTrouble, ServerHealth,
+    ChannelNotices, ChannelTrouble, DiskSpace, IndexCount, IndexMatch, IndexName, NOTICE_DAYS,
+    SearchTrouble, ServerHealth,
 };
 use elzevir_domain::notice::Transport;
 use elzevir_web_templates::{HealthPart, I18n, StaffHealth};
@@ -33,7 +31,7 @@ pub(crate) fn routes() -> Router<AppState> {
 
 /// Whether the operator sees the page.
 pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
-    state.health.is_some() && session.identity.can(Permission::Tasks)
+    state.server.health.is_some() && session.identity.can(Permission::Tasks)
 }
 
 /// `GET /equipe/admin/saude`.
@@ -43,7 +41,7 @@ async fn page(State(state): State<AppState>, headers: HeaderMap) -> Response {
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    let Some(reader) = state.health.clone() else {
+    let Some(reader) = state.server.health.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     if !session.identity.can(Permission::Tasks) {
@@ -303,9 +301,6 @@ fn size(bytes: u64) -> String {
         format!("{} MB", bytes / MEGABYTE)
     }
 }
-
-/// How the system is, for the state.
-pub(crate) type Port = Arc<dyn HealthReader>;
 
 #[cfg(test)]
 #[path = "system_health_tests.rs"]
