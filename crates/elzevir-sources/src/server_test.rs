@@ -169,8 +169,8 @@ fn sru(
     let answer = crate::retrieve(transport, server, &url, left);
     let took = started.elapsed();
     let (step, result) = match answer {
-        Ok((0, ..)) => (TestStep::Search, Ok(TestEnd::NothingFound)),
-        Ok((total, records, skipped)) => match read_one(total, records, skipped, read) {
+        Ok(answer) if answer.total == 0 => (TestStep::Search, Ok(TestEnd::NothingFound)),
+        Ok(answer) => match read_one(answer.total, answer.records, answer.skipped, read) {
             Ok(end) => (TestStep::Search, Ok(end)),
             Err(why) => (TestStep::Search, Err((TestStep::Record, why))),
         },

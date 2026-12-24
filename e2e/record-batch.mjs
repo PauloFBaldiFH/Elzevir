@@ -197,12 +197,12 @@ async function check(name, browser, base, dir) {
   await seen(answer, "No record will change", "the template used");
   assert.equal(await answer.locator("details.record-template").count(), 0, `${name}: a template is not saved again`);
 
-  // The first batch is found in the list by its number and undone by keyboard; a record
-  // corrected by hand since stays, and is named.
+  // The first batch, the last of a list that begins with the newest, is undone by keyboard; a
+  // record corrected by hand since stays, and is named.
   db.exec("UPDATE instances SET publisher = 'Outra', row_version = row_version + 1 WHERE title = 'Mapa da serra'");
   await page.getByRole("link", { name: "Changes in many records" }).click();
   await seen(page.locator("main"), "2 batches", "the list");
-  await page.locator("tbody th a", { hasText: /^1$/ }).focus();
+  await page.locator("tbody th a").last().focus();
   await page.keyboard.press("Enter");
   await page.getByRole("link", { name: "Undo this batch…" }).focus();
   await page.keyboard.press("Enter");

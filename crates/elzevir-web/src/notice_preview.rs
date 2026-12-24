@@ -35,8 +35,10 @@ pub(crate) enum Previewed {
 
 /// What the fictional notices are written with.
 pub(crate) struct Sample<'a> {
-    /// The language.
+    /// The language the notices are in.
     pub(crate) t: &'a I18n,
+    /// The language of the screen, for what it says about them.
+    pub(crate) screen: &'a I18n,
     /// Now, in the library's time zone; the dates are around it.
     pub(crate) now: Zoned,
     /// The branch's name, which counts in the length of a text.
@@ -92,9 +94,9 @@ impl Sample<'_> {
         };
         if said.is_empty() {
             let key = "notices-preview-missing-empty";
-            return self.t.get_with(key, "placeholder", &placeholder);
+            return self.screen.get_with(key, "placeholder", &placeholder);
         }
-        self.t.get_texts(
+        self.screen.get_texts(
             "notices-preview-missing-said",
             &[("placeholder", &placeholder), ("text", &said)],
         )
@@ -123,7 +125,7 @@ impl Sample<'_> {
             "notices-preview-email"
         };
         NoticePreviewMessage {
-            channel: self.t.get(channel),
+            channel: self.screen.get(channel),
             subject: Some(subject),
             text: body,
             length: None,
@@ -155,15 +157,16 @@ impl Sample<'_> {
                 let text = cut_to(&whole, reach.max_chars);
                 let cut = text != whole;
                 let length = if cut {
-                    self.t.get_texts(
+                    self.screen.get_texts(
                         "notices-preview-cut",
                         &[("count", &count), ("most", &reach.max_chars.to_string())],
                     )
                 } else {
-                    self.t.get_with("notices-preview-length", "count", &count)
+                    self.screen
+                        .get_with("notices-preview-length", "count", &count)
                 };
                 NoticePreviewMessage {
-                    channel: self.t.get(match reach.channel {
+                    channel: self.screen.get(match reach.channel {
                         PhoneChannel::WhatsApp => "notices-preview-whatsapp",
                         PhoneChannel::Sms => "notices-preview-sms",
                         PhoneChannel::Telegram => "notices-preview-telegram",
@@ -196,6 +199,8 @@ impl Sample<'_> {
             left_out: 0,
             chat: None,
             text: Some(text),
+            language: None,
+            translation: None,
         }
     }
 
@@ -383,6 +388,7 @@ mod tests {
     fn sample(t: &I18n) -> Sample<'_> {
         Sample {
             t,
+            screen: t,
             now: "2026-12-10T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),

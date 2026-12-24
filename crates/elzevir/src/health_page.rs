@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use elzevir_app::system_health::{
-    DiskSpace, HealthReader, IndexCount, IndexName, IndexedDocuments, NOTICE_DAYS, SearchHealth,
-    ServerHealth, StoredHealth,
+    DiskSpace, HealthReader, IndexCount, IndexName, IndexedDocuments, NOTICE_DAYS, REFUSAL_DAYS,
+    SearchHealth, ServerHealth, StoredHealth,
 };
 use elzevir_domain::notice::Transport;
 use elzevir_store::ElzevirStore;
@@ -106,6 +106,10 @@ impl HealthReader for Reader {
             indexes,
             search: self.search(),
             notices,
+            queue: self
+                .store
+                .write_queue(today.saturating_sub((REFUSAL_DAYS - 1).days()))
+                .ok(),
             disk: self.disk(),
             last_change: self.store.last_change().ok().flatten(),
             version: env!("CARGO_PKG_VERSION").to_owned(),

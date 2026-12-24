@@ -359,7 +359,10 @@ pub(crate) fn listed_items(
         let id = match list.kind {
             ListKind::Barcodes => connection
                 .prepare_cached("SELECT id FROM items WHERE barcode = ?1")?
-                .query_row(params![entry], |row| row.get(0))
+                .query_row(
+                    [crate::policy::scanned_barcode(connection, entry)?],
+                    |row| row.get(0),
+                )
                 .optional()?,
             ListKind::ItemNumbers => match entry.parse::<i64>() {
                 Ok(id) => connection
@@ -375,7 +378,8 @@ pub(crate) fn listed_items(
         let folded = folded_barcodes(connection)?;
         for (id, entry) in ids.iter_mut().zip(&list.entries) {
             if id.is_none() {
-                *id = folded.get(&entry.to_lowercase()).copied();
+                let read = crate::policy::scanned_barcode(connection, entry)?;
+                *id = folded.get(&read.to_lowercase()).copied();
             }
         }
     }

@@ -12,6 +12,7 @@
 <p class="servers-file"><a href="/equipe/admin/servidores/importar">{{ t.get("sources-import") }}</a> <a href="/equipe/admin/servidores/exportar?formato=json" download>{{ t.get("sources-export-json") }}</a> <a href="/equipe/admin/servidores/exportar?formato=csv" download>{{ t.get("sources-export-csv") }}</a></p>
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}"{% if focus_notice %} tabindex="-1" autofocus{% endif %}>{{ notice.text }}</p>{% endif %}
 <nav class="contents-tabs" aria-label="{{ t.get("sources-tabs") }}">{% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }}</a>{% endfor %}</nav>
+{% if let Some(link) = alone %}<p class="servers-warning"><a href="{{ link.url }}">{{ link.label }}</a></p>{% endif %}
 {% if let Some(text) = warning %}<p class="codes-alert codes-refused servers-warning">{{ text }}</p>{% endif %}
 <form class="vendors-filter" method="get" action="/equipe/admin/servidores" role="search">
   <input type="hidden" name="tipo" value="{{ kind }}">
@@ -42,7 +43,7 @@
   <tr{% if row.order.is_none() %} class="vendor-inactive"{% endif %}>
     <td class="servers-place">{% if let Some(order) = row.order %}{{ order }}{% if row.left_out %}<span class="servers-left-out">{{ t.get("sources-left-out") }}</span>{% endif %}{% endif %}</td>
     <th scope="row"><a class="currency-link vendor-name" href="{{ row.url }}">{{ row.name }}</a></th>
-    <td><span class="currency-state state-{% if row.state.0 == "in_use" %}active{% else %}archived{% endif %}">{{ row.state.1 }}</span>{% if row.needs_password %}<span class="servers-left-out">{{ t.get("sources-needs-password") }}</span>{% endif %}</td>
+    <td><span class="currency-state state-{% if row.state.0 == "in_use" %}active{% else %}archived{% endif %}">{{ row.state.1 }}</span>{% if row.needs_password %}<span class="servers-left-out">{{ t.get("sources-needs-password") }}</span>{% endif %}{% if let Some(why) = row.alone %}<span class="servers-left-out">{{ why }}</span>{% endif %}{% if row.moved %}<span class="servers-left-out">{{ t.get("sources-moved-short") }}</span>{% endif %}</td>
     <td>{{ row.timeout }}</td>
     <td>{{ row.format }}</td>
     <td class="servers-address">{{ row.address }}</td>
@@ -53,9 +54,9 @@
         <input type="hidden" name="row_version" value="{{ row.row_version }}">
         {% for action in row.actions %}<button type="submit" class="tool-btn" name="situacao" value="{{ action.value }}" aria-label="{{ action.label }}"{% if action.focus %} autofocus{% endif %}>{{ action.text }}</button>{% endfor %}
       </form>
-      {% if let Some(label) = row.test %}<form method="post" action="{{ row.url }}">
+      {% if let Some((text, label)) = row.test %}<form method="post" action="{{ row.url }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button type="submit" class="tool-btn" name="testar" value="guardado" aria-label="{{ label }}">{{ t.get("sources-test-do") }}</button>
+        <button type="submit" class="tool-btn" name="testar" value="guardado" aria-label="{{ label }}">{{ text }}</button>
       </form>{% endif %}
       {% if !row.moves.is_empty() %}<form method="post" action="{{ row.url }}/mover?{{ query }}">
         <input type="hidden" name="csrf" value="{{ csrf }}">

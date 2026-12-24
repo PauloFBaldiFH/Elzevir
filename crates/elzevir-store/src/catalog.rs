@@ -52,8 +52,18 @@ fn new_policy(connection: &Connection, name: &str) -> Result<CatalogOutput, Stor
     )))
 }
 
-/// Applies one catalog command inside the writer's savepoint.
+/// Applies one catalog command inside the writer's savepoint, and keeps what a record of a
+/// numbered import did (docs/specs/catalog/undoing-an-import.md, item 7).
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
+    let importing = crate::import_register::before(tx, command)?;
+    let output = written(tx, command)?;
+    if let Some(before) = importing {
+        crate::import_register::keep(tx, before, &output)?;
+    }
+    Ok(output)
+}
+
+fn written(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
     let connection = tx.connection();
     // What the command saves, as it was, for undoing it (undo.md, item 3).
     let before = crate::record_bin::before(tx, command)?;
@@ -118,6 +128,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::CallNumbers(command) => crate::call_batches::apply(tx, command)?,
         CatalogCommand::KeepNumbers(command) => crate::kept_numbers::apply(tx, command)?,
         CatalogCommand::TellLabels(command) => crate::spine_labels::apply(tx, command)?,
+        CatalogCommand::Import(command) => crate::import_register::apply(tx, command)?,
         CatalogCommand::TellApart(told) => crate::record_duplicates::tell_apart(tx, told)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
