@@ -294,6 +294,8 @@ struct Shown<'a> {
     can_test: bool,
     /// Why no search asks some of them now.
     alone: &'a BTreeMap<ServerId, NoAnswer>,
+    /// The new addresses some of them said.
+    moved: &'a BTreeMap<ServerId, String>,
 }
 
 impl Shown<'_> {
@@ -367,6 +369,7 @@ impl Shown<'_> {
             state: (entry.state.as_str(), self.t.get(state_key(entry.state))),
             needs_password: entry.needs_password(),
             alone: alone.and_then(|why| note(self.t, *why)),
+            moved: self.moved.contains_key(&server.id),
             address: address(&entry.access),
             format: format_of(&entry.access),
             country: entry.country.clone().unwrap_or_default(),
@@ -572,6 +575,7 @@ fn page(
         asked: within(|entry| entry.state == ServerState::InUse && entry.can_be_asked()),
         order: within(|entry| entry.state != ServerState::Hidden),
         alone: &servers.alone,
+        moved: &servers.moved,
     };
     let words = folded(params.nome.trim());
     let mut listed: Vec<&SourceServer> = of_kind

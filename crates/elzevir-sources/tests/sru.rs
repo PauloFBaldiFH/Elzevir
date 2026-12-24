@@ -43,6 +43,7 @@ impl Transport for Recorded {
         &self,
         url: &str,
         authorization: Option<&str>,
+        _: bool,
         timeout: Duration,
     ) -> Result<HttpAnswer, TransportError> {
         self.asked.lock().unwrap().push((url.to_owned(), timeout));
@@ -62,6 +63,7 @@ fn ok(body: &[u8]) -> Result<HttpAnswer, TransportError> {
         status: 200,
         body: body.to_vec(),
         retry_after: None,
+        moved_to: None,
     })
 }
 
@@ -77,6 +79,7 @@ fn server(name: &str, url: &str) -> SruServer {
             (DraftField::Title, "dc.title".to_owned()),
             (DraftField::Any, "cql.anywhere".to_owned()),
         ]),
+        own_network: false,
         credentials: Credentials::default(),
     }
 }
@@ -158,6 +161,7 @@ fn a_search_leaves_a_paused_server_alone_and_says_how_the_others_went() {
             status,
             body: body.as_bytes().to_vec(),
             retry_after,
+            moved_to: None,
         })
     };
     let busy = "<searchRetrieveResponse><numberOfRecords>0</numberOfRecords><diagnostics>
@@ -272,6 +276,7 @@ fn a_search_brings_each_servers_drafts_with_their_origin() {
                     status: 503,
                     body: Vec::new(),
                     retry_after: None,
+                    moved_to: None,
                 }),
             ),
             ("https://vazia.example.org/", ok(EMPTY)),
@@ -422,6 +427,7 @@ impl Transport for TenAtATime {
         &self,
         url: &str,
         _: Option<&str>,
+        _: bool,
         timeout: Duration,
     ) -> Result<HttpAnswer, TransportError> {
         let number = |name: &str| -> u32 {

@@ -17,14 +17,16 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldAside, HoldId, HoldLevel, HoldRequest};
-use elzevir_app::holds_to_pull::{PullFilter, PullListRow, PullOrder, PullPart};
+use elzevir_app::holds_to_pull::{
+    NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListRow, PullOrder, PullPart,
+};
 use elzevir_app::loans::{CheckoutRequest, LoanDesk};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::pending::CirculationPending;
 use elzevir_app::record_use::{RecordUse, RecordUseReader};
-use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
@@ -390,4 +392,72 @@ fn a_hold_for_one_item_on_the_shelf_names_that_item() {
     let list = library.list((2026, 11, 18), None);
     assert_eq!(barcodes(&list[0]), vec![("0002", "Central")]);
     assert_eq!(list[0].first_hold.only_item.as_deref(), Some("0002"));
+}
+
+#[test]
+fn an_item_not_on_the_shelf_ends_only_a_hold_nothing_else_can_fill() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", "B1", "869 A1", ItemStatus::default());
+    library.item("0002", "B1", "869 A1", ItemStatus::default());
+    let silva = library.patron("1", "Silva");
+    let souza = library.patron("2", "Souza");
+    library.hold(silva, "0001", HoldLevel::Record);
+    let only = library.hold(souza, "0002", HoldLevel::Item);
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let choose = |value: &str| {
+        db.execute(
+            "UPDATE circulation_settings SET can_mark_holds_to_pull_as_lost = ?1",
+            [value],
+        )
+        .unwrap();
+    };
+    let item = |barcode: &str| -> (ItemId, i64) {
+        db.query_row(
+            "SELECT id, lost FROM items WHERE barcode = ?1",
+            [barcode],
+            |row| Ok((ItemId(row.get(0)?), row.get(1)?)),
+        )
+        .unwrap()
+    };
+    let say = |barcode: &str, hold: HoldId| match submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::NotOnShelf(NotOnShelf {
+            item: item(barcode).0,
+            hold,
+            reason: "Not found".to_owned(),
+            at: AT.parse().unwrap(),
+        })),
+    ) {
+        Ok(WriteOutput::Circulation(CirculationOutput::NotOnShelf(done))) => Ok(done),
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::NotOnShelf(refusal),
+        ))) => Err(refusal),
+        other => panic!("{other:?}"),
+    };
+    let first = || library.list((2026, 11, 18), None)[0].first_hold.hold;
+
+    // As in a new Koha, the library did not choose it.
+    let any = first();
+    assert_eq!(say("0001", any), Err(NotOnShelfRefusal::NotAllowed));
+    assert_eq!(item("0001").1, 0);
+
+    // A hold for any Item waits for the other one, and the Item gets number 1.
+    choose("allow");
+    assert_eq!(say("0001", any), Ok(NotOnShelfDone::default()));
+    assert_eq!(item("0001").1, 1);
+    assert_eq!(first(), any);
+    assert_eq!(say("0001", any), Err(NotOnShelfRefusal::Stale));
+
+    // One for this Item alone ends, and nobody is told unless the library chose it.
+    let done = say("0002", only).unwrap();
+    assert_eq!((done.ended, done.told), (Some((only, souza)), false));
+    assert!(library.list((2026, 11, 18), None).is_empty());
+    let count = |table: &str| -> i64 {
+        db.query_row(&format!("SELECT count(*) FROM {table}"), [], |row| {
+            row.get(0)
+        })
+        .unwrap()
+    };
+    assert_eq!((count("holds"), count("notices")), (1, 0));
 }

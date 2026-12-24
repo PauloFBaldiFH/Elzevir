@@ -753,6 +753,8 @@ pub struct RecordBlocks {
 
 /// Actual write report for the operator.
 pub struct ImportReceipt {
+    /// "This is import 12.", when something entered.
+    pub import: Option<String>,
     /// Download endpoint.
     pub download: String,
     /// Label and count pairs.
