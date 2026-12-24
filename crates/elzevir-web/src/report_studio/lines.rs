@@ -14,7 +14,7 @@ use elzevir_app::reports::model::{DayPart, Field, FixedList, Kind, Relation};
 use elzevir_app::reports::run::{Heads, ReportPage};
 use elzevir_app::reports::studio::Cell;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
-use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
+use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunChart, ReportRunLines};
 use jiff::civil::{Date, DateTime};
 
 use crate::circulation::money;
@@ -304,6 +304,20 @@ pub(super) fn sortable(report: &Checked) -> usize {
     }
 }
 
+/// The chart its author asked for, over the first lines of the report.
+pub(super) fn chart(
+    t: &I18n,
+    report: &Checked,
+    headings: &[Heading],
+    page: &mut ReportPage,
+) -> Option<ReportRunChart> {
+    let Show::Summary(summary) = &report.definition().show else {
+        return None;
+    };
+    let drawn = std::mem::take(&mut page.drawn);
+    super::chart::drawn(t, summary, summary.chart?, headings, drawn, page.total)
+}
+
 /// A page with its headings, of which the first ones can be sorted by.
 pub(super) fn shown(
     t: &I18n,
@@ -332,15 +346,9 @@ pub(super) fn shown(
     if let Some(empty) = totals.iter_mut().find(|cell| cell.is_empty()) {
         *empty = t.get("studio-run-totals");
     }
-    let chart = match &report.definition().show {
-        Show::Summary(summary) => summary.chart.and_then(|chart| {
-            super::chart::drawn(t, summary, chart, &headings, page.drawn, page.total)
-        }),
-        Show::Rows(_) => None,
-    };
     ReportRunLines {
         count,
-        chart,
+        chart: None,
         branches: page.branches.map(|names| branches(t, &names)),
         lines,
         totals,
