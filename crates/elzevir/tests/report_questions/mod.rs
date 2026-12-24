@@ -9,6 +9,7 @@ mod files;
 mod institution;
 mod kept;
 mod loans;
+mod numbers;
 mod patrons;
 mod pressed;
 mod statement_questions;
@@ -93,7 +94,17 @@ fn import_file(addr: SocketAddr, who: &str, file: &str) -> String {
     request(addr, "POST", &format!("{STUDIO}/importar"), &headers, &body)
 }
 
+/// The answer of a report, with each number that opens its rows as plain text.
 fn run(addr: SocketAddr, who: &str, path: &str, answers: &str) -> String {
+    let mut page = send(addr, who, path, answers);
+    while let Some((before, rest)) = page.split_once(r#"<button name="cell""#) {
+        let text = rest.split_once('>').unwrap().1;
+        page = format!("{before}{}", text.replacen("</button>", "", 1));
+    }
+    page
+}
+
+fn send(addr: SocketAddr, who: &str, path: &str, answers: &str) -> String {
     let form = request(addr, "GET", path, who, "");
     let headers = format!("{who}Content-Type: application/x-www-form-urlencoded\r\n");
     let body = format!("csrf={}&{answers}", csrf(&form));
