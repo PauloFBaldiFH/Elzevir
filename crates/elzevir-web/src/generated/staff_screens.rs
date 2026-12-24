@@ -1188,6 +1188,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::staff_bar::restricts,
     },
     Screen {
+        route: "/equipe/leitores/{id}/alegacoes",
+        name_key: "return-claims-title",
+        hub: "patrons",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::return_claims::hears_claims,
+    },
+    Screen {
         route: "/equipe/leitores/{id}/conta/debito",
         name_key: "account-manual-charge-title",
         hub: "patrons",
@@ -3412,6 +3421,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/leitores/{id}/editar",
     "/equipe/leitores/{id}/fiadores",
     "/equipe/leitores/{id}/restricoes",
+    "/equipe/leitores/{id}/alegacoes",
     "/equipe/leitores/{id}/conta/debito",
     "/equipe/leitores/{id}/conta/credito",
     "/equipe/leitores/{id}/conta/{line}/desconto",

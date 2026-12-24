@@ -126,6 +126,7 @@
     { "route": "/equipe/leitores/{id}/editar", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::manages_patrons", "name": "patron-edit" },
     { "route": "/equipe/leitores/{id}/fiadores", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::manages_patrons", "name": "guarantors-title" },
     { "route": "/equipe/leitores/{id}/restricoes", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::restricts", "name": "restrictions-title" },
+    { "route": "/equipe/leitores/{id}/alegacoes", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "return_claims::hears_claims", "name": "return-claims-title" },
     { "route": "/equipe/leitores/{id}/conta/debito", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::charges", "name": "account-manual-charge-title" },
     { "route": "/equipe/leitores/{id}/conta/credito", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::charges", "name": "account-manual-credit-title" },
     { "route": "/equipe/leitores/{id}/conta/{line}/desconto", "patron_data": true, "hub": "patrons", "kind": "operation", "access": "staff_bar::discounts", "name": "account-discount-title" },

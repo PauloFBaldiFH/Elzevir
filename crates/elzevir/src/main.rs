@@ -130,6 +130,7 @@ mod sip2_server;
 mod source_directory;
 mod sru_config;
 mod status;
+mod stoppable;
 mod suggestions_config;
 mod support_archive;
 mod switch_cli;
@@ -978,6 +979,7 @@ fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_patron_messages(Arc::clone(store) as _)
         .with_erasure_requests(Arc::clone(store) as _)
         .with_loan_notes(Arc::clone(store) as _)
+        .with_return_claims(Arc::clone(store) as _)
         .with_policy_answers(Arc::clone(store) as _)
         .with_own_enrolments(Arc::clone(store) as _)
         .with_patron_batches(Arc::clone(store) as _)
