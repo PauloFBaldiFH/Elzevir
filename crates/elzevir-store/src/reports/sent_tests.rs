@@ -202,7 +202,7 @@ fn each_name_stored_has_the_number_its_name_has() {
                     Some(("OVERDUE", level)) => ("OVERDUE", level.parse::<i64>().ok()),
                     _ => (kind.as_str(), None),
                 };
-                let expires = (name == "MEMBERSHIP_EXPIRY").then_some("2024-04-01");
+                let expires = name.starts_with("MEMBERSHIP_").then_some("2024-04-01");
                 let at = tried.then_some("2024-03-01T09:00:00-05:00");
                 let day = format!("2024-03-{:02}", expected.len() % 28 + 1);
                 db.execute(
