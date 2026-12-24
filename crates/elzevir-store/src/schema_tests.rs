@@ -1219,6 +1219,36 @@ fn migration_226_adds_the_debt_rows_empty_and_runs_again() {
 }
 
 #[test]
+fn the_migration_of_the_opac_languages_keeps_what_was_chosen_when_it_runs_again() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    let (before, version) = (OPAC_LANGUAGES_VERSION - 1, OPAC_LANGUAGES_VERSION);
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, before, false).unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    let kept = |connection: &Connection| -> (Option<String>, String) {
+        connection
+            .query_row(
+                "SELECT opac_languages, language_selector FROM appearance WHERE id = 1",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .unwrap()
+    };
+    assert_eq!(kept(&connection), (None, "both".to_owned()));
+    connection
+        .execute(
+            "UPDATE appearance SET opac_languages = 'pt-BR,en', language_selector = 'top'",
+            [],
+        )
+        .unwrap();
+    migrate_range(&mut connection, before, version, false).unwrap();
+    assert_eq!(
+        kept(&connection),
+        (Some("pt-BR,en".to_owned()), "top".to_owned())
+    );
+}
+
+#[test]
 fn migration_190_gives_the_order_permissions_to_administration_holders_and_runs_again() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();

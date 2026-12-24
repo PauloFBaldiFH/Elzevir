@@ -167,6 +167,7 @@ mod label_designs;
 mod label_print;
 mod label_print_defaults;
 mod label_ranges;
+mod language_settings;
 mod late_orders;
 mod library_list_adding;
 mod library_lists;
@@ -2024,6 +2025,7 @@ fn patron_routes() -> Router<AppState> {
             )),
         )
         .merge(patron_batches::routes())
+        .route("/idioma", post(opac_language::choose))
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())
@@ -2203,6 +2205,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/aparencia/icone/remover",
             post(appearance_images::remove_icon),
+        )
+        .route(
+            "/equipe/admin/aparencia/idiomas",
+            post(language_settings::save),
         )
         .route(
             "/equipe/admin/aparencia/carrossel",

@@ -1791,6 +1791,7 @@ notices-text-password-change = Aviso de que a senha mudou
 notices-text-account-payment = Recibo de pagamento
 notices-text-account-writeoff = Recibo de abono
 notices-text-membership-expiry = Aviso de inscrição perto do fim
+notices-text-membership-renewed = Confirmação a quem renovou a própria inscrição
 notices-text-checkout = Aviso de empréstimo
 notices-text-renewed = Aviso de renovação
 notices-text-checkin = Aviso de devolução
@@ -3933,6 +3934,7 @@ trail-appearance-remove-background-image = Imagem de fundo do OPAC apagada
 trail-appearance-icon = Ícone da aba do navegador substituído
 trail-appearance-remove-icon = Ícone da aba do navegador apagado
 trail-appearance-carousel = Carrossel alterado
+trail-appearance-languages = Idiomas do OPAC alterados
 trail-subscriptions-create = Assinatura criada
 trail-subscriptions-edit = Assinatura alterada
 trail-subscriptions-edit-history = Histórico da assinatura alterado
@@ -4160,6 +4162,15 @@ notice-expiry-body =
     Procure a biblioteca para renová-la e continuar pegando emprestado.
 
     { $library }
+notice-enrolment-renewed-subject = Sua inscrição na { $library } foi renovada
+notice-enrolment-renewed-body =
+    Olá, { $name }.
+
+    Você renovou sua inscrição na { $library }. Agora ela vale até { $date }.
+
+    Se não foi você quem pediu, fale com a biblioteca.
+
+    { $library }
 notice-advance-subject = Empréstimos a vencer na { $library }
 notice-advance-body =
     Olá, { $name }.
@@ -4241,6 +4252,7 @@ notice-mobile-overdue = { $library }: exemplares em atraso: { $items }.
 notice-mobile-hold = { $library }: sua reserva { $items } aguarda retirada até { $date }.
 notice-mobile-hold-reminder = { $library }: sua reserva { $items } ainda espera por você, até { $date }.
 notice-mobile-expiry = { $library }: sua inscrição termina em { $date }. Renove para continuar pegando emprestado.
+notice-mobile-enrolment-renewed = { $library }: sua inscrição foi renovada. Vale até { $date }.
 notice-mobile-advance = { $library }: vence em breve: { $items }.
 notice-mobile-due = { $library }: vence hoje: { $items }.
 notice-mobile-renewal = { $library }: renovação automática: { $items }.
@@ -5984,6 +5996,20 @@ studio-hold-by-patron = O leitor, no OPAC ou pela API
 studio-hold-by-routing-list = Lista de circulação
 studio-hold-imported = Trazida de outro sistema
 studio-hold-by-suggestion = Uma sugestão de compra
+studio-entity-account-line = Lançamento da conta
+studio-many-account-lines = Lançamentos da conta
+studio-field-line-id = Número do lançamento
+studio-field-line-debit = É um débito
+studio-field-line-kind = Tipo de lançamento
+studio-field-line-void = Anulado
+studio-field-line-amount = Valor
+studio-field-line-outstanding = Saldo
+studio-field-line-owed = Valor devido
+studio-field-line-created-on = Lançado em
+studio-field-line-created-at = Dia e hora do lançamento
+studio-field-line-changed-on = Última alteração em
+studio-field-line-payment-method = Forma de pagamento
+studio-relation-line-branch = Unidade do lançamento
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
 studio-sampled = Linhas da fonte na amostra
@@ -8208,6 +8234,8 @@ contents-reach-home = Ela aparece na lista sob o mural da página inicial.
 contents-reach-footer = Ela tem um link ao pé de todas as páginas do OPAC.
 contents-reach-standalone = Nenhuma lista a mostra: divulgue o endereço para os leitores chegarem a ela.
 contents-error-footer = Só uma página do OPAC para todas as bibliotecas pode ir nos links do rodapé.
+# The choice of the OPAC's language, in the bar and at the foot (docs/specs/opac/language.md, item 13).
+language-choice = Idioma
 footer-links-label = Páginas da biblioteca
 contents-tabs = Tipos de conteúdo
 contents-filter = Filtrar pelo título
@@ -10619,6 +10647,22 @@ appearance-background-own = Seu próprio fundo
 appearance-background-send = Enviar fundo
 appearance-background-hint = Uma imagem PNG, JPEG, GIF ou WebP de até 12 MiB, com pelo menos 600 pixels no lado menor. Uma foto do celular serve: ela é reduzida sozinha, e o lugar onde foi tirada não é publicado.
 appearance-background-remove = Apagar imagem de fundo
+appearance-languages = Idiomas do OPAC
+appearance-languages-intro = Quem visita o OPAC lê no próprio idioma, entre os que você oferecer aqui. As páginas da equipe continuam no idioma desta instalação.
+appearance-languages-first = Idioma principal
+appearance-languages-first-hint = Mostrado a quem não pede nenhum dos idiomas oferecidos, e aos buscadores da internet.
+appearance-languages-offered = Idiomas oferecidos
+appearance-languages-offered-hint = O idioma principal é sempre oferecido. Com dois ou mais, cada visitante começa no idioma que o navegador dele prefere. O que a própria biblioteca escreveu, como as notícias, aparece como foi escrito.
+appearance-languages-place = Onde o visitante troca o idioma
+appearance-languages-place-hint = Aparece só quando há dois ou mais idiomas. O navegador lembra a escolha por um ano.
+appearance-languages-place-both = Na barra e no pé da página
+appearance-languages-place-top = Na barra
+appearance-languages-place-footer = No pé da página
+appearance-languages-place-hidden = Em lugar nenhum: só o navegador decide
+appearance-languages-save = Salvar idiomas
+appearance-languages-saved = Idiomas do OPAC salvos.
+appearance-languages-error = Escolha idiomas da lista.
+appearance-languages-error-place = Escolha um dos lugares da lista.
 appearance-background-image-saved = Imagem de fundo salva e em uso.
 appearance-background-image-removed = Imagem de fundo apagada. O desenho escolhido antes está em uso.
 appearance-error-background = Escolha um fundo da lista.

@@ -35,7 +35,7 @@ use elzevir_app::record_lists::{
 use elzevir_app::search::{IndexOptions, index_pending};
 use elzevir_app::staff::{Permission, StaffId, hash_password};
 use elzevir_domain::catalog::InstanceId;
-use elzevir_domain::language::{Language, OpacLanguages};
+use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
 use elzevir_domain::patron::Enrolment;
 use elzevir_domain::record_list::{ListName, ListSort};
 use elzevir_search::TantivyIndex;
@@ -251,8 +251,8 @@ fn state(store: &Arc<ElzevirStore>, index: &Arc<TantivyIndex>, own: Language) ->
     .with_own_enrolments(Arc::clone(store) as _)
 }
 
-fn both() -> OpacLanguages {
-    OpacLanguages::of(&[Language::Portuguese, Language::English]).unwrap()
+fn both() -> Option<OpacLanguages> {
+    OpacLanguages::of(&[Language::Portuguese, Language::English])
 }
 
 /// What a browser sees of an answer.
@@ -275,6 +275,8 @@ struct Raw {
     vary: Vec<String>,
     content_language: Option<String>,
     cookie: Option<String>,
+    /// The language the browser is told to remember.
+    remembered: Option<String>,
 }
 
 impl Site {
@@ -316,6 +318,12 @@ impl Site {
                 content_language: one(header::CONTENT_LANGUAGE),
                 cookie: one(header::SET_COOKIE)
                     .map(|cookie| cookie.split(';').next().unwrap().to_owned()),
+                remembered: headers
+                    .get_all(header::SET_COOKIE)
+                    .iter()
+                    .filter_map(|value| value.to_str().unwrap().split(';').next())
+                    .find_map(|cookie| cookie.strip_prefix("elzevir_language="))
+                    .map(str::to_owned),
             }
         })
     }
@@ -407,7 +415,8 @@ fn every_public_page_comes_in_each_visitor_s_language_also_from_memory() {
     let english = Site::new(state(&store, &index, Language::English));
     let portuguese = Site::new(state(&store, &index, Language::Portuguese));
     let offering = state(&store, &index, Language::Portuguese);
-    offering.offer_languages(both());
+    // The choice on the page is the one thing a site with one language does not have.
+    offering.offer_languages(both(), LanguageSelector::Hidden);
     let site = Site::new(offering);
     let sessions = [&site, &english, &portuguese].map(Site::sign_in);
     let [own, en, pt] = &sessions;
@@ -438,7 +447,7 @@ fn every_public_page_comes_in_each_visitor_s_language_also_from_memory() {
                     );
                     if shown.answer.page {
                         assert_eq!(shown.content_language.as_deref(), Some(tag), "{address}");
-                        assert_eq!(shown.vary, ["Accept-Language"], "{address}");
+                        assert_eq!(shown.vary, ["Accept-Language, Cookie"], "{address}");
                         bodies.push(seen(&shown).body);
                     }
                 }
@@ -459,7 +468,7 @@ fn every_public_page_comes_in_each_visitor_s_language_also_from_memory() {
 fn a_visitor_without_a_language_reads_the_library_s_and_the_staff_always_do() {
     let (_dir, store, index) = library();
     let offering = state(&store, &index, Language::Portuguese);
-    offering.offer_languages(both());
+    offering.offer_languages(both(), LanguageSelector::Both);
     let site = Site::new(offering);
     for accept in ["", "fr,de;q=0.4", "*", "en;q=nothing"] {
         let home = site.get("/", accept, "").answer.body;
@@ -488,14 +497,14 @@ fn a_library_that_offers_one_language_answers_as_before() {
     assert_eq!(home.vary, Vec::<String>::new());
     assert_eq!(home.content_language, None);
     // Offering another and taking it back takes effect at the next request.
-    state.offer_languages(both());
+    state.offer_languages(both(), LanguageSelector::Both);
     assert!(
         site.get("/", "en", "")
             .answer
             .body
             .contains("<html lang=\"en\"")
     );
-    state.offer_languages(OpacLanguages::only(Language::Portuguese));
+    state.offer_languages(None, LanguageSelector::Both);
     assert!(
         site.get("/", "en", "")
             .answer
@@ -508,7 +517,7 @@ fn a_library_that_offers_one_language_answers_as_before() {
 fn a_changed_record_changes_in_every_language() {
     let (_dir, store, index) = library();
     let offering = state(&store, &index, Language::Portuguese);
-    offering.offer_languages(both());
+    offering.offer_languages(both(), LanguageSelector::Both);
     let site = Site::new(offering);
     for accept in ["en", "pt"] {
         site.get("/record/1", accept, "");
@@ -527,4 +536,121 @@ fn a_changed_record_changes_in_every_language() {
         assert!(page.contains("A fictional summary."), "{tag}");
         assert!(page.contains(&format!("<html lang=\"{tag}\"")), "{tag}");
     }
+}
+
+impl Site {
+    /// Chooses `tag` on the page at `from`, as its buttons do.
+    fn choose(&self, from: &str, tag: &str, cookies: &str) -> Raw {
+        let mut request = Request::post("/idioma")
+            .header(header::COOKIE, cookies)
+            .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded");
+        if !from.is_empty() {
+            request = request.header(header::REFERER, format!("http://library.example{from}"));
+        }
+        self.ask(request.body(Body::from(format!("idioma={tag}"))).unwrap())
+    }
+}
+
+/// Item 12: the address, then the choice remembered, then the browser, then the library.
+#[test]
+fn the_address_then_the_remembered_choice_then_the_browser_decide() {
+    let (_dir, store, index) = library();
+    let offering = state(&store, &index, Language::Portuguese);
+    offering.offer_languages(both(), LanguageSelector::Both);
+    let site = Site::new(offering.clone());
+    let remembered = "elzevir_language=en";
+    for (address, accept, cookies, tag) in [
+        ("/", "", "", "pt-BR"),
+        ("/", "en", "", "en"),
+        ("/", "en", "elzevir_language=pt-BR", "pt-BR"),
+        ("/", "pt", remembered, "en"),
+        ("/?idioma=pt-BR", "en", remembered, "pt-BR"),
+        ("/search?q=brasil&idioma=en&page=2", "pt", "", "en"),
+        // What is not offered is as if nothing were said.
+        ("/?idioma=fr", "pt", remembered, "en"),
+        ("/?idioma=", "en", "", "en"),
+        ("/", "en", "elzevir_language=xx", "en"),
+    ] {
+        let page = site.get(address, accept, cookies);
+        assert_eq!(page.content_language.as_deref(), Some(tag), "{address}");
+        // Only an address that names an offered language is remembered.
+        let named = ["pt-BR", "en"]
+            .into_iter()
+            .find(|tag| address.contains(&format!("idioma={tag}")));
+        assert_eq!(page.remembered.as_deref(), named, "{address}");
+    }
+    // The staff interface follows neither.
+    let staff = site.get("/equipe/login?idioma=en", "en", remembered);
+    assert!(staff.answer.body.contains("<html lang=\"pt-BR\""));
+    // A language taken away is not read any more, whoever remembers it.
+    offering.offer_languages(None, LanguageSelector::Both);
+    let home = site.get("/?idioma=en", "en", remembered);
+    assert!(home.answer.body.contains("<html lang=\"pt-BR\""));
+    assert_eq!(home.remembered, None);
+}
+
+/// Items 13 and 14: the page the choice was made on opens again in the language chosen.
+#[test]
+fn a_choice_opens_the_same_page_again_and_is_remembered() {
+    let (_dir, store, index) = library();
+    let offering = state(&store, &index, Language::Portuguese);
+    offering.offer_languages(both(), LanguageSelector::Both);
+    let site = Site::new(offering);
+    let ana = site.sign_in();
+    for (from, back) in [
+        (
+            "/search?q=brasil&idioma=pt-BR&page=2",
+            "/search?q=brasil&page=2",
+        ),
+        ("/record/1", "/record/1"),
+        ("/conta", "/conta"),
+        ("//elsewhere.example/x", "/"),
+        ("", "/"),
+    ] {
+        let chosen = site.choose(from, "en", &ana);
+        assert_eq!(chosen.answer.status, StatusCode::SEE_OTHER, "{from}");
+        assert_eq!(chosen.answer.location.as_deref(), Some(back), "{from}");
+        assert_eq!(chosen.cookie.as_deref(), Some("elzevir_language=en"));
+    }
+    // Ana is still signed in, now in English.
+    let account = site.get("/conta", "pt", &format!("{ana}; elzevir_language=en"));
+    assert_eq!(account.answer.status, StatusCode::OK);
+    assert_eq!(account.content_language.as_deref(), Some("en"));
+    let unknown = site.choose("/record/1", "fr", "");
+    assert_eq!(unknown.answer.location.as_deref(), Some("/record/1"));
+    assert_eq!(unknown.cookie, None);
+}
+
+/// Item 13: where the choice shows, each language by its own name.
+#[test]
+fn the_choice_shows_where_the_library_says() {
+    let (_dir, store, index) = library();
+    let offering = state(&store, &index, Language::Portuguese);
+    let site = Site::new(offering.clone());
+    let shown = |accept: &str| {
+        let page = site.get("/record/1", accept, "").answer.body;
+        let bar = page.contains("language-btn");
+        let foot = page.contains("language-link");
+        (bar, foot, page)
+    };
+    for (place, bar, foot) in [
+        (LanguageSelector::Both, true, true),
+        (LanguageSelector::Top, true, false),
+        (LanguageSelector::Footer, false, true),
+        (LanguageSelector::Hidden, false, false),
+    ] {
+        offering.offer_languages(both(), place);
+        for accept in ["en", "pt"] {
+            let (in_bar, at_foot, _) = shown(accept);
+            assert_eq!((in_bar, at_foot), (bar, foot), "{place:?} {accept}");
+        }
+    }
+    offering.offer_languages(both(), LanguageSelector::Top);
+    assert!(shown("en").2.contains("lang=\"pt-BR\">Português</button>"));
+    assert!(shown("pt").2.contains("lang=\"en\">English</button>"));
+    // The staff pages have no choice, and neither has a library with one language.
+    let staff = site.get("/equipe/login", "en", "").answer.body;
+    assert!(!staff.contains("/idioma"));
+    offering.offer_languages(None, LanguageSelector::Both);
+    assert!(!shown("en").2.contains("/idioma"));
 }
