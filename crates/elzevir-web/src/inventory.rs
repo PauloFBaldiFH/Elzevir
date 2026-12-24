@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 use axum::Form;
+use axum::body::Body;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
@@ -430,12 +431,18 @@ fn csv(t: &I18n, report: &InventoryReport) -> Response {
 
 /// A file with `header_row` and `rows`, every cell safe for a spreadsheet (item 12).
 pub(crate) fn csv_file(name: &str, header_row: &[String], rows: &[Vec<String>]) -> Response {
-    let mut body = String::new();
-    for row in std::iter::once(header_row).chain(rows.iter().map(Vec::as_slice)) {
-        let line: Vec<String> = row.iter().map(|value| cell(value)).collect();
-        body.push_str(&line.join(","));
-        body.push_str("\r\n");
-    }
+    let body = csv_line(header_row) + &rows.iter().map(|row| csv_line(row)).collect::<String>();
+    csv_response(name, body.into())
+}
+
+/// One line of a file.
+pub(crate) fn csv_line(row: &[String]) -> String {
+    let line: Vec<String> = row.iter().map(|value| cell(value)).collect();
+    line.join(",") + "\r\n"
+}
+
+/// The lines of `body` as a file called `name`.
+pub(crate) fn csv_response(name: &str, body: Body) -> Response {
     (
         [
             (header::CONTENT_TYPE, "text/csv; charset=utf-8".to_owned()),
