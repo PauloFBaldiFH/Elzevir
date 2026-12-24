@@ -874,7 +874,7 @@
     [holds](../circulation/holds.md), item 3b, and
     [renewal](../circulation/renewal.md), item 2b.
 53. **The patron whose enrolment ended, and credits in the renewal debt**
-    (evolution roadmap item `W2-28`, twenty-seventh group). Migration 341 adds
+    (evolution roadmap item `W2-28`, twenty-seventh group). Migration 343 adds
     two columns, empty at first:
 
     1. `circulation.enrolment.expired_patron_may_not` (Koha:
@@ -893,21 +893,21 @@
     [renewal](../circulation/renewal.md), item 2, and
     [automatic renewal](../circulation/automatic-renewal.md), item 5.
 54. **Marking one loan to renew itself, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-28`, twenty-eighth group). Migration 341 adds
+    (evolution roadmap item `W2-28`, twenty-eighth group). Migration 343 adds
     `circulation.loans.staff_set_automatic_renewal` (Koha:
     `AllowSetAutomaticRenewal`, on), empty at first: whether the desk may mark
     one loan for automatic renewal when the rule does not. It has no key in the
     file and is saved by the switch from Koha. Its effect is in
     [automatic renewal](../circulation/automatic-renewal.md), item 1.
 55. **Renewing a loan when its fine is paid, in the group "Loans and due
-    dates"** (evolution roadmap item `W2-28`, twenty-ninth group). Migration 341
+    dates"** (evolution roadmap item `W2-28`, twenty-ninth group). Migration 343
     adds `circulation.loans.renew_when_fine_is_paid` (Koha:
     `RenewAccruingItemWhenPaid`, off), empty at first. It has no key in the file
     and is saved by the switch from Koha. Its effect is in
     [renewal](../circulation/renewal.md), item 6d. `RenewAccruingItemInOpac`
     waits for a payment in the OPAC.
 56. **Picking a hold up where the title is on the shelf, in the group
-    "Holds"** (evolution roadmap item `W2-28`, thirtieth group). Migration 342
+    "Holds"** (evolution roadmap item `W2-28`, thirtieth group). Migration 344
     adds `circulation.holds.pickup_where_on_shelf` (Koha:
     `OPACHoldsIfAvailableAtPickup`, on), empty at first, and a mark on each
     patron category for those the rule leaves out (Koha:
@@ -915,7 +915,7 @@
     file and is saved by the switch from Koha. Its effect, in the OPAC and the
     API only, is in [holds](../circulation/holds.md), item 4.10.
 57. **The note of a hold, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-first group). Migration 342 adds
+    `W2-28`, thirty-first group). Migration 344 adds
     `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`, off), empty at
     first, and a note to each hold. The choice has no key in the file and is
     saved by the switch from Koha, which also brings the notes the holds have.

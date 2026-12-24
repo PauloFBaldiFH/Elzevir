@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! In-process section changes. No deserialization from web or audit data.
-use super::Profile;
 use super::preview::Version;
+use super::{Profile, System};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
@@ -53,6 +53,8 @@ pub struct Saved {
     pub source: String,
     /// Declared edition.
     pub edition: String,
+    /// Declared notation system, if any.
+    pub system: Option<System>,
 }
 
 /// A managed section's saved versions, newest first, and its latest selection event.
@@ -75,6 +77,9 @@ pub struct Publication {
     pub source: String,
     /// Edition or local revision label.
     pub edition: String,
+    /// Declared notation system. Left out when absent, as in commands logged before CN-05.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub system: Option<System>,
 }
 
 /// A change to one section of the institution's author table.
@@ -83,7 +88,7 @@ pub enum Change {
     /// Create a version at the next revision.
     Publish {
         /// New content and provenance.
-        new: Publication,
+        new: Box<Publication>,
         /// Reviewed file content before first takeover, if present.
         baseline: Option<Publication>,
     },
@@ -144,7 +149,7 @@ impl Command {
             if self.expected != 0 && baseline.is_some() {
                 return Err(Refusal::Invalid);
             }
-            for record in std::iter::once(new).chain(baseline) {
+            for record in std::iter::once(new.as_ref()).chain(baseline) {
                 for label in [&record.source, &record.edition] {
                     if label.trim().is_empty()
                         || label.len() > 256

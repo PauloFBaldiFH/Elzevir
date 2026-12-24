@@ -853,9 +853,8 @@
       "nota": "Scheduled pickup at the door is a service of its own. The hold waiting for pickup, with its notice and its last day, exists (holds.md)."
     },
     "CurrencyFormat": {
-      "destino": "planejada",
-      "item": "W4-10",
-      "nota": "Amounts are written in the way of the interface's language, and stored in cents. When the language is of each visitor, so is the form of the amount."
+      "destino": "interface",
+      "nota": "The form of the amounts is chosen on the page Appearance, or follows the language (written-forms.md). The switch brings it unless it is Koha's default (language.md, item 24)."
     },
     "CustomCoverImages": {
       "destino": "fora-v1",
@@ -868,9 +867,8 @@
       "nota": "Covers come from a file or from the outside sources that the library turns on (covers.md). An address template for any server needs its own rules of privacy and of what the page may load."
     },
     "dateformat": {
-      "destino": "planejada",
-      "item": "W4-10",
-      "nota": "Dates and times are written in the way of the interface's language. When the language is of each visitor, so is the form of the date."
+      "destino": "interface",
+      "nota": "The form of the dates is chosen on the page Appearance, or follows the language (written-forms.md). The switch brings it unless it is Koha's default (language.md, item 24)."
     },
     "DebugLevel": {
       "destino": "plataforma",
@@ -1768,9 +1766,8 @@
       "nota": "The screens show the description by its names, never by MARC tags. The MARC record is one of the read-only views and exports of the record (citation-and-interchange.md)."
     },
     "LanguageToUseOnMerge": {
-      "destino": "planejada",
-      "item": "W4-10",
-      "nota": "An authority has one preferred heading, whatever the language. A heading for each language comes with the interface in the visitor's language."
+      "destino": "fixo",
+      "nota": "Koha copies the heading of the authority into each record on a merge, and in UNIMARC has to pick one among headings of several languages. Here the records point at the authority, which has one preferred heading and its other names as variants, so nothing is copied and there is no language to pick."
     },
     "LibraryName": {
       "destino": "config",
@@ -2126,19 +2123,17 @@
       "nota": "See docs/specs/opac/oai-pmh.md, item 2."
     },
     "OAI-PMH:AutoUpdateSets": {
-      "destino": "planejada",
-      "item": "W4-17",
-      "nota": "The OAI-PMH server has no sets yet (oai-pmh.md, item 11). They come with this card, always up to date because they are read from the database."
+      "destino": "fixo",
+      "nota": "The sets are always as recent as the OPAC's search, with the Items, and there is nothing to turn on or to schedule (oai-pmh.md, item 11d)."
     },
     "OAI-PMH:AutoUpdateSetsEmbedItemData": {
-      "destino": "planejada",
-      "item": "W4-17",
-      "nota": "The OAI-PMH server has no sets yet (oai-pmh.md, item 11). They come with this card, always up to date because they are read from the database."
+      "destino": "fixo",
+      "nota": "The sets are always as recent as the OPAC's search, with the Items, and there is nothing to turn on or to schedule (oai-pmh.md, item 11d)."
     },
     "OAI-PMH:ConfFile": {
       "destino": "planejada",
       "item": "W4-17",
-      "nota": "It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21` and `marcxml` (oai-pmh.md, item 10), and the card adds BIBFRAME."
+      "nota": "It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10). Sending the items comes with the screen of the sets."
     },
     "OAI-PMH:DeletedRecord": {
       "destino": "fixo",
@@ -2374,19 +2369,16 @@
       "nota": "The foot of the page has only what the library writes in the site areas (page-builder.md), and no text of the program to hide."
     },
     "OpacLangSelectorMode": {
-      "destino": "planejada",
-      "item": "W4-10",
-      "nota": "The OPAC has one language for everyone. The selector comes with the language of each visitor."
+      "destino": "interface",
+      "nota": "Where visitors change the language is chosen on the page Appearance: in the bar, at the foot or both (language.md, item 15). The switch brings it with the languages (item 23)."
     },
     "OPACLanguages": {
-      "destino": "planejada",
-      "item": "W4-10",
-      "nota": "The OPAC has one language for everyone. The card gives each visitor their own, with a selector."
+      "destino": "interface",
+      "nota": "The languages the OPAC offers are chosen on the page Appearance, and each visitor reads theirs (language.md, items 1 to 15). The switch brings those with an interface here, in Koha's order (item 23)."
     },
     "opaclanguagesdisplay": {
-      "destino": "planejada",
-      "item": "W4-10",
-      "nota": "The OPAC has one language for everyone. The card gives each visitor their own, with a selector."
+      "destino": "interface",
+      "nota": "Where visitors change the language is chosen on the page Appearance, \"nowhere\" included (language.md, item 15). The switch brings it with the languages (item 23)."
     },
     "opaclayoutstylesheet": {
       "destino": "interface",
@@ -3744,9 +3736,8 @@
       "nota": "The other editions are the other Instances of the same Work, from the collection itself, on every page of a record (search-and-record.md, item 21). No outside service has to be asked."
     },
     "TimeFormat": {
-      "destino": "planejada",
-      "item": "W4-10",
-      "nota": "Dates and times are written in the way of the interface's language. When the language is of each visitor, so is the form of the date."
+      "destino": "interface",
+      "nota": "The form of the times is chosen on the page Appearance (written-forms.md). The switch brings it (language.md, item 24)."
     },
     "timeout": {
       "destino": "escolha",
@@ -3797,9 +3788,8 @@
       "nota": "After a waiting hold is cancelled, the item goes back to its branch when staff read it. Sending it in the same step matters between branches."
     },
     "TranslateNotices": {
-      "destino": "planejada",
-      "item": "W4-10",
-      "nota": "Each notice has one text (notices.md, item 35). A text for each language, sent in the one the patron chose, comes with the language of each person."
+      "destino": "interface",
+      "nota": "Each patron chooses the language of the messages while the OPAC offers more than one, and the library writes a text for each (notice-language.md). The switch reads the preference to decide whether the patrons' languages and the letters of a language come (language.md, items 26 and 27)."
     },
     "TrapHoldsOnOrder": {
       "destino": "fixo",

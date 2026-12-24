@@ -29,6 +29,21 @@ my %typed = (
     biblio    => [ { title => 'Dom Casmurro' }, { isbn => '9788535902771' }, { author => 'Assis', title => 'Dom Casmurro', srchany => 'Capitu' } ],
     authority => [ { authorpersonal => 'Assis' }, { nameany => 'Machado', uniformtitle => 'Esau e Jaco' } ],
 );
+# The rest of Koha's form (item 16c), asked only of the server without attributes: each field
+# alone, and the whole form at once.
+my %rest = (
+    issn => '0000-0019', publicationyear => '1899', subject => 'Ciume', lccall => 'PQ9697.M18',
+    controlnumber => '000123', dewey => '869.3', stdid => '9788535902771',
+);
+my $whole = { %rest, %{ $typed{biblio}[1] }, %{ $typed{biblio}[2] } };
+my @rest  = ( ( map { { $_ => $rest{$_} } } sort keys %rest ), $whole );
+# The indexes of SRU servers: some of their own with one for any field, some without it, one
+# left empty, and none.
+my %indexes = (
+    some  => 'isbn=bath.isbn,srchany=cql.anywhere,publicationyear=dc.date,lccall=,subject=dc.subject',
+    short => 'title=dc.title,stdid=dc.identifier',
+    none  => '',
+);
 
 # The bytes of one BER element, whose length may be left open until two zero bytes.
 sub element {
@@ -88,12 +103,19 @@ eval {
         my $server = Koha::Z3950Server->new( { %$columns, port => $port } )->store;
         my $kind   = $columns->{recordtype};
         my $search = $kind eq 'biblio' ? \&C4::Breeding::Z3950Search : \&C4::Breeding::Z3950SearchAuth;
-        for my $query ( @{ $typed{$kind} } ) {
+        for my $query ( @{ $typed{$kind} }, $columns->{servername} eq 'plain' ? @rest : () ) {
             $search->( { %$query, id => [ $server->id ], page => 1 }, Recorded->new );
             my $line = <$told>;
             my ( $init, $message ) = split /\s+/, $line;
             say join "\t", 'init', $columns->{servername}, $init if $query == $typed{$kind}[0];
             say join "\t", 'search', $columns->{servername}, join( ',', sort keys %$query ), $message;
+        }
+    }
+    for my $name ( sort keys %indexes ) {
+        for my $query ( @{ $typed{biblio} }, @rest ) {
+            my ( undef, $asked ) = C4::Breeding::_bib_build_query($query);
+            my $cql = C4::Breeding::_translate_query( { sru_fields => $indexes{$name} }, $asked );
+            say join "\t", 'cql', $name, join( ',', sort keys %$query ), $cql;
         }
     }
 };

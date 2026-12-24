@@ -6,7 +6,7 @@ use elzevir_app::call_number::preview::Version;
 use elzevir_app::call_number::versions::{
     Change, Command, History, Impact, Publication, Refusal, Saved,
 };
-use elzevir_app::call_number::{Managed, Tables, Unverified};
+use elzevir_app::call_number::{Managed, System, Tables, Unverified};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_domain::call_number::AuthorTable;
@@ -22,13 +22,43 @@ fn refused(reason: Refusal) -> Failed {
     CommandFailed::Rejected(WriteRefusal::AuthorTable(reason))
 }
 
+/// Migration 341: adds the declared system when the table lacks it, so that a step run
+/// again changes nothing.
+pub(crate) fn add_system_column(db: &rusqlite::Connection) -> rusqlite::Result<()> {
+    let present: bool = db.query_row(
+        "SELECT EXISTS (SELECT 1 FROM pragma_table_info('author_table_versions')
+                         WHERE name = 'system')",
+        [],
+        |r| r.get(0),
+    )?;
+    if !present {
+        db.execute_batch("ALTER TABLE author_table_versions ADD COLUMN system TEXT;")?;
+    }
+    Ok(())
+}
+
+/// The declared system in column `index`. An identifier this build does not know is an
+/// error: reading it as undeclared would hide what the library stated.
+fn declared(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<Option<System>> {
+    let Some(code) = row.get::<_, Option<String>>(index)? else {
+        return Ok(None);
+    };
+    System::parse(&code).map(Some).ok_or_else(|| {
+        rusqlite::Error::FromSqlConversionFailure(
+            index,
+            rusqlite::types::Type::Text,
+            format!("unknown author table system {code}").into(),
+        )
+    })
+}
+
 fn save(tx: &WriteTx<'_>, section: &str, id: i64, record: &Publication) -> Result<(), Failed> {
     let v = &record.version;
     tx.connection()
         .execute(
             "INSERT INTO author_table_versions
- (section,version,format,sha256,content,source,edition,audit_seq)
- VALUES (?1,?2,?3,?4,?5,?6,?7,?8)",
+ (section,version,format,sha256,content,source,edition,audit_seq,system)
+ VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
             params![
                 section,
                 id,
@@ -37,7 +67,8 @@ fn save(tx: &WriteTx<'_>, section: &str, id: i64, record: &Publication) -> Resul
                 v.content(),
                 record.source,
                 record.edition,
-                tx.audit_seq()
+                tx.audit_seq(),
+                record.system.map(System::code)
             ],
         )
         .map_err(StoreError::from)?;
@@ -232,7 +263,7 @@ pub(crate) fn versions(
         );
     }
     let mut saved = db.prepare(
-        "SELECT section,version,sha256,source,edition FROM author_table_versions
+        "SELECT section,version,sha256,source,edition,system FROM author_table_versions
  ORDER BY section, version DESC",
     )?;
     for row in saved.query_map([], |r| {
@@ -243,6 +274,7 @@ pub(crate) fn versions(
                 sha256: r.get(2)?,
                 source: r.get(3)?,
                 edition: r.get(4)?,
+                system: declared(r, 5)?,
             },
         ))
     })? {
@@ -263,7 +295,7 @@ pub(crate) fn resolve(
     // One statement reads every latest event, so all sections come from one snapshot.
     // Versions are immutable, so loading their content afterwards keeps that view.
     let mut statement = db.prepare(
-        "SELECT e.section,e.revision,e.version,v.format,v.sha256,v.source,v.edition
+        "SELECT e.section,e.revision,e.version,v.format,v.sha256,v.source,v.edition,v.system
  FROM author_table_events e LEFT JOIN author_table_versions v USING(section,version)
  WHERE e.revision=(SELECT max(revision) FROM author_table_events l WHERE l.section=e.section)
  ORDER BY e.section",
@@ -278,11 +310,12 @@ pub(crate) fn resolve(
                 r.get::<_, Option<String>>(4)?,
                 r.get::<_, Option<String>>(5)?,
                 r.get::<_, Option<String>>(6)?,
+                declared(r, 7)?,
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut tables = Tables::file(file);
-    for (section, revision, version, format, sha256, source, edition) in latest {
+    for (section, revision, version, format, sha256, source, edition, system) in latest {
         let table = selected(db, &section, version, format, sha256.as_deref())?;
         let managed = Managed {
             revision,
@@ -290,6 +323,7 @@ pub(crate) fn resolve(
             sha256: sha256.unwrap_or_default(),
             source: source.unwrap_or_default(),
             edition: edition.unwrap_or_default(),
+            system,
             table,
         };
         tables = tables.with_managed(section, managed);

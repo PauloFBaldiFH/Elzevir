@@ -78,6 +78,8 @@ rusqlite.workspace = true
 elzevir-scenarios.workspace = true
 elzevir-data.workspace = true
 http-body-util.workspace = true
+# The OAI-PMH validator of the tests reads the answers as a harvester does.
+quick-xml.workspace = true
 tower.workspace = true
 image = { version = "0.25", default-features = false, features = ["png"] }
 # Statistics for the import bench (task 9.9); without plots or rayon.
@@ -113,6 +115,10 @@ harness = false
 
 [[bench]]
 name = "search_stages"
+harness = false
+
+[[bench]]
+name = "suggestions"
 harness = false
 
 [[bench]]
