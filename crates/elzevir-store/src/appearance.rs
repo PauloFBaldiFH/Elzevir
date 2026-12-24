@@ -17,6 +17,7 @@ use elzevir_app::contents::ContentRefusal;
 use elzevir_app::record_lists::ListId;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
+use elzevir_domain::written_forms::{AmountForm, DateForm, TimeForm, WrittenForms};
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -109,6 +110,10 @@ pub(crate) fn apply(
             row_version,
         } => {
             save_languages(connection, languages, *selector, *row_version)?;
+            AppearanceOutput::Done
+        }
+        AppearanceCommand::Forms { forms, row_version } => {
+            save_forms(connection, *forms, *row_version)?;
             AppearanceOutput::Done
         }
         AppearanceCommand::MigrateKohaName(name) => {
@@ -263,6 +268,32 @@ fn save_languages(
     Ok(())
 }
 
+/// Saves how dates, times and amounts are written over the version the person read
+/// (docs/specs/opac/written-forms.md, item 6).
+fn save_forms(
+    connection: &Connection,
+    forms: WrittenForms,
+    row_version: i64,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let changed = connection
+        .execute(
+            "UPDATE appearance SET date_form = ?1, time_form = ?2, amount_form = ?3,
+                                   row_version = row_version + 1
+             WHERE id = 1 AND row_version = ?4",
+            params![
+                forms.date.as_str(),
+                forms.time.as_str(),
+                forms.amount.as_str(),
+                row_version
+            ],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(AppearanceRefusal::Stale));
+    }
+    Ok(())
+}
+
 /// The languages a row keeps, or `None` for a list this program does not write.
 fn stored_languages(tags: &str) -> Option<OpacLanguages> {
     let list: Option<Vec<Language>> = tags.split(',').map(Language::from_tag).collect();
@@ -320,6 +351,27 @@ const LANGUAGE_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
+/// The columns of how dates, times and amounts are written
+/// (docs/specs/opac/written-forms.md, item 6).
+const FORM_COLUMNS: [(&str, &str); 3] = [
+    (
+        "date_form",
+        "ALTER TABLE appearance ADD COLUMN date_form TEXT NOT NULL DEFAULT 'language'
+             CHECK (date_form IN ('language', 'dmy', 'dmy_dots', 'mdy', 'ymd'))",
+    ),
+    (
+        "time_form",
+        "ALTER TABLE appearance ADD COLUMN time_form TEXT NOT NULL DEFAULT '24'
+             CHECK (time_form IN ('24', '12'))",
+    ),
+    (
+        "amount_form",
+        "ALTER TABLE appearance ADD COLUMN amount_form TEXT NOT NULL DEFAULT 'language'
+             CHECK (amount_form IN ('language', 'comma_point', 'point_comma', 'space_comma',
+                 'apostrophe_point'))",
+    ),
+];
+
 /// Adds the columns of the background and the icon.
 pub(crate) fn add_background_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_columns(connection, &BACKGROUND_COLUMNS)
@@ -328,6 +380,11 @@ pub(crate) fn add_background_columns(connection: &Connection) -> rusqlite::Resul
 /// Adds the columns of the languages of the OPAC.
 pub(crate) fn add_language_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_columns(connection, &LANGUAGE_COLUMNS)
+}
+
+/// Adds the columns of how dates, times and amounts are written.
+pub(crate) fn add_form_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_columns(connection, &FORM_COLUMNS)
 }
 
 /// Adds each of `columns` that the row lacks, so that a step run again on a schema that
@@ -389,6 +446,11 @@ fn appearance(row: &Row<'_>) -> rusqlite::Result<Appearance> {
         },
         language_selector: LanguageSelector::from_name(&row.get::<_, String>(13)?)
             .ok_or_else(|| invalid(13))?,
+        forms: WrittenForms {
+            date: DateForm::from_name(&row.get::<_, String>(14)?).ok_or_else(|| invalid(14))?,
+            time: TimeForm::from_name(&row.get::<_, String>(15)?).ok_or_else(|| invalid(15))?,
+            amount: AmountForm::from_name(&row.get::<_, String>(16)?).ok_or_else(|| invalid(16))?,
+        },
     })
 }
 
@@ -399,7 +461,8 @@ impl AppearanceSettings for ElzevirStore {
                 c.query_row(
                     "SELECT name, logo_id, accent, row_version, carousel_model, carousel_list_id,
                             carousel_count, carousel_moves, background, background_image_id,
-                            background_image_shown, icon_id, opac_languages, language_selector
+                            background_image_shown, icon_id, opac_languages, language_selector,
+                            date_form, time_form, amount_form
                      FROM appearance WHERE id = 1",
                     [],
                     appearance,

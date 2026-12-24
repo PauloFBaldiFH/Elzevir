@@ -1388,42 +1388,52 @@ const MIGRATIONS: &[&str] = &[
     // 334: the pickup branch a hold starts with (policy-choices.md, item 50), added by
     // `circulation_settings::add_default_pickup_column`.
     "",
-    // 335: the days of a hold (holds.md, items 3b and 9a), columns added by
+    // 335: how dates, times and amounts are written (written-forms.md, item 6), columns that
+    // `appearance::add_form_columns` adds when missing.
+    "SELECT 1;",
+    // 336: how each staff account likes its interface (account-preferences.md, item 3).
+    include_str!("staff_preferences.sql"),
+    // 337: the statements that a patron owes nothing (discharge.md), and the columns of
+    // their choices, added by `circulation_settings::add_discharge_columns` when missing.
+    include_str!("discharges.sql"),
+    // 338: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
+    include_str!("loan_renewals.sql"),
+    // 339: the days of a hold (holds.md, items 3b and 9a), columns added by
     // `circulation_settings::add_hold_end_columns`,
     // `circulation_settings::add_later_hold_columns`.
     "",
-    // 336: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
+    // 340: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
     // to 55), columns added by `circulation_settings::add_expired_patron_columns`,
     // `circulation_settings::add_staff_set_automatic_column`,
     // `circulation_settings::add_renew_when_paid_column`.
     "",
-    // 337: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
+    // 341: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
     // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
     "",
-    // 338: the statuses whose Items fill no hold (holds.md, item 13).
+    // 342: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
-    // 339: where an Item is kept once it passes the desk (lost-items.md, item 2b).
+    // 343: where an Item is kept once it passes the desk (lost-items.md, item 2b).
     include_str!("shelf_rules.sql"),
-    // 340: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
+    // 344: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
     // added by `circulation_settings::add_terminal_holds_column`.
     "",
-    // 341: what an Item has when its loan is not renewed (renewal.md, item 9b).
+    // 345: what an Item has when its loan is not renewed (renewal.md, item 9b).
     include_str!("items_without_renewal.sql"),
-    // 342: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
+    // 346: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
     // by `circulation_settings::add_hold_override_column`,
     // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
     "",
-    // 343: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
+    // 347: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
-    // 344: the fields of an Item a limited account changes (policy-choices.md, item 64), a
+    // 348: the fields of an Item a limited account changes (policy-choices.md, item 64), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
-    // 345: the choices about the fees of holds (policy-choices.md, item 65), columns added by
+    // 349: the choices about the fees of holds (policy-choices.md, item 65), columns added by
     // `circulation_settings::add_hold_fee_columns`.
     "",
-    // 346: the choices about the fees of loans (policy-choices.md, item 66), columns added by
+    // 350: the choices about the fees of loans (policy-choices.md, item 66), columns added by
     // `circulation_settings::add_rental_fee_columns`.
     "",
 ];
@@ -1554,6 +1564,8 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
 const HOLD_CHANNEL_VERSION: i64 = 305;
+/// The migration that keeps each renewal of a loan (RS4-06).
+const LOAN_RENEWALS_VERSION: i64 = 338;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1642,26 +1654,30 @@ const NOTICE_LANGUAGES_VERSION: i64 = 327;
 const PULL_LOSS_VERSION: i64 = 329;
 /// The migration that adds the pickup branch a hold starts with.
 const DEFAULT_PICKUP_VERSION: i64 = 334;
+/// The migration of how dates, times and amounts are written (W4-10).
+const WRITTEN_FORMS_VERSION: i64 = 335;
+/// The migration of the statements that a patron owes nothing (Q-01).
+const DISCHARGE_VERSION: i64 = 337;
 /// The migration that adds the days of a hold.
-const HOLD_DAYS_VERSION: i64 = 335;
+const HOLD_DAYS_VERSION: i64 = 339;
 
 /// The migration that adds the choices about an ended enrolment and about renewals.
-const RENEWAL_CHOICES_VERSION: i64 = 336;
+const RENEWAL_CHOICES_VERSION: i64 = 340;
 /// The migration that adds where a hold is picked up and its note.
-const HOLD_PLACES_VERSION: i64 = 337;
+const HOLD_PLACES_VERSION: i64 = 341;
 /// The migration that adds whether a hold filled at a terminal waits for the staff.
-const TERMINAL_HOLDS_VERSION: i64 = 340;
+const TERMINAL_HOLDS_VERSION: i64 = 344;
 /// The migration that adds the choices about holds at the desk.
-const HOLD_DESK_CHOICES_VERSION: i64 = 342;
+const HOLD_DESK_CHOICES_VERSION: i64 = 346;
 /// The migration that adds holds on several titles or Items in one step.
-const SEVERAL_HOLDS_VERSION: i64 = 343;
+const SEVERAL_HOLDS_VERSION: i64 = 347;
 /// The migration that adds the fields of an Item a limited account changes.
-const LIMITED_ITEM_FIELDS_VERSION: i64 = 344;
+const LIMITED_ITEM_FIELDS_VERSION: i64 = 348;
 
 /// The migration that adds the choices about the fees of holds.
-const HOLD_FEES_VERSION: i64 = 345;
+const HOLD_FEES_VERSION: i64 = 349;
 /// The migration that adds the choices about the fees of loans.
-const RENTAL_FEES_VERSION: i64 = 346;
+const RENTAL_FEES_VERSION: i64 = 350;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1909,6 +1925,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
+        LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
@@ -1928,6 +1945,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PULL_LOSS_VERSION => {
             crate::circulation_settings::add_pull_loss_columns(connection)?;
         }
+        DISCHARGE_VERSION => crate::circulation_settings::add_discharge_columns(connection)?,
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
@@ -2014,6 +2032,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         DEFAULT_PICKUP_VERSION => {
             crate::circulation_settings::add_default_pickup_column(connection)?;
         }
+        WRITTEN_FORMS_VERSION => crate::appearance::add_form_columns(connection)?,
         HOLD_DAYS_VERSION => {
             crate::circulation_settings::add_hold_end_columns(connection)?;
             crate::circulation_settings::add_later_hold_columns(connection)?;
