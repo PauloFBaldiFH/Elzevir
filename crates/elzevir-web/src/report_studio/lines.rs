@@ -200,6 +200,12 @@ impl View {
         sorted
     }
 
+    /// Drops the order asked for, of a report that takes none.
+    pub(super) const fn unsorted(&mut self) -> Option<Checked> {
+        self.sort = None;
+        None
+    }
+
     /// Lines before the page, and lines of the page.
     pub(super) const fn window(self) -> (u64, u64) {
         ((self.page - 1).saturating_mul(self.size), self.size)
@@ -272,8 +278,18 @@ pub(super) fn headings(t: &I18n, report: &Checked, heads: Heads) -> Vec<Heading>
     }
 }
 
+/// Columns with the names a statement gives them, and their cells as it answers them.
+pub(super) fn as_written(heads: Heads) -> Vec<Heading> {
+    (heads.into_iter())
+        .map(|head| Heading {
+            text: head.map_or_else(String::new, |name| name.to_string()),
+            holds: Holds::AsIs,
+        })
+        .collect()
+}
+
 /// How many columns a person can sort by: those over the whole line.
-fn sortable(report: &Checked) -> usize {
+pub(super) fn sortable(report: &Checked) -> usize {
     match &report.definition().show {
         _ if !report.sorts() => 0,
         Show::Rows(rows) => rows.columns.len(),
@@ -281,16 +297,15 @@ fn sortable(report: &Checked) -> usize {
     }
 }
 
+/// A page with its headings, of which the first ones can be sorted by.
 pub(super) fn shown(
     t: &I18n,
-    report: &Checked,
+    (headings, sortable): (Vec<Heading>, usize),
     view: View,
     page: ReportPage,
     answers: Vec<(String, String)>,
     file: Option<CsvOptions>,
 ) -> ReportRunLines {
-    let headings = headings(t, report, page.heads);
-    let sortable = sortable(report);
     let pages = page.total.div_ceil(view.size).max(1);
     let count = match page.total {
         0 => t.get("studio-run-none"),

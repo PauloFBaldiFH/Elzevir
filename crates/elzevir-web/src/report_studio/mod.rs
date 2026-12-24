@@ -14,6 +14,7 @@ mod runs;
 #[cfg(test)]
 mod samples;
 mod sharing;
+mod statement;
 mod templates;
 mod transfer;
 mod vocabulary;
@@ -59,7 +60,6 @@ enum Format {
     Csv,
 }
 
-const DEFAULT_SQL: &str = "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id";
 #[derive(Deserialize)]
 #[serde(default)]
 pub(crate) struct Input {
@@ -92,7 +92,7 @@ impl Default for Input {
             csrf: String::new(),
             mode: "blocks".into(),
             definition: String::new(),
-            sql: DEFAULT_SQL.into(),
+            sql: String::new(),
             from: String::new(),
             to: None,
             budget: None,
@@ -304,6 +304,9 @@ async fn start(
     if let Some(shown) = editor::Shown::unsaved(input, copied.clone()) {
         return shown.answer(StatusCode::OK, &state.inner.i18n, &session.csrf);
     }
+    if let Some(shown) = statement::Shown::unsaved(input, copied.clone()) {
+        return shown.answer(StatusCode::OK, &state.inner.i18n, session, account);
+    }
     match editor(state, session, account, input).await {
         Ok(mut page) => {
             page.copy_source = copied;
@@ -462,23 +465,6 @@ pub(crate) async fn page(
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
 
-/// An empty query in SQL, for the accounts that may write one.
-async fn sql_page(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let (session, account) = match access(&state, &headers).await {
-        Ok(pair) => pair,
-        Err(response) => return *response,
-    };
-    if !account.permissions.contains(&Permission::ReportSql) {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    let input = Input {
-        mode: "sql".into(),
-        ..Input::default()
-    };
-    let page = screen(&state, &session, &account, &input);
-    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
-}
-
 /// Whether the operator may write a report in SQL, as its page checks it.
 pub(crate) fn writes_sql(state: &AppState, session: &ActiveSession) -> bool {
     uses_studio(state, session) && session.identity.can(Permission::ReportSql)
@@ -573,7 +559,11 @@ async fn history(
             let edited_here = !questions::runs_here(&selected);
             if query.edit {
                 if !edited_here {
-                    let blocks = editor::address(id);
+                    let blocks = if selected.mode == "sql" {
+                        statement::address(id)
+                    } else {
+                        editor::address(id)
+                    };
                     return Redirect::to(&format!("{blocks}?revision={}", selected.revision))
                         .into_response();
                 }
@@ -1028,12 +1018,12 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/relatorios/estudio/leitores",
             circulation::route(circulation::Template::Patrons),
         )
-        .route("/equipe/relatorios/estudio/sql", get(sql_page))
         .route(
             "/equipe/relatorios/estudio/blocos",
             get(vocabulary::vocabulary),
         )
         .merge(editor::routes())
+        .merge(statement::routes())
         .route("/equipe/relatorios/estudio/modelo", get(templates::open))
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))
         .route(
