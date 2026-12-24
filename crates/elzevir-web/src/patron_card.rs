@@ -342,6 +342,7 @@ fn loan_line(
         held: held.contains(&loan.item),
         on_site: loan.on_site,
         new: lent == Some(loan.barcode.as_str()),
+        claimed: false,
     }
 }
 
