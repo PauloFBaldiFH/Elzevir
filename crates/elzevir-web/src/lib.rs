@@ -121,6 +121,7 @@ mod fund_uses;
 mod funds;
 mod generated;
 mod gift_accept;
+mod gift_papers;
 mod gift_titles;
 mod gifts;
 mod history;
@@ -316,6 +317,7 @@ mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
 mod suspension_reason;
+mod system_health;
 mod system_map;
 mod tasks;
 mod titles_to_catalog;
@@ -2818,6 +2820,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(tasks::routes())
+        .merge(system_health::routes())
         .merge(serial_routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))

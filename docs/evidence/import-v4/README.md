@@ -526,3 +526,9 @@ detector versions, the conversion and scoring scripts, and the blind
 protocol. Its non-blind baseline on the synthetic SQLite, OpenBiblio and
 SLiMS samples proposes 1 of 50 true relations and no false one: integer
 surrogate keys leave most true references with competing parents.
+
+Blind run 1 (2026-12-24), on a 14-table dump made outside the repository
+by a chat with no access to Elzevir: 9 relations proposed, all right, out
+of 15 (1 preselected, 8 offered for review with their orphans), and the 6
+misses left as `ambiguous` with the right parent among their alternatives.
+Results, causes and proposals are in [holdout.md](holdout.md).

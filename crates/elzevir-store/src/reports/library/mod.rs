@@ -7,6 +7,7 @@ use crate::{CommandFailed, StoreError, WriteTx};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::reports::catalog::{BlockSource, BranchSource};
 use elzevir_app::reports::definition;
+use elzevir_app::reports::sql::reads_sample;
 use elzevir_app::reports::studio::{
     Definition, Draft, History, Library, LibraryChange, valid_category,
 };
@@ -74,8 +75,12 @@ pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Resu
                 continue;
             }
         }
-        // Blocks over the catalog, of either version, open where they run.
-        let edited_here = mode != "blocks" || definition::open(&body).is_err();
+        // Blocks over the catalog, of either version, and statements over the relations of the
+        // report model open where they run.
+        let edited_here = match mode.as_str() {
+            "blocks" => definition::open(&body).is_err(),
+            _ => reads_sample(&body),
+        };
         library.push((
             r.get(0)?,
             r.get(1)?,
@@ -266,7 +271,7 @@ pub(crate) fn save(
                 return Err(refuse());
             }
         }
-        "sql" if sql && super::studio::accepts_sql(&draft.body) => Scope::Inventory,
+        "sql" if sql && super::sql::accepts(&draft.body) => Scope::Inventory,
         _ => return Err(refuse()),
     };
     if !scope.allowed(db, owner).map_err(StoreError::from)? {

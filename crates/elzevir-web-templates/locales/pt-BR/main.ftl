@@ -2271,6 +2271,78 @@ hub-pending-late-tasks = { $count ->
     [one] 1 tarefa automática precisa de atenção
    *[other] { $count } tarefas automáticas precisam de atenção
 }
+
+## A saúde do sistema (docs/specs/operations/system-health.md)
+
+health-title = Saúde do sistema
+health-intro = Cada parte do sistema, como ela está neste momento e o que fazer quando algo não vai bem.
+health-troubled = { $count ->
+    [one] 1 parte precisa de atenção.
+   *[other] { $count } partes precisam de atenção.
+}
+health-all-well = Nada precisa de atenção.
+health-part = Parte
+health-now = Agora
+health-unread = Não foi possível ler. Peça a quem cuida do servidor para ver o registro do servidor.
+health-tasks = Tarefas automáticas
+health-tasks-about = Multas, avisos, renovações e o resto do trabalho que o servidor faz sozinho.
+health-tasks-now = { $count } tarefas.
+health-tasks-behind = { $count ->
+    [one] 1 precisa de atenção.
+   *[other] { $count } precisam de atenção.
+}
+health-tasks-see = Ver as tarefas automáticas
+health-backup = Cópia de segurança
+health-backup-about = A cópia de todos os dados, e a que sai deste computador.
+health-backup-now = No servidor: { $last }
+health-backup-remote = Fora do computador: { $last }
+health-backup-never = Nenhuma cópia de segurança foi feita até hoje. Quem cuida do servidor escolhe os dias no painel; dá para fazer uma agora em Tarefas automáticas.
+health-backup-stays = Nenhuma cópia sai deste computador: se ele quebrar, a cópia de segurança se perde junto. Quem cuida do servidor escolhe um lugar no painel, em Nuvem.
+health-search = Mudanças a caminho da busca
+health-search-about = O que foi mudado e a busca ainda não tem. O balcão continua trabalhando pelo código de barras.
+health-search-now = { $count ->
+    [0] Nenhuma: a busca tem todas as mudanças.
+    [one] 1 mudança a caminho.
+   *[other] { $count } mudanças a caminho.
+}
+health-search-oldest = A mais antiga foi feita em { $since }.
+health-search-failed = A última tentativa de atualizar a busca falhou. Ela tenta de novo sozinha; se isto não sumir, peça a quem cuida do servidor para ver o registro do servidor.
+health-search-late = A busca está atrasada e pode não achar o que foi mudado há pouco. Se isto não sumir, peça a quem cuida do servidor para reiniciá-lo.
+health-index = O que a busca tem
+health-index-about = O que cada busca tem, em comparação com o banco de dados.
+health-index-records = Registros
+health-index-authorities = Autoridades
+health-index-subscriptions = Assinaturas
+health-index-acquisitions = Aquisições
+health-index-pages = Páginas do portal
+health-index-complete = { $documents }, todos.
+health-index-updating = { $documents } de { $rows }, em atualização.
+health-index-differs = { $documents } na busca e { $rows } no banco de dados.
+health-index-unread = não foi possível ler.
+health-index-trouble = Uma busca não confere com o banco de dados, e não há nada a caminho. Quem cuida do servidor refaz o índice da busca.
+health-notices = Avisos aos leitores
+health-notices-about = O que saiu, o que falhou e o que espera, por canal.
+health-notices-email = E-mail
+health-notices-mobile = Telefone
+health-notices-print = Papel
+health-notices-now = nos últimos { $days } dias, { $sent } enviados e { $failed } com falha. Esperando agora: { $waiting }.
+health-notices-off = esta biblioteca não configurou. Esperando agora: { $waiting }.
+health-notices-stuck = { $channel }: há aviso esperando há mais de duas horas. Peça a quem cuida do servidor para conferir este canal.
+health-notices-failing = { $channel }: os últimos avisos falharam, e não por causa do endereço dos leitores. Peça a quem cuida do servidor para conferir este canal.
+health-notices-see = Ver os avisos
+health-disk = Disco
+health-disk-about = O espaço onde ficam os dados.
+health-disk-free = Livre: { $size }.
+health-disk-database = Tamanho do banco de dados: { $size }.
+health-disk-low = Resta pouco espaço: uma cópia de segurança pode precisar de { $least }. Sem espaço, nada pode ser gravado. Peça a quem cuida do servidor para liberar espaço.
+health-clock = O relógio do computador
+health-clock-about = Prazos, multas e avisos seguem este relógio.
+health-clock-now = Ele marca { $now }, e a última mudança foi gravada em { $last }.
+health-clock-behind = O relógio voltou, ou estava adiantado antes. Peça a quem cuida do servidor para acertar a data e a hora.
+health-version = Versão
+health-version-about = O Elzevir que roda neste servidor. O painel do servidor diz se há uma mais nova.
+health-version-now = Elzevir { $version }.
+health-version-since = Ligado desde { $since }.
 task-name-fines = Multas
 task-about-fines = Calcula as multas dos empréstimos atrasados, no valor de hoje.
 task-name-expired-holds = Reservas vencidas
@@ -5336,6 +5408,9 @@ reports-entries = Lançamentos
 reports-received = Recebido
 reports-handed-back = Devolvido
 reports-no-branch = Sem biblioteca
+reports-gifts = O que entrou sem compra
+reports-gifts-hint = Doações e permutas recebidas entre dois dias, os dois incluídos, uma por linha, com quantos exemplares vieram e o que foi feito deles.
+reports-gift-copies = Exemplares que vieram
 reports-from = De
 reports-to = Até
 reports-since = Com empréstimo desde
@@ -6258,6 +6333,34 @@ studio-revision = Revisão
 studio-new = Novo relatório / Meus relatórios
 studio-new-sql = Nova consulta em SQL
 studio-sql-query = Consulta
+studio-sql-title = Relatório em SQL
+studio-sql-edit = Mudar a consulta
+studio-sql-scope = Uma consulta lê o acervo inteiro e junta as relações abaixo. As colunas que ela nomeia são copiadas antes de ela rodar, digam o que disserem as condições; por isso o mesmo relatório montado em blocos é mais rápido. Em uma biblioteca muito grande, nomeie só as colunas de que precisa.
+studio-sql-values = Valores em dinheiro estão em centavos, sim é 1 e não é 0, dias são escritos como 2026-01-31, e os nomes de uma lista fixa são os termos do BIBFRAME. O dia da execução é :today.
+studio-sql-relations = O que uma consulta pode ler
+studio-sql-joining = Cada relação tem uma linha para cada coisa que ela nomeia. A coluna que leva a outra relação guarda o id da linha dela, como em JOIN work ON work.id = instance.work.
+studio-sql-leads-to = id de uma linha de
+studio-sql-source = Esta é a consulta da revisão { $revision }. Ao salvar, ela passa a ser a última.
+studio-sql-copied = Esta é a consulta de “{ $name }”, revisão { $revision }. Dê um nome próprio à cópia e salve.
+studio-sql-not-saved = Não foi salvo: esta consulta não pode ser executada. Execute para ver o que mudar.
+studio-sql-not-allowed = Sua conta não pode executar relatórios em SQL. Peça a permissão “{ $permission }” a quem cuida das contas da equipe.
+studio-sql-long = A consulta tem mais de { $limit } caracteres. Encurte.
+studio-sql-not-one-read = Um relatório em SQL é uma só consulta que lê, começando por SELECT ou WITH. Retire o que vem depois dela ou o que muda dados.
+studio-sql-no-relation = Não há nada chamado “{ $name }” para ler. A lista do que uma consulta pode ler está no fim desta página.
+studio-sql-no-column = Nenhuma coluna se chama “{ $name }”. Procure o nome dela na relação, no fim desta página. Um texto vai entre aspas simples.
+studio-sql-ambiguous = Mais de uma relação tem uma coluna chamada “{ $name }”. Escreva a relação antes dela, como em instance.{ $name }.
+studio-sql-no-function = A função “{ $name }” não pode ser usada em um relatório, ou não com o que foi dado a ela.
+studio-sql-no-parameter = O único parâmetro é :today, e esta consulta tem “{ $name }”. Escreva o valor na consulta.
+studio-sql-clock = Use :today para o dia da execução. O relógio do computador que guarda o Elzevir pode estar em outro fuso horário.
+studio-sql-syntax = A consulta deixa de fazer sentido em “{ $name }”. Veja o que vem logo antes.
+studio-sql-incomplete = A consulta termina antes de estar completa. Procure um parêntese ou uma aspa que não foi fechada.
+studio-sql-complex = A consulta é grande demais para ser executada. Ela pode mostrar no máximo { $columns } colunas. Nomeie as colunas de que precisa ou divida em dois relatórios.
+studio-sql-unshowable = Uma das colunas não é texto nem número e não pode ser mostrada.
+studio-sql-heavy = Os textos desta resposta são longos demais para uma página. Mostre menos colunas ou junte menos textos.
+studio-sql-other = A consulta não pode ser executada. O banco de dados diz: { $name }
+studio-sql-slow = A consulta foi interrompida porque passou de { $seconds } segundos. Procure um JOIN sem o seu ON, que combina cada linha com todas as outras, ou monte o relatório em blocos.
+studio-sql-slow-copy = O relatório foi interrompido porque passou de { $seconds } segundos, ainda copiando { $relations }. Nomeie menos colunas ou monte o relatório em blocos, que leem só as linhas que mostram.
+studio-sql-large = O que esta consulta lê de { $relations } não cabe no espaço que um relatório tem. Nomeie menos colunas ou monte o relatório em blocos, que leem só as linhas que mostram.
 studio-favorites-only = Somente favoritos
 studio-favorite = Adicionar aos favoritos
 studio-unfavorite = Retirar dos favoritos
@@ -12458,6 +12561,35 @@ gift-decision-items = { $count ->
    *[other] { $count } exemplares
 }
 gift-decision-refused = Recusado em { $day }: { $destination }
+gift-papers = Papéis para o doador
+gift-papers-hint = Cada um abre em outra aba, pronto para imprimir. Eles dizem o que foi feito dos títulos até agora, então imprima de novo depois de decidir os outros.
+gift-papers-agreement = Termo
+gift-papers-thanks = Carta de agradecimento
+gift-papers-anonymous = Não há termo nem carta de agradecimento, porque ninguém foi identificado. Para imprimir, preencha o doador abaixo.
+gift-papers-erased = Não há termo nem carta de agradecimento, porque os dados do doador foram apagados.
+gift-papers-nothing = O termo e a carta de agradecimento aparecem quando houver um título anotado que não volte para quem trouxe.
+gift-papers-withheld = O doador é leitor da biblioteca, e sua conta não pode ver dados de leitores. Quem atende no balcão pode imprimir o termo e a carta de agradecimento.
+gift-agreement-title = Termo de doação { $number }
+gift-agreement-title-exchange = Termo de permuta { $number }
+gift-agreement-received = Recebida em { $day }
+gift-agreement-opening = { $donor } entrega em doação, de livre vontade e sem pagamento, o material listado abaixo, e declara que pode dispor dele. Quem recebe: { $branch }.
+gift-agreement-opening-exchange = { $donor } entrega em permuta o material listado abaixo, e declara que pode dispor dele. Quem recebe: { $branch }.
+gift-agreement-rows = Material recebido
+gift-agreement-terms = O material que fica passa a ser da biblioteca, que decide o que entra no acervo. O que não entrar pode ser devolvido, repassado a outra biblioteca, escola ou pessoa, ou descartado.
+gift-paper-refused = Material com que a biblioteca não ficou
+gift-paper-document = Documento de identidade:
+gift-paper-signed-on = Local e data:
+gift-thanks-title = Agradecimento
+gift-thanks-opening = { $copies ->
+    [one] Em { $day } recebemos a sua doação de um livro ou outro material. Agradecemos por pensar na biblioteca e em todas as pessoas que a frequentam.
+   *[other] Em { $day } recebemos a sua doação de { $copies } livros e outros materiais. Agradecemos por pensar na biblioteca e em todas as pessoas que a frequentam.
+}
+gift-thanks-opening-exchange = { $copies ->
+    [one] Em { $day } recebemos o livro ou outro material enviado em permuta. Agradecemos por compartilhar o seu acervo com a nossa biblioteca.
+   *[other] Em { $day } recebemos os { $copies } livros e outros materiais enviados em permuta. Agradecemos por compartilhar o seu acervo com a nossa biblioteca.
+}
+gift-thanks-rows = Já fazem parte do nosso acervo
+gift-thanks-closing = As portas da biblioteca estão sempre abertas para você.
 gift-accept = Aceitar este título
 gift-accept-search-hint = Os livros que ficam precisam de um registro no catálogo. Escolha um que a biblioteca já tem, traga de uma fonte ou digite um novo.
 gift-accept-record = Registro no catálogo
