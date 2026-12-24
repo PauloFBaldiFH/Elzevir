@@ -356,7 +356,7 @@ pub(crate) struct Settled {
 
 /// Applies `credit` to `debits`, in their order, with one `APPLY` movement each. The credit
 /// and each debit are up to date before the loan of a fine paid whole is renewed, because
-/// what the patron owes at that moment counts (renewal.md, item 6c).
+/// what the patron owes at that moment counts (renewal.md, item 6d).
 ///
 /// Koha: `Koha::Account::Line::apply`.
 pub(crate) fn settle(
