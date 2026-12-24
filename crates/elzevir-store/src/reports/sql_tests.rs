@@ -13,11 +13,12 @@ use elzevir_app::reports::sql::{Asked, MAX_VALUE, SqlError, SqlPage, Wrong};
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_data::personal_data::PERSONAL_TABLES;
+use jiff::civil::date;
 use rusqlite::Connection;
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use serde_json::json;
 
-use super::sql::{page, visit};
+use super::sql::{accepts, page, visit};
 
 /// Sees patrons, operates the desk and its holds, with the first branch granted.
 const EAST: i64 = 7;
@@ -54,7 +55,7 @@ fn reader(dir: &tempfile::TempDir) -> Connection {
 fn asked(statement: &str) -> Asked<'_> {
     Asked {
         statement,
-        today: jiff::civil::date(2024, 3, 15),
+        today: date(2024, 3, 15),
         skip: 0,
         most: 200,
     }
@@ -181,6 +182,7 @@ fn every_relation_of_the_model_can_be_read_whole() {
             .unwrap();
             assert_eq!(page.headings, some, "{name}");
         }
+        assert!(accepts(&format!("SELECT count(*) FROM {name}")), "{name}");
     }
 }
 
@@ -229,6 +231,29 @@ fn a_statement_reads_what_blocks_read() {
             (blocks.branches, blocks.personal)
         );
     }
+}
+
+/// Overdue is of the day of the library, which the copy is told: it reads no clock.
+#[test]
+fn a_loan_is_overdue_after_its_day() {
+    let dir = library();
+    let late = |today| {
+        let asked = Asked {
+            today,
+            ..asked("SELECT id, overdue, days_overdue FROM loan WHERE open = 1 ORDER BY id")
+        };
+        let read = page(reader(&dir), StaffId(EAST), asked, DEADLINE).unwrap();
+        (read.lines.iter())
+            .map(|line| {
+                (line.iter().flatten())
+                    .map(ToString::to_string)
+                    .collect::<Vec<_>>()
+                    .join(" | ")
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(late(date(2024, 3, 24)), ["20 | 0 | 0", "21 | 0 | 0"]);
+    assert_eq!(late(date(2024, 4, 3)), ["20 | 1 | 10", "21 | 1 | 10"]);
 }
 
 #[test]
@@ -436,6 +461,7 @@ fn only_one_statement_that_reads_the_relations_runs() {
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n",
     ] {
         assert_eq!(wrong(&dir, statement), Wrong::NotOneRead, "{statement}");
+        assert!(!accepts(statement), "{statement}");
     }
     for (statement, relation) in [
         ("SELECT * FROM items", "items"),

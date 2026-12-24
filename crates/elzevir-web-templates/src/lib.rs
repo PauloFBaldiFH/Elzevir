@@ -9,6 +9,7 @@ mod browse_headings;
 pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod report_editor;
 mod report_run;
+mod report_statement;
 mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
@@ -245,6 +246,7 @@ pub use report_run::{
     ChartJoint, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportHeading,
     ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
 };
+pub use report_statement::{ReportStatement, SqlColumn, SqlRelation};
 pub use self_renewal::{
     OpacSelfRenewal, OwnRenewalOffer, OwnRenewalStep, SelfRenewalForm, StaffSelfRenewal,
 };
