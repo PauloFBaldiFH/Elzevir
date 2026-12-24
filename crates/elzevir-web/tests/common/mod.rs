@@ -585,15 +585,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             Edit::Items(update) => update.row_version,
             Edit::MoveItem(movement) => movement.version,
             Edit::MoveInstance(movement) => movement.version,
-            Edit::Unlink(unlink) => {
-                let Some(first) = unlink.works.first() else {
-                    return Err(EditFailed::Refused(CatalogRefusal::NothingToUnlink));
-                };
-                if let Some(other) = unlink.works.iter().find(|w| w.work.0 > 2) {
-                    return Err(EditFailed::Refused(CatalogRefusal::NotLinked(other.work)));
-                }
-                first.version
-            }
+            Edit::Unlink(unlink) => unlink_read(unlink)?,
             Edit::NameInWork(change) => name_read(change)?,
             // Version 9 of the kept authority stands for one with its own record too.
             Edit::Merge(merge) if merge.into_version == 9 => {
@@ -660,6 +652,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::CallNumbers(_)
             | Edit::KeepNumbers(_)
             | Edit::TellLabels(_)
+            | Edit::Import(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -667,6 +660,21 @@ impl elzevir_app::editing::CatalogEditor for Editor {
         self.0.lock().unwrap().push((actor, edit));
         Ok(output)
     }
+}
+
+/// The version an unlinking read: refused without a Work, or with one above 2.
+fn unlink_read(
+    unlink: &elzevir_app::authority_unlink::AuthorityUnlink,
+) -> Result<i64, elzevir_app::editing::EditFailed> {
+    use elzevir_app::catalog::CatalogRefusal;
+    use elzevir_app::editing::EditFailed;
+    let Some(first) = unlink.works.first() else {
+        return Err(EditFailed::Refused(CatalogRefusal::NothingToUnlink));
+    };
+    if let Some(other) = unlink.works.iter().find(|w| w.work.0 > 2) {
+        return Err(EditFailed::Refused(CatalogRefusal::NotLinked(other.work)));
+    }
+    Ok(first.version)
 }
 
 /// The refusals that depend on what the edit names, not on the version it read.
@@ -2010,6 +2018,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::CallNumbers(_) => call_batch_output(),
         Edit::KeepNumbers(_) => CatalogOutput::NumbersKept(NumbersKept::default()),
         Edit::TellLabels(_) => CatalogOutput::LabelsTold(LabelsTold::default()),
+        Edit::Import(_) => import_ended(),
         Edit::UndoMerge(undo) => CatalogOutput::Unmerged(unmerged(undo.batch)),
         Edit::UndoAuthorityMerge(undo) => apart(undo.removed),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
@@ -2033,6 +2042,13 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         },
         Edit::Inventory(scan) => inventoried(scan.barcodes.len()),
     }
+}
+
+/// An import that entered nothing: its pages are proven with the real program.
+const fn import_ended() -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::Import(elzevir_app::import::register::ImportStep::Closed(
+        None,
+    ))
 }
 
 /// A minimal record of the desk.
