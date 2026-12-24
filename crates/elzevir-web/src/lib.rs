@@ -27,6 +27,7 @@ mod authority_in_work;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
+mod authority_routes;
 mod authority_station;
 mod authority_unlink;
 mod authority_unmerging;
@@ -166,6 +167,7 @@ mod label_designs;
 mod label_print;
 mod label_print_defaults;
 mod label_ranges;
+mod language_settings;
 mod late_orders;
 mod library_list_adding;
 mod library_lists;
@@ -1912,7 +1914,7 @@ fn routes(state: AppState) -> Router {
         .merge(appearance_routes())
         .merge(patron_routes().merge(account_pages()))
         .merge(admin_routes().merge(source_servers::routes()))
-        .merge(authority_routes())
+        .merge(authority_routes::routes())
         .merge(importing::routes())
         .merge(circulation::routes())
         .merge(api::routes());
@@ -2026,6 +2028,7 @@ fn patron_routes() -> Router<AppState> {
             )),
         )
         .merge(patron_batches::routes())
+        .route("/idioma", post(opac_language::choose))
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())
@@ -2205,6 +2208,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/aparencia/icone/remover",
             post(appearance_images::remove_icon),
+        )
+        .route(
+            "/equipe/admin/aparencia/idiomas",
+            post(language_settings::save),
         )
         .route(
             "/equipe/admin/aparencia/carrossel",
@@ -2877,101 +2884,6 @@ fn admin_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/perfis/contas/{id}/alcance",
             post(staff_account::change_reach),
-        )
-}
-
-/// The authorities column: agents and subjects edited once for every record, and linked
-/// to Works by role (docs/specs/catalog/authorities.md).
-fn authority_routes() -> Router<AppState> {
-    Router::new()
-        .route(
-            "/equipe/acervo/fontes-de-autoridade",
-            get(authority_station::search),
-        )
-        .route(
-            "/equipe/acervo/fontes-de-autoridade/{id}",
-            get(authority_station::answer),
-        )
-        .route(
-            "/equipe/acervo/assunto/{id}/campos",
-            get(authorities::subject_form),
-        )
-        .route(
-            "/equipe/acervo/assunto/{id}",
-            post(authorities::edit_subject),
-        )
-        .route(
-            "/equipe/acervo/obra/{id}/autoridade/nova",
-            get(authorities::link_form),
-        )
-        .route(
-            "/equipe/acervo/obra/{id}/autoridades",
-            post(authorities::link_authority),
-        )
-        .route(
-            "/equipe/acervo/autoridade/{id}",
-            post(authorities::edit_agent),
-        )
-        .route(
-            "/equipe/acervo/autoridade/{id}/campos",
-            get(authorities::agent_form),
-        )
-        .route(
-            "/equipe/acervo/autoridade/{id}/obras",
-            get(authority_works::agent_dialog),
-        )
-        .route(
-            "/equipe/acervo/assunto/{id}/obras",
-            get(authority_works::subject_dialog),
-        )
-        .route(
-            "/equipe/acervo/autoridade/{id}/desvincular",
-            get(authority_unlink::agent_dialog).post(authority_unlink::unlink_agent),
-        )
-        .route(
-            "/equipe/acervo/assunto/{id}/desvincular",
-            get(authority_unlink::subject_dialog).post(authority_unlink::unlink_subject),
-        )
-        .route(
-            "/equipe/acervo/autoridade/{id}/so-esta-obra",
-            get(authority_in_work::agent_dialog).post(authority_in_work::name_agent),
-        )
-        .route(
-            "/equipe/acervo/assunto/{id}/so-esta-obra",
-            get(authority_in_work::subject_dialog).post(authority_in_work::name_subject),
-        )
-        .route(
-            "/equipe/acervo/autoridade/{id}/fundir",
-            get(authority_merge::agent_dialog).post(authority_merge::merge_agent),
-        )
-        .route(
-            "/equipe/acervo/assunto/{id}/fundir",
-            get(authority_merge::subject_dialog).post(authority_merge::merge_subject),
-        )
-        .route("/equipe/acervo/autoridades", get(authority_list::list))
-        .route(
-            "/equipe/acervo/autoridades/duplicadas",
-            get(authority_duplicates::list).post(authority_duplicates::mark_distinct),
-        )
-        .route(
-            "/equipe/acervo/autoridades/sem-registro",
-            get(authority_unrecorded::list),
-        )
-        .route(
-            "/equipe/acervo/autoridades/sem-uso",
-            get(authority_unused::list).post(authority_unused::delete),
-        )
-        .route(
-            "/equipe/acervo/autoridades/ligar",
-            get(authority_linking::show).post(authority_linking::confirm),
-        )
-        .route(
-            "/equipe/acervo/autoridades/exportar",
-            get(authority_exporting::form),
-        )
-        .route(
-            "/equipe/acervo/autoridades/exportar/arquivo",
-            get(authority_exporting::file),
         )
 }
 
