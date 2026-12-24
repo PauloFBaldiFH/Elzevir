@@ -21,6 +21,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::content_images::unused_before;
 use elzevir_app::contents::{ContentCommand, ContentOutput};
 use elzevir_app::patrons::{PatronCommand, PatronOutput, Retention};
+use elzevir_app::return_claims::ReturnClaimCommand;
 use elzevir_app::tasks::TaskEnd;
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_store::ElzevirStore;
@@ -146,6 +147,50 @@ pub(crate) async fn close_accounts(
         logging::emit(instance, Event::AccountsClosed(closed));
     }
     closed.map_or(TaskEnd::FAILED, TaskEnd::done)
+}
+
+/// Gives up the Items whose claim reached the library's term, each by its own command so
+/// that every History tells it, and erases the settled claims past the days they are kept
+/// (docs/specs/circulation/return-claims.md, items 12 and 16).
+pub(crate) async fn settle_claims(
+    store: &Arc<ElzevirStore>,
+    at: &jiff::Zoned,
+    instance: &str,
+) -> TaskEnd {
+    let (store, at) = (Arc::clone(store), at.clone());
+    let done = tokio::task::spawn_blocking(move || {
+        let due = store.claims_due(&at).ok()?;
+        let mut lost = 0_u64;
+        for claim in due.lost {
+            let command = CirculationCommand::ReturnClaim(ReturnClaimCommand::Settle(claim));
+            match store
+                .submit(WriteCommand::Circulation(command))
+                .ok()?
+                .wait()
+            {
+                Ok(_) => lost += 1,
+                // Somebody settled it, or the book turned up, in the meantime.
+                Err(elzevir_store::CommandFailed::Rejected(_)) => {}
+                Err(_) => return None,
+            }
+        }
+        if due.old > 0 {
+            let command = CirculationCommand::ForgetReturnClaims { at };
+            store
+                .submit(WriteCommand::Circulation(command))
+                .ok()?
+                .wait()
+                .ok()?;
+        }
+        Some((lost, count(due.old)))
+    })
+    .await;
+    let done = done.ok().flatten();
+    // A run with nothing to do is the usual case and stays out of the log.
+    if done != Some((0, 0)) {
+        logging::emit(instance, Event::ReturnClaims(done));
+    }
+    done.map_or(TaskEnd::FAILED, |(lost, old)| TaskEnd::done(lost + old))
 }
 
 fn count(value: usize) -> u64 {

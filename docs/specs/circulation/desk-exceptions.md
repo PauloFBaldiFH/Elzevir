@@ -310,6 +310,13 @@ becomes data.
     loan, in one transaction that is undone (16 lines, recorded on Koha
     26.05.06 on 2026-12-22, in `koha-several-copies-oracle.tsv`). The domain
     test replays each line. Exit class: N3 for the row, N2 for the desk.
+35. **Withdrawing an Item on loan or in transit** (evolution roadmap item
+    `W2-28`). Two rows read one choice,
+    `circulation.desk_blocks.block_withdrawing_when` (Koha:
+    `PreventWithdrawingItemsStatus`, nothing by default): each situation is
+    let through or **blocks**. Neither has an exception, as in Koha. The
+    rule, the refusal and the proof are in [lost items](lost-items.md),
+    item 6.
 
 ## 2. Out of scope
 

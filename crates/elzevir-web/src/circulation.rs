@@ -668,7 +668,9 @@ fn read_record(
         return Ok(None);
     };
     let current = loans.loans(id).map_err(unavailable)?;
-    let held = loans.loans_held_by_others(id).map_err(unavailable)?;
+    let held = loans
+        .loans_held_by_others(id, instant)
+        .map_err(unavailable)?;
     let suspended = loans.restrictions(id, day).map_err(unavailable)?;
     let owed = loans.owed(id).map_err(unavailable)?;
     let account = loans.account(id).map_err(unavailable)?;
