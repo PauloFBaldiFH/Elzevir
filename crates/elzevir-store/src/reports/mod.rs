@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The fixed reports, read from the pool (docs/specs/operations/reports.md).
 
+#[cfg(test)]
+mod account_tests;
 mod circulation;
 #[cfg(test)]
 mod compiler_tests;
