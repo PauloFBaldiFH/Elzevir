@@ -16,6 +16,7 @@ pub mod z3950_server;
 
 use std::collections::HashMap;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
@@ -24,13 +25,14 @@ use elzevir_app::drafts::{
     SourceOutcome, SourceResult,
 };
 use elzevir_app::server_test::TestStep;
+use elzevir_app::source_health::{Asked, Sign, Watch};
 use elzevir_app::source_search::{AskedServer, Listener, NoAnswer, SearchEvent, Stop, limit_of};
 use elzevir_app::source_servers::{
     DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS, ServerAccess, ServerEntry, ServerId,
     ServerPassword,
 };
 
-use job::Place;
+use job::{Place, Places};
 
 pub use cql::cql;
 pub use credentials::Credentials;
@@ -128,6 +130,8 @@ pub struct HttpAnswer {
     pub status: u16,
     /// Body, at most [`MAX_RESPONSE_BYTES`].
     pub body: Vec<u8>,
+    /// How long the server asks to be left alone, by its `Retry-After`.
+    pub retry_after: Option<Duration>,
 }
 
 /// Why the transport got nothing.
@@ -198,6 +202,7 @@ pub struct DraftSources<T, D> {
     servers: Vec<(ServerId, DraftServer)>,
     transport: T,
     dialer: D,
+    watch: Option<Arc<dyn Watch>>,
 }
 
 impl<T: Transport, D: Dialer> DraftSources<T, D> {
@@ -209,7 +214,17 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
             servers,
             transport,
             dialer,
+            watch: None,
         }
+    }
+
+    /// The same sources, whose health `watch` keeps: the ones it leaves alone are not asked,
+    /// and it hears what the others say (docs/specs/catalog/copy-cataloging.md, items 17 to
+    /// 21).
+    #[must_use]
+    pub fn watched_by(mut self, watch: Arc<dyn Watch>) -> Self {
+        self.watch = Some(watch);
+        self
     }
 
     /// The transport the SRU sources talk through.
@@ -225,14 +240,14 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
     }
 
     /// What `server` answers for page `page` of the filled `fields`, each record read by
-    /// `read` with its origin.
+    /// `read` with its origin, and what that says about its health.
     fn ask<R>(
         &self,
         server: &DraftServer,
         fields: &[(DraftField, &str)],
         page: u32,
         read: &(dyn Fn(ReceivedRecord, &str) -> Option<R> + Sync),
-    ) -> SourceOutcome<R> {
+    ) -> (SourceOutcome<R>, Sign) {
         match server {
             DraftServer::Sru(server) => ask_sru(&self.transport, server, fields, page, read),
             DraftServer::Z3950(server) => {
@@ -252,27 +267,88 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
         hear: &Listener<'_, R>,
     ) {
         hear(SearchEvent::Asking(self.asked()));
-        let places: Vec<Place> = self
-            .servers
-            .iter()
-            .map(|(_, server)| server.place())
-            .collect();
-        job::each_in_turn(&places, stop, &|index| {
-            let Some((id, server)) = self.servers.get(index) else {
+        let mut asked = Vec::new();
+        for (id, server) in &self.servers {
+            match self.left_alone(*id) {
+                Some(why) => hear(SearchEvent::Answered {
+                    server: *id,
+                    outcome: SourceOutcome::NoResponse(why),
+                }),
+                None => asked.push((*id, server)),
+            }
+        }
+        let signs = Mutex::new(Vec::new());
+        job::each_in_turn(&self.places(&asked), stop, &|index| {
+            let Some((id, server)) = asked.get(index).copied() else {
                 return;
             };
-            hear(SearchEvent::Started(*id));
-            // A panicking parser would be a bug; the server then counts as silent.
-            let outcome = catch_unwind(AssertUnwindSafe(|| self.ask(server, fields, page, read)))
-                .unwrap_or(SourceOutcome::NoResponse(NoAnswer::Broken));
+            hear(SearchEvent::Started(id));
+            let (outcome, sign) = self.timed(id, server, fields, page, read);
             // What a stop interrupted is no answer of the server's.
             if !stop.is_stopped() {
+                // Each push is one step, so a panic leaves the list whole.
+                signs
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .push(sign);
                 hear(SearchEvent::Answered {
-                    server: *id,
+                    server: id,
                     outcome,
                 });
             }
         });
+        self.heard(signs.into_inner().unwrap_or_else(PoisonError::into_inner));
+    }
+
+    /// Where the servers `asked` are, and the providers among them asked more slowly.
+    fn places(&self, asked: &[(ServerId, &DraftServer)]) -> Places {
+        let slower = |id| self.watch.as_ref().is_some_and(|watch| watch.is_slower(id));
+        Places {
+            each: asked.iter().map(|(_, server)| server.place()).collect(),
+            slower: asked
+                .iter()
+                .filter(|(id, _)| slower(*id))
+                .map(|(_, server)| server.place())
+                .collect(),
+        }
+    }
+
+    fn left_alone(&self, server: ServerId) -> Option<NoAnswer> {
+        self.watch.as_ref()?.leave_alone(server)
+    }
+
+    fn heard(&self, asked: Vec<Asked>) {
+        if let Some(watch) = &self.watch
+            && !asked.is_empty()
+        {
+            watch.heard(asked);
+        }
+    }
+
+    /// Asks `server`, and says how it went.
+    fn timed<R>(
+        &self,
+        id: ServerId,
+        server: &DraftServer,
+        fields: &[(DraftField, &str)],
+        page: u32,
+        read: &(dyn Fn(ReceivedRecord, &str) -> Option<R> + Sync),
+    ) -> (SourceOutcome<R>, Asked) {
+        let started = Instant::now();
+        // A panicking parser would be a bug; the server then counts as silent.
+        let (outcome, sign) =
+            catch_unwind(AssertUnwindSafe(|| self.ask(server, fields, page, read))).unwrap_or_else(
+                |_| {
+                    let why = NoAnswer::Broken;
+                    (SourceOutcome::NoResponse(why), Sign::Silent(why))
+                },
+            );
+        let asked = Asked {
+            server: id,
+            sign,
+            took: started.elapsed(),
+        };
+        (outcome, asked)
     }
 
     /// One server asked alone.
@@ -283,10 +359,17 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
         page: u32,
         read: &(dyn Fn(ReceivedRecord, &str) -> Option<R> + Sync),
     ) -> Option<SourceResult<R>> {
-        let (_, server) = self.servers.iter().find(|(id, _)| *id == server)?;
+        let (id, server) = self.servers.iter().find(|(id, _)| *id == server)?;
+        let outcome = if let Some(why) = self.left_alone(*id) {
+            SourceOutcome::NoResponse(why)
+        } else {
+            let (outcome, asked) = self.timed(*id, server, fields, page, read);
+            self.heard(vec![asked]);
+            outcome
+        };
         Some(SourceResult {
             source: server.name().to_owned(),
-            outcome: self.ask(server, fields, page, read),
+            outcome,
         })
     }
 
@@ -337,15 +420,18 @@ fn ask_sru<R>(
     fields: &[(DraftField, &str)],
     page: u32,
     read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
-) -> SourceOutcome<R> {
+) -> (SourceOutcome<R>, Sign) {
     let started = Instant::now();
     let first = sru_url_of(server, fields, first_of(page), DRAFTS_PER_PAGE);
     let (total, records, skipped) = match retrieve(transport, server, &first, server.timeout) {
         Ok(answer) => answer,
         Err(Unanswered::Silent(error)) => {
-            return SourceOutcome::NoResponse(no_answer(error, server));
+            let why = no_answer(error, server);
+            return (SourceOutcome::NoResponse(why), Sign::Silent(why));
         }
-        Err(Unanswered::Refused(message)) => return SourceOutcome::Refused(message),
+        Err(Unanswered::Refused(message, sign)) => {
+            return (SourceOutcome::Refused(message), sign);
+        }
     };
     let mut found = Page::new(page, total);
     let mut more = found.add(records, skipped);
@@ -359,7 +445,8 @@ fn ask_sru<R>(
         more = retrieve(transport, server, &url, left)
             .is_ok_and(|(_, records, skipped)| found.add(records, skipped));
     }
-    found.outcome(&format!("sru:{}", server.name), read)
+    let outcome = found.outcome(&format!("sru:{}", server.name), read);
+    (outcome, Sign::Answered)
 }
 
 /// The host and the port of an SRU address, without the brackets of an IPv6 one.
@@ -405,8 +492,8 @@ fn no_answer(error: TransportError, server: &SruServer) -> NoAnswer {
 pub(crate) enum Unanswered {
     /// Nothing came back.
     Silent(TransportError),
-    /// The server refused, or its answer cannot be taken.
-    Refused(String),
+    /// The server refused, or its answer cannot be taken, and what that says of it.
+    Refused(String, Sign),
 }
 
 /// One searchRetrieve: the total, the readable records and how many were not.
@@ -424,15 +511,18 @@ fn retrieve(
             timeout,
         )
         .map_err(|error| match error {
-            TransportError::TooLarge => Unanswered::Refused(error.to_string()),
+            TransportError::TooLarge => Unanswered::Refused(error.to_string(), Sign::Answered),
             silent => Unanswered::Silent(silent),
         })?;
+    let sign = || sign_of(&answer);
     if !(200..300).contains(&answer.status) {
-        return Err(Unanswered::Refused(format!("HTTP {}", answer.status)));
+        let message = format!("HTTP {}", answer.status);
+        return Err(Unanswered::Refused(message, sign()));
     }
     match parse(&answer.body) {
         Ok(ParsedResponse::Diagnostic(message)) => {
-            Err(Unanswered::Refused(server.credentials.hidden_in(message)))
+            let message = server.credentials.hidden_in(message);
+            Err(Unanswered::Refused(message, sign()))
         }
         Ok(ParsedResponse::Records {
             total,
@@ -451,7 +541,28 @@ fn retrieve(
                 .collect();
             Ok((total, records, skipped))
         }
-        Err(problem) => Err(Unanswered::Refused(problem.to_string())),
+        Err(problem) => Err(Unanswered::Refused(problem.to_string(), sign())),
+    }
+}
+
+/// What an answer without records says about the server's health
+/// (docs/specs/catalog/copy-cataloging.md, items 17a and 18).
+fn sign_of(answer: &HttpAnswer) -> Sign {
+    let has = |words: &[u8]| {
+        answer
+            .body
+            .windows(words.len())
+            .any(|part| part.eq_ignore_ascii_case(words))
+    };
+    // The page that asks for a proof of being a person comes with any status.
+    let is_page = has(b"<html");
+    match answer.status {
+        _ if is_page && (has(b"captcha") || has(b"challenge")) => Sign::Blocked,
+        403 => Sign::Blocked,
+        429 | 503 => Sign::AskedForLess(answer.retry_after),
+        // "System temporarily unavailable".
+        200..300 if has(b"info:srw/diagnostic/1/2<") => Sign::AskedForLess(None),
+        _ => Sign::Answered,
     }
 }
 

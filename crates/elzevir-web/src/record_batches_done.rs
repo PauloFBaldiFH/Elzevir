@@ -16,6 +16,7 @@ use elzevir_app::record_batches::{
     undo_all,
 };
 use elzevir_app::staff::Permission;
+use elzevir_domain::bin_period::BinPeriod;
 use elzevir_domain::catalog::BatchId;
 use elzevir_web_templates::{
     I18n, RecordBatchLeft, RecordBatchListed, RecordBatchResult, RecordBatchUndo, RecordBatches,
@@ -34,6 +35,11 @@ use crate::{AppState, render};
 /// The list of the batches.
 const LIST: &str = "/equipe/acervo/registros/lotes";
 
+/// The list of the batches, for a session that may open it.
+pub(crate) fn list_for(state: &AppState, session: &ActiveSession) -> Option<&'static str> {
+    changes(state, session).then_some(LIST)
+}
+
 /// The addresses of the batches already made.
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
@@ -46,7 +52,7 @@ pub(crate) fn routes() -> Router<AppState> {
 }
 
 /// The session and the reader, for who changes many records.
-fn opened(
+pub(crate) fn opened(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn RecordBatchReader>), Box<Response>> {
@@ -62,7 +68,7 @@ fn opened(
 }
 
 /// Reads what a page shows away from the async threads.
-async fn read<T: Send + 'static>(
+pub(crate) async fn read<T: Send + 'static>(
     reader: Arc<dyn RecordBatchReader>,
     what: impl FnOnce(&dyn RecordBatchReader) -> Result<T, CatalogReadError> + Send + 'static,
 ) -> Result<T, Response> {
@@ -72,7 +78,7 @@ async fn read<T: Send + 'static>(
     }
 }
 
-fn counted(t: &I18n, key: &str, number: usize) -> String {
+pub(crate) fn counted(t: &I18n, key: &str, number: usize) -> String {
     t.get_numbers(key, &[("count", number as u64)])
 }
 
@@ -82,7 +88,7 @@ fn some(t: &I18n, key: &str, number: usize) -> Option<String> {
 }
 
 /// "By ana, on 23/12/2026 14:05".
-fn who(state: &AppState, key: &str, login: &str, at: Timestamp) -> String {
+pub(crate) fn who(state: &AppState, key: &str, login: &str, at: Timestamp) -> String {
     let t = &state.inner.i18n;
     let zone = state.inner.config.time_zone.clone();
     let when = crate::return_when::moment(t, at.to_zoned(zone).datetime());
@@ -109,6 +115,30 @@ fn rows(t: &I18n, left: &[LeftRecord]) -> Vec<RecordBatchLeft> {
         .collect()
 }
 
+/// Since when a batch can no longer be undone, or for how long the bin keeps what that takes
+/// (items 48 and 50).
+async fn kept_for(state: &AppState, view: &RecordBatchView) -> Option<String> {
+    let t = &state.inner.i18n;
+    if view.undone.is_some() {
+        return None;
+    }
+    if let Some(at) = view.emptied {
+        let zone = state.inner.config.time_zone.clone();
+        let when = crate::return_when::moment(t, at.to_zoned(zone).datetime());
+        return Some(t.get_with("record-batch-emptied", "when", &when));
+    }
+    if view.kept == 0 {
+        return None;
+    }
+    let period = crate::bin_period::in_force(state)
+        .await?
+        .bin_period_in_force();
+    (period != BinPeriod::ForEver).then(|| {
+        let value = crate::bin_period::period_text(t, period);
+        t.get_with("record-batch-kept", "value", &value)
+    })
+}
+
 /// `GET /equipe/acervo/registros/lote/{number}`: what a batch did, and its undoing (items 31
 /// and 40).
 async fn result(
@@ -131,6 +161,7 @@ async fn result(
         .saturating_sub(view.changed)
         .saturating_sub(view.left.len());
     let ended = view.finished.is_some();
+    let kept = kept_for(&state, &view).await;
     render(&RecordBatchResult {
         t,
         title: title(t, view.batch),
@@ -150,6 +181,7 @@ async fn result(
             .then(|| counted(t, "record-batch-back", view.back)),
         undo_url: (view.undone.is_none() && view.kept > 0)
             .then(|| format!("{PAGE}/{number}/desfazer")),
+        kept,
         stayed: rows(t, &view.stayed),
         partly: rows(t, &view.partly),
     })

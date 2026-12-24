@@ -90,6 +90,24 @@ impl AppState {
         });
     }
 
+    /// The languages a content may also be written in: the ones the OPAC offers now but the
+    /// library's own (docs/specs/opac/language.md, item 16).
+    pub(crate) fn other_languages(&self) -> Vec<Language> {
+        let own = self.languages.own.language();
+        self.languages
+            .offered()
+            .iter()
+            .filter(|language| *language != own)
+            .collect()
+    }
+
+    /// The interface texts in `language`; the library's when they could not be read.
+    pub(crate) fn texts_in(&self, language: Language) -> &I18n {
+        self.languages
+            .texts(language)
+            .unwrap_or(&self.languages.own)
+    }
+
     /// This state, with its pages in `language`.
     fn speaking(&self, language: Language) -> Option<Self> {
         let mut state = self.clone();

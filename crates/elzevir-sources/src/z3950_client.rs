@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::drafts::{DraftField, ReceivedRecord, SourceOutcome, is_unimarc};
 use elzevir_app::server_test::TestStep;
+use elzevir_app::source_health::Sign;
 use elzevir_app::source_search::{NoAnswer, limit_of};
 use elzevir_app::source_servers::{QuerySettings, RecordCharset, RecordSyntax};
 use elzevir_app::unimarc::UnimarcCharset;
@@ -16,6 +17,9 @@ use elzevir_marc::{Field, Limits, Record, RecordRef, marc8_to_utf8};
 use crate::ber::{BerError, Frame, Progress};
 use crate::z3950::{self, Diagnostic, Pdu, PresentRecord};
 use crate::{Credentials, Page};
+
+/// The Bib-1 diagnostic "temporary system error".
+const TEMPORARY_ERROR: i64 = 2;
 
 /// Bytes asked from the connection at a time.
 const READ_CHUNK: usize = 64 * 1024;
@@ -75,6 +79,8 @@ pub(crate) enum Stop {
     Silent(io::ErrorKind),
     /// The server answered something this client cannot take.
     Refused(String),
+    /// The same, from a server that says it cannot answer for now.
+    Busy(String),
 }
 
 impl From<io::Error> for Stop {
@@ -97,23 +103,25 @@ pub(crate) fn ask<R>(
     fields: &[(DraftField, &str)],
     page: u32,
     read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
-) -> SourceOutcome<R> {
+) -> (SourceOutcome<R>, Sign) {
     let started = Instant::now();
     let deadline = started.checked_add(server.timeout).unwrap_or(started);
     let mut stream = match dial(dialer, server, deadline) {
         Ok(stream) => stream,
-        Err(why) => return SourceOutcome::NoResponse(why),
+        Err(why) => return (SourceOutcome::NoResponse(why), Sign::Silent(why)),
     };
     let answer = converse(&mut stream, server, fields, page, read);
     if !matches!(answer, Err(Stop::Silent(_))) {
         close(&mut stream);
     }
     match answer {
-        Ok(outcome) => outcome,
+        Ok(outcome) => (outcome, Sign::Answered),
         Err(Stop::Silent(kind)) => {
-            SourceOutcome::NoResponse(silent(TestStep::Search, kind, server.timeout))
+            let why = silent(TestStep::Search, kind, server.timeout);
+            (SourceOutcome::NoResponse(why), Sign::Silent(why))
         }
-        Err(Stop::Refused(message)) => SourceOutcome::Refused(message),
+        Err(Stop::Refused(message)) => (SourceOutcome::Refused(message), Sign::Answered),
+        Err(Stop::Busy(message)) => (SourceOutcome::Refused(message), Sign::AskedForLess(None)),
     }
 }
 
@@ -207,7 +215,11 @@ fn said(server: &Z3950Server, diagnostic: Diagnostic) -> Stop {
         addinfo,
         ..diagnostic
     };
-    Stop::Refused(shown.message())
+    if shown.condition == TEMPORARY_ERROR {
+        Stop::Busy(shown.message())
+    } else {
+        Stop::Refused(shown.message())
+    }
 }
 
 /// Init, Search and, while the page lacks records, Present.
