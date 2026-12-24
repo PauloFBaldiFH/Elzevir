@@ -262,6 +262,20 @@
     return !["least", "greatest"].includes(kind) || ["number", "money", "price"].includes(reachOf(measure)?.kind);
   }
 
+  /** What can tell the series of a chart apart: the last of several groups, and the field whose
+   * values are columns. */
+  function seriesOf(chart) {
+    const summary = summaryOf(chart);
+    const offers = new Map([["single", word("series-single")]]);
+    if (!summary) return offers;
+    const add = (name, block) => block && offers.set(name, word("series-of").replace("%1", block));
+    const groups = [...stacked(summary, "GROUPS")];
+    if (groups.length > 1) add("group", columnLabel(groups.at(-1)));
+    const [across] = stacked(summary, "ACROSS");
+    if (across) add("across", reachOf(across)?.label);
+    return offers;
+  }
+
   /** The measures of a summary that its chart can draw, by the name the chart has for each. */
   function drawnOf(chart) {
     const summary = summaryOf(chart);
@@ -372,6 +386,10 @@
     drawings: {
       offers: () => DRAWINGS.map((how) => [word(`chart-${how}`), how]),
       label: (_, value) => word(`chart-${value}`),
+    },
+    series: {
+      offers: (block) => Array.from(seriesOf(block), ([name, label]) => [label, name]),
+      label: (block, value) => seriesOf(block).get(value),
     },
     drawn: {
       offers: (block) => Array.from(drawnOf(block), ([name, label]) => [label, name]),
@@ -769,7 +787,7 @@
       colour: COLOURS.shown,
       stacks: "chart",
       last: true,
-      lines: [[word("drawing"), choice("DRAW", "drawings", "bars"), choice("COLUMN", "drawn")]],
+      lines: [[word("drawing"), choice("DRAW", "drawings", "bars"), choice("COLUMN", "drawn"), choice("SERIES", "series", "single")]],
     },
     order: {
       colour: COLOURS.shown,
@@ -1245,8 +1263,8 @@
     const stacks = { GROUPS: columns(show.summary.groups), MEASURES: chain(measures), ORDER: levels(show.summary.order, column), KEEP: stackState(show.summary.keep, entity) };
     if (show.summary.across) stacks.ACROSS = { type: "across", ...namedField(show.summary.across) };
     if (show.summary.chart) {
-      const { draw, measure } = holding(show.summary.chart, "draw", "measure");
-      stacks.CHART = { type: "chart", fields: { DRAW: draw, COLUMN: `${COLUMN}measure-${measure}` } };
+      const { draw, measure, series = "single" } = holding(show.summary.chart, "draw", "measure", "series");
+      stacks.CHART = { type: "chart", fields: { DRAW: draw, COLUMN: `${COLUMN}measure-${measure}`, SERIES: series } };
     }
     fields.TOTALS = show.summary.totals ? "TRUE" : "FALSE";
     return { type: "summary", fields, inputs: inputs({ ...shared, ...stacks }) };
@@ -1353,7 +1371,10 @@
         return shares ? this.gap(block, "chart-share") : this.gap(block, "chart");
       }
       const measure = [...stacked(summary, "MEASURES")].findIndex(({ id }) => COLUMN + id === name) + 1;
-      return { draw: block.getFieldValue("DRAW"), measure };
+      const chart = { draw: block.getFieldValue("DRAW"), measure };
+      const series = block.getFieldValue("SERIES");
+      if (series === "single") return chart;
+      return seriesOf(block).has(series) ? { ...chart, series } : this.gap(block, "chart-series");
     }
 
     /** Says which blocks of a stack are the same as one before. */

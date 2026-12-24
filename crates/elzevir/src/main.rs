@@ -127,6 +127,7 @@ mod restore_access;
 mod restore_journal;
 mod restore_leftovers;
 mod restore_new;
+mod restore_rehearsal;
 mod runtime_info;
 mod server_config;
 mod service;

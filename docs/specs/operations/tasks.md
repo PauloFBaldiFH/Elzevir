@@ -33,6 +33,7 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
    | `covers` | Covers looked up in the outside sources ([covers](../catalog/covers.md), item 21) | hourly | the library chose no source |
    | `backup` | The backup on the server ([scheduling and history](scheduler.md)) | on the chosen days | only when asked, if no day was chosen |
    | `remote_copy` | The copy of the backup that leaves the computer (scheduler) | after the backup, or by its own plan | the library chose no place |
+   | `restore_rehearsal` | The last backup opened aside, to prove that it can be restored (item 24) | every 30 days | no backup was made on this server yet |
    | `scheduled_reports` | The [reports on a schedule](reports.md) whose day and time came | looked at every minute | never |
 
 3. **The rules do not change.** A task runs the same command as before, in the same order, with the same clock and time zone as parameters. This item only records it.
@@ -74,11 +75,15 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
     - The page names no folder, address, account or file. The panel does, for whoever looks after the server.
 22. **The search index** follows each change within seconds, so it has no runs and no button. The page says how many changes are still on their way, and it needs attention when the last try failed. The desk goes on working by barcode.
 23. **Covers** is a task like the others. The covers found are what it handled, and the titles looked up without one are what it had to leave. A run fails when no source answered; one that stops at its number of requests is done, and the next goes on from there.
+24. **The restore rehearsal.** A backup nobody ever opened is a hope. Once every 30 days, and whenever somebody asks, the server takes the last backup with all the data and does what a restore does up to the point of changing the library: it checks every file against its digest, checks the database whole, opens it with the version that runs, which brings an older one to this version, and counts its records, which are what it handled. Then it deletes what it opened.
+    - It happens in a private folder beside the data, and the library's own data is never touched. The files of the repository are compared as they are read, and not written, so it takes the space of the database and not of everything.
+    - It fails when the backup is damaged, is gone, does not open, or there is no room for it. The server tries again the next day, and not every hour, because it is long work. It is late two days after its 30.
+    - It does not rebuild the search index, which a restore makes again, and it does not open the copy that left the computer.
 
 ### The reports on a schedule
 
-24. **Looked at every minute.** `scheduled_reports` has its place in the list and its history like the others, with two differences. A look that finds no report whose time came leaves no line, so the history has the rounds that ran something. A quiet week is therefore no delay: only a failed round needs attention, and the first look that goes well after it is written and clears it. And there is no "Run now", since the last minute left nothing to run. Handled counts the reports that gave a result and the results that were delivered, and left out counts the reports that gave none and the results that did not go, each with its reason on the page of the report. A look also finds a result whose delivery is tried again.
-25. **Each schedule.** Below the tasks, one row for each: the report, when it runs, its last run and how it ended, the next, and its account. The page of a report stays the only place where a schedule is made or changed, and its own maker gets there from here. The name of the report and of the schedule show only to an account that may open that report; another learns that the schedule exists, when it runs, and whose it is. No answer of a schedule is shown.
+25. **Looked at every minute.** `scheduled_reports` has its place in the list and its history like the others, with two differences. A look that finds no report whose time came leaves no line, so the history has the rounds that ran something. A quiet week is therefore no delay: only a failed round needs attention, and the first look that goes well after it is written and clears it. And there is no "Run now", since the last minute left nothing to run. Handled counts the reports that gave a result and the results that were delivered, and left out counts the reports that gave none and the results that did not go, each with its reason on the page of the report. A look also finds a result whose delivery is tried again.
+26. **Each schedule.** Below the tasks, one row for each: the report, when it runs, its last run and how it ended, the next, and its account. The page of a report stays the only place where a schedule is made or changed, and its own maker gets there from here. The name of the report and of the schedule show only to an account that may open that report; another learns that the schedule exists, when it runs, and whose it is. No answer of a schedule is shown.
 
 ## 2. Origin in Koha
 
