@@ -3501,6 +3501,10 @@ notices-error-days = Days overdue are a whole number above zero.
 notices-due-hint = What a new patron of each category starts with. A patron, or the staff on the patron's record, can change it afterwards; a change here does not reach patrons already enrolled.
 notices-texts = Notice texts
 notices-texts-hint = Each notice starts from the built-in text in the server's language. Change it here to use the library's own; placeholders between braces are filled in when the notice goes out, and {"{items}"} becomes one line per item.
+notices-languages = Language of the texts
+notices-language-hint = The texts for the patrons who chose to get the library's messages in { $language }. While a notice has no text here, they get the one the library wrote in its own language or, without it, the built-in text in { $language }.
+notices-text-main = the text in the library's language
+notices-text-remove = Remove this text
 notices-text-overdue1 = First overdue notice
 notices-text-overdue2 = Second overdue notice
 notices-text-overdue3 = Third overdue notice
@@ -5568,6 +5572,7 @@ trail-patrons-set-reading-history = Reading history { $state ->
    *[off] not kept
 }
 trail-patrons-set-due-notices = Due-date notices changed
+trail-patrons-set-notice-language = Language of the messages changed
 trail-patrons-set-auto-renew = Automatic renewal { $state ->
     [on] turned on
    *[off] turned off
@@ -6276,6 +6281,7 @@ notice-serial-alert-body =
 notice-serial-alert-no-date = not given
 due-notices-title = Notices about loans
 due-notices-hint = E-mails about loans and holds: loans due soon or today, the result of automatic renewals, a hold waiting for pickup, and each checkout and return. "One e-mail for all" sends a single e-mail for the day instead of one per loan or hold.
+due-notices-language = Language of the library's messages
 due-notices-advance = E-mail before the due date
 due-notices-days = Days before
 due-notices-digest = One e-mail for all loans due that day

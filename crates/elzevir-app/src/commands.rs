@@ -773,6 +773,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::ForgetOwnHistory { .. } => "patrons.forget_own_history",
         PatronCommand::SetDueNotices { .. } => "patrons.set_due_notices",
         PatronCommand::SetAutoRenew { .. } => "patrons.set_auto_renew",
+        PatronCommand::SetNoticeLanguage { .. } => "patrons.set_notice_language",
         PatronCommand::SetGuarantors { .. } => "patrons.set_guarantors",
         PatronCommand::SetRelationships(_) => "patrons.set_relationships",
         PatronCommand::SetGuarantorView { .. } => "patrons.set_guarantor_view",

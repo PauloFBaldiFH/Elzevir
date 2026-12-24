@@ -1361,6 +1361,10 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 326: the changes refused by a full write queue, by day (system-health.md, item 14).
     include_str!("write_refusals.sql"),
+    // 327: the language of each patron's notices, a column that
+    // `notice_languages::add_patron_column` adds when missing, and the library's texts of the
+    // notices in other languages (notice-language.md, item 6).
+    include_str!("notice_languages.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1571,6 +1575,8 @@ const ENROLMENT_FEE_VERSION: i64 = 322;
 const SETTLED_LOSS_VERSION: i64 = 323;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
 const DESK_CHOICES_VERSION: i64 = 325;
+/// The migration of the language of the notices (W4-10).
+const NOTICE_LANGUAGES_VERSION: i64 = 327;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1916,6 +1922,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_long_overdue_column(connection)?;
             crate::circulation_settings::add_barcode_filter_column(connection)?;
         }
+        NOTICE_LANGUAGES_VERSION => crate::notice_languages::add_patron_column(connection)?,
         _ => {}
     }
     Ok(())
