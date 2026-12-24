@@ -1,3 +1,13 @@
+-- Undo migration 313 (the languages of the OPAC, whose columns go with `appearance` below).
+-- Undo migration 312 (the message of a renewed enrolment). The rebuilt tables stay: run again,
+-- it gives the same ones.
+-- Undo migration 311 (the choices about staff accounts).
+DROP TABLE staff_settings;
+-- Undo migration 310 (the second copy of a title, holds filled at check-in and what may be held).
+ALTER TABLE circulation_settings DROP COLUMN holds_on_damaged_items;
+ALTER TABLE circulation_settings DROP COLUMN holds_on_own_loans;
+ALTER TABLE circulation_settings DROP COLUMN fill_holds_at_checkin;
+ALTER TABLE circulation_settings DROP COLUMN allow_several_copies;
 -- Undo migration 309 (the lost Items).
 DROP INDEX IF EXISTS items_lost;
 -- Undo migration 308 (the history of the server's tasks).

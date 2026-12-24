@@ -235,6 +235,10 @@ pub enum ProfileRefusal {
     /// The branch no longer exists (item 33).
     #[error("unknown branch")]
     UnknownBranch,
+    /// The library chose that only who has the system permission changes the accounts and
+    /// profiles that have it, or gives it (item 48a).
+    #[error("only an account with the system permission changes one that has it")]
+    SystemProtected,
 }
 
 impl ProfileRefusal {
@@ -252,6 +256,7 @@ impl ProfileRefusal {
             Self::OwnReach => "staff-reach-own",
             Self::EmptyReach => "staff-reach-empty",
             Self::UnknownBranch => "staff-report-branch-gone",
+            Self::SystemProtected => "staff-system-protected",
         }
     }
 }

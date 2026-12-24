@@ -120,9 +120,19 @@ pub fn may_travel(
     from == to || !limits.contains(&TransferLimit { policy, from, to })
 }
 
+/// Whether an Item fills no hold at all: it is not for loan, or damaged in a library where
+/// `holds_on_damaged` is off. An Item on order (a negative status) may fill one.
+///
+/// Koha: `C4::Reserves::CheckReserves` (`AllowHoldsOnDamagedItems`; `TrapHoldsOnOrder` on).
+#[must_use]
+pub const fn kept_from_holds(not_for_loan: i64, damaged: bool, holds_on_damaged: bool) -> bool {
+    not_for_loan > 0 || (damaged && !holds_on_damaged)
+}
+
 /// The hold the Item answers, if any: a hold already set aside with it, or else the first
 /// hold in the queue the rules let it fill, passing over suspended holds and holds picked up
-/// where it may not travel from where it is. `queue` holds the Instance's holds.
+/// where it may not travel from where it is. `queue` holds the Instance's holds, and
+/// `kept_out` is [`kept_from_holds`] of the Item.
 ///
 /// Koha: `C4::Reserves::CheckReserves` and `_Findgroupreserve` (`suspend = 0`; without the
 /// holds queue, `LocalHoldsPriority`, item groups and hold groups; `TrapHoldsOnOrder` on).
@@ -132,9 +142,9 @@ pub fn hold_for_item(
     limits: &[TransferLimit],
     queue: &[QueuedHold],
     item: &HoldItem,
-    not_for_loan: i64,
+    kept_out: bool,
 ) -> Option<HoldMatch> {
-    if not_for_loan > 0 {
+    if kept_out {
         return None;
     }
     let mut candidates: Vec<&QueuedHold> = queue
@@ -273,6 +283,13 @@ pub enum HoldRefusal {
     /// could hold: the OPAC asks for a specific Item (Koha: `force_hold`).
     #[error("the patron must choose an item")]
     ItemChoiceRequired,
+    /// The Item is damaged and the library takes no hold on damaged Items (`damaged`).
+    #[error("the item is damaged")]
+    Damaged,
+    /// The patron has an Item of the Instance on loan, and the library takes no hold on it
+    /// then (`alreadypossession`).
+    #[error("the patron already has this title on loan")]
+    AlreadyLent,
 }
 
 impl HoldRefusal {
@@ -299,6 +316,8 @@ impl HoldRefusal {
             Self::OtherOnShelf => "itemsAvailable",
             Self::ItemChoiceNotAllowed => "itemHoldNotAllowed",
             Self::ItemChoiceRequired => "itemHoldRequired",
+            Self::Damaged => "damaged",
+            Self::AlreadyLent => "alreadypossession",
         }
     }
 }
@@ -372,7 +391,7 @@ pub enum HoldShelf {
     /// or in transit.
     Out,
     /// Lost, withdrawn, or with a positive "not for loan" value. A damaged Item is not out
-    /// of circulation (`AllowHoldsOnDamagedItems` on).
+    /// of circulation: [`ShelvedItem::kept_damaged`] says when it takes no hold.
     OutOfCirculation,
 }
 
@@ -383,6 +402,9 @@ pub struct ShelvedItem {
     pub item: HoldItem,
     /// Where it stands.
     pub shelf: HoldShelf,
+    /// Damaged, in a library that takes no hold on damaged Items (Koha:
+    /// `AllowHoldsOnDamagedItems` off).
+    pub kept_damaged: bool,
 }
 
 /// The value of `onshelfholds` (Koha: `get_onshelfholds_policy`, 0 without a rule). Koha
@@ -490,6 +512,9 @@ pub struct HoldRequestFacts<'a> {
     pub today: Date,
     /// Who places the hold: the patron, on the OPAC or the API, is held to `opacitemholds`.
     pub placer: HoldPlacer,
+    /// The patron has an Item of the Instance on loan, in a library that takes no hold on it
+    /// then (Koha: `AllowHoldsOnPatronsPossessions` off).
+    pub already_lent: bool,
 }
 
 /// Whether a hold of `target` for pickup at `pickup` can be placed.
@@ -521,6 +546,10 @@ pub fn check_hold(
         return Err(HoldRefusal::PickupNotValid);
     }
     check_patron(facts.patron, facts.holds.len(), settings)?;
+    // Koha: `CanBookBeReserved` asks it of the record before any of its Items.
+    if facts.already_lent && target == HoldTarget::Record {
+        return Err(HoldRefusal::AlreadyLent);
+    }
     if facts.placer == HoldPlacer::Patron
         && target == HoldTarget::Record
         && offered(facts).any(|(_, choice)| choice == OpacItemHolds::Forced)
@@ -530,7 +559,7 @@ pub fn check_hold(
     // `serves` above proves at least one Item is asked for, so `last` is always replaced.
     let mut last = HoldRefusal::PickupNotValid;
     for shelved in asked {
-        let checked = check_item(facts, &shelved.item, Some(pickup))
+        let checked = check_item(facts, shelved, Some(pickup))
             .and_then(|()| check_shelf(facts, shelved))
             .and_then(|()| check_choice(facts, shelved, target));
         match checked {
@@ -569,7 +598,7 @@ fn offered<'a>(
         .items
         .iter()
         .filter(|shelved| {
-            check_item(facts, &shelved.item, None)
+            check_item(facts, shelved, None)
                 .and_then(|()| check_shelf(facts, shelved))
                 .is_ok()
         })
@@ -630,7 +659,7 @@ fn any_on_shelf(facts: &HoldRequestFacts<'_>) -> bool {
         .items
         .iter()
         .filter(|shelved| shelved.shelf == HoldShelf::OnShelf)
-        .any(|shelved| check_item(facts, &shelved.item, None).is_ok())
+        .any(|shelved| check_item(facts, shelved, None).is_ok())
 }
 
 /// Whether the patron may place holds at all.
@@ -761,16 +790,23 @@ pub fn pickup_locations(
 /// limits are not checked.
 ///
 /// Koha: `C4::Reserves::CanItemBeReserved` (`IndependentBranches` off,
-/// `AllowHoldsOnDamagedItems` and `AllowHoldsOnPatronsPossessions` on, no age restriction,
-/// no recalls, no hold groups; every branch is a pickup location).
+/// no age restriction, no recalls, no hold groups; every branch is a pickup location).
 fn check_item(
     facts: &HoldRequestFacts<'_>,
-    item: &HoldItem,
+    ShelvedItem {
+        item, kept_damaged, ..
+    }: &ShelvedItem,
     pickup: Option<BranchId>,
 ) -> Result<(), HoldRefusal> {
+    if *kept_damaged {
+        return Err(HoldRefusal::Damaged);
+    }
     let holds = facts.holds;
     if holds.iter().any(|hold| hold.item == Some(item.id)) {
         return Err(HoldRefusal::ItemAlreadyOnHold);
+    }
+    if facts.already_lent {
+        return Err(HoldRefusal::AlreadyLent);
     }
     let scope = RuleScopeKey {
         branch: Some(facts.patron.branch),
@@ -928,7 +964,11 @@ mod tests {
     fn shelved(items: &[HoldItem], shelf: HoldShelf) -> Vec<ShelvedItem> {
         items
             .iter()
-            .map(|item| ShelvedItem { item: *item, shelf })
+            .map(|item| ShelvedItem {
+                item: *item,
+                shelf,
+                kept_damaged: false,
+            })
             .collect()
     }
 
@@ -950,6 +990,7 @@ mod tests {
             limits: &[],
             today: today(),
             placer: HoldPlacer::Staff,
+            already_lent: false,
         };
         check_hold(&facts, target, CENTRAL, &HoldSettings::default())
     }
@@ -977,13 +1018,13 @@ mod tests {
             queued(2, 2, None, None),
         ];
         assert_eq!(
-            hold_for_item(&[], &[], &queue, &book, 0),
+            hold_for_item(&[], &[], &queue, &book, false),
             Some(HoldMatch::Reserved(HoldId(2)))
         );
         // Only suspended holds: the Item answers none, as Koha's `CheckReserves`.
-        assert_eq!(hold_for_item(&[], &[], &queue[..1], &book, 0), None);
+        assert_eq!(hold_for_item(&[], &[], &queue[..1], &book, false), None);
         let item_level = [suspended(queued(3, 1, None, Some(1)))];
-        assert_eq!(hold_for_item(&[], &[], &item_level, &book, 0), None);
+        assert_eq!(hold_for_item(&[], &[], &item_level, &book, false), None);
     }
 
     #[test]
@@ -995,21 +1036,22 @@ mod tests {
             queued(3, 3, None, Some(1)),
         ];
         assert_eq!(
-            hold_for_item(&[], &[], &queue, &book, 0),
+            hold_for_item(&[], &[], &queue, &book, false),
             Some(HoldMatch::Reserved(HoldId(2)))
         );
         let waiting = [queued(4, 0, Some(Found::Waiting), Some(1)), queue[1]];
         assert_eq!(
-            hold_for_item(&[], &[], &waiting, &book, 0),
+            hold_for_item(&[], &[], &waiting, &book, false),
             Some(HoldMatch::Waiting(HoldId(4)))
         );
         assert_eq!(
-            hold_for_item(&[], &[], &queue, &book, 1),
+            hold_for_item(&[], &[], &queue, &book, kept_from_holds(1, false, true)),
             None,
             "not for loan"
         );
         assert_eq!(
-            hold_for_item(&[], &[], &queue, &book, -1).map(HoldMatch::hold),
+            hold_for_item(&[], &[], &queue, &book, kept_from_holds(-1, true, true))
+                .map(HoldMatch::hold),
             Some(HoldId(2))
         );
     }
@@ -1027,16 +1069,16 @@ mod tests {
         ];
         let home_only = [rule(RuleKind::Holdallowed, None, "from_home_library")];
         assert_eq!(
-            hold_for_item(&home_only, &[], &queue, &annex_book, 0),
+            hold_for_item(&home_only, &[], &queue, &annex_book, false),
             Some(HoldMatch::Reserved(HoldId(2)))
         );
         let at_home = [rule(RuleKind::HoldFulfillmentPolicy, None, "homebranch")];
         assert_eq!(
-            hold_for_item(&at_home, &[], &queue, &annex_book, 0),
+            hold_for_item(&at_home, &[], &queue, &annex_book, false),
             Some(HoldMatch::Reserved(HoldId(2)))
         );
         let none = [rule(RuleKind::Holdallowed, None, "not_allowed")];
-        assert_eq!(hold_for_item(&none, &[], &queue, &annex_book, 0), None);
+        assert_eq!(hold_for_item(&none, &[], &queue, &annex_book, false), None);
     }
 
     #[test]
@@ -1055,7 +1097,7 @@ mod tests {
             to: CENTRAL,
         }];
         assert_eq!(
-            hold_for_item(&[], &limits, &queue, &annex_book, 0),
+            hold_for_item(&[], &limits, &queue, &annex_book, false),
             Some(HoldMatch::Reserved(HoldId(2))),
             "the hold picked up where the item is"
         );
@@ -1064,11 +1106,11 @@ mod tests {
             ..limits[0]
         }];
         assert_eq!(
-            hold_for_item(&[], &other_policy, &queue, &annex_book, 0),
+            hold_for_item(&[], &other_policy, &queue, &annex_book, false),
             Some(HoldMatch::Reserved(HoldId(1)))
         );
         assert_eq!(
-            hold_for_item(&[], &limits, &queue[..1], &annex_book, 0),
+            hold_for_item(&[], &limits, &queue[..1], &annex_book, false),
             None
         );
     }
@@ -1093,6 +1135,7 @@ mod tests {
             limits,
             today: today(),
             placer: HoldPlacer::Staff,
+            already_lent: false,
         };
         let settings = HoldSettings::default();
         let only = lent(&[annex_book]);
@@ -1384,6 +1427,7 @@ mod tests {
             limits: &[],
             today: today(),
             placer: HoldPlacer::Staff,
+            already_lent: false,
         };
         check_hold(&facts, target, CENTRAL, &HoldSettings::default())
     }
@@ -1424,10 +1468,12 @@ mod tests {
             ShelvedItem {
                 item: item(1, CENTRAL, BOOK),
                 shelf: HoldShelf::OnShelf,
+                kept_damaged: false,
             },
             ShelvedItem {
                 item: item(2, CENTRAL, BOOK),
                 shelf: HoldShelf::Out,
+                kept_damaged: false,
             },
         ];
         assert_eq!(
@@ -1457,10 +1503,12 @@ mod tests {
             ShelvedItem {
                 item: item(1, ANNEX, DVD),
                 shelf: HoldShelf::OnShelf,
+                kept_damaged: false,
             },
             ShelvedItem {
                 item: item(2, CENTRAL, BOOK),
                 shelf: HoldShelf::Out,
+                kept_damaged: false,
             },
         ];
         let rules = [
@@ -1479,6 +1527,7 @@ mod tests {
             limits: &[],
             today: today(),
             placer: HoldPlacer::Staff,
+            already_lent: false,
         };
         assert_eq!(
             check_hold(
@@ -1544,6 +1593,7 @@ mod tests {
             limits: &[],
             today: today(),
             placer: HoldPlacer::Patron,
+            already_lent: false,
         })
     }
 
