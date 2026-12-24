@@ -11,7 +11,7 @@ use super::super::{assert_status, sign_in, start};
 use super::{STUDIO, keep, run, stacks};
 
 /// The value of an attribute of a tag, as text.
-fn attribute(tag: &str, name: &str) -> Option<String> {
+pub(super) fn attribute(tag: &str, name: &str) -> Option<String> {
     let value = tag.split_once(&format!(" {name}=\""))?.1;
     let value = value.split_once('"')?.0;
     let written = [
@@ -47,7 +47,7 @@ pub(super) fn pressed(page: &str, button: &str) -> String {
             }
             "button"
                 if text.trim() == button
-                    || (attribute(tag, "name").as_deref() == Some("cell")
+                    || (matches!(attribute(tag, "name").as_deref(), Some("cell" | "to"))
                         && attribute(tag, "value").as_deref() == Some(button)) =>
             {
                 send(attribute(tag, "value"));
