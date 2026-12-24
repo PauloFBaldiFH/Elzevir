@@ -258,6 +258,7 @@ Every write is a typed writer command (`WriteCommand::Catalog`) recorded in `aud
 | Merge Instances | `catalog.merge_instances` | `items.instance_id`, `instance_identifiers`. The source's `source_records` stay with its image | moved items' `952` appears in the destination record |
 | Delete a block | `catalog.delete_block { block, read, with_items, emptied }`, after its preview; Items alone, `catalog.delete_items` | the image goes to `deleted_hubs`, `deleted_works`, `deleted_instances` or `deleted_items`, and the row goes out | out of export and of the index while in the bin |
 | Change a property in many records | `catalog.open_batch` and `catalog.change_batch`, in slices, after the preview ([record batches](specs/catalog/record-batches.md)) | what the edit of that field writes, `record_batches`, `record_batch_rows` | that of the edit of the field, in each record |
+| Undo a change of many records | `catalog.undo_batch`, in slices, by the number of the batch ([record batches](specs/catalog/record-batches.md#undoing-pr-3)) | what the edit of that field writes, `record_batches`, `record_batch_rows` | that of the change |
 | Restore from the bin | `catalog.restore { entity, items }` | the row is written back from its image, with everything linked to it | eligible for export again, as it was |
 
 Integrity rules all run in the command:

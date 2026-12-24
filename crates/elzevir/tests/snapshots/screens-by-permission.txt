@@ -18,6 +18,7 @@
 /equipe/acervo/nova: cataloguing
 /equipe/acervo/registros-minimos: cataloguing
 /equipe/acervo/registros/lote: cataloguing
+/equipe/acervo/registros/lotes: cataloguing
 /equipe/admin: system circulation_policy money_policy privacy_policy notices_policy catalog_policy catalog_servers staff_accounts purchase_suggestions currencies vendors contracts budgets funds all_funds orders all_orders invoices reopen_invoices merge_invoices delete_invoices receive cataloguing circulation_back_office edit_patrons serial_settings
 /equipe/admin/aparencia: opac_appearance
 /equipe/admin/aparencia/historico: opac_appearance

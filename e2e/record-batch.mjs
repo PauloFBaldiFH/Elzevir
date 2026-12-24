@@ -4,8 +4,9 @@
 // bar of the selection opens the page with the records chosen; the property, the action and
 // the value are given by keyboard in the fields of the record form; the preview writes
 // nothing and takes the focus; what is typed after it takes it away; a record changed
-// meanwhile writes nothing and brings the new count; the result is a page of its own; and
-// leaving with something typed asks first.
+// meanwhile writes nothing and brings the new count; the result is a page of its own;
+// leaving with something typed asks first; and a batch found in the list is undone by its
+// number, but for the record corrected by hand since.
 //
 // Usage: node record-batch.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -164,6 +165,22 @@ async function check(name, browser, base, dir) {
   await seen(page.locator("main"), "3 records changed", "the subject added");
   const subjects = db.prepare("SELECT count(*) AS total FROM work_subjects").get().total;
   assert.equal(subjects, 3, `${name}: each Work has the subject`);
+
+  // The first batch is found in the list by its number and undone by keyboard; a record
+  // corrected by hand since stays, and is named.
+  db.exec("UPDATE instances SET publisher = 'Outra', row_version = row_version + 1 WHERE title = 'Mapa da serra'");
+  await page.getByRole("link", { name: "Changes in many records" }).click();
+  await seen(page.locator("main"), "2 batches", "the list");
+  await page.locator("tbody th a", { hasText: /^1$/ }).focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("link", { name: "Undo this batch…" }).focus();
+  await page.keyboard.press("Enter");
+  await seen(page.locator("main"), "1 record goes back", "what undoing does");
+  assert.ok(await focused("main form button"), `${name}: the focus is on the button`);
+  await page.keyboard.press("Enter");
+  await seen(page.locator("main"), "Undone by admin", "the batch undone");
+  await seen(page.locator("main"), "Records that stayed as they were", "the one that stayed");
+  assert.deepEqual(publishers(db), ["Ed. Azul", "Outra", "Editora Azul"], `${name}: only what the batch had written went back`);
   assert.deepEqual(errors, [], `${name}: no script error`);
   db.close();
   await context.close();
