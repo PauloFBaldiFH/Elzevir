@@ -14,6 +14,7 @@ use super::merge_pages::numbered;
 use crate::{assert_status, library, open, request, sign_in, start, stock};
 
 const PAGE: &str = "/equipe/acervo/registros/lote";
+const LIST: &str = "/equipe/acervo/registros/lotes";
 const PREVIEW: &str = "/equipe/acervo/registros/lote/previa";
 
 /// Correct the publisher "Garnier", which the fictitious records have.
@@ -260,6 +261,84 @@ fn the_records_come_from_a_search_or_a_list_and_what_is_no_change_is_refused() {
         ..cat
     };
     assert_status(&forged.preview(&which, hide), 403);
+    drop(server);
+    open(data.path()).shutdown().unwrap();
+}
+
+#[test]
+fn a_batch_is_found_in_the_list_and_undone_by_its_number() {
+    let data = tempfile::tempdir().unwrap();
+    let ([one, other], which) = two(data.path());
+    let (server, address) = start(data.path());
+    let cat = Cataloguer::at(address, &which);
+    says(&cat.get(LIST), &["No batch yet"]);
+    cat.confirm(&which, PUBLISHER, &cat.preview(&which, PUBLISHER));
+    // One of the two is corrected by hand afterwards.
+    let only = which.split_once('&').unwrap().1;
+    let by_hand = PUBLISHER
+        .replace("Garnier\",\"with", "Livraria Garnier\",\"with")
+        .replace("\"with\":\"Livraria Garnier", "\"with\":\"B. L. Garnier");
+    cat.confirm(only, &by_hand, &cat.preview(only, &by_hand));
+
+    says(
+        &cat.get(LIST),
+        &[
+            "2 batches",
+            "2 of 2 records changed",
+            "1 of 1 records changed",
+        ],
+    );
+    let batch = format!("{PAGE}/1");
+    says(&cat.get(&batch), &["Undo this batch…"]);
+    let undoing = format!("{batch}/desfazer");
+    let page = cat.get(&undoing);
+    says(
+        &page,
+        &[
+            "Undo batch 1",
+            "1 record goes back",
+            "Undo in 1 record<",
+            "Someone changed it in the meantime",
+        ],
+    );
+    let press = |token: &str| {
+        let form = "Content-Type: application/x-www-form-urlencoded\r\n";
+        let headers = format!("{}{form}", cat.session);
+        let body = format!("csrf={token}");
+        crate::send(address, "POST", &undoing, &headers, &body)
+    };
+    assert_status(&press("outro"), 403);
+    let (first, second) = (version(data.path(), one), version(data.path(), other));
+    let done = press(crate::csrf(&page));
+    assert_status(&done, 303);
+    assert!(done.contains(&format!("location: {batch}\r\n")), "{done}");
+    assert_eq!(version(data.path(), one), first + 1);
+    assert_eq!(version(data.path(), other), second);
+    let page = cat.get(&batch);
+    says(
+        &page,
+        &[
+            "Undone by cat, on",
+            "1 record went back",
+            "Records that stayed",
+        ],
+    );
+    assert!(!page.contains("Undo this batch"), "{page}");
+    // Asked again, there is nothing: the page of the batch says it was undone.
+    assert_status(&cat.get(&undoing), 303);
+    assert_status(&press(&cat.token), 303);
+    says(&cat.get(LIST), &["Undone; 2 of 2 records had changed"]);
+    let history = cat.get(&format!("/equipe/acervo/instancia/{one}/historico"));
+    says(&history, &["Undid batch 1", "Changed in batch 1"]);
+
+    // The second batch goes back whole, and one with nothing that can go back has no button.
+    let page = cat.get(&format!("{PAGE}/2/desfazer"));
+    says(&page, &["Undo in 1 record<"]);
+    let desk = format!("{}Accept: text/html\r\n", sign_in(address, "cir"));
+    for path in [LIST, &undoing] {
+        assert_status(&request(address, "GET", path, &desk, ""), 403);
+    }
+    assert_status(&cat.get(&format!("{PAGE}/999/desfazer")), 404);
     drop(server);
     open(data.path()).shutdown().unwrap();
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Changing one property in many records at once (docs/specs/catalog/record-batches.md,
-//! items 26 to 33).
+//! items 26 to 41).
 
 use askama::Template;
 
@@ -158,4 +158,73 @@ pub struct RecordBatchResult<'a> {
     pub stopped: Option<String>,
     /// The records it left.
     pub left: Vec<RecordBatchLeft>,
+    /// Who undid it and when.
+    pub undone: Option<String>,
+    /// How many records went back, when any undoing began.
+    pub back: Option<String>,
+    /// Where it is undone; `None` when there is nothing to undo.
+    pub undo_url: Option<String>,
+    /// The records that stayed as they were at the undoing.
+    pub stayed: Vec<RecordBatchLeft>,
+    /// The ones that went back without something no longer there.
+    pub partly: Vec<RecordBatchLeft>,
+}
+
+/// What undoing a batch would do (item 38).
+#[derive(Template)]
+#[template(path = "staff_record_batch_undo.html")]
+pub struct RecordBatchUndo<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// "Undo batch 12".
+    pub title: String,
+    /// The change, in one sentence.
+    pub said: String,
+    /// Who asked for the batch and when.
+    pub who: String,
+    /// That the undoing stopped midway.
+    pub problem: Option<String>,
+    /// How many records go back; `None` when none can.
+    pub back: Option<String>,
+    /// The button's text.
+    pub button: Option<String>,
+    /// Where the button goes.
+    pub endpoint: String,
+    /// The page of the batch.
+    pub batch_url: String,
+    /// The records that stay as they are.
+    pub left: Vec<RecordBatchLeft>,
+}
+
+/// A batch in the list of them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordBatchListed {
+    /// Its page.
+    pub href: String,
+    /// Its number.
+    pub number: i64,
+    /// The change, in one sentence.
+    pub said: String,
+    /// Who asked and when.
+    pub who: String,
+    /// How many records it changed, and whether it stopped or was undone.
+    pub state: String,
+}
+
+/// The list of the batches (item 41).
+#[derive(Template)]
+#[template(path = "staff_record_batches.html")]
+pub struct RecordBatches<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// How many there are.
+    pub summary: String,
+    /// The ones of this page.
+    pub rows: Vec<RecordBatchListed>,
+    /// The page before.
+    pub previous_url: Option<String>,
+    /// The page after.
+    pub next_url: Option<String>,
 }

@@ -117,6 +117,7 @@ mod fund_form;
 mod fund_uses;
 mod funds;
 mod generated;
+mod gift_accept;
 mod gift_titles;
 mod gifts;
 mod history;
@@ -263,6 +264,7 @@ mod quality_rules;
 mod quick_labels;
 mod record_batch_words;
 mod record_batches;
+mod record_batches_done;
 mod record_comparing;
 mod record_defaults;
 mod record_duplicates;
@@ -2644,6 +2646,7 @@ fn block_routes() -> Router<AppState> {
         .merge(block_deletion::routes())
         .merge(record_merging::routes())
         .merge(record_batches::routes())
+        .merge(record_batches_done::routes())
         .merge(record_duplicates::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
