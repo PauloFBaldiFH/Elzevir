@@ -32,6 +32,7 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
    | `covers` | Covers looked up in the outside sources ([covers](../catalog/covers.md), item 21) | hourly | the library chose no source |
    | `backup` | The backup on the server ([scheduling and history](scheduler.md)) | on the chosen days | only when asked, if no day was chosen |
    | `remote_copy` | The copy of the backup that leaves the computer (scheduler) | after the backup, or by its own plan | the library chose no place |
+   | `restore_rehearsal` | The last backup opened aside, to prove that it can be restored (item 24) | every 30 days | no backup was made on this server yet |
 
 3. **The rules do not change.** A task runs the same command as before, in the same order, with the same clock and time zone as parameters. This item only records it.
 4. **What is not here.** The sending of notices that already wait is continuous, and the [notice center](../circulation/notices.md) shows it. The search index follows each change (item 22).
@@ -72,6 +73,10 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
     - The page names no folder, address, account or file. The panel does, for whoever looks after the server.
 22. **The search index** follows each change within seconds, so it has no runs and no button. The page says how many changes are still on their way, and it needs attention when the last try failed. The desk goes on working by barcode.
 23. **Covers** is a task like the others. The covers found are what it handled, and the titles looked up without one are what it had to leave. A run fails when no source answered; one that stops at its number of requests is done, and the next goes on from there.
+24. **The restore rehearsal.** A backup nobody ever opened is a hope. Once every 30 days, and whenever somebody asks, the server takes the last backup with all the data and does what a restore does up to the point of changing the library: it checks every file against its digest, checks the database whole, opens it with the version that runs, which brings an older one to this version, and counts its records, which are what it handled. Then it deletes what it opened.
+    - It happens in a private folder beside the data, and the library's own data is never touched. The files of the repository are compared as they are read, and not written, so it takes the space of the database and not of everything.
+    - It fails when the backup is damaged, is gone, does not open, or there is no room for it. The server tries again the next day, and not every hour, because it is long work. It is late two days after its 30.
+    - It does not rebuild the search index, which a restore makes again, and it does not open the copy that left the computer.
 
 ## 2. Origin in Koha
 

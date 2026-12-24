@@ -290,6 +290,7 @@ async fn count(
             .map(|(count, href)| (count, Some(href))),
         Count::PastBin => crate::bin_period::pending(state).await,
         Count::LateTasks => own(crate::tasks::late_count(state).await),
+        Count::HealthTroubles => own(crate::system_health::troubled_count(state).await),
         Count::DuplicateRecords => own(crate::record_duplicates::opening_count(state).await),
         Count::StagedBatches => own(crate::importing::library_count(state, session).await),
         Count::AuthorityImports => {
@@ -423,6 +424,7 @@ mod tests {
             Count::SharedIdentifiers,
             Count::PastBin,
             Count::LateTasks,
+            Count::HealthTroubles,
             Count::DuplicateRecords,
             Count::StagedBatches,
             Count::AuthorityImports,
