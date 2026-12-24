@@ -309,6 +309,7 @@
     { "route": "/equipe/acervo/nova/obra-principal", "serves": "/equipe/acervo/nova" },
     { "route": "/equipe/acervo/exemplar/{id}/campos", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/exemplar/{id}/mover", "serves": "/equipe/acervo" },
+    { "route": "/equipe/acervo/exemplares/conferencia", "serves": "/equipe/acervo/exemplares" },
     { "route": "/equipe/acervo/exemplares/codigos", "serves": "/equipe/acervo/exemplares/lote" },
     { "route": "/equipe/acervo/matriz/{id}/campos", "serves": "/equipe/acervo" },
     { "route": "/equipe/acervo/matriz/{id}/exclusao", "serves": "/equipe/acervo" },
