@@ -1404,6 +1404,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 340: what each version of this installation had (what-changed.md, items 1 to 5).
     include_str!("what_changed.sql"),
+    // 341: the sets offered for harvest and what is in each (oai-pmh.md, items 11 to 11h).
+    include_str!("oai_sets.sql"),
 ];
 
 /// The migration that creates `match_keys`.

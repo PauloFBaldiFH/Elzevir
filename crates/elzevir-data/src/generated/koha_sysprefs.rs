@@ -3036,14 +3036,14 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "OAI-PMH:AutoUpdateSetsEmbedItemData",
         default: "0",
         field: None,
         secret: false,
-        destination: SysprefDestination::Config,
+        destination: SysprefDestination::Fixed,
     },
     KohaSyspref {
         name: "OAI-PMH:ConfFile",

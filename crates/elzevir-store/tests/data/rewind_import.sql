@@ -1,3 +1,7 @@
+-- Undo migration 341 (the sets offered for harvest).
+DROP TABLE oai_sets_read;
+DROP TABLE oai_set_records;
+DROP TABLE oai_sets;
 -- Undo migration 340 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;
