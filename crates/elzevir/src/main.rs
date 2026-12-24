@@ -1191,7 +1191,7 @@ fn public_catalog(
 
 /// The OAI-PMH repository and the SRU server that `[oai]` and `[sru]` turn on.
 fn public_services(
-    loaded: &config::Loaded,
+    (settings, loaded): (&server_config::Settings, &config::Loaded),
     catalog: &Arc<dyn elzevir_app::oai::OaiCatalog>,
     index: &Arc<TantivyIndex>,
     instance: &str,
@@ -1203,7 +1203,7 @@ fn public_services(
         loaded
             .oai
             .as_ref()
-            .map(|settings| oai_config::repository(settings, catalog, instance)),
+            .map(|oai| oai_config::repository(oai, settings, catalog, instance)),
         loaded
             .sru
             .as_ref()
@@ -1441,7 +1441,7 @@ fn serve_controlled(
         let sources = source_servers(&store, data_dir, &loaded)?;
         let background = Background::from(&loaded);
         let catalog = public_catalog(&store, settings);
-        let (oai, sru) = public_services(&loaded, &catalog, &index, &instance);
+        let (oai, sru) = public_services((settings, &loaded), &catalog, &index, &instance);
         let listeners = Listeners::open(&loaded, (&store, &catalog), &index, &instance)?;
         let kept = (
             loaded.retention.reading_history_days,

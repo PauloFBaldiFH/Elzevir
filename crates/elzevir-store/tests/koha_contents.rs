@@ -17,6 +17,7 @@ use elzevir_app::contents::{
 use elzevir_app::koha_migration::{ContentLeftover, KohaContentsMigrated, KohaPlan, plan};
 use elzevir_app::page_address::PageSlug;
 use elzevir_app::patrons::PatronCommand;
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::PatronId;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Timestamp;
@@ -139,7 +140,7 @@ fn news_and_pages_arrive_with_their_images_kept_once() {
             replaced: 0,
             images_added: 2,
             images_known: 1,
-            without_author: 0,
+            ..KohaContentsMigrated::default()
         }
     );
     let contents = store.contents().unwrap();
@@ -426,4 +427,41 @@ fn the_blocks_show_where_and_in_the_order_koha_shows_them_on_the_same_day() {
             .unwrap()
             .is_empty()
     );
+}
+
+#[test]
+fn a_text_in_another_language_arrives_with_its_images_and_a_second_run_replaces_it() {
+    // docs/specs/opac/language.md, item 25.
+    let (_dir, store) = store();
+    let one = png(1);
+    let dump = dump().replace(
+        "  (3,13,",
+        &format!(
+            "  (4,11,'Renovation','<p>New front <img src=\"data:image/png;base64,{one}\" \
+             alt=\"Front\"></p>','en'),\n  (3,13,"
+        ),
+    );
+    let plan = plan(
+        dump.as_bytes(),
+        date(2026, 12, 6),
+        &TimeZone::get("America/Sao_Paulo").unwrap(),
+    )
+    .unwrap();
+    people(&store, &plan);
+    for replaced in [0, 2] {
+        let done = migrate(&store, &plan).unwrap();
+        assert_eq!((done.translations, done.replaced), (1, replaced));
+        let news = store.koha_content(11).unwrap().unwrap();
+        let written = store.translations(news).unwrap();
+        assert_eq!(written.len(), 1);
+        assert_eq!(written[0].language, Language::English);
+        assert_eq!(written[0].said.title.as_str(), "Renovation");
+        assert_eq!(
+            written[0].said.body.stored(),
+            "New front ![Front](/media/1)"
+        );
+        assert_eq!(written[0].author.as_deref(), Some("ana"));
+        let page = store.koha_content(12).unwrap().unwrap();
+        assert_eq!(store.translations(page).unwrap(), []);
+    }
 }

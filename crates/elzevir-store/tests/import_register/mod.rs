@@ -12,6 +12,8 @@ use elzevir_domain::catalog::{BatchId, MatchRule};
 use elzevir_store::{CommandFailed, ElzevirStore};
 use jiff::Timestamp;
 
+mod undoing;
+
 use super::{STAFF_EXPORT, count, edited, ready, records, texts, without_items};
 
 const AT: &str = "2026-12-23T15:00:00Z";

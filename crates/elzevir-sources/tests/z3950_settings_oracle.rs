@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The query a Z39.50 server with attributes of its own is asked, against the messages
 //! Koha 26.05 sent for the same servers and the same words
-//! (docs/specs/catalog/copy-cataloging.md, items 10b and 12), and the greeting of those with
-//! a login. Recorded with
+//! (docs/specs/catalog/copy-cataloging.md, items 10b and 12), the greeting of those with a
+//! login, and the query of an SRU server for each field of Koha's form (item 16c). Recorded
+//! with
 //! `tools/koha-parity/record_server_settings.pl`.
 #![allow(
     clippy::unwrap_used,
@@ -10,14 +11,15 @@
     reason = "integration test over a recording"
 )]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 
-use elzevir_app::drafts::DraftField;
+use elzevir_app::drafts::{DraftField, DraftQuery, TypedQuery};
 use elzevir_app::source_servers::{
     PasswordState, QueryAttributes, QuerySettings, ServerLogin, ServerPassword,
 };
 use elzevir_sources::Credentials;
 use elzevir_sources::ber::{self, Element};
+use elzevir_sources::cql;
 use elzevir_sources::z3950::{init_request, search_request_of};
 
 const RECORDED: &str = include_str!("data/z3950-settings-oracle.tsv");
@@ -34,6 +36,13 @@ const ATTRIBUTES: [(&str, &str); 4] = [
 fn typed(koha: &str) -> (DraftField, &'static str) {
     match koha {
         "title" => (DraftField::Title, "Dom Casmurro"),
+        "issn" => (DraftField::Issn, "0000-0019"),
+        "publicationyear" => (DraftField::Year, "1899"),
+        "subject" => (DraftField::Subject, "Ciume"),
+        "lccall" => (DraftField::LcCallNumber, "PQ9697.M18"),
+        "controlnumber" => (DraftField::ControlNumber, "000123"),
+        "dewey" => (DraftField::Dewey, "869.3"),
+        "stdid" => (DraftField::StandardIdentifier, "9788535902771"),
         "isbn" => (DraftField::Isbn, "9788535902771"),
         "author" => (DraftField::Author, "Assis"),
         "srchany" => (DraftField::Any, "Capitu"),
@@ -122,5 +131,62 @@ fn each_server_is_asked_the_query_koha_sent() {
         assert_eq!(query(&ours), query(&bytes(message)), "{server}: {fields}");
         compared += 1;
     }
-    assert_eq!(compared, 23);
+    assert_eq!(compared, 31);
+}
+
+/// The indexes each fictional SRU server had in Koha.
+fn indexes(server: &str) -> HashMap<DraftField, String> {
+    let named: &[(DraftField, &str)] = match server {
+        "some" => &[
+            (DraftField::Isbn, "bath.isbn"),
+            (DraftField::Any, "cql.anywhere"),
+            (DraftField::Year, "dc.date"),
+            (DraftField::Subject, "dc.subject"),
+        ],
+        "short" => &[
+            (DraftField::Title, "dc.title"),
+            (DraftField::StandardIdentifier, "dc.identifier"),
+        ],
+        "none" => &[],
+        other => panic!("{other} was not asked"),
+    };
+    named
+        .iter()
+        .map(|(field, index)| (*field, (*index).to_owned()))
+        .collect()
+}
+
+#[test]
+fn each_sru_server_is_asked_the_words_koha_wrote() {
+    let mut compared = 0;
+    for line in RECORDED.lines().filter(|line| line.starts_with("cql\t")) {
+        let cells: Vec<&str> = line.split('\t').collect();
+        let [_, server, names, koha] = cells[..] else {
+            panic!("{line}");
+        };
+        let words: Vec<_> = names.split(',').map(typed).collect();
+        let word = |field| {
+            let mut words = words.iter();
+            words
+                .find(|(other, _)| *other == field)
+                .map_or("", |(_, word)| word)
+        };
+        let query = DraftQuery::new(&TypedQuery {
+            isbn: word(DraftField::Isbn),
+            issn: word(DraftField::Issn),
+            title: word(DraftField::Title),
+            author: word(DraftField::Author),
+            any: word(DraftField::Any),
+            year: word(DraftField::Year),
+            subject: word(DraftField::Subject),
+            lc_call_number: word(DraftField::LcCallNumber),
+            dewey: word(DraftField::Dewey),
+            control_number: word(DraftField::ControlNumber),
+            standard_identifier: word(DraftField::StandardIdentifier),
+        })
+        .unwrap();
+        assert_eq!(cql(&query, &indexes(server)), koha, "{server}: {names}");
+        compared += 1;
+    }
+    assert_eq!(compared, 33);
 }

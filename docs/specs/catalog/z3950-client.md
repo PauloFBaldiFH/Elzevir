@@ -28,7 +28,7 @@ The task has two parts, each in its own PR:
 6. **Search**: database(s) from configuration, result set `default`, `smallSetUpperBound = 0`, `largeSetLowerBound = 1`, `mediumSetPresentNumber = 0` (search returns no records, which come in Present), and the Type-1 (RPN) query with the Bib-1 attribute set.
 7. **Type-1 query**, following Koha's rule (`C4::Breeding::_bib_build_query` and `_build_query`):
    1. filled-in fields in alphabetical order by their Koha names (`author`, `isbn`, `issn`, `srchany`, `title`; Elzevir's `any` is Koha's `srchany`);
-   2. each with Koha's attributes: ISBN `1=7 5=1`, ISSN `1=8 5=1`, title `1=4`, author `1=1003`, any field `1=1016`. A server may have its own ([copy cataloging](copy-cataloging.md), item 12);
+   2. each with Koha's attributes: ISBN `1=7 5=1`, ISSN `1=8 5=1`, title `1=4`, author `1=1003`, any field `1=1016`, and the rest of Koha's form ([copy cataloging](copy-cataloging.md), items 16c and 16d): year `1=31`, subject `1=21`, LC call number `1=16 2=3 3=1 4=1 5=1 6=1`, Dewey `1=16`, control number `1=12`, standard number `1=1007`. A server may have its own ([copy cataloging](copy-cataloging.md), item 12);
    3. terms joined by left-associative `and`, as in Koha's PQF `@and @and t1 t2 t3`: `(t1 and t2) and t3`;
    4. the term is sent as `general` (byte string) in UTF-8, with ISBN already normalized ([draft sources](draft-sources.md), item 7).
 8. **Search response**: total records, search status, and the diagnostic if present (Bib-1 condition number and additional text).
