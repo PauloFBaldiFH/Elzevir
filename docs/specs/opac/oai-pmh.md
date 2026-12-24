@@ -46,11 +46,22 @@ An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the
 ### Verbs
 
 9. **Identify**: `repositoryName`, `baseURL`, `protocolVersion` 2.0, `adminEmail` (one per address), `earliestDatestamp` (earliest date from item 7, or `0001-01-01T00:00:00Z` when there are no records, as in Koha), `deletedRecord` `persistent`, and `granularity` `YYYY-MM-DDThh:mm:ssZ`. It has no `description`, as in Koha, and no `compression`.
-10. **ListMetadataFormats**: `oai_dc`, `marc21`, and `marcxml`, in that order, with Koha schemas and namespaces. With `identifier`, return the same list for an existing record or `idDoesNotExist`.
-11. **ListSets**: `noSetHierarchy` because v0 has no sets. `set` in `ListIdentifiers` or `ListRecords` also gives `noSetHierarchy`.
+10. **ListMetadataFormats**: `oai_dc`, `marc21`, and `marcxml`, in that order, with the namespace and the schema of each, then `bibframe` (item 16a), with the namespace of the ontology and the schema the Open Archives Initiative publishes for RDF, `http://www.openarchives.org/OAI/2.0/rdf.xsd`. With `identifier`, return the same list for an existing record or `idDoesNotExist`.
+11. **ListSets**: every set the library offers (items 11a to 11h), in `setSpec` order and in one answer: `setSpec`, `setName` and, for each paragraph of the description, a `dc:description` in one `setDescription`. A library with no sets answers `noSetHierarchy`, here and to `set` in a list. A `resumptionToken` here gives `badResumptionToken`, since none is ever sent.
 12. **GetRecord** (`identifier`, `metadataPrefix`): the record in the requested format. A hidden record returns only the deleted header. A missing record gives `idDoesNotExist`.
-13. **ListIdentifiers** and **ListRecords** (`metadataPrefix`, `from`, `until`, `set`, or just `resumptionToken`): records dated between `from` and `until` inclusive, **in ID order**, up to `max_count` per response. A date-only `from` means `T00:00:00Z` and a date-only `until` means `T23:59:59Z`, as in Koha's `ResumptionToken`. No records gives `noRecordsMatch`.
+13. **ListIdentifiers** and **ListRecords** (`metadataPrefix`, `from`, `until`, `set`, or just `resumptionToken`): records dated between `from` and `until` inclusive, **in ID order**, up to `max_count` per response. With `set`, only the records of that set (item 11c). A date-only `from` means `T00:00:00Z` and a date-only `until` means `T23:59:59Z`, as in Koha's `ResumptionToken`. No records gives `noRecordsMatch`.
 14. **Continuation**: when more records remain, the response ends with `<resumptionToken cursor="N">`, where `N` is the number of records already returned in earlier responses. The token follows Koha's form, `<prefixo>/<cursor>/<from>/<until>/<set>/<próximo id>`, and only carries state. The next page rereads the database starting at the next ID, so a record that changes during harvest appears with its new date. On the last page of a continued list, the token is empty (`<resumptionToken cursor="N"/>`), as the protocol requires. An unreadable token, unknown prefix, negative cursor or ID, or more than 512 characters gives `badResumptionToken`.
+
+### Sets
+
+11a. A **set** (`W4-17`) has a `setSpec`, a name, a description (optional, its paragraphs separated by an empty line) and a **search of the OPAC**, written as the OPAC's address carries it (`q=…&f=…`). The `setSpec` has up to 80 characters, as in Koha: levels separated by `:`, each of letters without accents, digits and `-_.!~*'()`. The name has up to 200 characters and the description up to 4,000. A library keeps up to 200 sets.
+11b. **What is in it.** The records the public finds with that search, no more and no less: a digital collection (`escopo=repositorios&f=digital_collection:…`), a branch (`f=branch:…`), a type of content (`f=content:…`) and any saved search are the same one rule, and what the OPAC does not show is in no set. The order of the search (`sort`) is ignored. A search the OPAC would only partly read (a filter or a field it does not have, a year that is not one, the repository's scope where there is no repository) or that would list the whole catalog **changes nothing in the set**, which would otherwise hold more than the library chose.
+11c. **Listing and leaving.** `set=a` brings the records of `a` and of every set below it (`a:b`). The header of a record names each set it is in. The records of a set stay written, so one that leaves it goes out in the lists of that set as **deleted**, with only the set asked for in its header and the date it left, for as long as it stays out, while the whole repository still has it. Entering or leaving also moves the record's own datestamp (item 7), because its header changed. A header deleted for the whole repository (items 8 and 8a) names no set outside the list of one.
+11d. **When it is read.** Before an answer to a request with no `resumptionToken`, and only when the search index or a set changed since the last reading. It is written through the writer, at most 2,000 records at a time, so that no desk waits for a large set. The sets are therefore as recent as the OPAC's search, with nothing to schedule. An index being filled again has less than the catalog, so until it reaches the point of the last reading the sets stay as they are. A record hidden meanwhile goes out as deleted at once, before the index knows it (item 8).
+11e. **When the reading fails**, the answer has the sets as last read, and the log says why (`oai.sets_unread`). A harvest does not stop for it.
+11f. **An empty set** is in `ListSets`, and listing it gives `noRecordsMatch`, as does a set that does not exist where others do.
+11g. **A set deleted**, or given another `setSpec`, moves the datestamp of its records. A harvest of it under way gets `badResumptionToken`, and starts again. The protocol has no way to announce a set that ended; its records stay in the repository.
+11h. **Who changes them.** The permission is the one of the catalog's policies (`catalog_policy`; Koha: `parameters.manage_oai_sets`). Refusals name what is wrong: a `setSpec` the protocol does not take or that another set has, a name that is empty or too long, a long description, a search that cannot be read, more sets than the limit, a set that no longer exists, and one changed meanwhile. What people change is in the History of the settings; what the server reads again is logged with counts only. Until the screen of the sets (the next part of `W4-17`) there is no way to make one but the command.
 
 ### Metadata
 
@@ -70,10 +81,16 @@ An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the
     - `dc:rights`: first `$a` from each `506` and each `540`.
     Join subfields with one space. Fields repeat in record order within each tag. Omit elements that would be empty.
 
+16a. `bibframe` is the record **as the catalog holds it** (`W4-17`), in RDF/XML: one `rdf:RDF` with the Work and the Instance the [export](../catalog/complete-bibframe.md) writes (item 28), never made from the MARC. It carries `xsi:schemaLocation`, so that a response with it validates. What the public does not see stays out:
+    - the **Items**, as in `marc21` and `marcxml` (item 15), and the subscriptions' summary holdings, which hold the staff's notes;
+    - a link to a part or a host (`bf:hasPart`, `bf:partOf`) that is hidden from the OPAC or deleted.
+    The covers are there, and so is the published deposit with its public files and its digital collections, as an open access `bf:Item` ([deposit](../repository/deposit.md), items 23 to 25).
+    The IRIs start at `server.iri_base`, as in the staff's export, or else at `/bibframe` under `server.public_address`, or else under the host of the repository's `base_url`. They never follow the host of the request: a harvester keeps what it read.
+
 ### Limits, logging, and performance
 
 17. A response has at most `max_count` records. A request never reads more than `max_count + 1` rows per page. Each record's date comes from the same page query. Its MARC is built one at a time, with no whole page kept in memory beyond the response.
-18. Database failure gives **503** with short text, as in OPAC. Failure building a record (invalid MARC) returns the record as deleted and logs the error so harvesting can continue.
+18. Database failure gives **503** with short text, as in OPAC. Failure building a record (invalid MARC) returns the record as deleted and logs the error so harvesting can continue. `bibframe` does not go through MARC, so such a record still goes out in it.
 19. Each request logs `oai.request` with verb, format, outcome (`answered`, an OAI error code, or `unavailable`), and records returned, without the client address.
 
 ## 2. Origin in Koha
@@ -81,10 +98,14 @@ An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the
 - `opac/oai.pl` and `Koha::OAI::Server::Repository` (validation by `HTTP::OAI::Repository::validate_request`, formats `oai_dc`, `marc21`, `marcxml`, `OAI-PMH:archiveID`, `OAI-PMH:MaxCount`, `OAI-PMH:DeletedRecord`).
 - `Koha::OAI::Server::Identify`, `ListMetadataFormats`, `ListSets`, `GetRecord`, `ListBase` (`ListIdentifiers`, `ListRecords`), `ResumptionToken`, and `DeletedRecord`.
 - `Koha::OAI::Server::Repository::get_biblio_marcxml`: a record suppressed in OPAC or hidden by `OpacHiddenItems` is returned as deleted without metadata.
+- `C4::OAI::Sets` and `misc/migration_tools/build_oai_sets.pl`.
 - `koha-tmpl/intranet-tmpl/prog/en/xslt/MARC21slim2OAIDC.xsl` and `subfieldSelect` from `MARC21slimUtils.xsl`.
 - Intentional differences:
   - typed configuration in `elzevir.toml` with explicit `base_url` instead of building the address from the request;
-  - no sets (`oai_sets`) or extra formats file (`OAI-PMH:ConfFile`) in v0;
+  - a set is an OPAC search, where Koha has rules on MARC fields (`oai_sets_mappings`), which can hold records the OPAC hides and are only read again by `build_oai_sets.pl` or `OAI-PMH:AutoUpdateSets`; here they are always as recent as the search. In Koha a record that leaves a set just stops being listed in it, and its date does not move (`Koha::OAI::Server::ListBase`), so a harvester that asks only for what changed keeps it; here it goes out as deleted from the set;
+  - no extra formats file (`OAI-PMH:ConfFile`);
+  - `ListMetadataFormats` gives one address in the `schema` and in the `metadataNamespace` of `marc21` and `marcxml`, where Koha writes two separated by a space, which is not the namespace of the records;
+  - BIBFRAME, which Koha's repository does not offer without a stylesheet of the library's own;
   - Dublin Core joins subfields and parts of `dc:type` with a space (Koha's `xsl:value-of` joins the text without a separator, or with whitespace from indented MARCXML), does not repeat `520` and `521` in `dc:description`, omits empty elements, and omits `type="original"`, which the `oai_dc` schema does not have;
   - the date is the record version's date instead of `timestamp` from the `biblio_metadata` table;
   - the last page of a continued list carries an empty token.
@@ -93,10 +114,12 @@ An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the
 
 `livre`: OAI-PMH is outside required parity. Koha is the reference for formats, identifier, and token, and the protocol for the rest.
 
-Tests: `insta` snapshots of every verb and error, a full paged harvest with a hidden record in the middle (deleted header, no metadata), `from`/`until` at day and second boundaries, a modified token, and Dublin Core for the MARC import test records compared with Koha XSL output recorded as a fixture.
+Tests: `insta` snapshots of every verb and error, a full paged harvest with a hidden record in the middle (deleted header, no metadata), `from`/`until` at day and second boundaries, a modified token, and `bibframe` beside the staff's export of the same record, with a shown and a hidden part and with no Item, and Dublin Core for the MARC import test records compared with Koha XSL output recorded as a fixture.
+
+Sets: `crates/elzevir/tests/oai_sets.rs` runs a **validator** of the protocol's rules (`oai_validator`), which asks only through HTTP, over the 200 records without sets and with them, with one hidden, one deleted and one merged, and proves items 11b to 11g; `crates/elzevir-store/tests/oai_sets.rs` has the changes, the refusals and what is written of who left; `crates/elzevir/tests/repository.rs` has the set of a digital collection.
 
 ## 4. Outside this task
 
-- Sets (`ListSets` with `oai_sets`), extra formats by configuration, and items in MARCXML.
+- Extra formats by configuration, and items in MARCXML. The screen of the sets and what comes from Koha are the next part of `W4-17`.
 - SRU and Z39.50 (4.6b and 4.6c).
 - Response compression and a browser display XSLT (Koha's `OAI.xslt`).

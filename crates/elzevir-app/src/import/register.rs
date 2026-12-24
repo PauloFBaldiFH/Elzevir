@@ -7,6 +7,9 @@ use elzevir_domain::catalog::BatchId;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
+use super::undoing::ImportSlice;
+use crate::staff::Permission;
+
 /// Longest file name kept with an import, in characters.
 pub const MAX_NAME: usize = 200;
 
@@ -93,6 +96,14 @@ pub enum ImportCommand {
         /// When.
         at: Timestamp,
     },
+    /// Undoes the next records of the import, and what came with them once none is left
+    /// (item 24).
+    Undo {
+        /// The number.
+        batch: BatchId,
+        /// When.
+        at: Timestamp,
+    },
 }
 
 impl ImportCommand {
@@ -102,17 +113,43 @@ impl ImportCommand {
         match self {
             Self::Open { .. } => "catalog.open_import",
             Self::Close { .. } => "catalog.close_import",
+            Self::Undo { .. } => "catalog.undo_import",
+        }
+    }
+
+    /// The permission it needs: undoing deletes the records the import created (item 26).
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        match self {
+            Self::Undo { .. } => Permission::DeleteRecords,
+            Self::Open { .. } | Self::Close { .. } => Permission::Cataloguing,
         }
     }
 }
 
 /// What a command of an import answers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ImportStep {
     /// The import has this number.
     Opened(BatchId),
     /// It ended, keeping what it did under this number; none when it entered nothing (item 4).
     Closed(Option<BatchId>),
+    /// A slice of its undoing.
+    Undone(ImportSlice),
+}
+
+/// Why an import was not undone.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum ImportUndoRefusal {
+    /// No import has this number.
+    #[error("there is no import {}", .0.0)]
+    Unknown(BatchId),
+    /// It was undone already.
+    #[error("import {} was undone already", .0.0)]
+    Undone(BatchId),
+    /// What undoes it was thrown away with the bin.
+    #[error("nothing is kept of import {}", .0.0)]
+    NothingKept(BatchId),
 }
 
 #[cfg(test)]
