@@ -1,15 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The list of holds to pull, as the desk shows it (docs/specs/circulation/holds-to-pull.md).
 
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{InstanceId, ItemId};
+use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
+use jiff::Zoned;
 use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
 
-pub use elzevir_domain::holds_to_pull::PullFilter;
+pub use elzevir_domain::holds_to_pull::{PullFilter, PullLoss};
 
 /// An Item of a row, with what the person at the shelf reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullListItem {
+    /// Which.
+    pub item: ItemId,
     /// Its barcode; empty when it has none.
     pub barcode: String,
     /// The name of the branch where it is.
@@ -27,6 +32,8 @@ pub struct PullListItem {
 /// The first hold of a row: the counted hold with the lowest queue position.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullListHold {
+    /// Which.
+    pub hold: HoldId,
     /// Its patron.
     pub patron: PatronId,
     /// The patron's surname.
@@ -62,6 +69,50 @@ pub struct PullListRow {
     pub first_hold: PullListHold,
     /// The Items that can fill the holds, in shelf order.
     pub items: Vec<PullListItem>,
+}
+
+/// Says that an Item of the list is not on the shelf (item 10).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NotOnShelf {
+    /// The Item.
+    pub item: ItemId,
+    /// The first hold of its row, as the page showed it.
+    pub hold: HoldId,
+    /// What the patron reads as the reason, when their hold ends and the library tells them.
+    pub reason: String,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// What saying it did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct NotOnShelfDone {
+    /// The hold that ended, and whose it was: only one that asked for this Item alone.
+    pub ended: Option<(HoldId, PatronId)>,
+    /// Whether the patron is told.
+    pub told: bool,
+}
+
+/// Why it was refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum NotOnShelfRefusal {
+    /// The library's choice does not allow it.
+    #[error("the library does not mark an Item lost from the list of holds to pull")]
+    NotAllowed,
+    /// The Item or the hold is not as the page showed it.
+    #[error("the Item left the list, or its hold did, meanwhile")]
+    Stale,
+}
+
+impl NotOnShelfRefusal {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::NotAllowed => "pull-lost-error-choice",
+            Self::Stale => "pull-lost-error-stale",
+        }
+    }
 }
 
 /// Titles a page of the list shows.
