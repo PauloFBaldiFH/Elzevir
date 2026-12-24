@@ -72,6 +72,10 @@ const FATES: &[(&str, Merging)] = &[
     ("ended_holds", Keeps(HISTORY)),
     ("capture_confirmations", Keeps(HISTORY)),
     (
+        "import_batch_rows",
+        Keeps("what an import did to the absorbed record, which is listed when it is undone"),
+    ),
+    (
         "deleted_items",
         Keeps("the bin: an Item that comes back goes to the kept one"),
     ),
