@@ -106,6 +106,7 @@ mod desk_registration;
 mod desk_search;
 mod desk_statuses;
 mod detail_lines;
+mod discharges;
 mod donors;
 mod draft_station;
 mod due_notices;
@@ -309,6 +310,7 @@ mod shipments;
 mod short_notices;
 mod source_servers;
 mod source_stream;
+mod spine_labels;
 mod sru;
 mod staff;
 mod staff_account;
@@ -2034,6 +2036,7 @@ fn patron_routes() -> Router<AppState> {
         )
         .merge(patron_batches::routes())
         .merge(call_batches::routes())
+        .merge(spine_labels::routes())
         .route("/idioma", post(opac_language::choose))
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
@@ -2042,6 +2045,7 @@ fn patron_routes() -> Router<AppState> {
         .merge(opac_loan_note::routes())
         .merge(loan_notes::routes())
         .merge(return_claims::routes())
+        .merge(discharges::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))

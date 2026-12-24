@@ -96,6 +96,14 @@ const LISTS: &[(&str, &str)] = &[
          FROM return_claims c LEFT JOIN items i ON i.id = c.item_id
          WHERE c.patron_id = ?1 ORDER BY c.id",
     ),
+    // The statements that they owed nothing (discharge.md, item 26).
+    (
+        "discharges",
+        "SELECT d.kind, d.requested_at, d.closed_as, d.closed_at, d.closed_reason, d.issued_at,
+                b.name AS branch_name, d.code, d.reversed_at, d.reversal_reason
+         FROM patron_discharges d LEFT JOIN branches b ON b.id = d.branch_id
+         WHERE d.patron_id = ?1 ORDER BY d.id",
+    ),
     (
         "restrictions",
         "SELECT * FROM patron_restrictions WHERE patron_id = ?1 ORDER BY id",

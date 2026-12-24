@@ -832,7 +832,13 @@
     in the file and is saved by the switch from Koha. Its effect is in
     [holds](../circulation/holds.md), item 3a.
 
-36. **How long the results of reports are kept** (evolution roadmap item
+51. **Whether the library issues discharges, in the group "Discharge"** (evolution
+    roadmap item `Q-01`). Migration 337 adds one column for it, empty at first:
+    `circulation.discharges.use_discharge` (Koha: `useDischarge`, no). It has no
+    key in the file and is saved by the switch from Koha. Its effect is in
+    [discharge](../circulation/discharge.md), item 11.
+
+52. **How long the results of reports are kept** (evolution roadmap item
     `RS6-03`; [report studio](reports.md#kept-results), item 5), two
     choices in the group "Privacy", for whoever keeps the **privacy
     policy**, without a reason. `kept_patron_reports` is for a result with
