@@ -19,8 +19,8 @@ use std::sync::Arc;
 use elzevir_app::citation::CatalogCard;
 use elzevir_app::print_settings::LibraryImageId;
 use elzevir_app::printing::{
-    CardArt, CardTexts, GiftPaper, GroupOrder, LabelPrinter, MAX_CARDS, MAX_GROUP_ORDER_LINES,
-    MAX_LABELS, PatronCard, PrintError, Printer, Receipt, SpineLabel,
+    CardArt, CardTexts, DischargePaper, GiftPaper, GroupOrder, LabelPrinter, MAX_CARDS,
+    MAX_GROUP_ORDER_LINES, MAX_LABELS, PatronCard, PrintError, Printer, Receipt, SpineLabel,
 };
 use elzevir_domain::card_design::CardPlan;
 use elzevir_domain::label_design::{Measure, Plan, PlannedLabel};
@@ -45,6 +45,9 @@ pub const PATRON_CARDS: &str = include_str!("../templates/patron-cards.typ");
 /// The receipt template built into the binary.
 pub const RECEIPTS: &str = include_str!("../templates/receipts.typ");
 
+/// The template of the statement that a patron owes nothing, built into the binary.
+pub const DISCHARGES: &str = include_str!("../templates/discharges.typ");
+
 /// The catalog card template built into the binary.
 pub const CATALOG_CARD: &str = include_str!("../templates/catalog-card.typ");
 
@@ -66,6 +69,8 @@ pub struct Templates {
     pub patron_cards: Option<String>,
     /// Receipts.
     pub receipts: Option<String>,
+    /// Statements that a patron owes nothing.
+    pub discharges: Option<String>,
     /// Catalog cards.
     pub catalog_card: Option<String>,
     /// Agreements of gifts and exchanges.
@@ -84,6 +89,7 @@ pub struct TypstPrinter {
     /// Whether the patron card template is the library's own.
     custom_patron_cards: bool,
     receipts: Arc<str>,
+    discharges: Arc<str>,
     catalog_card: Arc<str>,
     gift_agreement: Arc<str>,
     gift_thanks: Arc<str>,
@@ -103,6 +109,7 @@ impl TypstPrinter {
             custom_patron_cards: templates.patron_cards.is_some(),
             patron_cards: or(templates.patron_cards, PATRON_CARDS),
             receipts: or(templates.receipts, RECEIPTS),
+            discharges: or(templates.discharges, DISCHARGES),
             catalog_card: or(templates.catalog_card, CATALOG_CARD),
             gift_agreement: or(templates.gift_agreement, GIFT_AGREEMENT),
             gift_thanks: or(templates.gift_thanks, GIFT_THANKS),
@@ -183,6 +190,10 @@ impl Printer for TypstPrinter {
 
     fn receipt(&self, receipt: &Receipt) -> Result<Vec<u8>, PrintError> {
         self.render(&self.receipts, &json!({ "receipt": receipt }))
+    }
+
+    fn discharge(&self, paper: &DischargePaper) -> Result<Vec<u8>, PrintError> {
+        self.render(&self.discharges, &json!({ "paper": paper }))
     }
 
     fn catalog_card(&self, card: &CatalogCard) -> Result<Vec<u8>, PrintError> {
@@ -496,6 +507,31 @@ mod tests {
             ..receipt
         };
         assert!(TypstPrinter::default().receipt(&bare).is_ok());
+    }
+
+    #[test]
+    fn a_discharge_is_typeset_on_one_page_and_with_the_least() {
+        let paper = DischargePaper {
+            title: "Declaração de nada consta".to_owned(),
+            branch: Some("Biblioteca Central".to_owned()),
+            lines: vec![
+                "Declaramos que Ana Silva nada deve a esta biblioteca.".to_owned(),
+                "Emitida em 24/12/2026.".to_owned(),
+            ],
+            id_number: Some("CPF: ***.982.247-**".to_owned()),
+            code: Some("Código: 000G-40R4-0M30-E27Z".to_owned()),
+            ..DischargePaper::default()
+        };
+        let pdf = TypstPrinter::default().discharge(&paper).unwrap();
+        assert!(pdf.starts_with(b"%PDF-"));
+        assert!(String::from_utf8_lossy(&pdf).contains("/Count 1"));
+        let bare = DischargePaper {
+            branch: None,
+            id_number: None,
+            code: None,
+            ..paper
+        };
+        assert!(TypstPrinter::default().discharge(&bare).is_ok());
     }
 
     #[test]
