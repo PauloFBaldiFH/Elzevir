@@ -1375,6 +1375,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("source_server_own_network.sql"),
     // 331: the spine labels to replace after a batch (call-number.md, section 46).
     include_str!("spine_labels.sql"),
+    // 332: the statements that a patron owes nothing (discharge.md), and the columns of
+    // their choices, added by `circulation_settings::add_discharge_columns` when missing.
+    include_str!("discharges.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1589,6 +1592,8 @@ const DESK_CHOICES_VERSION: i64 = 325;
 const NOTICE_LANGUAGES_VERSION: i64 = 327;
 /// The migration of an Item not found when its hold is pulled (W3-19).
 const PULL_LOSS_VERSION: i64 = 329;
+/// The migration of the statements that a patron owes nothing (Q-01).
+const DISCHARGE_VERSION: i64 = 332;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1855,6 +1860,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PULL_LOSS_VERSION => {
             crate::circulation_settings::add_pull_loss_columns(connection)?;
         }
+        DISCHARGE_VERSION => crate::circulation_settings::add_discharge_columns(connection)?,
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,

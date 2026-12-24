@@ -1,3 +1,6 @@
+-- Undo migration 332 (the statements that a patron owes nothing; the columns of their choices
+-- go with `circulation_settings` below).
+DROP TABLE patron_discharges;
 -- Undo migration 331 (the spine labels to replace).
 DROP TABLE spine_labels;
 -- Undo migration 330 (which servers records are copied from may be on the library's own network).

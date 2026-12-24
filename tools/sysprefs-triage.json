@@ -3991,9 +3991,8 @@
       "nota": "An item with no replacement price charges nothing when lost (lost-items.md, section 6). A default price becomes a choice of the debt rules (decision D2)."
     },
     "useDischarge": {
-      "destino": "planejada",
-      "item": "Q-01",
-      "nota": "The card brings the statement that the patron owes nothing, in two kinds, with a code anyone can check."
+      "destino": "escolha",
+      "nota": "`circulation.discharges.use_discharge` of data/elzevir/policy-choices.json, in the group \"Discharge\" (docs/specs/circulation/discharge.md, item 11), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UseHoldsQueueFilterOptions": {
       "destino": "interface",

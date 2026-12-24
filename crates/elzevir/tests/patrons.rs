@@ -39,6 +39,7 @@ mod circulation_reports;
 mod contract;
 mod cords;
 mod desk_without_search;
+mod discharges_page;
 mod entity_history;
 mod entries;
 mod hold_cancellation_requests;

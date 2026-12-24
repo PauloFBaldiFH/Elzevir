@@ -25,6 +25,7 @@ const MOVED: [&str; 18] = [
     "UPDATE patron_former_cards SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE suggestions SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE return_claims SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE patron_discharges SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE patron_messages SET patron_id = ?1 WHERE patron_id = ?2",
     // Card batch entries, in place (docs/specs/circulation/patron-cards.md, item 33).
     crate::card_batches::MERGED,

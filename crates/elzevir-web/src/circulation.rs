@@ -832,6 +832,7 @@ pub(crate) async fn answer(
 struct Beside {
     send: String,
     on_site: bool,
+    may_discharge: bool,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
     loans: Vec<elzevir_web_templates::LoanLine>,
@@ -858,12 +859,16 @@ async fn beside(
     messages: crate::patron_messages::Shown,
 ) -> Result<Beside, Response> {
     let id = patron.id;
-    // Only the choice asked for is kept: the whole policy would live through every wait below.
-    let on_site = crate::policy_in_force::read(state)
+    // Only the choices asked for are kept: the whole policy would live through every wait below.
+    let (on_site, discharges) = crate::policy_in_force::read(state)
         .await
-        .map_err(IntoResponse::into_response)?
-        .on_site_checkouts()
-        .value;
+        .map(|policy| {
+            (
+                policy.on_site_checkouts().value,
+                policy.use_discharge().value,
+            )
+        })
+        .map_err(IntoResponse::into_response)?;
     // The patron's own branch stands in only without branches to read.
     let desks = desks(state, at.or(Some(patron.fields.branch))).await?;
     let messages = crate::patron_messages::panel(state, patron, messages).await?;
@@ -874,6 +879,7 @@ async fn beside(
     Ok(Beside {
         send,
         on_site,
+        may_discharge: crate::discharges::offered(state, session, discharges),
         desks,
         messages,
         loans,
@@ -983,6 +989,7 @@ pub(crate) async fn page(
         may_write_off: session.identity.can(Permission::WriteOff),
         may_merge: session.identity.can(Permission::MergePatrons),
         may_restrict: session.identity.can(Permission::ManageRestrictions),
+        may_discharge: beside.may_discharge,
         serial_alerts: beside.serial_alerts,
         routing_lists: beside.routing_lists,
     });

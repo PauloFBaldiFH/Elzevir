@@ -201,7 +201,9 @@ pub fn koha_permissions(
             Permission::SeePatrons => {
                 sub(BORROWERS, "list_borrowers") || sub(BORROWERS, "edit_borrowers")
             }
-            Permission::EditPatrons => sub(BORROWERS, "edit_borrowers"),
+            Permission::EditPatrons | Permission::IssueDischarges => {
+                sub(BORROWERS, "edit_borrowers")
+            }
             Permission::MergePatrons => sub(BORROWERS, "merge_borrowers"),
             Permission::AnonymizePatrons => {
                 sub(BORROWERS, "delete_borrowers") && sub(TOOLS, "delete_anonymize_patrons")

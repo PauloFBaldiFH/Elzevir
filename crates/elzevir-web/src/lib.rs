@@ -105,6 +105,7 @@ mod desk_records;
 mod desk_registration;
 mod desk_search;
 mod detail_lines;
+mod discharges;
 mod donors;
 mod draft_station;
 mod due_notices;
@@ -2038,6 +2039,7 @@ fn patron_routes() -> Router<AppState> {
         .merge(opac_loan_note::routes())
         .merge(loan_notes::routes())
         .merge(return_claims::routes())
+        .merge(discharges::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
