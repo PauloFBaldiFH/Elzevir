@@ -107,17 +107,20 @@ pub enum Obstacle {
     DoesNotFit,
     /// The Work would be related to itself.
     Itself,
+    /// It went back at the undoing, but something it named is no longer there (item 36).
+    Partly,
 }
 
 impl Obstacle {
     /// Every one.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::ChangedMeanwhile,
         Self::Gone,
         Self::HasAnother,
         Self::NoTitle,
         Self::DoesNotFit,
         Self::Itself,
+        Self::Partly,
     ];
 
     /// Its name where it is kept.
@@ -130,6 +133,7 @@ impl Obstacle {
             Self::NoTitle => "no_title",
             Self::DoesNotFit => "does_not_fit",
             Self::Itself => "itself",
+            Self::Partly => "partly",
         }
     }
 }

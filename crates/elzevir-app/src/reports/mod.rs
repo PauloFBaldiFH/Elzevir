@@ -476,7 +476,8 @@ pub trait ReportReader: Send + Sync {
         sql: bool,
     ) -> Result<Option<studio::History>, ReportError>;
 
-    /// Checks a SQL definition against an empty isolated inventory before import.
+    /// Whether a statement can run, whoever runs it: over a source of format version 1, or over
+    /// the relations of the report model. Nothing is read.
     fn accepts_inventory_sql(&self, sql: &str) -> bool;
 
     /// Updates a preference on an accessible report without editing the definition.
