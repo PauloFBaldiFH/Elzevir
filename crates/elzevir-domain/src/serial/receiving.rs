@@ -99,6 +99,20 @@ impl IssueState {
         }
     }
 
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::OutForBinding => "out-for-binding",
+            Self::Missing(Missing::NeverReceived) => "missing-never-received",
+            Self::Missing(Missing::SoldOut) => "missing-sold-out",
+            Self::Missing(Missing::Damaged) => "missing-damaged",
+            Self::Missing(Missing::Lost) => "missing-lost",
+            Self::NotIssued => "not-issued",
+            state => state.as_str(),
+        }
+    }
+
     /// The state as stored.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
