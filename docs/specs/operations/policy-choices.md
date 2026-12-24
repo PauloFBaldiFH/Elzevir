@@ -826,6 +826,12 @@
     is saved by the switch from Koha. Its effect is in
     [checkout](../circulation/checkout.md), item 12a.
 
+50. **Whether the library issues discharges, in the group "Discharge"** (evolution
+    roadmap item `Q-01`). Migration 332 adds one column for it, empty at first:
+    `circulation.discharges.use_discharge` (Koha: `useDischarge`, no). It has no
+    key in the file and is saved by the switch from Koha. Its effect is in
+    [discharge](../circulation/discharge.md), item 11.
+
 ## 2. Koha origins
 
 Koha keeps its preferences as rows of one key and value table,

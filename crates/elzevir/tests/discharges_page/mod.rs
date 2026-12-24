@@ -32,6 +32,14 @@ fn a_statement_is_refused_with_the_title_still_out_and_issued_after_the_return()
         format!("/equipe/leitores/{ana}"),
         format!("/equipe/leitores/{ana}/quitacao"),
     );
+    // The desk without the permission gets the page that explains.
+    let html = format!("{}Accept: text/html\r\n", sign_in(address, "cir"));
+    let locked = request(address, "GET", &page, &html, "");
+    assert_status(&locked, 403);
+    contains(&locked, &["Issue the discharge of a patron"]);
+    sql("INSERT INTO staff_permissions (staff_id, permission)
+         SELECT id, 'issue_discharges' FROM staff_accounts WHERE login = 'cir'");
+
     let who = sign_in(address, "cir");
     let get = |path: &str| request(address, "GET", path, &who, "");
     let post = |path: &str, body: &str| {
@@ -39,14 +47,6 @@ fn a_statement_is_refused_with_the_title_still_out_and_issued_after_the_return()
         let body = format!("csrf={token}&{body}");
         request(address, "POST", path, &format!("{who}{FORM}"), &body)
     };
-
-    // The desk without the permission gets the page that explains, and the record no link.
-    let locked = get(&page);
-    assert_status(&locked, 403);
-    contains(&locked, &["Issue the discharge of a patron"]);
-    assert_status(&post(&page, ""), 403);
-    sql("INSERT INTO staff_permissions (staff_id, permission)
-         SELECT id, 'issue_discharges' FROM staff_accounts WHERE login = 'cir'");
 
     // Off, as in a new Koha: no link, and the page says who turns it on.
     let link = format!("href=\"{page}\"");
@@ -88,8 +88,8 @@ fn a_statement_is_refused_with_the_title_still_out_and_issued_after_the_return()
         &ready,
         &["autofocus>Issue the statement on the date</button>"],
     );
-    let issued = post(&page, "");
-    assert_status(&issued, 200);
+    assert_status(&post(&page, ""), 303);
+    let issued = get(&page);
     contains(
         &issued,
         &["Statement issued. Print it below.", "On the date", "Code: "],

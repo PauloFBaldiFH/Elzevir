@@ -16,6 +16,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::discharges::{
     Discharge, DischargeCommand, DischargeReader, DischargeRefusal, IssueDischarge,
 };
+use elzevir_app::patron_enrolment::EnrolmentCommand;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -136,7 +137,7 @@ impl Library {
                 barcode: None,
                 desk: self.branch,
                 at: at(10),
-                send: SendId(format!("{}-{cents}", patron.0)),
+                send: SendId::parse(&format!("{:032x}{cents:032x}", patron.0)).unwrap(),
             },
         )));
     }
@@ -279,4 +280,20 @@ fn a_statement_is_in_the_copy_of_the_data_and_goes_with_the_person() {
         code.as_str()
     );
     assert_eq!(library.count(&left), 0);
+}
+
+#[test]
+fn a_statement_moves_with_the_record_a_merge_keeps() {
+    let library = library();
+    let (kept, gone) = (library.person("FICT0001"), library.person("FICT0002"));
+    library.issue(gone, 10).unwrap();
+    let before = library.issued(gone);
+    library.submit(WriteCommand::Patrons(PatronCommand::Enrolment(
+        EnrolmentCommand::Merge {
+            keeper: kept,
+            cardnumber: "FICT0002".to_owned(),
+            today: date(2026, 12, 20),
+        },
+    )));
+    assert_eq!(library.issued(kept), before);
 }

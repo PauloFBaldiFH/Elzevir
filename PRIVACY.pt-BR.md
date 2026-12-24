@@ -26,7 +26,7 @@ Tudo o que está abaixo fica na pasta de dados da instalação, no computador em
 | Dados | O que contêm |
 | --- | --- |
 | Cadastro do leitor | Nome, número do cartão, CPF, data de nascimento, e-mail, telefone, celular, endereço, responsável, observação da equipe e os campos adicionais que a biblioteca criar. A maioria é opcional. |
-| Uso da biblioteca | Empréstimos e reservas atuais, multas e pagamentos, suspensões, sugestões de compra, listas, alertas e listas de circulação de periódicos. |
+| Uso da biblioteca | Empréstimos e reservas atuais, multas e pagamentos, suspensões, declarações de que o leitor nada devia, sugestões de compra, listas, alertas e listas de circulação de periódicos. |
 | Histórico de leitura | Empréstimos devolvidos e reservas encerradas ligados ao leitor, **somente se o leitor escolheu manter o histórico**. Caso contrário, ficam sem o nome dele. |
 | Doadores | De quem doou livros à biblioteca: nome e, se a biblioteca preencher, endereço, e-mail, telefone e observações. O doador que é leitor fica como uma ligação com o cadastro de leitor, sem cópia de nada. |
 | Mensagens | A língua em que o leitor pediu os avisos, se pediu, os avisos enviados a ele, o endereço de cada um e, se o leitor fez a ligação, a conversa dele no Telegram. |

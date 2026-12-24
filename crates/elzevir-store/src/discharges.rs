@@ -52,11 +52,12 @@ fn facts(connection: &Connection, patron: PatronId) -> rusqlite::Result<Discharg
     })
 }
 
-/// A code nobody can guess, from the engine's own generator, which the system seeds.
+/// A code nobody can guess, from the engine's own generator, which the system seeds. The
+/// number asked for is [`CODE_BYTES`]: another would not read back.
 fn new_code(connection: &Connection) -> rusqlite::Result<DischargeCode> {
     connection
-        .prepare_cached("SELECT randomblob(?1)")?
-        .query_row([CODE_BYTES], |row| row.get::<_, [u8; CODE_BYTES]>(0))
+        .prepare_cached("SELECT randomblob(10)")?
+        .query_row([], |row| row.get::<_, [u8; CODE_BYTES]>(0))
         .map(DischargeCode::from_random)
 }
 
