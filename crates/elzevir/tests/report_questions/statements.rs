@@ -10,7 +10,7 @@ use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, csrf, request, sign_in, start};
 use super::{STUDIO, import_file, run, shelve};
 
-fn allow(db: &rusqlite::Connection, permissions: &[&str], logins: &[&str]) {
+pub(super) fn allow(db: &rusqlite::Connection, permissions: &[&str], logins: &[&str]) {
     for login in logins {
         for permission in permissions {
             db.execute(
@@ -24,7 +24,7 @@ fn allow(db: &rusqlite::Connection, permissions: &[&str], logins: &[&str]) {
 }
 
 /// Sends the form of the page at `path`.
-fn send(addr: SocketAddr, who: &str, path: &str, fields: &[(&str, &str)]) -> String {
+pub(super) fn send(addr: SocketAddr, who: &str, path: &str, fields: &[(&str, &str)]) -> String {
     let token = csrf(&request(addr, "GET", path, who, "")).to_owned();
     let mut form = format!("csrf={token}");
     for (name, value) in fields {
@@ -202,8 +202,8 @@ fn a_query_that_cannot_run_says_what_to_change_and_where() {
         ("DELETE FROM item", "one query that reads", None),
         ("SELECT date('now')", "Use :today", None),
         (
-            "SELECT id FROM item WHERE id = :value",
-            "has “:value”",
+            "SELECT id FROM item WHERE id = $value",
+            "does not take a value as “$value”",
             None,
         ),
         (
