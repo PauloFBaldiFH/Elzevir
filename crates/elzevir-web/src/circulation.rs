@@ -28,6 +28,7 @@ use elzevir_domain::hold::{HoldMatch, HoldPickup};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
+use elzevir_domain::written_forms::AmountForm;
 use elzevir_web_templates::{
     AsideForm, CodeList, DeskOption, I18n, MessagesPanel, Notice, NoticeRow, PatronAlertRow,
     PatronRoutingRow, PatronSection, ReadingLine, ReturnWhen, StaffCheckin, StaffPatron,
@@ -40,7 +41,7 @@ use crate::checkin_line::{ItemRead, facts, next_step, refused_next_step};
 use crate::chosen_due::ChosenDue;
 use crate::patron_account::account_rows;
 use crate::patron_card::{ZoomScreen, header, loan_lines, zoom};
-use crate::patrons::{failed, full_name, shown, today};
+use crate::patrons::{clock, failed, full_name, shown, today};
 use crate::return_when::{Resolved, ReturnChoice, refused_date, returned_line};
 use crate::security::tokens_match;
 use crate::service::CardRead;
@@ -160,12 +161,7 @@ pub(crate) fn now(state: &AppState) -> Zoned {
 
 /// A due date as shown: the day, and the time unless it is the end of the day.
 pub(crate) fn due_text(t: &I18n, due: &Zoned) -> String {
-    let day = shown(t, due.date());
-    if (due.hour(), due.minute()) == (23, 59) {
-        day
-    } else {
-        format!("{day} {}", due.strftime("%H:%M"))
-    }
+    t.forms().due(t.language(), due.datetime())
 }
 
 pub(crate) fn ok(text: String) -> Notice {
@@ -194,14 +190,20 @@ pub(crate) fn suspension_text(
     }
 }
 
-/// An amount as the interface shows it: two decimals, with the language's separator.
+/// An amount as the interface shows it: two decimals, in the library's form, whose thousands
+/// are grouped, or with the language's separator alone while the library has not chosen
+/// (docs/specs/opac/written-forms.md, item 3).
 pub(crate) fn money(t: &I18n, Money(cents): Money) -> String {
+    let form = t.forms().amount;
+    if form != AmountForm::Language {
+        return form.write(t.language(), i128::from(cents));
+    }
     let sign = if cents < 0 { "-" } else { "" };
     let cents = cents.unsigned_abs();
     format!(
         "{sign}{}{}{:02}",
         cents / 100,
-        t.get("money-decimal-separator"),
+        t.decimal_separator(),
         cents % 100
     )
 }
@@ -1568,7 +1570,7 @@ async fn already_lent(
             "checkout-already-done",
             &[
                 ("barcode", code),
-                ("time", &loan.issued.strftime("%H:%M").to_string()),
+                ("time", &clock(t, loan.issued.time())),
                 ("date", &due_text(t, &loan.due)),
             ],
         ))

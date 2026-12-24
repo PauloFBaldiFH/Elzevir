@@ -17,7 +17,9 @@ use elzevir_domain::catalog::Money;
 use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 use elzevir_web_templates::{CategoryLine, I18n, StaffPatronCategories, StaffPatrons};
-use jiff::civil::Date;
+use jiff::Timestamp;
+use jiff::civil::{Date, DateTime, Time};
+use jiff::tz::TimeZone;
 use serde::Deserialize;
 
 use crate::patron_account::typed_amount;
@@ -71,18 +73,37 @@ pub(crate) fn failed(error: &PatronDeskError) -> Response {
     }
 }
 
-/// A date as the language writes it.
+/// A date as the library writes it, or the language when it has not chosen
+/// (docs/specs/opac/written-forms.md, item 1).
 pub(crate) fn shown(t: &I18n, day: Date) -> String {
-    if t.lang().starts_with("pt") {
-        day.strftime("%d/%m/%Y").to_string()
-    } else {
-        day.to_string()
-    }
+    t.forms().date.write(t.language(), day)
+}
+
+/// The day and the time of `at`, both as the library writes them.
+pub(crate) fn moment_text(t: &I18n, at: DateTime) -> String {
+    t.forms().moment(t.language(), at)
+}
+
+/// A moment of the audit log, which is in UTC and says so: `2026-11-16T15:32:22Z` reads
+/// `2026-11-16 15:32 UTC` (docs/specs/catalog/history.md, item 5).
+pub(crate) fn logged_text(t: &I18n, at: &str) -> String {
+    at.parse::<Timestamp>().map_or_else(
+        |_| at.to_owned(),
+        |moment| {
+            let moment = moment.to_zoned(TimeZone::UTC).datetime();
+            format!("{} UTC", moment_text(t, moment))
+        },
+    )
+}
+
+/// A time of the day as the library writes it (docs/specs/opac/written-forms.md, item 1).
+pub(crate) fn clock(t: &I18n, time: Time) -> String {
+    t.forms().time.write(time)
 }
 
 /// Today in the library's time zone.
 pub(crate) fn today(state: &AppState) -> Date {
-    jiff::Timestamp::now()
+    Timestamp::now()
         .to_zoned(state.inner.config.time_zone.clone())
         .date()
 }
@@ -209,7 +230,7 @@ pub(crate) async fn search(
     let card_batch_url = keeps.then(|| crate::card_batch_ways::choose_url(ids()));
     let card_print_url = keeps.then(|| crate::card_print::listed_url(ids()));
     let t = &state.inner.i18n;
-    let now = jiff::Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
+    let now = Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
     let typed = params.q.trim();
     let shows_first_name = crate::patron_form_rules::shows_first_name(&state).await;
     render(&StaffPatrons {

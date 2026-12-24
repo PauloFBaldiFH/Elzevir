@@ -119,6 +119,7 @@ mod exception_reasons;
 mod facets;
 mod family_deletion;
 mod form_sections;
+mod form_settings;
 mod fund_form;
 mod fund_uses;
 mod funds;
@@ -2212,10 +2213,8 @@ fn appearance_routes() -> Router<AppState> {
             "/equipe/admin/aparencia/icone/remover",
             post(appearance_images::remove_icon),
         )
-        .route(
-            "/equipe/admin/aparencia/idiomas",
-            post(language_settings::save),
-        )
+        .merge(language_settings::routes())
+        .merge(form_settings::routes())
         .route(
             "/equipe/admin/aparencia/carrossel",
             post(carousel_settings::save),
