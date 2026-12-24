@@ -1292,7 +1292,11 @@ const MIGRATIONS: &[&str] = &[
     // 305: the channel each hold was placed through (holds.md, item 7), two columns and an
     // index that `hold_channel::migrate` adds when missing.
     "SELECT 1;",
-    // 306: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
+    // 306: whether who grew past the ages of their category goes to the next one by itself
+    // (category-ages.md, item 16), a column added by
+    // `circulation_settings::add_age_move_column` when missing.
+    "SELECT 1;",
+    // 307: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
 ];
 
@@ -1420,7 +1424,7 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
 const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
-const LOAN_RENEWALS_VERSION: i64 = 306;
+const LOAN_RENEWALS_VERSION: i64 = 307;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1483,6 +1487,8 @@ const RETURN_CLAIMS_VERSION: i64 = 298;
 const CATEGORY_AGES_VERSION: i64 = 302;
 /// The migration that adds the choices about the money of a lost Item and about credits.
 const MONEY_CHOICES_VERSION: i64 = 304;
+/// The version that adds the choice of changing the category by age.
+const AGE_MOVE_VERSION: i64 = 306;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1786,6 +1792,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_lost_item_columns(connection)?;
             crate::circulation_settings::add_auto_credits_column(connection)?;
         }
+        AGE_MOVE_VERSION => crate::circulation_settings::add_age_move_column(connection)?,
         _ => {}
     }
     Ok(())

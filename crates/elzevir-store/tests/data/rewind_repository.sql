@@ -1,5 +1,7 @@
--- Undo migration 306 (each renewal of a loan).
+-- Undo migration 307 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 306 (the change of category by age).
+ALTER TABLE circulation_settings DROP COLUMN category_change_by_age;
 -- Undo migration 305 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
