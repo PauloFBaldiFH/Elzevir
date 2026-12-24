@@ -107,6 +107,8 @@ pub(crate) struct Good {
     pub(crate) nothing: bool,
     /// Addresses the panel links under it.
     pub(crate) places: Vec<String>,
+    /// The report it leaves to open, by name.
+    pub(crate) opens: Option<String>,
     /// Whether the turn leaves something for the person to confirm. Not looked at without it.
     pub(crate) proposes: Option<bool>,
     /// For each list, the answer has one of these texts.
@@ -139,7 +141,7 @@ fn marks(answer: &str) -> Vec<&str> {
         .flat_map(|(inside, _)| inside.split(','))
         .map(str::trim)
         .filter(|mark| {
-            let digits = mark.strip_prefix(['r', 's', 'a']).unwrap_or_default();
+            let digits = mark.strip_prefix(['r', 's', 'a', 'b']).unwrap_or_default();
             !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
         })
         .collect()
@@ -189,6 +191,13 @@ pub(crate) fn judged(good: &Good, did: &Did) -> Vec<String> {
         if !did.shown.contains(&format!("<a href=\"{place}\">")) {
             wrong.push(format!("no link to {place}"));
         }
+    }
+    if let Some(report) = &good.opens
+        && !did
+            .shown
+            .contains(&format!("<strong><bdi>{report}</bdi></strong>"))
+    {
+        wrong.push(format!("no card opens {report}"));
     }
     let proposed = did.shown.contains("data-proposal-card");
     if good.proposes.is_some_and(|wanted| wanted != proposed) {
@@ -242,6 +251,9 @@ fn learn(value: &Value, names: &mut BTreeMap<String, String>) {
             }
             if let (Some(place), Some(name)) = (text("reference"), text("name")) {
                 names.insert(place.to_owned(), name.to_owned());
+            }
+            if let (Some(report), Some(name)) = (text("report"), text("name")) {
+                names.insert(report.to_owned(), name.to_owned());
             }
             if let (Some(subject), Some(heading)) = (text("subject"), text("heading")) {
                 names.insert(subject.to_owned(), heading.to_owned());
@@ -418,6 +430,7 @@ impl Suite {
             Permission::CirculationBackOffice,
             Permission::Holds,
             Permission::Cataloguing,
+            Permission::ReportStudio,
         ] {
             site.grant(DESK, permission);
         }

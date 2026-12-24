@@ -360,6 +360,12 @@ pub struct Store<H: CommandHandler> {
     /// The groups of likely duplicates, computed once for each change outside the
     /// circulation desk.
     duplicate_groups: versioned::Versioned<Vec<elzevir_app::authority_duplicates::DuplicateGroup>>,
+    /// The authorities no Work names, read once for each such change.
+    unused_authorities: versioned::Versioned<elzevir_app::authority_unused::UnusedAuthorities>,
+    /// How many headings no record names, counted once for each such change.
+    unrecorded_count: versioned::Versioned<elzevir_app::authority_unrecorded::UnrecordedCount>,
+    /// The headings to link to records, computed once for each such change.
+    link_plan: versioned::Versioned<elzevir_app::authority_linking::LinkPlan>,
     /// The groups of Instances that are possibly one, computed once for each change outside
     /// the circulation desk.
     duplicate_records: versioned::Versioned<Vec<elzevir_app::record_duplicates::RecordGroup>>,
@@ -381,6 +387,9 @@ impl<H: CommandHandler> Store<H> {
             code_lists: _,
             shared_identifiers: _,
             duplicate_groups: _,
+            unused_authorities: _,
+            unrecorded_count: _,
+            link_plan: _,
             duplicate_records: _,
             circulation: _,
             opac: _,
@@ -405,6 +414,9 @@ impl<H: CommandHandler> Store<H> {
             code_lists: versioned::Versioned::default(),
             shared_identifiers: versioned::Versioned::default(),
             duplicate_groups: versioned::Versioned::default(),
+            unused_authorities: versioned::Versioned::default(),
+            unrecorded_count: versioned::Versioned::default(),
+            link_plan: versioned::Versioned::default(),
             duplicate_records: versioned::Versioned::default(),
             circulation: config.circulation,
             opac: config.opac,
