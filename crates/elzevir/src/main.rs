@@ -444,12 +444,14 @@ pub(crate) fn open_store(data_dir: &Path) -> Result<DataDir, String> {
 }
 
 /// The choices `elzevir.toml` sets that the library may save instead.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct FileChoices {
     /// `[circulation]`.
     pub(crate) circulation: elzevir_domain::policy::CirculationFile,
     /// `[opac]`.
     pub(crate) opac: elzevir_domain::opac_policy::OpacFile,
+    /// `[library] time_zone`.
+    pub(crate) time_zone: Option<jiff::tz::TimeZone>,
 }
 
 /// Opens the store with the choices `elzevir.toml` sets, which the store
@@ -468,6 +470,7 @@ pub(crate) fn open_store_with(data_dir: &Path, choices: FileChoices) -> Result<D
         &StoreConfig {
             circulation: choices.circulation,
             opac: choices.opac,
+            time_zone: choices.time_zone.unwrap_or(jiff::tz::TimeZone::UTC),
             ..StoreConfig::default()
         },
         ElzevirHandler,
