@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use elzevir_app::reports;
+use elzevir_app::reports::behind;
 use elzevir_app::reports::catalog::{Field, FieldComparison, InventorySource};
 use elzevir_app::reports::compiler::{
     Access, Bound, CompileError, Filled, Given, Query, Statement,
@@ -98,7 +99,10 @@ fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileErr
 
 /// Every line of the report, after checking that the total counts them.
 fn run(db: &Connection, query: &Query) -> Vec<Vec<Value>> {
-    let lines = read(db, &query.lines(0, u64::MAX));
+    let mut lines = read(db, &query.lines(0, u64::MAX));
+    for line in &mut lines {
+        line.truncate(query.width());
+    }
     let count = i64::try_from(lines.len()).unwrap();
     let total = read(db, query.total());
     assert_eq!(total.len(), 1);
@@ -945,12 +949,119 @@ fn whatever_the_model_allows_runs() {
     assert!(crossed > 50, "{crossed}");
 }
 
+#[test]
+fn a_count_opens_as_many_rows_as_it_says() {
+    let (_dir, db) = catalog();
+    let mut state = 7_u64;
+    let mut choice = move || {
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        u16::try_from(state >> 48).unwrap()
+    };
+    let (mut opened, mut totals, mut asked) = (0, 0, 0);
+    for _ in 0..6000 {
+        let choices: Vec<_> = (0..80).map(|_| choice()).collect();
+        let drawn = any_report::draw(&choices, false);
+        let text = drawn.body.to_string();
+        let report = definition::open(&text).unwrap();
+        let definition::Show::Summary(summary) = &report.definition().show else {
+            continue;
+        };
+        if !behind::opens(&report) {
+            continue;
+        }
+        let (query, heads) = match heads_of(&db, &report, &drawn.answers) {
+            Some(heads) => (wide_with(&report, &drawn.answers, &heads), heads),
+            None => (compile(&report, &drawn.answers).unwrap(), Vec::new()),
+        };
+        let groups = summary.groups.len();
+        let lines = read(&db, &query.lines(0, u64::MAX));
+        let keys: Vec<Vec<_>> = (lines.iter())
+            .map(|line| query.keys().iter().map(|&at| bound(&line[at])).collect())
+            .collect();
+        let mut check = |key: &[Vec<Option<Bound>>], says: &[Value]| {
+            let unders = std::iter::once(None).chain(heads.iter().map(Some));
+            for (under, across) in unders.enumerate() {
+                for (measure, of) in summary.measures.iter().enumerate() {
+                    let counts = matches!(
+                        of.of,
+                        definition::Measurement::Count(_) | definition::Measurement::Distinct(_)
+                    );
+                    let says = &says[groups + under * summary.measures.len() + measure];
+                    let (true, Value::Integer(says)) = (counts && !of.share, says) else {
+                        continue;
+                    };
+                    let number = behind::Number {
+                        lines: key,
+                        across,
+                        measure,
+                    };
+                    let every = BTreeSet::from(Permission::ALL);
+                    let rows = behind::behind(&text, number, &every).unwrap().unwrap();
+                    let written = serde_json::to_string(&rows.definition).unwrap();
+                    let list = definition::Definition::read(&written).unwrap();
+                    let answers: Vec<_> = (list.questions())
+                        .map(|(question, _)| {
+                            let own = rows.answers.iter().find(|(name, _)| *name == question.name);
+                            own.map_or_else(
+                                || {
+                                    let mut asked = report.questions();
+                                    let at = asked.position(|(one, _)| one.name == question.name);
+                                    drawn.answers[at.unwrap()].clone()
+                                },
+                                |(_, given)| given.clone(),
+                            )
+                        })
+                        .collect();
+                    let found = run(&db, &compile(&list, &answers).unwrap()).len();
+                    assert_eq!(i64::try_from(found).unwrap(), *says, "{text}\n{written}");
+                    asked += usize::from(!rows.answers.is_empty());
+                    opened += usize::from(*says > 0);
+                }
+            }
+        };
+        for (line, key) in lines.iter().zip(&keys) {
+            check(std::slice::from_ref(key), line);
+        }
+        if query.totals() {
+            let says = read(&db, query.total()).remove(0);
+            totals += 1;
+            check(&keys, &says[1..]);
+            let whole = report.definition();
+            if whole.limit.is_none() && summary.keep.is_none() {
+                check(&[], &says[1..]);
+            }
+        }
+    }
+    assert!(opened > 1000, "{opened}");
+    assert!(totals > 50, "{totals}");
+    assert!(asked > 10, "{asked}");
+}
+
+fn bound(value: &Value) -> Option<Bound> {
+    match value {
+        Value::Null => None,
+        Value::Integer(number) => Some(Bound::Integer(*number)),
+        Value::Text(text) => Some(Bound::Text(text.clone())),
+        other => panic!("{other:?} is no value of a group"),
+    }
+}
+
 /// The report with its values across, when it has a field there.
 fn wide(db: &Connection, report: &Checked, answers: &[Vec<Given>]) -> Option<Query> {
+    let heads = heads_of(db, report, answers)?;
+    Some(wide_with(report, answers, &heads))
+}
+
+fn heads_of(
+    db: &Connection,
+    report: &Checked,
+    answers: &[Vec<Given>],
+) -> Option<Vec<Option<Bound>>> {
     let query = compile(report, answers).unwrap();
     let heads = super::run::heads(db, &query.across()?.heads).unwrap();
-    let heads: Vec<_> = heads.into_iter().map(|(value, _)| value).collect();
-    Some(wide_with(report, answers, &heads))
+    Some(heads.into_iter().map(|(value, _)| value).collect())
 }
 
 fn wide_with(report: &Checked, answers: &[Vec<Given>], heads: &[Option<Bound>]) -> Query {

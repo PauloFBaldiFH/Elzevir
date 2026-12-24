@@ -197,6 +197,7 @@ fn answered(page: sql::SqlPage) -> ReportPage {
         total: page.total,
         totals: None,
         drawn: Vec::new(),
+        keys: run::Keys::default(),
         branches: page.branches,
         personal: page.personal,
     }
