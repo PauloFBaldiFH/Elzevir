@@ -105,6 +105,14 @@ class RequiredCheckTests(unittest.TestCase):
             ("missing", ["browser smoke test"]),
         )
 
+    def test_a_check_that_waits_for_running_jobs_is_not_missing(self):
+        waiting = [run(1, "browser smoke test"), run(2, "test part 1 of 3", "in_progress", None)]
+        self.assertEqual(integration.check_state(REQUIRED, waiting), ("running", []))
+        ended = [run(1, "browser smoke test"), run(2, "test part 1 of 3")]
+        self.assertEqual(integration.check_state(REQUIRED, ended), ("missing", ["test (linux-x86_64)"]))
+        other_app = [run(1, "browser smoke test"), run(2, "deploy", "in_progress", None, app=99)]
+        self.assertEqual(integration.check_state(REQUIRED, other_app), ("missing", ["test (linux-x86_64)"]))
+
     def test_the_last_completion_time(self):
         runs = [
             dict(run(1, "test (linux-x86_64)"), completed_at="2026-12-10T15:10:00Z"),
