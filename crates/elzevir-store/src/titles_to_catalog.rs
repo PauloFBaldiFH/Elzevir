@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The titles received on an order that wait for cataloging, on SQLite
-//! (docs/specs/catalog/quality-rules.md, items 24 to 28). The order writes a fact in the
-//! effect queue and this module, the catalog's, reacts to it in the same transaction.
+//! The titles received on an order, as a gift or in an exchange that wait for cataloging,
+//! on SQLite (docs/specs/catalog/quality-rules.md, items 24 to 28). Whoever receives writes
+//! a fact in the effect queue and this module, the catalog's, reacts to it in the same
+//! transaction. The table calls `order` the origin of all of them, to tell them from the
+//! records created at the desk.
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
@@ -10,6 +12,7 @@ use elzevir_app::quality_rules::{
     TitleToCatalog, TitlesToCatalog,
 };
 use elzevir_domain::catalog::{InstanceId, WorkId};
+use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, params};
 
@@ -21,6 +24,87 @@ use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 const WAITS: &str = "q.origin = 'order' AND (
     NOT EXISTS (SELECT 1 FROM quality_rules)
     OR EXISTS (SELECT 1 FROM quality_misses m WHERE m.instance_id = q.instance_id))";
+
+/// What brought copies of a record into the library.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum Arrival {
+    /// This order line, received now.
+    Line(i64),
+    /// This title of a gift or an exchange, accepted now.
+    GiftTitle(i64),
+}
+
+/// Says that `arrival` brought the first copy the library has of `instance`, when nothing
+/// else brought one: no other line received, no other title accepted, and no Item that came
+/// another way (items 24 and 27).
+///
+/// # Errors
+///
+/// Fails if the database cannot be read or the effect cannot be written.
+pub(crate) fn announce_first_copy(
+    tx: &WriteTx<'_>,
+    instance: InstanceId,
+    arrival: Arrival,
+    day: Date,
+) -> Result<(), StoreError> {
+    let (line, title) = match arrival {
+        Arrival::Line(line) => (Some(line), None),
+        Arrival::GiftTitle(title) => (None, Some(title)),
+    };
+    // `IS NOT` also compares with the one of the two that is null.
+    let first: bool = tx
+        .connection()
+        .prepare_cached(
+            "SELECT NOT EXISTS (
+                 SELECT 1 FROM order_lines l JOIN order_line_receipts r ON r.line_id = l.id
+                 WHERE l.instance_id = ?1 AND l.id IS NOT ?2 AND r.received_on IS NOT NULL)
+             AND NOT EXISTS (
+                 SELECT 1 FROM gift_titles t WHERE t.instance_id = ?1 AND t.id IS NOT ?3)
+             AND NOT EXISTS (
+                 SELECT 1 FROM items i LEFT JOIN item_sources s ON s.item_id = i.id
+                 WHERE i.instance_id = ?1
+                     AND i.id NOT IN (SELECT item_id FROM order_line_items)
+                     AND (?3 IS NULL OR s.title_id IS NOT ?3))",
+        )?
+        .query_row(params![instance.0, line, title], |row| row.get(0))?;
+    if first {
+        tx.emit_effect(
+            FIRST_COPY_RECEIVED,
+            &FirstCopy {
+                instance,
+                received_on: Some(day),
+            },
+        )?;
+    }
+    Ok(())
+}
+
+/// Says that nothing received or accepted of `instance` is left (items 26 and 27).
+///
+/// # Errors
+///
+/// Fails if the database cannot be read or the effect cannot be written.
+pub(crate) fn announce_no_copy(tx: &WriteTx<'_>, instance: InstanceId) -> Result<(), StoreError> {
+    let left: bool = tx
+        .connection()
+        .prepare_cached(
+            "SELECT EXISTS (
+                 SELECT 1 FROM order_lines l JOIN order_line_receipts r ON r.line_id = l.id
+                 WHERE l.instance_id = ?1 AND r.received_on IS NOT NULL)
+             OR EXISTS (SELECT 1 FROM gift_titles WHERE instance_id = ?1)",
+        )?
+        .query_row([instance.0], |row| row.get(0))?;
+    if !left {
+        tx.emit_effect(
+            FIRST_COPY_RETURNED,
+            &FirstCopy {
+                instance,
+                received_on: None,
+            },
+        )?;
+    }
+    Ok(())
+}
 
 /// Puts on the list, or takes off it, the records this command's effects name (item 27).
 ///

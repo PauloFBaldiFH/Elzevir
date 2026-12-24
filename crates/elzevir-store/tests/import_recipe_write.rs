@@ -7,6 +7,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::import::joint_catalog::{Checkpoint, Page as Window};
 use elzevir_app::import::recipe::{
@@ -14,7 +15,9 @@ use elzevir_app::import::recipe::{
     project::{ProjectedRow, Projector},
     write::{Change, Choice, Lineage, OnMatch, Page, Review},
 };
+use elzevir_app::import::register::{ImportCommand, ImportStep};
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::catalog::BatchId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig, review_recipe_page};
 
 const DIGEST: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -88,6 +91,7 @@ fn recipe() -> Recipe {
                         null: Vec::new(),
                         separator: None,
                         trim: false,
+                        clean: None,
                     })
                     .collect(),
                 primary_key: Some(vec![1]),
@@ -302,6 +306,23 @@ fn a_page_creates_records_and_a_second_import_finds_them() {
     assert_eq!(lineage.len(), 6);
 }
 
+/// Undoes import 2, whose two records go back in the first slice and which ends in the second.
+fn undo_second_import(library: &Library) {
+    let undo = ImportCommand::Undo {
+        batch: BatchId(2),
+        at: jiff::Timestamp::UNIX_EPOCH,
+    };
+    for finished in [false, true] {
+        let command = WriteCommand::Catalog(CatalogCommand::Import(undo.clone()));
+        let answer = library.store.submit(command).unwrap().wait().unwrap();
+        let WriteOutput::Catalog(CatalogOutput::Import(ImportStep::Undone(slice))) = answer else {
+            panic!("{answer:?}")
+        };
+        let back = if finished { 0 } else { 2 };
+        assert_eq!((slice.back.len(), slice.finished), (back, finished));
+    }
+}
+
 #[test]
 fn another_origin_matches_by_isbn_and_keeps_the_stored_record() {
     let library = library();
@@ -351,6 +372,19 @@ fn another_origin_matches_by_isbn_and_keeps_the_stored_record() {
         Some("2: 2 of 2, ended, 0 created, 2 noted"),
         "giving a stored record the number it has there is what this import did"
     );
+
+    // Undone, the records stay and only their numbers there go (undoing-an-import.md, item 21).
+    undo_second_import(&library);
+    let (review, _) = library
+        .review(
+            library.operator,
+            "origin-b",
+            keep(),
+            rows(&plan, &BOOKS),
+            checkpoint("again", 0, 2, 2),
+        )
+        .unwrap();
+    assert_eq!(review.counts.matched, 2);
 
     let create = Choice {
         on_match: OnMatch::Create,
