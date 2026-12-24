@@ -1,0 +1,24 @@
+  <div class="item-batch-scroll">
+  <table class="currency-table item-batch-table" aria-labelledby="call-audit-results">
+    <thead><tr>
+      <th scope="col">{{ t.get("item-batches-barcode") }}</th>
+      <th scope="col">{{ t.get("item-batches-item-title") }}</th>
+      <th scope="col">{{ t.get("item-batches-branch") }}</th>
+      <th scope="col">{{ t.get("call-audit-saved") }}</th>
+      <th scope="col">{{ t.get("call-audit-proposed") }}</th>
+      <th scope="col">{{ t.get("call-audit-result") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+      <th scope="row"><span class="currency-code">{{ row.barcode }}</span></th>
+      <td>{{ row.title }}</td>
+      <td>{{ row.branch }}</td>
+      <td><span class="currency-code">{{ row.saved }}</span></td>
+      <td><span class="currency-code">{{ row.proposed }}</span>{% if !row.profile.is_empty() %}<small>{{ row.profile }}</small>{% endif %}</td>
+      <td><span class="currency-state call-audit-{{ row.code }}">{{ row.result }}</span>{% if !row.reason.is_empty() %}<small>{{ row.reason }}</small>{% endif %}{% if !row.shared.is_empty() %}<small>{{ row.shared }}</small>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
