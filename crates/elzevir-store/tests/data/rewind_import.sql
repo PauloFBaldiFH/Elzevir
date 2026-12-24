@@ -1,5 +1,6 @@
--- Undo migration 315 (the changes refused by a full write queue).
+-- Undo migration 316 (the changes refused by a full write queue).
 DROP TABLE write_refusals;
+-- Undo migration 315 (its columns go with `circulation_settings` below).
 -- Undo migration 314 (the permission of the tasks).
 DELETE FROM staff_permissions WHERE permission = 'tasks';
 DELETE FROM staff_profile_permissions WHERE permission = 'tasks';

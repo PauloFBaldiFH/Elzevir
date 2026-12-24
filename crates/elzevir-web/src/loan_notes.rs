@@ -108,7 +108,7 @@ async fn page(
     ask: NotesAsk,
     notice: Option<elzevir_web_templates::Notice>,
 ) -> Response {
-    let Some(notes) = state.loan_notes.clone() else {
+    let Some(notes) = state.loan_words.notes.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let read = tokio::task::spawn_blocking(move || {
@@ -244,7 +244,7 @@ async fn mark(
     let Some(chosen) = chosen else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let Some(notes) = state.loan_notes.clone() else {
+    let Some(notes) = state.loan_words.notes.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let ask = asked(field("mostrar"), field("biblioteca"), field("pagina"));

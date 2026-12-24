@@ -193,7 +193,7 @@ same text the privacy policy carries.
 | Conversation about the catalog and the system | The question, and catalog and help data the tools return, with the status of an Item and the counters of the desk (items 5.7 and 5.8), and the subjects and contributors of the library (items 5.10 and 5.13) | E4, E5, E6 |
 | Questions about a patron | The question, an opaque reference, counts and dates (item 2.12) | E5 |
 | Proposals | The same as the conversation. Of a record, the fields that would change, before and after (item 5.11), and how many digital files it has (item 5.15); of an authority, its name and how many works show it (item 5.14); of a patron, counts and dates (item 5.9) | E6 |
-| Reports | The question and the names of reports and of their fields | E8 |
+| Reports | The question, the names of the reports this person may open, and of what each one shows and asks, with the short lists of the library an answer is picked from (sections 5.16 and 5.17). Never a line of a report | E8 |
 
 ### 2.7 Limits and consumption
 
@@ -539,7 +539,9 @@ without both knowing it.
 | Find names | The contributors the library has, by their words (section 5.13) | E6, third part |
 | Prepare the correction of a name | The current name of an authority and the reach of correcting it, as a proposal (sections 5.14 and 7) | E6, third part |
 | Prepare a publication | Whether the digital files of a record can go public, as a proposal (sections 5.15 and 7) | E6, third part |
-| Find, open or prepare a report | The Report Studio's own contracts | E8 |
+| Find a report | The reports of the operator's library in the Report Studio, those shared with them, and the ready ones (section 5.16) | E8, first part |
+| Open a report | What one of them asks, with the answers the person gave (section 5.17) | E8, first part |
+| Prepare a report | A definition the Studio's compiler accepts, for the person to check in its editor | E8, second part |
 
 The stage that delivers a tool writes its arguments and its outcome here
 before the code.
@@ -897,6 +899,66 @@ permission is `cataloguing`, as for the deposit.
    visibility of the record with what the card showed. The command then
    verifies the main file again before it publishes.
 
+### 5.16 Find a report (`find_report`)
+
+Answers "do I have a report of items never lent?". The permission is
+`report_studio`, as for the [Report Studio](../operations/reports.md), and
+the operator finds only what the Studio itself lists for them.
+
+1. Argument, optional: `text`, up to 100 characters.
+2. It looks at the names of the reports of the operator's library, of
+   those shared with them, and of the ready ones, with the same matching as
+   for a screen (item 5.4). The best six come first to last. When nothing
+   matches, or without `text`, every name comes, and the model chooses by
+   meaning.
+3. To the model, for each: its reference (`b1`), its name, whose it is
+   (`own`, `received` or `ready`), what one line of it is, the names of the
+   fields it shows and what it asks: the number of the question, the name of
+   the field compared, the kind of answer, whether it takes several, and the
+   list to choose from when it has at most 20 values.
+   - The fields have the names of the report model. A heading or a question
+     that the author worded stays here, and so do the values of the
+     filters: any of them may name a person.
+   - The name of the report goes as it was written, because without it
+     nothing could be found. The privacy policy says so.
+4. A report written in SQL comes only to who may write SQL. It, and one
+   that still opens in the older form, says `opens_in: "its own page"` and
+   no more.
+5. The answer marks a report as `[b1]`, and the panel links it like a
+   screen.
+6. It runs nothing. How many lines a report has, and what they say, nobody
+   reads to the model.
+
+### 5.17 Open a report (`open_report`)
+
+Answers "open the report of acquisitions of November". It leaves a card
+with a button, and the person opens and runs the report.
+
+1. Arguments: `report`, a reference of this conversation, and `answers`,
+   each with the number of the question and its values. A day is
+   `YYYY-MM-DD`, an amount has a point before the cents, and a value of a
+   list is given by its name. The outcomes of both tools say what day it is
+   in the library, so "November" can become days.
+2. Elzevir reads the answers by the rules of the page that asks them
+   ("Report questions", items 1 to 5). Any mistake refuses the call and
+   says, by question, what is wrong, with the names of the list when a name
+   is not in it (at most 40), so the model can correct it or leave that
+   question out.
+3. To the model: which questions have an answer and which the person still
+   has to answer. Never a line of the report.
+4. To the screen, a card: the name of the report, each question in the
+   words of its author with the answer in words, the ones left to answer,
+   and the button **Open the report**.
+5. The button leads to the page of the report with the answers filled in,
+   and **does not run it**: the person checks and presses *Run report*. The
+   answers travel in the form and never in the address ("Report result",
+   item 4). A ready report leads to the page of templates, where the person
+   takes a copy; one that opens in its own page, there.
+6. What the page refuses it refuses to the card too: a permission that was
+   taken away, a report that is gone, branches the account does not have.
+7. The card shows in the conversation as a record does, and it is not a
+   proposal: it changes nothing, so it does not expire.
+
 ## 6. Privacy classes
 
 | Class | Examples | Returns to the model |
@@ -904,7 +966,7 @@ permission is `cataloguing`, as for the deposit.
 | Bibliographic | Titles, contributors, subjects, editions, Items and their availability | Yes, reduced |
 | System | Screens, choices and their values, glossary terms, help topics | Yes |
 | Patron | Anything of a person: name, ID number, address, telephone, contact, loans, holds, fines, reading history | No. A reference, counts and dates only |
-| Report result | Rows of a report, with or without personal fields | No. The name of the report and its fields only |
+| Report result | Rows of a report, with or without personal fields | No. The name of the report, of its fields and of what it asks only |
 
 1. The patron is always chosen locally: from the patron record that is
    open, or from a search field of the panel itself, which the server
