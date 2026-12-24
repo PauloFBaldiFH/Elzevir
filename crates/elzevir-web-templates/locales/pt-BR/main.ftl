@@ -14396,6 +14396,55 @@ call-fate-gone = Não alterado: foi apagado
 call-fate-kept = Não alterado: a biblioteca mantém o número dele
 call-fate-changed-meanwhile = Não alterado: o exemplar ou o registro foi editado depois da revisão
 call-fate-taken = Não alterado: outro livro tem este número
+call-batch-labels = { $count ->
+    [one] { $count } etiqueta a trocar
+   *[other] { $count } etiquetas a trocar
+}
+spine-labels-title = Etiquetas a trocar
+spine-labels-hint = O número de chamada destes exemplares mudou, e o livro ainda está com a etiqueta antiga. Eles estão na ordem do número antigo, que é onde os livros estão na estante. Imprima as etiquetas novas, cole nos livros e depois informe aqui.
+spine-labels-of-batch = Só as etiquetas do lote { $batch } de números de chamada.
+spine-labels-open-batch = Abrir o lote
+spine-labels-every-batch = Ver todas as etiquetas
+spine-labels-every-branch = Todas as filiais
+spine-labels-views = Situação das etiquetas
+spine-labels-waiting = A trocar
+spine-labels-set-aside = Para depois
+spine-labels-replaced = Trocadas
+spine-labels-came-back = Não precisa trocar
+spine-labels-came-back-hint = O número mudou e voltou antes de a etiqueta ser trocada. A etiqueta que está no livro está certa.
+spine-labels-empty = Nenhuma etiqueta aqui.
+spine-labels-on-book = No livro
+spine-labels-number = Etiqueta nova
+spine-labels-batch = Lote
+spine-labels-told = Informado em
+spine-labels-no-label = Sem etiqueta
+spine-labels-take-off = Tire a etiqueta: o exemplar está sem número
+spine-labels-do-print = Imprimir as etiquetas…
+spine-labels-do-replaced = A etiqueta nova está no livro
+spine-labels-do-set-aside = Deixar para depois
+spine-labels-do-again = Voltar para as que faltam trocar
+spine-labels-done-hint = Informe só com a etiqueta já colada no livro. Se a impressão falhou, é só imprimir de novo: nada muda aqui.
+spine-labels-again-hint = Para uma etiqueta que afinal não estava no livro ou que precisa ser impressa mais uma vez.
+spine-labels-none-to-print = Marque pelo menos um exemplar que tenha número de chamada.
+spine-labels-none-picked = Marque pelo menos um exemplar.
+spine-labels-failed = Não foi possível registrar agora. Tente de novo.
+spine-labels-back = Voltar às etiquetas a trocar
+spine-labels-done-replaced = { $count ->
+    [one] { $count } etiqueta trocada.
+   *[other] { $count } etiquetas trocadas.
+}
+spine-labels-done-set-aside = { $count ->
+    [one] { $count } etiqueta ficou para depois.
+   *[other] { $count } etiquetas ficaram para depois.
+}
+spine-labels-done-waits = { $count ->
+    [one] { $count } etiqueta está entre as que faltam trocar.
+   *[other] { $count } etiquetas estão entre as que faltam trocar.
+}
+spine-labels-done-other = { $count ->
+    [one] { $count } exemplar ficou como estava: o número dele mudou depois que esta página foi aberta, ou ele foi apagado. Confira a etiqueta antes de colar no livro.
+   *[other] { $count } exemplares ficaram como estavam: os números mudaram depois que esta página foi aberta, ou eles foram apagados. Confira as etiquetas antes de colar nos livros.
+}
 item-batches-change = Alterar estes exemplares
 item-batches-change-hint = Cada campo começa em "Sem alteração". Escolha um valor, ou Limpar para esvaziá-lo. Cada exemplar é conferido sozinho: o que falhar é apontado e os outros mudam.
 item-batches-keep = Sem alteração
