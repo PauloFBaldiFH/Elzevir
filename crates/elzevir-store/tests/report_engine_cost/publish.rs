@@ -338,11 +338,14 @@ fn copy(
         report: &report,
         answers: &[],
         today: TODAY.parse().unwrap(),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     let branches: Vec<_> = (1..=BRANCHES).map(BranchId).collect();
     let access = Access {
         branches: &branches,
         permissions: &Permission::ALL.into_iter().collect(),
+        // The collection of this measure has no fund.
+        funds: &[],
     };
     let statement = compile(filled, access).unwrap().lines(0, u64::MAX);
     // A copy needs no order. What is in one table comes in the order of its key for free; what
