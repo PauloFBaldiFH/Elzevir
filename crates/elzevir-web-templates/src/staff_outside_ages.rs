@@ -14,6 +14,9 @@ pub struct StaffOutsideAges<'a> {
     pub t: &'a I18n,
     /// Whose ages are compared, and at which branch.
     pub intro: String,
+    /// Whether Elzevir changes who is over the ages by itself, so that only who it leaves
+    /// is here.
+    pub by_itself: bool,
     /// One line for each category that names an age.
     pub rows: Vec<OutsideAgesRow>,
 }
