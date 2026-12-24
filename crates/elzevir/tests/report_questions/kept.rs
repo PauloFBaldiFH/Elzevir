@@ -197,7 +197,7 @@ fn a_kept_result_with_patrons_asks_again_and_goes_with_the_patron() {
 fn a_result_over_the_limit_is_not_kept_and_says_what_to_do() {
     let data = sharing_accounts();
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
-    super::shelve(&db, 10_001);
+    shelve(&db, 10_001);
     let (_server, addr) = start(data.path());
     let sender = Who::new(addr, "sender");
     let all = json!({
