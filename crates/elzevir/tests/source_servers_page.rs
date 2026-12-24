@@ -646,9 +646,9 @@ fn each_operator_chooses_which_servers_the_search_asks() {
     assert!(list.contains("aria-label=\"Stop asking: Alfa\""), "{list}");
     assert!(list.contains("aria-label=\"Ask: Beta\""), "{list}");
 
-    // The search asks what was chosen: the third place is empty.
-    let ask = |place| cata.get(&format!("/equipe/acervo/fontes/{place}?title=rio"));
-    assert!(ask(2).starts_with("HTTP/1.0 404"));
+    // The search asks what was chosen, and the first server was not.
+    let ask = |server| cata.get(&format!("/equipe/acervo/fontes/{server}?title=rio"));
+    assert!(ask(1).starts_with("HTTP/1.0 404"));
 
     // Hidden by the library: gone from the choice, whatever the mark says.
     ana.post(
