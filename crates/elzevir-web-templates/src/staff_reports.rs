@@ -131,14 +131,22 @@ pub struct ReportTemplates<'a> {
     pub csrf: &'a str,
     /// Why a ready report was not saved.
     pub refused: Option<&'static str>,
-    /// Ready reports: the name and the key of the title of each.
-    pub ready: Vec<(&'static str, &'static str)>,
+    /// Ready reports, by what they are about.
+    pub ready: Vec<ReadyGroup>,
     /// Institution branches in name order.
     pub branches: Vec<(i64, String)>,
     /// Available operational reports, with Studio paths and translation keys.
     pub operational: Vec<(&'static str, &'static str)>,
     /// Whether the operator may open SQL templates.
     pub can_sql: bool,
+}
+
+/// The ready reports about one subject.
+pub struct ReadyGroup {
+    /// The key of its name.
+    pub title: &'static str,
+    /// The name and the key of the title of each.
+    pub reports: Vec<(&'static str, &'static str)>,
 }
 
 /// Budget selector and direct order charges for permitted funds.
