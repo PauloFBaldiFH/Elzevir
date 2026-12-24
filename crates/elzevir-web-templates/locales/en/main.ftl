@@ -747,6 +747,138 @@ identifier-review-row = Instance { $instance } · Revision { $version } · Ident
 identifier-review-link = Open family in a new tab
 batch-items-open = Change items
 batch-items-open-list = Open as a batch
+record-batch-title = Change a property in many records
+record-batch-all = Change a property in all
+record-batch-selected = Change a property
+record-batch-choose = No record was chosen. In the catalog, select the titles, or search for them or open a saved list, and use “Change a property”.
+record-batch-to-catalog = Go to the catalog
+record-batch-records = What was chosen has
+record-batch-works = { $count ->
+    [one] { $count } Work
+   *[other] { $count } Works
+}
+record-batch-instances = { $count ->
+    [one] { $count } Instance
+   *[other] { $count } Instances
+}
+record-batch-too-many = There are { $count } records, and one batch changes at most { $max }. Choose fewer, for example with one more filter in the search.
+record-batch-what = Property to change
+record-batch-pick = Choose…
+record-batch-of-instance = Of the Instance
+record-batch-of-work = Of the Work
+record-batch-type = Kind of material
+record-batch-shown = Shown to the public
+record-batch-how = What to do
+record-batch-how-add = Add a value
+record-batch-how-remove = Remove a value
+record-batch-how-swap = Swap one value for another
+record-batch-how-set = Leave only these values
+record-batch-how-replace = Correct a text
+record-batch-how-show = Show to the public
+record-batch-how-hide = Hide from the public
+record-batch-continue = Continue
+record-batch-set-hint = Whatever the property says today goes away. With nothing filled in, the property becomes empty.
+record-batch-from = The value to take out
+record-batch-to = The value to put in its place
+record-batch-find = Text to look for
+record-batch-with = Text to put in its place
+record-batch-with-hint = Leave it empty to take the text out.
+record-batch-whole = Only when it is the whole text
+record-batch-see = See what changes
+record-batch-working = Working…
+record-batch-failed = There was no answer. Nothing may have changed: see what changes again before you repeat it.
+record-batch-preview = What will change
+record-batch-changing = { $count ->
+    [one] { $count } record will change
+   *[other] { $count } records will change
+}
+record-batch-no-change = No record will change
+record-batch-right = { $count ->
+    [one] { $count } is already right
+   *[other] { $count } are already right
+}
+record-batch-left-changed-meanwhile = { $count ->
+    [one] { $count } is left out: someone changed it in the meantime
+   *[other] { $count } are left out: someone changed them in the meantime
+}
+record-batch-left-gone = { $count ->
+    [one] { $count } is left out: it is no longer in the catalog
+   *[other] { $count } are left out: they are no longer in the catalog
+}
+record-batch-left-has-another = { $count ->
+    [one] { $count } is left out: it already has another value, and this property takes only one
+   *[other] { $count } are left out: they already have another value, and this property takes only one
+}
+record-batch-left-no-title = { $count ->
+    [one] { $count } is left out: it would have no title
+   *[other] { $count } are left out: they would have no title
+}
+record-batch-left-does-not-fit = { $count ->
+    [one] { $count } is left out: the value does not fit the rest of its description
+   *[other] { $count } are left out: the value does not fit the rest of their description
+}
+record-batch-left-itself = { $count ->
+    [one] { $count } is left out: the Work would be related to itself
+   *[other] { $count } are left out: the Work would be related to itself
+}
+record-batch-do = { $count ->
+    [one] Change { $count } record
+   *[other] Change { $count } records
+}
+record-batch-first = The first { $shown } of the { $count } that will change:
+record-batch-record = Record
+record-batch-before = Now
+record-batch-after = After
+record-batch-nothing = (nothing)
+record-batch-linked = (linked record)
+record-batch-number = Record { $number }
+record-batch-public = Shown to the public
+record-batch-hidden = Hidden from the public
+record-batch-said-add = Add to “{ $property }”: { $value }
+record-batch-said-remove = Remove from “{ $property }”: { $value }
+record-batch-said-swap = In “{ $property }”, swap “{ $from }” for “{ $to }”
+record-batch-said-set = Leave in “{ $property }” only: { $value }
+record-batch-said-clear = Empty “{ $property }”
+record-batch-said-replace = In “{ $property }”, change the text “{ $from }” to “{ $to }”
+record-batch-said-replace-whole = In “{ $property }”, change the text “{ $from }” to “{ $to }” where it is the whole text
+record-batch-moved = Nothing was changed: some of these records changed after you saw what would happen. This is the new count. Check it before you confirm.
+record-batch-stopped = The change stopped midway. The records already changed stay changed. See what changes again: they count as already right, and the button changes the ones that are missing.
+record-batch-none = No record was chosen, or the ones chosen have none of this kind.
+record-batch-error-what = Choose the property and what to do with it.
+record-batch-error-value = This property does not take the value as it was filled in. Check the field.
+record-batch-error-empty = Fill in the value first.
+record-batch-error-one = Fill in one value only.
+record-batch-error-same = The two values are the same, so nothing would change.
+record-batch-error-title = Of the title, only the text can be corrected.
+record-batch-error-no-text = The text of this property is not corrected here. Swap one value for another instead.
+record-batch-error-long = The text is longer than 1,000 characters.
+record-batch-result = Batch { $number }
+record-batch-who = By { $who }, on { $when }
+record-batch-asked = { $count ->
+    [one] The batch was for { $count } record
+   *[other] The batch was for { $count } records
+}
+record-batch-changed = { $count ->
+    [0] No record changed
+    [one] { $count } record changed
+   *[other] { $count } records changed
+}
+record-batch-was-right = { $count ->
+    [one] { $count } was already right
+   *[other] { $count } were already right
+}
+record-batch-midway = { $count ->
+    [one] This batch stopped midway or is still going on. { $count } record was already right or was not reached.
+   *[other] This batch stopped midway or is still going on. { $count } records were already right or were not reached.
+}
+record-batch-left-title = Records left out
+record-batch-why = Why
+record-batch-why-changed-meanwhile = Someone changed it in the meantime
+record-batch-why-gone = It was no longer in the catalog
+record-batch-why-has-another = It already had another value, and this property takes only one
+record-batch-why-no-title = It would have no title
+record-batch-why-does-not-fit = The value did not fit the rest of its description
+record-batch-why-itself = The Work would be related to itself
 batch-items-title = Change the items of the selected families
 batch-items-hint = Every item of every record of the selected families changes at once, or none does.
 batch-items-keep = Do not change
@@ -5189,6 +5321,15 @@ trail-gifts-add-donor = Donor registered
 trail-gifts-edit-donor = Donor changed
 trail-gifts-erase-donor = Data of the donor erased
 trail-gifts-delete-donor = Donor deleted
+trail-gifts-create = Gift or exchange registered
+trail-gifts-edit = Gift or exchange changed
+trail-gifts-delete = Gift or exchange deleted
+trail-gifts-add-title = Title added
+trail-gifts-edit-title = Title changed
+trail-gifts-remove-title = Title taken out
+trail-gifts-refuse = Title refused
+trail-gifts-accept = Title accepted
+trail-gifts-reopen = Title put back to wait
 trail-acquisitions-add-vendor = Vendor added
 trail-acquisitions-edit-vendor = Vendor changed:
 trail-acquisitions-edit-vendor-whole = Vendor changed (no earlier record in the History to compare with)
@@ -6523,6 +6664,46 @@ item-status-charged = The patron was charged { $amount }.
 item-status-forgiven = The overdue fine still owed was forgiven: { $amount }.
 item-status-loan-ended = The loan ended.
 item-status-transfer-cancelled = Its transfer was cancelled.
+return-claims-title = Returns the patron claims
+return-claims-link = Says they returned it
+return-claims-claimed = Claimed returned
+return-claims-record-link = Returns the patron claims: { $total }
+return-claims-total = { $count ->
+        [one] 1 claim
+       *[other] { $count } claims
+    }, { $open } open
+return-claims-new = The patron says they already returned a book
+return-claims-no-loans = No loan of this patron can be claimed: there is none, or each one already has its claim.
+return-claims-hint = The loan stays open and its fine stops growing while the book is looked for. When the book turns up at a desk or in an inventory, the claim settles by itself in the patron's favor.
+return-claims-book = Book on loan
+return-claims-note = What the patron said
+return-claims-note-hint = Optional: when and where it was returned, and to whom. Only the staff read it.
+return-claims-charge = Charge the patron now for the loss
+return-claims-always-charges = The library chose to charge for the loss at each claim. The charge is given back if the book turns up.
+return-claims-never-charges = The library chose not to charge for lost items, so the claim charges nothing.
+return-claims-give-back = Give back what was already charged for the loss of this book
+return-claims-open = Record the claim
+return-claims-made-title = Claims
+return-claims-none = This patron never said a book was already returned.
+return-claims-made = Claimed on { $date }.
+return-claims-charged = The patron was charged for the loss.
+return-claims-paid = The charge for the loss was settled, so the loan ended. The book is still looked for.
+return-claims-outcome-found = Found on { $date }.
+return-claims-outcome-brought = Brought by the patron on { $date }.
+return-claims-outcome-lost = Given up as lost on { $date }.
+return-claims-outcome-withdrawn = Recorded by mistake and withdrawn on { $date }.
+return-claims-found-later = The book turned up on { $date }.
+return-claims-note-shown = Note: { $note }
+return-claims-book-deleted = An item that was deleted since
+return-claims-open-hint = If the book is in hand, check it in: that settles the claim. Giving it up ends the loan and charges the loss as for any lost item. Withdrawing undoes a claim recorded by mistake.
+return-claims-lost-status = Status it gets
+return-claims-give-up = Give up as lost
+return-claims-withdraw = Recorded by mistake
+return-claims-was-brought = The patron brought it
+return-claims-opened = Claim recorded. Look for the book on the shelf.
+return-claims-given-up = The book was given up as lost.
+return-claims-withdrawn = Claim withdrawn. The loan goes on as before.
+return-claims-brought = Recorded that the patron brought the book.
 return-claim-error-loan = This patron no longer has this loan. Open the record again to see it as it is now.
 return-claim-error-claimed = This loan already has a claim that the item was returned.
 return-claim-error-note = A note has at most 1,000 characters.
@@ -8900,6 +9081,7 @@ undo-merge-named = { $block } points to the block that stayed and changed since.
 undo-merge-subscription = Subscription { $id } is with another record now.
 undo-merge-order-line = Order line { $id } is with another record now.
 undo-merge-suggestion = Purchase suggestion { $id } is with another record now.
+undo-merge-gift-title = Title { $id } of a gift or exchange is with another record now.
 undo-merge-deposit = The deposit in the digital repository is with another record now.
 undo-merge-hold = Hold { $id } waits for pickup, or is in transit, with an Item of the other record. Wait for the pickup or cancel the hold.
 undo-authority-link = Undo the merge of “{ $heading }”…
@@ -9004,6 +9186,7 @@ bin-unfit-label-batch = It did not return to a batch of labels that no longer ex
 bin-unfit-suggestion = It no longer answers a purchase suggestion that changed.
 bin-unfit-issue = An Item no longer belongs to a serial issue that changed.
 bin-unfit-order-line = An Item did not return to its order line, which changed or already has all its Items.
+bin-unfit-gift-title = An Item did not return to the gift or exchange it came in, which changed since. It keeps its source.
 bin-unfit-external-number = Its number in the system it came from belongs to another record now.
 bin-purge-link = Delete for good…
 bin-purge-title = Delete for good
@@ -11918,6 +12101,10 @@ donor-error-same-name = Donor number { $number } already has this name. If this 
 donor-error-stale = The donor was changed by someone else while this page was open. Open the donor again and redo the change.
 donor-error-erased = This donor's data was erased, so it cannot be changed.
 donor-error-unknown = This donor was deleted.
+donor-error-has-entries = { $count ->
+    [one] One gift or exchange names this donor
+   *[other] { $count } gifts or exchanges name this donor
+}, so it stays. To remove the person's data, use "Erase the data".
 
 vendors-title = Vendors
 vendors-add = New vendor

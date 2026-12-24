@@ -28,7 +28,6 @@ use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
-use jiff::tz::TimeZone;
 use jiff::{ToSpan, Zoned};
 
 /// The first day the tests run on.
@@ -360,8 +359,7 @@ fn the_run_reminds_once_of_the_holds_whose_last_day_is_as_far_as_the_choice() {
         ]
     );
     // The notice center says when the run went through and what it queued.
-    let zone = TimeZone::get("America/Sao_Paulo").unwrap();
-    let runs = library.store.runs(&zone).unwrap();
+    let runs = library.store.runs().unwrap();
     let run = runs
         .iter()
         .find(|run| run.name == RunName::HoldReminders)

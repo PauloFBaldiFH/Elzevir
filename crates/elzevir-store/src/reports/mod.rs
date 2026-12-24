@@ -35,6 +35,9 @@ mod run;
 mod run_tests;
 #[cfg(test)]
 mod sent_tests;
+mod sql;
+#[cfg(test)]
+mod sql_tests;
 mod studio;
 #[cfg(test)]
 mod subject_tests;
@@ -46,6 +49,7 @@ use elzevir_app::reports::catalog::{
 };
 use elzevir_app::reports::projections::Projection;
 use elzevir_app::reports::run::{Asked, DEADLINE, EXPORT_DEADLINE, ReportPage, RunError};
+use elzevir_app::reports::sql::SqlError;
 use elzevir_app::reports::studio::{
     Definition, Draft, History, Library, Preview, PreviewError, RecentRun, Run,
 };
@@ -568,6 +572,38 @@ impl ReportReader for ElzevirStore {
             .read(|db| plan.sample(db, value))
             .map_err(|_| PreviewError::Unavailable)?;
         studio::run_sample(sample, sql, value, &plan).map_err(|_| PreviewError::Refused)
+    }
+
+    fn run_sql(
+        &self,
+        operator: StaffId,
+        asked: elzevir_app::reports::sql::Asked<'_>,
+    ) -> Result<elzevir_app::reports::sql::SqlPage, SqlError> {
+        let library = self
+            .readers()
+            .export_reader()
+            .map_err(|error| SqlError::Unavailable(error.to_string()))?;
+        sql::page(library, operator, asked, DEADLINE)
+    }
+
+    fn visit_sql(
+        &self,
+        operator: StaffId,
+        statement: &str,
+        today: Date,
+        visit: &mut dyn FnMut(elzevir_app::reports::run::Piece) -> std::ops::ControlFlow<()>,
+    ) -> Result<elzevir_app::reports::run::Visited, SqlError> {
+        let library = self
+            .readers()
+            .export_reader()
+            .map_err(|error| SqlError::Unavailable(error.to_string()))?;
+        sql::visit(
+            library,
+            operator,
+            (statement, today),
+            EXPORT_DEADLINE,
+            visit,
+        )
     }
 
     fn circulation(&self, period: Period) -> Result<Vec<CirculationLine>, ReportError> {
