@@ -22,6 +22,7 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
    | `expiry_notices` | [Enrolments about to end](../circulation/expiry-notices.md) | daily | its number of days is zero |
    | `hold_reminders` | [Holds still waiting](../circulation/hold-reminder.md) | daily | its number of days is zero |
    | `long_overdue` | Long overdue Items become lost (account, item 20) | hourly | not configured |
+   | `return_claims` | Claims past the library's term, whose Item is given up, and settled claims past the days they are kept ([return claims](../circulation/return-claims.md), items 12 and 16) | hourly | the library chose neither number |
    | `account_closing` | Accounts closed after a refusal of the [privacy policy](../opac/privacy-policy-consent.md) | hourly | never |
    | `age_moves` | The category of who grew past its ages ([ages of a category](../circulation/category-ages.md), item 17) | hourly, and a patron at most once a day | the library did not choose it |
    | `patrons.retention` | Retention periods ([LGPD](../circulation/lgpd.md), item 15) | daily | never |

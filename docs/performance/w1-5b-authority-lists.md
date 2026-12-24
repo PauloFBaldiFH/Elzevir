@@ -31,3 +31,22 @@ Before the count, the Authorities hub page answered in 0.3 / 0.7 ms at both size
 - **The count of authorities no Work names fits**: the hub page spends the list's own time, 29 ms at 100,000 Works. The Authorities hub page shows it.
 - **The other two counts do not fit.** Duplicate authorities alone is over the budget at 100,000 Works, and both together would spend 170 ms. Their lines stay off the hub page until a stored reading keeps their sizes (a table kept by the writer, which is a migration and belongs to the lane that owns them). The lists themselves are unchanged.
 - The import batch counts (the operator's authority and patron batches, every operator's staged batches) read the batch directory, not the catalog, and were not measured under volume.
+
+## The counts kept in memory
+
+Since the run above, the duplicate authorities came to be kept in memory until a command that may change them, with the text index of the headings, and the hub page took the counts of the same identifier and of the headings without a record. On 2026-12-23 the test ran again on `main` at `a8919de` and with the change below, both on the same machine (a cloud container two to three times slower that day than on 2026-12-21, so these rows compare with each other and not with the table above). Median and 95th percentile in milliseconds, with 100,000 Works:
+
+| Page | Before | After |
+|---|---|---|
+| Duplicate authorities | 1.4 / 2.0 | 1.4 / 3.6 |
+| Authorities with the same identifier | 2.1 / 2.4 | 1.8 / 3.4 |
+| Authorities no Work names | 39.7 / 41.9 | 2.9 / 5.2 |
+| Headings without an authority record | 84.8 / **106.6** | 50.4 / 64.4 |
+| Headings to link | 77.9 / 97.3 | 0.7 / 1.4 |
+| Authorities hub page | 64.4 / **224.3** | 1.9 / 159.2 |
+| Authorities hub page right after a change | not run | 155 / 167 (slowest) |
+
+- **Duplicate authorities needed nothing**: the slow list of the first run is already gone on `main`.
+- **The other counts now stay in memory the same way** (`until_changed` in `crates/elzevir-store/src/authorities.rs`): the authorities no Work names, the number of headings without a record, and the plan of links. A command of the circulation desk does not clear them, and any other does. No migration was needed, because a stored table would hold what the memory already answers.
+- **The hub page shows the headings to link too**, and reads its counts at the same time instead of one after the other.
+- **What is still over the budget:** the first opening of the hub page after a change in the catalog, 155 ms with 100,000 Works (16 ms with 10,000). The 95th percentile of the hub page above, 159 ms, is that opening too: the first ones of the run read everything. Before the change, every opening paid for the counts.

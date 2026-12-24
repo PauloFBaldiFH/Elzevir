@@ -51,6 +51,8 @@ pub enum Task {
     HoldReminders,
     /// The long overdue Items that become lost.
     LongOverdue,
+    /// The claims past the library's term, and the settled ones past their days.
+    ReturnClaims,
     /// The accounts closed after a refusal of the privacy policy.
     AccountClosing,
     /// The change of category of who grew past its ages.
@@ -87,6 +89,7 @@ impl Task {
         Self::ExpiredHolds,
         Self::SuspendedHolds,
         Self::LongOverdue,
+        Self::ReturnClaims,
         Self::LateIssues,
         Self::AccountClosing,
         Self::AgeMoves,
@@ -114,6 +117,7 @@ impl Task {
             Self::ExpiryNotices => "expiry_notices",
             Self::HoldReminders => "hold_reminders",
             Self::LongOverdue => "long_overdue",
+            Self::ReturnClaims => "return_claims",
             Self::AccountClosing => "account_closing",
             Self::AgeMoves => "age_moves",
             Self::Retention => "patrons.retention",
@@ -157,6 +161,7 @@ impl Task {
             Self::Covers => 17,
             Self::RemoteCopy => 18,
             Self::AgeMoves => 19,
+            Self::ReturnClaims => 20,
             Self::RestoreRehearsal => 21,
         }
     }
@@ -178,6 +183,7 @@ impl Task {
             | Self::ExpiredHolds
             | Self::SuspendedHolds
             | Self::LongOverdue
+            | Self::ReturnClaims
             | Self::AccountClosing
             | Self::AgeMoves
             | Self::UnusedImages

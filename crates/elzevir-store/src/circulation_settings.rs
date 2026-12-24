@@ -194,6 +194,32 @@ pub(crate) fn add_return_claim_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &RETURN_CLAIM_COLUMNS)
 }
 
+/// The rest of the group (migration 315; return-claims.md, items 12, 15 and 16): the term of
+/// an open claim, the number that warns, and how long a settled one is kept.
+const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
+    (
+        "claim_returned_term_days",
+        "ALTER TABLE circulation_settings ADD COLUMN claim_returned_term_days INTEGER
+             CHECK (claim_returned_term_days BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "claim_returned_warning_threshold",
+        "ALTER TABLE circulation_settings ADD COLUMN claim_returned_warning_threshold INTEGER
+             CHECK (claim_returned_warning_threshold BETWEEN 0 AND 4294967295)",
+    ),
+    (
+        "clean_up_return_claims_days",
+        "ALTER TABLE circulation_settings ADD COLUMN clean_up_return_claims_days INTEGER
+             CHECK (clean_up_return_claims_days BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 315: adds the columns of the term, the warning and the keeping of claims that
+/// the row lacks.
+pub(crate) fn add_return_claim_days_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RETURN_CLAIM_DAYS_COLUMNS)
+}
+
 /// Migration 262: adds the column of the group "Search at the desk" when the row lacks it.
 pub(crate) fn add_desk_search_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &DESK_SEARCH_COLUMNS)
@@ -944,6 +970,9 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::PatronLoanNotes => "patron_loan_notes",
         ChoiceKey::ClaimReturnedChargeFee => "claim_returned_charge_fee",
         ChoiceKey::ClaimReturnedLostValue => "claim_returned_lost_value",
+        ChoiceKey::ClaimReturnedTermDays => "claim_returned_term_days",
+        ChoiceKey::ClaimReturnedWarningThreshold => "claim_returned_warning_threshold",
+        ChoiceKey::CleanUpReturnClaimsDays => "clean_up_return_claims_days",
         ChoiceKey::PolicyConsent => "policy_consent",
         ChoiceKey::UnsubscribeReflectionDays => "unsubscribe_reflection_days",
         ChoiceKey::ChangeStaffPassword => "change_staff_password",
@@ -1223,6 +1252,12 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let asks = policy.policy_consent().value.asks();
                 crate::account_closing::impact(connection, at, days, asks)
+            }
+            (ChoiceKey::ClaimReturnedTermDays, ChoiceValue::WholeNumber(days)) => {
+                crate::return_claims::term_impact(connection, days, at.date())
+            }
+            (ChoiceKey::CleanUpReturnClaimsDays, ChoiceValue::WholeNumber(days)) => {
+                crate::return_claims::keeping_impact(connection, days, at.date())
             }
             (ChoiceKey::CategoryChangeByAge, ChoiceValue::Boolean(true)) => {
                 let patrons = crate::age_moves::to_move(connection, at)?;
