@@ -33,6 +33,23 @@ pub struct AssistantPlace {
     pub area: String,
 }
 
+/// A report the person may open.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct AssistantReport {
+    /// Its name.
+    pub name: String,
+    /// Whose it is.
+    pub whose: String,
+    /// Where it opens, when nothing is filled in.
+    pub href: String,
+    /// Where the answers go, when there are some.
+    pub action: Option<String>,
+    /// The answers as the page of the report takes them.
+    pub fields: Vec<(String, String)>,
+    /// What it asks, with each answer in words.
+    pub asks: Vec<(String, Option<String>)>,
+}
+
 /// A record that was read in full.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AssistantRead {
@@ -104,6 +121,8 @@ pub struct AssistantTurn {
     pub records: Vec<AssistantRecord>,
     /// The places it names.
     pub places: Vec<AssistantPlace>,
+    /// The reports it leaves to open.
+    pub reports: Vec<AssistantReport>,
     /// The searches it made.
     pub searches: Vec<AssistantSearch>,
     /// The numbers of the cards of the patrons it read. The page asks for each card by its
@@ -443,6 +462,8 @@ pub struct AssistantLog<'a> {
     pub ended: bool,
     /// The turns, oldest first.
     pub turns: Vec<AssistantTurn>,
+    /// The token of the session, for the forms that open a report.
+    pub csrf: &'a str,
 }
 
 impl AssistantLog<'_> {
