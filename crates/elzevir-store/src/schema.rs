@@ -1292,9 +1292,18 @@ const MIGRATIONS: &[&str] = &[
     // 305: the channel each hold was placed through (holds.md, item 7), two columns and an
     // index that `hold_channel::migrate` adds when missing.
     "SELECT 1;",
-    // 306: the batches that apply call numbers to many Items (call-number.md, section 43).
+    // 306: whether who grew past the ages of their category goes to the next one by itself
+    // (category-ages.md, item 16), a column added by
+    // `circulation_settings::add_age_move_column` when missing.
+    "SELECT 1;",
+    // 307: what enters without a purchase, and how the library came to have an Item
+    // (gifts.md, items 17 to 26).
+    include_str!("gifts.sql"),
+    // 308: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
+    include_str!("task_runs.sql"),
+    // 309: the batches that apply call numbers to many Items (call-number.md, section 43).
     include_str!("call_batches.sql"),
-    // 307: the call numbers the library keeps as they are (call-number.md, section 44).
+    // 310: the call numbers the library keeps as they are (call-number.md, section 44).
     include_str!("kept_numbers.sql"),
 ];
 
@@ -1483,6 +1492,8 @@ const RETURN_CLAIMS_VERSION: i64 = 298;
 const CATEGORY_AGES_VERSION: i64 = 302;
 /// The migration that adds the choices about the money of a lost Item and about credits.
 const MONEY_CHOICES_VERSION: i64 = 304;
+/// The version that adds the choice of changing the category by age.
+const AGE_MOVE_VERSION: i64 = 306;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1785,6 +1796,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_lost_item_columns(connection)?;
             crate::circulation_settings::add_auto_credits_column(connection)?;
         }
+        AGE_MOVE_VERSION => crate::circulation_settings::add_age_move_column(connection)?,
         _ => {}
     }
     Ok(())

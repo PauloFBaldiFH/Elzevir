@@ -7,7 +7,7 @@ use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::notice_center::{
     DailyRun, FailedBecause, NoticeAsk, NoticeLine, NoticeState, NoticesPage, ResendRefusal,
-    RunName, day_of,
+    RunName,
 };
 use elzevir_app::notices::{NoticeId, NoticeOutcome};
 use elzevir_domain::due_notice::Transports;
@@ -15,7 +15,6 @@ use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -281,19 +280,11 @@ pub(crate) fn resend(
 }
 
 /// When each daily run last went through, and the notices it queued that day.
-pub(crate) fn runs(connection: &Connection, zone: &TimeZone) -> rusqlite::Result<Vec<DailyRun>> {
+pub(crate) fn runs(connection: &Connection) -> rusqlite::Result<Vec<DailyRun>> {
     RunName::ALL
         .into_iter()
         .map(|name| {
-            let day = match name {
-                RunName::OverdueNotices => once_a_day(connection, "overdue_notices")?,
-                RunName::DueNotices => once_a_day(connection, "due_notices")?,
-                RunName::AutoRenewals => once_a_day(connection, "auto_renewals")?,
-                RunName::ExpiryNotices => once_a_day(connection, crate::expiry_notices::RUN)?,
-                RunName::HoldReminders => once_a_day(connection, crate::hold_reminders::RUN)?,
-                RunName::Fines => logged(connection, "circ.charge_overdues", zone)?,
-                RunName::ExpiredHolds => logged(connection, "circ.expire_holds", zone)?,
-            };
+            let day = crate::task_runs::last_day(connection, name.task())?;
             let kinds: &[&str] = match name {
                 RunName::OverdueNotices => &["OVERDUE"],
                 RunName::DueNotices => &["ADVANCE", "DUE"],
@@ -309,23 +300,6 @@ pub(crate) fn runs(connection: &Connection, zone: &TimeZone) -> rusqlite::Result
             Ok(DailyRun { name, day, queued })
         })
         .collect()
-}
-
-/// The last day the run called `name` went through (`notices.rs`, `first_run_today`).
-fn once_a_day(connection: &Connection, name: &str) -> rusqlite::Result<Option<Date>> {
-    let day: Option<String> = connection
-        .prepare_cached("SELECT day FROM daily_runs WHERE name = ?1")?
-        .query_row([name], |row| row.get(0))
-        .optional()?;
-    Ok(day.and_then(|day| day.parse().ok()))
-}
-
-/// The day of the last logged command of `kind`, for a run that goes every hour.
-fn logged(connection: &Connection, kind: &str, zone: &TimeZone) -> rusqlite::Result<Option<Date>> {
-    let at: Option<String> = connection
-        .prepare_cached("SELECT max(at) FROM audit_log WHERE kind = ?1")?
-        .query_row([kind], |row| row.get(0))?;
-    Ok(at.and_then(|at| day_of(&at, zone)))
 }
 
 /// The notices of `kinds` queued on `day`. Notices are numbered as they are queued, so it

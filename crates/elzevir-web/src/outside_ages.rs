@@ -68,6 +68,10 @@ pub(crate) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let policy = match crate::policy_in_force::read(&state).await {
+        Ok(policy) => policy,
+        Err(status) => return status.into_response(),
+    };
     let t = &state.inner.i18n;
     let changes = state.batches.patrons.is_some();
     render(&StaffOutsideAges {
@@ -76,6 +80,7 @@ pub(crate) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
             Some(branch) => t.get_with("outside-ages-intro-branch", "branch", branch),
             None => t.get("outside-ages-intro"),
         },
+        by_itself: policy.category_change_by_age().value,
         rows: categories
             .iter()
             .map(|category| row(t, filter.branch, category, changes))
