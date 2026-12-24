@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Check a standalone image without replaying commands or loading all retained tables.
 use crate::StoreError;
+use crate::schema::TABLE_SYSTEM_VERSION;
 use elzevir_app::call_number::preview::Version;
 use elzevir_domain::call_number::valid_section;
 use rusqlite::{Connection, params};
@@ -76,13 +77,13 @@ pub(crate) fn verify(
         match kind.as_str() {
             "author_table.publish" if version == revision => {
                 let change = command.pointer("/change/Publish").ok_or_else(invalid)?;
-                check_version(db, &section, revision, seq, &change["new"])?;
+                check_version(db, schema, &section, revision, seq, &change["new"])?;
                 payloads += 1;
                 if !change["baseline"].is_null() {
                     if revision != 1 {
                         return Err(invalid());
                     }
-                    check_version(db, &section, 0, seq, &change["baseline"])?;
+                    check_version(db, schema, &section, 0, seq, &change["baseline"])?;
                     payloads += 1;
                 }
             }
@@ -107,15 +108,20 @@ pub(crate) fn verify(
 
 fn check_version(
     db: &Connection,
+    schema: i64,
     section: &str,
     version: i64,
     seq: i64,
     record: &Value,
 ) -> Result<(), StoreError> {
-    let mut query = db.prepare_cached(
-        "SELECT format,sha256,content,source,edition FROM author_table_versions
-         WHERE section=?1 AND version=?2 AND audit_seq=?3",
-    )?;
+    // Images from before CN-05 have no declared system to compare.
+    let mut query = db.prepare_cached(if schema < TABLE_SYSTEM_VERSION {
+        "SELECT format,sha256,content,source,edition,NULL FROM author_table_versions
+         WHERE section=?1 AND version=?2 AND audit_seq=?3"
+    } else {
+        "SELECT format,sha256,content,source,edition,system FROM author_table_versions
+         WHERE section=?1 AND version=?2 AND audit_seq=?3"
+    })?;
     let mut rows = query.query(params![section, version, seq])?;
     let row = rows.next()?.ok_or_else(invalid)?;
     let format: u8 = row.get(0)?;
@@ -124,6 +130,8 @@ fn check_version(
         || record.pointer("/version/sha256").and_then(Value::as_str) != Some(digest.as_str())
         || record["source"] != row.get::<_, String>(3)?
         || record["edition"] != row.get::<_, String>(4)?
+        || record.get("system").and_then(Value::as_str)
+            != row.get::<_, Option<String>>(5)?.as_deref()
     {
         return Err(invalid());
     }

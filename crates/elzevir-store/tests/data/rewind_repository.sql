@@ -1,19 +1,26 @@
--- Undo migration 344 (the reports that answer by address).
+-- Undo migration 347 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 343 (the results of reports that are kept).
+-- Undo migration 346 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 342 (the groups of the reports of the institution; its columns go with
+-- Undo migration 345 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 341 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 344 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
+-- Undo migration 343 (what the public searched for and did not find).
+DROP TABLE missed_searches;
+-- Undo migration 342 (the sets offered for harvest).
+DROP TABLE oai_sets_read;
+DROP TABLE oai_set_records;
+DROP TABLE oai_sets;
+-- Undo migration 341 (one column: `author_table_versions` is dropped below).
 -- Undo migration 340 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;
