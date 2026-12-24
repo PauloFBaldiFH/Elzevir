@@ -1,4 +1,5 @@
 {% extends "staff_base.html" %}
+{% import "report_questions.html" as asking %}
 {% block title %}{{ t.get("report-schedules-title") }} · {{ name }}{% endblock %}
 {% block content %}
 <div class="report-studio">
@@ -44,7 +45,7 @@
 <input type="time" id="hora" name="hora" required value="{{ form.at }}"></div>
 {% if !questions.is_empty() %}<h3>{{ t.get("report-schedule-answers") }}</h3>
 <p class="form-hint">{{ t.get("report-schedule-answers-hint") }}</p>{% endif %}
-{% include "report_questions.html" %}
+{% call asking::fields(questions, t) %}{% endcall %}
 {% let sends = &form.sends %}<fieldset><legend>{{ t.get("report-delivery-title") }}</legend>
 <p class="form-hint">{{ t.get("report-delivery-hint") }} <a href="/equipe/relatorios/entregas">{{ t.get("report-sent-title") }}</a></p>
 <div class="report-weekdays" role="group" aria-label="{{ t.get("report-delivery-accounts") }}"><span aria-hidden="true">{{ t.get("report-delivery-accounts") }}</span>{% for (id, login, picked) in sends.accounts %}<label><input type="checkbox" name="conta" value="{{ id }}"{% if *picked %} checked{% endif %}> {{ login }}</label>{% endfor %}</div>

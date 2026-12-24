@@ -18,9 +18,8 @@ use elzevir_web_templates::I18n;
 use jiff::civil::Date;
 use jiff::{Timestamp, Zoned};
 
-use super::{Saved, Typed, field_of, given, kept, lists_of, offers, values, word};
+use super::{Questions, Saved, Typed, field_of, kept, values, word};
 use crate::AppState;
-use crate::budgets::decimal_mark;
 
 /// What the reports on a schedule did in one round.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -155,11 +154,9 @@ fn result(
     if !(report.questions()).all(|(_, asked)| asked.field.exposure.open_to(may)) {
         return Err(Stopped::Permission);
     }
-    let lists = (reader.list_choices(lists_of(&report, may))).map_err(|_| Stopped::Failed)?;
-    let offered = offers(t, &report, lists, may);
+    let questions = Questions::of(t, reader, &report, may).map_err(|_| Stopped::Failed)?;
     let typed = on(&report, &schedule.plan.typed, today).ok_or(Stopped::Questions)?;
-    let answers = given(report.questions(), &offered, &typed, decimal_mark(t))
-        .map_err(|_| Stopped::Questions)?;
+    let answers = (questions.read(t, &typed)).map_err(|_| Stopped::Questions)?;
     let filled = Filled {
         report: &report,
         answers: &answers,
@@ -173,7 +170,7 @@ fn result(
         name: draft.name,
         body: draft.body,
         ran_on: today,
-        answered: kept::answered(t, report.questions(), &offered, &typed),
+        answered: kept::answered(&questions, &typed),
         whole: Whole::default(),
         origin: Origin::Schedule(schedule.id),
     };

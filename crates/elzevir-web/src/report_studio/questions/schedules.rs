@@ -11,6 +11,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use elzevir_app::reports::ReportError;
+use elzevir_app::reports::definition::Question;
 use elzevir_app::reports::delivery::{
     Delivery, Destination, DestinationId, MOST_RECIPIENTS, Outcome, Recipients,
 };
@@ -29,9 +30,7 @@ use jiff::{Timestamp, Zoned};
 
 use super::super::institution;
 use super::scheduled::{naming, on, place_words, takes_a_place};
-use super::{
-    MAX_FORM, Mistake, Opened, Saved, Typed, explain, field_of, input, kept, label, open, values,
-};
+use super::{MAX_FORM, Mistake, Opened, Saved, Typed, field_of, kept, label, open, values};
 use crate::circulation::refused;
 use crate::security::tokens_match;
 use crate::{AppState, render};
@@ -261,6 +260,23 @@ impl Sent {
     }
 }
 
+/// The places a day may be told by, with the day of a schedule that has it, or as it was typed
+/// beside the list.
+fn place_of(t: &I18n, question: &Question, sent: &Typed) -> ReportAnswer {
+    let (field, beside) = (field_of(question), format!("d.{}", question.name));
+    let typed = values(sent, &field).next().unwrap_or_default();
+    let picked = Place::of(typed);
+    let beside = values(sent, &beside).next();
+    let day = beside.unwrap_or(if picked.is_none() { typed } else { "" });
+    ReportAnswer::Place {
+        places: (Place::ALL.iter())
+            .map(|&place| (place.word(), place_words(t, place), picked == Some(place)))
+            .collect(),
+        by_day: picked.is_none() && !day.is_empty(),
+        day: day.to_owned(),
+    }
+}
+
 fn number(day: Weekday) -> String {
     day.to_monday_one_offset().to_string()
 }
@@ -400,38 +416,15 @@ impl Page {
 
     /// The questions, as a schedule answers them.
     fn questions(&self, t: &I18n, sent: &Sent) -> Vec<ReportQuestion> {
-        let first_wrong = sent.mistakes.iter().position(Option::is_some);
-        let report = &self.opened.running.report;
-        (report.questions().zip(&self.opened.offered).enumerate())
-            .map(|(at, ((question, asked), offered))| {
-                let field = field_of(question);
-                let input = if takes_a_place(&asked) {
-                    let typed = values(&sent.typed, &field).next().unwrap_or_default();
-                    let picked = Place::of(typed);
-                    // The day of a schedule that has it, or as it was typed beside the list.
-                    let beside = format!("d.{}", question.name);
-                    let day = values(&sent.typed, &beside).next();
-                    let day = day.unwrap_or(if picked.is_none() { typed } else { "" });
-                    ReportAnswer::Place {
-                        places: (Place::ALL.iter())
-                            .map(|&place| {
-                                (place.word(), place_words(t, place), picked == Some(place))
-                            })
-                            .collect(),
-                        by_day: picked.is_none() && !day.is_empty(),
-                        day: day.to_owned(),
-                    }
-                } else {
-                    input(t, asked, offered.as_deref(), &sent.typed, &field)
-                };
-                ReportQuestion {
-                    name: question.name.clone(),
-                    label: (question.title.clone()).unwrap_or_else(|| label(t, asked)),
-                    input,
-                    mistake: (sent.mistakes.get(at).copied().flatten())
-                        .map(|wrong| explain(t, wrong)),
-                    focus: first_wrong == Some(at),
+        let wrong = sent.mistakes.iter().any(Option::is_some);
+        let shown = (self.opened.questions).shown(t, &sent.typed, &sent.mistakes, wrong);
+        let asked = self.opened.running.report.questions();
+        (asked.zip(shown))
+            .map(|((question, asked), mut shown)| {
+                if takes_a_place(&asked) {
+                    shown.input = place_of(t, question, &sent.typed);
                 }
+                shown
             })
             .collect()
     }
@@ -555,7 +548,7 @@ impl Page {
         let today = crate::patrons::today(state);
         let read = (self.opened.running.report.blocks())
             .and_then(|report| on(report, &typed, today))
-            .map(|typed| self.opened.read(t, &typed));
+            .map(|typed| self.opened.questions.read(t, &typed));
         match read {
             Some(Ok(_)) => {}
             Some(Err(mistakes)) => sent.mistakes = mistakes,
