@@ -75,7 +75,13 @@ async fn form_page(
         Ok(policy) => policy,
         Err(response) => return response,
     };
+    let t = &state.inner.i18n;
+    let fee = crate::enrolment_fee::of(state, registration.offer.category).await;
     let step = RegistrationStep::Form {
+        fee: fee.map(|fee| {
+            let amount = crate::circulation::money(t, fee);
+            t.get_with("opac-enrolment-fee", "amount", &amount)
+        }),
         policy,
         rules: crate::patron_form_rules::registration(form, registration.verify.is_some()),
         age_limit: crate::patron_form_rules::age_limit(state, true).await,

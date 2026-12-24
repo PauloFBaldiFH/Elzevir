@@ -470,6 +470,9 @@ async fn categories_page(
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     let t = &state.inner.i18n;
+    let changes_rules = crate::staff_bar::POLICIES
+        .iter()
+        .any(|needed| session.identity.can(*needed));
     render(&StaffPatronCategories {
         t,
         csrf: &session.csrf,
@@ -496,6 +499,15 @@ async fn categories_page(
                     expiry_notice: category.expiry_notice,
                     guarantees_limit: shown_limit(category.limits.guarantees),
                     family_limit: shown_limit(category.limits.family),
+                    fee: category.fee.map(|fee| {
+                        t.get_with(
+                            "enrolment-fee-of",
+                            "amount",
+                            &crate::circulation::money(t, fee),
+                        )
+                    }),
+                    rules: changes_rules
+                        .then(|| crate::circulation_rules::address_of_category(category.id)),
                 }
             })
             .collect(),

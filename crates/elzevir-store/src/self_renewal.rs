@@ -9,6 +9,7 @@ use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronRefusal};
 use elzevir_app::self_renewal::{OwnEnrolments, OwnRenewal};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::checkout::LimitedDebt;
+use elzevir_domain::enrolment_fee::enrolment_fee;
 use elzevir_domain::patron::{EnrolmentRenewalBase, PatronCategoryId, PatronId, renewed_expiry};
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::self_renewal::{SelfRenewal, SelfRenewalFacts, check_self_renewal};
@@ -217,6 +218,7 @@ impl OwnEnrolments for ElzevirStore {
                     window: found.rule.window(found.expires, facts.warned),
                     block: check_self_renewal(&found.rule, &facts).err(),
                     rule: found.rule,
+                    fee: enrolment_fee(&crate::enrolment_fees::rules(c)?, found.category),
                     email: found.email,
                     phone: found.phone,
                     address: found.address,
