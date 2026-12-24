@@ -65,6 +65,19 @@ impl HoldStanding {
             Self::Cancelled => 6,
         }
     }
+
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Suspended => "suspended",
+            Self::InTransit => "in-transit",
+            Self::Waiting => "waiting",
+            Self::Filled => "filled",
+            Self::Cancelled => "cancelled",
+        }
+    }
 }
 
 /// The channel a hold was placed through (holds.md, item 7).
@@ -101,6 +114,18 @@ impl HoldChannel {
             Self::RoutingList => 3,
             Self::Imported => 4,
             Self::Suggestion => 5,
+        }
+    }
+
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::Staff => "staff",
+            Self::Patron => "patron",
+            Self::RoutingList => "routing-list",
+            Self::Imported => "imported",
+            Self::Suggestion => "suggestion",
         }
     }
 }
