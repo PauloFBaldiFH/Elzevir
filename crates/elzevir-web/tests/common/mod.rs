@@ -631,12 +631,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 1
             }
-            Edit::BatchItems(change) => {
-                if let Some(refusal) = batch_refusal(change) {
-                    return Err(EditFailed::Refused(refusal));
-                }
-                1
-            }
+            Edit::BatchItems(change) => batch_read(change)?,
             Edit::SavedList(_)
             | Edit::SavedSearch(_)
             | Edit::Template(_)
@@ -1758,6 +1753,15 @@ fn saved_search_refusal(
         }
         _ => None,
     }
+}
+
+/// The revision of a change of many Items the editor takes: always the first.
+fn batch_read(
+    change: &elzevir_app::batch::ItemsChange,
+) -> Result<i64, elzevir_app::editing::EditFailed> {
+    batch_refusal(change).map_or(Ok(1), |refusal| {
+        Err(elzevir_app::editing::EditFailed::Refused(refusal))
+    })
 }
 
 /// A batch change that sets shelving place 404 is refused for one Item.
