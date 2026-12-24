@@ -57,7 +57,7 @@ pub(crate) fn page_of(number: i64) -> String {
 
 /// Whether the operator sees and runs the tasks.
 pub(crate) fn offered(state: &AppState, session: &ActiveSession) -> bool {
-    state.tasks.is_some() && session.identity.can(Permission::Tasks)
+    state.server.tasks.is_some() && session.identity.can(Permission::Tasks)
 }
 
 /// The signed-in operator and the tasks, or the answer that ends the request.
@@ -65,7 +65,7 @@ fn open(state: &AppState, headers: &HeaderMap) -> Result<(ActiveSession, Ports),
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
-    let Some(ports) = state.tasks.clone() else {
+    let Some(ports) = state.server.tasks.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
     if !session.identity.can(Permission::Tasks) {
@@ -222,7 +222,7 @@ async fn show(
 /// The tasks that need attention, for the hub's "Pending" section (item 19); `None` when
 /// the history could not be read.
 pub(crate) async fn late_count(state: &AppState) -> Option<u64> {
-    let ports = state.tasks.clone()?;
+    let ports = state.server.tasks.clone()?;
     let all = tokio::task::spawn_blocking(move || All::read(&ports))
         .await
         .ok()?

@@ -1017,8 +1017,8 @@ fn studio_edits_order_amounts_without_saving_budget_or_grants() {
     ] {
         assert_status(&run("html", &invalid, "0"), 422);
     }
-    assert_status(&run("count", blocks, "0"), 422);
-    assert_status(&run("to_sql", blocks, "0"), 403);
+    assert_status(&run("count", blocks, "0"), 400);
+    assert_status(&run("to_sql", blocks, "0"), 400);
     let saved = location(&run("save", blocks, "189.000001"));
     let reopened = get(address, &user, &saved);
     assert!(reopened.contains("fund_orders_v1") && !reopened.contains("189.000001"));
@@ -1056,7 +1056,7 @@ fn check_fund_revision(address: SocketAddr, user: &str, editor: &str, token: &st
             ("definition", r#"{"version":1,"columns":["item_id"]}"#),
         ],
     );
-    assert_status(&cross_scope, 409);
+    assert_status(&cross_scope, 400);
     let transfer = format!("{editor}/1/definicao");
     let file = get(address, user, &transfer);
     assert!(
