@@ -265,6 +265,13 @@ fn a_search_is_seen_as_items_with_their_own_filters_order_and_pages() {
     };
     let items = "/equipe/acervo/exemplares";
 
+    // The server answers before its indexer has read the library.
+    let deadline = Instant::now() + Duration::from_mins(1);
+    while !get("/equipe/acervo/exemplares?q=entradas").contains("60 items") {
+        assert!(Instant::now() < deadline, "the index never caught up");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
     // The search of titles leads to its Items, and back, with the words.
     let titles = get("/equipe/acervo?q=entradas&f=availability%3Aavailable");
     let link = "/equipe/acervo/exemplares?q=entradas&amp;f=availability%3Aavailable";

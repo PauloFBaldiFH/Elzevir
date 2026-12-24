@@ -14,7 +14,8 @@ pub(crate) const fn obstacle_key(obstacle: Obstacle) -> &'static str {
         Obstacle::Gone => "record-batch-left-gone",
         Obstacle::HasAnother => "record-batch-left-has-another",
         Obstacle::NoTitle => "record-batch-left-no-title",
-        Obstacle::DoesNotFit => "record-batch-left-does-not-fit",
+        // Only an undoing leaves a record partly, and it has no preview by count.
+        Obstacle::DoesNotFit | Obstacle::Partly => "record-batch-left-does-not-fit",
         Obstacle::Itself => "record-batch-left-itself",
     }
 }
