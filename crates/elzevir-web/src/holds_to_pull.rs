@@ -1,25 +1,34 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `GET /equipe/circulacao/separar`: the Items on the shelves that fill holds in the queue
-//! (docs/specs/circulation/holds-to-pull.md).
+//! `/equipe/circulacao/separar`: the Items on the shelves that fill holds in the queue, and
+//! the one said not to be there (docs/specs/circulation/holds-to-pull.md).
 
 use std::sync::Arc;
 
-use axum::extract::{Query, State};
+use axum::Form;
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::holds_to_pull::{
-    PullFilter, PullListItem, PullListRow, PullOrder, PullPage, PullPart, ROWS_PER_PAGE,
+    NotOnShelf, NotOnShelfDone, PullFilter, PullListItem, PullListRow, PullLoss, PullOrder,
+    PullPage, PullPart, ROWS_PER_PAGE,
 };
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, ItemId};
+use elzevir_domain::hold::HoldId;
 use elzevir_web_templates::{
-    DeskOption, I18n, OverdueSort, PullItemView, PullRowView, StaffHoldsToPull,
+    DeskOption, I18n, Notice, OverdueSort, PullItemView, PullRowView, StaffHoldsToPull, url_encode,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
 
-use crate::circulation::back_office;
+use crate::after_post::{self, Kept};
+use crate::circulation::{Opened, back_office, now, ok, refusal_notices, refused};
 use crate::patrons::{full_name, shown, today};
+use crate::security::tokens_match;
 use crate::{AppState, render};
+
+/// The page's address.
+pub(crate) const PATH: &str = "/equipe/circulacao/separar";
 
 /// `ordem` of the list by title; any other value is the default, the order of the shelves.
 const BY_TITLE: &str = "titulo";
@@ -28,7 +37,7 @@ const BY_TITLE: &str = "titulo";
 const WHOLE: &str = "todas";
 
 /// Query string of the page: the first and last days, the branch, the order and the page.
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub(crate) struct PullParams {
     de: Option<String>,
     ate: Option<String>,
@@ -49,10 +58,7 @@ fn part(text: &str) -> PullPart {
 
 /// The address of `part` of the list of `filter` in `order`.
 fn address(filter: PullFilter, order: PullOrder, part: PullPart) -> String {
-    let mut address = format!(
-        "/equipe/circulacao/separar?de={}&ate={}",
-        filter.first, filter.last
-    );
+    let mut address = format!("{PATH}?de={}&ate={}", filter.first, filter.last);
     if let Some(branch) = filter.branch {
         address = format!("{address}&biblioteca={}", branch.0);
     }
@@ -63,6 +69,30 @@ fn address(filter: PullFilter, order: PullOrder, part: PullPart) -> String {
         PullPart::Whole => format!("{address}&pagina={WHOLE}"),
         PullPart::Page(page) if page > 1 => format!("{address}&pagina={page}"),
         PullPart::Page(_) => address,
+    }
+}
+
+impl PullParams {
+    /// The address of the list these ask for.
+    fn address(&self) -> String {
+        let named = [
+            ("de", self.de.as_deref()),
+            ("ate", self.ate.as_deref()),
+            ("biblioteca", self.biblioteca.as_deref()),
+            ("ordem", Some(self.ordem.as_str())),
+            ("pagina", Some(self.pagina.as_str())),
+        ];
+        let asked: Vec<String> = named
+            .into_iter()
+            .filter_map(|(name, value)| Some((name, value?)))
+            .filter(|(_, value)| !value.is_empty())
+            .map(|(name, value)| format!("{name}={}", url_encode(value)))
+            .collect();
+        if asked.is_empty() {
+            PATH.to_owned()
+        } else {
+            format!("{PATH}?{}", asked.join("&"))
+        }
     }
 }
 
@@ -94,6 +124,7 @@ fn joined(parts: &[Option<&str>]) -> Option<String> {
 
 fn item_view(t: &I18n, item: PullListItem) -> PullItemView {
     PullItemView {
+        id: item.item.0,
         call_number: item.call_number.unwrap_or_else(|| "—".to_owned()),
         place: joined(&[
             Some(&item.branch),
@@ -114,6 +145,7 @@ fn row_view(t: &I18n, row: PullListRow) -> PullRowView {
     let hold = row.first_hold;
     let available = u64::try_from(row.items.len()).unwrap_or(u64::MAX);
     PullRowView {
+        hold: hold.hold.0,
         byline: joined(&[
             row.author.as_deref(),
             row.edition.as_deref(),
@@ -202,11 +234,25 @@ pub(crate) async fn holds_to_pull(
     headers: HeaderMap,
     Query(params): Query<PullParams>,
 ) -> Response {
-    let (_, _, loans) = match back_office(&state, &headers) {
+    let opened = match back_office(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let now = today(&state);
+    let notices = match after_post::take(&state, &headers, &opened.0, &params.address()) {
+        Some(Kept::Notices(notices)) => notices,
+        _ => Vec::new(),
+    };
+    page(&state, opened, &params, notices).await
+}
+
+/// The list `params` ask for, with what was just done or refused.
+async fn page(
+    state: &AppState,
+    (session, _, loans): Opened,
+    params: &PullParams,
+    notices: Vec<Notice>,
+) -> Response {
+    let now = today(state);
     let counted = match crate::policy_in_force::read(&state).await {
         Ok(policy) => PullFilter::opening(now, policy.holds_counted_until(now)),
         Err(status) => return status.into_response(),
@@ -233,10 +279,11 @@ pub(crate) async fn holds_to_pull(
     let read = tokio::task::spawn_blocking(move || {
         let codes = catalog.codes().map_err(|_| ())?;
         let found = loans.holds_to_pull(filter, order, part).map_err(|_| ())?;
-        Ok::<_, ()>((codes, found))
+        let loss = loans.pull_loss().map_err(|_| ())?;
+        Ok::<_, ()>((codes, found, loss))
     })
     .await;
-    let Ok(Ok((codes, found))) = read else {
+    let Ok(Ok((codes, found, loss))) = read else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
@@ -252,14 +299,24 @@ pub(crate) async fn holds_to_pull(
     let last_page = found.titles.div_ceil(ROWS_PER_PAGE).max(1);
     let paged = part != PullPart::Whole;
     let to = |part| address(filter, order, part);
-    render(&StaffHoldsToPull {
+    let refusal = notices.iter().any(|notice| notice.refused);
+    let mut response = render(&StaffHoldsToPull {
         t,
+        csrf: &session.csrf,
+        notices,
+        marks_lost: loss != PullLoss::DoNotAllow,
+        tells: loss == PullLoss::AllowAndNotify,
+        branch: chosen.map(|branch| branch.0),
         first: first.to_string(),
         last: last.to_string(),
         summary: summary(t, filter, branch_name.as_deref()),
         order: (order == PullOrder::Title).then_some(BY_TITLE),
         orders: orders(t, filter, order, part),
         range: range(t, &found),
+        part: match part {
+            PullPart::Whole => WHOLE.to_owned(),
+            PullPart::Page(_) => found.page.to_string(),
+        },
         previous_url: (paged && found.page > 1).then(|| to(PullPart::Page(found.page - 1))),
         next_url: (paged && found.page < last_page).then(|| to(PullPart::Page(found.page + 1))),
         whole_url: (paged && last_page > 1).then(|| to(PullPart::Whole)),
@@ -279,7 +336,87 @@ pub(crate) async fn holds_to_pull(
             &[("titles", titles), ("items", found.to_pull)],
         ),
         rows: found.rows.into_iter().map(|row| row_view(t, row)).collect(),
-    })
+    });
+    if refusal && response.status() == StatusCode::OK {
+        *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    response
+}
+
+/// The form that says an Item is not on the shelf, with the list it was sent from.
+#[derive(Deserialize)]
+pub(crate) struct NotOnShelfForm {
+    csrf: String,
+    hold: i64,
+    #[serde(default)]
+    de: Option<String>,
+    #[serde(default)]
+    ate: Option<String>,
+    #[serde(default)]
+    biblioteca: Option<String>,
+    #[serde(default)]
+    ordem: String,
+    #[serde(default)]
+    pagina: String,
+}
+
+/// `POST /equipe/circulacao/separar/{item}/nao-encontrado` (item 10).
+///
+/// Koha: `circ/pendingreserves.pl`, `cud-mark_as_lost`.
+pub(crate) async fn not_on_shelf(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(item): Path<i64>,
+    Form(form): Form<NotOnShelfForm>,
+) -> Response {
+    let opened = match back_office(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&opened.0.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let params = PullParams {
+        de: form.de,
+        ate: form.ate,
+        biblioteca: form.biblioteca,
+        ordem: form.ordem,
+        pagina: form.pagina,
+    };
+    let t = &state.inner.i18n;
+    let command = CirculationCommand::NotOnShelf(NotOnShelf {
+        item: ItemId(item),
+        hold: HoldId(form.hold),
+        reason: t.get("pull-lost-reason"),
+        at: now(&state),
+    });
+    let (writer, actor) = (Arc::clone(&opened.2), opened.0.identity.id);
+    let sent = tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await;
+    let notices = match sent {
+        Ok(Ok(CirculationOutput::NotOnShelf(done))) => {
+            let address = params.address();
+            let kept = Kept::Notices(vec![ok(t.get(done_key(done)))]);
+            let to = (address.as_str(), address.as_str());
+            match after_post::see_other(&state, (&headers, &opened.0), to, kept) {
+                Ok(response) => return response,
+                Err(Kept::Notices(notices)) => notices,
+                Err(_) => Vec::new(),
+            }
+        }
+        Ok(Err(CirculationDeskError::Refused(refusal))) => refusal_notices(t, &refusal),
+        Ok(Err(CirculationDeskError::Busy)) => vec![refused(t.get("circulation-busy"))],
+        _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    page(&state, opened, &params, notices).await
+}
+
+/// What the page says was done.
+const fn done_key(done: NotOnShelfDone) -> &'static str {
+    match (done.ended, done.told) {
+        (None, _) => "pull-lost-done",
+        (Some(_), false) => "pull-lost-done-ended",
+        (Some(_), true) => "pull-lost-done-told",
+    }
 }
 
 #[cfg(test)]
@@ -299,6 +436,22 @@ mod tests {
         assert_eq!(branch(Some("")), Ok(None));
         assert_eq!(branch(Some("3")), Ok(Some(BranchId(3))));
         assert!(branch(Some("x")).is_err());
+    }
+
+    #[test]
+    fn the_address_keeps_what_the_list_was_asked_with() {
+        assert_eq!(PullParams::default().address(), PATH);
+        let asked = PullParams {
+            de: Some("2026-11-18".to_owned()),
+            ate: Some(String::new()),
+            biblioteca: Some("3".to_owned()),
+            pagina: "2".to_owned(),
+            ..PullParams::default()
+        };
+        assert_eq!(
+            asked.address(),
+            format!("{PATH}?de=2026-11-18&biblioteca=3&pagina=2")
+        );
     }
 
     #[test]

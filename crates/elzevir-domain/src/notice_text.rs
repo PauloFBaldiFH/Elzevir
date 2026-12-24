@@ -283,6 +283,14 @@ impl NoticeTextKind {
         matches!(self, Self::HoldPlacedToLibrary | Self::LoanNote)
     }
 
+    /// Whether the message goes to a patron, who may read another language than the
+    /// library's (docs/specs/circulation/notice-language.md, item 2), and not to a branch
+    /// nor to a vendor.
+    #[must_use]
+    pub const fn to_patron(self) -> bool {
+        !self.to_library() && !matches!(self, Self::Claim | Self::Order | Self::OrderClaim)
+    }
+
     /// The placeholders of [`Self::placeholders`] that a notice of this kind may have no
     /// value for (docs/specs/circulation/notices.md, item 54): what a suggestion or an
     /// issue left out, and the contact's name of a vendor.

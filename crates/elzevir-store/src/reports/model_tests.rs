@@ -144,6 +144,11 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "staff_note",
         "what the staff wrote about the person, in free words",
     ),
+    (
+        "patrons",
+        "notice_language",
+        "how to write to the patron, not who they are",
+    ),
     ("patrons", "row_version", "edit control"),
     (
         "patrons",

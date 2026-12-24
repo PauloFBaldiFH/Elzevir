@@ -10,7 +10,7 @@ use elzevir_app::drafts::{DraftField, ReceivedRecord};
 use elzevir_app::server_test::{ServerTest, TestEnd, TestFailure, TestStep};
 use elzevir_app::source_servers::{ServerEntry, ServerPassword, ServerRecords};
 
-use crate::z3950_client::{self, Stop, by};
+use crate::z3950_client::{self, Stop, allowed, by};
 use crate::{
     Dialer, DraftServer, SruServer, Transport, TransportError, Unanswered, Z3950Server,
     host_and_port,
@@ -117,7 +117,12 @@ fn z3950(
     fields: &[(DraftField, &str)],
     read: &impl Fn(ReceivedRecord) -> Option<String>,
 ) -> Result<TestEnd, Failed> {
-    let mut stream = connect(clock, dialer, &server.host, server.port)?;
+    let mut stream = connect(
+        clock,
+        dialer,
+        (&server.host, server.port),
+        server.own_network,
+    )?;
     let end = z3950_steps(clock, &mut stream, server, fields, read);
     if !matches!(end, Err((_, TestFailure::TimedOut | TestFailure::Broken))) {
         // The Close expects no answer; a server already gone changes nothing.
@@ -157,11 +162,11 @@ fn sru(
     read: &impl Fn(ReceivedRecord) -> Option<String>,
 ) -> Result<TestEnd, Failed> {
     if transport.direct()
-        && let Some((host, port)) = host_and_port(&server.url)
+        && let Some(place) = host_and_port(&server.url)
     {
         // Only to know which step fails and what it costs; the request has a connection of
         // its own.
-        drop(connect(clock, dialer, host, port)?);
+        drop(connect(clock, dialer, place, server.own_network)?);
     }
     let left = clock.left(TestStep::Search)?;
     let url = crate::sru_url_of(server, fields, 1, 1);
@@ -169,8 +174,8 @@ fn sru(
     let answer = crate::retrieve(transport, server, &url, left);
     let took = started.elapsed();
     let (step, result) = match answer {
-        Ok((0, ..)) => (TestStep::Search, Ok(TestEnd::NothingFound)),
-        Ok((total, records, skipped)) => match read_one(total, records, skipped, read) {
+        Ok(answer) if answer.total == 0 => (TestStep::Search, Ok(TestEnd::NothingFound)),
+        Ok(answer) => match read_one(answer.total, answer.records, answer.skipped, read) {
             Ok(end) => (TestStep::Search, Ok(end)),
             Err(why) => (TestStep::Search, Err((TestStep::Record, why))),
         },
@@ -187,12 +192,14 @@ fn sru(
 fn connect<D: Dialer>(
     clock: &mut Clock,
     dialer: &D,
-    host: &str,
-    port: u16,
+    (host, port): (&str, u16),
+    own_network: bool,
 ) -> Result<D::Stream, Failed> {
     let addresses = clock.run(TestStep::Name, |deadline| {
         match dialer.resolve(host, port, by(TestStep::Name, deadline)) {
-            Ok(addresses) if !addresses.is_empty() => Ok(addresses),
+            Ok(addresses) if !addresses.is_empty() => {
+                allowed(addresses, own_network).ok_or(TestFailure::NotPublic)
+            }
             Err(error) if error.kind() == io::ErrorKind::TimedOut => Err(TestFailure::TimedOut),
             Ok(_) | Err(_) => Err(TestFailure::NoAddress),
         }
@@ -229,6 +236,7 @@ fn silent(unanswered: Unanswered) -> Failed {
             TransportError::UnknownName => (TestStep::Name, TestFailure::NoAddress),
             TransportError::NotListening => (TestStep::Connection, TestFailure::NotListening),
             TransportError::Insecure => (TestStep::Security, TestFailure::Insecure),
+            TransportError::NotPublic => (TestStep::Name, TestFailure::NotPublic),
             TransportError::TimedOut { step } => (step, TestFailure::TimedOut),
             TransportError::NoResponse | TransportError::TooLarge => {
                 (TestStep::Search, TestFailure::Broken)

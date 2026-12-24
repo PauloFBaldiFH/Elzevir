@@ -1,22 +1,25 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The list of holds to pull read from SQLite (docs/specs/circulation/holds-to-pull.md).
-//! It reads the holds and the Items and writes nothing.
+//! It reads the holds and the Items; only an Item said not to be on the shelf writes.
 
 use std::collections::HashMap;
 
+use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
+use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds_to_pull::{
-    PullFilter, PullListHold, PullListItem, PullListRow, PullOrder, PullPage, PullPart,
-    ROWS_PER_PAGE,
+    NotOnShelf, NotOnShelfDone, NotOnShelfRefusal, PullFilter, PullListHold, PullListItem,
+    PullListRow, PullLoss, PullOrder, PullPage, PullPart, ROWS_PER_PAGE,
 };
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, PolicyId};
 use elzevir_domain::hold::{HoldId, QueueState};
 use elzevir_domain::holds_to_pull::{PullEntry, PullHold, PullItem, Shelf, holds_to_pull};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
-use rusqlite::Connection;
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::read_rules;
 use crate::holds::date;
+use crate::{CommandFailed, StoreError};
 
 /// The holds not yet set aside; the set-aside ones neither count nor add patrons.
 fn queued_holds(connection: &Connection) -> rusqlite::Result<Vec<PullHold>> {
@@ -104,9 +107,11 @@ fn shelf_items(connection: &Connection) -> rusqlite::Result<HashMap<ItemId, Pull
     )?;
     statement
         .query_map([], |row| {
+            let item = ItemId(row.get(0)?);
             Ok((
-                ItemId(row.get(0)?),
+                item,
                 PullListItem {
+                    item,
                     barcode: row.get(1)?,
                     branch: row.get(2)?,
                     location: row.get(3)?,
@@ -147,6 +152,7 @@ fn first_hold(connection: &Connection, hold: HoldId) -> rusqlite::Result<PullLis
     statement.query_row([hold.0], |row| {
         let placed_on: String = row.get(3)?;
         Ok(PullListHold {
+            hold,
             patron: PatronId(row.get(0)?),
             surname: row.get(1)?,
             first_name: row.get(2)?,
@@ -267,6 +273,72 @@ pub(crate) fn pull_list(
     })
 }
 
+/// Applies `circ.not_on_shelf`: the Item gets the lost status of the library's choice, and the
+/// hold, when it asked for this Item alone, ends (item 10). One that takes any Item goes on
+/// in the queue, for another.
+///
+/// Koha: `circ/pendingreserves.pl`, `cud-mark_as_lost` and `cud-mark_as_lost_and_notify`.
+pub(crate) fn not_on_shelf(
+    connection: &Connection,
+    asked: &NotOnShelf,
+    policy: &CirculationPolicy,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let refused = |refusal: NotOnShelfRefusal| {
+        CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::NotOnShelf(
+            refusal,
+        )))
+    };
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    let notifies = match policy.can_mark_holds_to_pull_as_lost().value {
+        PullLoss::DoNotAllow => return Err(refused(NotOnShelfRefusal::NotAllowed)),
+        PullLoss::Allow => false,
+        PullLoss::AllowAndNotify => true,
+    };
+    // Still as the page showed it: the Item free, and the hold in the queue for it.
+    let (patron, only) = connection
+        .query_row(
+            "SELECT h.patron_id, h.item_id IS NOT NULL
+             FROM holds h JOIN items i ON i.instance_id = h.instance_id
+             WHERE h.id = ?1 AND i.id = ?2 AND h.found IS NULL
+               AND (h.item_id IS NULL OR h.item_id = i.id)
+               AND i.lost = 0 AND i.withdrawn = 0
+               AND NOT EXISTS (SELECT 1 FROM loans l WHERE l.item_id = i.id)",
+            params![asked.hold.0, asked.item.0],
+            |row| Ok((PatronId(row.get(0)?), row.get::<_, bool>(1)?)),
+        )
+        .optional()
+        .map_err(storage)?
+        .ok_or_else(|| refused(NotOnShelfRefusal::Stale))?;
+    let status = i64::from(policy.update_item_when_lost_from_hold_list().value).max(1);
+    let at = asked.at.to_string();
+    let done = (|| {
+        crate::return_claims::set_lost(connection, asked.item, status, &at)?;
+        crate::item_status::declare_lost(connection, asked.item, (&asked.at, policy))?;
+        let mut done = NotOnShelfDone::default();
+        if only {
+            let reason = notifies.then_some(asked.reason.as_str());
+            done.told = crate::hold_cancellation_notice::cancel(
+                connection,
+                asked.hold.0,
+                reason,
+                &asked.at,
+            )?;
+            done.ended = Some((asked.hold, patron));
+            let instance = connection.query_row(
+                "SELECT instance_id FROM items WHERE id = ?1",
+                [asked.item.0],
+                |row| row.get(0),
+            )?;
+            crate::holds::fix_priority(connection, instance)?;
+        }
+        Ok(done)
+    })()
+    .map_err(storage)?;
+    Ok(WriteOutput::Circulation(CirculationOutput::NotOnShelf(
+        done,
+    )))
+}
+
 impl crate::ElzevirStore {
     /// Koha's `biblionumber` of an Instance and `borrowernumber` of a patron, as the switch
     /// kept them; none when they did not come from Koha
@@ -278,8 +350,7 @@ impl crate::ElzevirStore {
         &self,
         instance: InstanceId,
         patron: PatronId,
-    ) -> Result<(Option<String>, Option<String>), crate::StoreError> {
-        use rusqlite::OptionalExtension;
+    ) -> Result<(Option<String>, Option<String>), StoreError> {
         self.readers().read(|connection| {
             let biblionumber = connection
                 .query_row(
