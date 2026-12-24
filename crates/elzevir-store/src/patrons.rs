@@ -14,6 +14,7 @@ use elzevir_domain::patron_form::FormField;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
+use crate::long_overdue::spare;
 use crate::{CommandFailed, StoreError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -401,6 +402,7 @@ fn change_category(
         CategoryChange::SetAges { category, ages } => {
             crate::category_ages::set_category(connection, category, ages)
         }
+        CategoryChange::SetLongOverdue { category, spared } => spare(connection, category, spared),
         CategoryChange::SetSelfRenewal { category, rule } => {
             crate::self_renewal::set_category(connection, category, &rule)
         }

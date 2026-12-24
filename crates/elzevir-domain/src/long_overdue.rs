@@ -12,7 +12,7 @@ use crate::catalog::Money;
 pub const DEFAULT_MAX_DAYS: u32 = 366;
 
 /// How the library declares long overdue Items lost.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LongOverdueSettings {
     /// Days past due after which the Item is lost (`DefaultLongOverdueDays`).
     pub days: u32,
@@ -25,6 +25,10 @@ pub struct LongOverdueSettings {
     pub charge: bool,
     /// End the loan even when nothing is charged (`--mark-returned`).
     pub mark_returned: bool,
+    /// Lost statuses that keep an Item out of the run, such as one the library is still
+    /// searching for (`DefaultLongOverdueSkipLostStatuses`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skip_lost_statuses: Vec<i64>,
 }
 
 impl LongOverdueSettings {
@@ -91,6 +95,7 @@ mod tests {
             lost_status: 1,
             charge: true,
             mark_returned: false,
+            skip_lost_statuses: Vec::new(),
         }
     }
 
