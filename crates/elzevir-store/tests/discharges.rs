@@ -274,6 +274,7 @@ fn a_statement_is_in_the_copy_of_the_data_and_goes_with_the_person() {
     library.submit(WriteCommand::Patrons(PatronCommand::Anonymize(ana)));
     assert!(library.issued(ana).is_empty());
     assert_eq!(library.issued(twin).len(), 1);
+    assert_eq!(library.issue(ana, 12), Err(DischargeRefusal::UnknownPatron));
     // The code is nowhere else, the audit log included.
     let left = format!(
         "SELECT count(*) FROM audit_log WHERE command LIKE '%{}%'",

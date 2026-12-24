@@ -66,7 +66,7 @@ fn issue_on_date(tx: &WriteTx<'_>, issue: &IssueDischarge) -> Applied {
     let connection = tx.connection();
     let known: bool = connection
         .query_row(
-            "SELECT EXISTS (SELECT 1 FROM patrons WHERE id = ?1)",
+            "SELECT EXISTS (SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL)",
             [issue.patron.0],
             |row| row.get(0),
         )
