@@ -291,6 +291,7 @@ mod shelf_place;
 mod shipments;
 mod short_notices;
 mod source_servers;
+mod source_stream;
 mod sru;
 mod staff;
 mod staff_account;
@@ -2888,6 +2889,10 @@ fn admin_routes() -> Router<AppState> {
 /// to Works by role (docs/specs/catalog/authorities.md).
 fn authority_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/acervo/fontes-de-autoridade",
+            get(authority_station::search),
+        )
         .route(
             "/equipe/acervo/fontes-de-autoridade/{id}",
             get(authority_station::answer),
