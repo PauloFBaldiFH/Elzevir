@@ -100,6 +100,19 @@ stable_enum! {
     }
 }
 
+impl AgentKind {
+    /// Local BIBFRAME class name of an Agent.
+    #[must_use]
+    pub const fn bibframe_class(self) -> &'static str {
+        match self {
+            Self::Person => "Person",
+            Self::Organization => "Organization",
+            Self::Meeting => "Meeting",
+            Self::Family => "Family",
+        }
+    }
+}
+
 stable_enum! {
     /// A part of an agent's name after the first, as the elements of a MADS name
     /// (`madsrdf:elementList`): `Eichner, Alfred S.,` is the name, `1937-1988` its dates.
@@ -160,6 +173,22 @@ stable_enum! {
 }
 
 impl SubjectKind {
+    /// Local BIBFRAME class name of what a heading names.
+    #[must_use]
+    pub const fn bibframe_class(self) -> &'static str {
+        match self {
+            Self::Topic => "Topic",
+            Self::Place => "Place",
+            Self::Person => "Person",
+            Self::Title => "Title",
+            Self::GenreForm => "GenreForm",
+            Self::Temporal => "Temporal",
+            Self::Organization => "Organization",
+            Self::Meeting => "Meeting",
+            Self::Family => "Family",
+        }
+    }
+
     /// The kind of agent a subject of this kind is, if it names one (BIBFRAME `Agent`
     /// subclasses as subject).
     #[must_use]
