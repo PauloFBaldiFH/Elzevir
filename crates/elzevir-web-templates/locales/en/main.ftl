@@ -3811,6 +3811,39 @@ hub-pending-health-troubles = { $count ->
    *[other] { $count } parts of the system need attention
 }
 
+## What an update changed (docs/specs/operations/what-changed.md)
+
+changes-title = What changed
+changes-intro = The staff screens and the library's choices that differ between two versions of Elzevir. A new choice does what its value says until someone changes it.
+changes-first = There is no earlier version to compare with. After the next update, this page shows what changed.
+changes-since = Compare with version
+changes-compare = Compare
+changes-between = From version { $since } to version { $version }, which is running now.
+changes-none = The two versions have the same screens and the same choices.
+changes-name = Name
+changes-place = Where
+changes-factory = Value it came with
+changes-new-choices = New choices
+changes-other-factory = Choices that come with another value now
+changes-new-screens = New screens
+changes-gone-choices = Choices that are gone
+changes-gone-screens = Screens that are gone
+changes-notice-title = Elzevir was updated to version { $version }
+changes-notice-screens = { $count ->
+    [one] 1 new screen.
+   *[other] { $count } new screens.
+}
+changes-notice-choices = { $count ->
+    [one] 1 new choice.
+   *[other] { $count } new choices.
+}
+changes-notice-gone = { $count ->
+    [one] 1 screen or choice is gone.
+   *[other] { $count } screens or choices are gone.
+}
+changes-notice-see = See what changed
+changes-notice-close = Close this notice
+
 ## The health of the system (docs/specs/operations/system-health.md)
 
 health-title = System health

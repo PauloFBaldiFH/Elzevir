@@ -12,6 +12,7 @@
     <h2 class="eyebrow" id="mural-title">{{ t.get("home-mural") }}</h2>
     {% if board %}<a class="sub-action" href="/equipe/mural/nova">{{ t.get("home-new-note") }}</a>{% endif %}
   </div>
+  {% if let Some(notice) = changes %}{% include "home_changes.html" %}{% endif %}
   {% if notes.is_empty() && news.is_empty() && arrivals.is_none() %}<article class="postit note-blue">
     <p class="note-top">{{ t.get("home-welcome-kind") }}</p>
     <p class="note-text">{{ t.get("home-welcome-text") }}</p>

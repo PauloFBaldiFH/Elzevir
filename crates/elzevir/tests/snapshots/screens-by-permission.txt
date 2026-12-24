@@ -34,6 +34,7 @@
 /equipe/admin/ia/historico: system
 /equipe/admin/ia/uso: system
 /equipe/admin/lixeira: catalog_policy
+/equipe/admin/o-que-mudou: system tasks circulation_policy money_policy privacy_policy catalog_policy
 /equipe/admin/perfis: staff_accounts
 /equipe/admin/qualidade: catalog_policy
 /equipe/admin/qualidade/historico: catalog_policy

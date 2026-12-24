@@ -324,6 +324,7 @@ mod vendor_purchasing;
 mod vendors;
 mod waiting_holds;
 mod waiting_registrations;
+mod what_changed;
 
 use elzevir_domain::call_number::AuthorTable;
 use std::sync::Arc;
@@ -2815,6 +2816,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(tasks::routes())
         .merge(system_health::routes())
+        .merge(what_changed::routes())
         .merge(serial_routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))

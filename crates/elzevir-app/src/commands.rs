@@ -271,6 +271,8 @@ pub enum StaffCommand {
     ActiveBranch(crate::staff::ActiveBranchChanged),
     /// An account saved its own navigation (docs/specs/interface/personal-navigation.md).
     Navigation(crate::staff_navigation::NavigationSaved),
+    /// An account saw what changed up to a version.
+    ChangesSeen(crate::what_changed::ChangesSeen),
 }
 
 #[derive(Serialize)]
@@ -541,6 +543,8 @@ pub enum WriteOutput {
     Tasks(crate::tasks::TaskOutput),
     /// What the version that started has was recorded.
     Photographed,
+    /// That an account saw what changed was recorded.
+    ChangesSeen,
     /// A subscription command succeeded.
     Subscriptions(SubscriptionOutput),
     /// An issue command succeeded.
@@ -877,6 +881,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::SignedIn(_) => "staff.signed_in",
         StaffCommand::ActiveBranch(_) => "staff.active_branch",
         StaffCommand::Navigation(_) => "staff.navigation",
+        StaffCommand::ChangesSeen(_) => "staff.changes_seen",
         StaffCommand::Profile(command) => command.kind(),
     }
 }
@@ -1243,7 +1248,8 @@ impl WriteCommand {
             Self::Staff(
                 StaffCommand::ActiveBranch(_)
                 | StaffCommand::SignedIn(_)
-                | StaffCommand::Navigation(_),
+                | StaffCommand::Navigation(_)
+                | StaffCommand::ChangesSeen(_),
             ) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,

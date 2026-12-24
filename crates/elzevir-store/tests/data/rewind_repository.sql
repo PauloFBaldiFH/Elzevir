@@ -1,3 +1,6 @@
+-- Undo migration 317 (what each account saw of what changed).
+DROP TRIGGER staff_account_starts_at_version;
+DROP TABLE staff_changes_seen;
 -- Undo migration 316 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;

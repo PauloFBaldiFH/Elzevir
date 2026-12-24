@@ -1323,6 +1323,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("write_refusals.sql"),
     // 316: what each version of this installation had (what-changed.md, items 1 to 5).
     include_str!("what_changed.sql"),
+    // 317: what each account saw of it (what-changed.md, items 12 and 13).
+    include_str!("changes_seen.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -171,6 +171,7 @@ mod staff_transfers;
 mod staff_undo;
 mod staff_vendors;
 mod staff_waiting_holds;
+mod staff_what_changed;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
@@ -497,6 +498,7 @@ pub use staff_vendors::{
     VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
 pub use staff_waiting_holds::{StaffWaitingHolds, WaitingGroupView, WaitingRowView};
+pub use staff_what_changed::{ChangeRow, ChangesNotice, StaffWhatChanged};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
@@ -1631,6 +1633,8 @@ pub struct StaffHome<'a> {
     pub customize: Option<&'static str>,
     /// The notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
+    /// What an update changed, for who answers for a policy and did not see it yet.
+    pub changes: Option<ChangesNotice>,
     /// What arrived of what this operator ordered, before everything else on the board.
     pub arrivals: Option<ArrivalsCard>,
     /// Anti-forgery token of the session.
