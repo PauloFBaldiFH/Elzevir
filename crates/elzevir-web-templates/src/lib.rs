@@ -97,6 +97,7 @@ mod staff_cover_receiving;
 mod staff_currencies;
 mod staff_desk_record;
 mod staff_detail_lines;
+mod staff_donors;
 mod staff_duplicates;
 mod staff_holds_to_pull;
 mod staff_host_parts;
@@ -138,6 +139,7 @@ mod staff_notice_rules;
 mod staff_opac_rules;
 mod staff_order_file;
 mod staff_order_lines;
+mod staff_outside_ages;
 mod staff_overdue_loans;
 mod staff_patrons;
 mod staff_print_images;
@@ -169,8 +171,9 @@ pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
 pub use ai_settings::{
-    AiAccepted, AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiUsageLine, AiUseShown,
-    CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings, StaffOwnKey,
+    AiAccepted, AiModelTest, AiPresetShown, AiStepShown, AiTestShown, AiTokens, AiUsageLine,
+    AiUseShown, CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings,
+    StaffOwnKey,
 };
 pub use appearance::{CarouselGroup, StaffAppearance};
 pub use board::{ArrivalRow, ArrivalsCard, BoardCard, KindChoice, StaffBoardNote, note_color};
@@ -326,6 +329,7 @@ pub use staff_desk_record::{
 pub use staff_detail_lines::{
     DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };
+pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDonor, StaffDonors};
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
@@ -401,6 +405,7 @@ pub use staff_order_lines::{
     StaffOrderLineTransfer, TransferBasket, TransferVendor,
 };
 pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSearch};
+pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
@@ -486,10 +491,11 @@ pub use staff_vendors::{
 };
 pub use staff_waiting_holds::{StaffWaitingHolds, WaitingGroupView, WaitingRowView};
 
-use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, RwLock};
 
 use askama::Template;
+use elzevir_domain::language::Language;
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentResource, FluentValue};
 use unic_langid::{LanguageIdentifier, langid};
@@ -502,15 +508,25 @@ const PT_BR_ONTOLOGY: &str = include_str!("../locales/pt-BR/ontology.ftl");
 /// The values of the Library of Congress vocabularies, published in English only.
 const PT_BR_VOCABULARIES: &str = include_str!("../locales/pt-BR/vocabularies.ftl");
 
-/// Interface texts for one language, and the library's brand they are shown under.
+/// Interface texts for one language, and the library's brand they are shown under. A clone
+/// is the same texts and the same brand, not a copy of them.
+#[derive(Clone)]
 pub struct I18n {
-    lang: LanguageIdentifier,
-    bundle: FluentBundle<FluentResource>,
-    // Every page already receives the texts; the brand, one per institution like its
-    // language, travels with them rather than through each page's own fields.
+    language: Language,
+    bundle: Arc<FluentBundle<FluentResource>>,
+    // Every page already receives the texts; what the library shows of itself, one per
+    // institution, travels with them rather than through each page's own fields, and is
+    // the same in every language (docs/specs/opac/language.md, item 10).
+    site: Arc<Site>,
+    // The blocks drawn the same for every reader, read on every page like the brand. Their
+    // labels are in this language.
+    site_blocks: Arc<RwLock<SiteBlocks>>,
+}
+
+/// What the pages of every language show of the library.
+#[derive(Default)]
+struct Site {
     brand: RwLock<Brand>,
-    // The blocks drawn the same for every reader, read on every page like the brand.
-    site_blocks: RwLock<SiteBlocks>,
     // Whether the institution has the repository, which adds the Repository scope to the
     // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
     repository: AtomicBool,
@@ -582,6 +598,14 @@ impl Default for Brand {
     }
 }
 
+/// `language` as Fluent chooses plural forms and writes numbers by.
+fn identifier(language: Language) -> LanguageIdentifier {
+    match language {
+        Language::English => langid!("en"),
+        Language::Portuguese => langid!("pt-BR"),
+    }
+}
+
 /// The message files could not be loaded.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[error("invalid Fluent messages for {lang}: {detail}")]
@@ -597,7 +621,7 @@ impl I18n {
     ///
     /// Fails only if the embedded `.ftl` file is invalid, which the tests rule out.
     pub fn english() -> Result<Self, I18nError> {
-        Self::load(langid!("en"), EN_MESSAGES)
+        Self::load(Language::English, &[EN_MESSAGES])
     }
 
     /// Brazilian Portuguese language bundle for the import workspace.
@@ -605,7 +629,7 @@ impl I18n {
     /// # Errors
     /// Fails if the embedded Fluent resource is invalid.
     pub fn import_portuguese() -> Result<Self, I18nError> {
-        Self::load(langid!("pt-BR"), PT_BR_MAIN)
+        Self::load(Language::Portuguese, &[PT_BR_MAIN])
     }
 
     /// Brazilian Portuguese, with English for keys awaiting translation.
@@ -613,38 +637,56 @@ impl I18n {
     /// # Errors
     /// Reports invalid embedded Fluent resources.
     pub fn portuguese() -> Result<Self, I18nError> {
-        let mut localized = Self::load(langid!("pt-BR"), EN_MESSAGES)?;
-        for source in [PT_BR_MAIN, PT_BR_ONTOLOGY, PT_BR_VOCABULARIES] {
-            let resource =
-                FluentResource::try_new(source.to_owned()).map_err(|(_, errors)| I18nError {
-                    lang: "pt-BR".into(),
-                    detail: format!("{errors:?}"),
-                })?;
-            localized.bundle.add_resource_overriding(resource);
-        }
-        Ok(localized)
+        Self::load(
+            Language::Portuguese,
+            &[EN_MESSAGES, PT_BR_MAIN, PT_BR_ONTOLOGY, PT_BR_VOCABULARIES],
+        )
     }
 
-    fn load(lang: LanguageIdentifier, source: &str) -> Result<Self, I18nError> {
+    /// The texts in `language`.
+    ///
+    /// # Errors
+    /// Reports invalid embedded Fluent resources.
+    pub fn of(language: Language) -> Result<Self, I18nError> {
+        match language {
+            Language::English => Self::english(),
+            Language::Portuguese => Self::portuguese(),
+        }
+    }
+
+    /// These texts under the brand of `other`: what the library shows of itself is one,
+    /// whatever the language of the page (docs/specs/opac/language.md, item 10).
+    #[must_use]
+    pub fn beside(mut self, other: &Self) -> Self {
+        self.site = Arc::clone(&other.site);
+        self
+    }
+
+    /// The messages of `sources`, each one's taking the place of the same ones before it.
+    fn load(language: Language, sources: &[&str]) -> Result<Self, I18nError> {
         let error = |detail: String| I18nError {
-            lang: lang.to_string(),
+            lang: language.tag().to_owned(),
             detail,
         };
-        let resource = FluentResource::try_new(source.to_owned())
-            .map_err(|(_, errors)| error(format!("{errors:?}")))?;
-        let mut bundle = FluentBundle::new_concurrent(vec![lang.clone()]);
+        let mut bundle = FluentBundle::new_concurrent(vec![identifier(language)]);
         // Unicode isolation marks around placeables would end up inside HTML attributes.
         bundle.set_use_isolating(false);
-        bundle
-            .add_resource(resource)
-            .map_err(|errors| error(format!("{errors:?}")))?;
+        for (place, source) in sources.iter().enumerate() {
+            let resource = FluentResource::try_new((*source).to_owned())
+                .map_err(|(_, errors)| error(format!("{errors:?}")))?;
+            if place == 0 {
+                bundle
+                    .add_resource(resource)
+                    .map_err(|errors| error(format!("{errors:?}")))?;
+            } else {
+                bundle.add_resource_overriding(resource);
+            }
+        }
         Ok(Self {
-            lang,
-            bundle,
-            brand: RwLock::new(Brand::default()),
-            site_blocks: RwLock::new(SiteBlocks::default()),
-            repository: AtomicBool::new(false),
-            public_lists: AtomicBool::new(false),
+            language,
+            bundle: Arc::new(bundle),
+            site: Arc::default(),
+            site_blocks: Arc::default(),
         })
     }
 
@@ -678,7 +720,8 @@ impl I18n {
     #[must_use]
     pub fn brand(&self) -> Brand {
         // A writer that panicked left a whole value behind: `set_brand` replaces it at once.
-        self.brand
+        self.site
+            .brand
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
@@ -687,6 +730,7 @@ impl I18n {
     /// Shows `brand` on every page from now on (appearance.md, item 7).
     pub fn set_brand(&self, brand: Brand) {
         *self
+            .site
             .brand
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = brand;
@@ -724,23 +768,23 @@ impl I18n {
     /// Whether the OPAC bar offers the Repository scope.
     #[must_use]
     pub fn repository(&self) -> bool {
-        self.repository.load(Ordering::Relaxed)
+        self.site.repository.load(Ordering::Relaxed)
     }
 
     /// Offers the Repository scope in the OPAC bar from now on, or stops offering it.
     pub fn set_repository(&self, enabled: bool) {
-        self.repository.store(enabled, Ordering::Relaxed);
+        self.site.repository.store(enabled, Ordering::Relaxed);
     }
 
     /// Whether the OPAC bar links to the library's lists.
     #[must_use]
     pub fn public_lists(&self) -> bool {
-        self.public_lists.load(Ordering::Relaxed)
+        self.site.public_lists.load(Ordering::Relaxed)
     }
 
     /// Links the OPAC bar to the library's lists from now on, or stops linking it.
     pub fn set_public_lists(&self, shown: bool) {
-        self.public_lists.store(shown, Ordering::Relaxed);
+        self.site.public_lists.store(shown, Ordering::Relaxed);
     }
 
     /// The name in the browser tab and the bars: the library's, or Elzevir's.
@@ -752,17 +796,24 @@ impl I18n {
     /// The language tag, for `<html lang>`.
     #[must_use]
     pub fn lang(&self) -> String {
-        self.lang.to_string()
+        self.language.tag().to_owned()
+    }
+
+    /// The language of these texts.
+    #[must_use]
+    pub const fn language(&self) -> Language {
+        self.language
     }
 
     /// The address of Elzevir's own privacy policy in the interface language
     /// (docs/specs/operations/privacy-policy.md, item 4).
     #[must_use]
     pub fn privacy_policy(&self) -> &'static str {
-        if self.lang.language.as_str() == "pt" {
-            "https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.pt-BR.md"
-        } else {
-            "https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.md"
+        match self.language {
+            Language::Portuguese => {
+                "https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.pt-BR.md"
+            }
+            Language::English => "https://github.com/PauloFBaldiFH/Elzevir/blob/main/PRIVACY.md",
         }
     }
 
