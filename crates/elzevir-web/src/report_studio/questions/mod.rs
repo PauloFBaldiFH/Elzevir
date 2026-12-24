@@ -594,6 +594,7 @@ impl Running {
         let reader = Arc::clone(&self.reader);
         let operator = self.operator;
         let today = crate::patrons::today(state);
+        let funds = state.inner.config.fund_values;
         let ran = tokio::task::spawn_blocking(move || {
             let _slot = slot;
             let page = |view: View| {
@@ -604,6 +605,7 @@ impl Running {
                             report,
                             answers: &answers,
                             today,
+                            funds,
                         };
                         let asked = run::Asked { filled, skip, most };
                         (reader.run_report(operator, asked)).map_err(Stopped::Blocks)
@@ -612,6 +614,7 @@ impl Running {
                         let asked = sql::Asked {
                             statement,
                             today,
+                            funds,
                             skip,
                             most,
                         };
