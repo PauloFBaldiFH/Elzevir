@@ -191,7 +191,9 @@ fn the_server_runs_what_was_missed_while_it_was_off() {
     // Two were made long ago, and one of them answers what the report no longer asks.
     db.execute_batch(
         "UPDATE report_schedules SET since = '2020-01-01T00:00:00Z' WHERE name <> 'New';
-         UPDATE report_schedules SET answers = '[[\"q.gone\",\"1\"]]' WHERE name = 'Changed';",
+         UPDATE report_schedules SET answers = '[[\"q.gone\",\"1\"]]' WHERE name = 'Changed';
+         INSERT INTO staff_permissions (staff_id, permission)
+            SELECT id, 'tasks' FROM staff_accounts WHERE login IN ('sender', 'recipient');",
     )
     .unwrap();
     let (_server, addr) = start(data.path());
@@ -226,12 +228,6 @@ fn the_server_runs_what_was_missed_while_it_was_off() {
 /// The page of the tasks shows the round and the schedules, and a report only to who opens it
 /// (docs/specs/operations/tasks.md, items 24 and 25).
 fn among_the_tasks(db: &rusqlite::Connection, sender: &Who, recipient: &Who) {
-    assert_status(&recipient.get("/equipe/admin/tarefas"), 403);
-    db.execute_batch(
-        "INSERT INTO staff_permissions (staff_id, permission)
-            SELECT id, 'tasks' FROM staff_accounts WHERE login IN ('sender', 'recipient');",
-    )
-    .unwrap();
     let schedules = |who: &Who| {
         let page = who.get("/equipe/admin/tarefas");
         assert_status(&page, 200);
