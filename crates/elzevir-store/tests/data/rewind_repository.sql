@@ -1,5 +1,7 @@
--- Undo migration 324 (the changes refused by a full write queue).
+-- Undo migration 325 (the changes refused by a full write queue).
 DROP TABLE write_refusals;
+-- Undo migration 324 (`subscription_batch_rows`; the domain goes with `operation_batches`).
+DROP TABLE subscription_batch_rows;
 -- Undo migration 323 (its columns go with `circulation_settings` below).
 -- Undo migration 322 (the enrolment fee; its choice goes with `circulation_settings` below).
 ALTER TABLE patron_batch_rows DROP COLUMN fee_id;

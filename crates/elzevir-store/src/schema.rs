@@ -1349,7 +1349,10 @@ const MIGRATIONS: &[&str] = &[
     // 323: the lost status of an Item whose loss is paid or written off (lost-items.md),
     // columns added by `circulation_settings::add_settled_loss_columns` when missing.
     "SELECT 1;",
-    // 324: the changes refused by a full write queue, by day (system-health.md, item 14).
+    // 324: the subscriptions changed at once, and their domain in the register of batches
+    // (subscription-batches.md, item 11).
+    include_str!("subscription_batches.sql"),
+    // 325: the changes refused by a full write queue, by day (system-health.md, item 14).
     include_str!("write_refusals.sql"),
 ];
 
@@ -1451,6 +1454,9 @@ const DEBT_CHOICES_VERSION: i64 = 224;
 const BLOCK_CHOICES_VERSION: i64 = 226;
 /// The overdue-renewal row of the block matrix of the circulation choices (W1-8c).
 const OVERDUE_CHOICE_VERSION: i64 = 229;
+
+/// The migration that gives the register of batches the domain of the subscriptions.
+const SUBSCRIPTION_BATCHES_VERSION: i64 = 324;
 
 /// The migration that adds the columns of the group "Closed days" to `circulation_settings`.
 const CLOSED_DAYS_VERSION: i64 = 230;
@@ -1646,14 +1652,16 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
 /// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
-/// patron.
-const NOTICE_REBUILDS: [i64; 6] = [
+/// patron. The last rebuilds the register of batches, which the merges of records and the
+/// batches of patrons and of records point at.
+const NOTICE_REBUILDS: [i64; 7] = [
     132,
     177,
     ENROLMENT_NOTICE_VERSION,
     EVENT_NOTICES_VERSION,
     PATRON_CHOICES_VERSION,
     RENEWED_NOTICE_VERSION,
+    SUBSCRIPTION_BATCHES_VERSION,
 ];
 
 fn migrate_range(
