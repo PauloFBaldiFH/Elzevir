@@ -479,3 +479,165 @@ Vendors with contacts and contracts, funds and budgets, baskets, order lines wit
 - **Risks:** vendors depart from the guides, and the only sure proof is a real vendor in its test mode; the SFTP client is a new dependency, to be chosen for its license and its lack of `unsafe`, so the first slices use a folder; a hostile file, against which the reader has limits of size and segments and a fuzzing target.
 - **Depends on:** `W7-01`; `W4-14`, so that two lanes do not change baskets at once. ADR [0045](../adr/0045-edifact-at-the-boundary.md).
 - **Size: large. `W7-07` orders, 4 pull requests:** the reader and writer with fuzzing; connections and messages; the order out; the response in. **`W7-08` quotes and invoices, 4:** the quote; the invoice; transports and automatic application; the switch and MARC files.
+
+## 9. Electronic resources (`W7-04` to `W7-06`)
+
+### What Koha does
+
+Sources: `Koha/ERM/**`, `Koha/REST/V1/ERM/**`, `Koha/BackgroundJob/{ImportKBARTFile,ErmSushiHarvester}.pm`, `misc/cronjobs/erm_run_harvester.pl`, the `erm_*` tables; tests `t/db_dependent/Koha/ERM/**`, `t/db_dependent/api/v1/erm_*.t`, `t/cypress/integration/ERM/*`.
+
+- **Agreements**, with vendor, status, reason for closing, perpetual or not, periods with a start, an end, and a **cancellation deadline**, people with roles, documents, and relations between agreements. **Nothing reads the deadline**: no notice, no list.
+- **Licenses**, tied to agreements, one of them controlling.
+- **Titles held**, local or from the EBSCO service: packages, titles with the columns of KBART as text, and the pair title and package with its dates and a proxy text **that nothing uses**.
+- **KBART import.** A title is recognized only inside the same package, so the same journal in two packages is two titles. An option creates a catalog record for each title, **with only the title in it**. Importing the new month's file does not update what changed nor withdraw what left. The coverage dates of the journal are written as if they were the dates of access.
+- **Usage.** Providers with a SUSHI address and key, COUNTER 5 and 5.1 files, monthly and yearly sums, saved reports. The key is kept in clear and travels in the address, which the script writes to its log on an error.
+- **It is an island.** The OPAC never reads any of it: no link, no search. It has no tie to orders, invoices, funds, or subscriptions, and so no cost.
+- **Permission:** one, `erm`. **Preferences:** `ERMModule`, `ERMProviders`, and two keys of EBSCO.
+
+### The hypothesis: confirmed, with one addition
+
+Paulo's hypothesis was: the repository keeps the file the library owns or publishes; the new module keeps what it only subscribes to; both hang on the same Instance, and the patron sees one "Online access"; vendor, fund, and order are those of Acquisitions; a subscribed journal talks to Serials.
+
+**It holds, and the reading of Koha is the best argument for it.** Koha built the opposite, a system apart, and the result is that the reader sees nothing of what the library pays for.
+
+| Statement | Verdict | Why |
+|---|---|---|
+| The repository keeps what the library owns or publishes | Holds | Its rules are about *bytes*: hash, versions, preservation, withdrawal ([deposit](../specs/repository/deposit.md)). A subscribed title has no bytes here |
+| The module keeps what is only subscribed to | Holds | Its rules are about *time and right*: from when to when, who, and under which contract |
+| Both hang on the same Instance | Holds, **with one addition** | A package of 30,000 titles arrives before 30,000 good Instances exist. A list of titles of the package is needed between the two, and the tie to the Instance is made as it can be |
+| One "Online access", one search, one record | Holds | The block of [items 22 to 25](../specs/opac/search-and-record.md) gains sources; it does not gain a neighbour |
+| Vendor, fund, and order are those of Acquisitions | Holds | An agreement is a *contract* the vendor registry already has, with more to it. A second registry of vendors would be the very island of Koha |
+| A subscribed journal talks to Serials | Holds, by a link | The paper and the online of one journal are two Instances of one Work. The subscription follows issues that arrive; the online has a coverage and no issues to receive. One order line may pay for both |
+
+### Where it fits
+
+**BIBFRAME.** The electronic edition is an **Instance** (`bf:Electronic`), its address is `bf:electronicLocator`, its access conditions have `bf:usageAndAccessPolicy` (`bf:AccessPolicy`, `bf:UsePolicy`). The agreement, the package, and the window of access are contracts and commerce, for which the ontology has nothing, so they are entities of their own (doc 05, section 6, rule 2: description carries no transaction). The address of a subscribed title is **not written into the Instance**. It is read from the package at the moment of showing. When the contract ends nothing has to be cleaned out of the catalog.
+
+- **Agreement**: extends the vendor's contract with renewal, **date to give notice**, perpetual access, conditions of use in plain terms (simultaneous users, interlibrary loan allowed, remote access, printing, who may use it), documents, and staff responsible.
+- **Platform**: address, whether it goes through the proxy, name for the reader.
+- **Package**: agreement, platform, state, last file received.
+- **Title of a package**: identifiers, title, coverage from and to, embargo, address, access window, and **the Instance it was tied to, or none**.
+- **Audience**: who may use: everyone, some patron categories, some branches, only inside the library.
+
+| Surface | What it gains |
+|---|---|
+| Hub | "Online collection", beside Acquisitions and Serials |
+| Record page of staff | In the Instance's block, which packages give access, until when |
+| Patron record | Nothing. **Who opened what is not recorded** |
+| Top bar | A scope for packages and agreements |
+| OPAC | The one block of online access; "online" in the results and facets, as today |
+| API | Availability online in the public answer of the record, without the address for who has no right to it |
+| SIP2 | Nothing |
+| Protocols | An Instance goes out by SRU, Z39.50, and OAI-PMH as today. The subscribed address does not, since it serves only this library's readers |
+| Reports | A domain: titles by package, cost, use, cost per use, overlap between packages, ending soon |
+| History | Of the agreement, the package, and the Instance |
+
+### The cases Paulo asked to see
+
+**The same title in the repository and in a package.** One Instance, one page, one block, two lines: first the library's own file ("Read here, PDF, 4 MB"), then "On platform X, 1998 to today, for university members". The own file comes first because it depends on nobody. A title in two packages shows one line per platform, and staff see the overlap in a report, which is how a library finds what it pays for twice.
+
+**A contract that ends.** Access is a window with dates, read at the moment of showing: on the day after the end, the line is gone and "Available now" stops counting it, with an effect that refreshes the index of those titles. A title with perpetual access keeps its line for the years paid. Before that, the agreement warns: at the date to give notice less the days the library chose, and again at the end. That is the notice Koha has the data for and never sends. Renewing moves one date.
+
+**Access restricted to a group.** The block says who may use it *before* the click: "For the Law School. Sign in." The address goes only in the answer to somebody entitled, never hidden in the page. The question is asked on the server from the category and branch of who signed in, or from the network address for use inside the library, and these answers are not kept by a cache, as [OPAC visibility](../specs/catalog/opac-visibility.md) (items 26 to 28) already does. What it does *not* promise: the platform has its own lock, and this rule informs and guides, it does not protect the publisher's file.
+
+**Embargo.** There are two, and both become dates. The publisher's moving wall ("all but the last 12 months") is a column of KBART and shifts the end of the coverage each day: the line says "from 1998 to December 2025". The author's embargo on a thesis belongs to the repository, which left it out of its first stage; the slice that builds the function "available from this date" gives it to the deposit too, so a thesis opens by itself on its day. One function, two users.
+
+**The institution's proxy.** Outside the campus the platform only recognizes the institution's address, so the link passes through the institution's proxy. The platform says whether it needs it, and the address is built on the server: prefix plus the encoded address, the form EZproxy uses. Elzevir does not become a proxy: it builds the link. Access by institutional sign-in at the publisher goes with `U-01`.
+
+**A package with thousands of titles, without filling the catalog with bad records.** The heart of the design:
+
+1. The file goes into the **package's list**, not into the catalog. Thirty thousand rows cost nothing to the description.
+2. Each row is matched to the Instances by ISSN and ISBN, by the rules that exist ([record matching](../specs/catalog/record-matching.md)). A sure match ties; a doubtful one waits in a list; the rest stays untied. **No Instance is created by an import.** Koha's option of one record per title, holding only a title, does not come.
+3. The reader still finds what is not tied. The library may let the search show rows without an Instance as **light results**: title, publisher, coverage, platform, and the link, marked "online title". They live in the index, come from the list, have no record page, are never exported, and are not counted as records of the collection. A row that gets tied disappears as light and lights up on the record.
+4. A good record comes by the roads that exist: the publisher's MARC file, copy cataloging by ISSN, or harvesting. The row ties itself at that moment.
+5. **Next month's file** is compared with the last: new, changed, gone. The person sees the count of each before confirming; what is gone closes its window and is not deleted. A file that would withdraw more than a tenth of a package asks again.
+
+### Usage and cost (`W7-06`)
+
+- **COUNTER by file first**, Release 5.1 and the 5.0 files a library already has, read as tables with a preview. It needs no key and no connection.
+- **Collection by itself later** (the COUNTER API, formerly SUSHI), scheduled, off until a provider is registered, with the key in the server's secret file and never in a log.
+- **Kept by title and month.** Loading the same month again **replaces** it, so nothing counts twice, and a year is always the sum of its months, never stored beside them.
+- **Cost per use** divides what the invoices of Acquisitions say was paid, in the period, by the unique requests. A package costs as a whole, so the cost of a title is shown as an estimate and named so.
+- **Nobody is followed.** The numbers come from the platform, already in aggregate. Elzevir does not count which reader clicked.
+
+### Same, better, and left out
+
+- **Same:** agreements with periods, status, people, documents and relations; licenses; packages and titles; KBART import; COUNTER reports, saved like every report.
+- **Better:** the reader sees it; the dates act; the vendor, the money, and the journal are the ones that exist; next month's file updates; no poor records.
+- **Merged:** license and agreement are one screen with one or more texts of conditions. Koha's data has room for several licenses for each agreement, and so does ours: nothing is lost, only a trip between two screens.
+- **Left out, for now:** the live service of EBSCO, and others like it, which need a paid key, and where choosing a title *writes to the vendor's account*. The list exported from that service in KBART gives the same titles. It resumes when a library with the contract asks. Also a link resolver (OpenURL) of its own; the block of online access answers the need inside the catalog, and a row's address may be one of the resolver the library has.
+
+### Options, permissions, and personal data
+
+- **Options:** light results or not, days of warning, proxy prefix, order of the sources, audiences.
+- **Permissions:** see the online collection; manage agreements; manage packages and titles; load usage. The conditions of a contract may be confidential, so seeing them is apart from seeing titles.
+- **LGPD.** Only staff appear, as responsible. No reading data.
+
+### Migration, proof, and risk
+
+- **Comes:** agreements, periods, relations, licenses, documents (as attachments of `W4-14`), packages, titles, windows, usage by month. The vendor by the link Koha has. Two titles of Koha that are the same journal in two packages become two rows tied to one Instance. **Records created by the import with nothing but a title are listed** for the library to delete or complete, since telling them apart from real ones is a person's call.
+- **Does not come:** the keys. The staff type them again.
+- **Oracle:** little, because there is no rule of parity: what the import of one KBART file makes, and what a COUNTER file adds up to. Class N2, with N3 for the migration.
+- **Risks:** size (30,000 rows in one transaction would hold the only writer, so it goes in slices of 50 as the record batches do, measured); KBART files that depart from the recommendation; the light result, which must never look like a record; two standards that moved this year and last, so the columns are read by a table of names and not by position.
+- **Depends on:** `W7-01`; `W3-22` and `W4-14` (acquisitions), `W4-17` (its lane has the protocols open); `U-01` only for institutional sign-in. ADR [0044](../adr/0044-subscribed-electronic-resources.md).
+- **Size: the largest, 11 pull requests.** `W7-04`, 4: agreement over the contract, with its warnings; platform, package, and list; KBART in and next month's file; matching and the list of doubts. `W7-05`, 4: the block with several sources and windows; audiences; proxy and embargo, with the deposit's; light results. `W7-06`, 3: COUNTER files; cost per use and the report domain; collection by itself, and the switch.
+
+## 10. The five fronts, one by one
+
+"Enters" means a card of its own; "waits" means a stated condition; "does not enter" means the need is served otherwise. Where nothing says so, Koha's behavior was read in the files named and is N1.
+
+### Networks
+
+| Front | Recommendation | Reason, against `R-02` to `R-05` |
+|---|---|---|
+| **Stock rotation** (`Koha/StockRotation*.pm`, `misc/cronjobs/stockrotation.pl`) | **Enters**, `W7-09` | It is what a network of small branches uses to renew its shelves without buying. `R-04` gives the shipment and the receipt, so a rota is only the plan: stages with a branch and a time. Better than Koha: it keeps to the transfer limits (Koha passes over them), and moves the *current place*, leaving the owner branch alone (Koha changes the home branch at every stage) unless the library says otherwise |
+| **Floating collection, with limits** (`Koha/Library/FloatLimits.pm`) | **Enters**, `W7-09`, same card | Floating itself exists: the return policy `noreturn`. What is missing is the limit that stops one branch from filling up. It belongs with rotation, since both answer "where should this book stand", and must not both move the same Item. Koha breaks a tie by chance; here the order of the network decides, so the same case gives the same answer |
+| **Transport cost** (`C4/HoldsQueue.pm`) | **Waits** | ADR 0033 already decided this and left the door open: one order of branches for the whole network, with a matrix as another source of the same step. It is a square table that somebody has to fill and keep: 40 branches are 1,560 numbers. Resumes when a network in use shows that the one order sends books the long way. The first step then is an order *by pickup branch*, and only after it a cost |
+| **Several desks in a branch** (`Koha/Desk.pm`) | **Enters**, `W7-10` | A building with a desk on each floor has to tell the reader which one holds the book. It is small: a desk in the session beside the branch, a desk on the hold set aside, and its name on the slip, in the notice, and in the account. No switch: the second desk makes it appear. After `R-04`, which has the same files open |
+
+### Services
+
+| Front | Recommendation | Reason |
+|---|---|---|
+| **Copies of articles** (`Koha/ArticleRequest.pm`) | **Enters**, `W7-11`, over `W6-03` | University and health libraries live on this. It is a request of kind "copy" supplied by *us*, so it shares the queue, the states, and the account of interlibrary loan. Koha has two modules for it. What a library may copy depends on law and on its own policy: the module asks for a declaration, whose text the library writes with its legal adviser, and does not judge |
+| **Pickup at the door** (`Koha/CurbsidePickup*.pm`) | **Waits** | It makes appointments for holds already set aside. It was born in the pandemic. The hold, the notice, and the slip already serve who collects at the door; what is missing is only the hour. In Koha, delivering lends the holds *confirming every warning by itself*, which we would not copy. Resumes when a library in use works by appointment |
+| **Home delivery** (`Koha/Patron/HouseboundProfile.pm`, `HouseboundVisit.pm`) | **Enters**, `W7-12` | A public library that takes books to who cannot leave home needs the list of the week, who takes it, and what the person has read. It is a service of access, and it is not replaced by anything we have. It gathers the most sensitive data of this study: a health condition can be read between the lines. So: no field for the reason, a permission of its own, notes with a term, and consent recorded |
+| **Reading clubs** (`Koha/Club*.pm`) | **Waits** | In Koha a club is mostly a way to place the same hold for many people at once. Meetings, dates, and discussion are not in it, and those are what a club needs. The batches of patrons and a list serve the hold. Resumes with a library that runs clubs, starting from what it does |
+| **Self-service in the browser** (`H-02`; `opac/sco/`, `opac/sci/`) | **Enters**, completing `H-02` | A small library cannot buy a SIP2 terminal, and an old computer with a scanner serves. The card exists, and `W2-01`, which it waited for, is on `main`. In Koha the card number alone opens the account, a staff account stays signed in at the kiosk, and confirmations are given by the program. Here: the station is authorized as a device, with a permission that only lends and returns; the library chooses card alone or card and password; nothing that asks for a person is confirmed by itself; and the screen clears after each reader |
+
+### Collection
+
+| Front | Recommendation | Reason |
+|---|---|---|
+| **Preservation queue** (`Koha/Preservation/*.pm`) | **Waits** | A list of Items to treat, sent in "trains" to a workshop with a form for each treatment. The statuses, notes, and batches of Items cover the simple case. The form depends on each workshop, and the module in Koha still marks unfinished error handling in its code. Resumes with a library or archive that shows its forms |
+| **Kits with several pieces** (`item_bundles`, `Koha/Item.pm`) | **Enters**, `W7-13` | Games, robotics sets, and puppets are common in school and public libraries. Koha asks for a barcode on every piece. Most kits have none, so two ways: a list of pieces to check ("24 cards, 1 board"), shown at check-in, and pieces with barcodes of their own, as Koha. In BIBFRAME a kit is an Item with parts. What is missing is recorded, and charged only if someone decides |
+| **Groups of volumes** (`Koha/Biblio/ItemGroup.pm`) | **Enters**, `W7-14`, small | In a work of several volumes, a hold on "any copy" may bring volume 1 to who wants volume 3, and a hold on one Item waits for that copy alone. The volume is already described: `bf:enumerationAndChronology` of the Item, or an Instance of its own ([parts and host](../specs/catalog/parts-and-host.md)). So no third entity: a hold may ask for a volume, and the Items of that volume serve it. It touches the queue, so it has recorded scenarios |
+| **Harvesting by OAI-PMH** (`Koha/OAI/Client/*.pm`) | **Enters**, `W7-15` | A consortium feeds its catalog from the repositories and catalogs of its members, and an open journal portal is a source of good records for the online collection. We already serve OAI-PMH. Koha's harvester adds without matching, overwrites what was edited here, and deletes on a remote word. Here the records enter by the import that exists, with matching, review, and undoing, and a remote deletion is a line in a list. After `W4-17` |
+
+### OPAC
+
+| Front | Recommendation | Reason |
+|---|---|---|
+| **Comments and ratings** | **Waits** | Paulo decided this on 2026-12-22, and the study found nothing against it: they resume when a library asks and says who moderates. A comment is the reader's personal data, published |
+| **Readers' tags** | **Does not enter** | Free words of readers compete with the subjects the library controls, need the same moderation, and in Koha feed neither the catalog's search nor its subjects. What they give is served by lists for who wants to group titles, and by the library's local subjects and free terms for the words people use. The switch exports the tags of a Koha as a file, so a librarian can promote the good ones |
+| **Audio and video on the record** | **Enters**, `W7-16`, small | For files of the repository and of the library's own address: an oral history collection should play on the page. The browser's own player, a closed list of formats, nothing loaded before the click, and a transcript or caption field for who cannot hear. Not in it: frames of YouTube and the like, which tell a third party what the reader is seeing; those stay links. Koha also puts a user name and password from the record into the address, which we would not |
+| **Musical notation on the record** | **Waits**, as today | Until a library with a music collection asks |
+| **E-book platforms** (OverDrive and similar) | **Waits**, in part served | Finding the title and going to it is served by `W7-04` and `W7-05`, with the platform as a package. Borrowing *inside* our OPAC needs the contract and the keys of each company, and none could be tested. Resumes with a library that has the contract |
+
+### Extensions: plugins, and the library's own CSS and JavaScript
+
+**Koha's plugins do not enter, and neither does the library's own JavaScript.** What was read (`Koha/Plugins.pm`, `Koha/Plugins/Handler.pm`, `plugins/plugins-upload.pl`): a plugin is an archive of Perl unpacked into the server and run with **every right of the program and of the database**. No signature is checked; the restriction by repository compares a piece of the address. About forty points call it, among them the password check, the calculation of a fine, and the text of each notice. `OPACUserJS` and `IntranetUserJS` go raw into every page, so whoever may edit a preference may read what every patron types.
+
+In Elzevir that would undo, in one step, the patron boundary, the audit trail, the single writer, and the page security policy of `security.rs`. It is also not necessary, because the reasons people write plugins are few:
+
+| What the plugin is for | What answers it |
+|---|---|
+| Changing how the OPAC looks | Appearance: accents, logo, background, blocks, and pages ([appearance](../specs/interface/appearance.md)) |
+| Reports | The Report Studio and its SQL mode |
+| A vendor's EDIFACT variation, an interlibrary service | Data of the connection (`W7-07`, `W6-03`) |
+| Taking data in and out | The API (`U-04`), spreadsheets, OAI-PMH, SRU, SIP2 |
+| Acting when something happens (a new patron, a hold ready) | **Missing.** It is the one real gap |
+
+**What is recommended: one controlled extension point**, `W7-17`. Elzevir tells an address the library registered that something happened: a signed message with the kind of event and the *identifiers*, sent from the queue of effects, tried again, and listed. The outside program asks for the details through the API, with an account whose reach the library set. Outside code never runs inside; it can be late, wrong, or offline, and the desk does not notice. A patron's data never travels in the message. An address on the internal network is refused unless the person who operates the server allows it in `elzevir.toml`. It depends on `U-04`. A sandbox for code inside the server (WebAssembly) was considered and is not recommended now: it is a large surface to keep safe forever for a need nobody has shown.
+
+**CSS alone** was considered apart. It runs no code, but it can hide a warning, imitate a button, and send data out through an address in a style. What the library cannot do today with appearance should become an option of appearance, asked for by name. ADR [0046](../adr/0046-controlled-extension-points.md).
