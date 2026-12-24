@@ -2,42 +2,10 @@
 //! A new line whose record comes from a draft source, against a local stand-in SRU server
 //! (docs/specs/acquisitions/orders.md, items 12a and 13a; evolution roadmap item W3-22).
 
-use std::io::{BufRead, BufReader};
 use std::net::TcpListener;
 
 use super::*;
-
-/// Two fictional records; the first has ISBN 9780000000002.
-const ANSWER: &str = include_str!("../../../elzevir-sources/tests/data/sru-1.2-two-records.xml");
-const ISBN: &str = "9780000000002";
-
-/// A stand-in that answers every request with [`ANSWER`]: its address.
-fn sru() -> String {
-    sru_with(ANSWER.to_owned())
-}
-
-/// A stand-in that answers every request with `answer`: its address.
-fn sru_with(answer: String) -> String {
-    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/sru", listener.local_addr().unwrap());
-    std::thread::spawn(move || {
-        for mut stream in listener.incoming().flatten() {
-            let mut reader = BufReader::new(stream.try_clone().unwrap());
-            let mut line = String::new();
-            while reader.read_line(&mut line).unwrap() > 0 && !line.trim_end().is_empty() {
-                line.clear();
-            }
-            write!(
-                stream,
-                "HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: {}\r\n\
-                 Connection: close\r\n\r\n{answer}",
-                answer.len()
-            )
-            .unwrap();
-        }
-    });
-    url
-}
+use crate::sru_stand_in::{ANSWER, ISBN, draft_key, sru, sru_with};
 
 /// The library of the other tests with two sources: one that answers and one that does not,
 /// with time for Windows, which takes two seconds to say that a port is closed.
@@ -62,12 +30,6 @@ fn with_answers_of(data: &Path, url: &str) -> BasketId {
     )
     .unwrap();
     basket
-}
-
-/// The key of the first draft that `page` offers.
-fn draft_key(page: &str) -> String {
-    let (_, rest) = page.split_once("rascunho=").unwrap();
-    rest.split_once('"').unwrap().0.to_owned()
 }
 
 fn one<T: rusqlite::types::FromSql>(data: &Path, sql: &str) -> T {
