@@ -4,6 +4,7 @@
 
 pub(super) mod files;
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axum::extract::rejection::FormRejection;
@@ -12,6 +13,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::{self, Answer, Asked, Checked, Choice, Named, Question};
+use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
 use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
 use elzevir_app::reports::studio::{Download, Draft, Operation, PreviewError, Run, RunRevision};
@@ -80,6 +82,9 @@ pub(super) fn runs_here(draft: &Draft) -> bool {
     draft.mode == "blocks" && definition::open(&draft.body).is_ok()
 }
 
+/// The values of a list, each a number with its name.
+pub(super) type Offer = Vec<(i64, String)>;
+
 /// What was answered: the values of each field of the form.
 type Typed = Vec<(String, String)>;
 
@@ -140,7 +145,7 @@ struct Opened {
     /// Whether the account writes reports, and does not only run them.
     writes: bool,
     /// For each question, the values to pick from, when it has a list.
-    offered: Vec<Option<Vec<(i64, String)>>>,
+    offered: Vec<Option<Offer>>,
 }
 
 /// The key of what a report of version 1 calls something the names of its lists do not say.
@@ -169,11 +174,7 @@ async fn open(
     let from = Arc::clone(&reader);
     let operator = account.id;
     let words = state.clone();
-    // A list whose field is not for this account is not shown to it, and the report is refused
-    // when it runs.
     let permissions = account.permissions.clone();
-    let named = move |asked: &Asked| asked.field.exposure.open_to(&permissions);
-    let listed = named.clone();
     let loaded = tokio::task::spawn_blocking(move || {
         let draft = match unsaved {
             Some(draft) => Some(draft),
@@ -187,13 +188,7 @@ async fn open(
         }) else {
             return Ok(Some((draft, None)));
         };
-        let lists = (report.questions())
-            .filter_map(|(_, asked)| match asked.choice {
-                Some(Choice::Named(list)) if listed(&asked) => Some(list),
-                _ => None,
-            })
-            .collect();
-        let lists = from.list_choices(lists)?;
+        let lists = from.list_choices(lists_of(&report, &permissions))?;
         Ok::<_, ReportError>(Some((draft, Some((report, lists)))))
     })
     .await;
@@ -213,16 +208,7 @@ async fn open(
         });
     };
     let t = &state.inner.i18n;
-    let mut lists = lists.into_iter();
-    let offered = report
-        .questions()
-        .map(|(_, asked)| match asked.choice? {
-            Choice::Named(_) if named(&asked) => lists.next(),
-            Choice::Named(_) => None,
-            Choice::Fixed(list) => Some(lines::fixed(t, list)),
-            Choice::YesNo => Some(lines::yes_or_no(t)),
-        })
-        .collect();
+    let offered = offers(t, &report, lists, &account.permissions);
     Ok(Opened {
         session,
         running: Running {
@@ -237,6 +223,41 @@ async fn open(
         writes,
         offered,
     })
+}
+
+/// Whether an account sees the names of a list. Where the field is not for it, the list is not
+/// shown to it, and the report is refused when it runs.
+fn named(asked: &Asked, permissions: &BTreeSet<Permission>) -> bool {
+    asked.field.exposure.open_to(permissions)
+}
+
+/// The lists of the library that the questions pick from, in order, of those the account sees.
+pub(super) fn lists_of(report: &Checked, permissions: &BTreeSet<Permission>) -> Vec<CodeList> {
+    (report.questions())
+        .filter_map(|(_, asked)| match asked.choice {
+            Some(Choice::Named(list)) if named(&asked, permissions) => Some(list),
+            _ => None,
+        })
+        .collect()
+}
+
+/// What each question offers to pick from, with what the lists of [`lists_of`] have.
+pub(super) fn offers(
+    t: &I18n,
+    report: &Checked,
+    lists: Vec<Offer>,
+    permissions: &BTreeSet<Permission>,
+) -> Vec<Option<Offer>> {
+    let mut lists = lists.into_iter();
+    report
+        .questions()
+        .map(|(_, asked)| match asked.choice? {
+            Choice::Named(_) if named(&asked, permissions) => lists.next(),
+            Choice::Named(_) => None,
+            Choice::Fixed(list) => Some(lines::fixed(t, list)),
+            Choice::YesNo => Some(lines::yes_or_no(t)),
+        })
+        .collect()
 }
 
 /// The page before anything is answered.
@@ -288,6 +309,10 @@ async fn answer(
     let token = values(&typed, "csrf").next().unwrap_or_default();
     if !tokens_match(&opened.session.csrf, token) {
         return StatusCode::FORBIDDEN.into_response();
+    }
+    // The answers come from elsewhere, for the person to check before anything runs.
+    if values(&typed, "fill").next().is_some() {
+        return opened.page(&state, StatusCode::OK, &typed, Outcome::NotAsked);
     }
     // The page of the editor asks for the questions the first time, with nothing to answer yet.
     if matches!(saved, Saved::Unsaved)
@@ -353,7 +378,7 @@ fn values<'a>(typed: &'a Typed, field: &'a str) -> impl Iterator<Item = &'a str>
         .map(|(_, value)| value.as_str())
 }
 
-fn field_of(question: &Question) -> String {
+pub(super) fn field_of(question: &Question) -> String {
     format!("q.{}", question.name)
 }
 
@@ -534,7 +559,7 @@ impl Running {
 }
 
 /// The words of a question whose author gave none.
-fn label(t: &I18n, asked: Asked) -> String {
+pub(super) fn label(t: &I18n, asked: Asked) -> String {
     match (asked.choice, asked.through) {
         // A branch is asked for by what it is to the Item, not by its number.
         (Some(Choice::Named(_)), Some(relation)) if asked.field.name == "id" => {

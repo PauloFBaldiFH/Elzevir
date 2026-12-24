@@ -136,6 +136,7 @@ mod suggestions_config;
 mod support_archive;
 mod switch_cli;
 mod task_runs;
+mod task_works;
 mod tools_cli;
 mod tray;
 mod update;
@@ -1010,7 +1011,7 @@ fn web_app(
     (index, acquisitions, subscriptions, authorities, pages): SharedIndexes<TantivyIndex>,
     data_dir: &Path,
     (config, kept, ai, instance): (WebConfig, KeptDays, &config::ai::Section, &str),
-    (language, extras): (&str, OpacExtras),
+    (language, extras, tasks): (&str, OpacExtras, task_works::Runner),
     (sources, oai, sru, printer, phone): (
         &Arc<source_directory::Directory>,
         Option<elzevir_web::OaiRepository>,
@@ -1065,6 +1066,7 @@ fn web_app(
     .with_switch_reports(Arc::clone(store) as _, Arc::clone(store) as _)
     .with_calendar(Arc::clone(store) as _)
     .with_notices(Arc::clone(store) as _)
+    .with_tasks(Arc::clone(store) as _, Arc::new(tasks))
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
     .with_suggestions(Arc::clone(store) as _)
@@ -1227,14 +1229,13 @@ impl From<&config::Loaded> for Background {
 }
 
 impl Background {
-    /// Starts the runs; each ends when the server stops, or is aborted with the runtime.
-    fn spawn(
-        self,
-        runtime: &tokio::runtime::Runtime,
+    /// The tasks the server runs by itself (docs/specs/operations/tasks.md).
+    fn works(
+        &self,
         (data_dir, store): (&Path, &Arc<ElzevirStore>),
         language: &str,
         (instance, control): (&str, &shutdown::Control),
-    ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
+    ) -> Result<Arc<task_works::Works>, String> {
         let mut retention = self.retention;
         if let Some((category, days)) = &self.waiting {
             let category = store
@@ -1246,39 +1247,38 @@ impl Background {
                 days: *days,
             });
         }
+        let settings = task_works::WorkSettings {
+            time_zone: self.time_zone.clone(),
+            phone: !self.phone.is_empty(),
+            long_overdue: self.long_overdue,
+            retention,
+            policy_published: self.policy_published,
+            numbering: elzevir_web::late_numbering(&language_bundle(language)?),
+            carry_notes: self.carry_notes,
+            data_dir: data_dir.to_owned(),
+            import_retention: self.import_retention,
+        };
+        Ok(Arc::new(task_works::Works::open(
+            Arc::clone(store),
+            settings,
+            instance.to_owned(),
+            control.receiver(),
+        )))
+    }
+
+    /// Starts the runs; each ends when the server stops, or is aborted with the runtime.
+    fn spawn(
+        self,
+        runtime: &tokio::runtime::Runtime,
+        (works, store): (&Arc<task_works::Works>, &Arc<ElzevirStore>),
+        language: &str,
+        (instance, control): (&str, &shutdown::Control),
+    ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
         let t = Arc::new(language_bundle(language)?);
-        let tasks = task_runs::Tasks::open(Arc::clone(store), instance.to_owned());
-        let mut runs = vec![runtime.spawn(overdue_run::run(
-            (tasks.clone(), Arc::clone(store)),
-            (self.time_zone.clone(), !self.phone.is_empty()),
-            (self.long_overdue, retention),
-            self.policy_published,
-            instance.to_owned(),
-            control.receiver(),
-        ))];
-        runs.push(runtime.spawn(late_issues_run::run(
-            (tasks.clone(), Arc::clone(store)),
-            self.time_zone.clone(),
-            (elzevir_web::late_numbering(&t), self.carry_notes),
-            instance.to_owned(),
-            control.receiver(),
-        )));
+        let mut runs = works.spawn(runtime);
         runs.push(runtime.spawn(cover_run::run(
             Arc::clone(store),
             self.covers,
-            instance.to_owned(),
-            control.receiver(),
-        )));
-        runs.push(runtime.spawn(bin_purge_run::run(
-            (tasks.clone(), Arc::clone(store)),
-            self.time_zone.clone(),
-            instance.to_owned(),
-            control.receiver(),
-        )));
-        runs.push(runtime.spawn(import_expiry_run::run(
-            tasks,
-            data_dir.to_owned(),
-            (self.import_retention, self.time_zone.clone()),
             instance.to_owned(),
             control.receiver(),
         )));
@@ -1387,13 +1387,17 @@ fn serve_controlled(
             loaded.retention.reading_history_days,
             loaded.import_retention,
         );
+        let runtime = server_runtime(settings.blocking_threads)?;
+        let ran_by = (instance.as_str(), control);
+        let works = background.works((data_dir, &store), &settings.lang, ran_by)?;
+        let tasks = task_works::Runner::new(&works, &runtime);
         let app = web_app(
             Arc::clone(&lock),
             &store,
             all_indexes,
             data_dir,
             (web_config(settings, &loaded), kept, &loaded.ai, &instance),
-            (&settings.lang, OpacExtras::of(&loaded, &instance)),
+            (&settings.lang, OpacExtras::of(&loaded, &instance), tasks),
             (
                 &sources,
                 oai,
@@ -1402,13 +1406,8 @@ fn serve_controlled(
                 loaded.phone.clone(),
             ),
         )?;
-        let runtime = server_runtime(settings.blocking_threads)?;
-        let runs = background.spawn(
-            &runtime,
-            (data_dir, &store),
-            &settings.lang,
-            (&instance, control),
-        )?;
+        let runs = background.spawn(&runtime, (&works, &store), &settings.lang, ran_by)?;
+        drop(works);
         let result = runtime.block_on(run_http(
             settings,
             control,
