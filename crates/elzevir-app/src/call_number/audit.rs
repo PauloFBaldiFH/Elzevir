@@ -25,11 +25,13 @@ pub enum Standing {
     Same,
     /// The profile gives no number to compare with.
     Unchecked,
+    /// The library chose to keep the number (section 44), whatever the profile gives.
+    Kept,
 }
 
 impl Standing {
     /// Every standing, the ones to review first.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Missing,
         Self::Unreadable,
         Self::OtherClass,
@@ -37,6 +39,7 @@ impl Standing {
         Self::Longer,
         Self::Written,
         Self::Unchecked,
+        Self::Kept,
         Self::Same,
     ];
 
@@ -52,6 +55,7 @@ impl Standing {
             Self::Written => "written",
             Self::Same => "same",
             Self::Unchecked => "unchecked",
+            Self::Kept => "kept",
         }
     }
 }

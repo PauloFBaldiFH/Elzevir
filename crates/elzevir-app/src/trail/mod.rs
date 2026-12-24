@@ -513,6 +513,10 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
         WriteCommand::SourceServers(command) => servers::line(entry, command, earlier),
+        WriteCommand::Catalog(crate::catalog::CatalogCommand::KeepNumbers(marks)) => What::Turned {
+            kind: entry.kind.clone(),
+            on: marks.keep,
+        },
         WriteCommand::Catalog(crate::catalog::CatalogCommand::UpdateAgent(update)) => {
             records::heading(&update.changes, earlier.map(|e| e.command.as_str()))
                 .unwrap_or_else(|| done(None))

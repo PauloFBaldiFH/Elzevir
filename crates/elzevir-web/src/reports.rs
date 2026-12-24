@@ -7,10 +7,12 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::reports::catalog::{BRANCH_CIRCULATION_MEASURES, CountMeasure, PATRON_MEASURES};
+use elzevir_app::reports::catalog::{
+    BRANCH_CIRCULATION_MEASURES, CountMeasure, GIFT_MEASURES, PATRON_MEASURES,
+};
 use elzevir_app::reports::{
-    CirculationLine, CollectionLine, MoneyLine, OPEN_LOANS_PER_PAGE, PatronGroup, PatronsLine,
-    PaymentsLine, Period, ReportError, ReportReader,
+    CirculationLine, CollectionLine, GiftLine, MoneyLine, OPEN_LOANS_PER_PAGE, PatronGroup,
+    PatronsLine, PaymentsLine, Period, ReportError, ReportReader,
 };
 use elzevir_domain::catalog::Money;
 use elzevir_web_templates::{I18n, ReportChart, ReportTable, StaffReports};
@@ -21,7 +23,7 @@ use serde::Deserialize;
 use crate::circulation::money;
 use crate::icons::content_badge;
 use crate::inventory::cell;
-use crate::patrons::today;
+use crate::patrons::{shown, today};
 use crate::return_when::moment;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -52,6 +54,7 @@ enum Asked {
     Collection,
     Patrons(Date),
     Payments(Period),
+    Gifts(Period),
 }
 
 pub(super) async fn staff_access(
@@ -331,6 +334,7 @@ fn asked(params: &ReportParams) -> Result<Option<Asked>, Option<&'static str>> {
         "" => return Ok(None),
         "circulacao" => Asked::Circulation(period()?),
         "recebido" => Asked::Payments(period()?),
+        "entradas" => Asked::Gifts(period()?),
         "acervo" => Asked::Collection,
         "leitores" => Asked::Patrons(day(&params.desde)?),
         _ => return Err(Some("reports-unknown")),
@@ -343,6 +347,7 @@ enum Lines {
     Collection(Vec<CollectionLine>),
     Patrons(Vec<PatronsLine>),
     Payments(Vec<PaymentsLine>),
+    Gifts(Vec<GiftLine>),
 }
 
 async fn read(reader: Arc<dyn ReportReader>, asked: Asked) -> Result<Lines, ReportError> {
@@ -351,6 +356,7 @@ async fn read(reader: Arc<dyn ReportReader>, asked: Asked) -> Result<Lines, Repo
         Asked::Collection => reader.collection().map(Lines::Collection),
         Asked::Patrons(since) => reader.patrons(since).map(Lines::Patrons),
         Asked::Payments(period) => reader.payments(period).map(Lines::Payments),
+        Asked::Gifts(period) => reader.gifts(period).map(Lines::Gifts),
     })
     .await
     .map_err(|error| ReportError(error.to_string()))?
@@ -395,6 +401,7 @@ fn table(t: &I18n, lines: &Lines) -> ReportTable {
         Lines::Collection(lines) => collection_table(t, lines),
         Lines::Patrons(lines) => patrons_table(t, lines),
         Lines::Payments(lines) => payments_table(t, lines),
+        Lines::Gifts(lines) => gifts_table(t, lines),
     }
 }
 
@@ -525,6 +532,24 @@ pub(super) fn patrons_table(t: &I18n, lines: &[PatronsLine]) -> ReportTable {
     )
 }
 
+/// Items 9e to 9g: an entry a line, called as on its own page, and never its donor.
+fn gifts_table(t: &I18n, lines: &[GiftLine]) -> ReportTable {
+    grouped_counts(
+        t,
+        lines,
+        &GIFT_MEASURES,
+        &["gift-entry", "gift-received-on", "reports-branch"],
+        |line| {
+            vec![
+                crate::gifts::entry_name(t, line.entry, line.kind),
+                shown(t, line.received_on),
+                line.branch.clone(),
+            ]
+        },
+        None,
+    )
+}
+
 /// Render the same measures in the table, charts, totals and CSV.
 pub(super) fn grouped_counts<Row>(
     t: &I18n,
@@ -548,6 +573,7 @@ pub(super) fn grouped_counts<Row>(
     let mut total = vec![t.get("reports-total")];
     if dimensions.len() > 1 {
         total.push(total_detail.unwrap_or_default());
+        total.resize(dimensions.len(), String::new());
     }
     for measure in measures {
         table.headers.push(t.get(measure.label));
@@ -603,6 +629,7 @@ pub(super) fn csv(report: &str, table: &ReportTable) -> Response {
         "circulacao-categorias" => "circulacao-categorias",
         "acervo" => "acervo",
         "recebido" => "recebido",
+        "entradas" => "entradas",
         "pedidos-por-fundo" => "pedidos-por-fundo",
         "leitores-unidades" => "leitores-unidades",
         _ => "leitores",
