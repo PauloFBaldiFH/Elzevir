@@ -156,7 +156,7 @@ fn ready(
                 } else {
                     Outcome::Told
                 },
-                message: Some(words.to_account(state, email, file)),
+                message: Some(words.for_account(state, email, file)),
                 personal: content.personal.clone(),
             })
         }
@@ -185,7 +185,7 @@ fn ready(
             let words = Words::of(t, pending, &page, content);
             Ok(Ready {
                 outcome: Outcome::Sent,
-                message: Some(words.to_destination(destination, file)),
+                message: Some(words.for_destination(destination, file)),
                 personal: content.personal.clone(),
             })
         }
@@ -261,7 +261,7 @@ impl<'a> Words<'a> {
         }
     }
 
-    fn to_account(self, state: &AppState, email: &str, file: Option<MailFile>) -> ReportMessage {
+    fn for_account(self, state: &AppState, email: &str, file: Option<MailFile>) -> ReportMessage {
         let t = self.t;
         let place = match &state.inner.config.public_address {
             Some(public) => {
@@ -280,7 +280,7 @@ impl<'a> Words<'a> {
         self.message(email, &middle, file)
     }
 
-    fn to_destination(self, destination: &DestinationFields, file: MailFile) -> ReportMessage {
+    fn for_destination(self, destination: &DestinationFields, file: MailFile) -> ReportMessage {
         let mut middle = vec![self.t.get("report-mail-file")];
         if self.personal {
             middle.push(self.t.get("report-mail-personal"));
