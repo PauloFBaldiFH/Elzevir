@@ -9,6 +9,7 @@ use serde_json::Value as Json;
 
 use crate::authority_unlink::LinkedAuthority;
 use crate::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
+use crate::call_batches::CallBatchCommand;
 use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
@@ -62,14 +63,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             instance: i,
             ..
         } => {
-            let mut entities = vec![
-                EntityRef {
-                    entity: EntityKind::Hub,
-                    id: hub.0,
-                },
-                work(w.0),
-                instance(i.0),
-            ];
+            let mut entities = vec![one(EntityKind::Hub, hub.0), work(w.0), instance(i.0)];
             if let CatalogCommand::AddExpression(new) = command {
                 entities.push(work(new.of.0));
             }
@@ -493,11 +487,7 @@ fn change_of(command: &WriteCommand) -> Change {
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
         CatalogCommand::Batch(command) => command.batch().map_or(Change::Other, Change::InBatch),
-        CatalogCommand::CallNumbers(command) => match command.batch() {
-            None => Change::Other,
-            Some((batch, false)) => Change::InBatch(batch),
-            Some((batch, true)) => Change::BatchUndone(batch),
-        },
+        CatalogCommand::CallNumbers(command) => numbered(command),
         CatalogCommand::KeepNumbers(command) => Change::NumberKept(command.keep),
         CatalogCommand::UndoAuthorityMerge(_) => Change::AuthorityMergeUndone,
         CatalogCommand::TellApart(told) => match told {
@@ -512,6 +502,15 @@ fn change_of(command: &WriteCommand) -> Change {
         }
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
+    }
+}
+
+/// What a command of a batch of call numbers did.
+const fn numbered(command: &CallBatchCommand) -> Change {
+    match command.batch() {
+        None => Change::Other,
+        Some((batch, false)) => Change::InBatch(batch),
+        Some((batch, true)) => Change::BatchUndone(batch),
     }
 }
 
