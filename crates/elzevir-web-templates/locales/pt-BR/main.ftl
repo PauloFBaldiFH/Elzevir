@@ -1549,6 +1549,8 @@ choice-patron-age-restriction = Até que idade a biblioteca cadastra alguém? Ze
 choice-patron-age-restriction-search = idade, anos, criança, menor, nascimento, cadastro, limite, PatronAgeRestriction
 choice-patron-self-registration-age-restriction = Até que idade alguém se cadastra pelo portal? Zero segue o limite do balcão.
 choice-patron-self-registration-age-restriction-search = idade, anos, criança, menor, nascimento, portal, autocadastro, limite, PatronSelfRegistrationAgeRestriction
+choice-category-change-by-age = O Elzevir muda sozinho a categoria de quem passou da idade?
+choice-category-change-by-age-search = idade, categoria, aniversário, cresceu, automático, sozinho, crianças, update_patrons_category
 choice-show-patron-first-name = A busca de leitores mostra também o nome de registro de quem usa nome social?
 choice-show-patron-first-name-search = nome, nome social, nome de registro, busca, ShowPatronFirstnameIfDifferentThanPreferredname
 choice-notice-email = Para qual dos dois e-mails do leitor vão os avisos?
@@ -1618,6 +1620,11 @@ choice-preview-fine-cap =
     Leitores cujas multas por atraso já chegam ao teto: { $now } agora, { $after } com { $value }; as multas deles param de crescer. Multas já lançadas não mudam.
 choice-preview-not-renewing =
     Empréstimos abertos cuja renovação os atrasos recusam: { $now } agora, { $after } com "{ $value }". Contados neste momento; só as próximas renovações mudam.
+choice-preview-patrons-to-move = { $patrons ->
+    [0] Nenhum leitor passou da idade de uma categoria que diz qual vem depois, por isso hoje ninguém mudaria.
+    [one] 1 leitor vai para a categoria seguinte na próxima hora, num lote que pode ser desfeito.
+   *[other] { $patrons } leitores vão para a categoria seguinte na próxima hora, em lotes que podem ser desfeitos.
+}
 choice-preview-ending-soon =
     Leitores com o aviso de que a inscrição está perto do fim: { $now } agora, { $after } com "{ $value }". Contados neste momento.
 choice-preview-expiry-notice =
@@ -3760,6 +3767,15 @@ trail-gifts-add-donor = Doador cadastrado
 trail-gifts-edit-donor = Doador alterado
 trail-gifts-erase-donor = Dados do doador apagados
 trail-gifts-delete-donor = Doador apagado
+trail-gifts-create = Doação ou permuta registrada
+trail-gifts-edit = Doação ou permuta alterada
+trail-gifts-delete = Doação ou permuta apagada
+trail-gifts-add-title = Título incluído
+trail-gifts-edit-title = Título alterado
+trail-gifts-remove-title = Título retirado
+trail-gifts-refuse = Título recusado
+trail-gifts-accept = Título aceito
+trail-gifts-reopen = Título de volta à espera
 trail-acquisitions-add-vendor = Fornecedor cadastrado
 trail-acquisitions-edit-vendor = Fornecedor alterado:
 trail-acquisitions-edit-vendor-whole = Fornecedor alterado (sem registro anterior no Histórico para comparar)
@@ -5145,6 +5161,46 @@ item-status-charged = O leitor foi cobrado em { $amount }.
 item-status-forgiven = A multa por atraso ainda devida foi perdoada: { $amount }.
 item-status-loan-ended = O empréstimo foi encerrado.
 item-status-transfer-cancelled = A transferência dele foi cancelada.
+return-claims-title = Devoluções que o leitor alega
+return-claims-link = Diz que devolveu
+return-claims-claimed = Alega ter devolvido
+return-claims-record-link = Devoluções que o leitor alega: { $total }
+return-claims-total = { $count ->
+        [one] 1 alegação
+       *[other] { $count } alegações
+    }, { $open } em aberto
+return-claims-new = O leitor diz que já devolveu um livro
+return-claims-no-loans = Nenhum empréstimo deste leitor pode receber alegação: não há nenhum, ou todos já têm a sua.
+return-claims-hint = O empréstimo continua aberto e a multa para de crescer enquanto o livro é procurado. Quando o livro aparece num balcão ou num inventário, a alegação se encerra sozinha, a favor do leitor.
+return-claims-book = Livro emprestado
+return-claims-note = O que o leitor contou
+return-claims-note-hint = Opcional: quando e onde devolveu, e a quem. Só a equipe lê.
+return-claims-charge = Cobrar agora a perda do leitor
+return-claims-always-charges = A biblioteca escolheu cobrar a perda em toda alegação. O valor volta ao leitor se o livro aparecer.
+return-claims-never-charges = A biblioteca escolheu não cobrar por exemplares perdidos, então a alegação não cobra nada.
+return-claims-give-back = Devolver o que já foi cobrado pela perda deste livro
+return-claims-open = Registrar a alegação
+return-claims-made-title = Alegações
+return-claims-none = Este leitor nunca disse já ter devolvido um livro.
+return-claims-made = Alegação feita em { $date }.
+return-claims-charged = A perda foi cobrada do leitor.
+return-claims-paid = A cobrança da perda foi quitada, por isso o empréstimo terminou. O livro ainda é procurado.
+return-claims-outcome-found = Encontrado em { $date }.
+return-claims-outcome-brought = Trazido pelo leitor em { $date }.
+return-claims-outcome-lost = Dado por perdido em { $date }.
+return-claims-outcome-withdrawn = Registrada por engano e retirada em { $date }.
+return-claims-found-later = O livro apareceu em { $date }.
+return-claims-note-shown = Nota: { $note }
+return-claims-book-deleted = Um exemplar que já foi apagado
+return-claims-open-hint = Se o livro está em mãos, faça a devolução: ela encerra a alegação. Dar por perdido termina o empréstimo e cobra a perda, como em qualquer exemplar perdido. Retirar desfaz uma alegação registrada por engano.
+return-claims-lost-status = Situação que recebe
+return-claims-give-up = Dar por perdido
+return-claims-withdraw = Registrada por engano
+return-claims-was-brought = Foi o leitor que trouxe
+return-claims-opened = Alegação registrada. Procure o livro na estante.
+return-claims-given-up = O livro foi dado por perdido.
+return-claims-withdrawn = Alegação retirada. O empréstimo segue como antes.
+return-claims-brought = Ficou registrado que o leitor trouxe o livro.
 return-claim-error-loan = Este leitor não tem mais este empréstimo. Abra o cadastro de novo para ver como está agora.
 return-claim-error-claimed = Este empréstimo já tem uma alegação de devolução.
 return-claim-error-note = Uma nota tem no máximo 1.000 caracteres.
@@ -6140,6 +6196,7 @@ studio-try-answer = Este relatório pergunta algo. Responda e rode.
 studio-try-refused = O servidor não aceitou este relatório, e ele não rodou. Procure um bloco que diz algo que outro não permite.
 studio-try-failed = O relatório não rodou. Confira a conexão e se você ainda está na sua conta, e tente de novo. Seus blocos não mudaram.
 studio-editor-source = Estes são os blocos da revisão { $revision }. Salvar faz deles a revisão mais recente.
+studio-editor-copied = Estes são os blocos de “{ $name }”, revisão { $revision }. Dê à cópia um nome próprio e salve.
 studio-editor-refused-name = Não foi salvo: o relatório precisa de um nome de até { $limit } caracteres.
 studio-editor-refused-long = Não foi salvo: o relatório é longo demais. Por extenso ele ocupa { $size } caracteres, e o limite é { $limit }. Tire colunas, condições ou valores.
 studio-editor-refused-invalid = Não foi salvo: o servidor não aceitou este relatório. Procure um bloco que diz algo que outro não permite.
@@ -6155,6 +6212,8 @@ studio-block-columns = mostrando
 studio-block-order = em ordem de
 studio-block-where = somente onde
 studio-block-groups = uma linha para cada
+studio-block-across = e uma coluna para cada
+studio-block-value = valor de { $field }
 studio-block-measures = medindo
 studio-block-totals = somando
 studio-block-total = a coluna { $column }
@@ -6525,7 +6584,6 @@ studio-template-owning = Exemplares por unidade de origem
 studio-template-withdrawn = Exemplares baixados
 studio-open-draft = Abrir como rascunho
 studio-import-invalid = Escolha uma definição de relatório válida, de até 32 KiB.
-studio-import-not-saved = Esta definição não foi salva. Talvez já exista um relatório com o mesmo título em Meus relatórios, ou já haja 100 relatórios ali. Mude o título no arquivo e importe de novo.
 
 opac-results-count = { $count ->
     [one] 1 resultado
@@ -6875,6 +6933,138 @@ identifier-review-row = Instância { $instance } · Revisão { $version } · Ide
 identifier-review-link = Abrir família em nova aba
 batch-items-open = Alterar exemplares
 batch-items-open-list = Abrir como lote
+record-batch-title = Mudar uma propriedade em muitos registros
+record-batch-all = Mudar uma propriedade em todos
+record-batch-selected = Mudar uma propriedade
+record-batch-choose = Nenhum registro foi escolhido. No acervo, selecione os títulos, ou faça uma busca ou abra uma lista salva, e use “Mudar uma propriedade”.
+record-batch-to-catalog = Ir para o acervo
+record-batch-records = O que foi escolhido tem
+record-batch-works = { $count ->
+    [one] { $count } obra
+   *[other] { $count } obras
+}
+record-batch-instances = { $count ->
+    [one] { $count } instância
+   *[other] { $count } instâncias
+}
+record-batch-too-many = São { $count } registros, e um lote muda no máximo { $max }. Escolha menos, por exemplo com mais um filtro na busca.
+record-batch-what = Propriedade a mudar
+record-batch-pick = Escolha…
+record-batch-of-instance = Da instância
+record-batch-of-work = Da obra
+record-batch-type = Tipo de material
+record-batch-shown = Visível ao público
+record-batch-how = O que fazer
+record-batch-how-add = Acrescentar um valor
+record-batch-how-remove = Retirar um valor
+record-batch-how-swap = Trocar um valor por outro
+record-batch-how-set = Deixar só estes valores
+record-batch-how-replace = Corrigir um texto
+record-batch-how-show = Mostrar ao público
+record-batch-how-hide = Esconder do público
+record-batch-continue = Continuar
+record-batch-set-hint = O que a propriedade diz hoje sai. Sem nada preenchido, a propriedade fica vazia.
+record-batch-from = O valor que sai
+record-batch-to = O valor que entra no lugar
+record-batch-find = Texto a procurar
+record-batch-with = Texto que entra no lugar
+record-batch-with-hint = Deixe vazio para retirar o texto.
+record-batch-whole = Só quando for o texto inteiro
+record-batch-see = Ver o que muda
+record-batch-working = Trabalhando…
+record-batch-failed = Não houve resposta. Pode ser que nada tenha mudado: veja de novo o que muda antes de repetir.
+record-batch-preview = O que vai mudar
+record-batch-changing = { $count ->
+    [one] { $count } registro vai mudar
+   *[other] { $count } registros vão mudar
+}
+record-batch-no-change = Nenhum registro vai mudar
+record-batch-right = { $count ->
+    [one] { $count } já está certo
+   *[other] { $count } já estão certos
+}
+record-batch-left-changed-meanwhile = { $count ->
+    [one] { $count } fica de fora: alguém mudou esse registro nesse meio-tempo
+   *[other] { $count } ficam de fora: alguém mudou esses registros nesse meio-tempo
+}
+record-batch-left-gone = { $count ->
+    [one] { $count } fica de fora: não está mais no acervo
+   *[other] { $count } ficam de fora: não estão mais no acervo
+}
+record-batch-left-has-another = { $count ->
+    [one] { $count } fica de fora: já tem outro valor, e esta propriedade só aceita um
+   *[other] { $count } ficam de fora: já têm outro valor, e esta propriedade só aceita um
+}
+record-batch-left-no-title = { $count ->
+    [one] { $count } fica de fora: ficaria sem título
+   *[other] { $count } ficam de fora: ficariam sem título
+}
+record-batch-left-does-not-fit = { $count ->
+    [one] { $count } fica de fora: o valor não combina com o resto da descrição
+   *[other] { $count } ficam de fora: o valor não combina com o resto da descrição
+}
+record-batch-left-itself = { $count ->
+    [one] { $count } fica de fora: a obra ficaria ligada a ela mesma
+   *[other] { $count } ficam de fora: a obra ficaria ligada a ela mesma
+}
+record-batch-do = { $count ->
+    [one] Mudar { $count } registro
+   *[other] Mudar { $count } registros
+}
+record-batch-first = Os primeiros { $shown } dos { $count } que vão mudar:
+record-batch-record = Registro
+record-batch-before = Agora
+record-batch-after = Depois
+record-batch-nothing = (nada)
+record-batch-linked = (registro ligado)
+record-batch-number = Registro { $number }
+record-batch-public = Visível ao público
+record-batch-hidden = Escondido do público
+record-batch-said-add = Acrescentar em “{ $property }”: { $value }
+record-batch-said-remove = Retirar de “{ $property }”: { $value }
+record-batch-said-swap = Em “{ $property }”, trocar “{ $from }” por “{ $to }”
+record-batch-said-set = Deixar em “{ $property }” só: { $value }
+record-batch-said-clear = Esvaziar “{ $property }”
+record-batch-said-replace = Em “{ $property }”, mudar o texto “{ $from }” para “{ $to }”
+record-batch-said-replace-whole = Em “{ $property }”, mudar o texto “{ $from }” para “{ $to }” onde ele for o texto inteiro
+record-batch-moved = Nada foi mudado: alguns destes registros mudaram depois que você viu o que ia acontecer. Esta é a conta nova. Confira antes de confirmar.
+record-batch-stopped = A mudança parou no meio. Os registros já mudados continuam mudados. Veja de novo o que muda: eles contam como já certos, e o botão muda os que faltam.
+record-batch-none = Nenhum registro foi escolhido, ou os escolhidos não têm nenhum deste tipo.
+record-batch-error-what = Escolha a propriedade e o que fazer com ela.
+record-batch-error-value = Esta propriedade não aceita o valor como foi preenchido. Confira o campo.
+record-batch-error-empty = Preencha o valor primeiro.
+record-batch-error-one = Preencha só um valor.
+record-batch-error-same = Os dois valores são iguais, então nada mudaria.
+record-batch-error-title = Do título, só se corrige o texto.
+record-batch-error-no-text = O texto desta propriedade não se corrige aqui. Troque um valor por outro.
+record-batch-error-long = O texto tem mais de 1.000 caracteres.
+record-batch-result = Lote { $number }
+record-batch-who = Por { $who }, em { $when }
+record-batch-asked = { $count ->
+    [one] O lote era de { $count } registro
+   *[other] O lote era de { $count } registros
+}
+record-batch-changed = { $count ->
+    [0] Nenhum registro mudou
+    [one] { $count } registro mudou
+   *[other] { $count } registros mudaram
+}
+record-batch-was-right = { $count ->
+    [one] { $count } já estava certo
+   *[other] { $count } já estavam certos
+}
+record-batch-midway = { $count ->
+    [one] Este lote parou no meio ou ainda está andando. { $count } registro já estava certo ou não foi alcançado.
+   *[other] Este lote parou no meio ou ainda está andando. { $count } registros já estavam certos ou não foram alcançados.
+}
+record-batch-left-title = Registros que ficaram de fora
+record-batch-why = Motivo
+record-batch-why-changed-meanwhile = Alguém mudou o registro nesse meio-tempo
+record-batch-why-gone = Não estava mais no acervo
+record-batch-why-has-another = Já tinha outro valor, e esta propriedade só aceita um
+record-batch-why-no-title = Ficaria sem título
+record-batch-why-does-not-fit = O valor não combinava com o resto da descrição
+record-batch-why-itself = A obra ficaria ligada a ela mesma
 batch-items-title = Alterar os exemplares das famílias selecionadas
 batch-items-hint = Todos os exemplares de todos os registros das famílias selecionadas são alterados de uma vez, ou nenhum deles é alterado.
 batch-items-keep = Não alterar
@@ -8567,6 +8757,7 @@ patron-category-expiry-notice = Sempre avisar estes leitores de que a inscriçã
 outside-ages-title = Fora da idade da categoria
 outside-ages-intro = Leitores cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora.
 outside-ages-intro-branch = Leitores de { $branch } cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora. Para ver outra unidade, troque-a no cabeçalho.
+outside-ages-by-itself = A biblioteca escolheu que o Elzevir mude a categoria sozinho todos os dias. Quem está acima da idade aqui ficou para você: tem um responsável que a categoria seguinte não aceita, também não caberia nas idades dela, ou voltou de um lote que alguém desfez.
 outside-ages-none = Nenhuma categoria diz as suas idades ainda.
 outside-ages-categories = Escolha nas categorias de leitores
 outside-ages-over = Acima da maior idade
@@ -8863,6 +9054,7 @@ undo-merge-named = { $block } aponta para o bloco que ficou e mudou depois. Desf
 undo-merge-subscription = A assinatura { $id } está com outro registro agora.
 undo-merge-order-line = A linha de pedido { $id } está com outro registro agora.
 undo-merge-suggestion = A sugestão de compra { $id } está com outro registro agora.
+undo-merge-gift-title = O título { $id } de uma doação ou permuta está com outro registro agora.
 undo-merge-deposit = O depósito no repositório digital está com outro registro agora.
 undo-merge-hold = A reserva { $id } espera retirada, ou está em trânsito, com um exemplar do outro registro. Espere a retirada ou cancele a reserva.
 undo-authority-link = Desfazer a fusão de “{ $heading }”…
@@ -8967,6 +9159,7 @@ bin-unfit-label-batch = Não voltou a um lote de etiquetas que não existe mais.
 bin-unfit-suggestion = Não responde mais a uma sugestão de compra que mudou.
 bin-unfit-issue = Um exemplar não pertence mais a um fascículo que mudou.
 bin-unfit-order-line = Um exemplar não voltou à linha de pedido dele, que mudou ou já tem todos os exemplares.
+bin-unfit-gift-title = Um exemplar não voltou à doação ou permuta em que veio, que mudou desde então. A origem dele foi mantida.
 bin-unfit-external-number = O número dele no sistema de onde veio é de outro registro agora.
 bin-purge-link = Apagar para sempre…
 bin-purge-title = Apagar para sempre
@@ -11891,6 +12084,10 @@ donor-error-same-name = O doador número { $number } já tem esse nome. Se este 
 donor-error-stale = Outra pessoa alterou o doador enquanto esta página estava aberta. Abra o doador de novo e refaça a alteração.
 donor-error-erased = Os dados deste doador foram apagados, então ele não pode ser alterado.
 donor-error-unknown = Este doador foi apagado.
+donor-error-has-entries = { $count ->
+    [one] Uma doação ou permuta tem este doador
+   *[other] { $count } doações ou permutas têm este doador
+}, por isso ele fica. Para tirar os dados da pessoa, use "Apagar os dados".
 
 vendors-title = Fornecedores
 vendors-add = Novo fornecedor
