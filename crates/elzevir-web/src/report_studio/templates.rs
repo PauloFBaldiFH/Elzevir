@@ -389,7 +389,7 @@ async fn branch_template(
 /// The report of a branch, which asks for none.
 fn of_branch(field: Field, branch: i64) -> Option<String> {
     let old = serde_json::from_str(&branch_blocks(field)).ok()?;
-    let mut report = definition::convert(&old).ok()?;
+    let mut report = definition::convert(&old, &|_| None).ok()?;
     report.questions.clear();
     if let Some(Filter::Where(Condition {
         is: Test::Equal(value),
