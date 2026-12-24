@@ -125,6 +125,42 @@ impl NoticeTextKind {
         Self::OrderClaim,
     ];
 
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::Overdue(NoticeLevel::First) => "overdue-1",
+            Self::Overdue(NoticeLevel::Second) => "overdue-2",
+            Self::Overdue(NoticeLevel::Third) => "overdue-3",
+            Self::Hold => "hold-ready",
+            Self::Advance => "due-soon",
+            Self::Due => "due-today",
+            Self::AutoRenewal => "automatic-renewal",
+            Self::Checkout => "checkout",
+            Self::Checkin => "return",
+            Self::Suggestion(SuggestionDecision::Accepted) => "suggestion-accepted",
+            Self::Suggestion(SuggestionDecision::Rejected) => "suggestion-rejected",
+            Self::Suggestion(SuggestionDecision::Ordered) => "suggestion-ordered",
+            Self::Suggestion(SuggestionDecision::Available) => "suggestion-available",
+            Self::Claim => "issue-claim",
+            Self::SerialAlert => "issue-arrived",
+            Self::Order => "order",
+            Self::OrderClaim => "order-claim",
+            Self::EnrolmentEnding => "enrolment-ending",
+            Self::EnrolmentRenewed => "enrolment-renewed",
+            Self::HoldCancelled => "hold-cancelled",
+            Self::HoldReminder => "hold-reminder",
+            Self::Welcome => "welcome",
+            Self::PasswordChange => "password-change",
+            Self::Payment => "payment",
+            Self::Writeoff => "write-off",
+            Self::Renewed => "renewal",
+            Self::HoldPlaced => "hold-placed",
+            Self::HoldPlacedToLibrary => "hold-placed-library",
+            Self::LoanNote => "loan-note",
+        }
+    }
+
     /// The name stored and sent by forms.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -159,6 +195,48 @@ impl NoticeTextKind {
             Self::HoldPlacedToLibrary => "HOLDPLACED",
             Self::LoanNote => "CHECKOUT_NOTE",
         }
+    }
+
+    /// The number a report has for it, which a new kind never takes from another.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Checkout => 1,
+            Self::Renewed => 2,
+            Self::LoanNote => 3,
+            Self::Checkin => 4,
+            Self::Advance => 5,
+            Self::Due => 6,
+            Self::AutoRenewal => 7,
+            Self::Overdue(NoticeLevel::First) => 8,
+            Self::Overdue(NoticeLevel::Second) => 9,
+            Self::Overdue(NoticeLevel::Third) => 10,
+            Self::Hold => 11,
+            Self::HoldPlaced => 12,
+            Self::HoldPlacedToLibrary => 13,
+            Self::HoldCancelled => 14,
+            Self::HoldReminder => 15,
+            Self::EnrolmentEnding => 16,
+            Self::Welcome => 17,
+            Self::PasswordChange => 18,
+            Self::Payment => 19,
+            Self::Writeoff => 20,
+            Self::Suggestion(SuggestionDecision::Accepted) => 21,
+            Self::Suggestion(SuggestionDecision::Rejected) => 22,
+            Self::Suggestion(SuggestionDecision::Ordered) => 23,
+            Self::Suggestion(SuggestionDecision::Available) => 24,
+            Self::Claim => 25,
+            Self::SerialAlert => 26,
+            Self::Order => 27,
+            Self::OrderClaim => 28,
+            Self::EnrolmentRenewed => 29,
+        }
+    }
+
+    /// Whether the message goes to a vendor, and so is no notice of a patron.
+    #[must_use]
+    pub const fn to_vendor(self) -> bool {
+        matches!(self, Self::Claim | Self::Order | Self::OrderClaim)
     }
 
     /// The kind with this name, if any.

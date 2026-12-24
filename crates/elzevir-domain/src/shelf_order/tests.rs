@@ -352,6 +352,23 @@ fn call_number() -> impl Strategy<Value = String> {
     ]
 }
 
+#[test]
+fn a_walk_goes_by_the_scheme_then_by_the_text_and_ends_with_no_call_number() {
+    let read = |text: &str| ShelfMark::read(text, Dewey);
+    let mut marks = [
+        read(""),
+        read("Gibi 2"),
+        read("869.3 A1"),
+        read("Gibi 1"),
+        read("150 B2"),
+    ];
+    marks.sort_by(|a, b| ShelfMark::walk(a.as_ref(), b.as_ref()));
+    let texts = marks
+        .each_ref()
+        .map(|mark| mark.as_ref().map_or("", ShelfMark::text));
+    assert_eq!(texts, ["150 B2", "869.3 A1", "Gibi 1", "Gibi 2", ""]);
+}
+
 proptest! {
     #[test]
     fn the_order_is_total(
