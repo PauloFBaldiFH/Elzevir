@@ -572,10 +572,13 @@ fn a_traced_report_says_whose_personal_fields_each_line_read() {
             let sql = query.lines(0, 1).sql;
             sql.split_once("\nFROM").unwrap().0.to_owned()
         };
-        let more = line(&traced)
-            .strip_prefix(&line(&plain))
-            .unwrap()
-            .to_owned();
+        // The page also reads the groups as they are stored, for the rows behind a number.
+        let mut own = line(&plain);
+        for _ in plain.keys().iter().filter(|at| **at >= plain.width()) {
+            own.truncate(own.rfind(", ").unwrap());
+        }
+        assert!(traced.keys().iter().all(|at| *at < traced.width()));
+        let more = line(&traced).strip_prefix(&own).unwrap().to_owned();
         (more, traced.patrons())
     };
     let named = |columns| Patrons {
