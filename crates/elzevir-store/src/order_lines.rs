@@ -178,6 +178,7 @@ fn edit(
     Ok(LineOutput::Saved {
         id,
         row_version: row_version + 1,
+        holds: Vec::new(),
     })
 }
 
@@ -192,7 +193,7 @@ fn remove(
     let connection = tx.connection();
     current(connection, id, row_version, manager)?;
     order_line_items::delete_with(tx, id)?;
-    order_line_suggestions::unorder(connection, tx.actor(), id, at)?;
+    order_line_suggestions::unorder(tx, id, at)?;
     connection
         .execute("DELETE FROM order_lines WHERE id = ?1", [id.0])
         .map_err(storage)?;
@@ -244,10 +245,15 @@ fn completed(
 ) -> Checked<LineOutput> {
     let quantity = priced.terms.quantity;
     order_line_items::make(tx, facts.items, id, instance, &order.items, quantity)?;
-    if let Some(from) = from {
-        order_line_suggestions::order(tx.connection(), tx.actor(), id, instance, from)?;
-    }
-    Ok(LineOutput::Saved { id, row_version: 1 })
+    let holds = match from {
+        Some(from) => order_line_suggestions::order(tx, id, instance, from)?,
+        None => Vec::new(),
+    };
+    Ok(LineOutput::Saved {
+        id,
+        row_version: 1,
+        holds,
+    })
 }
 
 /// What a line reads of its basket.

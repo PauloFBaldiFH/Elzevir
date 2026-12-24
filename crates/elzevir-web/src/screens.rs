@@ -113,6 +113,8 @@ pub(crate) enum Count {
     ErasureRequests,
     /// Patrons: enrolments of the active branch about to end.
     EnrolmentsEnding,
+    /// Patrons: those of the active branch over the ages of a category that has a next one.
+    GrownPatrons,
     /// Acquisitions: purchase suggestions waiting on the pending tab.
     PendingSuggestions,
     /// Acquisitions: late order lines.
@@ -135,6 +137,8 @@ pub(crate) enum Count {
     /// Catalog: deletions past the period the bin keeps them; the line opens the bin with
     /// only them.
     PastBin,
+    /// Catalog: groups of records that share a number.
+    DuplicateRecords,
     /// Catalog: every operator's staged import batches.
     StagedBatches,
     /// Authorities: the operator's own authority import batches.

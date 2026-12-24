@@ -13,7 +13,7 @@ use axum::{
 use elzevir_app::capture_confirmation::{
     ApprovalTicket, CaptureWriter, Confirmation, DispatchError, PrepareError,
 };
-use elzevir_app::capture_usage::LimitOf;
+use elzevir_app::capture_usage::{DailyLimit, LimitOf};
 use elzevir_app::catalog::NewRecord;
 use elzevir_domain::capture::StatedText;
 use elzevir_web_templates::{I18n, StaffCapture};
@@ -23,6 +23,7 @@ use std::sync::Arc;
 mod photos;
 pub use photos::PhotoStation;
 use photos::edition::stated_label;
+pub(crate) use photos::subjects::suggests as suggests_subjects;
 
 const ROOT: &str = "/equipe/acervo/captura";
 impl AppState {
@@ -103,9 +104,18 @@ pub(crate) fn routes() -> Router<AppState> {
             get(crate::assets::capture_script),
         )
         .route(
-            "/equipe/acervo/fontes/{n}",
+            "/equipe/acervo/fontes/{id}",
             get(crate::draft_station::answer),
         )
+}
+
+/// Whose daily limit was reached, its value and where it is set.
+fn daily_limit(t: &I18n, reached: DailyLimit) -> String {
+    let key = match reached.of {
+        LimitOf::Institution => "capture-limit-institution",
+        LimitOf::Operator => "capture-limit-operator",
+    };
+    t.get_with(key, "limit", &reached.limit.to_string())
 }
 
 fn failed(t: &I18n, e: &CaptureApprovalError) -> Response {
@@ -120,14 +130,7 @@ fn failed(t: &I18n, e: &CaptureApprovalError) -> Response {
         CaptureApprovalError::DailyLimit(reached) => (
             StatusCode::TOO_MANY_REQUESTS,
             [("x-elzevir-limit", "daily")],
-            t.get_with(
-                match reached.of {
-                    LimitOf::Institution => "capture-limit-institution",
-                    LimitOf::Operator => "capture-limit-operator",
-                },
-                "limit",
-                &reached.limit.to_string(),
-            ),
+            daily_limit(t, *reached),
         )
             .into_response(),
         CaptureApprovalError::Unavailable => StatusCode::SERVICE_UNAVAILABLE.into_response(),

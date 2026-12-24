@@ -16,10 +16,12 @@ use elzevir_app::authority_sources::{AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{
     DraftField, DraftQuery, DraftSource, DraftSummary, SourceOutcome, TypedQuery,
 };
+use elzevir_app::source_search::NoAnswer;
+use elzevir_app::source_servers::{PasswordState, ServerId, ServerLogin, ServerPassword};
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
-    DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, SruServer, SruVersion,
-    Transport, TransportError,
+    Credentials, DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, SruServer,
+    SruVersion, Transport, TransportError,
 };
 
 const TWO_RECORDS: &[u8] = include_bytes!("data/sru-1.2-two-records.xml");
@@ -31,11 +33,20 @@ const AUTHORITIES: &[u8] = include_bytes!("data/sru-1.2-authorities.xml");
 struct Recorded {
     answers: Vec<(&'static str, Result<HttpAnswer, TransportError>)>,
     asked: Mutex<Vec<(String, Duration)>>,
+    /// The `Authorization` header of each request that had one.
+    authorized: Mutex<Vec<String>>,
 }
 
 impl Transport for Recorded {
-    fn get(&self, url: &str, timeout: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(
+        &self,
+        url: &str,
+        authorization: Option<&str>,
+        timeout: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
         self.asked.lock().unwrap().push((url.to_owned(), timeout));
+        let mut authorized = self.authorized.lock().unwrap();
+        authorized.extend(authorization.map(str::to_owned));
         self.answers
             .iter()
             .find(|(prefix, _)| url.starts_with(prefix))
@@ -64,6 +75,7 @@ fn server(name: &str, url: &str) -> SruServer {
             (DraftField::Title, "dc.title".to_owned()),
             (DraftField::Any, "cql.anywhere".to_owned()),
         ]),
+        credentials: Credentials::default(),
     }
 }
 
@@ -77,7 +89,7 @@ impl Dialer for NoDialer {
         Ok(vec![SocketAddr::from(([192, 0, 2, 1], port))])
     }
 
-    fn connect(&self, _: &[SocketAddr], _: Instant) -> std::io::Result<Self::Stream> {
+    fn connect(&self, _: &[SocketAddr], _: Instant, _: Instant) -> std::io::Result<Self::Stream> {
         Err(std::io::ErrorKind::ConnectionRefused.into())
     }
 }
@@ -87,10 +99,14 @@ fn sources(
     answers: Vec<(&'static str, Result<HttpAnswer, TransportError>)>,
 ) -> DraftSources<Recorded, NoDialer> {
     DraftSources::new(
-        servers.into_iter().map(DraftServer::Sru).collect(),
+        (0..)
+            .map(ServerId)
+            .zip(servers.into_iter().map(DraftServer::Sru))
+            .collect(),
         Recorded {
             answers,
             asked: Mutex::new(Vec::new()),
+            authorized: Mutex::default(),
         },
         NoDialer,
     )
@@ -140,13 +156,14 @@ fn a_search_brings_each_servers_drafts_with_their_origin() {
         .map(|result| result.source.as_str())
         .collect();
     assert_eq!(names, ["Exemplo", "Lenta", "Recusa", "Fora", "Vazia"]);
-    assert_eq!(asked.sources(), names);
+    let listed: Vec<_> = asked.sources().into_iter().map(|one| one.name).collect();
+    assert_eq!(listed, names);
     // One server alone answers as it does among the others.
     assert_eq!(
-        asked.search_one(2, &isbn_and_title(), 2).as_ref(),
+        asked.search_one(ServerId(2), &isbn_and_title(), 2).as_ref(),
         results.get(2)
     );
-    assert_eq!(asked.search_one(5, &isbn_and_title(), 2), None);
+    assert_eq!(asked.search_one(ServerId(5), &isbn_and_title(), 2), None);
 
     let SourceOutcome::Found {
         total,
@@ -174,7 +191,10 @@ fn a_search_brings_each_servers_drafts_with_their_origin() {
         drafts[0].summary
     );
     assert_eq!(drafts[1].summary.title, "Contos do interior \"reunidos\"");
-    assert_eq!(results[1].outcome, SourceOutcome::NoResponse);
+    assert_eq!(
+        results[1].outcome,
+        SourceOutcome::NoResponse(NoAnswer::Broken)
+    );
     assert_eq!(
         results[2].outcome,
         SourceOutcome::Refused("bath.isbn: Unsupported index".to_owned())
@@ -231,6 +251,38 @@ fn asked_urls(sources: &DraftSources<Recorded, NoDialer>) -> Vec<(String, Durati
     sources.transport().asked.lock().unwrap().clone()
 }
 
+/// docs/specs/catalog/copy-cataloging.md, item 10b.
+#[test]
+fn a_server_with_a_login_is_sent_it_and_its_password_shows_nowhere() {
+    let login = ServerLogin {
+        name: "library".to_owned(),
+        password: PasswordState::Kept("0".to_owned()),
+        ..ServerLogin::default()
+    };
+    let mut closed = server("Fechada", "https://closed.example.org/sru");
+    closed.credentials = Credentials::new(&login, ServerPassword::new("hush"));
+    let open = server("Aberta", "https://open.example.org/sru");
+    let refusal = "<searchRetrieveResponse><diagnostics><diagnostic>\
+                   <uri>info:srw/diagnostic/1/3</uri><details>library/hush</details>\
+                   <message>Authentication error</message>\
+                   </diagnostic></diagnostics></searchRetrieveResponse>";
+    let sources = sources(
+        vec![closed, open],
+        vec![
+            ("https://closed.example.org/", ok(refusal.as_bytes())),
+            ("https://open.example.org/", ok(EMPTY)),
+        ],
+    );
+    let results = sources.search(&isbn_and_title(), 1);
+    let SourceOutcome::Refused(said) = &results[0].outcome else {
+        panic!("{results:?}");
+    };
+    assert!(said.contains("***") && !said.contains("hush"), "{said}");
+    // Only the server with a login gets the header: "library:hush".
+    let authorized = sources.transport().authorized.lock().unwrap().clone();
+    assert_eq!(authorized, ["Basic bGlicmFyeTpodXNo"]);
+}
+
 /// A server with 25 records that sends at most ten at a time.
 struct TenAtATime {
     asked: Mutex<Vec<(u32, u32, Duration)>>,
@@ -239,7 +291,12 @@ struct TenAtATime {
 }
 
 impl Transport for TenAtATime {
-    fn get(&self, url: &str, timeout: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(
+        &self,
+        url: &str,
+        _: Option<&str>,
+        timeout: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
         let number = |name: &str| -> u32 {
             let (_, value) = url.split_once(name).unwrap();
             value.split('&').next().unwrap().parse().unwrap()
@@ -273,7 +330,10 @@ impl Transport for TenAtATime {
 fn a_page_sent_in_parts_comes_whole_within_the_time_limit() {
     for (silent_from, titles, missing) in [(100, 20, 0), (11, 10, 10)] {
         let asked = DraftSources::new(
-            vec![DraftServer::Sru(server("Dez", "https://dez.example.org/"))],
+            vec![(
+                ServerId(1),
+                DraftServer::Sru(server("Dez", "https://dez.example.org/")),
+            )],
             TenAtATime {
                 asked: Mutex::new(Vec::new()),
                 silent_from,
@@ -341,7 +401,7 @@ fn an_authority_search_uses_the_index_of_the_class_and_skips_other_records() {
     );
     let query = AuthorityQuery::new("Lemos", SubjectKind::Person).unwrap();
     let results = asked.search_authorities(&query, 1);
-    assert_eq!(asked.authority_sources(), ["Autoridades"]);
+    assert_eq!(asked.authority_sources()[0].name, "Autoridades");
     let SourceOutcome::Found {
         total,
         drafts,
@@ -372,7 +432,7 @@ fn an_authority_search_uses_the_index_of_the_class_and_skips_other_records() {
     );
     // A family has no index of its own here: `any` stands in.
     asked.search_one_authority(
-        0,
+        ServerId(0),
         &AuthorityQuery::new("Lemos", SubjectKind::Family).unwrap(),
         1,
     );

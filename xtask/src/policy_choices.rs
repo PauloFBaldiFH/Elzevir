@@ -16,13 +16,20 @@ use serde_json::Value;
 pub(crate) const JSON: &str = "data/elzevir/policy-choices.json";
 
 /// The domains that have a settings row (ADR 0021, item 4). Later groups add theirs.
-const DOMAINS: [(&str, &str); 2] = [("circulation", "Circulation"), ("catalog", "Catalog")];
+const DOMAINS: [(&str, &str); 3] = [
+    ("circulation", "Circulation"),
+    ("opac", "Opac"),
+    ("catalog", "Catalog"),
+];
 
-/// The enumeration generated for each domain, so that code which matches every choice of a
-/// domain never has to answer for another's.
-const ENUMS: [(&str, &str); 2] = [
-    ("Circulation", "ChoiceKey"),
-    ("Catalog", "CatalogChoiceKey"),
+/// The enumerations generated and the domains each holds, so that code which matches every
+/// choice of a screen never has to answer for another's: the page of the policy choices
+/// shows those of [`ChoiceKey`], whatever row keeps them, and the catalog has its own pages.
+///
+/// [`ChoiceKey`]: elzevir_data::policy_choice::ChoiceKey
+const ENUMS: [(&str, &[&str]); 2] = [
+    ("ChoiceKey", &["Circulation", "Opac"]),
+    ("CatalogChoiceKey", &["Catalog"]),
 ];
 
 /// Moments of application, by their registry name.
@@ -575,13 +582,13 @@ pub(crate) fn generate(choices: &[Choice], header: &str) -> Result<String, Strin
     for choice in choices {
         constant(&mut out, choice).map_err(error)?;
     }
-    for (domain, name) in ENUMS {
+    for (name, domains) in ENUMS {
         let own: Vec<&Choice> = choices
             .iter()
-            .filter(|choice| choice.domain == domain)
+            .filter(|choice| domains.contains(&choice.domain))
             .collect();
         if !own.is_empty() {
-            enumeration(&mut out, domain, name, &own).map_err(error)?;
+            enumeration(&mut out, name, domains, &own).map_err(error)?;
         }
     }
     Ok(out)
@@ -623,16 +630,20 @@ fn constant(out: &mut String, choice: &Choice) -> std::fmt::Result {
 /// The enumeration `name` of the choices of one domain, with its table.
 fn enumeration(
     out: &mut String,
-    domain: &str,
     name: &str,
+    domains: &[&str],
     choices: &[&Choice],
 ) -> std::fmt::Result {
     write!(
         out,
-        "\n/// A policy choice of the domain `{}`, one per entry of the registry.\n\
+        "\n/// A policy choice of {}, one per entry of the registry.\n\
          #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]\n\
          pub enum {name} {{\n",
-        domain.to_lowercase()
+        domains
+            .iter()
+            .map(|domain| format!("`{}`", domain.to_lowercase()))
+            .collect::<Vec<_>>()
+            .join(" or ")
     )?;
     for choice in choices {
         writeln!(out, "    /// `{}`.\n    {},", choice.key, choice.variant)?;
@@ -756,7 +767,7 @@ mod tests {
             refusal(|v| v["key"] = json!("circulation.return_before_expiry"))
                 .contains("domain.group.name")
         );
-        assert!(refusal(|v| v["key"] = json!("opac.due_date.x")).contains("expected one of"));
+        assert!(refusal(|v| v["key"] = json!("reports.due_date.x")).contains("expected one of"));
         assert!(
             refusal(|v| v["koha_origin"] = json!(["NoSuchPreference"]))
                 .contains("not a preference")

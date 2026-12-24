@@ -18,9 +18,9 @@
       <div class="summary-row"><dt>{{ t.get("ai-settings-text") }}</dt><dd>{{ day.suggestions }}</dd></div>
       <div class="summary-row"><dt>{{ t.get("ai-usage-failed") }}</dt><dd>{{ day.failed }}</dd></div>
       <div class="summary-row"><dt>{{ t.get("ai-usage-open") }}</dt><dd>{{ day.unfinished }}</dd></div>
-      {% if let Some((input, output)) = day.tokens %}
-      <div class="summary-row"><dt>{{ t.get("ai-usage-input") }}</dt><dd>{{ input }}</dd></div>
-      <div class="summary-row"><dt>{{ t.get("ai-usage-output") }}</dt><dd>{{ output }}</dd></div>
+      {% if let Some(tokens) = day.tokens %}
+      <div class="summary-row"><dt>{{ t.get("ai-usage-input") }}</dt><dd>{{ tokens.input }}{% if let Some(cached) = tokens.told_cached(t) %} <small>({{ cached }})</small>{% endif %}</dd></div>
+      <div class="summary-row"><dt>{{ t.get("ai-usage-output") }}</dt><dd>{{ tokens.output }}</dd></div>
       {% endif %}
     </dl>
     <p class="form-hint">{{ t.get("ai-usage-reported") }} {{ day.reported }} / {{ day.used }}.

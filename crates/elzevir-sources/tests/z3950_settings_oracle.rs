@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The query a Z39.50 server with attributes of its own is asked, against the messages
 //! Koha 26.05 sent for the same servers and the same words
-//! (docs/specs/catalog/copy-cataloging.md, item 12). Recorded with
+//! (docs/specs/catalog/copy-cataloging.md, items 10b and 12), and the greeting of those with
+//! a login. Recorded with
 //! `tools/koha-parity/record_server_settings.pl`.
 #![allow(
     clippy::unwrap_used,
@@ -12,9 +13,12 @@
 use std::collections::BTreeMap;
 
 use elzevir_app::drafts::DraftField;
-use elzevir_app::source_servers::{QueryAttributes, QuerySettings};
+use elzevir_app::source_servers::{
+    PasswordState, QueryAttributes, QuerySettings, ServerLogin, ServerPassword,
+};
+use elzevir_sources::Credentials;
 use elzevir_sources::ber::{self, Element};
-use elzevir_sources::z3950::search_request_of;
+use elzevir_sources::z3950::{init_request, search_request_of};
 
 const RECORDED: &str = include_str!("data/z3950-settings-oracle.tsv");
 
@@ -48,8 +52,8 @@ fn bytes(hex: &str) -> Vec<u8> {
         .collect()
 }
 
-/// The query of a Search, element by element, whatever way its lengths were written.
-fn query(message: &[u8]) -> String {
+/// The part `tag` of a message, element by element, whatever way its lengths were written.
+fn part(message: &[u8], tag: u32) -> Option<String> {
     fn shown(element: &Element<'_>) -> String {
         if element.constructed {
             let children = element.children().unwrap();
@@ -59,10 +63,45 @@ fn query(message: &[u8]) -> String {
             format!("{}={:02x?}", element.number, element.content)
         }
     }
-    let (search, rest) = ber::read(message).unwrap();
+    let (message, rest) = ber::read(message).unwrap();
     assert!(rest.is_empty());
-    let parts = search.children().unwrap();
-    shown(parts.iter().find(|part| part.is_context(21)).unwrap())
+    let parts = message.children().unwrap();
+    parts.iter().find(|part| part.is_context(tag)).map(shown)
+}
+
+/// The query of a Search.
+fn query(message: &[u8]) -> String {
+    part(message, 21).unwrap()
+}
+
+#[test]
+fn each_server_is_greeted_as_koha_greeted_it() {
+    let login = |name: &str, password: Option<&str>| {
+        let login = ServerLogin {
+            name: name.to_owned(),
+            password: PasswordState::None,
+            ..ServerLogin::default()
+        };
+        Credentials::new(&login, password.and_then(ServerPassword::new))
+    };
+    let mut compared = Vec::new();
+    for line in RECORDED.lines().filter(|line| line.starts_with("init\t")) {
+        let cells: Vec<&str> = line.split('\t').collect();
+        let [_, server, message] = cells[..] else {
+            panic!("{line}");
+        };
+        let credentials = match server {
+            "user" => login("ficticio", None),
+            "both" => login("ficticio", Some("segredo-ficticio")),
+            "password" => login("", Some("segredo-ficticio")),
+            _ => Credentials::default(),
+        };
+        let ours = part(&init_request("test", &credentials), 7);
+        assert_eq!(ours, part(&bytes(message), 7), "{server}");
+        compared.extend(ours.map(|_| server));
+    }
+    compared.sort_unstable();
+    assert_eq!(compared, ["both", "password", "user"]);
 }
 
 #[test]
