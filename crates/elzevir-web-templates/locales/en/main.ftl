@@ -883,6 +883,43 @@ record-batch-why-has-another = It already had another value, and this property t
 record-batch-why-no-title = It would have no title
 record-batch-why-does-not-fit = The value did not fit the rest of its description
 record-batch-why-itself = The Work would be related to itself
+record-batch-why-partly = Something it named was merged or is no longer in the catalog
+record-batch-undo = Undo this batch…
+record-batch-undo-title = Undo batch { $number }
+record-batch-goes-back = { $count ->
+    [one] { $count } record goes back to what it was
+   *[other] { $count } records go back to what they were
+}
+record-batch-goes-back-none = No record of this batch can go back.
+record-batch-undo-do = { $count ->
+    [one] Undo in { $count } record
+   *[other] Undo in { $count } records
+}
+record-batch-undo-cancel = Back to the batch
+record-batch-undo-stopped = The undoing stopped midway. The records that went back stay so. The button goes on with the ones that are missing.
+record-batch-undone-who = Undone by { $who }, on { $when }
+record-batch-back = { $count ->
+    [0] No record went back
+    [one] { $count } record went back to what it was
+   *[other] { $count } records went back to what they were
+}
+record-batch-stay-title = Records that stay as they are
+record-batch-stayed-title = Records that stayed as they were
+record-batch-partly-title = Records that went back, but are worth a look
+record-batches-title = Changes in many records
+record-batches-hint = Each batch has a number, which also shows in the History of the records. Open one to see what it did, or to undo it.
+record-batches-found = { $count ->
+    [0] No batch yet
+    [one] { $count } batch
+   *[other] { $count } batches
+}
+record-batches-number = Batch
+record-batches-change = Change
+record-batches-made = Made
+record-batches-state = Result
+record-batch-state-done = { $changed } of { $asked } records changed
+record-batch-state-stopped = Stopped midway: { $changed } of { $asked } records changed
+record-batch-state-undone = Undone; { $changed } of { $asked } records had changed
 batch-items-title = Change the items of the selected families
 batch-items-hint = Every item of every record of the selected families changes at once, or none does.
 batch-items-keep = Do not change
@@ -945,6 +982,10 @@ facet-item-status-withdrawn = Withdrawn
 facet-item-status-damaged = Damaged
 facet-item-status-restricted = Restricted
 facet-item-status-not-for-loan = Not for loan
+facet-item-source = How the Item came
+facet-item-source-purchase = Purchase
+facet-item-source-gift = Gift
+facet-item-source-exchange = Exchange
 facet-acquired = Acquired
 advanced-acquired-from = Acquired from
 advanced-acquired-to = Acquired until
@@ -1425,6 +1466,7 @@ history-undone = Undid a change
 history-merged = Merged: { $absorbed } into { $kept }
 history-merge-undone = Undid a merge of records
 history-in-batch = Changed in batch { $batch }
+history-batch-undone = Undid batch { $batch }
 history-told-apart = Marked as not the same record
 history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
@@ -12371,6 +12413,16 @@ gift-decision-items = { $count ->
    *[other] { $count } Items
 }
 gift-decision-refused = Refused on { $day }: { $destination }
+gift-accept = Accept this title
+gift-accept-search-hint = The books that stay need a record in the catalog. Choose one the library has, bring one from a source, or type a new one.
+gift-accept-record = Record in the catalog
+gift-accept-other = Use another record
+gift-accept-new-hint = The record is created when the title is accepted. The cataloger reviews it later.
+gift-accept-copies = Copies that stay
+gift-accept-copies-hint = When fewer stay than came, the others keep waiting for a decision.
+gift-accept-items = Items
+gift-accept-items-hint = One Item for each copy that stays, available at once, with these fields. The place of the last title accepted comes filled in.
+gift-accept-confirm = Accept the title
 gift-refuse = Refuse this title
 gift-refuse-hint = No Item is made. You can change your mind later.
 gift-refuse-confirm = Refuse the title
