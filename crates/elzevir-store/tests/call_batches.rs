@@ -8,7 +8,8 @@
 )]
 
 use elzevir_app::call_batches::{
-    CallBatchCommand, CallBatchRefusal, CallObstacle, CallSlice, MAX_ITEMS, NewNumber, SLICE,
+    CallBatchCommand, CallBatchRefusal, CallBatches, CallObstacle, CallSlice, ItemFate, MAX_ITEMS,
+    NewNumber, PAGE, SLICE, apply_all, undo_all,
 };
 use elzevir_app::call_number::ShelfArea;
 use elzevir_app::catalog::{
@@ -505,4 +506,118 @@ fn a_batch_and_its_undoing_leave_a_kept_number() {
     assert_eq!((items(&undone), undone.kept), (vec![1], 1));
     assert_eq!(library.number(1).as_deref(), Some("old 1"));
     assert_eq!(library.number(3).as_deref(), Some("340 C"));
+}
+
+/// A review of section 45 goes through whole: the copies of one record fall in two slices, and
+/// what the batch itself did to the record is not taken for somebody's edit.
+#[test]
+fn a_review_larger_than_a_slice_is_written_read_by_pages_and_undone() {
+    let library = Library::with(2);
+    let copies = i64::try_from(SLICE).unwrap() + 10;
+    library.write(&format!(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < {copies})
+         INSERT INTO items (instance_id, home_branch, holding_branch, policy_id, barcode)
+         SELECT 1, 1, 1, 1, 'C' || i FROM n;"
+    ));
+    let store = library.store.as_ref().unwrap();
+    let mut ids: Vec<ItemId> = (4..4 + copies).map(ItemId).collect();
+    ids.push(ItemId(2));
+    let versions = store
+        .versions(&[ids.clone(), vec![ItemId(999)]].concat())
+        .unwrap();
+    assert_eq!(versions.len(), ids.len());
+    let numbers: Vec<(InstanceId, NewNumber)> = ids
+        .iter()
+        .map(|item| {
+            let (record, number) = if item.0 == 2 {
+                (2, "341 B")
+            } else {
+                (1, "340 A")
+            };
+            let read = versions[item];
+            let new = NewNumber {
+                item: *item,
+                item_version: read.item,
+                record_version: read.record,
+                number: number.to_owned(),
+                shelf: ShelfArea::Library,
+            };
+            (InstanceId(record), new)
+        })
+        .collect();
+    assert_eq!(versions[&ItemId(4)].item, 1);
+    let batch = apply_all(store, CLERK, RULES, &numbers, at(0)).unwrap();
+
+    let page = store.call_batch(batch, 1).unwrap().unwrap();
+    let all = numbers.len();
+    assert_eq!((page.batch.asked, page.batch.changed), (all, all));
+    assert_eq!(
+        (page.total, page.left, page.to_undo, page.stay),
+        (all, 0, all, 0)
+    );
+    assert!(page.batch.finished && page.batch.undone.is_none());
+    assert_eq!(page.batch.author.as_deref(), Some("bia"));
+    assert_eq!((page.batch.rules.as_str(), page.items.len()), (RULES, PAGE));
+    let rest = store.call_batch(batch, 2).unwrap().unwrap().items;
+    assert_eq!(rest.len(), all - PAGE);
+    assert!(store.call_batch(BatchId(99), 1).unwrap().is_none());
+
+    library.write(
+        "UPDATE items SET call_number = 'by hand' WHERE id = 4;
+         UPDATE items SET call_number = NULL WHERE id = 5;",
+    );
+    library.keep(&[(6, "340 A")], true);
+    let fates = |page| {
+        let read = store.call_batch(batch, page).unwrap().unwrap().items;
+        read.into_iter().map(|item| (item.item.0, item.fate))
+    };
+    let now: std::collections::HashMap<i64, ItemFate> = fates(1).chain(fates(2)).collect();
+    assert_eq!(now[&4], ItemFate::ChangedSince(Some("by hand".to_owned())));
+    assert_eq!(now[&5], ItemFate::ChangedSince(None));
+    assert_eq!(now[&6], ItemFate::KeptSince);
+    assert_eq!(now[&7], ItemFate::Changed);
+    let page = store.call_batch(batch, 1).unwrap().unwrap();
+    assert_eq!((page.to_undo, page.stay), (all - 3, 3));
+
+    // What the page said is what the undoing does.
+    undo_all(store, CLERK, batch, at(9)).unwrap();
+    let page = store.call_batch(batch, 1).unwrap().unwrap();
+    assert_eq!((page.to_undo, page.stay), (0, 3));
+    assert_eq!(page.batch.undone, Some((at(9), Some("bia".to_owned()))));
+    let now: std::collections::HashMap<i64, ItemFate> = fates(1).chain(fates(2)).collect();
+    assert_eq!(now[&6], ItemFate::LeftAtUndoing);
+    assert_eq!(now[&7], ItemFate::GivenBack);
+    assert_eq!(library.number(2).as_deref(), Some("old 2"));
+}
+
+/// The Items the batch left come first, with the reason, and the latest batch leads the list.
+#[test]
+fn the_batches_are_listed_with_what_they_left() {
+    let library = Library::with(3);
+    let store = library.store.as_ref().unwrap();
+    let review = |item: i64, number: &str| (InstanceId(item), library.reviewed(item, number));
+    let stale = review(1, "340 A");
+    library.write("UPDATE items SET row_version = row_version + 1 WHERE id = 1");
+    let first = apply_all(store, CLERK, RULES, &[stale, review(3, "341 C")], at(0)).unwrap();
+    let second = apply_all(store, CLERK, RULES, &[review(2, "341 C")], at(1)).unwrap();
+
+    let read = store.call_batch(first, 1).unwrap().unwrap();
+    assert_eq!((read.left, read.to_undo, read.batch.changed), (1, 1, 1));
+    assert_eq!(
+        read.items[0].fate,
+        ItemFate::Left(CallObstacle::ChangedMeanwhile)
+    );
+    let (barcode, title) = read.items[0].book.clone().unwrap();
+    assert_eq!(barcode.as_deref(), Some("B1"));
+    assert!(title.starts_with("Título fictício"), "{title}");
+    assert_eq!(read.items[0].before.as_deref(), Some("old 1"));
+
+    let (rows, total) = store.call_batches(1).unwrap();
+    assert_eq!(total, 2);
+    assert_eq!(
+        rows.iter().map(|row| row.id).collect::<Vec<_>>(),
+        [second, first]
+    );
+    assert_eq!(rows[0].changed, 0);
+    assert!(store.call_batches(2).unwrap().0.is_empty());
 }

@@ -181,7 +181,14 @@ impl Runs {
             // The statement has its own order.
             Self::Sql(_) => 0,
         };
-        lines::shown(t, (headings, sortable), view, page, answers, file)
+        let chart = match self {
+            Self::Blocks(report) => lines::chart(t, report, &headings, &mut page),
+            Self::Sql(_) => None,
+        };
+        ReportRunLines {
+            chart,
+            ..lines::shown(t, (headings, sortable), view, page, answers, file)
+        }
     }
 }
 
@@ -194,6 +201,7 @@ fn answered(page: sql::SqlPage) -> ReportPage {
         lines: page.lines,
         total: page.total,
         totals: None,
+        drawn: Vec::new(),
         branches: page.branches,
         personal: page.personal,
     }

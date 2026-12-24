@@ -79,6 +79,8 @@ pub struct ReportRunLines {
     pub count: String,
     /// Which branches they are of, for a report of what belongs to a branch.
     pub branches: Option<String>,
+    /// What is drawn of its first lines, when its author asked for a chart.
+    pub chart: Option<ReportRunChart>,
     /// The heading of each column.
     pub headings: Vec<ReportHeading>,
     /// The cells of each line.
@@ -98,6 +100,79 @@ pub struct ReportRunLines {
     pub sizes: Vec<(u64, bool)>,
     /// How a CSV file starts out, for an account that may download the report.
     pub file: Option<CsvOptions>,
+}
+
+/// The chart of a report. Places and lengths are percentages, ready for the attributes of SVG.
+pub struct ReportRunChart {
+    /// What it draws and by which groups.
+    pub name: String,
+    /// How many lines it draws, when the report has more.
+    pub note: Option<String>,
+    /// What is drawn.
+    pub shape: ChartShape,
+}
+
+/// What a chart is made of.
+pub enum ChartShape {
+    /// A bar for each line, from zero.
+    Bars(Vec<ChartStrip>),
+    /// A part of the whole for each line.
+    Shares(Vec<ChartStrip>),
+    /// A point for each line.
+    Lines {
+        /// Those with a value.
+        points: Vec<ChartPoint>,
+        /// What joins one to the next.
+        joints: Vec<ChartJoint>,
+        /// The names written under them.
+        names: Vec<ChartName>,
+        /// The values written beside them, each after its place down. Zero comes first.
+        scale: Vec<(String, String)>,
+    },
+    /// Why there is nothing to draw.
+    Nothing(String),
+}
+
+/// A bar, or a part of the whole.
+pub struct ChartStrip {
+    /// The groups of the line.
+    pub name: String,
+    /// Its value, as the table writes it.
+    pub value: String,
+    /// Where it starts.
+    pub start: String,
+    /// How long it is.
+    pub length: String,
+}
+
+/// A point of a chart.
+pub struct ChartPoint {
+    /// The groups of the line.
+    pub name: String,
+    /// Its value, as the table writes it.
+    pub value: String,
+    /// Its place across.
+    pub x: String,
+    /// Its place down.
+    pub y: String,
+}
+
+/// A name under a point of a chart.
+pub struct ChartName {
+    /// Its place across.
+    pub x: String,
+    /// Which part of the text is there, as SVG says it.
+    pub anchor: &'static str,
+    /// The name, cut when it is long.
+    pub text: String,
+}
+
+/// What joins two points, each by its places across and down.
+pub struct ChartJoint {
+    /// The first.
+    pub from: (String, String),
+    /// The next.
+    pub to: (String, String),
 }
 
 /// The heading of a column.

@@ -172,6 +172,42 @@ pub struct Summary<F = Path> {
     /// Whether a last line has what the measures come to over the lines shown.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub totals: bool,
+    /// What is drawn of the lines, besides listing them. Absent for no chart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chart: Option<Chart>,
+}
+
+/// The chart of a summary, with one point for each of its lines.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Chart {
+    /// How the lines are drawn.
+    pub draw: Drawing,
+    /// The place of the measure drawn among those of the summary, from 1.
+    pub measure: usize,
+}
+
+/// How a chart draws the lines of a summary.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Drawing {
+    /// A bar for each line, from zero.
+    Bars,
+    /// A point for each line, each joined to the next.
+    Lines,
+    /// The part of the whole each line is, of a measure shown as a percentage.
+    Shares,
+}
+
+impl Drawing {
+    /// Lines of the report it draws at most, few enough to be told apart.
+    #[must_use]
+    pub const fn most(self) -> u64 {
+        match self {
+            Self::Bars | Self::Shares => 40,
+            Self::Lines => 200,
+        }
+    }
 }
 
 /// A filter of the lines of a summary: its tests are of measurements.
