@@ -576,8 +576,9 @@ async fn postgres_inventory(
     let transferred = transfer(field, &send).await;
     finish_upload(transferred, &mut form, send).await;
     match job.await {
-        Ok(Ok(tables)) => {
-            let rows = tables
+        Ok(Ok(report)) => {
+            let rows = report
+                .tables
                 .into_iter()
                 .map(|(name, table)| elzevir_web_templates::PostgresTable {
                     name,
@@ -589,7 +590,7 @@ async fn postgres_inventory(
                 .collect();
             session.page(
                 &state,
-                ImportView::Postgres(rows),
+                ImportView::Postgres(rows, report.large_objects),
                 StatusCode::OK,
                 None,
                 None,

@@ -7379,13 +7379,15 @@ found-item-paid-long-ago = No money was given back: the replacement was paid { $
 credits-paid-by-themselves = Credits paid { $amount } of what the patron owed.
 checkin-lost-fine-charged = The overdue fine up to today was charged: { $amount }.
 
-import-postgres-file = PostgreSQL text dump
+import-postgres-file = PostgreSQL dump (text or custom format)
 import-postgres-inventory = Inspect PostgreSQL tables
 import-pg-table = Source table
 import-pg-columns = COPY columns
 import-pg-rows = Rows
 import-pg-nulls = Null fields
 import-pg-empty = Empty fields
+import-pg-large-objects = Large objects not read
+import-pg-large-objects-help = They are files kept inside the database, such as covers or digital copies, and not table rows.
 
 import-source-set = Source set
 import-source-files = Files from the same source installation

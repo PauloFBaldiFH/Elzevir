@@ -99,7 +99,8 @@ enum Step {
     Recipe(RecipeArgs),
     /// Propose a catalog recipe from key discovery on every delimited member.
     Propose(ProposeArgs),
-    /// Inventory a textual `PostgreSQL` COPY dump locally and print aggregate counts as JSON.
+    /// Inventory a `PostgreSQL` dump locally, text COPY or `pg_dump`'s custom
+    /// archive, and print aggregate counts as JSON.
     Inventory { file: PathBuf },
     /// Review source-local dependencies in a mixed text COPY dump.
     MixedReview(MixedReview),
@@ -496,9 +497,15 @@ impl MixedReview {
 
 fn inventory(file: &Path) -> Result<(), String> {
     let reader = std::io::BufReader::new(open_path(file)?);
-    let tables =
+    let report =
         elzevir_app::import::postgres::inventory(reader).map_err(|error| error.to_string())?;
-    serde_json::to_writer_pretty(std::io::stdout().lock(), &tables)
+    if report.large_objects > 0 {
+        eprintln!(
+            "elzevir: {} large objects of the archive are not table rows and were not read",
+            report.large_objects
+        );
+    }
+    serde_json::to_writer_pretty(std::io::stdout().lock(), &report.tables)
         .map_err(|error| error.to_string())
 }
 

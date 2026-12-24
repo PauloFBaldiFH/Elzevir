@@ -7,7 +7,9 @@ use elzevir_app::import::postgres::inventory;
 fn pg_dump_10_fixture_reconciles_both_tables() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../samples-import-tool/BKP_BIBLIOTECA (2).backup");
-    let report = inventory(std::io::BufReader::new(std::fs::File::open(path).unwrap())).unwrap();
+    let report = inventory(std::io::BufReader::new(std::fs::File::open(path).unwrap()))
+        .unwrap()
+        .tables;
     assert_eq!(report.len(), 2);
     assert_eq!(report["public.acervo"].rows, 11561);
     assert_eq!(report["public.ocorrencias"].rows, 5);
@@ -27,7 +29,7 @@ fn pg_dump_10_fixture_reconciles_both_tables() {
 #[test]
 fn copy_counts_lexical_cells_without_disclosing_them() {
     let sql = b"CREATE TABLE empty_table (x text);\nCOPY public.x (a,b) FROM stdin;\r\n\\N\t\r\n\\\\N\tSELECT secret;\r\n\\.\r\n";
-    let report = inventory(&sql[..]).unwrap();
+    let report = inventory(&sql[..]).unwrap().tables;
     let x = &report["public.x"];
     assert_eq!(x.columns, ["a", "b"]);
     assert_eq!((x.rows, x.nulls, x.empty), (2, 1, 1));
@@ -61,7 +63,7 @@ fn incomplete_data_and_unsupported_commands_return_no_inventory() {
 fn repeated_blocks_are_aggregated_only_when_their_layouts_agree() {
     let block = "CoPy \"Branch\".t (a, \"B\") FrOm StDiN;\n1\t2\n\\.\n";
     let sql = block.repeat(2);
-    let report = inventory(sql.as_bytes()).unwrap();
+    let report = inventory(sql.as_bytes()).unwrap().tables;
     assert_eq!(report["Branch.t"].columns, ["a", "B"]);
     assert_eq!(report["Branch.t"].rows, 2);
     assert!(
