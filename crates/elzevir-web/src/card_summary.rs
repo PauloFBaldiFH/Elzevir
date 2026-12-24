@@ -418,7 +418,7 @@ fn statement_rows(t: &I18n, description: &Description, placed: &[Placed]) -> Vec
 
 /// The text a value shows (item 45c); `None` for a link to another catalog entity, which
 /// the cords show.
-fn value_text(t: &I18n, value: &Value) -> Option<String> {
+pub(crate) fn value_text(t: &I18n, value: &Value) -> Option<String> {
     match value {
         Value::Literal { text, .. } => Some(text.clone()),
         Value::Concept { scheme, code } => {

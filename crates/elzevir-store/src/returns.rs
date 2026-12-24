@@ -3,7 +3,7 @@
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::holds::CheckinHold;
+use elzevir_app::holds::{CheckinHold, HoldAside, SetAside};
 use elzevir_app::item_status::LostFound;
 use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, ReturnDate, checked_barcode};
 use elzevir_domain::account::OverdueStatus;
@@ -14,7 +14,7 @@ use elzevir_domain::checkin::{
 };
 use elzevir_domain::circulation_rules::CirculationRule;
 use elzevir_domain::circulation_rules::{RuleScopeKey, effective_rule};
-use elzevir_domain::hold::HoldItem;
+use elzevir_domain::hold::{HoldItem, HoldMatch};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
 use elzevir_domain::repeated_reading::repeats;
@@ -55,7 +55,6 @@ pub(crate) struct Item {
     pub(crate) lost: i64,
     replacement_price: Option<i64>,
     pub(crate) instance: i64,
-    not_for_loan: i64,
 }
 
 struct Loan {
@@ -69,7 +68,7 @@ pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Res
     connection
         .query_row(
             "SELECT id, home_branch, holding_branch, policy_id, withdrawn, lost,
-                    replacement_price_cents, instance_id, not_for_loan
+                    replacement_price_cents, instance_id
              FROM items WHERE barcode = ?1",
             [barcode],
             |row| {
@@ -82,7 +81,6 @@ pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Res
                     lost: row.get(5)?,
                     replacement_price: row.get(6)?,
                     instance: row.get(7)?,
-                    not_for_loan: row.get(8)?,
                 })
             },
         )
@@ -198,7 +196,7 @@ pub(crate) fn hold_answered(
     connection: &Connection,
     rules: &[CirculationRule],
     item: &Item,
-    at: BranchId,
+    (at, policy): (BranchId, &CirculationPolicy),
 ) -> rusqlite::Result<Option<CheckinHold>> {
     if item.withdrawn != 0 {
         return Ok(None);
@@ -211,9 +209,8 @@ pub(crate) fn hold_answered(
             policy: item.policy,
         },
         instance: item.instance,
-        not_for_loan: item.not_for_loan,
     };
-    hold_at_checkin(connection, rules, &there)
+    hold_at_checkin(connection, rules, &there, policy)
 }
 
 /// The `returnbranch` rule of the Item's home branch and policy.
@@ -438,7 +435,8 @@ pub(crate) fn checkin_with(
         crate::hold_cancellation_requests::cancel_at_checkin(connection, item.id, &request.at)
             .map_err(storage)?;
     // Koha looks for the hold once the Item is at the desk's branch.
-    let hold = hold_answered(connection, &rules, &item, request.desk).map_err(storage)?;
+    let hold =
+        hold_answered(connection, &rules, &item, (request.desk, circulation)).map_err(storage)?;
     let policy = return_policy(&rules, &item);
     let return_to = return_branch(policy, request.desk, item.home, item.holding);
     let return_blocked =
@@ -491,6 +489,7 @@ pub(crate) fn checkin_with(
         .map(|found| revert_waiting(connection, found, request.desk, item.instance))
         .transpose()
         .map_err(storage)?;
+    let set_aside = fill_hold(connection, hold, request, circulation)?;
     Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(
         CheckedIn {
             patron,
@@ -504,6 +503,7 @@ pub(crate) fn checkin_with(
             suspended_until,
             fine,
             hold,
+            set_aside,
             withdrawn: item.withdrawn != 0,
             cancelled_on_request,
             local_use,
@@ -511,6 +511,30 @@ pub(crate) fn checkin_with(
             repeats: repeats.map(|done| done.datetime()),
         },
     )))
+}
+
+/// Sets the Item aside for the hold it answers, when the desk asks and the library chose so;
+/// a hold already waiting here needs nothing more.
+///
+/// Koha: `circ/returns.pl`, `HoldsAutoFill`.
+fn fill_hold(
+    connection: &Connection,
+    hold: Option<CheckinHold>,
+    request: &CheckinRequest,
+    circulation: &CirculationPolicy,
+) -> Result<Option<SetAside>, CommandFailed<WriteRefusal>> {
+    let asked = request.fill_hold && circulation.fill_holds_at_checkin().value;
+    hold.filter(|hold| asked && !matches!(hold.found, HoldMatch::Waiting(_)))
+        .map(|hold| {
+            let aside = HoldAside {
+                hold: hold.found.hold(),
+                barcode: request.barcode.clone(),
+                desk: request.desk,
+                at: request.at.clone(),
+            };
+            crate::holds::set_aside(connection, &aside)
+        })
+        .transpose()
 }
 
 /// Counts a use in the library, of an Item read at the desk without a loan.

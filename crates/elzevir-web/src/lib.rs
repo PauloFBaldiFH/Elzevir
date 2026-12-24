@@ -164,6 +164,7 @@ mod label_designs;
 mod label_print;
 mod label_print_defaults;
 mod label_ranges;
+mod language_settings;
 mod late_orders;
 mod library_list_adding;
 mod library_lists;
@@ -255,6 +256,8 @@ mod print_sheets;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
+mod record_batch_words;
+mod record_batches;
 mod record_comparing;
 mod record_defaults;
 mod record_duplicates;
@@ -273,6 +276,7 @@ mod report_studio;
 mod reports;
 mod repository;
 mod repository_staff;
+mod return_claims;
 mod return_when;
 mod saved_searches;
 mod screens;
@@ -581,6 +585,8 @@ pub struct AppState {
     /// The records that are possibly one (docs/specs/catalog/record-merge.md, section 11);
     /// `None` when not connected.
     record_duplicates: Option<Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>>,
+    /// Reads what a batch of records would do and what one did.
+    record_batches: Option<Arc<dyn elzevir_app::record_batches::RecordBatchReader>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -608,6 +614,8 @@ pub struct AppState {
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
     loan_notes: Option<Arc<dyn elzevir_app::loan_notes::LoanNotes>>,
+    /// What patrons say they already returned (return-claims.md).
+    return_claims: Option<Arc<dyn elzevir_app::return_claims::ReturnClaimReader>>,
     /// The patrons' answers to the privacy policy (privacy-policy-consent.md).
     policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
     own_enrolments: Option<Arc<dyn elzevir_app::self_renewal::OwnEnrolments>>,
@@ -636,12 +644,9 @@ struct Inner {
 }
 
 impl Inner {
-    /// The texts of the pages beside what every request shares.
     fn of(i18n: I18n, shared: Shared) -> Arc<Self> {
-        Arc::new(Self {
-            i18n,
-            shared: Arc::new(shared),
-        })
+        let shared = Arc::new(shared);
+        Arc::new(Self { i18n, shared })
     }
 }
 
@@ -822,6 +827,7 @@ impl AppState {
             quality_rules: None,
             record_defaults: None,
             record_duplicates: None,
+            record_batches: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -840,6 +846,7 @@ impl AppState {
             messages: None,
             erasures: None,
             loan_notes: None,
+            return_claims: None,
             policy_answers: None,
             own_enrolments: None,
             patron_batches: None,
@@ -1359,6 +1366,17 @@ impl AppState {
         self
     }
 
+    /// Connects the change of many records (docs/specs/catalog/record-batches.md, items 26
+    /// to 33). Without it nobody is offered the page.
+    #[must_use]
+    pub fn with_record_batches(
+        mut self,
+        batches: Arc<dyn elzevir_app::record_batches::RecordBatchReader>,
+    ) -> Self {
+        self.record_batches = Some(batches);
+        self
+    }
+
     /// Connects the catalog settings (docs/specs/catalog/automatic-barcodes.md, items 16
     /// to 18). Without them `elzevir.toml` gives the barcode format and the settings page
     /// answers 404.
@@ -1599,6 +1617,17 @@ impl AppState {
     #[must_use]
     pub fn with_loan_notes(mut self, notes: Arc<dyn elzevir_app::loan_notes::LoanNotes>) -> Self {
         self.loan_notes = Some(notes);
+        self
+    }
+
+    /// Lets the staff hear what patrons say they already returned
+    /// (docs/specs/circulation/return-claims.md). Without them the pages answer 404.
+    #[must_use]
+    pub fn with_return_claims(
+        mut self,
+        claims: Arc<dyn elzevir_app::return_claims::ReturnClaimReader>,
+    ) -> Self {
+        self.return_claims = Some(claims);
         self
     }
 
@@ -1996,12 +2025,14 @@ fn patron_routes() -> Router<AppState> {
             )),
         )
         .merge(patron_batches::routes())
+        .route("/idioma", post(opac_language::choose))
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())
         .merge(opac_hold_pickup::routes())
         .merge(opac_loan_note::routes())
         .merge(loan_notes::routes())
+        .merge(return_claims::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
@@ -2174,6 +2205,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/aparencia/icone/remover",
             post(appearance_images::remove_icon),
+        )
+        .route(
+            "/equipe/admin/aparencia/idiomas",
+            post(language_settings::save),
         )
         .route(
             "/equipe/admin/aparencia/carrossel",
@@ -2635,6 +2670,7 @@ fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
         .merge(record_merging::routes())
+        .merge(record_batches::routes())
         .merge(record_duplicates::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
@@ -2733,6 +2769,10 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
         .route("/static/elzevir-undo.js", get(assets::undo_script))
+        .route(
+            "/static/elzevir-record-batch.js",
+            get(assets::record_batch_script),
+        )
         .route(
             "/static/elzevir-library-lists.js",
             get(assets::library_lists_script),

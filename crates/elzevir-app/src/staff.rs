@@ -750,7 +750,17 @@ pub struct SignInRefused {
     pub unchecked: u32,
 }
 
-/// Port: where refused staff sign-ins are recorded.
+/// A staff sign-in that worked, as the audit log keeps it when the library chose to record
+/// them (docs/specs/operations/staff-profiles.md, item 25a).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct SignedIn {
+    /// The account.
+    pub staff: StaffId,
+    /// The address the connection came from, when the listener knows it.
+    pub origin: Option<std::net::IpAddr>,
+}
+
+/// Port: where staff sign-ins are recorded.
 pub trait SignInJournal: Send + Sync {
     /// Records one refusal.
     ///
@@ -758,6 +768,13 @@ pub trait SignInJournal: Send + Sync {
     ///
     /// Storage failures.
     fn refused(&self, refusal: SignInRefused) -> Result<(), StaffDirectoryError>;
+
+    /// Records a sign-in that worked, when the library chose to record them.
+    ///
+    /// # Errors
+    ///
+    /// Storage failures.
+    fn accepted(&self, signed_in: SignedIn) -> Result<(), StaffDirectoryError>;
 }
 
 /// A staff member changed the active branch of their session (interface §22 item 2;

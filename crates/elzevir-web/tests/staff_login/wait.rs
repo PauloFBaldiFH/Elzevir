@@ -9,17 +9,22 @@ use std::sync::{Arc, Mutex};
 use axum::Router;
 use axum::body::Body;
 use axum::http::{Response, StatusCode, header};
-use elzevir_app::staff::{SignInJournal, SignInRefused, StaffDirectoryError, StaffId};
+use elzevir_app::staff::{SignInJournal, SignInRefused, SignedIn, StaffDirectoryError, StaffId};
 use elzevir_web::router;
 
 use super::{body, get, hidden_csrf, post, send, set_cookie, state};
 
 #[derive(Default)]
-struct Journal(Mutex<Vec<SignInRefused>>);
+struct Journal(Mutex<Vec<SignInRefused>>, Mutex<Vec<SignedIn>>);
 
 impl SignInJournal for Journal {
     fn refused(&self, refusal: SignInRefused) -> Result<(), StaffDirectoryError> {
         self.0.lock().unwrap().push(refusal);
+        Ok(())
+    }
+
+    fn accepted(&self, signed_in: SignedIn) -> Result<(), StaffDirectoryError> {
+        self.1.lock().unwrap().push(signed_in);
         Ok(())
     }
 }
