@@ -232,6 +232,8 @@ async fn template_input(
             super::circulation_access(state, account).await?;
             fixed_template(t, kind)
         }
+        // The blocks tell nothing of the funds, but nobody starts what they may not run.
+        Template::FundOrders if !super::fund_orders::allowed(account) => Err(StatusCode::FORBIDDEN),
         kind => fixed_template(t, kind),
     }
 }

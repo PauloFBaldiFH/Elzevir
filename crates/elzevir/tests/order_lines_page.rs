@@ -981,7 +981,7 @@ fn studio_edits_order_amounts_without_saving_budget_or_grants() {
     assert_status(&get(address, &sign_in(address, "cat"), &template), 403);
     let page = get(address, &user, &template);
     assert_status(&page, 200);
-    // It opens in blocks, over the funds and asking the budget (RS4-07), as a saved one does.
+    // It opens in blocks, over the funds and asking the budget (RS4-07).
     assert_funds_in_blocks(&page);
     let token = csrf(&page);
     let blocks = r#"{"version":103,"columns":["ordered_amount","fund_code"],"filter":{"greater":"ordered_amount"}}"#;
@@ -1022,9 +1022,7 @@ fn studio_edits_order_amounts_without_saving_budget_or_grants() {
     assert_status(&run("count", blocks, "0"), 400);
     assert_status(&run("to_sql", blocks, "0"), 400);
     let saved = location(&run("save", blocks, "189.000001"));
-    let reopened = get(address, &user, &saved);
-    assert_funds_in_blocks(&reopened);
-    assert!(!reopened.contains("189.000001"));
+    let runs = saved_funds_run(address, &user, &saved, &token);
     check_fund_revision(address, &user, editor, &token);
     db.execute("UPDATE funds SET access='owner_users' WHERE id=1", [])
         .unwrap();
@@ -1041,8 +1039,34 @@ fn studio_edits_order_amounts_without_saving_budget_or_grants() {
     )
     .unwrap();
     assert_status(&run("html", blocks, "0"), 403);
-    assert_status(&get(address, &user, &saved), 404);
-    assert!(!get(address, &user, editor).contains(&saved));
+    // The report is still theirs, and gives them no line.
+    let refused = run_funds(address, &user, &runs, &token);
+    assert_status(&refused, 403);
+    assert!(!refused.contains("LIV"), "{refused}");
+}
+
+/// A saved report runs where the reports run, which asks for the budget; gives that address.
+fn saved_funds_run(address: SocketAddr, user: &str, saved: &str, token: &str) -> String {
+    let reopened = get(address, user, saved);
+    assert_status(&reopened, 303);
+    let runs = location(&reopened);
+    let asks = get(address, user, &runs);
+    assert_status(&asks, 200);
+    assert!(
+        asks.contains("q.budget") && !asks.contains("189.000001"),
+        "{asks}"
+    );
+    let blocks = runs.replace("/rodar", "/montar");
+    assert_funds_in_blocks(&get(address, user, &blocks));
+    let found = run_funds(address, user, &runs, token);
+    assert_status(&found, 200);
+    assert!(found.contains("LIV"), "{found}");
+    runs
+}
+
+fn run_funds(address: SocketAddr, user: &str, runs: &str, token: &str) -> String {
+    let answers = [("csrf", token), ("q.budget", "1"), ("q.value", "0")];
+    post(address, user, runs, &answers)
 }
 
 /// The page is the block editor, with a report on the funds of the budget it asks.
