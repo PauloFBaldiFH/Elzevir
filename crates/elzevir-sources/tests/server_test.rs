@@ -92,7 +92,7 @@ impl Dialer for Simulated {
         Ok(vec![SocketAddr::from(([192, 0, 2, 1], port))])
     }
 
-    fn connect(&self, _: &[SocketAddr], _: Instant) -> io::Result<Conversation> {
+    fn connect(&self, _: &[SocketAddr], _: Instant, _: Instant) -> io::Result<Conversation> {
         self.connects?;
         Ok(Conversation {
             answers: Cursor::new(self.messages.concat()),
@@ -324,7 +324,9 @@ fn an_sru_test_names_the_step_that_failed() {
     };
     for (answer, expected) in [
         (
-            Err(TransportError::TimedOut),
+            Err(TransportError::TimedOut {
+                step: TestStep::Search,
+            }),
             (TestStep::Search, TestFailure::TimedOut),
         ),
         (

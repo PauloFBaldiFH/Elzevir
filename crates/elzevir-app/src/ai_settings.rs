@@ -54,8 +54,10 @@ pub struct DailyUsage {
     pub failed: u64,
     /// Outcomes with provider counters.
     pub reported: u64,
-    /// Sum of reported inputs, without adding cache counters.
+    /// Sum of everything the model read, from the provider's cache or not.
     pub input_tokens: u128,
+    /// What of it came from the cache.
+    pub cached_tokens: u128,
     /// Sum of reported outputs.
     pub output_tokens: u128,
 }
@@ -73,8 +75,10 @@ pub struct PersonUsage {
     pub failed: u64,
     /// Those whose tokens the provider reported. The others are unknown, never zero.
     pub reported: u64,
-    /// Sum of reported inputs, without adding cache counters.
+    /// Sum of everything the model read, from the provider's cache or not.
     pub input_tokens: u128,
+    /// What of it came from the cache.
+    pub cached_tokens: u128,
     /// Sum of reported outputs.
     pub output_tokens: u128,
 }
