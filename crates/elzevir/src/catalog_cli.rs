@@ -12,6 +12,7 @@ use clap::{Args, ValueEnum};
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::export::{Addressed, ExportOptions, export_marc21, item_codes};
+use elzevir_app::import::register::{ImportSource, ImportWay};
 use elzevir_app::import::{ImportOptions, ImportReport, Parallelism, import_marc21};
 use elzevir_app::import_detection::{Evidence, ImportFormat, MAX_DETECTION_BYTES, detect_format};
 use elzevir_app::koha_types::{self, TypeTranslationSource};
@@ -183,6 +184,12 @@ pub(crate) fn import(args: &ImportArgs) -> Result<(), String> {
         parallelism: Parallelism::Serial,
         batch: crate::INDEX_BATCH,
     };
+    let name = args.file.file_name().and_then(std::ffi::OsStr::to_str);
+    let source = ImportSource::new(ImportWay::File, name, args.origin.as_deref());
+    let numbered = data
+        .store
+        .open_import(None, source, jiff::Timestamp::now())?;
+    let number = numbered.batch();
     let (report, indexed) = std::thread::scope(|scope| {
         let (writing, done) = mpsc::channel::<()>();
         let store = &data.store;
@@ -196,12 +203,18 @@ pub(crate) fn import(args: &ImportArgs) -> Result<(), String> {
                 crate::INDEX_INTERVAL,
             )
         });
-        let report = import_marc21(input, store, &options);
+        let report = import_marc21(input, &numbered, &options);
         drop(writing);
         (report, indexer.join())
     });
-    let report = report.map_err(|e| e.to_string())?;
+    let read = report.as_ref().map_or(0, |report| report.read);
+    let ended = numbered.close(read, jiff::Timestamp::now());
+    let report = report
+        .map_err(|e| format!("{e}; what entered before it stopped is import {}", number.0))?;
     print_import(&report);
+    if let Some(import) = ended? {
+        println!("elzevir: this is import {}", import.0);
+    }
     match indexed {
         Ok(Ok(indexed)) => println!("elzevir: {} records indexed", indexed.indexed),
         // The records stay: the index keeps its cursor, and the server goes on from there.

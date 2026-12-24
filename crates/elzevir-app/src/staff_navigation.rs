@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use crate::staff::{StaffDirectoryError, StaffId};
+use crate::staff_preferences::StaffPreferences;
 
 /// The most screens an account pins (item 2).
 pub const MAX_PINS: usize = 8;
@@ -119,8 +120,9 @@ pub enum NavigationError {
     Storage(#[from] StaffDirectoryError),
 }
 
-/// Port: the stored navigation of the staff accounts.
-pub trait StaffNavigations: Send + Sync {
+/// Port: the stored navigation of the staff accounts. Whoever keeps it keeps their interface
+/// preferences too: both are the account's own choices about what it sees.
+pub trait StaffNavigations: StaffPreferences {
     /// What `staff` chose; the default for an account that never chose.
     ///
     /// # Errors

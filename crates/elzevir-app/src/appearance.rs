@@ -3,6 +3,7 @@
 //! (docs/specs/interface/appearance.md, items 1 to 7 and 15 to 21).
 
 use elzevir_domain::language::{LanguageSelector, OpacLanguages};
+use elzevir_domain::written_forms::WrittenForms;
 use serde::{Deserialize, Serialize};
 
 use crate::backdrop::{Background, BackgroundChoice, BackgroundImage, IconImage};
@@ -247,6 +248,8 @@ pub struct Appearance {
     pub languages: Option<OpacLanguages>,
     /// Where the OPAC shows the choice of language.
     pub language_selector: LanguageSelector,
+    /// How dates, times and amounts are written (docs/specs/opac/written-forms.md).
+    pub forms: WrittenForms,
     /// Its version, for an edit.
     pub row_version: i64,
 }
@@ -321,6 +324,14 @@ pub enum AppearanceCommand {
         /// The version the person edited.
         row_version: i64,
     },
+    /// How dates, times and amounts are written, with the version the person read
+    /// (docs/specs/opac/written-forms.md, item 6).
+    Forms {
+        /// The three forms.
+        forms: WrittenForms,
+        /// The version the person edited.
+        row_version: i64,
+    },
     /// The switch: Koha's `LibraryName`, which leaves the logo and accent as they are
     /// (spec, item 8).
     MigrateKohaName(LibraryName),
@@ -341,6 +352,7 @@ impl AppearanceCommand {
             Self::RemoveIcon => "appearance.remove_icon",
             Self::Carousel { .. } => "appearance.carousel",
             Self::Languages { .. } => "appearance.languages",
+            Self::Forms { .. } => "appearance.forms",
             Self::MigrateKohaName(_) => "appearance.migrate_koha",
         }
     }
@@ -359,6 +371,7 @@ impl AppearanceCommand {
             | Self::RemoveIcon
             | Self::Carousel { .. }
             | Self::Languages { .. }
+            | Self::Forms { .. }
             | Self::MigrateKohaName(_) => None,
         }
     }

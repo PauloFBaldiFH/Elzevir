@@ -125,13 +125,7 @@ impl<'a> Words<'a> {
         let t = self.t;
         let when = entry.at.as_deref().map_or_else(
             || t.get("history-unknown-time"),
-            |at| {
-                format!(
-                    "{} {} UTC",
-                    at.get(..10).unwrap_or(at),
-                    at.get(11..16).unwrap_or("")
-                )
-            },
+            |at| crate::patrons::logged_text(t, at),
         );
         // A registry change names what it did after its kind (history.md, section 10).
         let kind = match &what {
@@ -430,6 +424,7 @@ fn part_label(part: Part) -> &'static str {
             ServerPart::Country => "sources-country",
             ServerPart::Login => "sources-login",
             ServerPart::Password => "sources-password",
+            ServerPart::OwnNetwork => "sources-own-network-short",
         },
     }
 }

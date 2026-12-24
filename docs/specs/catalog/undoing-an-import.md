@@ -1,0 +1,64 @@
+# Undoing an import
+
+> Status: draft, item `W3-06` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-roadmap-v75-audit). Based on: decisions 1, 9, 10 and 11 of [ADR 0026](../../adr/0026-undoing-catalog-changes-and-merging-records.md) (the image, undoing by parts, one batch component, slices), [changing many records at once](record-batches.md) (the register), [import](import.md), [matching](record-matching.md), [universal import](universal-import.md), [import recipe](import-recipe.md), [record bin](record-bin.md).
+
+A library imports the wrong file, or the right file with the wrong rule, and has a thousand records it does not want. Today it deletes them one selection at a time, and what the import wrote over is lost. This item gives each import a number and lets the staff undo it whole by that number, except what the library already uses, which is listed with the reason.
+
+- **PR 1:** every import of records opens a numbered batch and keeps what it did (items 1 to 14).
+- **PR 2:** undoing by the number, with the measurement of 1,000 records.
+- **PR 3:** the screen: the list of imports, what goes back and what does not.
+
+## 1. Behavior
+
+### The number
+
+1. **The register is the one of every batch** (ADR 0026, decision 10): a row of `operation_batches` with the domain `imports`, who imported and when, how many records there were and how many entered or changed the catalog. Its row in `import_batches` says the way in, the name of the file when there is one, and the origin. An import asked on the command line by a number that is no staff account names nobody in the register; the audit log keeps that number.
+2. **Which imports have a number:**
+
+   | Way in | Number |
+   |---|---|
+   | A file prepared and confirmed on the Import page, or by `elzevir import confirm` | One for the file |
+   | `elzevir import` with a file | One for the file |
+   | A recipe ([import recipe](import-recipe.md)) | One for each file of the set it reads, through all its pages |
+   | The records of a mixed import ([universal import](universal-import.md)) | One for the selection, through all its pages |
+   | The switch from Koha | None: it is undone by the backup taken before it ([Koha cutover](../migration/koha-cutover.md)) |
+   | A record copied from another library, read from photographs, or created with an order line | None: it is one record, deleted like any other |
+   | Patrons, loans, holds and authorities imported on their own | None: they are not records |
+
+3. **An import made before this item has no number** and is not undone this way. Nothing kept would say what it wrote over.
+4. **An import that enters nothing leaves no batch.** Its number is not given again.
+5. **An import that stopped midway** keeps its number and what it kept, so what had entered can be undone. The page of its result says the number then too.
+6. The import itself does not change: the same records enter, match and are refused as before ([import](import.md), [matching](record-matching.md)). The number goes in the command of each record, so the audit log names it.
+
+### What the import keeps
+
+7. **By record of the file** that entered or found one: the Work, the Instance and each Item, saying which the import created and which it changed. The Instance is the part of ADR 0026, decision 9: it is undone or listed as one.
+8. **Of what it created, only the number and the entry of the audit log that wrote it.** Later entries on the same block say whether someone worked on it since.
+9. **Of what it changed, the image before and the image after**, in the format of the bin ([record bin](record-bin.md), items 1 to 5): the Work and the Instance whose description it replaced, and each Item it replaced. With the Instance go the records it had been read from, which a replacement also exchanges.
+10. A record found and left as it was, with no Item added, keeps nothing: there is nothing to undo. A recipe also ties what it found to the key of its source; when that tie is all the import did, the tie is kept, so that undoing takes it away.
+11. **What came along and is not of one record:** the Hubs, the authorities (names and subjects), the terms, and the shelving places and collections the import created, by number. They are shared, so each is decided at the end of the undoing: what another record uses by then stays.
+12. **The same record twice in a file.** The second time it finds what the first created. What this import created stays marked as created, and of what it changed twice the first image before stays with the last image after.
+13. A record deleted for good takes what the import kept of it, as it does with the batches ([record batches](record-batches.md), item 22).
+
+### Speed
+
+14. Keeping what an import did is part of the transaction of each record. The cost is measured against the import without it, in section 3.
+
+## 2. In Koha
+
+Koha stages each file in `import_batches` and `import_records`, keeps the record it wrote over in `marcxml_old`, and reverts the batch with `C4::ImportBatch::BatchRevertRecords` (`tools/manage-marc-import.pl`). It deletes the items the batch added and the record it created, and puts `marcxml_old` back over a replaced one, even when it was edited since. An item on loan is not deleted and its record stays, counted without being named. The differences here are to list what stays with the reason, and never to write over a later edit. Its `import_batches` do not come in the switch.
+
+Undoing an import is outside the required parity.
+
+## 3. Evidence
+
+**PR 1 (N2).** `import_register` in `crates/elzevir-store/tests/matching.rs`: what a file of 200 records keeps, a description and Items written over, Items added, a record twice in a file, an import that enters nothing and one that stopped midway, and the refusal of a record for an import that is not going on. `import_recipe_write.rs` and `crates/elzevir/tests/staff_import/selection.rs`: one number through all the pages of a recipe and of a mixed import. `import_detection.rs`: the number in the answer of the command and on the page.
+
+**Cost (item 14),** on a cloud machine with 4 cores, 2026-12-24, 20,000 records in an empty library, 10 runs each (`cargo bench -p elzevir --bench import`, filter `import/import`):
+
+| | Mean | Records per second |
+|---|---|---|
+| Without a number | 14.05 s | 1,424 |
+| Under a number | 15.74 s | 1,270 |
+
+That is about 0.08 ms for each record, 12% of the writing itself, and less of a whole import, which also builds the index.

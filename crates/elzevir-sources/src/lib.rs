@@ -62,6 +62,8 @@ pub struct SruServer {
     pub timeout: Duration,
     /// The server's CQL index of each query field (Koha `sru_fields`).
     pub fields: HashMap<DraftField, String>,
+    /// Whether it may be on the library's own network.
+    pub own_network: bool,
     /// Who it is told is asking.
     pub credentials: Credentials,
 }
@@ -90,6 +92,7 @@ impl DraftServer {
                 record_schema: sru.record_schema,
                 timeout,
                 fields: sru.fields.into_iter().collect(),
+                own_network: entry.own_network,
                 credentials,
             }),
             ServerAccess::Z3950(z3950) => Self::Z3950(Z3950Server {
@@ -100,6 +103,7 @@ impl DraftServer {
                 syntax: z3950.syntax,
                 charset: z3950.charset,
                 query: z3950.query,
+                own_network: entry.own_network,
                 credentials,
                 timeout,
             }),
@@ -158,6 +162,9 @@ pub enum TransportError {
     /// The certificate or the encryption is not valid.
     #[error("the connection is not secure")]
     Insecure,
+    /// The address is not public, and the server has no exception.
+    #[error("the address is inside a private network")]
+    NotPublic,
     /// The body is longer than [`MAX_RESPONSE_BYTES`].
     #[error("response too large")]
     TooLarge,
@@ -166,7 +173,9 @@ pub enum TransportError {
 /// A plain HTTP GET with a time limit and a body limit.
 pub trait Transport: Send + Sync {
     /// Fetches `url`, with `authorization` in the header of that name. Another host the
-    /// answer may lead to never gets it.
+    /// answer may lead to never gets it. Without `own_network`, neither `url` nor an address
+    /// it leads to may be of a private network
+    /// (docs/specs/catalog/copy-cataloging.md, item 22).
     ///
     /// # Errors
     ///
@@ -175,6 +184,7 @@ pub trait Transport: Send + Sync {
         &self,
         url: &str,
         authorization: Option<&str>,
+        own_network: bool,
         timeout: Duration,
     ) -> Result<HttpAnswer, TransportError>;
 
@@ -190,9 +200,10 @@ impl<T: Transport> Transport for &T {
         &self,
         url: &str,
         authorization: Option<&str>,
+        own_network: bool,
         timeout: Duration,
     ) -> Result<HttpAnswer, TransportError> {
-        (**self).get(url, authorization, timeout)
+        (**self).get(url, authorization, own_network, timeout)
     }
 
     fn direct(&self) -> bool {
@@ -499,6 +510,7 @@ fn no_answer(error: TransportError, server: &SruServer) -> NoAnswer {
         TransportError::UnknownName => NoAnswer::NoAddress,
         TransportError::NotListening => NoAnswer::NotListening,
         TransportError::Insecure => NoAnswer::Insecure,
+        TransportError::NotPublic => NoAnswer::NotPublic,
         TransportError::NoResponse | TransportError::TooLarge => NoAnswer::Broken,
         TransportError::TimedOut { step } => NoAnswer::TimedOut {
             step,
@@ -568,6 +580,7 @@ fn retrieve(
         .get(
             url,
             authorization.as_ref().map(|text| text.as_str()),
+            server.own_network,
             timeout,
         )
         .map_err(|error| match error {

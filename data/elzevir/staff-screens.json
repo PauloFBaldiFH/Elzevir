@@ -169,6 +169,7 @@
     { "route": "/equipe/conteudo/{id}/idioma/{tag}", "hub": "portal", "kind": "operation", "access": "staff_bar::writes_contents", "name": "contents-title" },
     { "route": "/equipe/mural/nova", "hub": "home", "kind": "operation", "access": "board::keeps_notes", "name": "board-new-title", "words": ["note", "board", "recado", "mural"] },
     { "route": "/equipe/navegacao", "hub": "home", "kind": "operation", "access": "personal_nav::offered", "name": "nav-title", "words": ["customize", "pin", "shortcut", "personalizar", "fixar", "atalho", "favoritos"] },
+    { "route": "/equipe/preferencias", "hub": "home", "kind": "operation", "access": "personal_nav::offered", "name": "prefs-title", "words": ["preferences", "first", "density", "compact", "preferências", "primeira", "densidade", "compacta", "linhas"] },
     { "route": "/equipe/ia/minha-chave", "hub": "home", "kind": "operation", "access": "own_key::offered", "name": "own-key-title", "words": ["intelligence", "provider", "personal", "inteligência", "provedor", "pessoal"] },
     { "route": "/equipe/mapa", "hub": "home", "kind": "worklist", "access": "staff_bar::any_staff", "name": "map-title", "words": ["map", "all", "screens", "mapa", "todas", "telas"] },
     { "route": "/equipe/mural/{id}", "hub": "home", "kind": "operation", "access": "board::keeps_notes", "name": "board-edit-title" },

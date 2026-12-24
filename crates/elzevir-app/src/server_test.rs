@@ -51,6 +51,8 @@ pub enum TestFailure {
     TimedOut,
     /// Nothing answers on that port.
     NotListening,
+    /// Its address is not public, and it has no exception (item 22).
+    NotPublic,
     /// The connection broke, or closed before the answer.
     Broken,
     /// The certificate or the encryption is not valid.
