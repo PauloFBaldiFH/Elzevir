@@ -12,9 +12,9 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 2. **The loan stays open**, on the patron's record, as in Koha, whose `MarkLostItemsAsReturned` does not hold `claim_returned` by default. This is kept fixed: Koha ends the loan there when a library asks, and then nobody can be charged if the book is never found (recorded case "claimed, loan ended, then lost").
 3. **The Item gets the lost status of claims**, a number the library chooses (Koha: `ClaimReturnedLostValue`), unless it already has a lost status, which is kept. With none chosen it gets 1, so claims work in a new library; Koha offers no claims until a number is chosen. That takes it out of what looks for books on loan: the OPAC shows it unavailable, and overdue notices and daily fines pass over it. The run that declares long overdue Items lost passes over it too while the claim is open: the claim has a term of its own (item 12).
 4. **The fine stops at the claim.** Nothing is added for the days after it: the daily run passes over a lost Item, and a check-in does not calculate the fine of one. What the last run had posted stays owed. A loan already late when it is claimed and never reached by the daily run owes no fine.
-5. **The charge for the loss** follows the library's choice: never at the claim, always, or asked each time (Koha's default). When charged, the fine posted so far becomes `LOST`, and the patron is charged the processing fee and the replacement price, as in lost-items.md, item 4, never twice for the same loan. The loan stays open here too.
+5. **The charge for the loss** follows the library's choice: never at the claim, always, or asked each time (Koha's default). When charged, the fine posted so far becomes `LOST`, and the patron is charged the processing fee and the replacement price, as in lost-items.md, item 4, never twice for the same loan. The library's choices about a lost Item (lost-items.md, item 4: whether it charges, and whether it forgives the fine) hold here too, as in Koha, whose `claim_returned` calls `LostItem`. The loan stays open here too.
 6. **Paying the charge ends the loan** when nothing of the `LOST` debit is left to pay, whether by payment or write-off (Koha: `onpayment` in `MarkLostItemsAsReturned`). The claim stays open: the book is still looked for.
-7. **An earlier charge for the loss** on the same loan can be given back when claiming, by the rules of a finding (lost-items.md, items 10 to 14), without the Item being found.
+7. **An earlier charge for the loss** on the same loan can be given back when claiming, by the rules and the terms of a finding (lost-items.md, items 10 to 16), without the Item being found.
 
 ### The two outcomes (part 2)
 
@@ -24,7 +24,7 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 11. **Lost.** The staff give the book up, on the claim, where they choose the lost status the Item gets, or at the Item's page or in a batch, by giving it another one. The claim becomes lost, the loan ends, and the patron is charged as in lost-items.md, item 4, unless the claim had already charged them, or the library chose not to charge for a claimed book. A fine posted before becomes `LOST`.
 12. **The term.** The library may choose a number of days after which an open claim becomes lost by itself, in the hourly run, as in item 11. With none, a claim stays open until somebody settles it. Koha has no such term.
 13. A book found after its claim became lost is found as any lost Item, and the charges are given back. The claim keeps its outcome, and gets the day the Item was found.
-14. **Withdrawn.** A claim recorded by mistake is withdrawn: the lost status the claim gave goes back to 0, a charge it made is given back whole, whatever the rules of a finding say, and the loan goes on, with its fine counted from the due date as if there had been no claim (Koha: deleting the claim, which leaves the status and the charge behind).
+14. **Withdrawn.** A claim recorded by mistake is withdrawn: the lost status the claim gave goes back to 0, a charge it made is given back whole, whatever the rules of a finding say, a fine it forgave is owed again, and the loan goes on, with its fine counted from the due date as if there had been no claim (Koha: deleting the claim, which leaves the status and the charge behind).
 
 ### Counting (parts 2 and 3)
 
@@ -34,7 +34,7 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 ### Koha's account in both outcomes (part 1)
 
 17. `tools/koha-parity/return_claims.pl` runs Koha's own `Koha::Checkout::claim_returned`, `LostItem`, `AddReturn` and `AddIssue` over cases with a fictional patron and Item, in a transaction rolled back, and prints after each step the lost status, the loan, the claim, the suspension and the lines of the account. The recording is `crates/elzevir-domain/tests/data/koha-return-claims-oracle.tsv`.
-18. It shows, besides the items above, that a **suspension** for lateness (`finedays`) does not stop at the claim: a loan due 8 days ago, claimed at 5 and found at 8, stops its fine at 5 days and suspends for 8. See section 5.
+18. It shows, besides the items above, that a **suspension** for lateness (`finedays`) does not stop at the claim: a loan due 8 days ago, claimed at 5 and found at 8, stops its fine at 5 days and suspends for 8. Here it suspends for 5: **the days late stop counting at the claim**, for the suspension as for the fine (Paulo, 2026-12-23; DEV-0025). The suspension still starts on the day of the check-in, and a loan claimed before it was due suspends nobody. A claim withdrawn does not count (item 14). The reason of the suspension says the day of the claim ([suspension](suspension.md), items 25, 28 and 29).
 
 ### Choices, privacy and permission (part 2)
 
@@ -67,7 +67,7 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 
 ## 5. Deviations
 
-None in the account. Paulo decided on 2026-12-23 that the suspension stops at the claim too, as the fine does; until that part is delivered, Koha's answer holds.
+None in the account. The suspension stops at the claim (item 18): [DEV-0025](../../known-deviations.md).
 
 ## 6. Out of this version
 

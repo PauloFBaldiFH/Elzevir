@@ -1550,6 +1550,7 @@ call-trial-rule = Left out by the rules of this profile: { $parts }.
 call-trial-label = The label with this number, in the library's usual design
 call-trial-label-lines = Lines of the label: { $lines }
 call-trial-label-cut = Some text does not fit the label and is cut. Use fewer parts in the number, or a label design with smaller letters.
+call-label-cut = This number does not fit the spine label.
 call-trial-label-failed = The label could not be drawn now. The number above is right. Try again later.
 call-starters = Start from a ready profile
 call-starters-hint = Choose the one closest to your library. It fills the fields below, and nothing is saved until you save. The number beside each one is a fictional example.
@@ -1762,7 +1763,13 @@ draft-found = { $total ->
    *[other] { $total } found
 }
 draft-nothing = Nothing found.
-draft-no-response = No response.
+draft-no-address = No response: no computer on the network answers to the server’s name.
+draft-not-listening = No response: nothing answers on the server’s port.
+draft-insecure = No response: the server’s certificate is not valid.
+draft-broken = No response: the server closed the connection.
+draft-slow-name = No response: the server’s name was not found in { $limit } s.
+draft-slow-connection = No response: the connection did not open in { $limit } s.
+draft-slow-answer = No response: the answer did not come in { $limit } s.
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
 draft-missing = Records the server did not send:
@@ -2762,11 +2769,29 @@ choice-hold-debt-limit = Above what debt can a patron not place holds in the OPA
 choice-hold-debt-limit-search = debt, hold, limit, ceiling, owes, balance, OPAC, maxoutstanding
 choice-overdue-fine-cap = What is the most a patron may owe in overdue fines at one time?
 choice-overdue-fine-cap-search = fine, overdue, cap, ceiling, maximum, most, MaxFine
+choice-group-patron-account = Patron's account in the OPAC
+choice-patron-details = May patrons ask to change their details in the OPAC?
+choice-patron-details-search = patron, account, details, address, phone, email, change, opac, OPACPatronDetails
+choice-approve-details = Do the changes patrons make to their details apply at once, without the staff?
+choice-approve-details-search = patron, account, details, approve, automatic, staff, opac, AutoApprovePatronProfileSettings
+choice-password-change = May signed-in patrons change their own password in the OPAC?
+choice-password-change-search = patron, account, password, change, opac, OpacPasswordChange
+
 choice-group-desk-blocks = Desk blocks and exceptions
 choice-allow-fine-override = Above the checkout debt limit, may someone with the desk exception permission lend anyway, giving a reason?
 choice-allow-fine-override-search = debt, limit, exception, override, block, desk, confirm, matrix, AllowFineOverride
 choice-require-payment-method = Must the desk state the method when it receives a payment? With "Yes" and no method in the register, no payment is received.
 choice-require-payment-method-search = payment, method, type, cash, card, Pix, receive, require, RequirePaymentType
+choice-charge-lost-items = Is the patron charged when they lose an item? With "Yes", the replacement price and the processing fee go to their account.
+choice-charge-lost-items-search = lost, item, charge, replacement, price, processing, fee, WhenLostChargeReplacementFee
+choice-forgive-lost-item-fine = When an item is declared lost, is the overdue fine still owed for it forgiven?
+choice-forgive-lost-item-fine-search = lost, item, fine, overdue, forgive, WhenLostForgiveFine
+choice-lost-refund-days = From how many days after the loss does a returned item give no money back? Zero is no limit.
+choice-lost-refund-days-search = lost, found, returned, refund, days, limit, NoRefundOnLostReturnedItemsAge
+choice-paid-lost-refund-days = After how many days is a paid replacement charge no longer given back when the item returns? Zero is no limit.
+choice-paid-lost-refund-days-search = lost, found, returned, refund, paid, payment, days, limit, NoRefundOnLostFinesPaidAge
+choice-auto-use-credits = When a credit is posted, a charge is added or a lost item is refunded, do the patron's credits pay what they owe by themselves? With "No", the desk uses them from the account.
+choice-auto-use-credits-search = credit, balance, refund, pay, automatic, debt, AccountAutoReconcile
 choice-all-fines-need-override = Below the checkout debt limit, must the desk confirm before lending to a patron who owes anything? With "No", the desk is only warned.
 choice-all-fines-need-override-search = debt, confirm, warn, owes, desk, block, matrix, AllFinesNeedOverride
 choice-allow-too-many-override = When the patron already has as many loans as the rules allow, may an account with the Desk exceptions permission lend anyway, giving a reason?
@@ -4620,6 +4645,7 @@ suspension-late = An item due on { $due } came back on { $returned }, { $late ->
     [one] 1 day late.
    *[other] { $late } days late.
 }
+suspension-claimed = The patron claimed on { $date } that they had returned it, and the days after that do not count.
 suspension-grace = { $grace ->
     [one] 1 day of grace does not count.
    *[other] { $grace } days of grace do not count.
@@ -5157,6 +5183,9 @@ trail-part-vendor-active = Active
 trail-part-vendor-notes = Notes for staff
 trail-part-vendor-contacts = Contacts
 trail-part-vendor-purchasing = Address, ordering and invoicing details
+trail-donor-about = Donor { $name }
+trail-donor-gone = Donor number { $number }, deleted
+trail-donor-back = Back to the donor
 trail-gifts-add-donor = Donor registered
 trail-gifts-edit-donor = Donor changed
 trail-gifts-erase-donor = Data of the donor erased
@@ -6188,6 +6217,7 @@ opac-suspension-late = You returned on { $returned } an item due on { $due }, { 
     [one] 1 day late.
    *[other] { $late } days late.
 }
+opac-suspension-claimed = You told us on { $date } that you had returned it, and the days after that do not count.
 opac-suspension-days = { $period ->
     [one] Each day late suspends
    *[other] Every { $period } days late suspend
@@ -6492,7 +6522,7 @@ reports-no-content = Not described
 ## Item statuses at the desk (docs/specs/circulation/lost-items.md)
 item-status-title = Item status
 item-status-find = Find
-item-status-hint = Mark an item lost, damaged or withdrawn. Marking lost an item on loan charges the patron and ends the loan.
+item-status-hint = Mark an item lost, damaged or withdrawn. Marking lost an item on loan ends the loan and charges the patron, if the library chose to charge.
 item-status-call-number = Call number
 item-status-where = At
 item-status-loan = Loan
@@ -6501,6 +6531,7 @@ item-status-since = since { $date }
 item-status-not-found = No item has the barcode { $barcode }.
 item-status-saved = Saved.
 item-status-charged = The patron was charged { $amount }.
+item-status-forgiven = The overdue fine still owed was forgiven: { $amount }.
 item-status-loan-ended = The loan ended.
 item-status-transfer-cancelled = Its transfer was cancelled.
 return-claim-error-loan = This patron no longer has this loan. Open the record again to see it as it is now.
@@ -6522,6 +6553,9 @@ status-names-remove = Remove name
 checkin-lost-refunded = The replacement charge was refunded: { $amount }.
 checkin-processing-refunded = The processing fee was refunded: { $amount }.
 checkin-lost-fine-restored = The overdue fine stopped by the loss counts again.
+found-item-came-back-late = No money was given back: the item was lost for { $days } days, and the library gives nothing back from { $limit } days on (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
+found-item-paid-long-ago = No money was given back: the replacement was paid { $days } days ago, and the library gives it back only up to { $limit } days after the payment (Administration, Debt and fines). To give it back anyway, refund the charge on the patron's account.
+credits-paid-by-themselves = Credits paid { $amount } of what the patron owed.
 checkin-lost-fine-charged = The overdue fine up to today was charged: { $amount }.
 
 import-postgres-file = PostgreSQL text dump
@@ -7343,6 +7377,32 @@ studio-field-open-loan-count = Items on loan now
 studio-field-anonymized = Anonymized
 studio-relation-loan-branch = Checkout branch
 studio-relation-return-branch = Return branch
+studio-entity-hold = Hold
+studio-many-holds = Holds
+studio-field-hold-id = Hold number
+studio-field-hold-active = Active
+studio-field-hold-standing = State of the hold
+studio-field-hold-channel = Placed by
+studio-field-placed-on = Placed on
+studio-field-hold-position = Place in the queue
+studio-field-item-level = For one item
+studio-field-suspended-until = Suspended until
+studio-field-waiting-since = Waiting since
+studio-field-pickup-by = Pickup by
+studio-field-cancel-requested = Patron asked to cancel
+studio-field-hold-ended-on = Ended on
+studio-field-hold-ended-at = Ended at
+studio-field-cancellation-reason = Reason for cancellation
+studio-relation-pickup-branch = Pickup branch
+studio-hold-queued = In the queue
+studio-hold-suspended = Suspended
+studio-hold-in-transit = In transit to the pickup branch
+studio-hold-waiting = Waiting for pickup
+studio-hold-by-staff = Staff
+studio-hold-by-patron = The patron, on the OPAC or by the API
+studio-hold-by-routing-list = Routing list
+studio-hold-imported = Brought from another system
+studio-hold-by-suggestion = A purchase suggestion
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-sampled = Source rows in sample
@@ -7485,6 +7545,10 @@ studio-block-order = sorted by
 studio-block-where = only where
 studio-block-groups = one line for each
 studio-block-measures = measuring
+studio-block-totals = adding up
+studio-block-total = the column { $column }
+studio-block-last-line = last line with the totals: { $totals }
+studio-block-keep = only the lines where
 studio-block-limit = first lines only: { $limit }
 studio-block-gap-in = { $gap } In “{ $block }”.
 studio-block-gap-report = The report has no block yet. Start with the one that lists or the one that sums up.
@@ -7495,6 +7559,10 @@ studio-block-gap-column = Add at least one column under “showing”.
 studio-block-gap-measure = Add at least one measure under “measuring”.
 studio-block-gap-field = Choose a field.
 studio-block-gap-shown = Choose one of the groups or measures of this summary to sort by.
+studio-block-gap-listed = A summary has no column of a list. Take this block out of it.
+studio-block-gap-again = This is in the report already. Choose another, or delete this block.
+studio-block-gap-total = Choose a column of numbers or amounts to add up.
+studio-block-gap-joined = These values cannot be joined in one text. Choose how to count or measure them.
 studio-block-gap-instead = Choose another field to read when the first one has no value.
 studio-block-gap-list = Choose what the report looks for.
 studio-block-gap-test = Choose what the field is compared by.
@@ -7504,16 +7572,21 @@ studio-block-gap-unused = No condition uses the answer to this question. Use it,
 studio-block-gap-condition = Put a condition in here.
 studio-block-gap-limit = Write how many lines, from 1 to 4,294,967,295.
 studio-block-column = { $field } headed { $title }
+studio-block-listed = of the list { $many }, { $read }: { $field } headed { $title }
+studio-block-joined = joined in one text
 studio-block-sort = { $field } { $direction }
 studio-block-ascending = in ascending order
 studio-block-descending = in descending order
 studio-block-measure = { $measure }: { $field } headed { $title }
 studio-block-measure-count = how many
+studio-block-measure-count-share = percentage of the whole, counting
 studio-block-measure-distinct = how many different
 studio-block-measure-sum = sum
+studio-block-measure-sum-share = percentage of the whole, adding up
 studio-block-measure-average = mean
 studio-block-measure-least = least or earliest
 studio-block-measure-greatest = greatest or latest
+studio-block-kept = { $measure }: { $field }
 studio-block-question = ask for { $title }
 studio-block-test-equal = is
 studio-block-test-not-equal = is not
@@ -8808,6 +8881,27 @@ undo-merge-order-line = Order line { $id } is with another record now.
 undo-merge-suggestion = Purchase suggestion { $id } is with another record now.
 undo-merge-deposit = The deposit in the digital repository is with another record now.
 undo-merge-hold = Hold { $id } waits for pickup, or is in transit, with an Item of the other record. Wait for the pickup or cancel the hold.
+undo-authority-link = Undo the merge of “{ $heading }”…
+undo-authority-hint = The authority comes back with its variant forms, and each Work names it again where it did. What was edited in a Work since stays.
+undo-authority-back = “{ $removed }” is an authority again, apart from “{ $kept }”
+undo-authority-works = { $count ->
+    [0] No Work named it
+    [one] { $count } Work that named it
+   *[other] { $count } Works that named it
+}
+undo-authority-done = Merge undone. “{ $heading }” is an authority again.
+undo-authority-named = { $count ->
+    [0] No Work names it.
+    [one] { $count } Work names it again.
+   *[other] { $count } Works name it again.
+}
+undo-authority-left = { $count ->
+    [one] { $count } Work stays as it is: it no longer names the other authority in its place, or is not in the catalog.
+   *[other] { $count } Works stay as they are: they no longer name the other authority in its place, or are not in the catalog.
+}
+undo-authority-nothing = There is nothing to undo here. This merge was already undone, or the authority that stayed was deleted.
+undo-authority-kept-merged = The authority that stayed was merged into “{ $heading }” since. Undo that merge first, from the History of “{ $heading }”.
+undo-authority-later = “{ $heading }” was merged into the same authority since, and a Work named both. Undo that merge first, from the same History.
 undo-merge-part-notes = notes
 undo-merge-part-relations = relations to other Works
 undo-merge-part-description = classes and other properties
@@ -9585,7 +9679,8 @@ sources-test-step-search = Search
 sources-test-step-record = Read a record
 sources-test-no-address = No computer on the network answers to the name “{ $address }”. Next step: check the address with what the other library publishes.
 sources-test-timed-out = The server did not answer within its time limit of { $limit } s. Next step: try again later, or give it a longer time limit.
-sources-test-timed-out-connection = The server did not answer within its time limit of { $limit } s. Next step: check the address and the port. If they are right, ask whoever looks after the network of your library whether it blocks this port.
+sources-test-timed-out-name = The address of the server’s name did not come in { $limit } s. Next step: try again. If it repeats, tell whoever looks after the network of your library.
+sources-test-timed-out-connection = The connection did not open in { $limit } s. Next step: check the address and the port. If they are right, ask whoever looks after the network of your library whether it blocks this port.
 sources-test-not-listening = The computer at “{ $address }” exists, and nothing answers on this port. Next step: check the port with what the other library publishes.
 sources-test-broken = The server closed the connection without answering. Next step: check that the protocol and the port are the ones the other library publishes, and try again later.
 sources-test-insecure = The certificate of “{ $address }” is not valid, so the connection was not used. Next step: tell the library that runs the server.
@@ -9883,6 +9978,7 @@ ai-usage-photos = Photo batches
 ai-usage-failed = Failures
 ai-usage-open = No recorded outcome
 ai-usage-input = Input tokens
+ai-usage-cached = { $count } from the provider’s cache
 ai-usage-output = Output tokens
 ai-usage-reported = Requests with token counts
 ai-usage-partial = Totals include only provider-reported counters. Usage for the remaining requests is unknown.
@@ -10066,7 +10162,7 @@ ai-use-person = Person
 ai-use-function = Function
 ai-use-requests = Requests
 ai-use-unknown = unknown
-ai-use-cost = Tokens are the measure that the company charges by. The price is in its own table and in your account there.
+ai-use-cost = Tokens are the measure that the company charges by. What it reads from its cache, a few minutes after reading it the first time, costs less. The price is in its own table and in your account there.
 ai-limits-heading = Daily limits
 ai-limits-hint = The count begins again at midnight. Leave a field empty for no limit. Zero stops every new request.
 ai-limits-institution = Requests a day in the whole library
@@ -11649,6 +11745,7 @@ suggestion-edit-changed = Last edited on { $day } by { $login }.
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Currencies
 tool-vendors = Vendors
+tool-donors = Donors
 tool-baskets = Baskets and orders
 tool-invoices = Invoices
 tool-late-orders = Late orders
@@ -11739,6 +11836,68 @@ vendor-error-has-invoices = { $count ->
 }
 vendor-error-in-contact = Contact { $number }: { $reason }
 vendor-error-in-other-name = Other name { $number }: { $reason }
+donors-title = Donors
+donors-add = New donor
+donors-hint = Who gives books and other material to the library, or exchanges them with it. A gift is not a purchase, so a donor is not a vendor.
+donors-empty = There are no donors yet. Register whoever gives material to the library, so that their gifts can be thanked and found later. A gift from someone who prefers not to be named needs no donor.
+donors-filter = Search by name or number
+donors-filter-apply = Search
+donors-count = { $total ->
+    [0] No donor found.
+    [one] 1 donor.
+   *[other] { $pages ->
+        [one] { $total } donors.
+       *[other] { $total } donors. Page { $page } of { $pages }.
+    }
+}
+donors-pages = Pages of donors
+donors-back = All donors
+donors-new = New donor
+donors-record = Donor
+donors-deleted = Donor number { $number } was deleted.
+donor-name = Name
+donor-kind = Person or institution
+donor-kind-person = Person
+donor-kind-institution = Institution
+donor-email = E-mail
+donor-phone = Phone
+donor-address = Address
+donor-notes = Notes for staff
+donor-notes-hint = Do not write the number of an identity document here. The library does not need it to keep a gift.
+donor-who = Who the donor is
+donor-patron-part = When the donor is a patron of the library
+donor-card = Card number
+donor-card-hint = With the card number, the name, address and contacts come from the patron's record, so leave them blank above. Otherwise, leave the card number blank.
+donor-is-patron = This donor is a patron:
+donor-called-patron = A patron of the library (donor { $number })
+donor-called-erased = Donor { $number }, data erased
+donor-registered = Donor number { $number }, registered on { $day }.
+donor-withheld-note = This donor is a patron, and your account may not see patrons' data. You can change the library's notes about the donor.
+donor-erased-note = The name, address, contacts and notes of this donor were erased. Only the number is left.
+donor-saved = The donor was saved.
+donor-erased = The donor's data was erased.
+donor-other-open = Open that donor
+donor-same-name-anyway = Register anyway
+donor-erase = Erase this donor's data
+donor-erase-warning = The name, address, contacts and notes will be erased, and so will the link to the patron's record, if there is one. The record of the patron does not change. The donor keeps only the number. Use this when the person asks for it, or when the library no longer needs the data.
+donor-erase-understood = I understand this cannot be undone
+donor-erase-confirm = Erase the data
+donor-erase-unconfirmed = Nothing was erased. Tick the box that says you understand it cannot be undone, and send again.
+donor-delete = Delete this donor
+donor-delete-warning = For a donor registered by mistake. The donor leaves the list, and this cannot be undone.
+donor-delete-confirm = Delete the donor
+donor-error-name = A donor needs a name. If the donor is a patron, type the card number instead.
+donor-error-too-long = { $field }: at most { $limit } characters. Shorten it and save again.
+donor-error-email = The e-mail address is not valid. Correct it, or leave it blank.
+donor-error-institution-card = An institution has no patron card. Choose "Person", or leave the card number blank.
+donor-error-besides-card = With a card number, the name, address and contacts come from the patron's record. Clear those fields, or clear the card number.
+donor-error-no-cardholder = No patron has this card number. Check the number, or leave it blank and type the name.
+donor-error-already = This patron is already donor number { $number }.
+donor-error-same-name = Donor number { $number } already has this name. If this is another one, choose "Register anyway".
+donor-error-stale = The donor was changed by someone else while this page was open. Open the donor again and redo the change.
+donor-error-erased = This donor's data was erased, so it cannot be changed.
+donor-error-unknown = This donor was deleted.
+
 vendors-title = Vendors
 vendors-add = New vendor
 vendors-hint = The agencies, bookshops and publishers the library subscribes through or buys from. Claims for late serial issues go by e-mail to the contacts marked to receive them.
@@ -11750,6 +11909,7 @@ vendors-count = { $total ->
     [one] { $shown } of { $total } vendor
    *[other] { $shown } of { $total } vendors
 }
+vendors-range = Vendors { $first } to { $last } of { $total }, by name
 vendors-name = Name
 vendors-state = State
 vendors-contacts = Contacts

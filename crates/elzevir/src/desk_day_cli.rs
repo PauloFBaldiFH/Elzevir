@@ -57,7 +57,7 @@ pub(crate) fn run(args: &DeskDayArgs) -> Result<(), String> {
     }
     let koha = read_day(&args.day)?;
     let loaded = crate::config::load(&args.data_dir)?;
-    let data = open_store_with(&args.data_dir, loaded.circulation)?;
+    let data = open_store_with(&args.data_dir, loaded.choices())?;
     let zone = loaded.time_zone;
     let mut answers = Vec::with_capacity(koha.steps.len());
     for step in &koha.steps {

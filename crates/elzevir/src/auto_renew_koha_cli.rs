@@ -46,7 +46,7 @@ pub(crate) fn run(args: &AutoRenewKohaArgs) -> Result<(), String> {
         })?
         .to_zoned(config.time_zone.clone())
         .map_err(|e| e.to_string())?;
-    let data = open_store_with(&args.data_dir, config.circulation)?;
+    let data = open_store_with(&args.data_dir, config.choices())?;
     let answer = data
         .store
         .submit(WriteCommand::Circulation(CirculationCommand::AutoRenew {
