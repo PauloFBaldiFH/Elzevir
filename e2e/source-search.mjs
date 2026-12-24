@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// One search of the servers of other catalogs (docs/specs/catalog/copy-cataloging.md,
+// items 13 to 15b; roadmap card CC3-01), by keyboard: a server that never answers holds no
+// other, Stop closes its connection and keeps what came, and so does leaving the search.
+// Run by source-servers.mjs, over two servers of its own on this computer.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const FOUND = `<?xml version="1.0"?>
+<searchRetrieveResponse xmlns="http://www.loc.gov/zing/srw/"><version>1.2</version><numberOfRecords>1</numberOfRecords>
+<records><record><recordSchema>marcxml</recordSchema><recordPacking>xml</recordPacking><recordData>
+<record xmlns="http://www.loc.gov/MARC21/slim"><leader>00000nam a2200000 a 4500</leader>
+<controlfield tag="008">200101s2020    bl            000 1 por d</controlfield>
+<datafield tag="020" ind1=" " ind2=" "><subfield code="a">9780000000002</subfield></datafield>
+<datafield tag="245" ind1="1" ind2="2"><subfield code="a">O rio das águas claras</subfield></datafield>
+</record></recordData><recordPosition>1</recordPosition></record></records></searchRetrieveResponse>`;
+
+// A server that answers each connection with `answer(socket)`, and its port.
+async function listen(answer) {
+  const server = createServer((socket) => {
+    socket.on("error", () => {});
+    answer(socket);
+  });
+  server.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  return { server, port: server.address().port };
+}
+
+async function walk(browser, base, password, silent) {
+  const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", "adm");
+  await page.fill("#password", password);
+  await page.press("#password", "Enter");
+  await page.waitForURL((url) => !url.pathname.endsWith("/login"));
+
+  await page.goto(`${base}/equipe/acervo`);
+  await page.locator('[data-action="new-family"]').first().focus();
+  await page.keyboard.press("Enter");
+  await page.locator('[data-action="draft-open"]').focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("9780000000002");
+
+  const station = page.locator(".draft-station");
+  const answer = (name) => station.locator(".draft-source", { hasText: name }).locator(".draft-answer");
+  const status = () => station.locator(".draft-search-state [role=status]").textContent();
+  const stop = station.locator('[data-action="draft-stop"]');
+  const shows = (locator, text) => locator.filter({ hasText: text }).waitFor();
+  // A search whose quick server answered and whose silent one holds its connection.
+  const search = async () => {
+    const connected = once(silent, "connection");
+    await page.keyboard.press("Enter");
+    const [socket] = await connected;
+    socket.resume();
+    await shows(answer("Quick"), "O rio das águas claras");
+    await shows(answer("Silent"), "Searching…");
+    assert.equal(await status(), "Searching the servers…");
+    assert.ok(await stop.isVisible());
+    return { socket, closed: once(socket, "close") };
+  };
+
+  // The search ends by itself: the summary counts, and says what to do about the other.
+  const first = await search();
+  first.socket.destroy();
+  await shows(answer("Silent"), "No response: the server closed the connection.");
+  await stop.waitFor({ state: "hidden" });
+  assert.match(await status(), /^Search finished: 1 of 2 servers answered\. Next step:/);
+  assert.equal(await page.evaluate(() => document.activeElement.name), "isbn", "the focus stays in the query");
+
+  // Stop: the connection closes, what came stays, and the focus goes to the first draft.
+  const second = await search();
+  await stop.focus();
+  await page.keyboard.press("Enter");
+  await second.closed;
+  await shows(answer("Silent"), "Not answered: the search was stopped.");
+  assert.equal(await answer("Quick").getByText("O rio das águas claras").count(), 1);
+  assert.equal(await status(), "Search stopped. The answers that came stay below.");
+  assert.ok(await stop.isHidden());
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.action), "draft-approve");
+
+  // Going back to the form stops the search too.
+  await station.locator('[name="isbn"]').focus();
+  const third = await search();
+  await station.locator('[data-action="draft-back"]').focus();
+  await page.keyboard.press("Enter");
+  await third.closed;
+  await page.close();
+}
+
+/** Walks the search in `browser`, over a library of its own that `serve` starts. */
+export async function searchServers(binary, browser, serve, password) {
+  const dir = mkdtempSync(join(tmpdir(), "elzevir-search-"));
+  const quick = await listen((socket) => socket.once("data", () => {
+    const length = Buffer.byteLength(FOUND);
+    socket.end(`HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: ${length}\r\nConnection: close\r\n\r\n${FOUND}`);
+  }));
+  const silent = await listen(() => {});
+  writeFileSync(join(dir, "elzevir.lock"), "");
+  // Two hosts, so that neither waits for the other.
+  writeFileSync(join(dir, "elzevir.toml"), `[[draft_sources]]
+name = "Silent"
+kind = "sru"
+url = "http://127.0.0.1:${silent.port}/sru"
+timeout_seconds = 60
+[draft_sources.fields]
+isbn = "bath.isbn"
+[[draft_sources]]
+name = "Quick"
+kind = "sru"
+url = "http://localhost:${quick.port}/sru"
+[draft_sources.fields]
+isbn = "bath.isbn"
+`);
+  execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "adm", "--admin", "--cataloguing"], {
+    env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
+  });
+  const { server, base } = await serve(dir);
+  try {
+    await walk(browser, base, password, silent.server);
+  } finally {
+    server.removeAllListeners("exit");
+    server.kill();
+    await once(server, "exit");
+    quick.server.close();
+    silent.server.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
