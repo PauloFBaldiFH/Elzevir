@@ -193,7 +193,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     forgive_lost_item_fine, lost_refund_days, paid_lost_refund_days,
                     auto_use_credits, category_change_by_age, allow_several_copies,
                     fill_holds_at_checkin, holds_on_damaged_items, holds_on_own_loans,
-                    pickup_skips_closed_days, expire_holds_on_closed_days, overdue_restriction_end,
+                    claim_returned_term_days, claim_returned_warning_threshold,
+                    clean_up_return_claims_days, pickup_skips_closed_days,
+                    expire_holds_on_closed_days, overdue_restriction_end,
                     debt_blocks_automatic_renewal, renew_when_copies_fill_holds,
                     block_withdrawing_when, allow_held_item_checkout, barcode_filter
                FROM circulation_settings WHERE id = 1",
@@ -292,17 +294,20 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     fill_holds_at_checkin: flag(row, 81)?,
                     holds_on_damaged_items: flag(row, 82)?,
                     holds_on_own_loans: flag(row, 83)?,
-                    pickup_skips_closed_days: flag(row, 84)?,
-                    expire_holds_on_closed_days: flag(row, 85)?,
-                    overdue_restriction_end: named(row, 86, OverdueRestrictionEnd::from_koha)?,
-                    debt_blocks_automatic_renewal: flag(row, 87)?,
-                    renew_when_copies_fill_holds: flag(row, 88)?,
+                    claim_returned_term_days: whole(row, 84)?,
+                    claim_returned_warning_threshold: whole(row, 85)?,
+                    clean_up_return_claims_days: whole(row, 86)?,
+                    pickup_skips_closed_days: flag(row, 87)?,
+                    expire_holds_on_closed_days: flag(row, 88)?,
+                    overdue_restriction_end: named(row, 89, OverdueRestrictionEnd::from_koha)?,
+                    debt_blocks_automatic_renewal: flag(row, 90)?,
+                    renew_when_copies_fill_holds: flag(row, 91)?,
                     block_withdrawing_when: row
-                        .get::<_, Option<String>>(89)?
+                        .get::<_, Option<String>>(92)?
                         .as_deref()
                         .map(WithdrawalBlocks::from_koha),
-                    allow_held_item_checkout: flag(row, 90)?,
-                    barcode_filter: named(row, 91, BarcodeFilter::from_koha)?,
+                    allow_held_item_checkout: flag(row, 93)?,
+                    barcode_filter: named(row, 94, BarcodeFilter::from_koha)?,
                 })
             },
         )

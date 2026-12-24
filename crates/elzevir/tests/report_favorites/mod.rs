@@ -6,6 +6,24 @@ use super::{
     request, sign_in, start, submit,
 };
 
+/// A report of the catalog, saved as the page of its blocks saves it. The arguments are the
+/// name and, for the next revision of a report, its number and the revision it had.
+pub(super) fn keep(addr: std::net::SocketAddr, who: &str, token: &str, args: &str) -> String {
+    const ITEMS: &str = r#"{"version":2,"entity":"item","show":{"rows":{"columns":[{"field":"id"},{"field":"instance.id"}]}}}"#;
+    let id = args.split('&').find_map(|part| part.strip_prefix("id="));
+    let (place, first) = match id {
+        Some(id) => (format!("{id}/montar"), ""),
+        None => ("montar".to_owned(), "&revision=0"),
+    };
+    request(
+        addr,
+        "POST",
+        &format!("/equipe/relatorios/estudio/{place}"),
+        &format!("{who}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf={token}&definition={ITEMS}{first}&{args}"),
+    )
+}
+
 #[test]
 fn only_the_owner_can_mark_a_visible_report_without_creating_a_revision() {
     let data = tempfile::tempdir().unwrap();
@@ -40,7 +58,7 @@ fn only_the_owner_can_mark_a_visible_report_without_creating_a_revision() {
     };
     let page = get(&owner, "");
     let token = csrf(&page);
-    let save = |args: &str| post(&owner, "", &format!("csrf={token}&format=save&{args}"));
+    let save = |args: &str| keep(addr, &owner, token, args);
     assert_status(&save("name=Stacks"), 303);
     let marker = |who: &str, csrf: &str, state: bool| {
         post(
@@ -203,7 +221,7 @@ fn shared_definitions_are_revocable_and_bound_to_one_recipient_and_revision() {
     };
     let start = get(&sender, "");
     let token = csrf(&start);
-    let save = |args: &str| post(&sender, "", &format!("csrf={token}&format=save&{args}"));
+    let save = |args: &str| keep(addr, &sender, token, args);
     assert_status(&save("name=SharedStacks"), 303);
     let share = |who: &str, key: &str, args: &str| {
         post(
@@ -320,27 +338,34 @@ fn an_incoming_sql_definition_needs_the_recipients_own_live_sql_grant() {
 
 #[test]
 fn studio_runs_are_private_and_only_verified_revisions_are_attributed() {
+    const SQL: &str = "SELECT+item_id+FROM+inventory_v1+ORDER+BY+item_id";
     let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO staff_permissions SELECT id,'report_sql' FROM staff_accounts WHERE login IN ('sender','recipient')",
+        [],
+    ).unwrap();
     let (_server, addr) = start(data.path());
     let path = "/equipe/relatorios/estudio";
     let sender = sign_in(addr, "sender");
     let recipient = sign_in(addr, "recipient");
     let get = |who: &str| request(addr, "GET", path, who, "");
-    let run = |who: &str, token: &str, args: &str| {
+    let query = |who: &str, token: &str, sql: &str, args: &str| {
         request(
             addr,
             "POST",
             path,
             &format!("{who}Content-Type: application/x-www-form-urlencoded\r\n"),
-            &format!("csrf={token}&value=654321&name=SensitiveTitle&{args}"),
+            &format!("csrf={token}&value=654321&name=SensitiveTitle&mode=sql&sql={sql}&{args}"),
         )
     };
+    let run = |who: &str, token: &str, args: &str| query(who, token, SQL, args);
     let page = get(&sender);
     let token = csrf(&page);
     let post = |args: &str| run(&sender, token, args);
     assert_status(&post("format=save"), 303);
     assert_status(&run(&sender, "wrong", "format=html"), 403);
-    assert_status(&post("format=html&definition=broken"), 422);
+    assert_status(&query(&sender, token, "broken", "format=html"), 422);
     assert!(!get(&sender).contains("id=\"studio-runs\""));
     assert_status(&post("format=html&id=1&revision=1"), 200);
     let history = get(&sender);
@@ -355,24 +380,24 @@ fn studio_runs_are_private_and_only_verified_revisions_are_attributed() {
     );
     assert!(!get(&recipient).contains("#1 · Revision 1"));
     assert_status(&post("format=json&id=1&revision=77"), 200);
+    let changed = "SELECT+instance_id+FROM+inventory_v1";
     assert_status(
-        &post(
-            "format=html&id=1&revision=1&definition=%7B%22version%22%3A1%2C%22columns%22%3A%5B%22item_id%22%5D%2C%22filter%22%3Anull%7D",
-        ),
+        &query(&sender, token, changed, "format=html&id=1&revision=1"),
         200,
     );
-    for action in ["count", "html", "csv"] {
+    for action in ["html", "csv", "tsv"] {
         assert_status(&post(&format!("format={action}")), 200);
     }
-    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
-    db.execute(
-        "INSERT INTO staff_permissions SELECT id,'report_sql' FROM staff_accounts WHERE login='sender'",
-        [],
-    ).unwrap();
-    assert_status(
-        &post("format=html&mode=sql&sql=SELECT+item_id+FROM+inventory_v1+ORDER+BY+item_id"),
-        200,
+    // A report of blocks is noted by its own page.
+    assert_status(&keep(addr, &sender, token, "name=SensitiveBlocks"), 303);
+    let blocks = request(
+        addr,
+        "POST",
+        &format!("{path}/2/rodar"),
+        &format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n"),
+        &format!("csrf={token}"),
     );
+    assert_status(&blocks, 200);
     let events = db
         .prepare("SELECT command FROM audit_log WHERE kind='reports.run' ORDER BY seq")
         .unwrap()
@@ -381,7 +406,8 @@ fn studio_runs_are_private_and_only_verified_revisions_are_attributed() {
         .collect::<Result<Vec<_>, _>>()
         .unwrap();
     assert_eq!(events.len(), 8);
-    assert!(events[7].contains("\"sql\":true"));
+    assert!(events[6].contains("\"sql\":true"));
+    assert!(events[7].contains("\"sql\":false") && events[7].contains("\"report_id\":2"));
     assert_eq!(
         events
             .iter()
@@ -393,7 +419,7 @@ fn studio_runs_are_private_and_only_verified_revisions_are_attributed() {
         for secret in [
             "SELECT",
             "inventory_v1",
-            "SensitiveTitle",
+            "Sensitive",
             "654321",
             "item_id",
             "columns",
@@ -407,6 +433,7 @@ fn studio_runs_are_private_and_only_verified_revisions_are_attributed() {
     }
     let latest = get(&sender);
     assert_eq!(latest.matches("data-studio-run").count(), 20);
+    assert!(!latest.contains("#2 · Revision 1"));
     assert!(!latest.contains("#1 · Revision 1"));
 }
 
@@ -437,7 +464,10 @@ fn studio_run_links_keep_the_exact_revision_and_follow_live_permissions() {
     let sql = "mode=sql&sql=SELECT+item_id+FROM+inventory_v1+ORDER+BY+item_id";
     assert_status(&post(&format!("format=save&{sql}")), 303);
     assert_status(&post(&format!("format=html&id=1&revision=1&{sql}")), 200);
-    assert_status(&post("format=save&id=1&revision=1"), 303);
+    assert_status(
+        &keep(addr, &sender, token, "name=Test&id=1&revision=1"),
+        303,
+    );
     let link = "/equipe/relatorios/estudio/1/historico?revision=1";
     assert!(get(path).contains(&format!("href=\"{link}\"")));
     let old = get(link);
@@ -466,13 +496,7 @@ fn studio_title_search_folds_accents_and_counts_only_visible_matches() {
     let page = get(&sender, "");
     for name in ["Circula%C3%A7%C3%A3o+anual", "Circulacao+mensal"] {
         assert_status(
-            &request(
-                addr,
-                "POST",
-                path,
-                &format!("{sender}Content-Type: application/x-www-form-urlencoded\r\n"),
-                &format!("csrf={}&format=save&name={name}", csrf(&page)),
-            ),
+            &keep(addr, &sender, csrf(&page), &format!("name={name}")),
             303,
         );
     }

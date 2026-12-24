@@ -11,7 +11,7 @@ A cataloger working on a book the library does not have opens "+ New family," se
 1. With at least one server of bibliographic records in the library's list, in use or listed ([copy cataloging](copy-cataloging.md), items 4a to 4f), the new-family form has a **"Search sources"** button. With none, the button is hidden and the routes in this spec respond with 404.
 2. The button replaces the body of the form with the **capture station**. The Work and Instance blocks disappear and return when the station is closed ("← Back" or `Esc`). Everything entered in the form is preserved.
 3. The station has ISBN, title, author, and "any field" fields, prefilled with the ISBN and title already entered in the form. `Enter` in a field or the **"Search"** button runs the query.
-4. The station lists the servers the operator asks, in the order of the library's list. Each source is requested from the server **in its own request**, all at the same time, and each response appears when it arrives. A slow source does not hold up the others (§17.1). While waiting, the source displays "searching."
+4. The station lists the servers the operator asks, in the order of the library's list. One search asks them all ([copy cataloging](copy-cataloging.md), items 13 to 15b), and each response appears when it arrives. A slow source does not hold up the others (§17.1). While waiting, the source displays "searching."
 5. The response for a source shows:
    - **matches**: the total, one row per draft (title; author, edition, and publication; ISBNs) with a **"✓ Approve"** button, the number of unreadable records, the number of records the server did not send, and **"Next page"** if more pages are available (up to page 50);
    - **no matches** when the total is zero;

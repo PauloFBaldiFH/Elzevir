@@ -224,7 +224,7 @@ pub(crate) async fn account(
         return Redirect::to("/conta/entrar").into_response();
     };
     let patron = session.identity.id;
-    let desk = (state.loans.clone(), state.loan_notes.clone());
+    let desk = (state.loans.clone(), state.loan_words.notes.clone());
     let suggestions = state.suggestions.clone();
     let messages = state.messages.clone();
     let moment = now(&state);

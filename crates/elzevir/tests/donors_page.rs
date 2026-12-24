@@ -7,6 +7,7 @@
     reason = "integration helpers fail the test on error"
 )]
 
+mod gift_entries;
 mod running_server;
 
 use std::fmt::Write as _;
@@ -91,6 +92,19 @@ fn library(data: &Path) {
             extra: Vec::new(),
         },
     ))));
+    store.shutdown().unwrap();
+}
+
+/// Stores `record` in the library of `data`.
+fn with_record(data: &Path, record: elzevir_app::catalog::NewRecord) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let add = WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(record)));
+    store.submit(add).unwrap().wait().unwrap();
     store.shutdown().unwrap();
 }
 
