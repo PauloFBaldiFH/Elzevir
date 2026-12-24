@@ -442,6 +442,7 @@ pub use staff_quality_rules::{
 pub use staff_record_batch::{
     RecordBatchChoice, RecordBatchLeft, RecordBatchListed, RecordBatchPage, RecordBatchPreview,
     RecordBatchResult, RecordBatchRow, RecordBatchUndo, RecordBatchValues, RecordBatches,
+    RecordTemplateRow, RecordTemplateSaved, RecordTemplates,
 };
 pub use staff_record_defaults::{DefaultsLine, DefaultsPart, DefaultsSet, RecordDefaultsPage};
 pub use staff_record_duplicates::{

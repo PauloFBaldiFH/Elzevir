@@ -7,8 +7,8 @@ use std::collections::BTreeSet;
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal, InstanceUpdate, WorkUpdate};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::record_batches::{
-    BlockChanges, Decision, MAX_RECORDS, Obstacle, RecordBatchCommand, RecordBatchRefusal,
-    RecordChange, RecordSlice, SLICE, SeenRecord, only,
+    BlockChanges, Decision, EMPTIED_AT_ONCE, MAX_RECORDS, Obstacle, RecordBatchCommand,
+    RecordBatchRefusal, RecordChange, RecordSlice, SLICE, SeenRecord, only,
 };
 use elzevir_domain::catalog::{BatchId, InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
@@ -67,6 +67,13 @@ pub(crate) fn apply(
         RecordBatchCommand::Undo { batch, at } => {
             crate::record_batches_undo::undo_slice(tx, *batch, *at)?
         }
+        RecordBatchCommand::Empty { batch, at } => RecordSlice {
+            batch: *batch,
+            changed: Vec::new(),
+            left: Vec::new(),
+            right: 0,
+            finished: empty(tx.connection(), *batch, *at)?,
+        },
     };
     Ok(CatalogOutput::Batch(slice))
 }
@@ -135,7 +142,8 @@ fn check_slice(records: &[SeenRecord]) -> Result<(), Failed> {
 fn going_on(connection: &Connection, batch: BatchId) -> Result<RecordChange, Failed> {
     let found: Option<(bool, String)> = connection
         .query_row_cached(
-            "SELECT b.finished_at IS NULL AND b.undone_at IS NULL AND NOT EXISTS (
+            "SELECT b.finished_at IS NULL AND b.undone_at IS NULL AND r.emptied_at IS NULL
+                AND NOT EXISTS (
                  SELECT 1 FROM record_batch_rows WHERE batch_id = ?1 AND state IN (1, 2)),
                     b.change
              FROM operation_batches b JOIN record_batches r ON r.batch_id = b.id
@@ -285,6 +293,30 @@ fn ended(
         ],
     )?;
     Ok(())
+}
+
+/// Takes away the images of some records of `batch`, dated `at` from the first time on (item
+/// 48). Whether none is left.
+fn empty(connection: &Connection, batch: BatchId, at: Timestamp) -> Result<bool, Failed> {
+    let known = connection
+        .execute(
+            "UPDATE record_batches SET emptied_at = coalesce(emptied_at, ?2) WHERE batch_id = ?1",
+            params![batch.0, at.as_second()],
+        )
+        .map_err(StoreError::from)?;
+    if known == 0 {
+        return Err(refuse(RecordBatchRefusal::Unknown(batch)));
+    }
+    let gone = connection
+        .execute(
+            "UPDATE record_batch_rows SET before = NULL, after = NULL
+             WHERE batch_id = ?1 AND entity_id IN (
+                 SELECT entity_id FROM record_batch_rows
+                 WHERE batch_id = ?1 AND before IS NOT NULL ORDER BY entity_id LIMIT ?2)",
+            params![batch.0, i64::try_from(EMPTIED_AT_ONCE).unwrap_or(i64::MAX)],
+        )
+        .map_err(StoreError::from)?;
+    Ok(gone < EMPTIED_AT_ONCE)
 }
 
 /// Takes away what the batches keep of the blocks of one kind that `deletion` had, before

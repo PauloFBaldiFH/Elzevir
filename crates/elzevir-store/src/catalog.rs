@@ -123,6 +123,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::ChangeSavedSearch(change) => {
             crate::saved_searches::change_saved_search(tx, change)?
         }
+        CatalogCommand::ChangeTemplate(edit) => crate::change_templates::change_template(tx, edit)?,
         CatalogCommand::NameCodes(codes) => crate::codes::name_codes(tx, codes, Which::Every)?,
         CatalogCommand::NameKohaPlaces(codes) => {
             crate::codes::name_codes(tx, codes, Which::Unnamed)?
