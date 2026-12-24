@@ -639,6 +639,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             }
             Edit::SavedList(_)
             | Edit::SavedSearch(_)
+            | Edit::Template(_)
             | Edit::NewRecord(_)
             | Edit::NewPart(_)
             | Edit::NewInstance(_)
@@ -797,13 +798,15 @@ fn batch_output(
             right: 0,
             finished: *last,
         },
-        RecordBatchCommand::Undo { batch, .. } => RecordSlice {
-            batch: *batch,
-            changed: Vec::new(),
-            left: Vec::new(),
-            right: 0,
-            finished: true,
-        },
+        RecordBatchCommand::Undo { batch, .. } | RecordBatchCommand::Empty { batch, .. } => {
+            RecordSlice {
+                batch: *batch,
+                changed: Vec::new(),
+                left: Vec::new(),
+                right: 0,
+                finished: true,
+            }
+        }
     })
 }
 
@@ -1918,6 +1921,15 @@ fn unmerged(batch: elzevir_domain::catalog::BatchId) -> elzevir_app::record_merg
     }
 }
 
+fn expression_added(of: WorkId) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::ExpressionAdded {
+        hub: elzevir_domain::catalog::HubId(7),
+        hub_title: "Dom Casmurro".to_owned(),
+        work: WorkId(of.0 + 902),
+        instance: InstanceId(904),
+    }
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
@@ -1926,6 +1938,9 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
     match edit {
         Edit::SavedList(change) => saved_list_output(change),
         Edit::SavedSearch(change) => saved_search_output(change),
+        Edit::Template(_) => {
+            CatalogOutput::TemplateChanged(elzevir_app::record_batches::TemplateId(7))
+        }
         Edit::Work(update) => work_updated(update.work),
         Edit::ConfirmIdentifier(change) => updated_instance(change.instance),
         Edit::ConfirmIdentifiers(changes) => {
@@ -2007,12 +2022,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             agent: update.agent,
             row_version: 2,
         },
-        Edit::NewExpression(new) => CatalogOutput::ExpressionAdded {
-            hub: elzevir_domain::catalog::HubId(7),
-            hub_title: "Dom Casmurro".to_owned(),
-            work: WorkId(new.of.0 + 902),
-            instance: InstanceId(904),
-        },
+        Edit::NewExpression(new) => expression_added(new.of),
         Edit::NewInstance(new) => CatalogOutput::InstanceAdded {
             work: new.work,
             instance: InstanceId(902),

@@ -14,7 +14,7 @@ use elzevir_app::item_list::{
     FormChoice, ItemList, ItemListChange, ItemResult, ListColumn, ListKind, ListLoans, ListSet,
     ListedOutcome,
 };
-use elzevir_app::item_status::{StatusKind, StatusName};
+use elzevir_app::item_status::{ItemStatusRefusal, StatusKind, StatusName};
 use elzevir_app::items::ItemColumn;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::ItemId;
@@ -521,6 +521,11 @@ fn result(t: &I18n, outcomes: &[ListedOutcome], missing: usize) -> ItemBatchResu
                         })
                         .collect::<Vec<_>>()
                         .join("; "),
+                ),
+                ItemResult::NotWithdrawn { because } => (
+                    2,
+                    "refused",
+                    t.get(ItemStatusRefusal::NotWithdrawn(*because).message_key()),
                 ),
                 ItemResult::Gone => (3, "gone", t.get("item-batches-gone-detail")),
             };

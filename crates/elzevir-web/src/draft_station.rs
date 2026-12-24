@@ -14,6 +14,7 @@ use elzevir_app::drafts::{
     SourceOutcome, TypedQuery,
 };
 use elzevir_app::server_test::TestStep;
+use elzevir_app::source_health::{Misconfigured, PauseReason};
 use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::ServerId;
 use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
@@ -225,6 +226,25 @@ pub(crate) fn silence(t: &I18n, why: NoAnswer) -> String {
             };
             t.get_numbers(key, &[("limit", NoAnswer::seconds(limit))])
         }
+        NoAnswer::Paused { why, left } => {
+            let why = t.get(match why {
+                PauseReason::Failures => "draft-paused-failures",
+                PauseReason::Blocked => "draft-paused-blocked",
+                PauseReason::AskedForLess => "draft-paused-less",
+            });
+            let minutes = NoAnswer::minutes(left);
+            let again = if minutes < 120 {
+                t.get_numbers("draft-again-minutes", &[("minutes", minutes)])
+            } else {
+                t.get_numbers("draft-again-hours", &[("hours", minutes / 60)])
+            };
+            format!("{why} {again}")
+        }
+        NoAnswer::Misconfigured(what) => t.get(match what {
+            Misconfigured::NoAddress => "draft-wrong-address",
+            Misconfigured::NotListening => "draft-wrong-port",
+            Misconfigured::Insecure => "draft-wrong-certificate",
+        }),
     }
 }
 

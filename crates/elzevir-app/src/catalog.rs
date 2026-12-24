@@ -156,6 +156,9 @@ pub enum CatalogCommand {
     /// Creates, renames, replaces or deletes a saved search
     /// (docs/specs/catalog/advanced-search.md, item 56).
     ChangeSavedSearch(crate::saved_searches::SavedSearchChange),
+    /// Creates, replaces, renames or deletes a template of a change of many records
+    /// (docs/specs/catalog/record-batches.md, items 42 to 46).
+    ChangeTemplate(Box<crate::record_batches::TemplateEdit>),
     /// Gives codes of the code tables their names, creating the missing ones
     /// (docs/specs/catalog/code-tables.md).
     NameCodes(Vec<NamedCode>),
@@ -1340,6 +1343,8 @@ pub enum CatalogOutput {
     SavedListChanged(crate::worklist::SavedListId),
     /// A saved search changed (docs/specs/catalog/advanced-search.md, item 56).
     SavedSearchChanged(crate::saved_searches::SavedSearchId),
+    /// A template of a change changed (docs/specs/catalog/record-batches.md, item 43).
+    TemplateChanged(crate::record_batches::TemplateId),
     /// Codes were named, counted per table in [`crate::codes::CodeTable::ALL`] order.
     CodesNamed([NamingCount; 4]),
     /// A registry changed; the row, when it was created, renamed or given contact data.
@@ -1502,6 +1507,9 @@ pub enum CatalogRefusal {
     /// A change of the saved searches was refused.
     #[error("saved search change refused: {0:?}")]
     SavedSearch(crate::saved_searches::SavedSearchRefusal),
+    /// A write of a template of a change was refused.
+    #[error("template refused: {0}")]
+    Template(crate::record_batches::TemplateRefusal),
     /// A native Item failed revalidation in the writer.
     #[error("item {position}{barcode}: {problem}", barcode = barcode_label(.barcode.as_deref()))]
     NativeItem {
