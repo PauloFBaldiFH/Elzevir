@@ -15,7 +15,7 @@ use elzevir_domain::catalog::{AgentId, AgentKind, SubjectKind};
 
 use super::{open, request, sign_in, start, status, submit, with_accounts};
 
-fn person(heading: &str) -> NewContribution {
+pub(super) fn person(heading: &str) -> NewContribution {
     NewContribution {
         kind: AgentKind::Person,
         heading: heading.to_owned(),
@@ -28,7 +28,7 @@ fn person(heading: &str) -> NewContribution {
     }
 }
 
-fn topic(heading: &str) -> NewSubject {
+pub(super) fn topic(heading: &str) -> NewSubject {
     NewSubject {
         kind: SubjectKind::Topic,
         heading: heading.to_owned(),
@@ -41,7 +41,7 @@ fn topic(heading: &str) -> NewSubject {
     }
 }
 
-fn record(
+pub(super) fn record(
     title: &str,
     contributions: Vec<NewContribution>,
     subjects: Vec<NewSubject>,
@@ -120,7 +120,12 @@ fn main_of(page: &str) -> &str {
 }
 
 /// The list at `path`, once the server's indexer has caught up with what it should find.
-fn listed(address: std::net::SocketAddr, cookie: &str, path: &str, expected: &str) -> String {
+pub(super) fn listed(
+    address: std::net::SocketAddr,
+    cookie: &str,
+    path: &str,
+    expected: &str,
+) -> String {
     let deadline = Instant::now() + Duration::from_secs(30);
     loop {
         let page = request(address, "GET", path, cookie, "");

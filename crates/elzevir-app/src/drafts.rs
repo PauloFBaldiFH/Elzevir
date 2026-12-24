@@ -359,6 +359,9 @@ pub enum SourceOutcome<D = Draft> {
         /// When the server sent it, for an answer kept from an earlier search
         /// (docs/specs/catalog/copy-cataloging.md, item 16).
         kept: Option<Timestamp>,
+        /// The fields the server does not search by, whose words were looked for in any
+        /// field (item 16e there).
+        loosened: Vec<DraftField>,
     },
     /// No answer within the time limit, or the connection failed.
     NoResponse(NoAnswer),

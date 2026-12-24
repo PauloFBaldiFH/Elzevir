@@ -15,6 +15,7 @@ use elzevir_app::unimarc::UnimarcCharset;
 use elzevir_marc::{Field, Limits, Record, RecordRef, marc8_to_utf8};
 
 use crate::ber::{BerError, Frame, Progress};
+use crate::manner::{MOST_ATTEMPTS, Manner, Unknown};
 use crate::z3950::{self, Diagnostic, Pdu, PresentRecord};
 use crate::{Answer, Credentials, Page};
 
@@ -83,6 +84,8 @@ pub(crate) enum Stop {
     Refused(String),
     /// The same, from a server that says it cannot answer for now.
     Busy(String),
+    /// The same, from a server that does not know something of the search.
+    NotUnderstood(Unknown, String),
 }
 
 impl From<io::Error> for Stop {
@@ -104,6 +107,7 @@ pub(crate) fn ask(
     server: &Z3950Server,
     fields: &[(DraftField, &str)],
     page: u32,
+    manner: Manner,
 ) -> (Answer, Sign) {
     let started = Instant::now();
     let deadline = started.checked_add(server.timeout).unwrap_or(started);
@@ -111,17 +115,19 @@ pub(crate) fn ask(
         Ok(stream) => stream,
         Err(why) => return (Answer::NoResponse(why), Sign::Silent(why)),
     };
-    let answer = converse(&mut stream, server, fields, page);
+    let answer = converse(&mut stream, server, fields, page, manner);
     if !matches!(answer, Err(Stop::Silent(_))) {
         close(&mut stream);
     }
     match answer {
-        Ok(found) => (Answer::Found(found), Sign::Answered),
+        Ok((found, manner)) => (Answer::Found(found, manner), Sign::Answered),
         Err(Stop::Silent(kind)) => {
             let why = silent(TestStep::Search, kind, server.timeout);
             (Answer::NoResponse(why), Sign::Silent(why))
         }
-        Err(Stop::Refused(message)) => (Answer::Refused(message), Sign::Answered),
+        Err(Stop::Refused(message) | Stop::NotUnderstood(_, message)) => {
+            (Answer::Refused(message), Sign::Answered)
+        }
         Err(Stop::Busy(message)) => (Answer::Refused(message), Sign::AskedForLess(None)),
     }
 }
@@ -198,16 +204,18 @@ pub(crate) fn init(stream: &mut (impl Read + Write), server: &Z3950Server) -> Re
     }
 }
 
-/// The search of the filled `fields`: how many records it found.
+/// The search of the filled `fields`, with the attributes `settings` gives them: how many
+/// records it found.
 pub(crate) fn search(
     stream: &mut (impl Read + Write),
     server: &Z3950Server,
     fields: &[(DraftField, &str)],
+    settings: &QuerySettings,
 ) -> Result<u64, Stop> {
     stream.write_all(&z3950::search_request_of(
         &server.databases,
         fields,
-        &server.query,
+        settings,
     ))?;
     match read_pdu(stream)? {
         Pdu::SearchResponse {
@@ -231,11 +239,62 @@ fn said(server: &Z3950Server, diagnostic: Diagnostic) -> Stop {
         addinfo,
         ..diagnostic
     };
-    if shown.condition == TEMPORARY_ERROR {
+    if let Some(unknown) = shown.unknown() {
+        Stop::NotUnderstood(unknown, shown.message())
+    } else if shown.condition == TEMPORARY_ERROR {
         Stop::Busy(shown.message())
     } else {
         Stop::Refused(shown.message())
     }
+}
+
+/// The search in the way `manner` says and, while the server does not understand it, more
+/// simply: how many records it found, and the way it was understood (docs/specs/catalog/
+/// copy-cataloging.md, item 16e).
+fn understood(
+    stream: &mut (impl Read + Write),
+    server: &Z3950Server,
+    fields: &[(DraftField, &str)],
+    mut manner: Manner,
+) -> Result<(u64, Manner), Stop> {
+    let mut refusal = None;
+    for _ in 0..MOST_ATTEMPTS {
+        let simpler;
+        let settings = if manner == Manner::default() {
+            &server.query
+        } else {
+            simpler = server.query.simpler(manner.plain, &manner.in_any);
+            &simpler
+        };
+        match search(stream, server, fields, settings) {
+            Ok(total) => return Ok((total, manner)),
+            Err(Stop::NotUnderstood(unknown, message)) => {
+                let next = manner.simpler(&unknown, fields, |field| index_of(server, field));
+                // The first refusal is the one of the search as it was set up.
+                let first = refusal.get_or_insert(message).clone();
+                let Some(next) = next else {
+                    return Err(Stop::Refused(first));
+                };
+                manner = next;
+            }
+            // A server that leaves after its refusal did answer.
+            Err(stop) => return Err(refusal.map_or(stop, Stop::Refused)),
+        }
+    }
+    Err(Stop::Refused(refusal.unwrap_or_default()))
+}
+
+/// The index of `server` for `field`, as its refusal names it, unless it is the one for any
+/// field.
+fn index_of(server: &Z3950Server, field: DraftField) -> Option<String> {
+    let index = |field| {
+        let attributes = server.query.of(field);
+        attributes
+            .into_iter()
+            .find_map(|(kind, value)| (kind == 1).then_some(value))
+    };
+    let own = index(field)?;
+    (Some(own) != index(DraftField::Any)).then(|| own.to_string())
 }
 
 /// Init, Search and, while the page lacks records, Present.
@@ -244,9 +303,10 @@ fn converse(
     server: &Z3950Server,
     fields: &[(DraftField, &str)],
     page: u32,
-) -> Result<Page, Stop> {
+    manner: Manner,
+) -> Result<(Page, Manner), Stop> {
     init(stream, server)?;
-    let total = search(stream, server, fields)?;
+    let (total, manner) = understood(stream, server, fields, manner)?;
     let mut found = Page::new(page, total);
     // A page past the total asks for nothing more (item 20). A server sends only what fits
     // its message size, so the rest is asked for again (item 18a).
@@ -263,7 +323,7 @@ fn converse(
             Err(stop) => return Err(stop),
         }
     }
-    Ok(found)
+    Ok((found, manner))
 }
 
 /// One Present of `count` records from position `start`: the readable ones and how many
