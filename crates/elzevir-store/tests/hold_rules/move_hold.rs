@@ -120,6 +120,7 @@ impl Queue {
                 at: AT.parse().unwrap(),
                 returned: None,
                 at_desk: false,
+                fill_hold: false,
             })),
         ) else {
             panic!("not checked in");

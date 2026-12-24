@@ -164,6 +164,7 @@ mod label_designs;
 mod label_print;
 mod label_print_defaults;
 mod label_ranges;
+mod language_settings;
 mod late_orders;
 mod library_list_adding;
 mod library_lists;
@@ -275,6 +276,7 @@ mod report_studio;
 mod reports;
 mod repository;
 mod repository_staff;
+mod return_claims;
 mod return_when;
 mod saved_searches;
 mod screens;
@@ -303,6 +305,7 @@ mod suggestion_page;
 mod suggestion_worklist;
 mod suspension_reason;
 mod system_map;
+mod tasks;
 mod titles_to_catalog;
 mod trail_lines;
 mod transfer_limits;
@@ -501,6 +504,7 @@ pub struct AppState {
     switch_previews: Option<koha_switch::preview::Previews>,
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
+    tasks: Option<tasks::Ports>,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
     recovery: Option<Arc<patron_recovery::Recovery>>,
     registration: Option<Arc<patron_registration::Registration>>,
@@ -611,6 +615,8 @@ pub struct AppState {
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
     loan_notes: Option<Arc<dyn elzevir_app::loan_notes::LoanNotes>>,
+    /// What patrons say they already returned (return-claims.md).
+    return_claims: Option<Arc<dyn elzevir_app::return_claims::ReturnClaimReader>>,
     /// The patrons' answers to the privacy policy (privacy-policy-consent.md).
     policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
     own_enrolments: Option<Arc<dyn elzevir_app::self_renewal::OwnEnrolments>>,
@@ -777,6 +783,7 @@ impl AppState {
             switch_previews: None,
             calendar: None,
             notices: None,
+            tasks: None,
             phone: None,
             recovery: None,
             registration: None,
@@ -840,6 +847,7 @@ impl AppState {
             messages: None,
             erasures: None,
             loan_notes: None,
+            return_claims: None,
             policy_answers: None,
             own_enrolments: None,
             patron_batches: None,
@@ -952,6 +960,18 @@ impl AppState {
     #[must_use]
     pub fn with_notices(mut self, queue: Arc<dyn elzevir_app::notices::NoticeQueue>) -> Self {
         self.notices = Some(queue);
+        self
+    }
+
+    /// Connects what the server does by itself (docs/specs/operations/tasks.md). Without it
+    /// its pages answer 404.
+    #[must_use]
+    pub fn with_tasks(
+        mut self,
+        history: Arc<dyn elzevir_app::tasks::TaskHistory>,
+        runner: Arc<dyn elzevir_app::tasks::TaskRunner>,
+    ) -> Self {
+        self.tasks = Some(tasks::Ports { history, runner });
         self
     }
 
@@ -1601,6 +1621,17 @@ impl AppState {
         self
     }
 
+    /// Lets the staff hear what patrons say they already returned
+    /// (docs/specs/circulation/return-claims.md). Without them the pages answer 404.
+    #[must_use]
+    pub fn with_return_claims(
+        mut self,
+        claims: Arc<dyn elzevir_app::return_claims::ReturnClaimReader>,
+    ) -> Self {
+        self.return_claims = Some(claims);
+        self
+    }
+
     /// Connects the patrons' requests to erase their data
     /// (docs/specs/opac/patron-account.md, items 79 to 83). Without them the Privacy page
     /// does not offer it and the staff list has none.
@@ -1995,12 +2026,14 @@ fn patron_routes() -> Router<AppState> {
             )),
         )
         .merge(patron_batches::routes())
+        .route("/idioma", post(opac_language::choose))
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())
         .merge(opac_hold_pickup::routes())
         .merge(opac_loan_note::routes())
         .merge(loan_notes::routes())
+        .merge(return_claims::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
@@ -2173,6 +2206,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/aparencia/icone/remover",
             post(appearance_images::remove_icon),
+        )
+        .route(
+            "/equipe/admin/aparencia/idiomas",
+            post(language_settings::save),
         )
         .route(
             "/equipe/admin/aparencia/carrossel",
@@ -2784,6 +2821,7 @@ fn admin_routes() -> Router<AppState> {
         )
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
+        .merge(tasks::routes())
         .merge(serial_routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))

@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The daily run that tells patrons their enrolment is about to end, and the category that
-//! requires it (docs/specs/circulation/expiry-notices.md).
+//! The daily run that tells patrons their enrolment is about to end, the category that
+//! requires it (docs/specs/circulation/expiry-notices.md) and the message to who renewed
+//! their own (docs/specs/circulation/self-renewal.md, items 13 and 14).
 
 use elzevir_app::circulation_rules::CirculationOutput;
 use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
+use elzevir_app::tasks::Task;
 use elzevir_domain::due_notice::Transports;
 use elzevir_domain::expiry_notice::{Reach, ends_to_tell, ways};
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
-use elzevir_domain::patron::PatronCategoryId;
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::policy::CirculationPolicy;
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -21,9 +23,9 @@ use crate::patrons::refused;
 use crate::{CommandFailed, StoreError};
 
 /// The run's name in `daily_runs`.
-pub(crate) const RUN: &str = "expiry_notices";
+pub(crate) const RUN: &str = Task::ExpiryNotices.as_str();
 
-/// A patron whose enrolment ends on a day the run looks at.
+/// The last day of a patron's enrolment, and how a message about it reaches them.
 struct Ending {
     patron: i64,
     branch: i64,
@@ -57,26 +59,46 @@ impl Ending {
     }
 }
 
+/// The columns [`read`] reads, of the patrons that `$which` keeps.
+macro_rules! enrolments {
+    ($which:literal) => {
+        concat!(
+            "SELECT p.id, p.branch_id, p.expires, p.email, p.mobile_number, c.tell_enrolment_end,
+                    d.email, d.sms, p.second_email
+             FROM patrons p
+             JOIN patron_categories c ON c.id = p.category_id
+             LEFT JOIN due_notice_preferences d
+                 ON d.patron_id = p.id AND d.kind = 'MEMBERSHIP_EXPIRY'
+             WHERE p.anonymized_at IS NULL AND ",
+            $which,
+            " ORDER BY p.id"
+        )
+    };
+}
+
 /// The patrons whose enrolment ends from `first` to `last`.
 fn ending(connection: &Connection, (first, last): (Date, Date)) -> rusqlite::Result<Vec<Ending>> {
+    read(
+        connection,
+        enrolments!("p.expires BETWEEN ?1 AND ?2"),
+        params![first.to_string(), last.to_string()],
+    )
+}
+
+fn read(
+    connection: &Connection,
+    sql: &str,
+    params: impl rusqlite::Params,
+) -> rusqlite::Result<Vec<Ending>> {
     let given = |value: Option<String>| {
         value
             .map(|value| value.trim().to_owned())
             .filter(|value| !value.is_empty())
     };
     let choice = crate::notice_destinations::notice_email(connection)?;
-    let mut statement = connection.prepare_cached(
-        "SELECT p.id, p.branch_id, p.expires, p.email, p.mobile_number, c.tell_enrolment_end,
-                d.email, d.sms, p.second_email
-         FROM patrons p
-         JOIN patron_categories c ON c.id = p.category_id
-         LEFT JOIN due_notice_preferences d
-             ON d.patron_id = p.id AND d.kind = 'MEMBERSHIP_EXPIRY'
-         WHERE p.expires BETWEEN ?1 AND ?2 AND p.anonymized_at IS NULL
-         ORDER BY p.id",
-    )?;
+    let mut statement = connection.prepare_cached(sql)?;
     statement
-        .query_map(params![first.to_string(), last.to_string()], |row| {
+        .query_map(params, |row| {
             let wanted: (Option<bool>, Option<bool>) = (row.get(6)?, row.get(7)?);
             let (first, second): (Option<String>, Option<String>) = (row.get(3)?, row.get(8)?);
             Ok(Ending {
@@ -93,6 +115,56 @@ fn ending(connection: &Connection, (first, last): (Date, Date)) -> rusqlite::Res
             })
         })?
         .collect()
+}
+
+/// Queues a message of `kind` about `ending` by each way it goes; how many.
+fn insert(
+    connection: &Connection,
+    ending: &Ending,
+    kind: NoticeTextKind,
+    (channel, at): (bool, &Zoned),
+) -> rusqlite::Result<usize> {
+    let ways = ending.destinations(channel);
+    for (transport, to) in &ways {
+        connection.execute(
+            "INSERT INTO notices (patron_id, kind, branch_id, transport, to_address, day,
+                                  created_at, expires)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                ending.patron,
+                kind.as_str(),
+                ending.branch,
+                transport.as_str(),
+                to,
+                at.date().to_string(),
+                at.to_string(),
+                ending.expires
+            ],
+        )?;
+    }
+    Ok(ways.len())
+}
+
+/// Queues the message that says until when the enrolment `patron` has just renewed goes: by
+/// the ways of the notice that it was about to end, and as if their category required it for
+/// who chose none (docs/specs/circulation/self-renewal.md, items 13 and 14).
+///
+/// Koha: `Koha::REST::V1::Patrons::SelfRenewal::submit`, letter `MEMBERSHIP_RENEWED`.
+pub(crate) fn queue_renewed(
+    connection: &Connection,
+    patron: PatronId,
+    (channel, at): (bool, &Zoned),
+) -> rusqlite::Result<()> {
+    for mut renewed in read(connection, enrolments!("p.id = ?1"), [patron.0])? {
+        renewed.required = true;
+        insert(
+            connection,
+            &renewed,
+            NoticeTextKind::EnrolmentRenewed,
+            (channel, at),
+        )?;
+    }
+    Ok(())
 }
 
 /// Queues the notices of the day; the number queued.
@@ -122,24 +194,8 @@ fn queue(
     };
     let mut queued = 0;
     for ending in ending(connection, ends)? {
-        for (transport, to) in ending.destinations(channel) {
-            connection.execute(
-                "INSERT INTO notices (patron_id, kind, branch_id, transport, to_address, day,
-                                      created_at, expires)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
-                params![
-                    ending.patron,
-                    NoticeTextKind::EnrolmentEnding.as_str(),
-                    ending.branch,
-                    transport.as_str(),
-                    to,
-                    today.to_string(),
-                    at.to_string(),
-                    ending.expires
-                ],
-            )?;
-            queued += 1;
-        }
+        let kind = NoticeTextKind::EnrolmentEnding;
+        queued += insert(connection, &ending, kind, (channel, at))?;
     }
     Ok(queued)
 }

@@ -11,6 +11,7 @@ use elzevir_app::age_moves::{AgeMovesDone, move_by_age};
 use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::patrons::{PatronCommand, PatronDeskError, PatronOutput};
+use elzevir_app::tasks::TaskEnd;
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_store::ElzevirStore;
 
@@ -22,15 +23,18 @@ pub(crate) async fn run(
     at: &jiff::Zoned,
     waiting: Option<PatronCategoryId>,
     instance: &str,
-) {
+) -> TaskEnd {
     let (store, at) = (Arc::clone(store), at.clone());
     let done = tokio::task::spawn_blocking(move || moved(&store, &at, waiting)).await;
-    match done {
-        // A run that moves nobody is the usual case and stays out of the log.
-        Ok(Ok(AgeMovesDone { moved: 0, .. })) => {}
-        Ok(Ok(done)) => logging::emit(instance, Event::PatronsMovedByAge(Some(done))),
-        Ok(Err(_)) | Err(_) => logging::emit(instance, Event::PatronsMovedByAge(None)),
+    let Ok(Ok(done)) = done else {
+        logging::emit(instance, Event::PatronsMovedByAge(None));
+        return TaskEnd::FAILED;
+    };
+    // A run that moves nobody is the usual case and stays out of the log.
+    if done.moved > 0 {
+        logging::emit(instance, Event::PatronsMovedByAge(Some(done)));
     }
+    TaskEnd::done(done.moved).leaving(done.staying)
 }
 
 fn moved(
