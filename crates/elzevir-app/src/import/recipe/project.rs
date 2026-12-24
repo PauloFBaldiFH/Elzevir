@@ -16,6 +16,7 @@
 //! points 3 to 5 and 7); those of the N:1 and N:N shapes are read from a
 //! link index, whose keys [`super::link_keys`] gives.
 //! Nothing here reads or writes the catalog.
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 use sha2::{Digest, Sha256};
@@ -919,7 +920,7 @@ impl<'r> ItemProjector<'r> {
             .iter()
             .map(|&(index, header)| {
                 let value = present(columns.get(index)?, cells.get(index)?)?;
-                Some([header, value])
+                Some([Cow::Borrowed(header), value])
             })
             .collect::<Option<Vec<_>>>()?;
         serde_json::to_string(&pairs).ok()
@@ -988,7 +989,7 @@ pub(super) fn identity(columns: &[Column], key: &[usize], cells: &[String]) -> O
             let index = position.checked_sub(1)?;
             let column = columns.get(index)?;
             let value = present(column, cells.get(index)?)?;
-            Some([column.header.as_str(), value])
+            Some([Cow::Borrowed(column.header.as_str()), value])
         })
         .collect::<Option<Vec<_>>>()?;
     // An array of string pairs serializes the same way every time.

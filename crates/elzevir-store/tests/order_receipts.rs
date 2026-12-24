@@ -1494,6 +1494,42 @@ fn the_first_copy_received_puts_the_title_before_who_catalogs_it() {
     assert_eq!(library.to_catalog(), []);
 }
 
+/// Items 24 and 26: a gift of the title and an order of it, whichever came first.
+#[test]
+fn a_gift_of_the_title_counts_beside_its_orders() {
+    let library = library();
+    library.line(1, 1, 5, false);
+    library.items_on_order(1);
+    let accepted = "INSERT INTO gift_entries (id, kind, branch_id, received_on)
+                        SELECT 1, 'gift', min(id), '2027-01-02' FROM branches;
+                    INSERT INTO gift_titles (id, entry_id, title, copies, decision, decided_on,
+                        instance_id)
+                        VALUES (1, 1, 'Romance fictício', 1, 'accepted', '2027-01-02', 10);";
+    let split = library
+        .received(LineReceipt {
+            items: vec![ItemId(21)],
+            ..receipt(1, 1, 1, "29.99")
+        })
+        .split
+        .unwrap();
+    let waiting = [(10, "2027-01-05".to_owned(), 0)];
+    assert_eq!(library.to_catalog(), waiting);
+    // The gift accepted since keeps the title on the list when the receipt is undone.
+    library.connection().execute_batch(accepted).unwrap();
+    library.undone(split, ItemStatusChange::Unchanged);
+    assert_eq!(library.to_catalog(), waiting);
+    // And once the title was cataloged as a gift, the order does not bring it back.
+    library
+        .connection()
+        .execute("DELETE FROM instances_to_catalog", [])
+        .unwrap();
+    library.received(LineReceipt {
+        items: vec![ItemId(21)],
+        ..receipt(1, 3, 1, "29.99")
+    });
+    assert_eq!(library.to_catalog(), []);
+}
+
 /// Item 24: what the library already had, and what its serials work uses, do not wait.
 #[test]
 fn a_title_the_library_already_had_does_not_wait_for_cataloging() {

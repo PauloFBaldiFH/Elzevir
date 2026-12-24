@@ -17,6 +17,8 @@
 {% endfor %}</g>{% endfor %}{% for one in names %}<text x="{{ one.x }}" y="240" text-anchor="{{ one.anchor }}">{{ one.text }}</text>{% endfor %}</svg></div>
 {%- when ChartShape::Nothing(why) %}<p>{{ why }}</p>{% endmatch %}
 {% for note in chart.notes %}<p>{{ note }}</p>{% endfor %}</figure>{% endmacro %}
+{# A cell, which opens the rows it is made of in another tab when it has some. #}
+{% macro number(cell) %}{% if let Some(opens) = cell.opens %}<button name="cell" value="{{ opens }}" formaction="/equipe/relatorios/estudio/lista" formtarget="_blank">{{ cell.text }}</button>{% else %}{{ cell.text }}{% endif %}{% endmacro %}
 {# A page of a report that ran, with its sizes, its order, and its files. #}
 {% macro lines(result, csrf, action, t) %}<section id="report-lines"><h2>{{ t.get("studio-run-result") }}</h2>
 <p role="status" tabindex="-1" autofocus>{{ result.count }}</p>
@@ -24,6 +26,7 @@
 {% if !result.lines.is_empty() %}<form method="post" id="report-lines-form" action="{{ action }}">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="sorted" value="{{ result.sort }}">
 {% for (name, value) in result.answers %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+{% for (name, value) in result.carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
 <div class="studio-bar">
 <label>{{ t.get("studio-lines-per-page") }} <select name="size">{% for (size, chosen) in result.sizes %}<option{% if *chosen %} selected{% endif %}>{{ size }}</option>{% endfor %}</select></label>
 <button>{{ t.get("studio-lines-show") }}</button>
@@ -39,10 +42,11 @@
 <label><input type="checkbox" name="csv_bom" value="true"{% if csv.bom %} checked{% endif %}> {{ t.get("studio-csv-bom") }}</label></fieldset>
 </details>{% endif %}
 {% if let Some(chart) = result.chart %}{% call drawn(chart, t) %}{% endcall %}{% endif %}
+{% if let Some(opens) = result.opens %}<p>{{ opens }}</p>{% endif %}{% if let Some(apart) = result.apart %}<p>{{ apart }}</p>{% endif %}
 <div class="report-table"><table class="report-lines">
 <thead><tr>{% for heading in result.headings %}<th scope="col"{% if let Some(sorted) = heading.sorted %} aria-sort="{{ sorted }}"{% endif %}>
 {%- if let Some(sorts) = heading.sorts %}<button name="sort" value="{{ sorts }}">{{ heading.text }}{% if let Some(sorted) = heading.sorted %} <span aria-hidden="true">{% if *sorted == "ascending" %}▲{% else %}▼{% endif %}</span>{% endif %}</button>{% else %}{{ heading.text }}{% endif -%}
 </th>{% endfor %}</tr></thead>
-<tbody>{% for line in result.lines %}<tr>{% for cell in line %}<td>{{ cell }}</td>{% endfor %}</tr>
+<tbody>{% for line in result.lines %}<tr>{% for cell in line %}<td>{% call number(cell) %}{% endcall %}</td>{% endfor %}</tr>
 {% endfor %}</tbody>{% if !result.totals.is_empty() %}
-<tfoot><tr>{% for cell in result.totals %}{% if loop.first %}<th scope="row">{{ cell }}</th>{% else %}<td>{{ cell }}</td>{% endif %}{% endfor %}</tr></tfoot>{% endif %}</table></div></form>{% endif %}</section>{% endmacro %}
+<tfoot><tr>{% for cell in result.totals %}{% if loop.first %}<th scope="row">{% call number(cell) %}{% endcall %}</th>{% else %}<td>{% call number(cell) %}{% endcall %}</td>{% endif %}{% endfor %}</tr></tfoot>{% endif %}</table></div></form>{% endif %}</section>{% endmacro %}

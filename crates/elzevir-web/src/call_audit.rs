@@ -14,7 +14,7 @@ use elzevir_app::call_number::{
     Classed, ItemParts, Profile, SavedVolume, ShelfArea, ShelfMatch, ShelfProbe, Standing, Tables,
     automatic_profile, check,
 };
-use elzevir_app::catalog::{CatalogOutput, CatalogRefusal, CodeLists, NewRecord};
+use elzevir_app::catalog::{CatalogOutput, CatalogReadError, CatalogRefusal, CodeLists, NewRecord};
 use elzevir_app::editing::{Edit, EditFailed};
 use elzevir_app::export::RecordSource;
 use elzevir_app::item_list::{FoundItem, ItemList, ListKind, ListLine};
@@ -147,6 +147,48 @@ struct Book {
     kept: HashSet<ItemId>,
 }
 
+/// From how many books on a number is common, such as the `F` of all the fiction of a library.
+const COMMON: i64 = 20;
+
+/// The books with one number, asked once for all the Items that have it when they are many:
+/// asked again for each, a check of 1,000 of 10,000 such books took minutes.
+#[derive(Default)]
+pub(super) struct SharedNumbers(BTreeMap<ShelfProbe, ShelfMatch>);
+
+impl SharedNumbers {
+    /// How many other books have the number of `probe`, and one of them. `holds` says that the
+    /// book of `instance` is one of those that have it.
+    pub(super) fn others(
+        &mut self,
+        items: &dyn ItemGridSource,
+        instance: InstanceId,
+        probe: ShelfProbe,
+        holds: bool,
+    ) -> Result<Option<(i64, String)>, CatalogReadError> {
+        // The example of a common number may be the book itself: then it asks for another.
+        if let Some(common) = self.0.get(&probe)
+            && common.instance != instance.0
+        {
+            return Ok(Some((
+                common.count - i64::from(holds),
+                common.title.clone(),
+            )));
+        }
+        let found = items.shelf_matches(instance, std::slice::from_ref(&probe))?;
+        let found = found.concat();
+        let count = found.iter().map(|found| found.count).sum::<i64>();
+        let Some(first) = found.into_iter().next() else {
+            return Ok(None);
+        };
+        let title = first.title.clone();
+        if count >= COMMON {
+            let count = count + i64::from(holds);
+            self.0.insert(probe, ShelfMatch { count, ..first });
+        }
+        Ok(Some((count, title)))
+    }
+}
+
 /// What the reading takes from.
 struct Sources<'a> {
     t: &'a I18n,
@@ -174,7 +216,13 @@ impl Sources<'_> {
     }
 
     /// The Item beside the profile named `asked`, or the one it takes when that is empty.
-    fn line(&self, book: &Book, found: FoundItem, asked: &str) -> Result<Line, ()> {
+    fn line(
+        &self,
+        book: &Book,
+        found: FoundItem,
+        asked: &str,
+        numbers: &mut SharedNumbers,
+    ) -> Result<Line, ()> {
         let t = self.t;
         // An Item deleted between the two readings has no fields left.
         let fields = book.fields.get(&found.item);
@@ -219,8 +267,7 @@ impl Sources<'_> {
         let area = chosen.map_or(ShelfArea::Library, |(_, profile)| profile.shelf);
         let shared = match shelf_probe(area, saved, &home, &collection) {
             Ok(probe) if !saved.is_empty() => {
-                let found = self.items.shelf_matches(found.instance, &[probe]);
-                self.shared(&found.map_err(drop)?.concat())
+                self.shared(found.instance, probe, found.status.withdrawn != 0, numbers)?
             }
             _ => String::new(),
         };
@@ -245,15 +292,26 @@ impl Sources<'_> {
     }
 
     /// The other books with the same number, by the first of them.
-    fn shared(&self, matches: &[ShelfMatch]) -> String {
-        let Some(first) = matches.first() else {
-            return String::new();
+    fn shared(
+        &self,
+        instance: InstanceId,
+        probe: ShelfProbe,
+        withdrawn: bool,
+        numbers: &mut SharedNumbers,
+    ) -> Result<String, ()> {
+        // A withdrawn Item is not on the shelf, so it does not say whether its book is.
+        let others = if withdrawn {
+            SharedNumbers::default().others(self.items, instance, probe, false)
+        } else {
+            numbers.others(self.items, instance, probe, true)
         };
-        let count = matches.iter().map(|found| found.count).sum::<i64>();
-        self.t.get_texts(
-            "call-audit-shared-with",
-            &[("count", &count.to_string()), ("title", &first.title)],
-        )
+        Ok(others
+            .map_err(drop)?
+            .map_or_else(String::new, |(count, title)| {
+                let count = count.to_string();
+                let texts = [("count", count.as_str()), ("title", title.as_str())];
+                self.t.get_texts("call-audit-shared-with", &texts)
+            }))
     }
 }
 
@@ -283,6 +341,7 @@ fn read(
         tables: &tables,
     };
     let mut books = HashMap::new();
+    let mut numbers = SharedNumbers::default();
     let (mut lines, mut missing) = (Vec::new(), Vec::new());
     let listed = list.map(|list| ports.items.listed_items(list));
     for line in listed.transpose().map_err(drop)?.unwrap_or_default() {
@@ -297,7 +356,7 @@ fn read(
                 };
                 let record = book.record.as_ref();
                 if classed.is_none_or(|choice| record.is_some_and(|record| choice.holds(record))) {
-                    lines.push(from.line(book, item, asked)?);
+                    lines.push(from.line(book, item, asked, &mut numbers)?);
                 }
             }
         }

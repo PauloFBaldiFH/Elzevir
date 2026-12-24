@@ -234,8 +234,8 @@ fn obstacle(
     };
     // The Items this batch already wrote are on the shelf too: two books of the batch do not
     // get one number.
-    let taken = crate::shelf::matches_in(connection, found.instance, &[probe])?;
-    Ok((!taken.concat().is_empty()).then_some(CallObstacle::Taken))
+    let taken = crate::shelf::taken(connection, found.instance, &probe)?;
+    Ok(taken.then_some(CallObstacle::Taken))
 }
 
 fn set_number(

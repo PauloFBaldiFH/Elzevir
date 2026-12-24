@@ -28,8 +28,8 @@ fn attribute(tag: &str, name: &str) -> Option<String> {
     Some(value.replace("&#38;", "&"))
 }
 
-/// What a browser sends when the button with this text is pressed.
-fn pressed(page: &str, button: &str) -> String {
+/// What a browser sends when the button with this text is pressed, or the number at this place.
+pub(super) fn pressed(page: &str, button: &str) -> String {
     let form = page.split_once(r#"id="report-lines-form""#).unwrap().1;
     let form = form.split_once("</form>").unwrap().0;
     let mut fields = Vec::new();
@@ -45,7 +45,11 @@ fn pressed(page: &str, button: &str) -> String {
             "input" if !tag.contains(r#"type="checkbox""#) || tag.ends_with(" checked") => {
                 send(attribute(tag, "value"));
             }
-            "button" if text.trim() == button => {
+            "button"
+                if text.trim() == button
+                    || (attribute(tag, "name").as_deref() == Some("cell")
+                        && attribute(tag, "value").as_deref() == Some(button)) =>
+            {
                 send(attribute(tag, "value"));
                 found = true;
             }

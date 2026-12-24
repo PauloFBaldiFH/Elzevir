@@ -5,11 +5,13 @@
 
 use std::collections::BTreeMap;
 
+use elzevir_domain::language::Language;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind, checked_text};
 use elzevir_domain::suggestion::SuggestionDecision;
 
 use super::dump::{Row, Table};
 use super::{KohaPlan, number, text};
+use crate::koha_languages::language_of;
 
 /// A row of `letter` of the acquisitions modules, as the dump has it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,7 +43,7 @@ pub enum LetterLeftOut {
     Branch,
     /// It is for another transport than e-mail.
     Transport,
-    /// It is for one language.
+    /// It is for one language Elzevir has no interface in, or that Koha did not use.
     Language,
     /// Elzevir has no notice for its code.
     NoNotice,
@@ -58,6 +60,9 @@ pub enum LetterLeftOut {
 pub struct LettersPlan {
     /// The texts, with Koha's key, one per notice.
     pub texts: Vec<(u64, NoticeTextKind, NoticeText)>,
+    /// The texts of a language, with Koha's key, one per notice and language: none unless
+    /// `TranslateNotices` was on (docs/specs/opac/language.md, item 27).
+    pub translations: Vec<(u64, NoticeTextKind, Language, NoticeText)>,
     /// The letters left out, with Koha's key, module and code.
     pub left: Vec<(u64, String, String, LetterLeftOut)>,
 }
@@ -123,16 +128,37 @@ impl KohaPlan {
     pub fn letters_plan(&self) -> LettersPlan {
         let mut plan = LettersPlan::default();
         for letter in &self.letters {
-            match letter_text(letter) {
-                Ok((kind, text)) => plan.texts.push((letter.id, kind, text)),
-                Err(why) => {
-                    plan.left
-                        .push((letter.id, letter.module.clone(), letter.code.clone(), why));
-                }
+            let language = Some(letter.language.as_str())
+                .filter(|code| self.notices_by_language && *code != "default")
+                .and_then(language_of);
+            let answer = match language {
+                None => letter_text(letter).map(|(kind, text)| {
+                    plan.texts.push((letter.id, kind, text));
+                }),
+                Some(language) => translated_letter(letter).and_then(|(kind, text)| {
+                    let mut written = plan.translations.iter();
+                    if written.any(|(_, known, spoken, _)| (*known, *spoken) == (kind, language)) {
+                        return Err(LetterLeftOut::Language);
+                    }
+                    plan.translations.push((letter.id, kind, language, text));
+                    Ok(())
+                }),
+            };
+            if let Err(why) = answer {
+                plan.left
+                    .push((letter.id, letter.module.clone(), letter.code.clone(), why));
             }
         }
         plan
     }
+}
+
+/// [`letter_text`] of a letter of one language, read as the one of every language is.
+fn translated_letter(letter: &KohaLetter) -> Result<(NoticeTextKind, NoticeText), LetterLeftOut> {
+    letter_text(&KohaLetter {
+        language: "default".to_owned(),
+        ..letter.clone()
+    })
 }
 
 /// The notice and text a letter becomes, or why it does not come.

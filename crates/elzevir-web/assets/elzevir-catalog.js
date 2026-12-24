@@ -2575,6 +2575,25 @@ document.addEventListener("keydown", (event) => {
   }
 }, true);
 
+// A moment in the viewer's own time, written as the library chose, or as the language does
+// while it has not (docs/specs/opac/written-forms.md, item 4).
+function writtenMoment(at) {
+  const { dateForm, timeForm } = document.documentElement.dataset;
+  const language = document.documentElement.lang || undefined;
+  if (!dateForm && !timeForm) return at.toLocaleString(language, { dateStyle: "short", timeStyle: "short" });
+  const two = (number) => String(number).padStart(2, "0");
+  const [day, month, year] = [two(at.getDate()), two(at.getMonth() + 1), String(at.getFullYear())];
+  const date = {
+    dmy: `${day}/${month}/${year}`, dmy_dots: `${day}.${month}.${year}`,
+    mdy: `${month}/${day}/${year}`, ymd: `${year}-${month}-${day}`,
+  }[dateForm] ?? at.toLocaleDateString(language, { dateStyle: "short" });
+  const hour = at.getHours();
+  const time = timeForm === "12"
+    ? `${two(hour % 12 || 12)}:${two(at.getMinutes())} ${hour < 12 ? "AM" : "PM"}`
+    : `${two(hour)}:${two(at.getMinutes())}`;
+  return `${date} ${time}`;
+}
+
 // The History of the focused block (historico.md): read from the server the first time
 // it is shown; the times the server wrote in UTC are shown in the viewer's own time.
 document.addEventListener("click", async (event) => {
@@ -2598,7 +2617,7 @@ document.addEventListener("click", async (event) => {
   }
   for (const time of target.querySelectorAll("time[datetime]")) {
     const at = new Date(time.getAttribute("datetime"));
-    if (!Number.isNaN(at.getTime())) time.textContent = at.toLocaleString(document.documentElement.lang || undefined, { dateStyle: "short", timeStyle: "short" });
+    if (!Number.isNaN(at.getTime())) time.textContent = writtenMoment(at);
   }
 });
 
@@ -3431,6 +3450,7 @@ class ItemGridElement extends HTMLElement {
   key(event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    if (event.altKey && event.code === "KeyI") return; // the help of the header
     if (this.callTools && event.key === "Escape" && this.numberPreview) {
       event.preventDefault();
       event.stopPropagation();
