@@ -28,6 +28,7 @@ mod authority_in_work;
 mod authority_linking;
 mod authority_list;
 mod authority_merge;
+mod authority_routes;
 mod authority_station;
 mod authority_unlink;
 mod authority_unmerging;
@@ -118,6 +119,8 @@ mod fund_form;
 mod fund_uses;
 mod funds;
 mod generated;
+mod gift_titles;
+mod gifts;
 mod history;
 mod hold_fee_texts;
 mod hold_history;
@@ -167,12 +170,14 @@ mod label_designs;
 mod label_print;
 mod label_print_defaults;
 mod label_ranges;
+mod language_settings;
 mod late_orders;
 mod library_list_adding;
 mod library_lists;
 mod link_lines;
 mod loan_counts;
 mod loan_notes;
+mod loan_ports;
 mod loan_refusals;
 mod manual_entry;
 mod move_search;
@@ -288,6 +293,7 @@ mod security;
 mod see_references;
 mod self_renewal;
 mod serials;
+mod server_ports;
 mod service;
 mod session;
 mod shelf_inventory;
@@ -296,6 +302,7 @@ mod shelf_rules;
 mod shipments;
 mod short_notices;
 mod source_servers;
+mod source_stream;
 mod sru;
 mod staff;
 mod staff_account;
@@ -309,6 +316,7 @@ mod suggestion_page;
 mod suggestion_worklist;
 mod suspension_reason;
 mod system_map;
+mod tasks;
 mod title_holds;
 mod titles_to_catalog;
 mod trail_lines;
@@ -508,6 +516,7 @@ pub struct AppState {
     switch_previews: Option<koha_switch::preview::Previews>,
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
+    server: server_ports::ServerPorts,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
     recovery: Option<Arc<patron_recovery::Recovery>>,
     registration: Option<Arc<patron_registration::Registration>>,
@@ -522,6 +531,8 @@ pub struct AppState {
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
     /// The donors of the library (docs/specs/acquisitions/gifts.md).
     donors: Option<Arc<dyn elzevir_app::donors::Donors>>,
+    /// What enters the library without a purchase (docs/specs/acquisitions/gifts.md, item 17).
+    gifts: Option<Arc<dyn elzevir_app::gifts::Gifts>>,
     /// The baskets of orders (docs/specs/acquisitions/orders.md).
     baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
     /// The basket groups (docs/specs/acquisitions/orders.md, item 9).
@@ -617,9 +628,8 @@ pub struct AppState {
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
-    loan_notes: Option<Arc<dyn elzevir_app::loan_notes::LoanNotes>>,
-    /// What patrons say they already returned (return-claims.md).
-    return_claims: Option<Arc<dyn elzevir_app::return_claims::ReturnClaimReader>>,
+    /// What patrons say about their loans.
+    loan_words: loan_ports::LoanPorts,
     /// The patrons' answers to the privacy policy (privacy-policy-consent.md).
     policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
     own_enrolments: Option<Arc<dyn elzevir_app::self_renewal::OwnEnrolments>>,
@@ -786,6 +796,7 @@ impl AppState {
             switch_previews: None,
             calendar: None,
             notices: None,
+            server: server_ports::ServerPorts::default(),
             phone: None,
             recovery: None,
             registration: None,
@@ -796,6 +807,7 @@ impl AppState {
             budgets: None,
             vendors: None,
             donors: None,
+            gifts: None,
             baskets: None,
             basket_groups: None,
             order_lines: None,
@@ -848,8 +860,7 @@ impl AppState {
             details: None,
             messages: None,
             erasures: None,
-            loan_notes: None,
-            return_claims: None,
+            loan_words: loan_ports::LoanPorts::default(),
             policy_answers: None,
             own_enrolments: None,
             patron_batches: None,
@@ -1163,6 +1174,14 @@ impl AppState {
     #[must_use]
     pub fn with_donors(mut self, donors: Arc<dyn elzevir_app::donors::Donors>) -> Self {
         self.donors = Some(donors);
+        self
+    }
+
+    /// Connects what enters the library without a purchase (docs/specs/acquisitions/gifts.md,
+    /// item 17). Without it, or without the donors, its pages answer 404.
+    #[must_use]
+    pub fn with_gifts(mut self, gifts: Arc<dyn elzevir_app::gifts::Gifts>) -> Self {
+        self.gifts = Some(gifts);
         self
     }
 
@@ -1606,26 +1625,6 @@ impl AppState {
         self
     }
 
-    /// Connects the notes patrons write about their loans
-    /// (docs/specs/circulation/loan-notes.md). Without them the account offers none and the
-    /// staff list answers 404.
-    #[must_use]
-    pub fn with_loan_notes(mut self, notes: Arc<dyn elzevir_app::loan_notes::LoanNotes>) -> Self {
-        self.loan_notes = Some(notes);
-        self
-    }
-
-    /// Lets the staff hear what patrons say they already returned
-    /// (docs/specs/circulation/return-claims.md). Without them the pages answer 404.
-    #[must_use]
-    pub fn with_return_claims(
-        mut self,
-        claims: Arc<dyn elzevir_app::return_claims::ReturnClaimReader>,
-    ) -> Self {
-        self.return_claims = Some(claims);
-        self
-    }
-
     /// Connects the patrons' requests to erase their data
     /// (docs/specs/opac/patron-account.md, items 79 to 83). Without them the Privacy page
     /// does not offer it and the staff list has none.
@@ -1906,7 +1905,7 @@ fn routes(state: AppState) -> Router {
         .merge(appearance_routes())
         .merge(patron_routes().merge(account_pages()))
         .merge(admin_routes().merge(source_servers::routes()))
-        .merge(authority_routes())
+        .merge(authority_routes::routes())
         .merge(importing::routes())
         .merge(circulation::routes())
         .merge(api::routes());
@@ -2020,6 +2019,7 @@ fn patron_routes() -> Router<AppState> {
             )),
         )
         .merge(patron_batches::routes())
+        .route("/idioma", post(opac_language::choose))
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
         .merge(opac_holds::routes())
@@ -2199,6 +2199,10 @@ fn appearance_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/aparencia/icone/remover",
             post(appearance_images::remove_icon),
+        )
+        .route(
+            "/equipe/admin/aparencia/idiomas",
+            post(language_settings::save),
         )
         .route(
             "/equipe/admin/aparencia/carrossel",
@@ -2458,6 +2462,7 @@ fn suggestion_routes() -> Router<AppState> {
         )
         .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
         .merge(donors::routes())
+        .merge(gifts::routes())
         .route("/equipe/aquisicao/fornecedores", get(vendors::list))
         .route(
             payment_methods::PAGE,
@@ -2811,6 +2816,7 @@ fn admin_routes() -> Router<AppState> {
         )
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
+        .merge(tasks::routes())
         .merge(serial_routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))
@@ -2875,97 +2881,6 @@ fn admin_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/perfis/contas/{id}/alcance",
             post(staff_account::change_reach),
-        )
-}
-
-/// The authorities column: agents and subjects edited once for every record, and linked
-/// to Works by role (docs/specs/catalog/authorities.md).
-fn authority_routes() -> Router<AppState> {
-    Router::new()
-        .route(
-            "/equipe/acervo/fontes-de-autoridade/{id}",
-            get(authority_station::answer),
-        )
-        .route(
-            "/equipe/acervo/assunto/{id}/campos",
-            get(authorities::subject_form),
-        )
-        .route(
-            "/equipe/acervo/assunto/{id}",
-            post(authorities::edit_subject),
-        )
-        .route(
-            "/equipe/acervo/obra/{id}/autoridade/nova",
-            get(authorities::link_form),
-        )
-        .route(
-            "/equipe/acervo/obra/{id}/autoridades",
-            post(authorities::link_authority),
-        )
-        .route(
-            "/equipe/acervo/autoridade/{id}",
-            post(authorities::edit_agent),
-        )
-        .route(
-            "/equipe/acervo/autoridade/{id}/campos",
-            get(authorities::agent_form),
-        )
-        .route(
-            "/equipe/acervo/autoridade/{id}/obras",
-            get(authority_works::agent_dialog),
-        )
-        .route(
-            "/equipe/acervo/assunto/{id}/obras",
-            get(authority_works::subject_dialog),
-        )
-        .route(
-            "/equipe/acervo/autoridade/{id}/desvincular",
-            get(authority_unlink::agent_dialog).post(authority_unlink::unlink_agent),
-        )
-        .route(
-            "/equipe/acervo/assunto/{id}/desvincular",
-            get(authority_unlink::subject_dialog).post(authority_unlink::unlink_subject),
-        )
-        .route(
-            "/equipe/acervo/autoridade/{id}/so-esta-obra",
-            get(authority_in_work::agent_dialog).post(authority_in_work::name_agent),
-        )
-        .route(
-            "/equipe/acervo/assunto/{id}/so-esta-obra",
-            get(authority_in_work::subject_dialog).post(authority_in_work::name_subject),
-        )
-        .route(
-            "/equipe/acervo/autoridade/{id}/fundir",
-            get(authority_merge::agent_dialog).post(authority_merge::merge_agent),
-        )
-        .route(
-            "/equipe/acervo/assunto/{id}/fundir",
-            get(authority_merge::subject_dialog).post(authority_merge::merge_subject),
-        )
-        .route("/equipe/acervo/autoridades", get(authority_list::list))
-        .route(
-            "/equipe/acervo/autoridades/duplicadas",
-            get(authority_duplicates::list).post(authority_duplicates::mark_distinct),
-        )
-        .route(
-            "/equipe/acervo/autoridades/sem-registro",
-            get(authority_unrecorded::list),
-        )
-        .route(
-            "/equipe/acervo/autoridades/sem-uso",
-            get(authority_unused::list).post(authority_unused::delete),
-        )
-        .route(
-            "/equipe/acervo/autoridades/ligar",
-            get(authority_linking::show).post(authority_linking::confirm),
-        )
-        .route(
-            "/equipe/acervo/autoridades/exportar",
-            get(authority_exporting::form),
-        )
-        .route(
-            "/equipe/acervo/autoridades/exportar/arquivo",
-            get(authority_exporting::file),
         )
 }
 

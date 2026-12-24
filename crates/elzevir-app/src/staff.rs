@@ -38,6 +38,11 @@ pub enum Permission {
     // Commands logged before the split name the broad permission, which it covered.
     #[serde(alias = "administration")]
     System,
+    /// May see what the server does by itself and run a task now
+    /// (docs/specs/operations/tasks.md, item 20).
+    ///
+    /// Koha: the `parameters.manage_background_jobs` permission.
+    Tasks,
     /// May change the library's circulation policy: the rules that move no money, the
     /// calendar, the transfer limits and the choices of the loan and holds groups
     /// (item 41).
@@ -349,10 +354,11 @@ pub enum Permission {
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 67] = [
+    pub const ALL: [Self; 68] = [
         Self::StaffInterface,
         Self::Assistant,
         Self::System,
+        Self::Tasks,
         Self::CirculationPolicy,
         Self::MoneyPolicy,
         Self::PrivacyPolicy,
@@ -436,6 +442,7 @@ impl Permission {
             Self::StaffInterface => "staff_interface",
             Self::Assistant => "assistant",
             Self::System => "system",
+            Self::Tasks => "tasks",
             Self::CirculationPolicy => "circulation_policy",
             Self::MoneyPolicy => "money_policy",
             Self::PrivacyPolicy => "privacy_policy",
@@ -510,6 +517,7 @@ impl Permission {
             "staff_interface" => Some(Self::StaffInterface),
             "assistant" => Some(Self::Assistant),
             "system" => Some(Self::System),
+            "tasks" => Some(Self::Tasks),
             "circulation_policy" => Some(Self::CirculationPolicy),
             "money_policy" => Some(Self::MoneyPolicy),
             "privacy_policy" => Some(Self::PrivacyPolicy),
@@ -619,6 +627,7 @@ impl Permission {
                 Self::DeleteRecords,
             ],
             Self::System => &[
+                Self::Tasks,
                 Self::Assistant,
                 Self::CirculationPolicy,
                 Self::MoneyPolicy,

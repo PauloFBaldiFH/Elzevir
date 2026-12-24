@@ -1312,21 +1312,33 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 311: the choices about staff accounts (policy-choices.md, item 42).
     include_str!("staff_settings.sql"),
-    // 312: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // 312: the message to who renewed their own enrolment (self-renewal.md, item 13).
+    include_str!("enrolment_renewed_notice.sql"),
+    // 313: the languages of the OPAC and where it shows the choice (language.md, item 15),
+    // columns added by `appearance::add_language_columns` when missing.
+    "SELECT 1;",
+    // 314: the permission of the tasks (tasks.md, item 20), to who has the installation's.
+    include_str!("task_permission.sql"),
+    // 315: the term, the warning and the keeping of claims (return-claims.md), columns added
+    // by `circulation_settings::add_return_claim_days_columns` when missing.
+    "SELECT 1;",
+    // 316: the batches that apply call numbers to many Items (call-number.md, section 43).
+    include_str!("call_batches.sql"),
+    // 317: the choices about closed days, overdue restrictions, renewals and withdrawing
     // (policy-choices.md, items 43 to 46), columns added by
     // `circulation_settings::add_hold_closed_days_columns`,
     // `circulation_settings::add_overdue_ends_columns`,
     // `circulation_settings::add_renew_with_copies_columns`,
     // `circulation_settings::add_block_withdrawing_columns`.
     "",
-    // 313: the choices about held Items, sign-ins, long overdues and scanned barcodes
+    // 318: the choices about held Items, sign-ins, long overdues and scanned barcodes
     // (policy-choices.md, items 47 to 49; account.md, item 25a), columns added by
     // `circulation_settings::add_held_items_columns`,
     // `circulation_settings::add_sign_in_columns`,
     // `circulation_settings::add_long_overdue_column`,
     // `circulation_settings::add_barcode_filter_column`.
     "",
-    // 314: what a circulation policy says of its lost Items (lost-items.md, item 4a).
+    // 319: what a circulation policy says of its lost Items (lost-items.md, item 4a).
     "CREATE TABLE IF NOT EXISTS policy_loss_charges (
          policy_id           INTEGER PRIMARY KEY
              REFERENCES circulation_policies (id) ON DELETE CASCADE,
@@ -1334,44 +1346,44 @@ const MIGRATIONS: &[&str] = &[
          fee_note            TEXT CHECK (length(fee_note) BETWEEN 1 AND 255),
          CHECK (default_price_cents IS NOT NULL OR fee_note IS NOT NULL)
      ) STRICT;",
-    // 315: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
+    // 320: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
     include_str!("desk_status_rules.sql"),
-    // 316: the pickup branch a hold starts with (policy-choices.md, item 50), added by
+    // 321: the pickup branch a hold starts with (policy-choices.md, item 50), added by
     // `circulation_settings::add_default_pickup_column`.
     "",
-    // 317: the days of a hold (holds.md, items 3b and 9a), columns added by
+    // 322: the days of a hold (holds.md, items 3b and 9a), columns added by
     // `circulation_settings::add_hold_end_columns`,
     // `circulation_settings::add_later_hold_columns`.
     "",
-    // 318: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
+    // 323: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
     // to 55), columns added by `circulation_settings::add_expired_patron_columns`,
     // `circulation_settings::add_staff_set_automatic_column`,
     // `circulation_settings::add_renew_when_paid_column`.
     "",
-    // 319: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
+    // 324: where a hold is picked up and its note (policy-choices.md, items 56 and 57), columns
     // added by `shelf_pickup::add_columns`, `circulation_settings::add_hold_note_columns`.
     "",
-    // 320: the statuses whose Items fill no hold (holds.md, item 13).
+    // 325: the statuses whose Items fill no hold (holds.md, item 13).
     include_str!("statuses_without_holds.sql"),
-    // 321: where an Item is kept once it passes the desk (lost-items.md, item 2b).
+    // 326: where an Item is kept once it passes the desk (lost-items.md, item 2b).
     include_str!("shelf_rules.sql"),
-    // 322: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
+    // 327: whether a hold filled at a terminal waits for the staff (policy-choices.md, item 58),
     // added by `circulation_settings::add_terminal_holds_column`.
     "",
-    // 323: what an Item has when its loan is not renewed (renewal.md, item 9b).
+    // 328: what an Item has when its loan is not renewed (renewal.md, item 9b).
     include_str!("items_without_renewal.sql"),
-    // 324: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
+    // 329: the choices about holds at the desk (policy-choices.md, items 59 to 61), columns added
     // by `circulation_settings::add_hold_override_column`,
     // `circulation_settings::add_pass_on_columns`, `circulation_settings::add_print_slip_column`.
     "",
-    // 325: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
+    // 330: holds on several titles or Items in one step (policy-choices.md, items 62 and 63),
     // columns added by `circulation_settings::add_several_titles_column`,
     // `circulation_settings::add_several_items_column`.
     "",
-    // 326: the fields of an Item a limited account changes (policy-choices.md, item 64), a
+    // 331: the fields of an Item a limited account changes (policy-choices.md, item 64), a
     // column added by `circulation_settings::add_limited_item_fields_column`.
     "",
-    // 327: the choices about the fees of holds (policy-choices.md, item 65), columns added by
+    // 332: the choices about the fees of holds (policy-choices.md, item 65), columns added by
     // `circulation_settings::add_hold_fee_columns`.
     "",
 ];
@@ -1565,30 +1577,36 @@ const MONEY_CHOICES_VERSION: i64 = 304;
 const AGE_MOVE_VERSION: i64 = 306;
 /// The migration that adds the second copy of a title, holds filled at check-in and what may be held.
 const HOLD_SUBJECTS_VERSION: i64 = 310;
+/// The version that lets notices tell of an enrolment the patron renewed.
+const RENEWED_NOTICE_VERSION: i64 = 312;
+/// The migration of the languages of the OPAC (W4-10).
+const OPAC_LANGUAGES_VERSION: i64 = 313;
+/// The migration of the term, the warning and the keeping of those claims (W3-19).
+const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
-const LOAN_ENDS_VERSION: i64 = 312;
+const LOAN_ENDS_VERSION: i64 = 317;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
-const DESK_CHOICES_VERSION: i64 = 313;
+const DESK_CHOICES_VERSION: i64 = 318;
 /// The migration that adds the pickup branch a hold starts with.
-const DEFAULT_PICKUP_VERSION: i64 = 316;
+const DEFAULT_PICKUP_VERSION: i64 = 321;
 /// The migration that adds the days of a hold.
-const HOLD_DAYS_VERSION: i64 = 317;
+const HOLD_DAYS_VERSION: i64 = 322;
 
 /// The migration that adds the choices about an ended enrolment and about renewals.
-const RENEWAL_CHOICES_VERSION: i64 = 318;
+const RENEWAL_CHOICES_VERSION: i64 = 323;
 /// The migration that adds where a hold is picked up and its note.
-const HOLD_PLACES_VERSION: i64 = 319;
+const HOLD_PLACES_VERSION: i64 = 324;
 /// The migration that adds whether a hold filled at a terminal waits for the staff.
-const TERMINAL_HOLDS_VERSION: i64 = 322;
+const TERMINAL_HOLDS_VERSION: i64 = 327;
 /// The migration that adds the choices about holds at the desk.
-const HOLD_DESK_CHOICES_VERSION: i64 = 324;
+const HOLD_DESK_CHOICES_VERSION: i64 = 329;
 /// The migration that adds holds on several titles or Items in one step.
-const SEVERAL_HOLDS_VERSION: i64 = 325;
+const SEVERAL_HOLDS_VERSION: i64 = 330;
 /// The migration that adds the fields of an Item a limited account changes.
-const LIMITED_ITEM_FIELDS_VERSION: i64 = 326;
+const LIMITED_ITEM_FIELDS_VERSION: i64 = 331;
 
 /// The migration that adds the choices about the fees of holds.
-const HOLD_FEES_VERSION: i64 = 327;
+const HOLD_FEES_VERSION: i64 = 332;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1678,13 +1696,15 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 }
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
-/// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 5] = [
+/// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
+/// patron.
+const NOTICE_REBUILDS: [i64; 6] = [
     132,
     177,
     ENROLMENT_NOTICE_VERSION,
     EVENT_NOTICES_VERSION,
     PATRON_CHOICES_VERSION,
+    RENEWED_NOTICE_VERSION,
 ];
 
 fn migrate_range(
@@ -1842,6 +1862,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         RETURN_CLAIMS_VERSION => {
             crate::circulation_settings::add_return_claim_columns(connection)?;
         }
+        RETURN_CLAIM_DAYS_VERSION => {
+            crate::circulation_settings::add_return_claim_days_columns(connection)?;
+        }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
@@ -1906,6 +1929,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_fill_holds_column(connection)?;
             crate::circulation_settings::add_hold_subject_columns(connection)?;
         }
+        OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
         LOAN_ENDS_VERSION => {
             crate::circulation_settings::add_hold_closed_days_columns(connection)?;
             crate::circulation_settings::add_overdue_ends_columns(connection)?;
