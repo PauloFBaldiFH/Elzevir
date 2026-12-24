@@ -841,6 +841,7 @@ struct Beside {
     send: String,
     on_site: bool,
     default_pickup: HoldPickup,
+    hold_later: bool,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
     loans: Vec<elzevir_web_templates::LoanLine>,
@@ -868,12 +869,13 @@ async fn beside(
 ) -> Result<Beside, Response> {
     let id = patron.id;
     // Only the choices asked for are kept: the whole policy would live through every wait below.
-    let (on_site, default_pickup) = crate::policy_in_force::read(state)
+    let (on_site, default_pickup, hold_later) = crate::policy_in_force::read(state)
         .await
         .map(|policy| {
             (
                 policy.on_site_checkouts().value,
                 policy.default_pickup().value,
+                policy.holds_for_later_day().value,
             )
         })
         .map_err(IntoResponse::into_response)?;
@@ -888,6 +890,7 @@ async fn beside(
         send,
         on_site,
         default_pickup,
+        hold_later,
         desks,
         messages,
         loans,
@@ -996,7 +999,7 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
-        hold_later: policy.holds_for_later_day().value,
+        hold_later: beside.hold_later,
         pickup_of_item: crate::patron_holds::pickup_of_item(beside.default_pickup)
             .map(|(value, name)| (value, t.get(name))),
         sent_notices: beside.sent_notices,
