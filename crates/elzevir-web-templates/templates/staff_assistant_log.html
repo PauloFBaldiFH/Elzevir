@@ -38,7 +38,21 @@
       </form>{% else %}<p class="assistant-actions"><a class="tool-btn" href="{{ report.href }}">{{ t.get("assistant-report-open") }}</a></p>{% endif %}
       <small>{{ t.get("assistant-report-not-run") }}</small>
     </div>
-    {% endfor %}{% if !turn.searches.is_empty() %}<details class="assistant-searches">
+    {% endfor %}{% if let Some(new) = turn.new_report %}<div class="assistant-patron" role="group" aria-label="{{ t.get("assistant-new-report") }}">
+      <p><strong><bdi>{{ new.name }}</bdi></strong> <small>{{ t.get("assistant-new-report") }}</small></p>
+      <ul class="assistant-reasons">
+        <li>{{ new.rows }}</li>
+        <li>{{ t.get("assistant-new-report-shows") }}: <bdi>{{ new.shows.join("; ") }}</bdi></li>{% if !new.asks.is_empty() %}
+        <li>{{ t.get("assistant-new-report-asks") }}: <bdi>{{ new.asks.join("; ") }}</bdi></li>{% endif %}
+      </ul>
+      <form method="post" action="{{ new.action }}" class="assistant-actions">
+        <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="check" value="true"><input type="hidden" name="revision" value="0">
+        <input type="hidden" name="name" value="{{ new.name }}"><input type="hidden" name="definition" value="{{ new.definition }}">
+        <button class="tool-btn">{{ t.get("assistant-new-report-open") }}</button>
+      </form>
+      <small>{{ t.get("assistant-new-report-not-saved") }}</small>
+    </div>
+    {% endif %}{% if !turn.searches.is_empty() %}<details class="assistant-searches">
       <summary>{{ self.count("assistant-searches", turn.searches.len()) }}</summary>
       <ul>{% for search in turn.searches %}
         <li>{% for (label, value) in search.understood %}<span class="assistant-condition">{{ label }}: <bdi>{{ value }}</bdi></span> {% endfor %}

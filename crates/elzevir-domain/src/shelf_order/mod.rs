@@ -11,6 +11,8 @@
 mod parts;
 mod udc;
 
+use std::cmp::Ordering;
+
 use parts::{Part, Run, Whole};
 use serde::{Deserialize, Serialize};
 use udc::UdcStep;
@@ -144,6 +146,18 @@ impl ShelfMark {
     #[must_use]
     pub fn text(&self) -> &str {
         &self.text
+    }
+
+    /// How two Items follow each other on a list to walk the shelves with: what the scheme
+    /// places first, then what it does not, then what has no call number.
+    #[must_use]
+    pub fn walk(a: Option<&Self>, b: Option<&Self>) -> Ordering {
+        let group = |mark: Option<&Self>| match mark.map(Self::placement) {
+            Some(Placement::ByScheme) => 0,
+            Some(Placement::AsWritten) => 1,
+            None => 2,
+        };
+        group(a).cmp(&group(b)).then_with(|| a.cmp(&b))
     }
 }
 
