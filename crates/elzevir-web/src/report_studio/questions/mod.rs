@@ -3,12 +3,12 @@
 //! (docs/specs/operations/reports.md, "Report questions" and "Report run").
 
 pub(crate) mod address;
+mod asked;
 pub(super) mod files;
 pub(super) mod kept;
 pub(crate) mod scheduled;
 pub(crate) mod schedules;
 
-use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use axum::extract::rejection::FormRejection;
@@ -16,10 +16,9 @@ use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
-use elzevir_app::reports::definition::{self, Answer, Asked, Checked, Choice, Named, Question};
+use elzevir_app::reports::definition::{self, Asked, Checked, Named, Question};
 use elzevir_app::reports::kept::KeptResult;
-use elzevir_app::reports::model::CodeList;
-use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
+use elzevir_app::reports::questions::Mistake;
 use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
 use elzevir_app::reports::sql::{self, SqlError};
 use elzevir_app::reports::studio::{
@@ -27,14 +26,12 @@ use elzevir_app::reports::studio::{
 };
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_domain::acquisitions::amount::DecimalMark;
-use elzevir_web_templates::{
-    CsvOptions, I18n, KeptList, ReportAnswer, ReportQuestion, ReportRun, ReportRunLines,
-};
+use elzevir_web_templates::{CsvOptions, I18n, KeptList, ReportRun, ReportRunLines};
+
+pub(super) use asked::{Questions, field_of, label, lists_of, offers};
 
 use super::lines::View;
 use super::{lines, run_access, statement};
-use crate::budgets::decimal_mark;
 use crate::refusal::lacks;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -100,7 +97,7 @@ pub(super) fn runs_here(draft: &Draft) -> bool {
 pub(super) type Offer = Vec<(i64, String)>;
 
 /// What was answered: the values of each field of the form.
-type Typed = Vec<(String, String)>;
+pub(super) type Typed = Vec<(String, String)>;
 
 /// What was just done to a report, on the page it leads back to.
 #[derive(serde::Deserialize)]
@@ -165,8 +162,8 @@ pub(super) struct Running {
 #[derive(Clone)]
 pub(super) enum Runs {
     Blocks(Arc<Checked>),
-    /// A statement over the relations of the report model.
-    Sql(Arc<str>),
+    /// A statement over the relations of the report model, with its questions.
+    Sql(Arc<sql::Query>),
 }
 
 impl Runs {
@@ -268,8 +265,7 @@ struct Opened {
     deleted: bool,
     /// Whether the account writes reports, and does not only run them.
     writes: bool,
-    /// For each question, the values to pick from, when it has a list.
-    offered: Vec<Option<Offer>>,
+    questions: Questions,
 }
 
 /// The key of what a report of version 1 calls something the names of its lists do not say.
@@ -297,9 +293,9 @@ async fn open(
     let reader = (state.reports.clone()).ok_or_else(|| refuse(StatusCode::NOT_FOUND))?;
     let from = Arc::clone(&reader);
     let operator = account.id;
+    let sql = account.permissions.contains(&Permission::ReportSql);
     let words = state.clone();
     let permissions = account.permissions.clone();
-    let sql = account.permissions.contains(&Permission::ReportSql);
     let today = crate::patrons::today(state);
     let loaded = tokio::task::spawn_blocking(move || {
         let draft = match unsaved {
@@ -310,25 +306,26 @@ async fn open(
             return Ok(None);
         };
         let report = match draft.mode.as_str() {
-            "sql" if runs_here(&draft) => Runs::Sql(draft.body.as_str().into()),
-            "blocks" => match definition::open_in(&draft.body, &|named| {
-                Some(words.inner.i18n.get(word(named)))
-            }) {
-                Ok(report) => Runs::Blocks(Arc::new(report)),
-                Err(_) => return Ok(Some((draft, None))),
-            },
-            _ => return Ok(Some((draft, None))),
+            "sql" if !sql::reads_sample(&draft.body) => {
+                (sql::Query::read(&draft.body).ok()).map(|query| Runs::Sql(Arc::new(query)))
+            }
+            "blocks" => {
+                let written = |named| Some(words.inner.i18n.get(word(named)));
+                (definition::open_in(&draft.body, &written).ok())
+                    .map(|report| Runs::Blocks(Arc::new(report)))
+            }
+            _ => None,
         };
-        let lists = match &report {
-            Runs::Blocks(report) => from.list_choices(lists_of(report, &permissions))?,
-            Runs::Sql(_) => Vec::new(),
+        let Some(report) = report else {
+            return Ok(Some((draft, None)));
         };
         let kept = match saved {
             Saved::Own(id) => from.kept_results(operator, id, today)?,
             // A copy of one's own keeps its results.
             Saved::Received(..) | Saved::Unsaved => Vec::new(),
         };
-        Ok::<_, ReportError>(Some((draft, Some((report, lists, kept)))))
+        let questions = Questions::load(&words.inner.i18n, from.as_ref(), &report, &permissions)?;
+        Ok::<_, ReportError>(Some((draft, Some((report, questions, kept)))))
     })
     .await;
     let (draft, report) = match loaded {
@@ -336,7 +333,7 @@ async fn open(
         Ok(Ok(None)) => return Err(refuse(StatusCode::NOT_FOUND)),
         _ => return Err(refuse(StatusCode::SERVICE_UNAVAILABLE)),
     };
-    let Some((report, lists, kept)) = report else {
+    let Some((report, questions, kept)) = report else {
         // It adds up loans, patrons, or funds, or is a statement over a source of before, and
         // still runs in the form.
         let editor = format!("/equipe/relatorios/estudio?id={}", draft.id);
@@ -346,11 +343,6 @@ async fn open(
             Saved::Received(..) => refuse(StatusCode::NOT_FOUND),
             Saved::Unsaved => refuse(StatusCode::UNPROCESSABLE_ENTITY),
         });
-    };
-    let t = &state.inner.i18n;
-    let offered = match &report {
-        Runs::Blocks(report) => offers(t, report, lists, &account.permissions),
-        Runs::Sql(_) => Vec::new(),
     };
     Ok(Opened {
         session,
@@ -367,68 +359,8 @@ async fn open(
         kept,
         deleted: false,
         writes,
-        offered,
+        questions,
     })
-}
-
-/// Whether an account sees the names of a list. Where the field is not for it, the list is not
-/// shown to it, and the report is refused when it runs.
-fn named(asked: &Asked, permissions: &BTreeSet<Permission>) -> bool {
-    asked.field.exposure.open_to(permissions)
-}
-
-/// The lists of the library that the questions pick from, in order, of those the account sees.
-pub(super) fn lists_of(report: &Checked, permissions: &BTreeSet<Permission>) -> Vec<CodeList> {
-    (report.questions())
-        .filter_map(|(_, asked)| match asked.choice {
-            Some(Choice::Named(list)) if named(&asked, permissions) => Some(list),
-            _ => None,
-        })
-        .collect()
-}
-
-/// What each question offers to pick from, with what the lists of [`lists_of`] have.
-pub(super) fn offers(
-    t: &I18n,
-    report: &Checked,
-    lists: Vec<Offer>,
-    permissions: &BTreeSet<Permission>,
-) -> Vec<Option<Offer>> {
-    let mut lists = lists.into_iter();
-    report
-        .questions()
-        .map(|(_, asked)| match asked.choice? {
-            Choice::Named(_) if named(&asked, permissions) => lists.next(),
-            Choice::Named(_) => None,
-            Choice::Fixed(list) => Some(lines::fixed(t, list)),
-            Choice::YesNo => Some(lines::yes_or_no(t)),
-        })
-        .collect()
-}
-
-/// Every answer, or what is wrong with each one that is.
-fn given<'a>(
-    questions: impl Iterator<Item = (&'a Question, Asked)>,
-    offered: &[Option<Offer>],
-    typed: &Typed,
-    mark: DecimalMark,
-) -> Result<Vec<Vec<Given>>, Vec<Option<Mistake>>> {
-    let read: Vec<_> = (questions.zip(offered))
-        .map(|((question, asked), offered)| {
-            let field = field_of(question);
-            let typed: Vec<_> = values(typed, &field).collect();
-            let numbers = offered.as_ref().map(|offered| {
-                let numbers = offered.iter().map(|(number, _)| *number);
-                numbers.collect::<Vec<_>>()
-            });
-            read(asked, &typed, numbers.as_deref(), mark)
-        })
-        .collect();
-    if read.iter().all(Result::is_ok) {
-        Ok(read.into_iter().flatten().collect())
-    } else {
-        Err(read.into_iter().map(Result::err).collect())
-    }
 }
 
 /// The page before anything is answered.
@@ -487,12 +419,12 @@ async fn answer(
     }
     // The page of the editor asks for the questions the first time, with nothing to answer yet.
     if matches!(saved, Saved::Unsaved)
-        && !opened.offered.is_empty()
+        && !opened.questions.is_empty()
         && values(&typed, "asked").next().is_none()
     {
         return opened.page(&state, StatusCode::OK, &typed, Outcome::NotAsked);
     }
-    let answers = match opened.read(t, &typed) {
+    let answers = match opened.questions.read(t, &typed) {
         Ok(answers) => answers,
         Err(mistakes) => {
             let outcome = Outcome::Mistaken(mistakes);
@@ -542,28 +474,14 @@ fn written(t: &I18n, typed: &Typed) -> Draft {
 }
 
 /// The values of one field of the form.
-fn values<'a>(typed: &'a Typed, field: &'a str) -> impl Iterator<Item = &'a str> {
+pub(super) fn values<'a>(typed: &'a Typed, field: &'a str) -> impl Iterator<Item = &'a str> {
     typed
         .iter()
         .filter(move |(name, _)| name == field)
         .map(|(_, value)| value.as_str())
 }
 
-pub(super) fn field_of(question: &Question) -> String {
-    format!("q.{}", question.name)
-}
-
 impl Opened {
-    /// Every answer, or what is wrong with each one that is.
-    fn read(&self, t: &I18n, typed: &Typed) -> Result<Vec<Vec<Given>>, Vec<Option<Mistake>>> {
-        given(
-            self.running.report.questions(),
-            &self.offered,
-            typed,
-            decimal_mark(t),
-        )
-    }
-
     /// Notes that the report ran, with the personal fields it read and without its answers. Its
     /// lines leave only once it is noted.
     async fn record(
@@ -628,25 +546,8 @@ impl Opened {
                 (Vec::new(), None, Some(shown))
             }
         };
-        let first_wrong = mistakes.iter().position(Option::is_some);
-        let focused = match (&refusal, &result) {
-            (None, None) if !self.deleted => Some(first_wrong.unwrap_or(0)),
-            _ => None,
-        };
-        let questions = self
-            .running
-            .report
-            .questions()
-            .zip(&self.offered)
-            .enumerate()
-            .map(|(at, ((question, asked), offered))| ReportQuestion {
-                name: question.name.clone(),
-                label: (question.title.clone()).unwrap_or_else(|| label(t, asked)),
-                input: input(t, asked, offered.as_deref(), typed, &field_of(question)),
-                mistake: (mistakes.get(at).copied().flatten()).map(|wrong| explain(t, wrong)),
-                focus: focused == Some(at),
-            })
-            .collect();
+        let focus = refusal.is_none() && result.is_none() && !self.deleted;
+        let questions = self.questions.shown(t, typed, &mistakes, focus);
         let page = ReportRun {
             t,
             csrf: &self.session.csrf,
@@ -727,14 +628,14 @@ impl Running {
                         let asked = run::Asked { filled, skip, most };
                         (reader.run_report(operator, asked)).map_err(Stopped::Blocks)
                     }
-                    Runs::Sql(statement) => {
-                        let asked = sql::Asked {
-                            statement,
+                    Runs::Sql(query) => {
+                        let filled = sql::Filled {
+                            query,
+                            answers: &answers,
                             today,
                             funds,
-                            skip,
-                            most,
                         };
+                        let asked = sql::Asked { filled, skip, most };
                         (reader.run_sql(operator, asked))
                             .map(answered)
                             .map_err(Stopped::Sql)
@@ -749,93 +650,6 @@ impl Running {
         })
         .await;
         ran.unwrap_or(Err(Stopped::Failed))
-    }
-}
-
-/// The words of a question whose author gave none.
-pub(super) fn label(t: &I18n, asked: Asked) -> String {
-    match (asked.choice, asked.through) {
-        // A branch is asked for by what it is to the Item, not by its number.
-        (Some(Choice::Named(_)), Some(relation)) if asked.field.name == "id" => {
-            t.get(relation.label)
-        }
-        (_, through) => {
-            let name = lines::heading(t, through, asked.field, asked.part);
-            match asked.measure {
-                Some(of) => lines::measuring(t, &of, &name),
-                None => name,
-            }
-        }
-    }
-}
-
-fn input(
-    t: &I18n,
-    asked: Asked,
-    offered: Option<&[(i64, String)]>,
-    typed: &Typed,
-    field: &str,
-) -> ReportAnswer {
-    if let Some(offered) = offered {
-        let picked: Vec<_> = values(typed, field).collect();
-        let options = offered
-            .iter()
-            .map(|(number, name)| {
-                let is_picked = picked.contains(&number.to_string().as_str());
-                (*number, name.clone(), is_picked)
-            })
-            .collect();
-        return if asked.several {
-            ReportAnswer::Any(options)
-        } else {
-            ReportAnswer::One(options)
-        };
-    }
-    let value = values(typed, field).next().unwrap_or_default().to_owned();
-    if asked.several {
-        let hint = match asked.answer {
-            Answer::Day => "studio-ask-list-days",
-            Answer::Text | Answer::Number | Answer::Amount => "studio-ask-list",
-        };
-        return ReportAnswer::List {
-            value,
-            hint: t.get(hint),
-        };
-    }
-    let keyboard = match asked.answer {
-        Answer::Day => return ReportAnswer::Day(value),
-        Answer::Text => "text",
-        Answer::Number => "numeric",
-        Answer::Amount => "decimal",
-    };
-    ReportAnswer::Line { value, keyboard }
-}
-
-fn explain(t: &I18n, mistake: Mistake) -> String {
-    match mistake {
-        Mistake::Missing => t.get("studio-ask-missing"),
-        Mistake::NotOffered => t.get("studio-ask-not-offered"),
-        Mistake::Several => t.get("studio-ask-several"),
-        Mistake::TooMany { given } => t.get_numbers(
-            "studio-ask-too-many",
-            &[("given", given as u64), ("most", MAX_VALUES as u64)],
-        ),
-        Mistake::NotOne { expected, line } => {
-            let why = t.get(match expected {
-                Answer::Text => "studio-ask-missing",
-                Answer::Number => "studio-ask-number",
-                Answer::Day => "studio-ask-day",
-                Answer::Amount => "studio-ask-amount",
-            });
-            match line {
-                Some(line) => t.get_count_and_texts(
-                    "studio-ask-line",
-                    ("line", line as u64),
-                    &[("why", &why)],
-                ),
-                None => why,
-            }
-        }
     }
 }
 

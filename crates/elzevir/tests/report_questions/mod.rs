@@ -12,6 +12,7 @@ mod loans;
 mod patrons;
 mod pressed;
 mod schedules;
+mod statement_questions;
 mod statements;
 mod summaries;
 

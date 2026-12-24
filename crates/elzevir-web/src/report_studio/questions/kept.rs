@@ -11,7 +11,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
 use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::compiler::{Filled, Given};
-use elzevir_app::reports::definition::{self, Asked, Checked, Question};
+use elzevir_app::reports::definition::{self, Checked};
 use elzevir_app::reports::kept::{
     Answered, Content, Keep, KeepError, KeptFrom, KeptPage, KeptResult, MOST_BYTES, MOST_LINES,
     MOST_PATRONS, OpenError, Origin, ResultId, Whole,
@@ -24,8 +24,7 @@ use elzevir_web_templates::{I18n, KeptRow, ReportKept, ReportRunLines};
 use super::super::lines::View;
 use super::super::{institution, run_access};
 use super::{
-    Offer, Opened, Outcome, Refused, Runs, Saved, Typed, field_of, files, open, refusal, values,
-    word,
+    Opened, Outcome, Questions, Refused, Runs, Saved, Typed, files, open, refusal, values, word,
 };
 use crate::label_batches::moment;
 use crate::security::tokens_match;
@@ -113,7 +112,7 @@ async fn keep(
         // Its page has no button for this.
         return StatusCode::NOT_FOUND.into_response();
     }
-    let answers = match opened.read(&state.inner.i18n, &typed) {
+    let answers = match opened.questions.read(&state.inner.i18n, &typed) {
         Ok(answers) => answers,
         Err(mistakes) => {
             let outcome = Outcome::Mistaken(mistakes);
@@ -153,7 +152,7 @@ impl Opened {
             name: self.running.name.clone(),
             body: self.body.clone(),
             ran_on: today,
-            answered: answered(t, self.running.report.questions(), &self.offered, typed),
+            answered: answered(&self.questions, typed),
             whole: Whole::default(),
             origin: Origin::Person,
         };
@@ -186,28 +185,8 @@ impl Opened {
 }
 
 /// The questions with their answers in the words of the page, and the form as it was sent.
-pub(super) fn answered<'a>(
-    t: &I18n,
-    questions: impl Iterator<Item = (&'a Question, Asked)>,
-    offered: &[Option<Offer>],
-    typed: &Typed,
-) -> Answered {
-    let shown = (questions.zip(offered))
-        .map(|((question, asked), offered)| {
-            let field = field_of(question);
-            let label = (question.title.clone()).unwrap_or_else(|| super::label(t, asked));
-            let answers = values(typed, &field)
-                .map(|value| {
-                    let picked = offered.as_ref().and_then(|offered| {
-                        let mut offered = offered.iter();
-                        offered.find(|(number, _)| number.to_string() == value)
-                    });
-                    picked.map_or_else(|| value.trim().to_owned(), |(_, name)| name.clone())
-                })
-                .collect();
-            (label, answers)
-        })
-        .collect();
+pub(super) fn answered(questions: &Questions, typed: &Typed) -> Answered {
+    let shown = questions.answered(typed);
     let typed = (typed.iter())
         .filter(|(name, _)| name.starts_with("q."))
         .cloned()

@@ -5,6 +5,7 @@
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
 use elzevir_app::reports::definition::open;
 use elzevir_app::reports::run::{Asked, DEADLINE, ReportPage, RunError};
+use elzevir_app::reports::sql;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
@@ -247,18 +248,23 @@ fn a_fund_in_sql_is_what_it_is_in_the_blocks() {
     .unwrap();
     let fields = ["id", "ordered_amount", "spent_amount", "available_amount"];
     let statement = format!("SELECT {} FROM fund ORDER BY id", fields.join(", "));
+    let query = sql::Query::plain(&statement);
     for funds in EVERY_WAY {
         let blocks = ask_by(funds, &dir, EAST, &rows("fund", &fields), &[]).unwrap();
-        let asked = elzevir_app::reports::sql::Asked {
-            statement: &statement,
+        let filled = sql::Filled {
+            query: &query,
+            answers: &[],
             today: date(2024, 3, 15),
             funds,
+        };
+        let asked = sql::Asked {
+            filled,
             skip: 0,
             most: 200,
         };
         let reader = crate::schema::open_reader(&dir.path().join("elzevir.db")).unwrap();
-        let sql = super::sql::page(reader, StaffId(EAST), asked, DEADLINE).unwrap();
-        assert_eq!(sql.lines, blocks.lines, "{funds:?}");
+        let read = super::sql::page(reader, StaffId(EAST), asked, DEADLINE).unwrap();
+        assert_eq!(read.lines, blocks.lines, "{funds:?}");
     }
 }
 

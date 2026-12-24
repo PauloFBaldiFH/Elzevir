@@ -1,4 +1,5 @@
 {% extends "staff_base.html" %}
+{% import "report_questions.html" as asking %}
 {% block title %}{{ t.get("report-schedules-title") }} · {{ name }}{% endblock %}
 {% block content %}
 <div class="report-studio">
@@ -43,7 +44,7 @@
 <input type="time" id="hora" name="hora" required value="{{ form.at }}"></div>
 {% if !questions.is_empty() %}<h3>{{ t.get("report-schedule-answers") }}</h3>
 <p class="form-hint">{{ t.get("report-schedule-answers-hint") }}</p>{% endif %}
-{% include "report_questions.html" %}
+{% call asking::fields(questions, t) %}{% endcall %}
 <button>{% if form.changes %}{{ t.get("report-schedule-save") }}{% else %}{{ t.get("report-schedule-make") }}{% endif %}</button>
 </form>{% endif %}
 </div>

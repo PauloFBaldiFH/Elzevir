@@ -20,7 +20,7 @@ use elzevir_domain::acquisitions::amount::DecimalMark;
 use jiff::Timestamp;
 use serde::Serialize;
 
-use super::{Offer, Typed, files, given, kept, lists_of, offers, values, word};
+use super::{Questions, Typed, files, kept, values, word};
 use crate::AppState;
 use crate::api::error;
 
@@ -290,12 +290,7 @@ impl Caller {
             name: draft.name.clone(),
             body: draft.body.clone(),
             ran_on: today,
-            answered: kept::answered(
-                &state.inner.i18n,
-                asking.report.questions(),
-                &asking.offered,
-                &asking.typed,
-            ),
+            answered: kept::answered(&asking.questions, &asking.typed),
             whole: Whole::default(),
             origin: Origin::Address(ByAddress {
                 asked: asking.hash.clone(),
@@ -353,7 +348,7 @@ impl Caller {
 /// What is asked of the report.
 struct Asking {
     report: Arc<Checked>,
-    offered: Vec<Option<Offer>>,
+    questions: Questions,
     answers: Vec<Vec<Given>>,
     typed: Typed,
     /// The SHA-256 of the answers, by which a kept result is found.
@@ -370,43 +365,36 @@ impl Asking {
             let report = definition::open_in(body, &|named| Some(t.get(word(named))))
                 .map_err(|_| Refused::NotFound)?;
             let may = &addressed.permissions;
-            let lists =
-                (reader.list_choices(lists_of(&report, may))).map_err(|_| Refused::Unavailable)?;
-            let offered = offers(t, &report, lists, may);
-            Self::checked(report, offered, typed)
+            let questions = Questions::of(t, reader.as_ref(), &report, may)
+                .map_err(|_| Refused::Unavailable)?;
+            Self::checked(report, questions, typed)
         })
         .await
     }
 
-    fn checked(
-        report: Checked,
-        offered: Vec<Option<Offer>>,
-        typed: Typed,
-    ) -> Result<Self, Refused> {
-        let names: Vec<_> = (report.questions())
-            .map(|(question, _)| super::field_of(question))
-            .collect();
+    fn checked(report: Checked, questions: Questions, typed: Typed) -> Result<Self, Refused> {
+        let names: Vec<_> = questions.fields().collect();
         // A word written wrong would otherwise pass for a report without that question.
         if let Some((unknown, _)) = typed.iter().find(|(name, _)| !names.contains(name)) {
             return Err(Refused::Question(unknown.clone()));
         }
         // The same numbers and days for every language of the interface.
-        let answers = given(report.questions(), &offered, &typed, DecimalMark::Point).map_err(
-            |mistakes| {
+        let answers = questions
+            .read_marked(DecimalMark::Point, &typed)
+            .map_err(|mistakes| {
                 let wrong = names
                     .iter()
                     .zip(mistakes)
                     .find(|(_, wrong)| wrong.is_some());
                 Refused::Question(wrong.map_or_else(String::new, |(name, _)| name.clone()))
-            },
-        )?;
+            })?;
         let asked: Vec<Vec<&str>> = (names.iter())
             .map(|name| values(&typed, name).map(str::trim).collect())
             .collect();
         let hash = key_hash(&serde_json::json!(asked).to_string());
         Ok(Self {
             report: Arc::new(report),
-            offered,
+            questions,
             answers,
             typed,
             hash,

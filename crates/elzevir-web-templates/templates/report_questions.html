@@ -1,26 +1,29 @@
-{% for q in questions %}
+{# What a report asks before it runs, with a field for each question. #}
+{% macro state(q) %}{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}{% endmacro %}
+{% macro mistake(q) %}{% if let Some(mistake) = q.mistake %}<p class="codes-alert codes-refused" id="m-{{ q.name }}">{{ mistake }}</p>{% endif %}{% endmacro %}
+{% macro fields(questions, t) %}{% for q in questions %}
 {% match q.input %}
 {% when ReportAnswer::Any(options) %}
 <fieldset{% if q.mistake.is_some() %} aria-describedby="m-{{ q.name }}"{% endif %}><legend>{{ q.label }}</legend>
 <div class="report-choices">{% for (value, label, picked) in options %}<label><input type="checkbox" name="q.{{ q.name }}" value="{{ value }}"{% if *picked %} checked{% endif %}{% if q.focus && loop.first %} autofocus{% endif %}> {{ label }}</label>{% endfor %}</div>
-{% if let Some(mistake) = q.mistake %}<p class="codes-alert codes-refused" id="m-{{ q.name }}">{{ mistake }}</p>{% endif %}</fieldset>
+{% call mistake(q) %}{% endcall %}</fieldset>
 {% when _ %}
 <div><label for="q-{{ q.name }}">{{ q.label }}</label>
 {% match q.input %}
-{% when ReportAnswer::Line { value, keyboard } %}<input id="q-{{ q.name }}" name="q.{{ q.name }}" value="{{ value }}" inputmode="{{ keyboard }}" autocomplete="off" required{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}>
-{% when ReportAnswer::Day(value) %}<input type="date" id="q-{{ q.name }}" name="q.{{ q.name }}" value="{{ value }}" required{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}>
+{% when ReportAnswer::Line { value, keyboard } %}<input id="q-{{ q.name }}" name="q.{{ q.name }}" value="{{ value }}" inputmode="{{ keyboard }}" autocomplete="off" required{% call state(q) %}{% endcall %}>
+{% when ReportAnswer::Day(value) %}<input type="date" id="q-{{ q.name }}" name="q.{{ q.name }}" value="{{ value }}" required{% call state(q) %}{% endcall %}>
 {% when ReportAnswer::List { value, hint } %}<p id="h-{{ q.name }}">{{ hint }}</p>
-<textarea id="q-{{ q.name }}" name="q.{{ q.name }}" rows="8" spellcheck="false" required{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}>
+<textarea id="q-{{ q.name }}" name="q.{{ q.name }}" rows="8" spellcheck="false" required{% call state(q) %}{% endcall %}>
 {{ value }}</textarea>
-{% when ReportAnswer::One(options) %}<select id="q-{{ q.name }}" name="q.{{ q.name }}" required{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}>
+{% when ReportAnswer::One(options) %}<select id="q-{{ q.name }}" name="q.{{ q.name }}" required{% call state(q) %}{% endcall %}>
 <option value="">{{ t.get("studio-ask-choose") }}</option>
 {% for (value, label, picked) in options %}<option value="{{ value }}"{% if *picked %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
-{% when ReportAnswer::Place { places, by_day, day } %}<select id="q-{{ q.name }}" name="q.{{ q.name }}"{% if q.mistake.is_some() %} aria-invalid="true" aria-describedby="m-{{ q.name }}"{% endif %}{% if q.focus %} autofocus{% endif %}>
+{% when ReportAnswer::Place { places, by_day, day } %}<select id="q-{{ q.name }}" name="q.{{ q.name }}"{% call state(q) %}{% endcall %}>
 {% for (word, label, picked) in places %}<option value="{{ word }}"{% if *picked %} selected{% endif %}>{{ label }}</option>{% endfor %}
 <option value=""{% if *by_day %} selected{% endif %}>{{ t.get("report-schedule-place-day") }}</option></select>
 <label>{{ t.get("report-schedule-the-day") }} <input type="date" name="d.{{ q.name }}" value="{{ day }}"></label>
 {% when ReportAnswer::Any(_) %}
 {% endmatch %}
-{% if let Some(mistake) = q.mistake %}<p class="codes-alert codes-refused" id="m-{{ q.name }}">{{ mistake }}</p>{% endif %}</div>
+{% call mistake(q) %}{% endcall %}</div>
 {% endmatch %}
-{% endfor %}
+{% endfor %}{% endmacro %}
