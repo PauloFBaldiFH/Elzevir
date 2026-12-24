@@ -1,0 +1,63 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("record-duplicates-title") }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-catalog.js"></script><script type="module" src="/static/elzevir-undo.js"></script>{% endblock %}
+{% block content %}
+<div class="patrons authority-duplicates record-duplicates" data-csrf="{{ csrf }}">
+<h1>{{ t.get("record-duplicates-title") }}</h1>
+<p class="form-hint">{% if apart %}{{ t.get("record-duplicates-apart-hint") }}{% else %}{{ t.get("record-duplicates-hint") }}{% endif %}</p>
+<nav class="authority-tabs" aria-label="{{ t.get("authority-duplicates-views") }}"><a href="/equipe/acervo/duplicados"{% if !apart %} aria-current="page"{% endif %}>{{ t.get("record-duplicates-view-groups") }}</a><a href="/equipe/acervo/duplicados?ver=separados"{% if apart %} aria-current="page"{% endif %}>{{ t.get("record-duplicates-view-apart") }}</a></nav>
+{% include "staff_undo_notice.html" %}
+{% if let Some(problem) = problem %}<p class="form-alert" role="alert">{{ problem }}</p>{% endif %}
+{% if let Some(done) = done %}<p role="status">{{ done }}</p>{% endif %}
+{% if groups.is_empty() && pairs.is_empty() %}
+<p class="muted">{% if apart %}{{ t.get("record-duplicates-apart-none") }}{% else %}{{ t.get("record-duplicates-none") }}{% endif %}</p>
+{% else %}
+<p class="muted">{{ total }}</p>
+{% if apart %}
+<ul class="duplicate-groups">
+  {% for pair in pairs %}
+  <li class="duplicate-group duplicate-member">
+    <span class="duplicate-name">{% for (title, number) in pair.titles %}<span class="duplicate-line"><span class="move-title">{{ title }}</span> <span class="muted">· {{ number }}</span></span>{% endfor %}</span>
+    <form method="post" action="/equipe/acervo/duplicados" class="duplicate-actions">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="pagina" value="{{ page }}">
+      <input type="hidden" name="one" value="{{ pair.one }}">
+      <input type="hidden" name="others" value="{{ pair.other }}">
+      <input type="hidden" name="juntar" value="1">
+      <button type="submit"{% if loop.first %} autofocus{% endif %}>{{ t.get("record-duplicates-join") }}</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<ol class="duplicate-groups">
+  {% for group in groups %}
+  <li class="duplicate-group">
+    <p class="duplicate-why">{{ group.why }}</p>
+    {% if group.wrong_number %}<p>{{ t.get("record-duplicates-wrong-number") }}</p>{% endif %}
+    <ul class="duplicate-members">
+      {% for member in group.members %}
+      <li class="duplicate-member">
+        <span class="duplicate-name"><a class="move-title" href="{{ member.href }}">{{ member.title }}</a> <span class="muted">· {{ member.detail }}</span></span>
+        <span class="duplicate-actions">{% if let Some((endpoint, choose)) = member.merge %}<button type="button" data-action="merge-record" data-merge="{{ endpoint }}" data-choose="{{ choose }}" aria-label="{{ t.get_with("record-duplicates-merge-label", "title", member.title) }}">{{ t.get("record-duplicates-merge") }}</button>{% else %}<span class="chip">{{ t.get("record-duplicates-first") }}</span>{% endif %}
+        {% if let Some(others) = member.others %}<form method="post" action="/equipe/acervo/duplicados">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="pagina" value="{{ page }}">
+          <input type="hidden" name="one" value="{{ member.id }}">
+          <input type="hidden" name="others" value="{{ others }}">
+          <button type="submit" class="quiet" title="{{ t.get("record-duplicates-apart-label") }}">{{ t.get("record-duplicates-apart") }}</button>
+        </form>{% endif %}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if let Some(more) = group.more %}<p class="muted">{{ more }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ol>
+{% endif %}
+{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("record-duplicates-pages") }}">{% if let Some(previous) = previous %}<a href="{{ previous }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(next) = next %}<a href="{{ next }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+<dialog class="move-dialog" aria-labelledby="move-title"></dialog>
+</div>
+{% endblock %}

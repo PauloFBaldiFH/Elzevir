@@ -34,7 +34,7 @@
       "table": "holds",
       "links": ["patron_id"],
       "personal": [],
-      "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until"],
+      "other": ["id", "instance_id", "item_id", "pickup_id", "priority", "placed_on", "created_at", "item_level", "found", "waiting_since", "expires_on", "suspended", "suspended_until", "channel"],
       "export": ["holds"],
       "movement": {"patron_id": "holds"},
       "anonymize": "refused",
@@ -62,7 +62,7 @@
       "table": "ended_holds",
       "links": ["patron_id"],
       "personal": [],
-      "other": ["id", "instance_id", "item_id", "pickup_id", "placed_on", "ended_at", "outcome", "cancellation_reason"],
+      "other": ["id", "instance_id", "item_id", "pickup_id", "placed_on", "ended_at", "outcome", "cancellation_reason", "channel"],
       "export": ["ended_holds"],
       "movement": {"patron_id": "holds"},
       "anonymize": "unlink"
@@ -85,6 +85,16 @@
       "export": ["account_offsets"],
       "anonymize": "kept",
       "why": "Movements between the lines of an account that stays."
+    },
+    {
+      "table": "return_claims",
+      "links": ["patron_id"],
+      "personal": ["note"],
+      "other": ["id", "loan_id", "item_id", "made_at", "made_by", "status_given", "charged", "outcome", "settled_at", "found_at"],
+      "export": ["return_claims"],
+      "movement": {"patron_id": "loans"},
+      "anonymize": "clear",
+      "why": "The claim stays on the anonymized record, which names no one; what the staff wrote goes, here and in the audit log (return-claims.md, item 1)."
     },
     {
       "table": "patron_restrictions",
@@ -118,7 +128,7 @@
       "table": "notice_suggestions",
       "through": "notices",
       "personal": [],
-      "other": ["notice_id", "title", "author", "reason"],
+      "other": ["notice_id", "title", "author", "reason", "hold"],
       "export": ["notice_suggestions"],
       "anonymize": "kept",
       "why": "What a kept notice said of a purchase suggestion (item 4)."
@@ -292,6 +302,15 @@
       "other": ["id", "title", "author", "publisher", "place", "series", "isbn", "year", "quantity", "format", "reader_reason", "branch_id", "instance_id", "status", "suggested_on", "created_by", "managed_on", "managed_by", "accepted_on", "accepted_by", "rejected_on", "rejected_by", "changed_on", "changed_by", "manager_id", "staff_reason", "staff_note", "archived"],
       "export": ["suggestions"],
       "movement": {"patron_id": "requests"},
+      "anonymize": "unlink"
+    },
+    {
+      "table": "donors",
+      "links": ["patron_id"],
+      "personal": ["name", "address", "email", "phone", "notes"],
+      "other": ["id", "row_version", "kind", "created_on"],
+      "export": ["donor"],
+      "movement": {"patron_id": "donor"},
       "anonymize": "unlink"
     },
     {

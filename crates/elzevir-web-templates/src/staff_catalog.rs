@@ -4,7 +4,9 @@
 use askama::Template;
 
 use crate::advanced_panel::AdvancedPanel;
-use crate::{Badge, GridOption, HeadingsView, I18n, IncompleteMenu, MissingMark, Suggestion};
+use crate::{
+    Badge, GridOption, HeadingsView, I18n, IncompleteMenu, MissingMark, SourceSlot, Suggestion,
+};
 
 /// The listing page, or only its rows for the next page.
 #[derive(Template)]
@@ -32,6 +34,9 @@ pub struct StaffCatalog<'a> {
     /// Whether the person keeps the library's lists, and so may add to them from an
     /// Instance's card or the selection (docs/specs/opac/lists.md, item 10).
     pub list_adding: ListAdding,
+    /// Whether an Instance's card leads to the subjects read from a photograph
+    /// (docs/specs/catalog/ai-proposals.md).
+    pub photo_subjects: PhotoSubjects,
     /// The query, empty when browsing.
     pub query: &'a str,
     /// Records found, for a search.
@@ -54,7 +59,7 @@ pub struct StaffCatalog<'a> {
     pub zoom: &'static str,
     /// The authority sources' names, in the configured order, that a form row searches
     /// (docs/specs/catalog/editing.md, item 51); empty without a source.
-    pub authority_sources: Vec<String>,
+    pub authority_sources: Vec<SourceSlot>,
     /// The message key of a notice over the listing, such as how to start a digital
     /// deposit (docs/specs/repository/deposit.md, stage 5, item 17).
     pub notice_key: Option<&'static str>,
@@ -99,6 +104,25 @@ pub enum ListAdding {
 
 impl ListAdding {
     /// Whether the controls show.
+    #[must_use]
+    pub const fn offered(self) -> bool {
+        matches!(self, Self::Offered)
+    }
+}
+
+/// Whether the cards offer subjects read from a photograph
+/// (docs/specs/catalog/ai-proposals.md, "Subjects from a photograph").
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PhotoSubjects {
+    /// The photograph function is on, for staff who catalog.
+    Offered,
+    /// Nothing about it shows.
+    #[default]
+    Hidden,
+}
+
+impl PhotoSubjects {
+    /// Whether the link shows.
     #[must_use]
     pub const fn offered(self) -> bool {
         matches!(self, Self::Offered)

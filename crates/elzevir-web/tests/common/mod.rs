@@ -655,9 +655,12 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::PurgeDeletion(_)
             | Edit::UndoSave(_)
             | Edit::UndoMerge(_)
+            | Edit::UndoAuthorityMerge(_)
+            | Edit::TellApart(_)
             | Edit::MergeInstances(_)
             | Edit::MergeWorks(_)
             | Edit::MergeHubs(_)
+            | Edit::Batch(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -744,6 +747,41 @@ fn merge_refusal(
         return Some(CatalogRefusal::Stale { read, current: 1 });
     }
     (kept.id == 13).then_some(CatalogRefusal::Merge(MergeRefusal::UndecidedHub))
+}
+
+/// A batch of records in which every one changes.
+fn batch_output(
+    command: &elzevir_app::record_batches::RecordBatchCommand,
+) -> elzevir_app::catalog::CatalogOutput {
+    use elzevir_app::catalog::CatalogOutput;
+    use elzevir_app::record_batches::{RecordBatchCommand, RecordSlice};
+    CatalogOutput::Batch(match command {
+        RecordBatchCommand::Open { .. } => RecordSlice {
+            batch: elzevir_domain::catalog::BatchId(1),
+            changed: Vec::new(),
+            left: Vec::new(),
+            right: 0,
+            finished: false,
+        },
+        RecordBatchCommand::Change {
+            batch,
+            records,
+            last,
+            ..
+        } => RecordSlice {
+            batch: *batch,
+            changed: records
+                .iter()
+                .map(|record| elzevir_domain::statement::EntityRef {
+                    entity: elzevir_domain::statement::EntityKind::Instance,
+                    id: record.id,
+                })
+                .collect(),
+            left: Vec::new(),
+            right: 0,
+            finished: *last,
+        },
+    })
 }
 
 /// A merge that moved one Item and two holds, and left block 7 empty.
@@ -1579,6 +1617,20 @@ impl elzevir_app::history::HistoryReader for History {
         Ok(None)
     }
 
+    fn authority_merge(
+        &self,
+        _: elzevir_app::authority_unmerge::UndoAuthorityMerge,
+    ) -> Result<Option<elzevir_app::authority_unmerge::KeptAuthorityMerge>, CatalogReadError> {
+        Ok(None)
+    }
+
+    fn authority_merges(
+        &self,
+        _: elzevir_app::authority_unlink::LinkedAuthority,
+    ) -> Result<Vec<elzevir_app::authority_unmerge::KeptAuthorityMerge>, CatalogReadError> {
+        Ok(Vec::new())
+    }
+
     fn merges_of(
         &self,
         _block: elzevir_domain::statement::EntityRef,
@@ -1702,6 +1754,8 @@ fn merged(
 ) -> elzevir_app::catalog::CatalogOutput {
     elzevir_app::catalog::CatalogOutput::AuthoritiesMerged {
         kept: merge.pair.into(),
+        entry: 70,
+        removed: merge.pair.from(),
         works: vec![WorkId(1)],
     }
 }
@@ -1762,6 +1816,32 @@ fn saved_search_output(
     )
 }
 
+/// A new list is number 9; a change of another names it.
+const fn saved_list_output(
+    change: &elzevir_app::worklist::SavedListChange,
+) -> elzevir_app::catalog::CatalogOutput {
+    use elzevir_app::worklist::{SavedListChange, SavedListId};
+    elzevir_app::catalog::CatalogOutput::SavedListChanged(match change {
+        SavedListChange::Create { .. } => SavedListId(9),
+        SavedListChange::Add { list, .. }
+        | SavedListChange::Remove { list, .. }
+        | SavedListChange::Delete { list } => *list,
+    })
+}
+
+const fn apart(
+    back: elzevir_app::authority_unlink::LinkedAuthority,
+) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::AuthoritiesApart(
+        elzevir_app::authority_unmerge::AuthoritiesApart {
+            back,
+            kept: back,
+            works: Vec::new(),
+            left: 0,
+        },
+    )
+}
+
 /// What moving an Instance deletes with it, as its emptied Work asks.
 const fn removed_by(
     emptied: elzevir_app::instance_move::EmptiedWork,
@@ -1790,19 +1870,6 @@ fn work_updated(work: WorkId) -> elzevir_app::catalog::CatalogOutput {
     }
 }
 
-/// The list a change of a saved list answers with.
-const fn saved_list_output(
-    change: &elzevir_app::worklist::SavedListChange,
-) -> elzevir_app::catalog::CatalogOutput {
-    use elzevir_app::worklist::{SavedListChange, SavedListId};
-    elzevir_app::catalog::CatalogOutput::SavedListChanged(match change {
-        SavedListChange::Create { .. } => SavedListId(9),
-        SavedListChange::Add { list, .. }
-        | SavedListChange::Remove { list, .. }
-        | SavedListChange::Delete { list } => *list,
-    })
-}
-
 fn unmerged(batch: elzevir_domain::catalog::BatchId) -> elzevir_app::record_merge::Unmerged {
     use elzevir_domain::statement::{EntityKind, EntityRef};
     let at = |id| EntityRef {
@@ -1827,10 +1894,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
     match edit {
         Edit::SavedList(change) => saved_list_output(change),
         Edit::SavedSearch(change) => saved_search_output(change),
-        Edit::Work(update) => CatalogOutput::WorkUpdated {
-            work: update.work,
-            row_version: 2,
-        },
+        Edit::Work(update) => work_updated(update.work),
         Edit::ConfirmIdentifier(change) => updated_instance(change.instance),
         Edit::ConfirmIdentifiers(changes) => {
             CatalogOutput::IdentifiersConfirmed(changes.iter().map(|c| c.instance).collect())
@@ -1872,6 +1936,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::NameInWork(change) => work_updated(change.work.work),
         Edit::Merge(merge) => merged(merge),
         Edit::Distinct(_) => CatalogOutput::MarkedDistinct,
+        Edit::TellApart(_) => CatalogOutput::ToldApart,
         Edit::DeleteUnused(deletion) => deleted_output(deletion),
         Edit::LinkToRecords(linking) => linked_output(linking),
         Edit::BatchItems(change) => CatalogOutput::ItemsChanged {
@@ -1890,7 +1955,9 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::PurgeDeletion(_) => CatalogOutput::Purged(elzevir_app::record_bin::Purged::default()),
         Edit::UndoSave(_) => CatalogOutput::Undone(elzevir_app::undo::Undone::default()),
         Edit::MergeInstances(_) | Edit::MergeWorks(_) | Edit::MergeHubs(_) => blocks_merged(edit),
+        Edit::Batch(command) => batch_output(command),
         Edit::UndoMerge(undo) => CatalogOutput::Unmerged(unmerged(undo.batch)),
+        Edit::UndoAuthorityMerge(undo) => apart(undo.removed),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
         Edit::Statements(edit) => CatalogOutput::StatementsSet {
             subject: edit.subject,

@@ -1664,7 +1664,7 @@ async function askSource(station, slot, params) {
   let response;
   try {
     const endpoint = list.dataset.endpoint ?? "/equipe/acervo/fontes";
-    response = await fetch(`${endpoint}/${encodeURIComponent(slot.dataset.source)}?${params}`, {
+    response = await fetch(`${endpoint}/${encodeURIComponent(slot.dataset.server)}?${params}`, {
       credentials: "same-origin",
       headers: { Accept: "text/html" },
     });
@@ -1729,12 +1729,8 @@ async function keepChoice(station, change, focused) {
   const added = [];
   list.replaceChildren(...[...answer.content.querySelectorAll(".draft-source")].map((slot) => {
     const kept = before.get(slot.dataset.server);
-    if (!kept) {
-      added.push(slot);
-      return slot;
-    }
-    kept.dataset.source = slot.dataset.source;
-    return kept;
+    if (!kept) added.push(slot);
+    return kept ?? slot;
   }));
   if (station.dataset.asked === undefined) return;
   for (const slot of added) askSource(station, slot, new URLSearchParams(station.dataset.asked));
@@ -4458,7 +4454,7 @@ async function showDeletion(request, failed) {
   if (merging) mergeReady(merging);
 }
 
-const catalogToken = () => document.querySelector(".catalog")?.dataset.csrf ?? "";
+const catalogToken = () => document.querySelector(".catalog, .record-duplicates")?.dataset.csrf ?? "";
 
 const postDeletion = (address, body) =>
   fetch(address, {
@@ -4539,7 +4535,8 @@ document.addEventListener("click", (event) => {
   if (open) {
     event.preventDefault();
     event.stopPropagation();
-    openMove(open.dataset.merge);
+    // The list of possible duplicates opens it with the one that stays chosen.
+    openMove(open.dataset.merge, open.dataset.choose);
     return;
   }
   const all = target?.closest(".merge-all-kept");
