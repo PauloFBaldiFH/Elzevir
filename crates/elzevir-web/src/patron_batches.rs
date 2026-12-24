@@ -25,6 +25,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use crate::circulation::money;
 use crate::desk_registration::{opens_record, patron_url};
 use crate::patron_batch_change::{Library, Names, NewForm, Wanted, refusal_text, side_name};
 use crate::patron_form::manages;
@@ -148,19 +149,19 @@ async fn with_names<T: Send + 'static>(
 #[derive(Default, Deserialize)]
 pub(crate) struct PageQuery {
     /// The page, from 1.
-    pagina: Option<usize>,
+    pub(crate) pagina: Option<usize>,
     /// `1` after the change, `2` after the undoing.
-    feito: Option<u8>,
+    pub(crate) feito: Option<u8>,
 }
 
 impl PageQuery {
-    fn page(&self) -> usize {
+    pub(crate) fn page(&self) -> usize {
         self.pagina.unwrap_or(1).max(1)
     }
 }
 
 /// The addresses of the pages around `page`.
-fn around(base: &str, page: usize, total: usize) -> (Option<String>, Option<String>) {
+pub(crate) fn around(base: &str, page: usize, total: usize) -> (Option<String>, Option<String>) {
     let to = |page: usize| format!("{base}?pagina={page}");
     (
         (page > 1).then(|| to(page - 1)),
@@ -200,7 +201,7 @@ async fn list(
 }
 
 /// The moment and the account, when it still exists.
-fn about(state: &AppState, at: Timestamp, who: Option<&String>) -> String {
+pub(crate) fn about(state: &AppState, at: Timestamp, who: Option<&String>) -> String {
     let at = at.to_zoned(state.inner.config.time_zone.clone());
     let moment = format!(
         "{} {}",
@@ -289,7 +290,12 @@ fn new_page(
             .collect(),
         offered: library
             .offered()
-            .map(|c| named((c.id.0, &c.name)))
+            .map(|c| {
+                (
+                    c.id.0,
+                    crate::enrolment_fee::beside(t, c.name.clone(), c.fee),
+                )
+            })
             .collect(),
         branches: library.names.branches.clone(),
         year_from_now: shown(t, library.today.saturating_add(jiff::Span::new().years(1))),
@@ -324,10 +330,11 @@ async fn new(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let names = match with_names(&state, &opened, |_| Ok(())).await {
+    let mut names = match with_names(&state, &opened, |_| Ok(())).await {
         Ok((names, ())) => names,
         Err(response) => return response,
     };
+    names.categories = crate::enrolment_fee::charged_on_change(&state, names.categories).await;
     let library = library(&state, &names).await;
     let form = NewForm::from_pairs(filled).kept(&state.inner.i18n, &names, None);
     new_page(&state, &opened, &library, form, Outcome::default())
@@ -348,10 +355,11 @@ async fn change(
     if !tokens_match(&opened.session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let names = match with_names(&state, &opened, |_| Ok(())).await {
+    let mut names = match with_names(&state, &opened, |_| Ok(())).await {
         Ok((names, ())) => names,
         Err(response) => return response,
     };
+    names.categories = crate::enrolment_fee::charged_on_change(&state, names.categories).await;
     let library = library(&state, &names).await;
     let t = &state.inner.i18n;
     let page = |questions, outcome| {
@@ -469,6 +477,11 @@ fn preview_of(
             &[("category", &names.category(t, new.category))],
         ));
     }
+    if let PatronChange::Category(new) = change
+        && let Some(fee) = names.fee(new.category)
+    {
+        counts.push(t.get_with("patron-batch-fee", "amount", &money(t, fee)));
+    }
     let unknown = found.not_found.len();
     if unknown > NOT_FOUND_SHOWN {
         counts.push(t.get_numbers("patron-batch-unknown", &[("count", count(unknown))]));
@@ -571,7 +584,7 @@ async fn batch_page(
 /// The form of the undoing.
 #[derive(Deserialize)]
 pub(crate) struct UndoForm {
-    csrf: String,
+    pub(crate) csrf: String,
 }
 
 /// `POST /equipe/leitores/lotes/{id}/desfazer` (items 18 to 20).
