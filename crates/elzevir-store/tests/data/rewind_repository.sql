@@ -1,3 +1,6 @@
+-- Undo migration 316 (what each version of the installation had).
+DROP TABLE release_entries;
+DROP TABLE release_photographs;
 -- Undo migration 315 (the changes refused by a full write queue).
 DROP TABLE write_refusals;
 -- Undo migration 314 (the permission of the tasks).

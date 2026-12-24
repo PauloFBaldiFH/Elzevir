@@ -145,6 +145,7 @@ mod update;
 mod update_journal;
 mod update_recovery;
 mod verify_cli;
+mod version_started;
 mod z3950_server;
 
 use std::future::IntoFuture;
@@ -1298,6 +1299,7 @@ impl Background {
             import_retention: self.import_retention,
             covers: self.covers.clone(),
         };
+        version_started::record(store, instance);
         Ok(Arc::new(task_works::Works::open(
             Arc::clone(store),
             settings,

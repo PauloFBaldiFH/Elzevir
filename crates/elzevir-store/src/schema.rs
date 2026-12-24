@@ -1321,6 +1321,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("task_permission.sql"),
     // 315: the changes refused by a full write queue, by day (system-health.md, item 14).
     include_str!("write_refusals.sql"),
+    // 316: what each version of this installation had (what-changed.md, items 1 to 5).
+    include_str!("what_changed.sql"),
 ];
 
 /// The migration that creates `match_keys`.

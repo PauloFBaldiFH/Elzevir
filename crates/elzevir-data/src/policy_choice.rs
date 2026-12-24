@@ -88,6 +88,24 @@ pub enum ChoiceType {
     },
 }
 
+impl ChoiceType {
+    /// The factory value as text, the same in every version while the value is the same:
+    /// `1` or `0`, cents or nothing for no limit, the value's name, the number, or the
+    /// names joined by commas.
+    #[must_use]
+    pub fn factory_text(self) -> String {
+        match self {
+            Self::Boolean { koha_default } => u8::from(koha_default).to_string(),
+            Self::MoneyLimit { koha_default_cents } => {
+                koha_default_cents.map_or_else(String::new, |cents| cents.to_string())
+            }
+            Self::Options { koha_default, .. } => koha_default.to_owned(),
+            Self::WholeNumber { koha_default } => koha_default.to_string(),
+            Self::OptionSet { koha_default, .. } => koha_default.join(","),
+        }
+    }
+}
+
 /// Reads a Koha amount preference as Koha uses it: Perl reads the text in a boolean
 /// context first, where only empty and `0` are false, so those two mean no limit (`None`);
 /// any other number is a limit, read to the cent with a third decimal rounded half up, so
