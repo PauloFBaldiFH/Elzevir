@@ -203,10 +203,10 @@ A separate Portuguese Chromium run without JavaScript exported one Hub with
 | [Application reports](../../crates/elzevir-app/src/reports/mod.rs) | Catalog, block definitions, SQL conversion, summaries and guided interpretation |
 | [Store reports](../../crates/elzevir-store/src/reports/mod.rs) | Projections, SQL authorization, limits, compiled runs, private ownership and sharing |
 | [Studio routes](../../crates/elzevir-web/src/report_studio/mod.rs) | Grants, editor, templates, run history, circulation, funds and transfers |
-| [Blocks of the editor](../../crates/elzevir-web/src/report_studio/blocks.rs) | Runs and exports blocks over the whole catalog |
-| [Browser editor](../../crates/elzevir-web/assets/elzevir-reports.js) | Blocks, keyboard, undo, navigation guard and library state |
+| [Page of the blocks](../../crates/elzevir-web/src/report_studio/editor.rs), [its script](../../crates/elzevir-web/assets/elzevir-report-page.js) | Opens, saves, and runs the reports of the catalog as blocks |
+| [Studio script](../../crates/elzevir-web/assets/elzevir-reports.js) | Library state, templates, the query in SQL, and the form of circulation, patrons, and funds |
 | [Template data](../../crates/elzevir-web-templates/src/staff_reports.rs) | Studio, gallery and history templates with English and Brazilian Portuguese Fluent resources |
-| [Population tests](../../crates/elzevir-store/src/reports/population_tests.rs), [HTTP tests](../../crates/elzevir/tests/report_favorites/mod.rs), [browser workflow](../../e2e/report-studio.mjs) | Independent data checks and complete user journeys |
+| [Population tests](../../crates/elzevir-store/src/reports/population_tests.rs), [HTTP tests](../../crates/elzevir/tests/report_favorites/mod.rs), browser scripts of the [blocks](../../e2e/report-page.mjs) and of [the rest of the Studio](../../e2e/report-studio.mjs) | Independent data checks and complete user journeys |
 
 Start from a clean worktree. Preserve other contributors' changes. For the
 suggested benchmark, check for an existing branch before creating one.
@@ -238,10 +238,9 @@ cargo nextest run --workspace --all-targets --locked --no-fail-fast
 cargo test --doc --workspace --locked
 ```
 
-Use a disposable institution with synthetic holdings and a test account with
-Studio, SQL and export permissions. Set `ELZEVIR_URL`, `ELZEVIR_LOGIN` and
-`ELZEVIR_PASSWORD` locally. Run `node e2e/report-studio.mjs` against the
-English UI. Repeat changed paths in Brazilian Portuguese, by keyboard and
+In `e2e/`, run `npm run report-page -- ../target/debug/elzevir chromium`, and
+the same with `report-editor` and `report-studio`. Each starts its own library
+with fictional holdings. Repeat changed paths in Brazilian Portuguese, by keyboard and
 without JavaScript where applicable. Consult the evidence matrix and CI for
 setup. Do not depend on temporary files from a previous session.
 

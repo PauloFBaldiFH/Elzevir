@@ -4,10 +4,11 @@
 //! (docs/specs/operations/reports.md, "Blocks of a report", item 2).
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
 
 use axum::extract::State;
-use axum::http::HeaderMap;
-use axum::response::Response;
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::{IntoResponse, Response};
 use elzevir_app::reports::definition::{Answer, Choice};
 use elzevir_app::reports::model::{DayPart, EntityId, Exposure, Field, Kind};
 use elzevir_app::reports::{ReportError, ReportReader};
@@ -16,7 +17,7 @@ use elzevir_web_templates::I18n;
 use serde_json::{Map, Value, json};
 
 use super::library_words::LIBRARY;
-use super::{choices, lines};
+use super::{access, lines};
 use crate::AppState;
 
 /// The texts of the blocks: the end of the name of each message, and what goes inside it, in
@@ -158,11 +159,32 @@ const fn answer(kind: Kind) -> &'static str {
 }
 
 pub(super) async fn vocabulary(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let (_, account) = match access(&state, &headers).await {
+        Ok(pair) => pair,
+        Err(response) => return *response,
+    };
+    let Some(reader) = state.reports.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
+    let operator = account.id;
     let own = state.clone();
-    choices(state, headers, None, move |reader, account| {
-        write(&own.inner.i18n, reader, &account.permissions)
+    let Ok(Ok(data)) = tokio::task::spawn_blocking(move || {
+        let _slot = slot;
+        write(&own.inner.i18n, reader.as_ref(), &account.permissions)
     })
     .await
+    else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    match access(&state, &headers).await {
+        Ok((_, current)) if current.id == operator => {
+            ([(header::CACHE_CONTROL, "no-store")], axum::Json(data)).into_response()
+        }
+        _ => StatusCode::FORBIDDEN.into_response(),
+    }
 }
 
 fn write(
