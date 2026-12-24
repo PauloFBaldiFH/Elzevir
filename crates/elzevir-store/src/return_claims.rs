@@ -8,19 +8,24 @@
 
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::circulation_rules::{CirculationDeskError, CirculationOutput, CirculationRefusal};
+use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::item_status::{ItemStatusRefusal, LostFound, MAX_STATUS_NUMBER};
 use elzevir_app::loans::LoanId;
 use elzevir_app::return_claims::{
-    ClaimChoices, ClaimDone, ClaimSettlement, ClaimableLoan, ClaimedBook, MakeClaim, ReturnClaim,
-    ReturnClaimCommand, ReturnClaimId, ReturnClaimReader, ReturnClaimRefusal, SettleClaim,
+    ClaimChoices, ClaimDone, ClaimSettlement, ClaimableLoan, ClaimedBook, ClaimsDue, MakeClaim,
+    ReturnClaim, ReturnClaimCommand, ReturnClaimId, ReturnClaimReader, ReturnClaimRefusal,
+    SettleClaim, TERM_LOST_STATUS,
 };
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
-use elzevir_domain::return_claim::{ClaimOutcome, ClaimRefusal, ClaimedLoan, claim};
+use elzevir_domain::return_claim::{
+    ClaimOutcome, ClaimRefusal, ClaimedLoan, claim, past_keeping, term_over,
+};
 use jiff::Zoned;
+use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -29,7 +34,7 @@ use crate::circulation_rules::read_rules;
 use crate::long_overdue::{charged_for_loss, post_charges, processing_fee};
 use crate::lost_credits::{forgive_growing_fine, take_back_forgiven};
 use crate::lost_found::{FoundAt, give_back, lost_on, undo_charges};
-use crate::returns::close_loan;
+use crate::returns::{LoanEnd, close_loan};
 use crate::writer::WriteTx;
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
@@ -444,8 +449,9 @@ pub(crate) fn item_found(
     connection: &Connection,
     item: i64,
     place: FoundAt,
-    at: &str,
+    (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<ReturnClaimId>> {
+    let at = now.to_string();
     let Some(claim) = open_claim(connection, item)? else {
         connection.execute(
             "UPDATE return_claims SET found_at = ?2
@@ -456,10 +462,16 @@ pub(crate) fn item_found(
         )?;
         return Ok(None);
     };
-    close(connection, claim.id, ClaimOutcome::FoundHere, at)?;
+    close(connection, claim.id, ClaimOutcome::FoundHere, &at)?;
     if let Some(holding) = still_out(connection, claim.loan)? {
-        close_overdue(connection, claim.patron, item, OverdueStatus::Returned, at)?;
-        close_loan(connection, claim.loan, at, place.desk.unwrap_or(holding))?;
+        close_overdue(connection, claim.patron, item, OverdueStatus::Returned, &at)?;
+        let end = LoanEnd {
+            returned: now,
+            now,
+            branch: place.desk.unwrap_or(holding),
+            policy,
+        };
+        close_loan(connection, claim.loan, &end)?;
     }
     Ok(Some(claim.id))
 }
@@ -480,7 +492,11 @@ pub(crate) fn item_given_up(
 /// Only a claim, or Koha before the switch, leaves such a loan open.
 ///
 /// Koha: `Koha::Account::Line::apply`, with `onpayment` in `MarkLostItemsAsReturned`.
-pub(crate) fn loss_settled(connection: &Connection, debit: i64, at: &str) -> rusqlite::Result<()> {
+pub(crate) fn loss_settled(
+    connection: &Connection,
+    debit: i64,
+    (now, policy): (&Zoned, &CirculationPolicy),
+) -> rusqlite::Result<()> {
     let loan: Option<i64> = connection
         .query_row(
             "SELECT l.id FROM account_lines a
@@ -493,9 +509,138 @@ pub(crate) fn loss_settled(connection: &Connection, debit: i64, at: &str) -> rus
     if let Some(loan) = loan
         && let Some(holding) = still_out(connection, loan)?
     {
-        close_loan(connection, loan, at, holding)?;
+        let end = LoanEnd {
+            returned: now,
+            now,
+            branch: holding,
+            policy,
+        };
+        close_loan(connection, loan, &end)?;
     }
     Ok(())
+}
+
+/// The open claims whose term of `days` is over on `today`, the oldest first, with where
+/// each Item is (item 12). A claim of an Item deleted since is settled at no branch, so it
+/// waits for the staff.
+fn terms_over(
+    connection: &Connection,
+    days: u32,
+    today: Date,
+) -> rusqlite::Result<Vec<(ReturnClaimId, PatronId, ItemId, BranchId)>> {
+    if days == 0 {
+        return Ok(Vec::new());
+    }
+    let mut statement = connection.prepare_cached(
+        "SELECT r.id, r.patron_id, r.item_id, i.holding_branch, r.made_at
+         FROM return_claims r JOIN items i ON i.id = r.item_id
+         WHERE r.outcome IS NULL ORDER BY r.id",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut over = Vec::new();
+    while let Some(row) = rows.next()? {
+        if term_over(crate::returns::moment(row, 4)?.date(), days, today) {
+            over.push((
+                ReturnClaimId(row.get(0)?),
+                PatronId(row.get(1)?),
+                ItemId(row.get(2)?),
+                BranchId(row.get(3)?),
+            ));
+        }
+    }
+    Ok(over)
+}
+
+/// The settled claims kept for more than `days` on `today` (item 16).
+fn past_their_days(connection: &Connection, days: u32, today: Date) -> rusqlite::Result<Vec<i64>> {
+    if days == 0 {
+        return Ok(Vec::new());
+    }
+    let mut statement = connection.prepare_cached(
+        "SELECT id, settled_at FROM return_claims WHERE settled_at IS NOT NULL ORDER BY id",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut old = Vec::new();
+    while let Some(row) = rows.next()? {
+        if past_keeping(crate::returns::moment(row, 1)?.date(), days, today) {
+            old.push(row.get(0)?);
+        }
+    }
+    Ok(old)
+}
+
+fn number(count: usize) -> u64 {
+    u64::try_from(count).unwrap_or(u64::MAX)
+}
+
+/// The preview of the term: the open claims the next run gives up with `days`.
+pub(crate) fn term_impact(
+    connection: &Connection,
+    days: u32,
+    today: Date,
+) -> rusqlite::Result<Option<Impact>> {
+    let claims = number(terms_over(connection, days, today)?.len());
+    Ok((days > 0).then_some(Impact::ClaimsToGiveUp { claims }))
+}
+
+/// The preview of the days a settled claim is kept: those the next run erases with `days`.
+pub(crate) fn keeping_impact(
+    connection: &Connection,
+    days: u32,
+    today: Date,
+) -> rusqlite::Result<Option<Impact>> {
+    let claims = number(past_their_days(connection, days, today)?.len());
+    Ok((days > 0).then_some(Impact::ClaimsToForget { claims }))
+}
+
+/// Erases the settled claims past the days the library keeps them (item 16).
+///
+/// Koha: `misc/cronjobs/cleanup_database.pl --return-claims`.
+pub(crate) fn forget(tx: &WriteTx<'_>, at: &Zoned) -> Applied {
+    let connection = tx.connection();
+    let days = tx.circulation_policy()?.clean_up_return_claims_days().value;
+    let old = past_their_days(connection, days, at.date()).map_err(storage)?;
+    for claim in &old {
+        connection
+            .execute("DELETE FROM return_claims WHERE id = ?1", [claim])
+            .map_err(storage)?;
+    }
+    Ok(WriteOutput::Circulation(
+        CirculationOutput::ReturnClaimsForgotten { removed: old.len() },
+    ))
+}
+
+impl ElzevirStore {
+    /// What the hourly run has to do about claims at `at`, by the library's choices.
+    ///
+    /// # Errors
+    ///
+    /// [`StoreError`] when they cannot be read.
+    pub fn claims_due(&self, at: &Zoned) -> Result<ClaimsDue, StoreError> {
+        let due = self.readers().read(|connection| -> rusqlite::Result<_> {
+            let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
+            let (term, keep) = (
+                policy.claim_returned_term_days().value,
+                policy.clean_up_return_claims_days().value,
+            );
+            let lost = terms_over(connection, term, at.date())?
+                .into_iter()
+                .map(|(claim, patron, item, desk)| SettleClaim {
+                    patron,
+                    claim,
+                    item,
+                    how: ClaimSettlement::Lost {
+                        status: TERM_LOST_STATUS,
+                    },
+                    desk,
+                    at: at.clone(),
+                })
+                .collect();
+            let old = past_their_days(connection, keep, at.date())?.len();
+            Ok(ClaimsDue { lost, old })
+        })?;
+        Ok(due)
+    }
 }
 
 /// Anonymizing the patron takes the notes of their claims out of the audit log, whose
@@ -607,6 +752,8 @@ impl ReturnClaimReader for ElzevirStore {
                     charge: policy.return_claim_charge().value,
                     charges_losses: policy.charge_lost_items().value,
                     status: policy.return_claim_status(),
+                    warning_threshold: policy.claim_returned_warning_threshold().value,
+                    term_days: policy.claim_returned_term_days().value,
                 })
             })
             .map_err(|error| unavailable(&error))

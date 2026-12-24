@@ -1332,6 +1332,8 @@ choice-checkout-debt-limit = A partir de qual dívida o leitor não pode emprest
 choice-checkout-debt-limit-search = dívida, empréstimo, emprestar, limite, teto, deve, débitos, balcão, autoatendimento, noissuescharge
 choice-renewal-debt-limit = A partir de qual saldo devedor o leitor não pode renovar?
 choice-renewal-debt-limit-search = dívida, renovação, renovar, limite, teto, deve, saldo, multas, FineNoRenewals
+choice-debt-blocks-automatic-renewal = A renovação automática recusa, antes de qualquer outra coisa, os empréstimos de quem deve mais que o limite para renovar? Com "Sim" e sem limite para renovar, qualquer dívida recusa. Com "Não", o limite continua valendo, depois da data e do número de renovações.
+choice-debt-blocks-automatic-renewal-search = dívida, multa, deve, limite, automática, renovação, renovar, impedimento, FineNoRenewalsBlockAutoRenew
 choice-hold-debt-limit = A partir de qual dívida o leitor não pode fazer reservas no OPAC e na API?
 choice-hold-debt-limit-search = dívida, reserva, limite, teto, deve, saldo, OPAC, maxoutstanding
 choice-overdue-fine-cap = Qual é o máximo que um leitor pode dever em multas por atraso ao mesmo tempo?
@@ -1391,6 +1393,10 @@ choice-block-withdrawn-returns = O balcão recusa a devolução de um exemplar r
 choice-block-withdrawn-returns-search = retirado, baixa, devolução, exemplar, impedimento, balcão, matriz, BlockReturnOfWithdrawnItems
 choice-block-lost-returns = O balcão recusa a devolução de um exemplar marcado como perdido, que continua perdido e emprestado? Com "Não", ele é devolvido e encontrado, e vale a regra de reembolso.
 choice-block-lost-returns-search = perdido, encontrado, devolução, reembolso, exemplar, impedimento, balcão, matriz, BlockReturnOfLostItems
+choice-block-withdrawing-when = Quando um exemplar não pode ser retirado do acervo? Sem nada marcado, o exemplar é retirado mesmo emprestado ou a caminho de outra biblioteca.
+choice-block-withdrawing-when-search = retirar, retirado, baixa, exemplar, empréstimo, trânsito, transferência, impedimento, situação, matriz, PreventWithdrawingItemsStatus
+choice-block-withdrawing-when-checkedout = Enquanto está emprestado
+choice-block-withdrawing-when-intransit = Enquanto está em trânsito para outra biblioteca
 choice-overdues-block-renewing = Quando um leitor tem empréstimos em atraso, quais renovações são recusadas? Uma conta com a permissão Exceções no balcão ainda pode renovar, dando um motivo.
 choice-overdues-block-renewing-search = atraso, atrasado, renovação, renovar, impedimento, matriz, OverduesBlockRenewing
 choice-overdues-block-renewing-allow = Nenhuma: empréstimos em atraso não impedem a renovação
@@ -1403,6 +1409,11 @@ choice-preview-patrons-without-address = { $patrons ->
     [one] 1 leitor pediu avisos e não tem endereço para algum deles: o próximo aviso o impede. Ninguém é impedido por avisos que falharam antes.
    *[other] { $patrons } leitores pediram avisos e não têm endereço para algum deles: o próximo aviso os impede. Ninguém é impedido por avisos que falharam antes.
 }
+choice-overdue-restriction-end = Quando a suspensão feita por um aviso de atraso termina sozinha?
+choice-overdue-restriction-end-search = suspenso, suspensão, atraso, atrasado, aviso, restrição, devolução, encerrar, terminar, AutoRemoveOverduesRestrictions
+choice-overdue-restriction-end-no = Não termina: a equipe encerra
+choice-overdue-restriction-end-when_no_overdue = Quando um exemplar volta e o leitor não tem mais nada em atraso
+choice-overdue-restriction-end-when_no_overdue_causing_debarment = Quando um exemplar volta e nada do que resta está atrasado o bastante para um aviso que suspende
 choice-group-closed-days = Dias fechados
 choice-fines-calendar = Os dias em que a biblioteca está fechada contam na multa por atraso?
 choice-fines-calendar-search = fechado, feriado, calendário, multa, atraso, dias, finesCalendar
@@ -1412,6 +1423,10 @@ choice-fines-include-grace-period = Quando o empréstimo passa da carência, a m
 choice-fines-include-grace-period-search = carência, multa, atraso, dias, FinesIncludeGracePeriod
 choice-charge-fines-on-closed-days = A cobrança diária de multas cobra nos dias em que a biblioteca está fechada? A devolução atrasada sempre cobra a sua multa.
 choice-charge-fines-on-closed-days-search = fechado, feriado, multa, diária, cobrança, ChargeFinesOnClosedDays
+choice-pickup-skips-closed-days = Os dias em que a unidade está fechada ficam fora do prazo de retirada da reserva?
+choice-pickup-skips-closed-days-search = fechado, feriado, reserva, retirada, aguardando, prazo, dias, ExcludeHolidaysFromMaxPickUpDelay
+choice-expire-holds-on-closed-days = A reserva que passou do último dia é cancelada em dia em que a unidade está fechada? Com "Não", ela espera o próximo dia aberto.
+choice-expire-holds-on-closed-days-search = fechado, feriado, reserva, vencer, cancelar, retirada, último dia, ExpireReservesOnHolidays
 choice-suspensions-calendar = Os dias em que a biblioteca está fechada contam nos dias de uma suspensão por atraso?
 choice-suspensions-calendar-search = fechado, feriado, calendário, suspensão, atraso, dias, SuspensionsCalendar
 choice-suspensions-calendar-noSuspensionsWhenClosed = Não: a suspensão termina depois do seu número de dias abertos
@@ -1478,6 +1493,23 @@ choice-claim-returned-charge-fee-charge = Sempre
 choice-claim-returned-charge-fee-no_charge = Nunca enquanto o livro é procurado
 choice-claim-returned-lost-value = Qual número de situação de perdido o exemplar recebe quando o leitor diz que já o devolveu? Zero usa o número 1.
 choice-claim-returned-lost-value-search = alegação, devolvido, já devolvi, perdido, situação, número, ClaimReturnedLostValue
+choice-claim-returned-term-days = Quando o leitor diz que devolveu, depois de quantos dias o livro ainda procurado é dado por perdido? Zero espera pela equipe.
+choice-claim-returned-term-days-search = alegação, devolvido, já devolvi, perdido, dias, prazo, desistir
+choice-claim-returned-term-days-no-origin = O Koha não tem preferência para isto: lá a alegação fica aberta até alguém resolvê-la.
+choice-claim-returned-warning-threshold = Acima de quantas alegações de devolução a ficha do leitor avisa? Zero avisa já na primeira.
+choice-claim-returned-warning-threshold-search = alegação, devolvido, já devolvi, aviso, muitas, limite, ClaimReturnedWarningThreshold
+choice-clean-up-return-claims-days = Por quantos dias uma alegação de devolução encerrada é guardada? Zero guarda sempre.
+choice-clean-up-return-claims-days-search = alegação, devolvido, já devolvi, apagar, dias, guardar, limpeza, CleanUpDatabaseReturnClaims
+choice-preview-claims-to-give-up = { $claims ->
+        [0] Nenhuma alegação aberta será dada por perdida na próxima execução.
+        [one] 1 alegação aberta será dada por perdida na próxima execução: o empréstimo termina e a perda é cobrada do leitor.
+       *[other] { $claims } alegações abertas serão dadas por perdidas na próxima execução: os empréstimos terminam e a perda é cobrada dos leitores.
+    }
+choice-preview-claims-to-forget = { $claims ->
+        [0] Nenhuma alegação encerrada será apagada na próxima execução.
+        [one] 1 alegação encerrada será apagada na próxima execução, de vez.
+       *[other] { $claims } alegações encerradas serão apagadas na próxima execução, de vez.
+    }
 choice-preview-prints-shortened = { $waiting ->
     [0] Nenhum aviso de atraso espera impressão agora.
     [one] De { $waiting } aviso de atraso que espera impressão agora, { $shortened } listaria só parte dos exemplares.
@@ -1503,6 +1535,8 @@ choice-holds-on-damaged-items = Um exemplar danificado pode ser reservado e aten
 choice-holds-on-damaged-items-search = reserva, danificado, estragado, conserto, situação, exemplar, AllowHoldsOnDamagedItems
 choice-holds-on-own-loans = O leitor pode reservar um título que já está com ele? Com "Não", ele devolve primeiro.
 choice-holds-on-own-loans-search = reserva, empréstimo, mesmo, título, novamente, fila, AllowHoldsOnPatronsPossessions
+choice-renew-when-copies-fill-holds = Um empréstimo pode ser renovado quando outros exemplares na estante bastam para todos os que esperam pelo título? Com "Não", qualquer reserva que o exemplar poderia atender impede a renovação.
+choice-renew-when-copies-fill-holds-search = reserva, renovação, renovar, exemplares, exemplar, estante, fila, espera, automática, AllowRenewalIfOtherItemsAvailable
 choice-group-enrolment = Inscrição
 choice-membership-expiry-days-notice = Quantos dias antes do fim da inscrição o leitor recebe o aviso? Zero não envia aviso.
 choice-membership-expiry-days-notice-search = inscrição, validade, vencimento, fim, aviso, dias, renovar, MembershipExpiryDaysNotice
@@ -1746,6 +1780,8 @@ block-matrix-overdue-checkout = Emprestar a um leitor com empréstimos atrasados
 block-matrix-restricted-renewal = Renovar para um leitor suspenso
 block-matrix-withdrawn-return = Devolver um exemplar retirado do acervo
 block-matrix-lost-return = Devolver um exemplar marcado como perdido
+block-matrix-withdraw-on-loan = Retirar do acervo um exemplar emprestado
+block-matrix-withdraw-in-transit = Retirar do acervo um exemplar em trânsito para outra biblioteca
 block-matrix-answer-blocks = Impede
 block-matrix-answer-needs-exception = Exige exceção
 block-matrix-answer-asks-to-confirm = Pede confirmação
@@ -2090,13 +2126,6 @@ notice-center-runs = { $late ->
     [one] Rodadas do dia: 1 ainda não rodou hoje.
    *[other] Rodadas do dia: { $late } ainda não rodaram hoje.
 }
-notice-center-run-overdue-notices = Avisos de atraso
-notice-center-run-due-notices = Avisos antes e no dia do vencimento
-notice-center-run-renewals = Renovações automáticas
-notice-center-run-expiry-notices = Avisos de inscrição perto do fim
-notice-center-run-hold-reminders = Lembretes de reserva que ainda espera
-notice-center-run-fines = Multas
-notice-center-run-holds = Reservas vencidas
 notice-center-run-never = Nunca rodou.
 notice-center-run-off = Desligada nesta biblioteca: a reserva não retirada espera até a equipe cancelar. Quem cuida do servidor liga com expire_waiting na seção [circulation.holds] do elzevir.toml.
 notice-center-run-off-choice = Desligada nesta biblioteca: o número de dias é zero. Quem administra a biblioteca liga em Administração, Escolhas de política.
@@ -2158,6 +2187,110 @@ notice-center-refused-not-waiting = Nenhuma reserva deste lembrete ainda espera 
 notice-center-pages = Páginas da lista
 notice-center-previous = Página anterior
 notice-center-next = Próxima página
+# What the server does by itself (docs/specs/operations/tasks.md).
+tasks-title = Tarefas automáticas
+tasks-intro = O que o servidor faz sozinho enquanto está ligado: quando fez pela última vez, com que resultado e quando faz de novo.
+tasks-total = { $count ->
+    [one] 1 tarefa.
+   *[other] { $count } tarefas.
+}
+tasks-behind = { $count ->
+    [one] 1 precisa de atenção.
+   *[other] { $count } precisam de atenção.
+}
+tasks-task = Tarefa
+tasks-last = Última vez
+tasks-next = Próxima vez
+tasks-run-now = Executar agora
+task-hourly = A cada hora
+task-daily = Uma vez por dia
+task-next-soon = Em poucos minutos
+task-never = Ainda não rodou desde que o histórico começou.
+task-last-day = Feita em { $date }.
+task-last = { $when }: { $outcome }.
+task-done = concluída
+task-failed = falhou
+task-interrupted = interrompida, porque o servidor parou no meio
+task-running = rodando
+task-handled = { $count ->
+    [0] Não havia nada a fazer.
+    [one] Tratou 1 registro.
+   *[other] Tratou { $count } registros.
+}
+task-left-out = { $count ->
+    [one] Teve de deixar 1 de fora.
+   *[other] Teve de deixar { $count } de fora.
+}
+task-asked-by = A pedido de { $login }.
+task-by-server = O servidor
+task-done-today = Já feita hoje
+task-behind-failed = A última tentativa falhou. O servidor tenta de novo a cada hora. Próximo passo: use “Executar agora”; se falhar outra vez, mostre isto a quem cuida do servidor.
+task-behind-since = Não é feita desde { $date }. Próximo passo: use “Executar agora”; se não der certo, mostre isto a quem cuida do servidor.
+task-off = Desligada nesta biblioteca.
+task-off-age-moves = Desligada nesta biblioteca: quem passou da idade da categoria espera a equipe mudar. A escolha fica em Administração, Escolhas de política.
+task-off-return-claims = Desligada nesta biblioteca: a alegação de devolução espera a equipe resolver, e as encerradas ficam guardadas. As escolhas ficam em Administração, Escolhas de política.
+task-off-long-overdue = Desligada nesta biblioteca: o empréstimo muito atrasado continua aberto. Quem cuida do servidor liga com days na seção [circulation.long_overdue] do elzevir.toml.
+task-off-bin-purge = Desligada: nada da lixeira é apagado para sempre sozinho. Depois de ligada, ou de mudar o prazo, espera um dia para começar. A escolha fica em Administração, Prazo da lixeira.
+task-ran = { $task }: concluída agora. { $did }
+task-goes-on = { $task }: começou e continua rodando. Abra esta página de novo em alguns minutos para ver como terminou.
+task-ran-and-failed = { $task }: começou e falhou. O motivo está no registro do servidor. Próximo passo: espere alguns minutos e tente de novo; se falhar outra vez, mostre isto a quem cuida do servidor.
+task-refused-today = { $task }: já foi feita hoje, por isso não rodou de novo. Esta tarefa roda uma vez por dia, e isso evita que alguém receba o mesmo aviso duas vezes. Próxima vez: { $next }.
+task-refused-off = { $task }: nada rodou. { $why }
+task-refused-running = { $task }: já está rodando neste momento, por isso não começou outra vez. Próximo passo: abra esta página de novo em alguns minutos.
+task-refused-busy = { $task }: nada rodou, porque o servidor não conseguiu gravar o início. Próximo passo: espere um minuto e tente de novo.
+task-runs-back = Voltar às tarefas automáticas
+task-runs-which = Quais execuções
+task-runs-every = Todas
+task-runs-eventful = Só as que fizeram algo ou falharam
+task-runs-range = Execuções { $first } a { $last } de { $total }, as mais novas primeiro. O histórico guarda 90 dias.
+task-runs-empty = Nenhuma execução aqui por enquanto.
+task-runs-started = Começou
+task-runs-ended = Terminou
+task-runs-outcome = Resultado
+task-runs-did = O que fez
+task-runs-asked-by = Quem pediu
+task-runs-history = Histórico: quem mandou rodar esta tarefa
+trail-task-about = { $name }: quem mandou rodar
+trail-task-back = Voltar à tarefa
+trail-tasks-run-now = Mandou rodar a tarefa
+hub-pending-late-tasks = { $count ->
+    [one] 1 tarefa automática precisa de atenção
+   *[other] { $count } tarefas automáticas precisam de atenção
+}
+task-name-fines = Multas
+task-about-fines = Calcula as multas dos empréstimos atrasados, no valor de hoje.
+task-name-expired-holds = Reservas vencidas
+task-about-expired-holds = Cancela as reservas que esperaram além do último dia de retirada.
+task-name-suspended-holds = Reservas suspensas
+task-about-suspended-holds = Devolve à fila as reservas cuja suspensão terminou.
+task-name-auto-renewals = Renovações automáticas
+task-about-auto-renewals = Renova os empréstimos marcados para renovação automática.
+task-name-overdue-notices = Avisos de atraso
+task-about-overdue-notices = Prepara os avisos dos empréstimos em atraso.
+task-name-due-notices = Avisos antes e no dia do vencimento
+task-about-due-notices = Prepara os lembretes dos empréstimos perto de vencer.
+task-name-expiry-notices = Avisos de inscrição perto do fim
+task-about-expiry-notices = Avisa os leitores que a inscrição está perto do fim.
+task-name-hold-reminders = Lembretes de reserva que ainda espera
+task-about-hold-reminders = Lembra os leitores de uma reserva que espera a retirada.
+task-name-long-overdue = Atraso muito longo
+task-about-long-overdue = Marca como perdidos os exemplares com atraso muito longo.
+task-name-return-claims = Alegações de devolução
+task-about-return-claims = Dá por perdidos os exemplares cuja alegação de devolução passou do prazo e apaga as encerradas que passaram dos dias de guarda.
+task-name-account-closing = Contas a encerrar
+task-about-account-closing = Encerra as contas de quem recusou a política de privacidade, depois do prazo para mudar de ideia.
+task-name-age-moves = Categoria pela idade
+task-about-age-moves = Passa para a categoria seguinte os leitores que cresceram além da idade da sua.
+task-name-patrons-retention = Guarda de dados dos leitores
+task-about-patrons-retention = Retira os dados de leitores que passaram do prazo de guarda da biblioteca.
+task-name-serials-late = Fascículos atrasados
+task-about-serials-late = Marca como atrasados os fascículos que não chegaram.
+task-name-unused-images = Imagens sem uso
+task-about-unused-images = Retira as imagens que nenhuma notícia ou página do portal usa.
+task-name-bin-purge = Lixeira
+task-about-bin-purge = Apaga para sempre o que passou do prazo da lixeira.
+task-name-import-batches = Lotes de importação
+task-about-import-batches = Retira os lotes de importação que ninguém concluiu e que passaram do prazo.
 patron-notices-title = Avisos enviados
 patron-notices-all = Todos os avisos deste leitor, para ver e enviar de novo
 print-notices-title = Avisos impressos
@@ -3734,6 +3867,8 @@ trail-catalog-merge-instances = Fundido com outro registro
 trail-catalog-undo-merge = Desfez uma fusão de registros
 trail-catalog-open-batch = Abriu um lote de registros
 trail-catalog-change-batch = Alterado em um lote
+trail-catalog-apply-call-batch = Número de chamada alterado no lote { $batch }
+trail-catalog-undo-call-batch = Lote { $batch } desfeito: voltou o número de chamada de antes
 trail-catalog-tell-records-apart = Marcado como registro diferente, ou de volta à lista
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
@@ -5209,6 +5344,15 @@ return-claims-total = { $count ->
         [one] 1 alegação
        *[other] { $count } alegações
     }, { $open } em aberto
+return-claims-warning = { $count ->
+        [one] Este leitor já disse uma vez ter devolvido um livro.
+       *[other] Este leitor já disse { $count } vezes ter devolvido um livro.
+    }
+return-claims-see = Ver as alegações
+return-claims-term = { $days ->
+        [one] A alegação ainda aberta depois de 1 dia é dada por perdida sozinha.
+       *[other] A alegação ainda aberta depois de { $days } dias é dada por perdida sozinha.
+    }
 return-claims-new = O leitor diz que já devolveu um livro
 return-claims-no-loans = Nenhum empréstimo deste leitor pode receber alegação: não há nenhum, ou todos já têm a sua.
 return-claims-hint = O empréstimo continua aberto e a multa para de crescer enquanto o livro é procurado. Quando o livro aparece num balcão ou num inventário, a alegação se encerra sozinha, a favor do leitor.
@@ -5252,6 +5396,8 @@ item-status-error-stale = Alguém mudou esta situação enquanto isso; confira e
 item-status-error-number = Escolha uma situação da lista.
 item-status-error-label = Um nome tem de 1 a 80 caracteres.
 item-status-error-taken = Outro número desta situação já tem este nome.
+item-status-error-withdraw-on-loan = Este exemplar está emprestado, e a biblioteca escolheu não retirar do acervo exemplares emprestados. Próximo passo: receba a devolução e depois retire o exemplar, ou mude a escolha em Administração.
+item-status-error-withdraw-in-transit = Este exemplar está a caminho de outra biblioteca, e a biblioteca escolheu não retirar do acervo exemplares em trânsito. Próximo passo: registre a chegada do exemplar e depois retire-o, ou mude a escolha em Administração.
 status-names-title = Nomes das situações
 status-names-hint = Dê nome aos números que a biblioteca usa em cada situação. Um número sem nome aparece com o nome genérico.
 status-names-number = Número
@@ -7541,6 +7687,7 @@ history-undone = Desfez uma alteração
 history-merged = Fundidos: { $absorbed } em { $kept }
 history-merge-undone = Desfez uma fusão de registros
 history-in-batch = Alterado no lote { $batch }
+history-batch-undone = Desfez o lote { $batch }
 history-told-apart = Marcado como registro diferente
 history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
@@ -8466,6 +8613,7 @@ staff-profile-last-administrator = Nenhuma conta ficaria com a permissão de per
 staff-permission-staff_interface = Interface da equipe
 staff-permission-assistant = Assistente: perguntar sobre o acervo com as suas palavras
 staff-permission-system = Sistema: relatório da troca do Koha, cópias anteriores e a Central de IA
+staff-permission-tasks = Tarefas automáticas: o que o servidor faz sozinho, e mandar rodar uma agora
 staff-permission-circulation_policy = Política de circulação: regras de empréstimo, renovação e reserva, calendário e limites de transferência
 staff-permission-money_policy = Dinheiro e bloqueios de leitores: multas, tarifas, suspensões, limites de débito e motivos de exceção
 staff-permission-privacy_policy = Política de privacidade: quanto tempo um atendimento em andamento fica em uma tela parada
@@ -8532,6 +8680,7 @@ staff-permission-basket_groups = Grupos de cestas: agrupar cestas fechadas, impr
 staff-permission-about-staff_interface = Entrar e ver o catálogo, os relatórios de toda a instituição e o mural interno. Toda conta que trabalha precisa dela.
 staff-permission-about-assistant = Abre a conversa ao lado das telas, depois que a biblioteca a liga na Central de IA. O que a pessoa escreve e o que se acha no acervo vão para o provedor de IA da biblioteca, e cada pergunta conta nos limites do dia. Não mostra nada que a conta já não pudesse ver, nem leitores.
 staff-permission-about-system = Abre o relatório da troca a partir do Koha e o relatório de memória, e muda as escolhas de "Equipe e acesso", como quem pode mudar as contas que têm esta permissão. Não muda outra regra nem mostra leitor.
+staff-permission-about-tasks = Mostra quando rodaram as multas, os avisos, as renovações e as outras tarefas do servidor, e permite mandar rodar uma agora. Uma tarefa já feita hoje não roda duas vezes.
 staff-permission-about-circulation_policy = Abre Regras de circulação, Escolhas de política, Calendário da biblioteca e Limites de transferência. Risco: uma mudança vale para todo empréstimo feito dali em diante.
 staff-permission-about-money_policy = Em Regras de circulação e Escolhas de política, muda o que é cobrado e o que impede um leitor; também a matriz de impedimentos e os motivos de exceção. Risco: um valor errado cobra ou bloqueia leitores.
 staff-permission-about-privacy_policy = Em Escolhas de política, muda as escolhas de privacidade, como o tempo que um atendimento em andamento no balcão dura sem atividade. Não mostra leitores.

@@ -10,6 +10,7 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_domain::account::{CreditType, DebitType, Reducible, Reduction, RefundTo};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::accounts::{owed, recorded, settle};
@@ -162,10 +163,11 @@ fn refused(refusal: ReduceRefusal) -> CommandFailed<WriteRefusal> {
 pub(crate) fn reduce(
     connection: &Connection,
     request: &ReduceCharge,
+    policy: &CirculationPolicy,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let request = request.checked().map_err(refused)?;
     let charge = checked(connection, &request)?;
-    post(connection, &request, charge)
+    post(connection, &request, charge, policy)
         .map(|reduced| WriteOutput::Circulation(CirculationOutput::Reduced(reduced)))
         .map_err(|error| CommandFailed::from(StoreError::from(error)))
 }
@@ -175,6 +177,7 @@ fn post(
     connection: &Connection,
     request: &ReduceCharge,
     charge: Reducible,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Reduced> {
     let (at, amount) = (request.at.to_string(), request.amount);
     connection.execute(
@@ -208,7 +211,7 @@ fn post(
             credit,
             amount,
             &[(request.line.0, charge.outstanding)],
-            &at,
+            (&request.at, policy),
         )?;
         spent(connection, credit)?;
     } else {
@@ -233,7 +236,13 @@ fn post(
         )?;
         let line = connection.last_insert_rowid();
         offset(None, Some(line), "CREATE", amount.0)?;
-        settle(connection, credit, amount, &[(line, amount)], &at)?;
+        settle(
+            connection,
+            credit,
+            amount,
+            &[(line, amount)],
+            (&request.at, policy),
+        )?;
         spent(connection, credit)?;
         payout = Some(AccountLineId(line));
     }
