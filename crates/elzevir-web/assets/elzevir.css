@@ -1799,6 +1799,8 @@ a.card-works { text-decoration: none; }
 .call-trial-field { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .call-trial-field label { flex: 1 1 14rem; }
 .call-trial output { display: block; margin-top: 8px; }
+.number-label { margin: 12px 0 0; }
+.number-label svg { display: block; margin-top: 6px; width: min(100%, 13rem); height: auto; background: #fff; box-shadow: 0 0 0 1px var(--elzevir-color-border-strong); border-radius: 4px; }
 .call-builder { min-width: 0; margin: 0; padding: 8px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
 .call-builder ol { list-style: none; margin: 0; padding: 0; }
 .call-builder li { display: grid; grid-template-columns: minmax(11rem, 1.4fr) 1fr 1fr auto; gap: 8px; align-items: end; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
@@ -1818,6 +1820,20 @@ a.card-works { text-decoration: none; }
 /* The notice center (docs/specs/circulation/notices.md, items 41 to 50): on a narrow screen each notice is a block, so that nothing scrolls sideways. */
 main:has(.notice-center) { max-width: 72rem; }
 .registries.notice-center { max-width: 68rem; }
+/* The change of a property in many records (docs/specs/catalog/record-batches.md, items 26 to
+   33): the fields of the record form outside a card, and a preview of three columns. */
+main:has(.record-batch) { max-width: 64rem; }
+.registries.record-batch { max-width: 60rem; }
+.record-batch [hidden] { display: none; }
+.record-batch-values { --card-bg: var(--elzevir-color-surface); --card-border: var(--elzevir-color-border-strong); --text-muted: var(--elzevir-color-muted); --text-main: var(--elzevir-color-text); --pill-text: var(--elzevir-tone-catalog); }
+.record-batch-values > fieldset { margin: 0 0 12px; }
+.record-batch-values input[type="text"][data-text] { max-width: 32rem; display: block; }
+.record-batch-what select { max-width: 100%; font: inherit; padding: 6px 9px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; color: inherit; background: var(--elzevir-color-surface); }
+.record-batch-what fieldset { margin: 0 0 12px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; }
+.record-batch-what fieldset label { display: inline-block; margin-right: 14px; white-space: nowrap; }
+.record-batch table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.record-batch :is(th, td) { padding: 6px 12px 6px 0; border-bottom: 1px solid var(--elzevir-color-border); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.record-batch tbody th { font-weight: 600; }
 .notice-runs dl { max-width: 46rem; }
 .notice-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .notice-table th { padding: 4px 12px 4px 0; border-bottom: 1px solid var(--elzevir-color-border); color: var(--elzevir-color-muted); font-size: 12.5px; text-align: left; }
@@ -3170,6 +3186,13 @@ main:has(.content-reading) { max-width: 46rem; }
 .cover-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .cover-actions form { margin: 0; }
 .cover-upload { display: flex; flex-direction: column; gap: 0.5rem; max-width: 32rem; margin-top: var(--elzevir-space); }
+/* Subjects from a photograph (ai-proposals.md): one group for each word of the model. */
+.photo-subjects { overflow-wrap: anywhere; }
+.photo-subjects fieldset { min-width: 0; margin: 0 0 0.75rem; padding: 0.5rem 0.75rem; border: 1px solid var(--elzevir-color-border); border-radius: 8px; }
+.photo-subjects legend { font-weight: 600; }
+.photo-subjects fieldset > p { margin: 0.25rem 0; }
+.photo-subjects fieldset > label { display: flex; gap: 0.5rem; align-items: baseline; padding: 0.25rem 0; }
+.photo-subjects input[type="file"] { max-width: 100%; }
 .cover-first { display: flex; gap: 0.5rem; align-items: center; }
 /* "Look for covers" (covers.md, item 33): candidates side by side, each with its keep button. */
 .cover-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 1rem; list-style: none; padding: 0; }

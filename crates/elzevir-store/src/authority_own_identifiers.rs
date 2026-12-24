@@ -186,11 +186,7 @@ pub(crate) fn write(
         }
     }
     for link in links {
-        connection.execute(
-            "DELETE FROM authority_withdrawn_identifiers
-             WHERE node_id = ?1 AND kind = ?2 AND value = ?3",
-            params![node, link.kind.code(), link.value],
-        )?;
+        unmark(connection, node, link)?;
     }
     connection.execute(
         "DELETE FROM authority_identifiers WHERE node_id = ?1",
@@ -203,6 +199,48 @@ pub(crate) fn write(
         node,
         links,
     )
+}
+
+/// The identifiers taken from the record of `authority`, whose original still says them.
+pub(crate) fn withdrawn(
+    connection: &Connection,
+    authority: LinkedAuthority,
+) -> Result<Vec<AuthorityLink>, rusqlite::Error> {
+    let Some((node, _)) = record(connection, authority)? else {
+        return Ok(Vec::new());
+    };
+    connection
+        .prepare_cached(
+            "SELECT kind, value FROM authority_withdrawn_identifiers WHERE node_id = ?1
+             ORDER BY kind, value",
+        )?
+        .query_map([node], link)?
+        .collect()
+}
+
+/// Says that `links` were never of the record of `authority`: only a merge had put them
+/// there (authority-merge.md, item 57).
+pub(crate) fn never_withdrawn(
+    connection: &Connection,
+    authority: LinkedAuthority,
+    links: &[AuthorityLink],
+) -> Result<(), rusqlite::Error> {
+    let Some((node, _)) = record(connection, authority)? else {
+        return Ok(());
+    };
+    for link in links {
+        unmark(connection, node, link)?;
+    }
+    Ok(())
+}
+
+fn unmark(connection: &Connection, node: i64, link: &AuthorityLink) -> Result<(), rusqlite::Error> {
+    connection.execute(
+        "DELETE FROM authority_withdrawn_identifiers
+         WHERE node_id = ?1 AND kind = ?2 AND value = ?3",
+        params![node, link.kind.code(), link.value],
+    )?;
+    Ok(())
 }
 
 fn add(

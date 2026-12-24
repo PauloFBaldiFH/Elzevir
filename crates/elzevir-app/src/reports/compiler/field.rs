@@ -212,6 +212,14 @@ impl Builder<'_> {
             Source::Content => return FieldSql::plain(described::content(&row)),
             Source::Carrier => return FieldSql::plain(described::carrier(&row)),
             Source::Note(of) => return FieldSql::text(described::note(&row, of)),
+            Source::Overdue => {
+                let value = self.overdue(&row, kind);
+                return if row.optional {
+                    FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
+                } else {
+                    FieldSql::plain(value)
+                };
+            }
         };
         // Whatever the anonymization left in the column, such as the number that took the place
         // of the card, is not data of the person.
@@ -254,6 +262,19 @@ impl Builder<'_> {
                 None => FieldSql::plain(column),
             },
         }
+    }
+
+    /// Whether a loan is overdue on the day of the run, or by how many days it is or was.
+    fn overdue(&mut self, row: &Reached, kind: Kind) -> String {
+        let alias = &row.alias;
+        let today = self.day_of_run();
+        let due = format!("substr({alias}.due, 1, 10)");
+        if kind == Kind::YesNo {
+            // First whether it is out, so that the history is not read for what it cannot have.
+            return format!("({alias}.open <> 0 AND {due} < {today})");
+        }
+        let back = format!("coalesce(substr({alias}.returned_at, 1, 10), {today})");
+        format!("max(CAST(julianday({back}) - julianday({due}) AS INTEGER), 0)")
     }
 
     /// Whether no entry of the same list comes before this one.
@@ -456,6 +477,8 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::WorkRelationKind
         | FixedList::ContentKind
         | FixedList::CarrierKind
+        | FixedList::HoldStanding
+        | FixedList::HoldChannel
         | FixedList::Weekday
         | FixedList::MonthOfYear
         | FixedList::MainClass => return None,

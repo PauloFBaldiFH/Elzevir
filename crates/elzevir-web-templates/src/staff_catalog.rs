@@ -34,6 +34,9 @@ pub struct StaffCatalog<'a> {
     /// Whether the person keeps the library's lists, and so may add to them from an
     /// Instance's card or the selection (docs/specs/opac/lists.md, item 10).
     pub list_adding: ListAdding,
+    /// Whether an Instance's card leads to the subjects read from a photograph
+    /// (docs/specs/catalog/ai-proposals.md).
+    pub photo_subjects: PhotoSubjects,
     /// The query, empty when browsing.
     pub query: &'a str,
     /// Records found, for a search.
@@ -132,6 +135,25 @@ impl ListAdding {
     }
 }
 
+/// Whether the cards offer subjects read from a photograph
+/// (docs/specs/catalog/ai-proposals.md, "Subjects from a photograph").
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum PhotoSubjects {
+    /// The photograph function is on, for staff who catalog.
+    Offered,
+    /// Nothing about it shows.
+    #[default]
+    Hidden,
+}
+
+impl PhotoSubjects {
+    /// Whether the link shows.
+    #[must_use]
+    pub const fn offered(self) -> bool {
+        matches!(self, Self::Offered)
+    }
+}
+
 /// The rows the batch change of Items chooses from, each list in name order.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct BatchChoices {
@@ -161,6 +183,9 @@ pub struct FacetStrip {
     /// The same search as a list of Items, for who may see it
     /// (docs/specs/catalog/items-as-a-list.md, item 1).
     pub items_url: Option<String>,
+    /// The change of a property in everything shown, for who may catalog
+    /// (docs/specs/catalog/record-batches.md, item 26).
+    pub batch_url: Option<String>,
     /// The advanced rows and filters in force, each with the address that drops it.
     pub active: Vec<ActiveFilter>,
     /// The advanced rows, the filters (`f=facet:value`) and the year range's ends as

@@ -1,8 +1,8 @@
 # ADR 0034: Holding any edition of a Work
 
-- **Status:** proposed (2026-12-23, roadmap card `T-ADR-07`). It takes
-  effect when Paulo approves the evolution wave 4 plan in doc 03. Card
-  `W4-13` follows it and adds its deviation to
+- **Status:** accepted (Paulo, 2026-12-23, roadmap card `T-ADR-07`), with
+  alternative B, by his approval of the evolution wave 4 plan in doc 03.
+  Card `W4-13` follows it and adds its deviation to
   [known deviations](../known-deviations.md).
 - **Roadmap:** [doc 03](../architecture/03-reconstruction-strategy.md),
   "Evolution roadmap (v7.5 audit)", evolution wave 4, group 4.3 (`W4-13`).

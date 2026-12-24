@@ -9,6 +9,7 @@
 mod access_config;
 mod addresses;
 mod admin;
+mod age_run;
 mod authority_export_cli;
 mod auto_renew_koha_cli;
 mod background;
@@ -129,6 +130,7 @@ mod sip2_server;
 mod source_directory;
 mod sru_config;
 mod status;
+mod stoppable;
 mod suggestions_config;
 mod support_archive;
 mod switch_cli;
@@ -435,15 +437,21 @@ pub(crate) struct DataDir {
 /// Opens the store with Koha's defaults for every circulation choice: for the commands
 /// that run no circulation operation.
 pub(crate) fn open_store(data_dir: &Path) -> Result<DataDir, String> {
-    open_store_with(data_dir, elzevir_domain::policy::CirculationFile::default())
+    open_store_with(data_dir, FileChoices::default())
 }
 
-/// Opens the store with the circulation choices `elzevir.toml` sets, which the store
+/// The choices `elzevir.toml` sets that the library may save instead.
+#[derive(Debug, Clone, Copy, Default)]
+pub(crate) struct FileChoices {
+    /// `[circulation]`.
+    pub(crate) circulation: elzevir_domain::policy::CirculationFile,
+    /// `[opac]`.
+    pub(crate) opac: elzevir_domain::opac_policy::OpacFile,
+}
+
+/// Opens the store with the choices `elzevir.toml` sets, which the store
 /// resolves in each operation (docs/specs/operations/policy-choices.md, item 9).
-pub(crate) fn open_store_with(
-    data_dir: &Path,
-    circulation: elzevir_domain::policy::CirculationFile,
-) -> Result<DataDir, String> {
+pub(crate) fn open_store_with(data_dir: &Path, choices: FileChoices) -> Result<DataDir, String> {
     if restore_journal::pending(data_dir) {
         return Err(
             "interrupted restore requires backup recover-restore before startup".to_owned(),
@@ -455,7 +463,8 @@ pub(crate) fn open_store_with(
     let store = ElzevirStore::open(
         &data_dir.join("elzevir.db"),
         &StoreConfig {
-            circulation,
+            circulation: choices.circulation,
+            opac: choices.opac,
             ..StoreConfig::default()
         },
         ElzevirHandler,
@@ -914,8 +923,6 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         items_made: loaded.items_made,
         receipt_item_statuses: loaded.receipt_item_statuses,
         marc_order: loaded.marc_order.clone(),
-        patron_details: loaded.patron_details,
-        password_change: loaded.password_change,
         list_sharing: loaded.list_sharing.clone(),
         cataloguer: loaded.cataloguer.clone(),
         numbers: loaded.numbers.clone(),
@@ -972,6 +979,7 @@ fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_quality_rules(Arc::clone(store) as _)
         .with_record_defaults(Arc::clone(store) as _)
         .with_record_duplicates(Arc::clone(store) as _)
+        .with_record_batches(Arc::clone(store) as _)
         .with_circulation_settings(Arc::clone(store) as _)
 }
 
@@ -1015,6 +1023,7 @@ fn with_acquisitions(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_currencies(Arc::clone(store) as _)
         .with_budgets(Arc::clone(store) as _)
         .with_vendors(Arc::clone(store) as _)
+        .with_donors(Arc::clone(store) as _)
         .with_baskets(Arc::clone(store) as _)
         .with_basket_groups(Arc::clone(store) as _)
         .with_order_lines(Arc::clone(store) as _)
@@ -1365,7 +1374,7 @@ fn serve_controlled(
     let DataDir {
         store,
         _lock: institution_lock,
-    } = open_store_with(data_dir, loaded.circulation)?;
+    } = open_store_with(data_dir, loaded.choices())?;
     let lock = Arc::new(institution_lock);
     let store = Arc::new(store);
     let _logs = logging::start(data_dir)?;
