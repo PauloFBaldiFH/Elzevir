@@ -8,6 +8,7 @@ pub mod ber;
 mod cql;
 mod credentials;
 mod job;
+mod kept;
 mod response;
 mod server_test;
 pub mod z3950;
@@ -32,12 +33,15 @@ use elzevir_app::source_servers::{
     ServerId, ServerPassword,
 };
 
+use jiff::Timestamp;
 use job::{Place, Places};
+use kept::Question;
 
 pub use cql::cql;
 pub use credentials::Credentials;
 pub use elzevir_app::source_servers::{RecordCharset, RecordSyntax, SruVersion};
 pub use job::Pace;
+pub use kept::KeptAnswers;
 pub use response::{MAX_RESPONSE_BYTES, ParsedResponse, parse};
 pub use server_test::test_server;
 pub use z3950_client::{Dialer, Z3950Server, to_utf8};
@@ -116,6 +120,14 @@ impl DraftServer {
         match self {
             Self::Sru(server) => &server.name,
             Self::Z3950(server) => &server.name,
+        }
+    }
+
+    /// Where the records it sends say that they came from.
+    fn origin(&self) -> String {
+        match self {
+            Self::Sru(server) => format!("sru:{}", server.name),
+            Self::Z3950(server) => format!("z3950:{}", server.name),
         }
     }
 
@@ -218,6 +230,7 @@ pub struct DraftSources<T, D> {
     dialer: D,
     watch: Option<Arc<dyn Watch>>,
     pace: Arc<Pace>,
+    kept: Option<Arc<KeptAnswers>>,
 }
 
 impl<T: Transport, D: Dialer> DraftSources<T, D> {
@@ -231,6 +244,7 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
             dialer,
             watch: None,
             pace: Arc::default(),
+            kept: None,
         }
     }
 
@@ -248,6 +262,14 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
     #[must_use]
     pub fn paced_by(mut self, pace: Arc<Pace>) -> Self {
         self.pace = pace;
+        self
+    }
+
+    /// The same sources, which keep their answers in `kept` and ask nobody what is there
+    /// (docs/specs/catalog/copy-cataloging.md, items 16 to 16b).
+    #[must_use]
+    pub fn keeping(mut self, kept: Arc<KeptAnswers>) -> Self {
+        self.kept = Some(kept);
         self
     }
 
@@ -272,13 +294,41 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
         page: u32,
         read: &(dyn Fn(ReceivedRecord, &str) -> Option<R> + Sync),
     ) -> (SourceOutcome<R>, Told) {
-        match server {
-            DraftServer::Sru(server) => ask_sru(&self.transport, server, fields, page, read),
+        let (answer, told) = match server {
+            DraftServer::Sru(server) => ask_sru(&self.transport, server, fields, page),
             DraftServer::Z3950(server) => {
-                let (outcome, sign) = z3950_client::ask(&self.dialer, server, fields, page, read);
-                (outcome, sign.into())
+                let (answer, sign) = z3950_client::ask(&self.dialer, server, fields, page);
+                (answer, sign.into())
             }
-        }
+        };
+        let outcome = match answer {
+            Answer::Found(found) => {
+                if let Some(kept) = &self.kept {
+                    kept.keep(
+                        Question::new(server, fields, page),
+                        &found,
+                        Timestamp::now(),
+                    );
+                }
+                found.outcome(&server.origin(), None, read)
+            }
+            Answer::NoResponse(why) => SourceOutcome::NoResponse(why),
+            Answer::Refused(message) => SourceOutcome::Refused(message),
+        };
+        (outcome, told)
+    }
+
+    /// What `server` sent lately for the same question, read again by `read`.
+    fn kept<R>(
+        &self,
+        server: &DraftServer,
+        fields: &[(DraftField, &str)],
+        page: u32,
+        read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
+    ) -> Option<SourceOutcome<R>> {
+        let asked = Question::new(server, fields, page);
+        let (found, at) = self.kept.as_ref()?.page(&asked, Timestamp::now())?;
+        Some(found.outcome(&server.origin(), Some(at), read))
     }
 
     /// Every server asked, each when its turn comes, until the last one or `stop`
@@ -294,10 +344,13 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
         hear(SearchEvent::Asking(self.asked()));
         let mut asked = Vec::new();
         for (id, server) in &self.servers {
-            match self.left_alone(*id) {
-                Some(why) => hear(SearchEvent::Answered {
+            let known = self
+                .kept(server, fields, page, read)
+                .or_else(|| self.left_alone(*id).map(SourceOutcome::NoResponse));
+            match known {
+                Some(outcome) => hear(SearchEvent::Answered {
                     server: *id,
-                    outcome: SourceOutcome::NoResponse(why),
+                    outcome,
                 }),
                 None => asked.push((*id, server)),
             }
@@ -377,17 +430,21 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
         (outcome, asked)
     }
 
-    /// One server asked alone.
+    /// One server asked alone, `anew` even when its answer is kept.
     fn ask_one<R>(
         &self,
-        server: ServerId,
+        (server, anew): (ServerId, bool),
         fields: &[(DraftField, &str)],
         page: u32,
         read: &(dyn Fn(ReceivedRecord, &str) -> Option<R> + Sync),
     ) -> Option<SourceResult<R>> {
         let (id, server) = self.servers.iter().find(|(id, _)| *id == server)?;
-        let outcome = if let Some(why) = self.left_alone(*id) {
-            SourceOutcome::NoResponse(why)
+        let known = (!anew)
+            .then(|| self.kept(server, fields, page, read))
+            .flatten()
+            .or_else(|| self.left_alone(*id).map(SourceOutcome::NoResponse));
+        let outcome = if let Some(known) = known {
+            known
         } else {
             let (outcome, asked) = self.timed(*id, server, fields, page, read);
             self.heard(vec![asked]);
@@ -440,23 +497,22 @@ fn sru_url_of(server: &SruServer, fields: &[(DraftField, &str)], start: u64, cou
 
 /// What the SRU `server` answers. A server may send fewer records than asked, so the rest
 /// of the page is asked for again, all within the server's time limit (spec item 12a).
-fn ask_sru<R>(
+fn ask_sru(
     transport: &impl Transport,
     server: &SruServer,
     fields: &[(DraftField, &str)],
     page: u32,
-    read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
-) -> (SourceOutcome<R>, Told) {
+) -> (Answer, Told) {
     let started = Instant::now();
     let first = sru_url_of(server, fields, first_of(page), DRAFTS_PER_PAGE);
     let answer = match retrieve(transport, server, &first, server.timeout) {
         Ok(answer) => answer,
         Err(Unanswered::Silent(error)) => {
             let why = no_answer(error, server);
-            return (SourceOutcome::NoResponse(why), Sign::Silent(why).into());
+            return (Answer::NoResponse(why), Sign::Silent(why).into());
         }
         Err(Unanswered::Refused(message, sign)) => {
-            return (SourceOutcome::Refused(message), sign.into());
+            return (Answer::Refused(message), sign.into());
         }
     };
     let mut found = Page::new(page, answer.total);
@@ -471,12 +527,11 @@ fn ask_sru<R>(
         more = retrieve(transport, server, &url, left)
             .is_ok_and(|answer| found.add(answer.records, answer.skipped));
     }
-    let outcome = found.outcome(&format!("sru:{}", server.name), read);
     let told = Told {
         sign: Sign::Answered,
         moved_to: answer.moved_to,
     };
-    (outcome, told)
+    (Answer::Found(found), told)
 }
 
 /// The host and the port of an SRU address, without the brackets of an IPv6 one.
@@ -651,7 +706,18 @@ fn first_of(page: u32) -> u64 {
     u64::from(page.clamp(1, MAX_DRAFT_PAGE) - 1) * u64::from(DRAFTS_PER_PAGE) + 1
 }
 
+/// What a server answered, its records still as they came.
+pub(crate) enum Answer {
+    /// The records of the page.
+    Found(Page),
+    /// Nothing usable in time.
+    NoResponse(NoAnswer),
+    /// A refusal, in its words.
+    Refused(String),
+}
+
 /// The records of one page, gathered from as many answers as the server takes to send them.
+#[derive(Clone)]
 pub(crate) struct Page {
     total: u64,
     start: u64,
@@ -673,6 +739,11 @@ impl Page {
             records: Vec::new(),
             skipped: 0,
         }
+    }
+
+    /// Whether the search found nothing.
+    pub(crate) fn is_empty(&self) -> bool {
+        self.total == 0 && self.received() == 0
     }
 
     /// Records received so far, readable or not.
@@ -712,10 +783,11 @@ impl Page {
     }
 
     /// The drafts `read` makes of the records, each with `origin`; a record it cannot read
-    /// is counted in `skipped`.
+    /// is counted in `skipped`. `kept` says when they came, for the ones kept since.
     pub(crate) fn outcome<R>(
         self,
         origin: &str,
+        kept: Option<Timestamp>,
         read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
     ) -> SourceOutcome<R> {
         let missing = self.missing();
@@ -736,6 +808,7 @@ impl Page {
             drafts,
             skipped,
             missing,
+            kept,
         }
     }
 }
@@ -761,7 +834,17 @@ impl<T: Transport, D: Dialer> DraftSource for DraftSources<T, D> {
 
     fn search_one(&self, server: ServerId, query: &DraftQuery, page: u32) -> Option<SourceResult> {
         let fields: Vec<_> = query.fields().collect();
-        self.ask_one(server, &fields, page, &bibliographic)
+        self.ask_one((server, false), &fields, page, &bibliographic)
+    }
+
+    fn search_again(
+        &self,
+        server: ServerId,
+        query: &DraftQuery,
+        page: u32,
+    ) -> Option<SourceResult> {
+        let fields: Vec<_> = query.fields().collect();
+        self.ask_one((server, true), &fields, page, &bibliographic)
     }
 
     fn search_each(&self, query: &DraftQuery, page: u32, stop: &Stop, hear: &Listener<'_>) {
@@ -781,7 +864,18 @@ impl<T: Transport, D: Dialer> AuthoritySource for DraftSources<T, D> {
         query: &AuthorityQuery,
         page: u32,
     ) -> Option<SourceResult<AuthorityDraft>> {
-        self.ask_one(server, &[(query.field(), query.name())], page, &authority)
+        let fields = [(query.field(), query.name())];
+        self.ask_one((server, false), &fields, page, &authority)
+    }
+
+    fn search_authority_again(
+        &self,
+        server: ServerId,
+        query: &AuthorityQuery,
+        page: u32,
+    ) -> Option<SourceResult<AuthorityDraft>> {
+        let fields = [(query.field(), query.name())];
+        self.ask_one((server, true), &fields, page, &authority)
     }
 
     fn search_each_authority(
