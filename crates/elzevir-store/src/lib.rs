@@ -101,6 +101,7 @@ mod elzevir;
 mod enrolments_ending;
 mod expiry_notices;
 mod funds;
+mod gifts;
 mod guarantors;
 mod koha_contents;
 mod koha_covers;
