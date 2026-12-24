@@ -148,6 +148,9 @@ pub enum CatalogCommand {
     /// Marks call numbers as chosen by the library, or takes the marks away
     /// (docs/specs/catalog/call-number.md, section 44).
     KeepNumbers(crate::kept_numbers::KeepNumbers),
+    /// Records what a person says of the spine labels to replace
+    /// (docs/specs/catalog/call-number.md, section 46).
+    TellLabels(crate::spine_labels::TellLabels),
     /// Gives an import of records its number, or ends it
     /// (docs/specs/catalog/undoing-an-import.md, items 1 to 5).
     Import(crate::import::register::ImportCommand),
@@ -1345,6 +1348,9 @@ pub enum CatalogOutput {
     /// Marks of kept call numbers were made or taken away
     /// (docs/specs/catalog/call-number.md, section 44).
     NumbersKept(crate::kept_numbers::NumbersKept),
+    /// What a person said of the spine labels to replace was recorded
+    /// (docs/specs/catalog/call-number.md, section 46).
+    LabelsTold(crate::spine_labels::LabelsTold),
     /// An import of records has its number, or ended.
     Import(crate::import::register::ImportStep),
     /// A block went to the bin with everything under it.

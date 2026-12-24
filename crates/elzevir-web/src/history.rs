@@ -11,6 +11,7 @@ use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::history::{
     Change, HISTORY_LIMIT, HistoryEntry, ImportOrigin, ORIGIN_LIMIT, Part, entry,
 };
+use elzevir_app::spine_labels::LabelNews;
 use elzevir_app::staff::Permission;
 use elzevir_app::undo::Saved;
 use elzevir_domain::catalog::InstanceId;
@@ -209,6 +210,9 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
         }
         Change::NumberKept(true) => t.get("history-number-kept"),
         Change::NumberKept(false) => t.get("history-number-not-kept"),
+        Change::LabelTold(LabelNews::OnTheBook) => t.get("history-label-replaced"),
+        Change::LabelTold(LabelNews::SetAside) => t.get("history-label-set-aside"),
+        Change::LabelTold(LabelNews::Waits) => t.get("history-label-waits"),
         Change::InBatch(batch) => t.get_with("history-in-batch", "batch", &batch.0.to_string()),
         Change::AuthorityMergeUndone => t.get("trail-catalog-undo-authority-merge"),
         Change::ToldApart => t.get("history-told-apart"),
