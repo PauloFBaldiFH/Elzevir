@@ -1141,7 +1141,7 @@ export function changes(form) {
 }
 
 // A new record sends every filled field, the carried-over ones too (criacao.md, item 18).
-function filled(scope) {
+export function filled(scope) {
   const list = [];
   for (const field of scope.querySelectorAll(".form-field[data-change]")) {
     const value = fieldValue(field);
@@ -1664,7 +1664,7 @@ async function askSource(station, slot, params) {
   let response;
   try {
     const endpoint = list.dataset.endpoint ?? "/equipe/acervo/fontes";
-    response = await fetch(`${endpoint}/${encodeURIComponent(slot.dataset.source)}?${params}`, {
+    response = await fetch(`${endpoint}/${encodeURIComponent(slot.dataset.server)}?${params}`, {
       credentials: "same-origin",
       headers: { Accept: "text/html" },
     });
@@ -1729,12 +1729,8 @@ async function keepChoice(station, change, focused) {
   const added = [];
   list.replaceChildren(...[...answer.content.querySelectorAll(".draft-source")].map((slot) => {
     const kept = before.get(slot.dataset.server);
-    if (!kept) {
-      added.push(slot);
-      return slot;
-    }
-    kept.dataset.source = slot.dataset.source;
-    return kept;
+    if (!kept) added.push(slot);
+    return kept ?? slot;
   }));
   if (station.dataset.asked === undefined) return;
   for (const slot of added) askSource(station, slot, new URLSearchParams(station.dataset.asked));
@@ -1999,6 +1995,14 @@ document.addEventListener("click", (event) => {
 document.addEventListener("keydown", (event) => {
   const form = event.target instanceof Element ? event.target.closest(".record-form") : null;
   if (!form) return;
+  if (form.dataset.create === "batch") {
+    // Its own script counts what would change (record-batches.md, item 29); nothing is saved here.
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      form.requestSubmit();
+    }
+    return;
+  }
   if (form.querySelector(".photo-station:not([hidden])")) {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -2390,8 +2394,9 @@ document.addEventListener("keydown", (event) => {
       return;
     }
   }
-  // A plain Enter in a one-line field does not send the form: Ctrl+Enter does (item 29).
-  if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && target instanceof HTMLInputElement) {
+  // A plain Enter in a one-line field does not send the form: Ctrl+Enter does (item 29). The
+  // change of many records only counts what would change, so there Enter does it too.
+  if (event.key === "Enter" && !event.ctrlKey && !event.metaKey && target instanceof HTMLInputElement && !target.closest(".record-batch-values")) {
     event.preventDefault();
   }
 }, true);
@@ -3150,15 +3155,21 @@ class ItemGridElement extends HTMLElement {
             hit.count + " · #" + hit.instance + " " + example;
         }).join("\n");
       return "#" + (targets[i].sectionRowIndex + 1) + " · " + source.name + filing + entry +
-        " · " + (before[i][0] ? before[i][0] + " → " : "") + value + why + (notice ? "\n↳ " + notice : "");
+        " · " + (before[i][0] ? before[i][0] + " → " : "") + value + why + (notice ? "\n↳ " + notice : "") +
+        (source.fit ? "\n↳ " + source.fit : "");
     });
     panel.querySelector("output").textContent = lines.join("\n");
     const place = panel.querySelector(".call-place");
     this.showPlace(place, result.sources[0]?.place);
-    this.showAlternatives(panel.querySelector(".call-alternatives"), result, (number, at, seen) => {
-      pending.values = [number];
-      pending.compared[0].seen = seen;
-      this.showPlace(place, at);
+    const drawing = panel.querySelector(".number-label");
+    const showLabel = (detail) =>
+      drawing.dispatchEvent(new CustomEvent("elz:number-label", { bubbles: true, detail }));
+    showLabel(result.sources[0]?.label);
+    this.showAlternatives(panel.querySelector(".call-alternatives"), result, (option) => {
+      pending.values = [option.number];
+      pending.compared[0].seen = option.seen;
+      this.showPlace(place, option.place);
+      showLabel(option.label);
     });
     panel.hidden = false;
     panel.querySelector("button").focus();
@@ -3178,7 +3189,7 @@ class ItemGridElement extends HTMLElement {
     const legend = box.querySelector("legend");
     legend.textContent = other.heading;
     const seen = this.seenBooks(result, source);
-    const shared = { number: result.values[0], why: other.keep, place: source.place, seen };
+    const shared = { number: result.values[0], why: other.keep, place: source.place, label: source.label, seen };
     // Each option was free when the server offered it.
     const free = other.options.map((option) => ({ ...option, seen: 0 }));
     const options = free.length ? [shared, ...free] : [];
@@ -3188,7 +3199,7 @@ class ItemGridElement extends HTMLElement {
       radio.type = "radio";
       radio.name = "call-alternative";
       radio.checked = i === 0;
-      radio.addEventListener("change", () => choose(option.number, option.place, option.seen));
+      radio.addEventListener("change", () => choose(option));
       const number = document.createElement("span");
       number.textContent = option.number;
       label.append(radio, " ", number, " · " + option.why);
@@ -3819,6 +3830,8 @@ function showSelection() {
   if (labels) labels.href = `/equipe/acervo/lote/etiquetas?${heads}`;
   const itemBatch = bar.querySelector("a.selection-item-batch");
   if (itemBatch) itemBatch.href = `/equipe/acervo/exemplares/lote?${heads}`;
+  const recordBatch = bar.querySelector("a.selection-record-batch");
+  if (recordBatch) recordBatch.href = `/equipe/acervo/registros/lote?${heads}`;
   const labelBatch = bar.querySelector("a.selection-label-batch");
   if (labelBatch) labelBatch.href = `/equipe/etiquetas/lotes/adicionar?${heads}`;
   const labelPrint = bar.querySelector("a.selection-label-print");

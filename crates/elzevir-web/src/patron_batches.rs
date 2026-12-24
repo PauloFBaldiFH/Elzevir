@@ -15,6 +15,8 @@ use elzevir_app::patron_batches::{
 };
 use elzevir_app::patrons::{PatronDesk, PatronDeskError, PatronRefusal};
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::category_ages::AgeSide;
+use elzevir_domain::patron::PatronCategoryId;
 use elzevir_web_templates::{
     Notice, PatronBatchForm, PatronBatchLine, PatronBatchPreview, PatronBatchRow, StaffPatronBatch,
     StaffPatronBatchNew, StaffPatronBatches,
@@ -24,7 +26,7 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::desk_registration::{opens_record, patron_url};
-use crate::patron_batch_change::{Library, Names, NewForm, Wanted, refusal_text};
+use crate::patron_batch_change::{Library, Names, NewForm, Wanted, refusal_text, side_name};
 use crate::patron_form::manages;
 use crate::patron_form_rules::category_move;
 use crate::patrons::{failed, full_name, open, shown, today};
@@ -37,11 +39,50 @@ const LIST: &str = "/equipe/leitores/lotes";
 /// The page of a new batch.
 const NEW: &str = "/equipe/leitores/lotes/novo";
 
-/// The page of a new batch with the filter filled in: a branch, and the end of the
-/// enrolment from one day to another (item 5).
-pub(crate) fn filled(branch: Option<BranchId>, from: Date, to: Date) -> String {
-    let branch = branch.map_or_else(String::new, |branch| format!("branch={}&", branch.0));
-    format!("{NEW}?way=filter&{branch}from={from}&to={to}")
+/// What another page fills in when it opens a new batch, which is still a form nobody sent
+/// (item 5).
+#[derive(Default)]
+pub(crate) struct Filled {
+    pub branch: Option<BranchId>,
+    /// The end of the enrolment, from one day to another.
+    pub ends: Option<(Date, Date)>,
+    pub category: Option<PatronCategoryId>,
+    /// The side of the ages of the category
+    /// (docs/specs/circulation/category-ages.md, item 11).
+    pub ages: Option<AgeSide>,
+    /// The category the patrons go to.
+    pub new_category: Option<PatronCategoryId>,
+}
+
+impl Filled {
+    /// The address of the page with these fields.
+    pub(crate) fn address(&self) -> String {
+        let mut address = format!("{NEW}?way=filter");
+        let mut fill = |name: &str, value: String| {
+            address.push('&');
+            address.push_str(name);
+            address.push('=');
+            address.push_str(&value);
+        };
+        if let Some(branch) = self.branch {
+            fill("branch", branch.0.to_string());
+        }
+        if let Some((from, to)) = self.ends {
+            fill("from", from.to_string());
+            fill("to", to.to_string());
+        }
+        if let Some(category) = self.category {
+            fill("category", category.0.to_string());
+        }
+        if let Some(side) = self.ages {
+            fill("ages", side_name(side).to_owned());
+        }
+        if let Some(category) = self.new_category {
+            fill("what", "category".to_owned());
+            fill("new_category", category.0.to_string());
+        }
+        address
+    }
 }
 
 /// Most digits of a card number shown back as "not found", and most of those numbers: the
@@ -332,7 +373,8 @@ async fn change(
     };
     let batches = Arc::clone(&opened.batches);
     let asked = change.clone();
-    let preview = match blocking(move || batches.preview(&choice, &asked)).await {
+    let day = today(&state);
+    let preview = match blocking(move || batches.preview(&choice, &asked, day)).await {
         Ok(Ok(preview)) => preview,
         Ok(Err(refusal)) => return refuse(questions, refusal_text(t, refusal)),
         Err(response) => return response,
@@ -417,6 +459,15 @@ fn preview_of(
             Obstacle::Guarantor => "patron-batch-left-guarantor",
         };
         counts.push(t.get_count_and_texts(key, ("count", count(*left)), &[("field", &field)]));
+    }
+    if let PatronChange::Category(new) = change
+        && found.outside_ages > 0
+    {
+        counts.push(t.get_count_and_texts(
+            "patron-batch-outside-ages",
+            ("count", count(found.outside_ages)),
+            &[("category", &names.category(t, new.category))],
+        ));
     }
     let unknown = found.not_found.len();
     if unknown > NOT_FOUND_SHOWN {

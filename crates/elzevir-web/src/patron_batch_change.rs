@@ -12,6 +12,7 @@ use elzevir_app::patron_fields::{ExtraValue, FieldKind, PatronFieldLine};
 use elzevir_app::patrons::{PatronCategory, PatronDesk, PatronDeskError, PatronRefusal};
 use elzevir_app::trail::{Part, PartChange, PatronPart};
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::category_ages::AgeSide;
 use elzevir_domain::category_move::{CategoryMove, Decision, Questions, Taken};
 use elzevir_domain::patron::{PatronCategoryId, PatronFieldId, PatronFieldOptionId, PatronId};
 use elzevir_web_templates::{CategoryMoveView, I18n, PatronBatchField, PatronBatchForm};
@@ -51,7 +52,7 @@ impl Names {
         })
     }
 
-    fn category(&self, t: &I18n, id: PatronCategoryId) -> String {
+    pub(crate) fn category(&self, t: &I18n, id: PatronCategoryId) -> String {
         let found = self.categories.iter().find(|category| category.id == id);
         found.map_or_else(|| gone(t, id.0), |category| category.name.clone())
     }
@@ -187,6 +188,8 @@ pub(crate) struct NewForm {
     branch: String,
     from: String,
     to: String,
+    /// `over` or `under` the ages of the category; empty for any age.
+    ages: String,
     /// The option marked: `expires`, `category`, `branch`, or `field-` and the number of an
     /// additional field (item 21).
     what: String,
@@ -215,6 +218,7 @@ impl NewForm {
                 "branch" => form.branch = value,
                 "from" => form.from = value,
                 "to" => form.to = value,
+                "ages" => form.ages = value,
                 "what" => form.what = value,
                 "expires" => form.expires = value,
                 "new_category" => form.new_category = value,
@@ -251,6 +255,7 @@ impl NewForm {
             ("branch", &self.branch),
             ("from", &self.from),
             ("to", &self.to),
+            ("ages", &self.ages),
             ("what", &self.what),
             ("expires", &self.expires),
             ("new_category", &self.new_category),
@@ -299,6 +304,16 @@ impl NewForm {
             branch: number(&self.branch),
             from: self.from.clone(),
             to: self.to.clone(),
+            ages: [AgeSide::Over, AgeSide::Under]
+                .into_iter()
+                .map(|side| {
+                    (
+                        side_name(side),
+                        side_key(side),
+                        side_name(side) == self.ages,
+                    )
+                })
+                .collect(),
             what,
             expires: self.expires.clone(),
             new_category: number(&self.new_category),
@@ -351,6 +366,7 @@ impl NewForm {
                 branch: chosen(&self.branch).map_err(plain)?.map(BranchId),
                 expires_from: day(&self.from).map_err(plain)?,
                 expires_to: day(&self.to).map_err(plain)?,
+                ages: side(&self.ages).map_err(plain)?,
                 waiting,
             })
         } else {
@@ -523,6 +539,33 @@ fn chosen(text: &str) -> Result<Option<i64>, &'static str> {
             .map(Some)
             .map_err(|_| "patron-batch-error-form"),
     }
+}
+
+/// A side of the ages of a category, as the form sends it.
+pub(crate) const fn side_name(side: AgeSide) -> &'static str {
+    match side {
+        AgeSide::Over => "over",
+        AgeSide::Under => "under",
+    }
+}
+
+const fn side_key(side: AgeSide) -> &'static str {
+    match side {
+        AgeSide::Over => "patron-batch-ages-over",
+        AgeSide::Under => "patron-batch-ages-under",
+    }
+}
+
+/// The side of the ages chosen: none when empty.
+fn side(text: &str) -> Result<Option<AgeSide>, &'static str> {
+    if text.is_empty() {
+        return Ok(None);
+    }
+    [AgeSide::Over, AgeSide::Under]
+        .into_iter()
+        .find(|side| side_name(*side) == text)
+        .map(Some)
+        .ok_or("patron-batch-error-form")
 }
 
 /// The fact, the limit and what to do.

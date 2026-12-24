@@ -41,7 +41,7 @@ use elzevir_domain::serial::cover_code::{CoverCode, Issn};
 use elzevir_web_templates::{
     AuthorityLine, BatchChoices, BlockOffer, CompactMeta, Cord, FacetStrip, FamilyLine,
     HeadingsView, HubLine, I18n, InstanceLine, ListAdding, PhotoSubjects, PillLine, ScanLine,
-    SignalCountLine, StaffCatalog, WorkLine, url_encode,
+    SignalCountLine, SourceSlot, StaffCatalog, WorkLine, url_encode,
 };
 use serde::Deserialize;
 
@@ -178,6 +178,29 @@ impl CatalogParams {
             acquired: self.acquired,
             within: self.within.as_deref(),
         }
+    }
+
+    /// Whether only the records that miss a property are kept.
+    pub(crate) const fn misses(&self) -> bool {
+        self.incomplete.is_some()
+    }
+
+    /// The name of the saved list asked for, when it is one.
+    pub(crate) fn saved_list(&self) -> Option<String> {
+        self.list
+            .filter(|list| matches!(list, WorkList::Saved(_)))
+            .map(WorkList::name)
+    }
+
+    /// What the store reads for the work list asked for, when there is one.
+    pub(crate) fn work_list(
+        &self,
+        state: &AppState,
+        session: &crate::session::ActiveSession,
+    ) -> Option<WorkListQuery> {
+        let zone = &state.inner.config.time_zone;
+        let (_, query) = list_query(self.list?, session.identity.id, zone)?;
+        Some(query)
     }
 
     /// What the strip and the next page's link carry.
@@ -624,6 +647,11 @@ pub(crate) async fn catalog(
         };
         strip.items_url = Some(items.url());
     }
+    if let Some(strip) = &mut strip
+        && can_catalogue
+    {
+        strip.batch_url = crate::record_batches::whole(&state, &session, &params);
+    }
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
     let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
     let page = StaffCatalog {
@@ -654,7 +682,7 @@ pub(crate) async fn catalog(
         strip,
         batch,
         zoom,
-        authority_sources: source_names(&state, session.identity.id),
+        authority_sources: asked_servers(&state, session.identity.id),
         notice_key,
         headings: shown.headings,
         suggestion: suggestion
@@ -784,13 +812,19 @@ async fn read_with_covers(
     .flatten()
 }
 
-/// The names of the authority sources a form row searches (editing.md, item 51).
-fn source_names(state: &AppState, staff: elzevir_app::staff::StaffId) -> Vec<String> {
+/// The authority servers a form row searches (editing.md, item 51).
+fn asked_servers(state: &AppState, staff: elzevir_app::staff::StaffId) -> Vec<SourceSlot> {
     state
         .authority_sources
         .as_ref()
         .map(|sources| sources(staff).authority_sources())
         .unwrap_or_default()
+        .into_iter()
+        .map(|server| SourceSlot {
+            server: server.id.0,
+            name: server.name,
+        })
+        .collect()
 }
 
 /// The search form swaps the whole list and picks it from a full page; the next-page loader

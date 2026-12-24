@@ -10,7 +10,7 @@ use axum::http::request::Parts;
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::identity::{IdentityProvider, Proof};
-use elzevir_app::staff::{LoginRefused, Permission, SignInRefused};
+use elzevir_app::staff::{LoginRefused, Permission, SignInRefused, SignedIn};
 use elzevir_web_templates::{PendingChip, StaffHome, StaffLogin};
 use serde::Deserialize;
 
@@ -33,6 +33,7 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     let mut pending = pending_chips(&state, &session).await;
     pending.extend(crate::waiting_registrations::home_chips(&state, &session).await);
     pending.extend(crate::enrolments_ending::home_chip(&state, &session).await);
+    pending.extend(crate::outside_ages::home_chip(&state, &session).await);
     pending.extend(crate::serials::expiry::home_chip(&state, &session).await);
     let personal = crate::personal_nav::of(&state, &session).await;
     render(&StaffHome {
@@ -175,6 +176,14 @@ pub(crate) async fn log_in(
     let refusal = match checked {
         Ok((Ok(identity), _)) => {
             guard.signed_in(&form.login, origin, Instant::now());
+            record_accepted(
+                &state,
+                SignedIn {
+                    staff: identity.id,
+                    origin,
+                },
+            )
+            .await;
             let branch = crate::active_branch::starting(&state, identity.id).await;
             return start_session(&state, identity, branch);
         }
@@ -207,6 +216,15 @@ pub(crate) async fn log_in(
         Some((refusal, None)),
         StatusCode::UNAUTHORIZED,
     )
+}
+
+/// Writes a sign-in that worked to the audit log, when the library chose to record them.
+async fn record_accepted(state: &AppState, signed_in: SignedIn) {
+    let Some(journal) = state.sign_in_journal.clone() else {
+        return;
+    };
+    // As with a refusal: a full queue does not close the staff door.
+    let _unwritten = tokio::task::spawn_blocking(move || journal.accepted(signed_in)).await;
 }
 
 /// Writes a refused sign-in to the audit log, when the log is connected.

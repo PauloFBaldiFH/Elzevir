@@ -29,6 +29,7 @@ mod authority_list;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_unmerging;
 mod authority_unrecorded;
 mod authority_unused;
 mod authority_works;
@@ -99,6 +100,7 @@ mod desk_records;
 mod desk_registration;
 mod desk_search;
 mod detail_lines;
+mod donors;
 mod draft_station;
 mod due_notices;
 mod duplicates;
@@ -183,6 +185,7 @@ mod opac_ended_holds;
 mod opac_hold_pickup;
 mod opac_holds;
 mod opac_hosts;
+mod opac_language;
 mod opac_lists;
 mod opac_loan_note;
 mod opac_on_order;
@@ -205,6 +208,7 @@ mod order_line_subscription;
 mod order_line_transfer;
 mod order_receipt_form;
 mod order_relations;
+mod outside_ages;
 mod overdue_loans;
 mod own_key;
 mod own_list_adding;
@@ -251,6 +255,8 @@ mod print_sheets;
 mod purchase_suggestions;
 mod quality_rules;
 mod quick_labels;
+mod record_batch_words;
+mod record_batches;
 mod record_comparing;
 mod record_defaults;
 mod record_duplicates;
@@ -475,6 +481,8 @@ impl Default for WebConfig {
 #[derive(Clone)]
 pub struct AppState {
     inner: Arc<Inner>,
+    /// The languages of the interface and the ones the OPAC offers.
+    languages: opac_language::Languages,
     capture_settings: Option<Arc<ai_settings::Admin>>,
     /// The daily limits of AI.
     ai_limits: Option<Arc<dyn elzevir_app::ai_center::AiCenterStore>>,
@@ -505,6 +513,8 @@ pub struct AppState {
     budgets: Option<Arc<dyn elzevir_app::budgets::Budgets>>,
     /// The vendor registry (docs/specs/acquisitions/vendors.md).
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
+    /// The donors of the library (docs/specs/acquisitions/gifts.md).
+    donors: Option<Arc<dyn elzevir_app::donors::Donors>>,
     /// The baskets of orders (docs/specs/acquisitions/orders.md).
     baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
     /// The basket groups (docs/specs/acquisitions/orders.md, item 9).
@@ -572,6 +582,8 @@ pub struct AppState {
     /// The records that are possibly one (docs/specs/catalog/record-merge.md, section 11);
     /// `None` when not connected.
     record_duplicates: Option<Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>>,
+    /// Reads what a batch of records would do and what one did.
+    record_batches: Option<Arc<dyn elzevir_app::record_batches::RecordBatchReader>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -621,7 +633,30 @@ pub struct AppState {
     reports: Option<Arc<dyn elzevir_app::reports::ReportReader>>,
 }
 
+/// What a request reads in the language of whoever asks, and what it shares with every
+/// other (docs/specs/opac/language.md, item 8).
 struct Inner {
+    i18n: I18n,
+    shared: Arc<Shared>,
+}
+
+impl Inner {
+    fn of(i18n: I18n, shared: Shared) -> Arc<Self> {
+        let shared = Arc::new(shared);
+        Arc::new(Self { i18n, shared })
+    }
+}
+
+impl std::ops::Deref for Inner {
+    type Target = Shared;
+
+    fn deref(&self) -> &Shared {
+        &self.shared
+    }
+}
+
+/// The part every request shares, whatever its language.
+struct Shared {
     staff: Arc<dyn StaffDirectory>,
     memory: Arc<dyn MemoryProbe>,
     opac: OpacPorts,
@@ -637,7 +672,6 @@ struct Inner {
     attempts: patron_login::Attempts,
     /// Refused staff sign-ins and their waits (staff-profiles.md, items 21 to 26).
     staff_sign_ins: staff_sign_in::SignInGuard,
-    i18n: I18n,
     /// The home carousel's titles, kept until the index commits
     /// (docs/specs/opac/cover-carousel.md, item 4).
     carousel: elzevir_app::carousel::Carousel,
@@ -656,14 +690,13 @@ fn search_slots(cores: usize) -> usize {
     cores.saturating_add(cores.div_ceil(2))
 }
 
-impl Inner {
+impl Shared {
     /// The part every request shares, with empty sessions and caches.
     fn new(
         staff: Arc<dyn StaffDirectory>,
         memory: Arc<dyn MemoryProbe>,
         opac: OpacPorts,
         staff_ports: StaffPorts,
-        i18n: I18n,
         config: WebConfig,
     ) -> Self {
         Self {
@@ -681,7 +714,6 @@ impl Inner {
             ))),
             attempts: patron_login::Attempts::default(),
             staff_sign_ins: staff_sign_in::SignInGuard::default(),
-            i18n,
             carousel: elzevir_app::carousel::Carousel::new(&config.cover_links),
             config,
         }
@@ -721,6 +753,10 @@ impl AppState {
 
     /// Builds the state from its ports.
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one line for each port a library may connect"
+    )]
     pub fn new(
         staff: Arc<dyn StaffDirectory>,
         memory: Arc<dyn MemoryProbe>,
@@ -756,6 +792,7 @@ impl AppState {
             currencies: None,
             budgets: None,
             vendors: None,
+            donors: None,
             baskets: None,
             basket_groups: None,
             order_lines: None,
@@ -790,6 +827,7 @@ impl AppState {
             quality_rules: None,
             record_defaults: None,
             record_duplicates: None,
+            record_batches: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -823,7 +861,8 @@ impl AppState {
             printer: None,
             label_printer: None,
             reports: None,
-            inner: Arc::new(Inner::new(staff, memory, opac, staff_ports, i18n, config)),
+            languages: opac_language::Languages::of(i18n.clone()),
+            inner: Inner::of(i18n, Shared::new(staff, memory, opac, staff_ports, config)),
         }
     }
 
@@ -990,7 +1029,7 @@ impl AppState {
         mut self,
         contents: Arc<dyn elzevir_app::contents::ContentLibrary>,
     ) -> Self {
-        contents_shown::load_site_blocks(&self.inner.i18n, &*contents, patrons::today(&self));
+        contents_shown::load_site_blocks(&self, &*contents, patrons::today(&self));
         self.contents = Some(contents);
         self
     }
@@ -1113,6 +1152,14 @@ impl AppState {
     #[must_use]
     pub fn with_vendors(mut self, vendors: Arc<dyn elzevir_app::vendors::Vendors>) -> Self {
         self.vendors = Some(vendors);
+        self
+    }
+
+    /// Connects the donors of the library (docs/specs/acquisitions/gifts.md). Without it their
+    /// pages answer 404.
+    #[must_use]
+    pub fn with_donors(mut self, donors: Arc<dyn elzevir_app::donors::Donors>) -> Self {
+        self.donors = Some(donors);
         self
     }
 
@@ -1304,6 +1351,17 @@ impl AppState {
         duplicates: Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>,
     ) -> Self {
         self.record_duplicates = Some(duplicates);
+        self
+    }
+
+    /// Connects the change of many records (docs/specs/catalog/record-batches.md, items 26
+    /// to 33). Without it nobody is offered the page.
+    #[must_use]
+    pub fn with_record_batches(
+        mut self,
+        batches: Arc<dyn elzevir_app::record_batches::RecordBatchReader>,
+    ) -> Self {
+        self.record_batches = Some(batches);
         self
     }
 
@@ -1741,8 +1799,14 @@ fn account_pages() -> Router<AppState> {
         )
 }
 
-/// All routes, with security headers on every response.
+/// All routes, with security headers on every response, each answered in the language of
+/// whoever asks (docs/specs/opac/language.md).
 pub fn router(state: AppState) -> Router {
+    opac_language::answered(state, routes)
+}
+
+/// All routes, answered in the language of `state`.
+fn routes(state: AppState) -> Router {
     let routes = Router::new()
         .route("/", get(opac::home))
         .route("/search", get(opac::search))
@@ -2386,6 +2450,7 @@ fn suggestion_routes() -> Router<AppState> {
             get(currencies::list).post(currencies::save),
         )
         .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
+        .merge(donors::routes())
         .route("/equipe/aquisicao/fornecedores", get(vendors::list))
         .route(
             payment_methods::PAGE,
@@ -2588,6 +2653,7 @@ fn block_routes() -> Router<AppState> {
     Router::new()
         .merge(block_deletion::routes())
         .merge(record_merging::routes())
+        .merge(record_batches::routes())
         .merge(record_duplicates::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
@@ -2686,6 +2752,10 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
         .route("/static/elzevir-undo.js", get(assets::undo_script))
+        .route(
+            "/static/elzevir-record-batch.js",
+            get(assets::record_batch_script),
+        )
         .route(
             "/static/elzevir-library-lists.js",
             get(assets::library_lists_script),
@@ -2801,7 +2871,7 @@ fn admin_routes() -> Router<AppState> {
 fn authority_routes() -> Router<AppState> {
     Router::new()
         .route(
-            "/equipe/acervo/fontes-de-autoridade/{n}",
+            "/equipe/acervo/fontes-de-autoridade/{id}",
             get(authority_station::answer),
         )
         .route(

@@ -142,20 +142,31 @@ pub enum DonorRefusal {
     DataBesidesCard,
 }
 
+/// `typed` trimmed, within the limit of `field`.
+fn text(typed: &str, field: DonorField) -> Result<String, DonorRefusal> {
+    let text = typed.trim();
+    if text.chars().count() > field.limit() {
+        Err(DonorRefusal::TooLong(field))
+    } else {
+        Ok(text.to_owned())
+    }
+}
+
 impl DonorForm {
+    /// The notes alone, trimmed and checked, for a donor whose other data the operator may
+    /// not see (item 9).
+    ///
+    /// # Errors
+    /// [`DonorRefusal::TooLong`].
+    pub fn checked_notes(self) -> Result<String, DonorRefusal> {
+        text(&self.notes, DonorField::Notes)
+    }
+
     /// The donor typed, trimmed and checked (items 1 to 4).
     ///
     /// # Errors
     /// [`DonorRefusal`], the first problem in the order of the form.
     pub fn checked(self) -> Result<Donor, DonorRefusal> {
-        let text = |text: &str, field: DonorField| {
-            let text = text.trim();
-            if text.chars().count() > field.limit() {
-                Err(DonorRefusal::TooLong(field))
-            } else {
-                Ok(text.to_owned())
-            }
-        };
         let details = DonorDetails {
             kind: self.kind,
             name: text(&self.name, DonorField::Name)?,
