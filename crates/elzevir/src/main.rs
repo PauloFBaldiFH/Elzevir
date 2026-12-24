@@ -130,6 +130,7 @@ mod sip2_server;
 mod source_directory;
 mod sru_config;
 mod status;
+mod stoppable;
 mod suggestions_config;
 mod support_archive;
 mod switch_cli;
