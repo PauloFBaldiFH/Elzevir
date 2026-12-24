@@ -249,6 +249,10 @@ pub enum HoldRefusal {
     /// The pickup branch does not serve the Item, or any Item of the Instance.
     #[error("the pickup branch is not valid")]
     PickupNotValid,
+    /// The patron's enrolment ended, and the library takes no hold from such a patron
+    /// (`expired`).
+    #[error("the enrolment has ended")]
+    Expired,
     /// The patron is suspended (`restricted`).
     #[error("the patron is restricted")]
     Restricted,
@@ -337,6 +341,7 @@ impl HoldRefusal {
     pub const fn code(&self) -> &'static str {
         match self {
             Self::PickupNotValid => "pickup",
+            Self::Expired => "expired",
             Self::Restricted => "restricted",
             Self::DebtLimit { .. } => "debt_limit",
             Self::HoldLimit { .. } => "hold_limit",
@@ -370,6 +375,9 @@ pub struct HoldSettings {
     pub max_outstanding: Option<Money>,
     /// `maxreserves`: the most holds a patron may have; `None` does not limit.
     pub max_reserves: Option<u32>,
+    /// Whether a patron whose enrolment ended places none (`BlockExpiredPatronOpacActions`
+    /// with `hold`); never asked of the staff.
+    pub refuse_expired: bool,
 }
 
 /// The pickup branch a hold placed by the staff starts with (Koha:
@@ -423,6 +431,8 @@ pub struct HoldPatron {
     pub branch: BranchId,
     /// The patron's category.
     pub category: PatronCategoryId,
+    /// Whether the enrolment ended before today.
+    pub expired: bool,
     /// Suspended today.
     pub suspended: bool,
     /// Debits and credits still outstanding, credits counting against debits.
@@ -742,12 +752,15 @@ fn any_on_shelf(facts: &HoldRequestFacts<'_>) -> bool {
 ///
 /// The first [`HoldRefusal`] that holds for every hold of the patron, in Koha's order.
 ///
-/// Koha: `Koha::Patron::can_place_holds` (with `BlockExpiredPatronOpacActions` empty).
+/// Koha: `Koha::Patron::can_place_holds`.
 pub fn check_patron(
     patron: &HoldPatron,
     holds: usize,
     settings: &HoldSettings,
 ) -> Result<(), HoldRefusal> {
+    if patron.expired && settings.refuse_expired {
+        return Err(HoldRefusal::Expired);
+    }
     if patron.suspended {
         return Err(HoldRefusal::Restricted);
     }
@@ -1045,6 +1058,7 @@ mod tests {
 
     fn patron() -> HoldPatron {
         HoldPatron {
+            expired: false,
             branch: CENTRAL,
             category: PatronCategoryId(1),
             suspended: false,

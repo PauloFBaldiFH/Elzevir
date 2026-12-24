@@ -414,6 +414,7 @@ fn first_loan(store: &ElzevirStore) -> elzevir_app::circulation_rules::Circulati
             exception: None,
             chosen_due: None,
             keep_loan_period: false,
+            automatic_renewal: false,
             at: "2026-12-21T10:00[America/Sao_Paulo]".parse().unwrap(),
         },
     )));
