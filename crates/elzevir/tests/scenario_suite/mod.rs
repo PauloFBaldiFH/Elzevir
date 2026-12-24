@@ -109,6 +109,8 @@ pub(crate) struct Good {
     pub(crate) places: Vec<String>,
     /// The report it leaves to open, by name.
     pub(crate) opens: Option<String>,
+    /// It leaves a new report to check in the editor.
+    pub(crate) prepares: bool,
     /// Whether the turn leaves something for the person to confirm. Not looked at without it.
     pub(crate) proposes: Option<bool>,
     /// For each list, the answer has one of these texts.
@@ -198,6 +200,9 @@ pub(crate) fn judged(good: &Good, did: &Did) -> Vec<String> {
             .contains(&format!("<strong><bdi>{report}</bdi></strong>"))
     {
         wrong.push(format!("no card opens {report}"));
+    }
+    if good.prepares && !did.shown.contains("name=\"definition\"") {
+        wrong.push("no new report to check".to_owned());
     }
     let proposed = did.shown.contains("data-proposal-card");
     if good.proposes.is_some_and(|wanted| wanted != proposed) {

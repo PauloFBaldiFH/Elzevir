@@ -1107,6 +1107,54 @@ fn the_loans_that_may_be_claimed_leave_out_the_claimed_and_say_what_was_charged(
     assert_eq!(claimable().len(), 1);
 }
 
+#[test]
+fn the_books_looked_for_come_in_the_order_of_the_shelves_and_leave_when_settled() {
+    let library = library();
+    library.sql("INSERT INTO sublocations (id, branch_id, name) VALUES (1, 1, 'Acervo'), (2, 1, 'Infantil')");
+    // Claimed in this order; the places are given out of it.
+    let places = [
+        ("NULL", "NULL"),
+        ("2", "'028.5 A1'"),
+        ("1", "'Gibi 3'"),
+        ("1", "'869.3 A1'"),
+        ("1", "'150 B2'"),
+    ];
+    let lent = places.map(|(location, call_number)| {
+        let lent = library.lent();
+        library.claim(&lent, date(2026, 3, 5)).unwrap();
+        library.sql(&format!(
+            "UPDATE items SET sublocation_id = {location}, call_number = {call_number} WHERE id = {}",
+            lent.item.0
+        ));
+        lent
+    });
+    let read = |branch, page| library.store.looked_for(branch, page).unwrap();
+    let order = |branch| -> Vec<String> {
+        let page = read(branch, 1);
+        assert_eq!(page.total, u64::try_from(page.rows.len()).unwrap());
+        page.rows
+            .iter()
+            .map(|row| row.book.call_number.clone().unwrap_or_default())
+            .collect()
+    };
+    let shelves = ["150 B2", "869.3 A1", "Gibi 3", "028.5 A1", ""];
+    assert_eq!(order(Some(library.branch)), shelves);
+    assert_eq!(order(None), shelves);
+    assert_eq!(read(None, 2).rows, []);
+    assert_eq!(read(None, 2).total, 5);
+    // Another branch has none of them.
+    assert_eq!(
+        order(Some(BranchId(library.branch.0 + 1))),
+        Vec::<String>::new()
+    );
+
+    // Found at the desk, or given up: nobody looks for it any more.
+    let [_, _, comic, novel, _] = &lent;
+    library.checkin(&novel.barcode, date(2026, 3, 6));
+    library.set_lost(comic.item, 1, date(2026, 3, 6));
+    assert_eq!(order(None), ["150 B2", "028.5 A1", ""]);
+}
+
 /// The library's choices about a lost Item hold for a claim that charges
 /// (docs/specs/circulation/return-claims.md, items 5 and 14).
 #[test]
