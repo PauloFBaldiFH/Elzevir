@@ -2090,6 +2090,7 @@ import-cancel-copy = Canceling deletes the original file and saved edits.
 import-confirm-cancel = Delete this batch
 import-acknowledge = I checked the catalog after the interrupted confirmation.
 import-result = Import result
+import-numbered = This is import { $number }. What it did to the catalog is kept under this number.
 import-removed = The original file and saved edits were deleted.
 import-download = Download report (JSON)
 import-more-refusals = Additional refusal locations are in the downloaded report.
