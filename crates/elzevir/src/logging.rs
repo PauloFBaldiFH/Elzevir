@@ -171,6 +171,19 @@ pub(crate) fn oai_request(instance: &str, event: &elzevir_web::OaiEvent) {
     }
 }
 
+/// Records the rehearsal of a restore (docs/specs/operations/tasks.md, item 24): how many
+/// records the last backup has, or why it could not be restored.
+pub(crate) fn restore_rehearsed(instance: &str, rehearsed: &Result<u64, String>) {
+    match rehearsed {
+        Ok(records) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "backup.rehearsed", records, "the last backup opens");
+        }
+        Err(problem) => {
+            tracing::error!(target: TARGET, institution = "local", instance, event = "backup.rehearsal_failed", problem, "the last backup could not be restored in the rehearsal");
+        }
+    }
+}
+
 /// Records a run of cover lookups (docs/specs/catalog/covers.md, item 23): how many
 /// Instances were looked up and covers kept, how it ended, and the sources that failed with
 /// their reasons; never an ISBN.

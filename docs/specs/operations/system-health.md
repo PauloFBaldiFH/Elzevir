@@ -17,7 +17,7 @@ The server's panel tells whoever looks after the computer how it is. The person 
 ### The parts
 
 6. **Automatic tasks:** how many there are, and how many need attention by the rule of the tasks (tasks, items 19 and 21, without the two copies). It links to their page.
-7. **Backup:** when the last backup with all the data was made, and when the last copy left the computer. It needs attention when the tasks say so for either (tasks, item 21), when no backup was ever made, and when no copy leaves the computer, because a computer that breaks takes the backup with it.
+7. **Backup:** when the last backup with all the data was made, and when the last copy left the computer. It needs attention when the tasks say so for either (tasks, item 21), when no backup was ever made, and when no copy leaves the computer, because a computer that breaks takes the backup with it. It also shows the last restore rehearsal (tasks, item 24), and needs attention when that failed, is late, or was never made though there is a backup.
 8. **Changes on their way to the search:** how many changes the search does not have yet, and since when the oldest waits. It needs attention when the last try failed, or when the oldest waits for more than ten minutes.
 9. **What the search holds:** for each index (records, authorities, subscriptions, acquisitions, and pages of the portal), how many documents it holds against how many the database has. They are counted, not read. While changes are on their way the two may differ, and the row says that it is being brought up to date. With nothing on its way, a difference needs attention: the index has to be made again, by whoever looks after the server.
 10. **Notices**, one row per channel: e-mail, phone, and paper. How many went out, failed, and wait, over the last seven days.
@@ -35,6 +35,10 @@ The server's panel tells whoever looks after the computer how it is. The person 
 15. **Recording what is done**, a row of the page: how many changes were refused in the last seven days, when the last one was, and the most that waited at once since the server started. It needs attention for a day after a refusal.
 16. **Whoever was refused is told.** A request that the system did not finish answers 503 with a page, or a line on the screen that was open, in the staff interface and in the OPAC: it is busy, see whether it was recorded, try again. It does not claim that nothing was recorded, because the same answer covers a change whose end nobody saw. The answer has `Retry-After`. A program, which does not ask for HTML, keeps getting the bare status.
 17. **The desk without the search.** Lending, returning and renewing by barcode read the database alone. With the index gone, the desk goes on as before.
+
+### In Administration
+
+18. **Pending.** Administration counts the parts that need attention, without the automatic tasks, which have a line of their own. It opens the page. The line goes away when nothing needs attention.
 
 ## 2. Origin in Koha
 

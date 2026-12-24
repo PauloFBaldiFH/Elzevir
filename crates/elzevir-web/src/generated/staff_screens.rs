@@ -3601,6 +3601,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         allowed: crate::tasks::offered,
     },
     PendingEntry {
+        route: "/equipe/admin/saude",
+        text_key: "hub-pending-health-troubles",
+        hub: "administration",
+        count: Count::HealthTroubles,
+        allowed: crate::system_health::offered,
+    },
+    PendingEntry {
         route: "/equipe/importar/autoridades",
         text_key: "hub-pending-authority-imports",
         hub: "authorities",
