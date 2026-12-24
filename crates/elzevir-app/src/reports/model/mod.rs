@@ -9,6 +9,8 @@
 mod entities;
 
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, SubjectKind, WorkRelationKind};
+use elzevir_domain::notice::Transport;
+use elzevir_domain::notice_text::NoticeTextKind;
 use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -17,7 +19,9 @@ use super::projections::Owner;
 use crate::accounts::LineKind;
 use crate::holds::{HoldChannel, HoldStanding};
 use crate::material::{CarrierKind, ContentKind};
+use crate::notice_center::NoticeState;
 use crate::staff::Permission;
+use crate::transfers::TransferWhy;
 
 /// What one row of a report is, written in a definition by the name of its entity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -55,11 +59,15 @@ pub enum EntityId {
     Hold,
     /// One debit or credit of a patron's account.
     AccountLine,
+    /// One travel of an Item from a branch to another.
+    Transfer,
+    /// One notice to a patron, whatever became of it.
+    Notice,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -76,6 +84,8 @@ impl EntityId {
         Self::Patron,
         Self::Hold,
         Self::AccountLine,
+        Self::Transfer,
+        Self::Notice,
     ];
 
     /// The declaration of this entity.
@@ -98,6 +108,8 @@ impl EntityId {
             Self::Patron => &entities::PATRON,
             Self::Hold => &entities::HOLD,
             Self::AccountLine => &entities::ACCOUNT_LINE,
+            Self::Transfer => &entities::TRANSFER,
+            Self::Notice => &entities::NOTICE,
         }
     }
 }
@@ -248,6 +260,14 @@ pub enum FixedList {
     HoldChannel,
     /// `crate::accounts::LineKind`.
     AccountLineKind,
+    /// `crate::transfers::TransferWhy`.
+    TransferWhy,
+    /// `elzevir_domain::notice_text::NoticeTextKind`, those that go to a patron.
+    NoticeKind,
+    /// `elzevir_domain::notice::Transport`.
+    NoticeChannel,
+    /// `crate::notice_center::NoticeState`.
+    NoticeState,
     /// The days of the week, from 0 for Sunday, as the calendar of the library numbers them.
     Weekday,
     /// The months of a year, from 1.
@@ -259,7 +279,8 @@ pub enum FixedList {
 impl FixedList {
     /// What this value is called whatever the language: its BIBFRAME class or property or,
     /// for the content and the carrier, its name in the search index. Where a hold stands,
-    /// how it came, and what an account line is have a word of their own. Days, months, and main classes are numbers already.
+    /// how it came, what an account line is, and the lists of transfers and notices have words
+    /// of their own. Days, months, and main classes are numbers already.
     #[must_use]
     pub fn term(self, code: u8) -> Option<&'static str> {
         match self {
@@ -286,6 +307,18 @@ impl FixedList {
             Self::AccountLineKind => (LineKind::all())
                 .find(|kind| kind.number() == code)
                 .map(LineKind::term),
+            Self::TransferWhy => (TransferWhy::ALL.iter())
+                .find(|why| why.code() == code)
+                .map(|why| why.term()),
+            Self::NoticeKind => (NoticeTextKind::ALL.iter())
+                .find(|kind| kind.code() == code)
+                .map(|kind| kind.term()),
+            Self::NoticeChannel => (Transport::ALL.iter())
+                .find(|channel| channel.code() == code)
+                .map(|channel| channel.as_str()),
+            Self::NoticeState => (NoticeState::ALL.iter())
+                .find(|state| state.code() == code)
+                .map(|state| state.term()),
             Self::Weekday | Self::MonthOfYear | Self::MainClass => None,
         }
     }
@@ -707,9 +740,7 @@ fn flaws(entity: &Entity) -> Vec<String> {
                 false
             }
             Source::Overdue => {
-                let loan = (["open", "due", "returned_at"].iter())
-                    .all(|column| matches!(entity.stored, Stored::Arms(arms) if arms.iter().all(|arm| arm.column(column).is_some())));
-                if !loan || !matches!(field.kind, Kind::Number | Kind::YesNo) {
+                if !of_a_loan(entity) || !matches!(field.kind, Kind::Number | Kind::YesNo) {
                     flaws.push(format!("{} is not of a loan", field.name));
                 }
                 false
@@ -745,6 +776,16 @@ fn exposure_flaw(field: &Field, personal: bool) -> Option<String> {
         _ => return None,
     };
     Some(format!("{} {wrong}", field.name))
+}
+
+/// Whether the rows have what says that a loan is late.
+#[cfg(test)]
+fn of_a_loan(entity: &Entity) -> bool {
+    let Stored::Arms(arms) = entity.stored else {
+        return false;
+    };
+    let mut needed = ["open", "due", "returned_at"].iter();
+    needed.all(|column| arms.iter().all(|arm| arm.column(column).is_some()))
 }
 
 /// What is wrong with the names of a declaration, and with how its rows are kept.
@@ -822,6 +863,26 @@ mod tests {
             let entity = id.entity();
             assert_eq!(flaws(entity), Vec::<String>::new(), "{}", entity.name);
             assert_eq!(serde_json::to_value(id).unwrap(), entity.name);
+        }
+    }
+
+    #[test]
+    fn the_values_of_a_list_have_terms_of_their_own() {
+        let fields = EntityId::ALL.into_iter().flat_map(|id| id.entity().fields);
+        for field in fields {
+            // Several kinds of identifier are of one BIBFRAME class.
+            let (Kind::Fixed(list), false) = (field.kind, field.name.ends_with("class")) else {
+                continue;
+            };
+            let mut terms: Vec<_> = (0..=u8::MAX).filter_map(|code| list.term(code)).collect();
+            let count = terms.len();
+            terms.sort_unstable();
+            terms.dedup();
+            assert_eq!(terms.len(), count, "{}", field.name);
+            assert!(
+                terms.iter().all(|term| !term.contains(['_', ' '])),
+                "{terms:?}"
+            );
         }
     }
 

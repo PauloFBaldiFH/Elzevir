@@ -6,8 +6,8 @@ use serde_json::{Value, json};
 
 use super::guide::SystemGuide;
 use super::{
-    Call, Output, Ran, References, Shown, ToolsFailure, deposit, edit, guide, item, name, patron,
-    record, renewal, report, search, subjects,
+    Call, Output, Ran, References, Shown, ToolsFailure, deposit, edit, guide, item, name,
+    new_report, patron, record, renewal, report, search, subjects,
 };
 use crate::catalog::CatalogReader;
 use crate::listing::CatalogListing;
@@ -51,6 +51,10 @@ pub enum Tool {
     FindReport,
     /// Leaves a report for the person to open, with answers filled in.
     OpenReport,
+    /// Says what a new report can be made of.
+    ReportParts,
+    /// Writes a new report for the person to check in the editor.
+    PrepareReport,
 }
 
 /// What of a tool's outcome may return to the model (section 6 of the specification).
@@ -77,7 +81,7 @@ pub struct ToolOffer {
 
 impl Tool {
     /// Every tool.
-    pub const ALL: [Self; 16] = [
+    pub const ALL: [Self; 18] = [
         Self::SearchCatalog,
         Self::ReadRecord,
         Self::FindScreen,
@@ -94,6 +98,8 @@ impl Tool {
         Self::PreparePublication,
         Self::FindReport,
         Self::OpenReport,
+        Self::ReportParts,
+        Self::PrepareReport,
     ];
 
     /// The tools of a conversation, with the ones about patrons only when the library
@@ -124,6 +130,8 @@ impl Tool {
             Self::PreparePublication => "prepare_publication",
             Self::FindReport => "find_report",
             Self::OpenReport => "open_report",
+            Self::ReportParts => "report_parts",
+            Self::PrepareReport => "prepare_report",
         }
     }
 
@@ -150,7 +158,9 @@ impl Tool {
             | Self::PrepareNameCorrection
             | Self::PreparePublication => Permission::Cataloguing,
             // As every page of the Studio.
-            Self::FindReport | Self::OpenReport => Permission::ReportStudio,
+            Self::FindReport | Self::OpenReport | Self::ReportParts | Self::PrepareReport => {
+                Permission::ReportStudio
+            }
         }
     }
 
@@ -171,7 +181,9 @@ impl Tool {
             | Self::Explain
             | Self::DeskCounts
             | Self::FindReport
-            | Self::OpenReport => Privacy::System,
+            | Self::OpenReport
+            | Self::ReportParts
+            | Self::PrepareReport => Privacy::System,
             Self::PatronSituation | Self::PrepareRenewal => Privacy::Patron,
         }
     }
@@ -196,6 +208,8 @@ impl Tool {
             Self::PreparePublication => (deposit::DESCRIPTION, deposit::schema()),
             Self::FindReport => (report::FIND, report::find_schema()),
             Self::OpenReport => (report::OPEN, report::open_schema()),
+            Self::ReportParts => (new_report::PARTS, new_report::parts_schema()),
+            Self::PrepareReport => (new_report::PREPARE, new_report::prepare_schema()),
         };
         ToolOffer {
             name: self.name(),
@@ -318,6 +332,12 @@ impl Toolbox<'_> {
             }
             Tool::OpenReport => {
                 decoded(arguments).and_then(|asked| report::open(self, references, &asked))
+            }
+            Tool::ReportParts => {
+                decoded(arguments).and_then(|asked| new_report::parts(self, &asked))
+            }
+            Tool::PrepareReport => {
+                decoded(arguments).and_then(|asked| new_report::prepare(self, asked))
             }
             Tool::DeskCounts => decoded(arguments)
                 .map(|guide::Nothing {}| guide::desk(self.guide.desk(), references)),
