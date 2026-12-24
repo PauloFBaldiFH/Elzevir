@@ -105,6 +105,7 @@ fn a_page_comes_with_the_total_of_the_whole() {
             heads: Vec::new(),
             total: 450,
             totals: None,
+            drawn: Vec::new(),
             branches: None,
             personal: Vec::new(),
         }
