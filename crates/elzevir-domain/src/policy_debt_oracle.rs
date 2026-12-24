@@ -55,6 +55,7 @@ fn the_hold_debt_limit_refuses_where_koha_refuses() {
         };
         let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
         let patron = HoldPatron {
+            expired: false,
             branch: BranchId(1),
             category: PatronCategoryId(1),
             suspended: false,
@@ -159,6 +160,8 @@ fn the_renewal_debt_limit_refuses_where_koha_refuses() {
         };
         let policy = CirculationPolicy::resolve(&CirculationFile::default(), &row);
         let facts = RenewalFacts {
+            expired: false,
+            automatic: None,
             rules: &rules,
             at: RuleScopeKey::default(),
             due: now.checked_add(jiff::Span::new().days(7)).unwrap(),

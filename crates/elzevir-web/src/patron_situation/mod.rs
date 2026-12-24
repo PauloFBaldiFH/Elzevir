@@ -93,6 +93,12 @@ fn placed_text(t: &I18n, placed: &StaffRestriction) -> String {
 fn hold(t: &I18n, refusal: &HoldRefusal) -> Explained {
     let settings = |setting: &str| t.get_with("situation-source-hold-settings", "setting", setting);
     match refusal {
+        // Asked only of a hold the patron places, so never of the desk.
+        HoldRefusal::Expired => Explained {
+            fact: t.get("hold-error-expired"),
+            source: settings("BlockExpiredPatronOpacActions"),
+            next: t.get("loan-next-renew-enrolment"),
+        },
         HoldRefusal::Restricted => Explained {
             fact: t.get("hold-error-restricted"),
             source: t.get("loan-source-restriction"),

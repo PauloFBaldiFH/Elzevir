@@ -11,7 +11,7 @@ use elzevir_app::marc_mapping::marc_to_bibframe;
 use elzevir_marc::{Limits, Record, RecordRef};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
-const STAFF_EXPORT: &[u8] =
+pub(crate) const STAFF_EXPORT: &[u8] =
     include_bytes!("../../../elzevir-app/tests/data/koha-staff-bibs-1-200.mrc");
 
 /// A store with the 200 records of the staff export, and the temporary directory it lives in.

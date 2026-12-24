@@ -550,15 +550,57 @@ fn target(mut now: ItemImage, before: &ItemImage, parts: &[ItemPart]) -> ItemIma
     now
 }
 
-/// Writes the Items that can go back and lists the others (items 10 and 12). Returns those
-/// written.
-fn undo_items(
+/// Items an import wrote over, as they go back (undoing-an-import.md, item 19).
+#[derive(Default)]
+pub(crate) struct ItemsBack {
+    items: Vec<ItemBack>,
+    /// The first entry of the log that wrote one of them.
+    since: Option<i64>,
+}
+
+impl ItemsBack {
+    /// Adds the Item that is `now`, of which `parts` go back to what `before` says; `since` is
+    /// the entry that wrote it.
+    pub(crate) fn add(
+        &mut self,
+        now: ItemImage,
+        before: &ItemImage,
+        parts: Vec<ItemPart>,
+        since: i64,
+    ) {
+        self.items.push(ItemBack {
+            target: target(now, before, &parts),
+            parts,
+        });
+        self.since = Some(self.since.map_or(since, |first| first.min(since)));
+    }
+
+    /// Why one of them cannot go back, if one cannot.
+    pub(crate) fn first_left(self, connection: &Connection) -> Result<Option<LeftWhy>, StoreError> {
+        let mut left = Vec::new();
+        fitting_items(connection, self.items, self.since.unwrap_or(0), &mut left)?;
+        Ok(left.into_iter().next().map(|left| left.why))
+    }
+
+    /// Writes them; whether all of all of them went back.
+    pub(crate) fn write(self, connection: &Connection) -> Checked<bool> {
+        let (mut unfits, mut left) = (Unfits::default(), Vec::new());
+        let since = self.since.unwrap_or(0);
+        undo_items(connection, self.items, since, &mut unfits, &mut left)?;
+        Ok(left.is_empty() && unfits.into_vec().is_empty())
+    }
+}
+
+/// An Item that fits where it was, with what it loses on the way.
+type Fitting = (ItemBack, Places, Unfits);
+
+/// The Items that can go back; the others are added to `left` (items 10 and 12).
+fn fitting_items(
     connection: &Connection,
     mut items: Vec<ItemBack>,
     save: i64,
-    unfits: &mut Unfits,
     left: &mut Vec<Left>,
-) -> Checked<Vec<ItemImage>> {
+) -> Result<Vec<Fitting>, StoreError> {
     let mut ready = Vec::with_capacity(items.len());
     for item in items.drain(..) {
         // What would be lost on the way is said only of an Item that goes back.
@@ -592,9 +634,21 @@ fn undo_items(
         }
         ready = fits;
         if ready.len() == before {
-            break;
+            return Ok(ready);
         }
     }
+}
+
+/// Writes the Items that can go back and lists the others (items 10 and 12). Returns those
+/// written.
+fn undo_items(
+    connection: &Connection,
+    items: Vec<ItemBack>,
+    save: i64,
+    unfits: &mut Unfits,
+    left: &mut Vec<Left>,
+) -> Checked<Vec<ItemImage>> {
+    let ready = fitting_items(connection, items, save, left)?;
     // Two Items may give each other their barcodes back.
     for (item, ..) in &ready {
         if item.parts.contains(&ItemPart::Barcode) {

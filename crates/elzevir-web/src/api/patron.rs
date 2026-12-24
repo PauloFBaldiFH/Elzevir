@@ -560,6 +560,7 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::PickupChange(PickupChangeRefusal::Waiting) => "set_aside",
         HoldRefused::PickupChange(PickupChangeRefusal::NotAllowed) => "not_allowed",
         HoldRefused::Rules(refusal) => match refusal {
+            HoldRefusal::Expired => "expired",
             HoldRefusal::Restricted => "restricted",
             HoldRefusal::DebtLimit { .. } => "debt",
             HoldRefusal::ItemAlreadyOnHold | HoldRefusal::TooManyHoldsForThisRecord { .. } => {

@@ -49,6 +49,7 @@ use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::import::register::{ImportSource, ImportWay};
+use elzevir_app::import::undoing::{self, undo_import};
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
 use elzevir_app::marc_mapping::marc_to_bibframe;
@@ -62,7 +63,7 @@ use elzevir_app::record_batches::{
 };
 use elzevir_app::record_merge::{InstanceMerge, ReadInstance, UndoMerge};
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_domain::catalog::{BranchId, InstanceId, SubjectKind};
+use elzevir_domain::catalog::{BatchId, BranchId, InstanceId, SubjectKind};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{Enrolment, PatronId};
 use elzevir_domain::statement::EntityKind;
@@ -102,6 +103,8 @@ enum Load {
     Instances(usize),
     /// A subject in this many Works.
     Works(usize),
+    /// The undoing of imports of 1,000 records.
+    UndoImport,
 }
 
 impl Load {
@@ -117,6 +120,7 @@ impl Load {
             Self::Instances(_) => "text in 5,000 records",
             Self::Works(500) => "subject in 500 records",
             Self::Works(_) => "subject in 5,000 records",
+            Self::UndoImport => "undoing 1,000 records",
         }
     }
 }
@@ -160,6 +164,7 @@ fn writer_queue(criterion: &mut Criterion) {
         Load::Instances(MAX_RECORDS),
         Load::Works(500),
         Load::Works(MAX_RECORDS),
+        Load::UndoImport,
     ] {
         let timings = Timings::default();
         let stop = AtomicBool::new(false);
@@ -185,6 +190,10 @@ fn writer_queue(criterion: &mut Criterion) {
                 let works = matches!(load, Load::Works(_));
                 let (library, stop, batches) = (&library, &stop, &batches);
                 scope.spawn(move || record_changes(library, works, count, stop, batches));
+            }
+            if load == Load::UndoImport {
+                let numbers = imports_to_undo(&library);
+                scope.spawn(|| undoings(&library, numbers, &stop, &batches));
             }
             group.bench_function(load.name(), |bench| {
                 bench.iter_custom(|iterations| desks(&library, iterations, &timings));
@@ -265,6 +274,7 @@ fn checkout(library: &Library, patron: PatronId, barcode: &str) -> WriteCommand 
         exception: None,
         keep_loan_period: false,
         chosen_due: None,
+        automatic_renewal: false,
         at: now(),
     }))
 }
@@ -396,6 +406,49 @@ fn record_changes(
     }
 }
 
+/// How many imports of 1,000 records wait to be undone: more than the desks see undone.
+const UNDOINGS: usize = 20;
+
+/// The numbers of imports of 1,000 records each, written before the desks start.
+fn imports_to_undo(library: &Library) -> Vec<BatchId> {
+    let file = without_barcodes(STAFF_EXPORT).repeat(5);
+    let at = jiff::Timestamp::UNIX_EPOCH;
+    (0..UNDOINGS)
+        .map(|_| {
+            let source = ImportSource::new(ImportWay::File, None, None);
+            let numbered = library.store.open_import(None, source, at).unwrap();
+            let options = ImportOptions::default();
+            let report = import_marc21(file.as_slice(), &numbered, &options).unwrap();
+            assert_eq!(report.imported, 1_000);
+            numbered.close(report.read, at).unwrap().unwrap()
+        })
+        .collect()
+}
+
+/// Undoes the imports one after the other, until told to stop. Keeps how long each took.
+fn undoings(
+    library: &Library,
+    numbers: Vec<BatchId>,
+    stop: &AtomicBool,
+    batches: &Mutex<Vec<Duration>>,
+) {
+    for batch in numbers {
+        if stop.load(Ordering::Relaxed) {
+            return;
+        }
+        let started = Instant::now();
+        let at = jiff::Timestamp::UNIX_EPOCH;
+        let done = undo_import(&library.store, library.clerk, batch, at).unwrap();
+        assert_eq!((done.back, done.left), (1_000, 0));
+        batches.lock().unwrap().push(started.elapsed());
+    }
+    // Fewer than the desks needed would measure them beside nothing.
+    assert!(
+        stop.load(Ordering::Relaxed),
+        "every import was undone too soon"
+    );
+}
+
 fn batch_subject() -> PropertyValue {
     PropertyValue::Subject(NewSubject {
         kind: SubjectKind::Topic,
@@ -415,10 +468,14 @@ fn report_batches(load: Load, batches: &mut [Duration]) {
     let (Some(middle), Some(longest)) = (batches.get(batches.len() / 2), batches.last()) else {
         return;
     };
+    let (item, slice) = if load == Load::UndoImport {
+        ("W3-06", undoing::SLICE)
+    } else {
+        ("W3-05", record_batches::SLICE)
+    };
     println!(
-        "W3-05\t{}\tslice={}\tbatches={}\tp50_ms={}\tmax_ms={}",
+        "{item}\t{}\tslice={slice}\tbatches={}\tp50_ms={}\tmax_ms={}",
         load.name(),
-        record_batches::SLICE,
         batches.len(),
         middle.as_millis(),
         longest.as_millis(),

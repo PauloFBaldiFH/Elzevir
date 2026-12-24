@@ -32,6 +32,7 @@ Tudo o que está abaixo fica na pasta de dados da instalação, no computador em
 | Mensagens | A língua em que o leitor pediu os avisos, se pediu, os avisos enviados a ele, o endereço de cada um e, se o leitor fez a ligação, a conversa dele no Telegram. |
 | Equipe | O login de cada pessoa da equipe, as permissões e as alterações que ela fez. |
 | Registro de alterações | Quem mudou o quê e quando. Inclui cada vez que a equipe abriu o cadastro de um leitor, e os empréstimos e reservas dele enquanto estão em aberto. Quando um empréstimo ou reserva termina, suas linhas perdem o nome do leitor no dia seguinte, **a menos que ele tenha escolhido manter o histórico de leitura**. Também guarda o endereço de rede das tentativas de entrada da equipe que falharam. |
+| Buscas sem resultado | As palavras que o público procurou no catálogo e não achou, o dia e quantas vezes. **Nada diz quem procurou**, de onde nem a que horas. Palavras que parecem documento, telefone ou e-mail não são guardadas, e a equipe não vê as que foram procuradas uma única vez. |
 | Senhas | Apenas uma forma embaralhada (hash Argon2id), que não revela a senha. |
 
 Os registros técnicos diários têm eventos e contagens, nunca nomes, buscas ou endereços de páginas, e são mantidos em no máximo sete arquivos.
@@ -101,6 +102,7 @@ Parte da proteção depende da biblioteca:
 - **Cadastro do leitor:** até a biblioteca anonimizá-lo. Ela pode programar isso para alguns dias depois do vencimento do cadastro (`anonymize_expired_days`). Os dois prazos vêm desligados na instalação, então a biblioteca precisa defini-los.
 - **Doadores:** até a biblioteca apagar o nome e o contato, o que também pode ser programado para alguns dias depois do registro do doador (`donor_days`, desligado na instalação). A biblioteca guarda só o número que o doador tinha.
 - **Multas e pagamentos:** ficam como registro financeiro da biblioteca, sem o nome depois da anonimização.
+- **Buscas sem resultado:** 180 dias.
 - **Registro de alterações:** fica junto do banco de dados, sem prazo. A equipe com permissão de circulação pode ver as linhas de um leitor no Histórico do cadastro, e cada consulta fica registrada. Os empréstimos e as reservas saem dali como descrito acima. Anonimizar o leitor retira do registro os dados pessoais dele e fecha esse Histórico.
 - **Backups:** um backup feito antes de os dados serem apagados ainda os contém, até que o próprio backup seja excluído.
 
