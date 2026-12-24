@@ -72,6 +72,164 @@ frozen setup:
    recall, and the labor saved, counted as the relations a person would
    no longer declare by hand.
 
+## Blind run 1: predictions
+
+Predictions committed before the answer key was requested, as step 3 of
+the protocol requires. The score comes in a later change, once the key is
+committed beside them.
+
+| Item | Value |
+| --- | --- |
+| Input | one `dump.sql`, 398,359 bytes, SHA-256 `8ce9c632a7b9b903515ab7a508f8544f234d7dfb4ffa99a91b8d174387c32f3e`; not committed |
+| Made by | a chat outside this repository, from Paulo's prompt; that chat had no access to Elzevir (Paulo, 2026-12-24), so the run is blind |
+| Shape | 14 tables, 7,186 rows, no declared primary key, foreign key, unique constraint or index; no table name shared with Tramavelho Q7 |
+| Engine | a build of `31d0b7ab0`; the key discovery path (`import/evidence`, `import/inspection`, the thesaurus, the CLI command and these scripts) is byte for byte the frozen merge `335f0408a`, and the baseline below reproduces the "After ADR 0022" counts exactly |
+| Profiles | none |
+| Conversion | [blind-1/conversion.txt](holdout/blind-1/conversion.txt): 14 tables, no expression blanked |
+| Predictions | [blind-1/predictions.tsv](holdout/blind-1/predictions.tsv): 6,410 reported pairs |
+
+Nothing was tuned or read by hand between the conversion and the
+prediction. The engine reports 1 `candidate`, 8 `candidate_with_orphans`,
+45 `ambiguous`, 602 `incompatible` and 5,754 `unmapped` pairs. The nine
+proposals are:
+
+| Child | Parent | Assessment | Orphan rows | Orphan values |
+| --- | --- | --- | ---: | ---: |
+| `usr_ldr.cat_ref` | `cat_usr.cat_sg` | `candidate` | 0 | 0 |
+| `cpy_fis.obr_ref` | `obr_reg.obr_cd` | `candidate_with_orphans` | 19 | 13 |
+| `lnk_obr_aut.aut_ref` | `pes_aut.aut_cd` | `candidate_with_orphans` | 22 | 16 |
+| `lnk_obr_aut.obr_ref` | `obr_reg.obr_cd` | `candidate_with_orphans` | 22 | 19 |
+| `lnk_obr_tema.obr_ref` | `obr_reg.obr_cd` | `candidate_with_orphans` | 25 | 18 |
+| `mov_emp.fil_ref` | `cpy_fis.fil_ref` | `candidate_with_orphans` | 39 | 26 |
+| `mov_emp.ldr_ref` | `usr_ldr.ldr_nr` | `candidate_with_orphans` | 36 | 21 |
+| `rsv_fila.ldr_ref` | `usr_ldr.ldr_nr` | `candidate_with_orphans` | 5 | 4 |
+| `rsv_fila.obr_ref` | `obr_reg.obr_cd` | `candidate_with_orphans` | 5 | 5 |
+
+To repeat, with the dump in a folder of its own and a build of the engine:
+
+```sh
+H=docs/evidence/import-v4/holdout W=$(mktemp -d) E=$PWD/target/debug/elzevir
+sha256sum /path/to/dump.sql
+python3 -I $H/mysql_to_csv.py $W/csv /path/to/dump.sql
+python3 -I $H/keys.py predict $E $W/csv $W/predictions.tsv
+cmp $W/predictions.tsv $H/blind-1/predictions.tsv
+```
+
+## Blind run 1: score
+
+The answer key ([blind-1/gabarito.json](holdout/blind-1/gabarito.json),
+SHA-256 `ae2b8eea74ffce6f97aad31157ad5ae1e2af576b59b339fe1ad99d70a1b31764`)
+was requested after the predictions were committed (`81c2a526d`) and is
+committed beside them. Nothing in the engine or the frozen scripts changed.
+
+**Composite names.** The frozen `keys.py predict` names each side of a pair
+by its first column only, so the 406 composite pairs in the predictions read
+like single-column pairs (finding of this run; the engine reports them
+correctly). [blind-1/evaluate.py](holdout/blind-1/evaluate.py) `restore`
+reruns the same engine on the same conversion, joins every column of a side
+with `+`, and checks that dropping everything after the first `+` gives the
+committed file byte for byte; it does. The committed line
+`mov_emp.fil_ref → cpy_fis.fil_ref` (`candidate_with_orphans`, 39 orphan
+rows) is the composite pair `mov_emp.fil_ref+cpy_ref →
+cpy_fis.fil_ref+cpy_nr`. The score below uses the restored file
+([predictions-restored.tsv](holdout/blind-1/predictions-restored.tsv)).
+
+**How the score counts.** A relation is right only when child and parent
+match the key exactly, every column in order; a component of a composite
+relation proposed alone would count as wrong. The oracle
+([blind-1/oracle.tsv](holdout/blind-1/oracle.tsv), built by `evaluate.py
+oracle`) carries the key's own orphan share, orphans over filled
+references. A key is counted when a proposal names it as a parent, and is
+right when it equals the table key in the answer key. The reader finds keys
+only through references, so the 4 tables that no relation references
+(`lnk_obr_aut` and `lnk_obr_tema` with composite keys, `rsv_fila`,
+`fin_mlt`) are outside the key recall. The answer key also lists the decoy
+`cpy_fis.id_ex` and 9 columns that are unique by chance; a proposal that
+used one of them as a child or a parent would count as wrong.
+
+### Relations
+
+| Assessment | Proposed | Right | Wrong |
+| --- | ---: | ---: | ---: |
+| `candidate` (preselected) | 1 | 1 | 0 |
+| `candidate_with_orphans` (offered for review) | 8 | 8 | 0 |
+| Both | 9 | 9 | 0 |
+
+Precision is 9 of 9 and recall 9 of 15. The one composite relation is among
+the 8 offered for review. By orphan band: of 4 relations with no orphan, 1
+is a `candidate` and 3 stay `ambiguous`; of 11 in the 5% band, 8 are offered
+for review and 3 stay `ambiguous`. No relation is `incompatible`, none is
+missing from the report, and no other pair was proposed (39 other
+`ambiguous`, 602 `incompatible`, 5,754 `unmapped`).
+
+The six misses and their causes:
+
+| Relation | Orphans | Cause |
+| --- | ---: | --- |
+| `cpy_fis.fil_ref` → `fil_unid.fil_cd` | 0 | competing parents: the four branch codes 1 to 4 also sit in `edt_hse.pub_cd`, `fin_mlt.mlt_id` and `rsv_fila.rsv_id` |
+| `usr_ldr.fil_cad` → `fil_unid.fil_cd` | 0 | the same, with `fin_mlt.mlt_id` and `rsv_fila.rsv_id` |
+| `mov_emp.op_ref` → `stf_op.op_cd` | 0 | the same: staff codes 1 to 8 also sit in three other key columns |
+| `obr_reg.pub_ref` → `edt_hse.pub_cd` | 1.77% | the same: publisher codes 1 to 60 also sit in `fin_mlt.mlt_id` and `rsv_fila.rsv_id` |
+| `lnk_obr_tema.tema_ref` → `kw_tema.tema_sg` | 1.96% | 26 orphan rows hold 22 of the column's 112 values (19.6% of distinct values), above the 5% distinct share ADR 0022 requires |
+| `fin_mlt.mov_ref` → `mov_emp.mov_id` | 2.31% | one-to-one: every child value is used once, which stays `ambiguous` by design |
+
+Each miss is still in the report as `ambiguous` with the right parent among
+one to four alternatives for that child column.
+
+### Keys
+
+The proposals name 5 parent keys, all right (`cat_usr.cat_sg`,
+`obr_reg.obr_cd`, `pes_aut.aut_cd`, `usr_ldr.ldr_nr` and the composite
+`cpy_fis.fil_ref+cpy_nr`): precision 5 of 5, recall 5 of the 10 keys that
+some relation references. The five not named are the parents of the misses
+above (`edt_hse.pub_cd`, `fil_unid.fil_cd`, `kw_tema.tema_sg`,
+`mov_emp.mov_id`, `stf_op.op_cd`). No proposal and no `ambiguous` pair uses
+a column that is unique by chance or the decoy `cpy_fis.id_ex`; the decoy
+appears only in 144 `unmapped` pairs.
+
+### Labor saved
+
+Without the tool a person declares the 15 relations by hand. With it, 1 is
+preselected, 8 wait for one confirmation each with their orphan rows
+listed, and 6 are left to the person, each as a choice among the one to
+four parents the report already lists for that column. Nobody has to reject
+a wrong proposal. In the terms of the part D exit: 9 of 15 relations (60%)
+need no search, with no false relation.
+
+### Proposals for Paulo (no change made)
+
+1. **Fix `keys.py predict` to name every column of a composite side**, as
+   `evaluate.py restore` does, before the next run. It is tooling, not
+   engine, but the script is frozen with the engine, so it waits for the
+   end of this run.
+2. **Competing small integer keys** (4 of 6 misses). Values alone cannot
+   tell `fil_unid.fil_cd` from `fin_mlt.mlt_id` when both hold 1 to 4. One
+   value-only idea is to prefer the parent whose values the child covers
+   most fully (every branch code is used, against 4 of 260 fine numbers);
+   another is the column-name tie-breaker, which the rule that no label
+   establishes a match forbids. Either one changes key discovery and needs
+   an ADR.
+3. **Orphans spread over many values** (1 miss). ADR 0022 asks for both the
+   row share and the distinct share at most 5%. This generator, like
+   Tramavelho Q7, gives each orphan row its own value, so the distinct
+   share runs high. Keeping or loosening that second share is Paulo's
+   decision.
+4. **One-to-one references** (1 miss). A one-to-one pair with no competitor
+   and a high weight (391,922 here) could be offered for review instead of
+   staying `ambiguous`; this also needs an ADR.
+
+To repeat the score from the repository root, with the conversion of the
+dump in `$W/csv` and a build of the engine:
+
+```sh
+D=docs/evidence/import-v4/holdout/blind-1 E=$PWD/target/debug/elzevir
+python3 -I $D/evaluate.py restore $E $W/csv $D/predictions.tsv $W/restored.tsv
+cmp $W/restored.tsv $D/predictions-restored.tsv
+python3 -I $D/evaluate.py oracle $D/gabarito.json $W/oracle.tsv
+python3 -I docs/evidence/import-v4/holdout/keys.py score $D/predictions-restored.tsv $D/oracle.tsv
+python3 -I $D/evaluate.py keys $D/predictions-restored.tsv $D/gabarito.json
+```
+
 ## Baseline on the development samples
 
 This run is **not blind**: every agent has seen these samples. Each oracle

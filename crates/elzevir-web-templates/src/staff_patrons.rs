@@ -517,6 +517,9 @@ pub struct SituationRow {
 /// The warnings of a record that stop nothing.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct PatronWarnings {
+    /// The text of the button that renews the enrolment, with its fee
+    /// (docs/specs/circulation/enrolment-fee.md, item 11).
+    pub renew: String,
     /// The enrolment is about to end (docs/specs/circulation/expiry-notices.md, item 12).
     pub ending: Option<EnrolmentEnding>,
     /// The age is not one of the category's (docs/specs/circulation/category-ages.md, item 9).
@@ -885,6 +888,10 @@ pub struct CategoryLine {
     pub guarantees_limit: String,
     /// What its patrons' families may owe (`12,50`), empty for no limit.
     pub family_limit: String,
+    /// The enrolment fee, when it has one (docs/specs/circulation/enrolment-fee.md, item 14).
+    pub fee: Option<String>,
+    /// The address of its circulation rules, for who may change them.
+    pub rules: Option<String>,
 }
 
 /// The additional patron fields (docs/specs/circulation/patron-attributes.md, item 3).
