@@ -267,6 +267,15 @@ impl Client {
                 .and_then(|job| crate::cloud::authorization(&self.0.directory, &job.id)),
         })
     }
+    /// The date of the last scheduled backup the worker took on.
+    pub(crate) fn last_daily(&self) -> Result<Option<jiff::civil::Date>, String> {
+        let state = self
+            .0
+            .state
+            .lock()
+            .map_err(|_| "operational worker unavailable")?;
+        Ok(state.history.last_daily)
+    }
     pub(crate) fn submit(&self, task: Task) -> Result<Job, String> {
         self.enqueue(task, None)
     }
