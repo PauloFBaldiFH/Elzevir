@@ -273,9 +273,17 @@ fn numbered(t: &I18n, key: &str, places: &[&str]) -> String {
 
 /// Whether the account can read rows of this entity. One that is closed to it is not offered,
 /// nor what leads there.
-fn opens(id: EntityId, permissions: &BTreeSet<Permission>) -> bool {
+pub(super) fn opens(id: EntityId, permissions: &BTreeSet<Permission>) -> bool {
     let needs = id.entity().needs;
     needs.is_empty() || needs.iter().any(|needed| permissions.contains(needed))
+}
+
+/// Whether the account can read this field.
+pub(super) fn visible(field: &Field, permissions: &BTreeSet<Permission>) -> bool {
+    match field.exposure {
+        Exposure::Open => true,
+        Exposure::Restricted(needed) | Exposure::Personal(needed) => permissions.contains(&needed),
+    }
 }
 
 /// The place of a list among the ones offered, where it goes once.
@@ -295,11 +303,8 @@ fn entity(
     offered: &mut Vec<Choice>,
 ) -> Value {
     let entity = id.entity();
-    let shown = |field: &&Field| match field.exposure {
-        Exposure::Open => true,
-        Exposure::Restricted(needed) | Exposure::Personal(needed) => permissions.contains(&needed),
-    };
-    let fields: Vec<_> = (entity.fields.iter().filter(shown))
+    let fields: Vec<_> = (entity.fields.iter())
+        .filter(|field| visible(field, permissions))
         .map(|field| {
             json!({
                 "name": field.name,
@@ -336,7 +341,7 @@ fn entity(
 }
 
 /// The numbers and names of each list.
-fn lists(
+pub(super) fn lists(
     t: &I18n,
     reader: &dyn ReportReader,
     offered: &[Choice],

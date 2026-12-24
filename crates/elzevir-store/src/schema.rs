@@ -1322,7 +1322,19 @@ const MIGRATIONS: &[&str] = &[
     // 315: the term, the warning and the keeping of claims (return-claims.md), columns added
     // by `circulation_settings::add_return_claim_days_columns` when missing.
     "SELECT 1;",
-    // 316: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
+    // 316: the batches that apply call numbers to many Items (call-number.md, section 43).
+    include_str!("call_batches.sql"),
+    // 317: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // (policy-choices.md, items 43 to 46), columns added by
+    // `circulation_settings::add_hold_closed_days_columns`,
+    // `circulation_settings::add_overdue_ends_columns`,
+    // `circulation_settings::add_renew_with_copies_columns`,
+    // `circulation_settings::add_block_withdrawing_columns`.
+    "",
+    // 318: how the servers records are copied from have been answering (copy-cataloging.md,
+    // items 17 to 21).
+    include_str!("source_server_health.sql"),
+    // 319: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
 ];
 
@@ -1450,7 +1462,7 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
 const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
-const LOAN_RENEWALS_VERSION: i64 = 316;
+const LOAN_RENEWALS_VERSION: i64 = 319;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1523,6 +1535,8 @@ const RENEWED_NOTICE_VERSION: i64 = 312;
 const OPAC_LANGUAGES_VERSION: i64 = 313;
 /// The migration of the term, the warning and the keeping of those claims (W3-19).
 const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
+/// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
+const LOAN_ENDS_VERSION: i64 = 317;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1810,6 +1824,15 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         RESTRICTION_ORIGIN_VERSION => crate::restrictions::add_origin(connection)?,
         LOAN_COUNTS_VERSION => crate::circulation_settings::add_loan_counts_column(connection)?,
+        _ => add_choice_columns(connection, version)?,
+    }
+    Ok(())
+}
+
+/// The columns of the library's choices of circulation (policy-choices.md), one arm for each
+/// migration, in order.
+fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
+    match version {
         LIBRARY_CHOICES_VERSION => {
             crate::circulation_settings::add_loan_columns(connection)?;
             crate::circulation_settings::add_hold_columns(connection)?;
@@ -1838,6 +1861,12 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_hold_subject_columns(connection)?;
         }
         OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
+        LOAN_ENDS_VERSION => {
+            crate::circulation_settings::add_hold_closed_days_columns(connection)?;
+            crate::circulation_settings::add_overdue_ends_columns(connection)?;
+            crate::circulation_settings::add_renew_with_copies_columns(connection)?;
+            crate::circulation_settings::add_block_withdrawing_columns(connection)?;
+        }
         _ => {}
     }
     Ok(())

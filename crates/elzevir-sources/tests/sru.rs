@@ -9,13 +9,14 @@
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use elzevir_app::authority_sources::{AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{
     DraftField, DraftQuery, DraftSource, DraftSummary, SourceOutcome, TypedQuery,
 };
+use elzevir_app::source_health::{Asked, PauseReason, Sign, Watch};
 use elzevir_app::source_search::NoAnswer;
 use elzevir_app::source_servers::{PasswordState, ServerId, ServerLogin, ServerPassword};
 use elzevir_domain::catalog::SubjectKind;
@@ -60,6 +61,7 @@ fn ok(body: &[u8]) -> Result<HttpAnswer, TransportError> {
     Ok(HttpAnswer {
         status: 200,
         body: body.to_vec(),
+        retry_after: None,
     })
 }
 
@@ -121,6 +123,130 @@ fn isbn_and_title() -> DraftQuery {
     .unwrap()
 }
 
+/// Leaves alone the first server, and hears the others.
+#[derive(Default)]
+struct Watched {
+    heard: Mutex<Vec<Vec<(i64, Sign)>>>,
+}
+
+const PAUSED: NoAnswer = NoAnswer::Paused {
+    why: PauseReason::Failures,
+    left: Duration::from_mins(4),
+};
+
+impl Watch for Watched {
+    fn leave_alone(&self, server: ServerId) -> Option<NoAnswer> {
+        (server == ServerId(0)).then_some(PAUSED)
+    }
+
+    fn is_slower(&self, _: ServerId) -> bool {
+        false
+    }
+
+    fn heard(&self, asked: Vec<Asked>) {
+        let mut signs: Vec<_> = asked.iter().map(|one| (one.server.0, one.sign)).collect();
+        signs.sort_by_key(|(server, _)| *server);
+        self.heard.lock().unwrap().push(signs);
+    }
+}
+
+/// docs/specs/catalog/copy-cataloging.md, items 17 to 19.
+#[test]
+fn a_search_leaves_a_paused_server_alone_and_says_how_the_others_went() {
+    let answer = |status, body: &str, retry_after| {
+        Ok(HttpAnswer {
+            status,
+            body: body.as_bytes().to_vec(),
+            retry_after,
+        })
+    };
+    let busy = "<searchRetrieveResponse><numberOfRecords>0</numberOfRecords><diagnostics>
+        <diagnostic><uri>info:srw/diagnostic/1/2</uri><message>later</message></diagnostic>
+        </diagnostics></searchRetrieveResponse>";
+    let wait = Some(Duration::from_secs(90));
+    let page = "<!DOCTYPE html><HTML><title>Security Challenge</title></HTML>";
+    let cases = [
+        ("https://s0.example.org/", ok(TWO_RECORDS), Sign::Answered),
+        ("https://s1.example.org/", ok(EMPTY), Sign::Answered),
+        ("https://s2.example.org/", ok(DIAGNOSTIC), Sign::Answered),
+        (
+            "https://s3.example.org/",
+            answer(404, "", None),
+            Sign::Answered,
+        ),
+        (
+            "https://s4.example.org/",
+            answer(403, "", None),
+            Sign::Blocked,
+        ),
+        (
+            "https://s5.example.org/",
+            answer(200, page, None),
+            Sign::Blocked,
+        ),
+        (
+            "https://s6.example.org/",
+            answer(503, page, wait),
+            Sign::Blocked,
+        ),
+        (
+            "https://s7.example.org/",
+            answer(429, "", wait),
+            Sign::AskedForLess(wait),
+        ),
+        (
+            "https://s8.example.org/",
+            answer(503, "", None),
+            Sign::AskedForLess(None),
+        ),
+        (
+            "https://s9.example.org/",
+            answer(200, busy, None),
+            Sign::AskedForLess(None),
+        ),
+        (
+            "https://s10.example.org/",
+            Err(TransportError::Insecure),
+            Sign::Silent(NoAnswer::Insecure),
+        ),
+    ];
+    let servers = cases
+        .iter()
+        .map(|(url, ..)| server(url, url.trim_end_matches('/')))
+        .collect();
+    let answers = cases
+        .iter()
+        .map(|(url, answer, _)| (url.trim_end_matches('/'), answer.clone()))
+        .collect();
+    let watch = Arc::new(Watched::default());
+    let sources = sources(servers, answers).watched_by(Arc::clone(&watch) as _);
+
+    let results = sources.search(&isbn_and_title(), 1);
+    assert_eq!(results.len(), cases.len(), "each has its line");
+    assert_eq!(results[0].outcome, SourceOutcome::NoResponse(PAUSED));
+    let alone = |server| sources.search_one(ServerId(server), &isbn_and_title(), 1);
+    assert_eq!(alone(0).unwrap().outcome, results[0].outcome);
+    assert_eq!(alone(4).unwrap().outcome, results[4].outcome);
+    assert!(
+        !sources
+            .transport()
+            .asked
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|asked| asked.0.contains("s0.")),
+        "a paused server is sent nothing"
+    );
+
+    // One line per search, with everybody who was asked.
+    let heard = watch.heard.lock().unwrap();
+    let expected: Vec<_> = (1..)
+        .zip(cases.iter().skip(1))
+        .map(|(id, (.., sign))| (id, *sign))
+        .collect();
+    assert_eq!(*heard, [expected, vec![(4, Sign::Blocked)]]);
+}
+
 #[test]
 fn a_search_brings_each_servers_drafts_with_their_origin() {
     let mut slow = server("Lenta", "https://lenta.example.org/sru");
@@ -145,6 +271,7 @@ fn a_search_brings_each_servers_drafts_with_their_origin() {
                 Ok(HttpAnswer {
                     status: 503,
                     body: Vec::new(),
+                    retry_after: None,
                 }),
             ),
             ("https://vazia.example.org/", ok(EMPTY)),
