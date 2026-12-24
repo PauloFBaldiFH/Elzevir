@@ -9,6 +9,8 @@
 mod entities;
 
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, SubjectKind, WorkRelationKind};
+use elzevir_domain::notice::Transport;
+use elzevir_domain::notice_text::NoticeTextKind;
 use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -17,7 +19,9 @@ use super::projections::Owner;
 use crate::accounts::LineKind;
 use crate::holds::{HoldChannel, HoldStanding};
 use crate::material::{CarrierKind, ContentKind};
+use crate::notice_center::NoticeState;
 use crate::staff::Permission;
+use crate::transfers::TransferWhy;
 
 /// What one row of a report is, written in a definition by the name of its entity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -275,7 +279,8 @@ pub enum FixedList {
 impl FixedList {
     /// What this value is called whatever the language: its BIBFRAME class or property or,
     /// for the content and the carrier, its name in the search index. Where a hold stands,
-    /// how it came, and what an account line is have a word of their own. Days, months, and main classes are numbers already.
+    /// how it came, what an account line is, and the lists of transfers and notices have words
+    /// of their own. Days, months, and main classes are numbers already.
     #[must_use]
     pub fn term(self, code: u8) -> Option<&'static str> {
         match self {
@@ -302,6 +307,18 @@ impl FixedList {
             Self::AccountLineKind => (LineKind::all())
                 .find(|kind| kind.number() == code)
                 .map(LineKind::term),
+            Self::TransferWhy => (TransferWhy::ALL.iter())
+                .find(|why| why.code() == code)
+                .map(|why| why.term()),
+            Self::NoticeKind => (NoticeTextKind::ALL.iter())
+                .find(|kind| kind.code() == code)
+                .map(|kind| kind.term()),
+            Self::NoticeChannel => (Transport::ALL.iter())
+                .find(|channel| channel.code() == code)
+                .map(|channel| channel.as_str()),
+            Self::NoticeState => (NoticeState::ALL.iter())
+                .find(|state| state.code() == code)
+                .map(|state| state.term()),
             Self::Weekday | Self::MonthOfYear | Self::MainClass => None,
         }
     }
@@ -846,6 +863,26 @@ mod tests {
             let entity = id.entity();
             assert_eq!(flaws(entity), Vec::<String>::new(), "{}", entity.name);
             assert_eq!(serde_json::to_value(id).unwrap(), entity.name);
+        }
+    }
+
+    #[test]
+    fn the_values_of_a_list_have_terms_of_their_own() {
+        let fields = EntityId::ALL.into_iter().flat_map(|id| id.entity().fields);
+        for field in fields {
+            // Several kinds of identifier are of one BIBFRAME class.
+            let (Kind::Fixed(list), false) = (field.kind, field.name.ends_with("class")) else {
+                continue;
+            };
+            let mut terms: Vec<_> = (0..=u8::MAX).filter_map(|code| list.term(code)).collect();
+            let count = terms.len();
+            terms.sort_unstable();
+            terms.dedup();
+            assert_eq!(terms.len(), count, "{}", field.name);
+            assert!(
+                terms.iter().all(|term| !term.contains(['_', ' '])),
+                "{terms:?}"
+            );
         }
     }
 
