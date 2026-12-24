@@ -991,6 +991,28 @@ const CARDNUMBER_SHORTEST: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `circulation.enrolment.category_change_by_age`.
+const CATEGORY_CHANGE_BY_AGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.category_change_by_age",
+    domain: ChoiceDomain::Circulation,
+    column: "category_change_by_age",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: Some("misc/cronjobs/update_patrons_category.pl"),
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-category-change-by-age",
+    search_words: "choice-category-change-by-age-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
 /// `circulation.enrolment.change_staff_password`.
 const CHANGE_STAFF_PASSWORD: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.change_staff_password",
@@ -2262,6 +2284,8 @@ pub enum ChoiceKey {
     CardnumberLongest,
     /// `circulation.enrolment.cardnumber_shortest`.
     CardnumberShortest,
+    /// `circulation.enrolment.category_change_by_age`.
+    CategoryChangeByAge,
     /// `circulation.enrolment.change_staff_password`.
     ChangeStaffPassword,
     /// `circulation.enrolment.dependent_prefill_fields`.
@@ -2370,7 +2394,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 93] = [
+    pub const ALL: [Self; 94] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2412,6 +2436,7 @@ impl ChoiceKey {
         Self::ReturnBeforeExpiry,
         Self::CardnumberLongest,
         Self::CardnumberShortest,
+        Self::CategoryChangeByAge,
         Self::ChangeStaffPassword,
         Self::DependentPrefillFields,
         Self::EnrolmentRenewalBase,
@@ -2511,6 +2536,7 @@ impl ChoiceKey {
             Self::ReturnBeforeExpiry => &RETURN_BEFORE_EXPIRY,
             Self::CardnumberLongest => &CARDNUMBER_LONGEST,
             Self::CardnumberShortest => &CARDNUMBER_SHORTEST,
+            Self::CategoryChangeByAge => &CATEGORY_CHANGE_BY_AGE,
             Self::ChangeStaffPassword => &CHANGE_STAFF_PASSWORD,
             Self::DependentPrefillFields => &DEPENDENT_PREFILL_FIELDS,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,

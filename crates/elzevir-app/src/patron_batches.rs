@@ -473,11 +473,27 @@ pub fn change_all(
     change: PatronChange,
     at: Timestamp,
 ) -> Result<Option<BatchId>, PatronDeskError> {
+    let mut send = |command| one_slice(desk, actor, command);
+    Ok(send_all(patrons, change, at, &mut send)?.map(|(batch, _)| batch))
+}
+
+/// The slices of [`change_all`], each given to `send`; the batch and how many patrons it
+/// changed.
+///
+/// # Errors
+/// The one `send` gives; the slices before it stay.
+pub fn send_all(
+    patrons: &[PatronId],
+    change: PatronChange,
+    at: Timestamp,
+    send: &mut dyn FnMut(PatronBatchCommand) -> Result<BatchSlice, PatronDeskError>,
+) -> Result<Option<(BatchId, usize)>, PatronDeskError> {
     let asked = u32::try_from(patrons.len()).unwrap_or(u32::MAX);
     if patrons.is_empty() {
         return Ok(None);
     }
-    let batch = one_slice(desk, actor, PatronBatchCommand::Open { asked, change, at })?.batch;
+    let batch = send(PatronBatchCommand::Open { asked, change, at })?.batch;
+    let mut changed = 0;
     let slices = patrons.len().div_ceil(SLICE);
     for (slice, number) in patrons.chunks(SLICE).zip(1..) {
         let command = PatronBatchCommand::Change {
@@ -486,9 +502,9 @@ pub fn change_all(
             last: number == slices,
             at,
         };
-        one_slice(desk, actor, command)?;
+        changed += send(command)?.changed.len();
     }
-    Ok(Some(batch))
+    Ok(Some((batch, changed)))
 }
 
 /// Undoes a batch, slice by slice; how many patrons got their value back (items 18 to 20).
