@@ -5,10 +5,11 @@
 use elzevir_domain::account::{CreditType, DebitType};
 use elzevir_domain::catalog::ItemId;
 use elzevir_domain::policy::CirculationPolicy;
+use jiff::Zoned;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::return_claims::{set_lost, still_out};
-use crate::returns::close_loan;
+use crate::returns::{LoanEnd, close_loan};
 
 /// When `credit` leaves nothing owed of the loss `debit` charges, gives the Item the lost
 /// status the library chose for a loss paid, or written off, and ends the loan if it is still
@@ -21,9 +22,8 @@ use crate::returns::close_loan;
 /// Koha: `Koha::Account::Line::apply`, with `onpayment` in `MarkLostItemsAsReturned`.
 pub(crate) fn loss_settled(
     connection: &Connection,
-    policy: &CirculationPolicy,
     (credit, debit): (i64, i64),
-    at: &str,
+    (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<ItemId>> {
     let settled: Option<(ItemId, i64, bool, Option<i64>)> = connection
         .prepare_cached(
@@ -54,12 +54,18 @@ pub(crate) fn loss_settled(
     };
     let status = i64::from(status.value);
     if status != 0 && lost != 0 && lost != status {
-        set_lost(connection, item, status, at)?;
+        set_lost(connection, item, status, &now.to_string())?;
     }
     if let Some(loan) = loan
         && let Some(holding) = still_out(connection, loan)?
     {
-        close_loan(connection, loan, at, holding)?;
+        let end = LoanEnd {
+            returned: now,
+            now,
+            branch: holding,
+            policy,
+        };
+        close_loan(connection, loan, &end)?;
     }
     Ok(Some(item))
 }

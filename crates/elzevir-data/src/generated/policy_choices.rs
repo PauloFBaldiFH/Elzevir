@@ -184,6 +184,26 @@ const CUMULATIVE_RESTRICTION_PERIODS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.closed_days.expire_holds_on_closed_days`.
+const EXPIRE_HOLDS_ON_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.expire_holds_on_closed_days",
+    domain: ChoiceDomain::Circulation,
+    column: "expire_holds_on_closed_days",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ExpireReservesOnHolidays"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-expire-holds-on-closed-days",
+    search_words: "choice-expire-holds-on-closed-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::PeriodicRun],
+};
+
 /// `circulation.closed_days.fines_calendar`.
 const FINES_CALENDAR: ChoiceInfo = ChoiceInfo {
     key: "circulation.closed_days.fines_calendar",
@@ -247,6 +267,28 @@ const OVERDUE_NOTICE_CALENDAR: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.closed_days.pickup_skips_closed_days`.
+const PICKUP_SKIPS_CLOSED_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.closed_days.pickup_skips_closed_days",
+    domain: ChoiceDomain::Circulation,
+    column: "pickup_skips_closed_days",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ExcludeHolidaysFromMaxPickUpDelay"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-closed-days",
+    question: "choice-pickup-skips-closed-days",
+    search_words: "choice-pickup-skips-closed-days-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.closed_days.suspensions_calendar`.
@@ -334,6 +376,28 @@ const CHECKOUT_DEBT_LIMIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.debt.debt_blocks_automatic_renewal`.
+const DEBT_BLOCKS_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
+    key: "circulation.debt.debt_blocks_automatic_renewal",
+    domain: ChoiceDomain::Circulation,
+    column: "debt_blocks_automatic_renewal",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FineNoRenewalsBlockAutoRenew"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-debt-and-fines",
+    question: "choice-debt-blocks-automatic-renewal",
+    search_words: "choice-debt-blocks-automatic-renewal-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::PeriodicRun],
 };
 
 /// `circulation.debt.forgive_lost_item_fine`.
@@ -640,6 +704,29 @@ const BLOCK_LOST_RETURNS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.desk_blocks.block_withdrawing_when`.
+const BLOCK_WITHDRAWING_WHEN: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.block_withdrawing_when",
+    domain: ChoiceDomain::Circulation,
+    column: "block_withdrawing_when",
+    value: ChoiceType::OptionSet {
+        values: &["checkedout", "intransit"],
+        koha_default: &[],
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["PreventWithdrawingItemsStatus"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-block-withdrawing-when",
+    search_words: "choice-block-withdrawing-when-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.desk_blocks.block_withdrawn_returns`.
 const BLOCK_WITHDRAWN_RETURNS: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.block_withdrawn_returns",
@@ -681,6 +768,29 @@ const LOST_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::MoneyPolicy,
     sensitivity: Sensitivity::PatronBlock,
     consumers: &[Channel::Desk, Channel::Sip2],
+};
+
+/// `circulation.desk_blocks.overdue_restriction_end`.
+const OVERDUE_RESTRICTION_END: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.overdue_restriction_end",
+    domain: ChoiceDomain::Circulation,
+    column: "overdue_restriction_end",
+    value: ChoiceType::Options {
+        values: &["no", "when_no_overdue", "when_no_overdue_causing_debarment"],
+        koha_default: "no",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AutoRemoveOverduesRestrictions"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-overdue-restriction-end",
+    search_words: "choice-overdue-restriction-end-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk, Channel::Sip2, Channel::PeriodicRun],
 };
 
 /// `circulation.desk_blocks.overdues_block_checkout`.
@@ -1574,6 +1684,34 @@ const PATRONS_SUSPEND_HOLDS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.renew_when_copies_fill_holds`.
+const RENEW_WHEN_COPIES_FILL_HOLDS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.renew_when_copies_fill_holds",
+    domain: ChoiceDomain::Circulation,
+    column: "renew_when_copies_fill_holds",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowRenewalIfOtherItemsAvailable"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds",
+    question: "choice-renew-when-copies-fill-holds",
+    search_words: "choice-renew-when-copies-fill-holds-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[
+        Channel::Desk,
+        Channel::Opac,
+        Channel::Api,
+        Channel::Sip2,
+        Channel::PeriodicRun,
+    ],
+};
+
 /// `circulation.holds.total_holds_limit`.
 const TOTAL_HOLDS_LIMIT: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.total_holds_limit",
@@ -2174,12 +2312,16 @@ pub enum ChoiceKey {
     ChargeFinesOnClosedDays,
     /// `circulation.closed_days.cumulative_restriction_periods`.
     CumulativeRestrictionPeriods,
+    /// `circulation.closed_days.expire_holds_on_closed_days`.
+    ExpireHoldsOnClosedDays,
     /// `circulation.closed_days.fines_calendar`.
     FinesCalendar,
     /// `circulation.closed_days.fines_include_grace_period`.
     FinesIncludeGracePeriod,
     /// `circulation.closed_days.overdue_notice_calendar`.
     OverdueNoticeCalendar,
+    /// `circulation.closed_days.pickup_skips_closed_days`.
+    PickupSkipsClosedDays,
     /// `circulation.closed_days.suspensions_calendar`.
     SuspensionsCalendar,
     /// `circulation.debt.auto_use_credits`.
@@ -2188,6 +2330,8 @@ pub enum ChoiceKey {
     ChargeLostItems,
     /// `circulation.debt.checkout_debt_limit`.
     CheckoutDebtLimit,
+    /// `circulation.debt.debt_blocks_automatic_renewal`.
+    DebtBlocksAutomaticRenewal,
     /// `circulation.debt.forgive_lost_item_fine`.
     ForgiveLostItemFine,
     /// `circulation.debt.hold_debt_limit`.
@@ -2216,10 +2360,14 @@ pub enum ChoiceKey {
     AutoReturnCheckedOut,
     /// `circulation.desk_blocks.block_lost_returns`.
     BlockLostReturns,
+    /// `circulation.desk_blocks.block_withdrawing_when`.
+    BlockWithdrawingWhen,
     /// `circulation.desk_blocks.block_withdrawn_returns`.
     BlockWithdrawnReturns,
     /// `circulation.desk_blocks.lost_item_checkout`.
     LostItemCheckout,
+    /// `circulation.desk_blocks.overdue_restriction_end`.
+    OverdueRestrictionEnd,
     /// `circulation.desk_blocks.overdues_block_checkout`.
     OverduesBlockCheckout,
     /// `circulation.desk_blocks.overdues_block_renewing`.
@@ -2296,6 +2444,8 @@ pub enum ChoiceKey {
     PatronChangesPickup,
     /// `circulation.holds.patrons_suspend_holds`.
     PatronsSuspendHolds,
+    /// `circulation.holds.renew_when_copies_fill_holds`.
+    RenewWhenCopiesFillHolds,
     /// `circulation.holds.total_holds_limit`.
     TotalHoldsLimit,
     /// `circulation.loans.automatic_renewal_base`.
@@ -2354,19 +2504,22 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 93] = [
+    pub const ALL: [Self; 99] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
         Self::ChargeFinesOnClosedDays,
         Self::CumulativeRestrictionPeriods,
+        Self::ExpireHoldsOnClosedDays,
         Self::FinesCalendar,
         Self::FinesIncludeGracePeriod,
         Self::OverdueNoticeCalendar,
+        Self::PickupSkipsClosedDays,
         Self::SuspensionsCalendar,
         Self::AutoUseCredits,
         Self::ChargeLostItems,
         Self::CheckoutDebtLimit,
+        Self::DebtBlocksAutomaticRenewal,
         Self::ForgiveLostItemFine,
         Self::HoldDebtLimit,
         Self::LostRefundDays,
@@ -2381,8 +2534,10 @@ impl ChoiceKey {
         Self::AllowTooManyOverride,
         Self::AutoReturnCheckedOut,
         Self::BlockLostReturns,
+        Self::BlockWithdrawingWhen,
         Self::BlockWithdrawnReturns,
         Self::LostItemCheckout,
+        Self::OverdueRestrictionEnd,
         Self::OverduesBlockCheckout,
         Self::OverduesBlockRenewing,
         Self::RestrictFailedNotices,
@@ -2421,6 +2576,7 @@ impl ChoiceKey {
         Self::HoldsOnOwnLoans,
         Self::PatronChangesPickup,
         Self::PatronsSuspendHolds,
+        Self::RenewWhenCopiesFillHolds,
         Self::TotalHoldsLimit,
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
@@ -2452,6 +2608,7 @@ impl ChoiceKey {
 
     /// What the registry declares about this choice.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one line for each choice")]
     pub const fn info(self) -> &'static ChoiceInfo {
         match self {
             Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,
@@ -2459,13 +2616,16 @@ impl ChoiceKey {
             Self::WelcomeEmail => &WELCOME_EMAIL,
             Self::ChargeFinesOnClosedDays => &CHARGE_FINES_ON_CLOSED_DAYS,
             Self::CumulativeRestrictionPeriods => &CUMULATIVE_RESTRICTION_PERIODS,
+            Self::ExpireHoldsOnClosedDays => &EXPIRE_HOLDS_ON_CLOSED_DAYS,
             Self::FinesCalendar => &FINES_CALENDAR,
             Self::FinesIncludeGracePeriod => &FINES_INCLUDE_GRACE_PERIOD,
             Self::OverdueNoticeCalendar => &OVERDUE_NOTICE_CALENDAR,
+            Self::PickupSkipsClosedDays => &PICKUP_SKIPS_CLOSED_DAYS,
             Self::SuspensionsCalendar => &SUSPENSIONS_CALENDAR,
             Self::AutoUseCredits => &AUTO_USE_CREDITS,
             Self::ChargeLostItems => &CHARGE_LOST_ITEMS,
             Self::CheckoutDebtLimit => &CHECKOUT_DEBT_LIMIT,
+            Self::DebtBlocksAutomaticRenewal => &DEBT_BLOCKS_AUTOMATIC_RENEWAL,
             Self::ForgiveLostItemFine => &FORGIVE_LOST_ITEM_FINE,
             Self::HoldDebtLimit => &HOLD_DEBT_LIMIT,
             Self::LostRefundDays => &LOST_REFUND_DAYS,
@@ -2480,8 +2640,10 @@ impl ChoiceKey {
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
             Self::AutoReturnCheckedOut => &AUTO_RETURN_CHECKED_OUT,
             Self::BlockLostReturns => &BLOCK_LOST_RETURNS,
+            Self::BlockWithdrawingWhen => &BLOCK_WITHDRAWING_WHEN,
             Self::BlockWithdrawnReturns => &BLOCK_WITHDRAWN_RETURNS,
             Self::LostItemCheckout => &LOST_ITEM_CHECKOUT,
+            Self::OverdueRestrictionEnd => &OVERDUE_RESTRICTION_END,
             Self::OverduesBlockCheckout => &OVERDUES_BLOCK_CHECKOUT,
             Self::OverduesBlockRenewing => &OVERDUES_BLOCK_RENEWING,
             Self::RestrictFailedNotices => &RESTRICT_FAILED_NOTICES,
@@ -2522,6 +2684,7 @@ impl ChoiceKey {
             Self::HoldsOnOwnLoans => &HOLDS_ON_OWN_LOANS,
             Self::PatronChangesPickup => &PATRON_CHANGES_PICKUP,
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
+            Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,

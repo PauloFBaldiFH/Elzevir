@@ -851,6 +851,10 @@ fn preview_table_checks_access_and_preserves_the_loaded_section() {
 
 #[path = "catalog_settings_page/activation.rs"]
 mod activation;
+#[path = "catalog_settings_page/audit.rs"]
+mod audit;
+#[path = "catalog_settings_page/audit_whole.rs"]
+mod audit_whole;
 #[path = "catalog_settings_page/biography.rs"]
 mod biography;
 #[path = "catalog_settings_page/lc.rs"]

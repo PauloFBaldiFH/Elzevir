@@ -16,6 +16,7 @@ use elzevir_domain::account::{
 use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::policy::CirculationPolicy;
+use jiff::Zoned;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -323,11 +324,11 @@ pub(crate) struct Settled {
 /// Koha: `Koha::Account::Line::apply`.
 pub(crate) fn settle(
     connection: &Connection,
-    policy: &CirculationPolicy,
     (credit, amount): (i64, Money),
     debits: &[(i64, Money)],
-    at: &str,
+    (now, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Settled> {
+    let at = now.to_string();
     let (applied, left) = apply_credit(amount, debits);
     let mut items = Vec::new();
     for (debit, Money(cancelled)) in &applied {
@@ -341,7 +342,7 @@ pub(crate) fn settle(
              VALUES (?1, ?2, 'APPLY', ?3, ?4)",
             params![credit, debit, -cancelled, at],
         )?;
-        items.extend(loss_settled(connection, policy, (credit, *debit), at)?);
+        items.extend(loss_settled(connection, (credit, *debit), (now, policy))?);
     }
     Ok(Settled {
         applied,
@@ -422,6 +423,7 @@ pub(crate) fn pay(
     let due = Money(chosen.iter().map(|(_, owed)| owed.0).sum());
     check_payment(request.amount, due).map_err(|error| refused(error.into()))?;
     let at = request.at.to_string();
+    let terms = (&request.at, policy);
     connection
         .execute(
             "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, branch_id,
@@ -450,7 +452,7 @@ pub(crate) fn pay(
         applied,
         mut left,
         mut items,
-    } = settle(connection, policy, (credit, request.amount), &chosen, &at).map_err(storage)?;
+    } = settle(connection, (credit, request.amount), &chosen, terms).map_err(storage)?;
     // Koha's `pay` goes on to every other debit with what is left.
     if left.0 > 0 {
         let others = owing(connection, request.patron, &[])
@@ -459,7 +461,7 @@ pub(crate) fn pay(
             .into_iter()
             .filter(|(id, _)| !applied.iter().any(|(done, _)| done == id))
             .collect::<Vec<_>>();
-        let rest = settle(connection, policy, (credit, left), &others, &at).map_err(storage)?;
+        let rest = settle(connection, (credit, left), &others, terms).map_err(storage)?;
         left = rest.left;
         items.extend(rest.items);
     }
@@ -558,7 +560,7 @@ pub(crate) fn post_manual(
         .map_err(storage)?;
     // Koha: `mancredit.pl` and `maninvoice.pl` with `AccountAutoReconcile`.
     let credits = if policy.auto_use_credits().value {
-        reconcile(connection, entry.patron, policy, &at).map_err(storage)?
+        reconcile(connection, entry.patron, (&entry.at, policy)).map_err(storage)?
     } else {
         None
     };
@@ -593,7 +595,7 @@ pub(crate) fn use_credits(
     )? {
         return Err(refused(UseCreditsRefusal::UnknownPatron));
     }
-    let used = reconcile(connection, request.patron, policy, &request.at.to_string())
+    let used = reconcile(connection, request.patron, (&request.at, policy))
         .map_err(storage)?
         .ok_or_else(|| refused(UseCreditsRefusal::NothingToUse))?;
     Ok(WriteOutput::Circulation(CirculationOutput::CreditsUsed(
@@ -608,9 +610,9 @@ pub(crate) fn use_credits(
 pub(crate) fn reconcile(
     connection: &Connection,
     patron: PatronId,
-    policy: &CirculationPolicy,
-    at: &str,
+    terms: (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<Option<CreditsUsed>> {
+    let at = terms.0.to_string();
     let credits: Vec<(i64, Money)> = connection
         .prepare_cached(
             "SELECT id, -outstanding FROM account_lines
@@ -630,7 +632,7 @@ pub(crate) fn reconcile(
             applied,
             left,
             items: settled,
-        } = settle(connection, policy, (credit, waiting), &debts, at)?;
+        } = settle(connection, (credit, waiting), &debts, terms)?;
         items.extend(settled);
         connection.execute(
             "UPDATE account_lines SET outstanding = ?2, updated_at = ?3 WHERE id = ?1",
@@ -840,7 +842,7 @@ pub(crate) fn lines(
         // A line of a type this version does not know is left out rather than misnamed.
         let Some(kind) = kind else { continue };
         let day = created
-            .parse::<jiff::Zoned>()
+            .parse::<Zoned>()
             .map_err(|error| {
                 rusqlite::Error::FromSqlConversionFailure(3, Type::Text, error.into())
             })?

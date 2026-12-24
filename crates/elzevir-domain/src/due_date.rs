@@ -210,6 +210,18 @@ pub fn calc_date_due(
     Ok(due)
 }
 
+/// `days` open days after `start`, each search stepping as `mode` does.
+///
+/// Koha: `Koha::Calendar::days_forward`
+pub(crate) fn open_days_forward(
+    start: Date,
+    days: u32,
+    mode: DaysMode,
+    calendar: &Calendar,
+) -> Result<Date, NoOpenDay> {
+    (0..days).try_fold(start, |day, _| calendar.next_open(day, 1, mode.push()))
+}
+
 /// The calendar day a loan in days is due.
 ///
 /// Koha: `Koha::Calendar::addDays`
@@ -222,13 +234,12 @@ pub(crate) fn due_day(
     let days = i32::try_from(days).map_err(|_| DueDateError::OutOfRange)?;
     let push = mode.push();
     match mode {
-        DaysMode::Calendar => {
-            let mut day = start;
-            for _ in 0..days {
-                day = calendar.next_open(day, 1, push)?;
-            }
-            Ok(day)
-        }
+        DaysMode::Calendar => Ok(open_days_forward(
+            start,
+            days.unsigned_abs(),
+            mode,
+            calendar,
+        )?),
         DaysMode::Days | DaysMode::Other => plus_days(start, days),
         DaysMode::Datedue | DaysMode::Dayweek => {
             let day = plus_days(start, days)?;

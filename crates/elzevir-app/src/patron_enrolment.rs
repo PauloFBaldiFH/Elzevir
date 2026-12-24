@@ -4,6 +4,7 @@
 //! registration a person made on the OPAC (docs/specs/opac/patron-account.md, item 40c).
 
 use elzevir_domain::patron::{EnrolmentRenewalBase, PatronCategoryId, PatronId};
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -26,10 +27,12 @@ pub enum EnrolmentCommand {
     RenewOwn {
         /// The patron.
         patron: PatronId,
-        /// Today, in the library's time zone.
-        today: Date,
+        /// Now, in the library's time zone.
+        at: Zoned,
         /// Where the new period starts.
         base: EnrolmentRenewalBase,
+        /// The library has a channel to phones.
+        phone: bool,
     },
     /// Gives the patron a new card number (item 29).
     ReplaceCard {

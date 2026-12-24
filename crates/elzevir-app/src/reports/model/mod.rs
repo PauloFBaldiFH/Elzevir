@@ -8,15 +8,19 @@
 
 mod entities;
 
+use elzevir_domain::catalog::{AgentKind, IdentifierKind, SubjectKind, WorkRelationKind};
 use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use super::projections::Owner;
+use crate::accounts::LineKind;
+use crate::holds::{HoldChannel, HoldStanding};
+use crate::material::{CarrierKind, ContentKind};
 use crate::staff::Permission;
 
 /// What one row of a report is, written in a definition by the name of its entity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EntityId {
     /// `bf:Item`: one copy.
@@ -49,11 +53,13 @@ pub enum EntityId {
     Patron,
     /// One hold, active or ended.
     Hold,
+    /// One debit or credit of a patron's account.
+    AccountLine,
 }
 
 impl EntityId {
     /// Every entity, in the order they are offered.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::Item,
         Self::Instance,
         Self::Work,
@@ -69,6 +75,7 @@ impl EntityId {
         Self::Loan,
         Self::Patron,
         Self::Hold,
+        Self::AccountLine,
     ];
 
     /// The declaration of this entity.
@@ -90,6 +97,7 @@ impl EntityId {
             Self::Loan => &entities::LOAN,
             Self::Patron => &entities::PATRON,
             Self::Hold => &entities::HOLD,
+            Self::AccountLine => &entities::ACCOUNT_LINE,
         }
     }
 }
@@ -238,12 +246,49 @@ pub enum FixedList {
     HoldStanding,
     /// `crate::holds::HoldChannel`.
     HoldChannel,
+    /// `crate::accounts::LineKind`.
+    AccountLineKind,
     /// The days of the week, from 0 for Sunday, as the calendar of the library numbers them.
     Weekday,
     /// The months of a year, from 1.
     MonthOfYear,
     /// The Dewey main classes, each by its first number: 0, 100, and so on to 900.
     MainClass,
+}
+
+impl FixedList {
+    /// What this value is called whatever the language: its BIBFRAME class or property or,
+    /// for the content and the carrier, its name in the search index. Where a hold stands,
+    /// how it came, and what an account line is have a word of their own. Days, months, and main classes are numbers already.
+    #[must_use]
+    pub fn term(self, code: u8) -> Option<&'static str> {
+        match self {
+            Self::AgentKind => AgentKind::from_code(code).map(AgentKind::bibframe_class),
+            Self::SubjectKind => SubjectKind::from_code(code).map(SubjectKind::bibframe_class),
+            Self::IdentifierKind | Self::IdentifierClass => {
+                IdentifierKind::from_code(code).map(IdentifierKind::bibframe_class)
+            }
+            Self::WorkRelationKind | Self::WorkRelationProperty => {
+                WorkRelationKind::from_code(code).map(WorkRelationKind::bibframe_property)
+            }
+            Self::ContentKind => (ContentKind::all().iter())
+                .find(|kind| kind.code() == code)
+                .map(|kind| kind.name()),
+            Self::CarrierKind => (CarrierKind::all().iter())
+                .find(|kind| kind.code() == code)
+                .map(|kind| kind.name()),
+            Self::HoldStanding => (HoldStanding::ALL.iter())
+                .find(|standing| standing.code() == code)
+                .map(|standing| standing.term()),
+            Self::HoldChannel => (HoldChannel::ALL.iter())
+                .find(|channel| channel.code() == code)
+                .map(|channel| channel.term()),
+            Self::AccountLineKind => (LineKind::all())
+                .find(|kind| kind.number() == code)
+                .map(LineKind::term),
+            Self::Weekday | Self::MonthOfYear | Self::MainClass => None,
+        }
+    }
 }
 
 /// What a calendar day is part of, or is within it. A field of days has them all, each named

@@ -26,11 +26,14 @@ use elzevir_web_templates::{
 };
 use serde::Deserialize;
 
+#[path = "call_audit.rs"]
+mod audit;
 #[path = "number_label.rs"]
 mod label;
 #[path = "call_trial.rs"]
 mod trial;
 
+pub(crate) use audit::{audit, whole::whole};
 pub(crate) use label::label_with;
 pub(crate) use trial::{Tried, tried};
 

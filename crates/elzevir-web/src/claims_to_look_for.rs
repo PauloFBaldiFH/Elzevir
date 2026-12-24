@@ -41,7 +41,7 @@ pub(crate) async fn list(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let Some(claims) = state.return_claims.clone() else {
+    let Some(claims) = state.loan_words.claims.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let page = params.pagina.trim().parse().unwrap_or(1).clamp(1, MAX_PAGE);
