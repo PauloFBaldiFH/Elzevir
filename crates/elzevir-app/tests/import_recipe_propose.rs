@@ -384,3 +384,22 @@ fn options_come_by_weight_and_a_choice_past_the_limit_is_refused() {
     );
     assert_eq!(proposal.recipe, before);
 }
+
+#[test]
+fn a_choice_reads_child_and_parent_columns() {
+    let single: Choice = "3:2=1:1".parse().unwrap();
+    assert_eq!(single, choice(3, 2, 1, 1));
+    let composite: Choice = "9:3+4=2:1+2".parse().unwrap();
+    assert_eq!((composite.columns, composite.key), (vec![3, 4], vec![1, 2]));
+    for bad in [
+        "",
+        "3:2",
+        "3=1:1",
+        "3:x=1:1",
+        "3:2=1:",
+        "a:1=1:1",
+        "3:2=1:1=4:1",
+    ] {
+        assert!(bad.parse::<Choice>().is_err(), "{bad}");
+    }
+}

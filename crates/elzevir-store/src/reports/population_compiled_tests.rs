@@ -80,10 +80,12 @@ fn compiled(db: &Connection, blocks: &Definition, asked: i64) -> Vec<Vec<Value>>
         report: &report,
         answers: &answers,
         today: jiff::civil::date(2026, 3, 15),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     let access = Access {
         branches: &[],
         permissions: &std::collections::BTreeSet::new(),
+        funds: &[],
     };
     let query = compile(filled, access).unwrap();
     let read = |statement: &elzevir_app::reports::compiler::Statement| {

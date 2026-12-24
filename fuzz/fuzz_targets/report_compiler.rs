@@ -38,23 +38,18 @@ fn compiled(text: &str, other: bool) -> Option<Query> {
             vec![given(asked.answer, other); count]
         })
         .collect();
-    let permissions = BTreeSet::from([
-        Permission::Cataloguing,
-        Permission::OperateDesk,
-        Permission::SeePatrons,
-        Permission::Holds,
-        Permission::CirculationBackOffice,
-        Permission::ReceiveIssues,
-    ]);
+    let permissions = BTreeSet::from(Permission::ALL);
     let access = Access {
         branches: &[],
         permissions: &permissions,
+        funds: &[],
     };
     let day = if other { "2030-03-31" } else { "2026-02-01" };
     let filled = Filled {
         report: &report,
         answers: &answers,
         today: day.parse().expect("a day"),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     Some(compile(filled, access).expect("a checked report compiles with its answers"))
 }
