@@ -329,7 +329,8 @@ fn a_link_that_is_gone_or_taken_is_left_out() {
          INSERT INTO item_origins (origin, system, external_id, item_id)
              SELECT 'biblioteca-ficticia', 'koha.itemnumber', '411', id
              FROM items WHERE barcode = 'FICT-V1';
-         UPDATE order_lines SET quantity = 1;",
+         UPDATE order_lines SET quantity = 1;
+         UPDATE gift_titles SET decision = 'waiting', decided_on = NULL;",
     );
     let restored = library.restore(at(EntityKind::Instance, full.instance));
     let missing = [
@@ -339,6 +340,7 @@ fn a_link_that_is_gone_or_taken_is_left_out() {
         MissingLink::Issue,
         MissingLink::LabelBatch,
         MissingLink::OrderLine,
+        MissingLink::GiftTitle,
     ];
     assert_eq!(restored.unfit.len(), missing.len(), "{restored:?}");
     for link in missing {
