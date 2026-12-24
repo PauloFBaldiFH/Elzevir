@@ -222,12 +222,12 @@ async fn a_new_report_opens_in_the_editor_and_nothing_is_saved_until_the_person_
         include_str!("../snapshots/assistant-new-report-en.html"),
     );
     // What a report is made of, and never the number of a branch or an account's data.
-    let sent = site.provider.requests().concat();
+    let told = site.provider.requests().concat();
     holds(
-        &sent,
+        &told,
         &["Biblioteca Fictícia", "acquired_on", "needs_the_permission"],
     );
-    assert!(!sent.contains(DESK) && !sent.contains("/equipe/"));
+    assert!(!told.contains(DESK) && !told.contains("/equipe/"));
 
     let definition = value(&page, "definition")
         .replace("&#34;", "\"")
@@ -236,7 +236,7 @@ async fn a_new_report_opens_in_the_editor_and_nothing_is_saved_until_the_person_
     let written: Value = serde_json::from_str(&definition).unwrap();
     let branch = &written["filter"]["all"][0]["where"]["is"]["equal"]["number"];
     assert!(branch.is_i64(), "{definition}");
-    let send = async |token: &str, name: &str, definition: &str| {
+    let opening = async |token: &str, name: &str, definition: &str| {
         let form = [
             ("csrf", token),
             ("check", "true"),
@@ -244,22 +244,24 @@ async fn a_new_report_opens_in_the_editor_and_nothing_is_saved_until_the_person_
             ("name", name),
             ("definition", definition),
         ];
-        let encoded =
-            |text: &str| -> String { text.bytes().map(|byte| format!("%{byte:02X}")).collect() };
+        let encoded = |text: &str| -> String {
+            let bytes = text.bytes().map(|byte| format!("%{byte:02X}"));
+            bytes.collect::<Vec<_>>().concat()
+        };
         let form = form.map(|(name, value)| format!("{name}={}", encoded(value)));
         let form = form.join("&");
         let to = "/equipe/relatorios/estudio/montar";
         site.send(to, &desk.cookie, &desk.csrf, Some(&form)).await
     };
-    let opened = send(&desk.csrf, "Dear <items>", &definition).await;
+    let opened = opening(&desk.csrf, "Dear <items>", &definition).await;
     assert_eq!(opened.status, StatusCode::OK, "{}", opened.body);
     holds(
         &opened.body,
         &["value=\"Dear &#60;items&#62;\"", "Dearer", "data-unsaved"],
     );
-    let refused = send(&desk.csrf, "Dear <items>", "{}").await;
+    let refused = opening(&desk.csrf, "Dear <items>", "{}").await;
     assert_eq!(refused.status, StatusCode::UNPROCESSABLE_ENTITY);
-    let forged = send("other", "Dear <items>", &definition).await;
+    let forged = opening("other", "Dear <items>", &definition).await;
     assert_eq!(forged.status, StatusCode::FORBIDDEN);
     let owner = site.account(DESK);
     let saved = tokio::task::block_in_place(|| site.store.library(owner, false)).unwrap();
