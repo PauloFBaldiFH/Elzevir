@@ -262,6 +262,14 @@ pub enum CategoryChange {
         #[serde(default)]
         limits: elzevir_domain::guarantor::GuaranteeLimits,
     },
+    /// Whether the overdue Items of the category's patrons are never declared lost by the
+    /// periodic run (docs/specs/circulation/account.md, item 25a).
+    SetLongOverdue {
+        /// The category.
+        category: PatronCategoryId,
+        /// Left out of the run.
+        spared: bool,
+    },
     /// Whether every patron of the category is told that the enrolment is about to end
     /// (docs/specs/circulation/expiry-notices.md, item 3).
     SetExpiryNotice {
@@ -977,7 +985,8 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
             }
         }
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
-        change @ CategoryChange::SetExpiryNotice { .. } => change,
+        change @ (CategoryChange::SetExpiryNotice { .. }
+        | CategoryChange::SetLongOverdue { .. }) => change,
         CategoryChange::SetSelfRenewal { category, rule } => CategoryChange::SetSelfRenewal {
             category,
             rule: rule.checked().map_err(PatronRefusal::BadSelfRenewal)?,
@@ -1247,6 +1256,8 @@ pub struct PatronCategory {
     /// What enrolling and renewing cost, when they do
     /// (docs/specs/circulation/enrolment-fee.md).
     pub fee: Option<Money>,
+    /// Whether the periodic run never declares its patrons' overdue Items lost.
+    pub long_overdue_spared: bool,
 }
 
 /// What a patron search looks for: a card number, a CPF or an external identifier exactly,

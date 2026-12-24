@@ -427,7 +427,7 @@ sources, inventory operations, handwritten SQL and SQL conversion.
 
 The report model is one declaration, in `elzevir_app::reports::model`, of what a report can read. The compiler of block reports (`RS1-03`) takes every identifier of a query from it, so no text written by an operator can become part of a statement.
 
-1. **Entity.** What one row of a report is. Each has a stable name, a label in both languages, the domain that owns it, the scope of its rows, and its fields and relations. The catalog entities are named after their BIBFRAME class, or, for a subject, after the property that leads to it: `item`, `instance`, `work`, `hub`, `agent`, `subject`. `branch` is a registry of the library. `loan` is of circulation ("Loans in a report"), and so are `hold` ("Holds in a report"), `account_line` ("Accounts in a report"), and `transfer` and `notice` ("Transfers and notices in a report"); `patron` is of the patrons ("Patrons in a report").
+1. **Entity.** What one row of a report is. Each has a stable name, a label in both languages, the domain that owns it, the scope of its rows, and its fields and relations. The catalog entities are named after their BIBFRAME class, or, for a subject, after the property that leads to it: `item`, `instance`, `work`, `hub`, `agent`, `subject`. `branch` is a registry of the library. `loan` is of circulation ("Loans in a report"), and so are `hold` ("Holds in a report"), `account_line` ("Accounts in a report"), and `transfer` and `notice` ("Transfers and notices in a report"); `patron` is of the patrons ("Patrons in a report"); `subscription` and `serial_issue` are of the serials ("Serials in a report").
    - A row can also be one entry of a list: `contribution`, `identifier`, and, for a Work, `work_subject`, `work_language`, and `work_relation`. It is identified by the record it belongs to and its position there, and rows follow in that order.
 2. **Scope.** The rows an operator may read: every row of the institution, or only those of the branches granted to the operator for reports. The catalog is open to the institution, as its projections already declare ([LGPD](../circulation/lgpd.md), item 31): an Item has a home branch, but a catalog report is not narrowed by it unless the author asks. A loan belongs to branches. An entity can also ask for a permission of its own, without which none of its rows is read, by any way: a loan asks for the one that operates the desk, and a patron for the one that sees patrons.
 3. **Field.** A name, a label, a type, whether a row can have no value, and who may see it. The types are identifier, whole number, text, call number, day, money (cents), day with its time, yes or no, coded value, and a value of a fixed list.
@@ -469,6 +469,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
    | Hold | see "Holds in a report" |
    | Account line | see "Accounts in a report" |
    | Transfer, notice | see "Transfers and notices in a report" |
+   | Subscription, serial issue | see "Serials in a report" |
 
 8. **What holds the model together.** Tests compare it with the migrated schema: every table, column, and link exists with the declared type, and a value is optional exactly when the column can be empty. A column of these tables that no field or relation offers must have its reason written in the test, so a column added to the catalog is not forgotten by reports in silence. Another test compares the fields with the declaration of personal data (`data/elzevir/personal-data.json`): a personal column that is not marked as personal fails, and so does a mark on a column that is not personal. A third finds every label in both languages, and no two alike in one entity.
 9. **What it can already answer.** The eight reports of the [acceptance corpus](report-acceptance-corpus.md) that phase R1 delivers, and those of loans and patrons as they come, are written as definitions in a test, which runs each over a small fictional library and compares every line.
@@ -677,7 +678,7 @@ Blocks over the catalog run on the whole collection, beside the blocks as from t
 A statement an operator writes in SQL reads the entities of the report model, whole and joined, and never the library's database. It runs over a copy made for that run.
 
 1. **The relations.** Each entity of the [report model](#report-model) is a relation with its name (`item`, `loan`), and its fields are columns with theirs. Each relation of the entity to one row is a column too, with the key of that row: `item.instance` joins `instance.id`. An entry of a list has the row it belongs to and its `position`: `contribution.work` and `contribution.position`. A relation or a column of the model is published the day it is added.
-2. **What a column holds.** What a cell of a block report holds ("Report query", item 5), so a text that is empty is NULL, a day is `YYYY-MM-DD`, a day with its time is `YYYY-MM-DDTHH:MM:SS` on the library's clock, a yes is 1 and a no is 0, an amount is in cents, and a coded value is the name the library gave it, or its number when it has none. One thing differs: a value of a list the product fixes is its term, the same in every language, instead of a number: the BIBFRAME class or property when there is one (`Person`, `Isbn`, `translationOf`), and the name the search index uses for the content and the carrier (`notated-music`, `disc`). Where a hold stands is `queued`, `suspended`, `in-transit`, `waiting`, `filled`, or `cancelled`, and how it came is `staff`, `patron`, `routing-list`, `imported`, or `suggestion`. What an account line is has a term too: `overdue`, `lost-item`, `rental`, or `hold` for a charge, `payment`, `write-off`, or `forgiven` for a credit, and the others in the same way. So have why a transfer was made (`to-home`, `for-hold`), the kind of a notice (`overdue-1`, `hold-ready`), its channel (`email`, `mobile`, `print`), and where it stands (`to-send`, `sent`, `failed`).
+2. **What a column holds.** What a cell of a block report holds ("Report query", item 5), so a text that is empty is NULL, a day is `YYYY-MM-DD`, a day with its time is `YYYY-MM-DDTHH:MM:SS` on the library's clock, a yes is 1 and a no is 0, an amount is in cents, and a coded value is the name the library gave it, or its number when it has none. One thing differs: a value of a list the product fixes is its term, the same in every language, instead of a number: the BIBFRAME class or property when there is one (`Person`, `Isbn`, `translationOf`), and the name the search index uses for the content and the carrier (`notated-music`, `disc`). Where a hold stands is `queued`, `suspended`, `in-transit`, `waiting`, `filled`, or `cancelled`, and how it came is `staff`, `patron`, `routing-list`, `imported`, or `suggestion`. What an account line is has a term too: `overdue`, `lost-item`, `rental`, or `hold` for a charge, `payment`, `write-off`, or `forgiven` for a credit, and the others in the same way. So have why a transfer was made (`to-home`, `for-hold`), the kind of a notice (`overdue-1`, `hold-ready`), its channel (`email`, `mobile`, `print`), and where it stands (`to-send`, `sent`, `failed`). The state of an issue is `expected`, `arrived`, `late`, or another of its states.
 3. **Whose rows.** Those a block report would show to the account ("Report query", items 11 and 12). A row that points to one out of reach has NULL there. An entity that asks for a permission the account lacks is not published, and naming it is refused with the permission.
 4. **Patrons.** `patron` has the patrons of the granted branches and, only when the statement reads the column of a loan that leads to a patron, those patrons too, whatever their home branch. Without the permission that sees patrons, `patron` has no personal column: naming one is refused with the name of the field and the permission. An anonymized patron has NULL in every one of them.
 5. **What is read.** The statement is prepared first over empty relations, and SQLite says which columns it uses, in the answer or in a condition. Only those are copied, with the key of each relation, in one read of the database at one instant. The connection to the library is closed before the statement runs.
@@ -819,6 +820,41 @@ A statement an operator writes in SQL reads the entities of the report model, wh
 3. **The totals are those of the tables.** A test compares the transfers in transit by branch and the notices sent by channel with the tables, counted by hand.
 4. **Who reads them.** Transfers ask for the back office of circulation, as their page does, and belong to both branches. Notices ask for the circulation desk, as the notice center does, and belong to the branch that wrote them. Whom a notice was written to asks for the permission that sees patrons as well.
 5. **Not here.** The address or number one notice went to, which is personal and can be old: the patron leads to those of today. What a notice was about is not a list of a report yet.
+
+## Serials in a report
+
+> Status: `RS4-08`. Basis: [subscriptions](../serials/subscriptions.md); [receiving](../serials/receiving.md); [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2.
+
+1. **Subscription: one row for each**, closed or not.
+
+   | Field | What it holds |
+   |---|---|
+   | Subscription number | the number of the record |
+   | Closed | whether it was closed |
+   | Starts on, ends on, last renewed on | the days; a subscription with no last day has none |
+   | Days of grace | how long after its day an issue is not late yet |
+   | Makes items on arrival | whether receiving an issue makes an Item |
+   | Call number, location, collection | what its Items take |
+   | Note, staff note | the two notes of its record |
+   | Number of issues | how many it has, in every state |
+
+   It leads to the Instance and to its branch, and has the list of its issues. An Instance has the list of its subscriptions.
+2. **Serial issue: one row for each issue** of a subscription, the expected one with the others.
+
+   | Field | What it holds |
+   |---|---|
+   | Record number of the issue | the number of the row |
+   | State of the issue | the fourteen states of [receiving](../serials/receiving.md), item 2, by the names of its form |
+   | Planned for, published on | the days, when it has them |
+   | Date as printed | the words of the staff |
+   | Number written by staff | the number, when staff typed one |
+   | Times claimed, last claimed on | the claims sent to the vendor |
+   | Note about the issue | the note of its form |
+
+   It leads to its subscription.
+3. **The totals are those of the Serials screens.** A test counts the issues of each subscription by state, as its list of issues reads them, and compares each count: expected, arrived, late, and the others.
+4. **Who reads them.** Whoever receives issues, and only the subscriptions of the account's [report branches](#report-branches). An issue belongs to the branch of its subscription.
+5. **Not here.** The number that a numbering pattern writes for an issue, and the name of a frequency or a pattern of the product: each is written in the language of the screen, with the names of months and seasons, by code the database does not run. The dates of an issue say which it is. The vendor comes with the acquisitions entities (`RS4-07`).
 
 ## Reporting Studio • first analytical surface
 

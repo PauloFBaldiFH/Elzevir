@@ -71,7 +71,7 @@ pub(crate) fn find_item(connection: &Connection, barcode: &str) -> rusqlite::Res
             "SELECT id, home_branch, holding_branch, policy_id, withdrawn, lost,
                     replacement_price_cents, instance_id
              FROM items WHERE barcode = ?1",
-            [barcode],
+            [crate::policy::scanned_barcode(connection, barcode)?],
             |row| {
                 Ok(Item {
                     id: row.get(0)?,

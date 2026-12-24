@@ -1,13 +1,19 @@
--- Undo migration 328 (the closed OPAC: its column goes with `opac_account_settings`, and
+-- Undo migration 329 (the closed OPAC: its column goes with `opac_account_settings`, and
 -- the rebuilt `contents` is dropped, below).
--- Undo migration 327 (what each account saw of what changed).
+-- Undo migration 328 (what each account saw of what changed).
 DROP TRIGGER staff_account_starts_at_version;
 DROP TABLE staff_changes_seen;
--- Undo migration 326 (what each version of the installation had).
+-- Undo migration 327 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;
--- Undo migration 325 (the changes refused by a full write queue).
+-- Undo migration 326 (the changes refused by a full write queue).
 DROP TABLE write_refusals;
+-- Undo migration 325 (the choices about held Items, sign-ins, long overdues and scanned barcodes).
+ALTER TABLE circulation_settings DROP COLUMN barcode_filter;
+ALTER TABLE patron_categories DROP COLUMN long_overdue_spared;
+ALTER TABLE staff_settings DROP COLUMN session_minutes;
+ALTER TABLE staff_settings DROP COLUMN wrong_passwords_before_wait;
+ALTER TABLE circulation_settings DROP COLUMN allow_held_item_checkout;
 -- Undo migration 324 (`subscription_batch_rows`; the domain goes with `operation_batches`).
 DROP TABLE subscription_batch_rows;
 -- Undo migration 323 (its columns go with `circulation_settings` below).

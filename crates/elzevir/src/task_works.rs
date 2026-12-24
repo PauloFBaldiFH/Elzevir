@@ -239,7 +239,7 @@ impl Works {
                 overdue_run::expiry_notices(store, at, settings.phone, instance).await
             }
             Task::HoldReminders => overdue_run::hold_reminders(store, at, instance).await,
-            Task::LongOverdue => match settings.long_overdue {
+            Task::LongOverdue => match settings.long_overdue.clone() {
                 Some(rule) => overdue_run::long_overdue(store, at, rule, instance).await,
                 None => TaskEnd::done(0),
             },
