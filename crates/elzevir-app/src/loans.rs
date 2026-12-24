@@ -231,6 +231,9 @@ pub struct CheckedIn {
     pub note: Option<crate::loan_notes::LoanNote>,
     /// When the Item had come back, when this reading only repeats that check-in.
     pub repeats: Option<DateTime>,
+    /// What the check-in did to the "not for loan" status
+    /// (docs/specs/circulation/lost-items.md, item 2a).
+    pub status: Option<crate::desk_statuses::StatusMove>,
 }
 
 /// Why a checkin did not happen.

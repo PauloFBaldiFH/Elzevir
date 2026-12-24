@@ -25,10 +25,29 @@ pub struct StaffCirculationRules<'a> {
     pub policies: Vec<Choice>,
     /// The rules of the chosen scope, in groups.
     pub groups: Vec<RuleGroupPart>,
+    /// What the chosen policy says of its lost Items; `None` without a policy.
+    pub loss: Option<LossPart>,
     /// Whether the last change was stored.
     pub saved: bool,
     /// Why the last change was refused, as shown.
     pub refused: Option<String>,
+}
+
+/// What a policy says of its lost Items (docs/specs/circulation/lost-items.md, item 4a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LossPart {
+    /// The policy.
+    pub policy: i64,
+    /// The heading, with its name.
+    pub title: String,
+    /// The default replacement price, as typed or stored.
+    pub price: String,
+    /// The note of the processing fee, as typed or stored.
+    pub note: String,
+    /// Whether what was typed was refused, so the first field takes the focus.
+    pub refused: bool,
+    /// Why the account cannot change it.
+    pub locked: Option<String>,
 }
 
 /// One entry of a scope list.
