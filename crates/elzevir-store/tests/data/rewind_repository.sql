@@ -10,10 +10,8 @@ DROP TRIGGER lone_work_removed;
 DROP TRIGGER lone_work_retitled;
 DROP TRIGGER lone_work_stored;
 DROP TABLE lone_work_changes;
--- Undo migration 308 (which servers records are copied from may be on the library's own network).
 -- Undo migration 316 (which servers records are copied from may be on the library's own network).
 DROP TABLE source_server_own_network;
--- Undo migration 307 (how the servers records are copied from have been answering).
 -- Undo migration 315 (how the servers records are copied from have been answering).
 DROP TABLE source_server_days;
 DROP TABLE source_server_health;
@@ -360,7 +358,6 @@ DELETE FROM staff_permissions WHERE permission IN
 DELETE FROM staff_profile_permissions WHERE permission IN
     ('operate_desk', 'manage_restrictions', 'circulation_back_office', 'receive_payments', 'write_off');
 -- Undo migration 231 (its columns go with `circulation_settings` below).
--- Undo migration 230 (its columns go with `circulation_settings` below).
 -- Undo migration 229 (its column goes with `circulation_settings` below).
 -- Undo migration 228 (Studio runs index).
 DROP INDEX audit_report_runs;

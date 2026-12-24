@@ -1320,7 +1320,6 @@ const MIGRATIONS: &[&str] = &[
     // 314: the permission of the tasks (tasks.md, item 20), to who has the installation's.
     include_str!("task_permission.sql"),
     // 315: how the servers records are copied from have been answering (copy-cataloging.md,
-    // 307: how the servers records are copied from have been answering (copy-cataloging.md,
     // items 17 to 21).
     include_str!("source_server_health.sql"),
     // 316: which of them may be on the library's own network (copy-cataloging.md, item 22).
