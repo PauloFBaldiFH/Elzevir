@@ -65,7 +65,7 @@ pub(crate) async fn post(
 }
 
 async fn answer(state: &AppState, arguments: Vec<(String, String)>) -> Response {
-    let Some(server) = state.sru.clone() else {
+    let Some(server) = state.protocols.sru.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let size: usize = arguments
