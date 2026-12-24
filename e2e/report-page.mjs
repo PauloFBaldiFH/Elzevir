@@ -2,7 +2,8 @@
 // The page of the block editor (docs/specs/operations/reports.md, "Page of the block editor"):
 // a report is built with keys on the page itself, saved, run, opened again, and changed, and
 // what is not finished or is behind another revision is not saved and not lost. What is missing
-// is said on its block, and the blocks run beside themselves without being saved.
+// is said on its block, and the blocks run beside themselves without being saved. A report of the
+// form editor opens as blocks, and runs with scripts off.
 //
 //   npm run report-page -- ../target/debug/elzevir chromium firefox
 import assert from "node:assert/strict";
@@ -31,6 +32,16 @@ db.exec(`INSERT INTO branches (id, name) VALUES (71, 'East');
   INSERT INTO instances (id, work_id, title) VALUES (71, 71, 'Tales');
   INSERT INTO items (id, instance_id, barcode, home_branch, holding_branch, policy_id)
     VALUES (1, 71, 'E-1', 71, 71, 71), (2, 71, 'E-2', 71, 71, 71), (3, 71, 'E-3', 71, 71, 71);`);
+// One report for each browser as the form editor saved it, asking for one number.
+const OLD = 900;
+const author = db.prepare("SELECT id FROM staff_accounts WHERE login = 'admin'").get().id;
+Object.keys(browsers).forEach((name, place) => {
+  db.prepare("INSERT INTO report_definitions (id, owner, name, revision) VALUES (?, ?, ?, 1)").run(OLD + place, author, `Old in ${name}`);
+  db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUES (?, 1, 'blocks', ?)").run(
+    OLD + place,
+    JSON.stringify({ version: 1, columns: ["item_id"], filter: { equal: "item_id" } }),
+  );
+});
 db.close();
 const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies", "--lang", "en"]);
 const base = await new Promise((resolve, reject) => {
@@ -57,6 +68,38 @@ const missing = (page) =>
   });
 const NONE = { warned: [], listed: [] };
 const inBoard = (page) => page.evaluate(() => document.getElementById("report-board").contains(document.activeElement));
+
+/** A report of the form editor opens as blocks, is saved as such, and runs with scripts off. */
+async function old(name, page, browser) {
+  const own = `${base}/equipe/relatorios/estudio/${OLD + Object.keys(browsers).indexOf(name)}`;
+  await page.goto(`${own}/montar`);
+  await ready(page);
+  const converted = await carried(page);
+  assert.equal(converted.version, 2);
+  assert.equal(converted.questions.length, 1);
+  await page.getByRole("button", { name: "Save privately" }).click();
+  await page.waitForURL(`${own}/montar?saved=true`);
+  await ready(page);
+  assert.equal(await page.locator("#report-said").textContent(), "Saved as revision 2.");
+  assert.deepEqual(await carried(page), converted);
+
+  const plain = await browser.newContext({ javaScriptEnabled: false, locale: "en-US", storageState: await page.context().storageState() });
+  try {
+    const still = await plain.newPage();
+    still.setDefaultTimeout(10_000);
+    await still.goto(`${base}/equipe/relatorios/estudio`);
+    await still.getByRole("link", { name: `Old in ${name}`, exact: true }).click();
+    await still.waitForURL(`${own}/rodar`);
+    await still.locator("main input[name^='q.']").fill("2");
+    await still.locator("main").getByRole("button", { name: "Run report" }).click();
+    await still.getByText("1 line in the whole report").waitFor();
+    assert.deepEqual(await still.locator("main td").allTextContents(), ["2"]);
+    await still.goto(`${own}/montar`);
+    assert.match(await still.locator("noscript").innerText(), /needs JavaScript/);
+  } finally {
+    await plain.close();
+  }
+}
 
 async function run(name) {
   const browser = await browsers[name].launch(name === "chromium" ? { executablePath: process.env.CHROMIUM_PATH } : {});
@@ -218,6 +261,8 @@ async function run(name) {
     await page.waitForFunction(() => !document.getElementById("report-try").hasAttribute("aria-busy"));
     assert.deepEqual(await cells(), ["E-2"]);
     assert.equal(await answer.inputValue(), "E-2");
+
+    await old(name, page, browser);
     await context.close();
     return wrong;
   } finally {
@@ -228,7 +273,7 @@ async function run(name) {
 try {
   for (const name of names.length > 0 ? names : ["chromium"]) {
     assert.deepEqual(await run(name), [], name);
-    console.log(`${name}: a report is built, saved, run, and changed on its page`);
+    console.log(`${name}: a report is built, saved, run, and changed on its page, and an old one opens as blocks and runs without scripts`);
   }
 } finally {
   server.kill();
