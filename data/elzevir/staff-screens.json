@@ -426,6 +426,7 @@
     { "screen": "/equipe/acervo/duplicados", "text": "hub-pending-duplicate-records", "count": "DuplicateRecords" },
     { "screen": "/equipe/acervo/lixeira", "text": "hub-pending-past-bin", "count": "PastBin" },
     { "screen": "/equipe/admin/tarefas", "text": "hub-pending-late-tasks", "count": "LateTasks" },
+    { "screen": "/equipe/admin/saude", "text": "hub-pending-health-troubles", "count": "HealthTroubles" },
     { "screen": "/equipe/importar/autoridades", "text": "hub-pending-authority-imports", "count": "AuthorityImports" },
     { "screen": "/equipe/acervo/autoridades/duplicadas", "text": "hub-pending-shared-identifiers", "count": "SharedIdentifiers" },
     { "screen": "/equipe/acervo/autoridades/sem-registro", "text": "hub-pending-unrecorded-headings", "count": "UnrecordedHeadings" },

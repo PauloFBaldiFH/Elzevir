@@ -121,8 +121,8 @@ pub struct ReportRunLines {
 pub struct ReportRunChart {
     /// What it draws and by which groups.
     pub name: String,
-    /// How many lines it draws, when the report has more.
-    pub note: Option<String>,
+    /// What of the report it leaves to the table.
+    pub notes: Vec<String>,
     /// What is drawn.
     pub shape: ChartShape,
 }
@@ -133,12 +133,10 @@ pub enum ChartShape {
     Bars(Vec<ChartStrip>),
     /// A part of the whole for each line.
     Shares(Vec<ChartStrip>),
-    /// A point for each line.
+    /// A point for each line of each series.
     Lines {
-        /// Those with a value.
-        points: Vec<ChartPoint>,
-        /// What joins one to the next.
-        joints: Vec<ChartJoint>,
+        /// Its series, one when the chart has a single one.
+        series: Vec<ChartLine>,
         /// The names written under them.
         names: Vec<ChartName>,
         /// The values written beside them, each after its place down. Zero comes first.
@@ -150,8 +148,12 @@ pub enum ChartShape {
 
 /// A bar, or a part of the whole.
 pub struct ChartStrip {
-    /// The groups of the line.
+    /// The groups of the line, over its first strip, when `name` is that of a series.
+    pub heading: Option<String>,
+    /// The groups of the line, or the name of the series.
     pub name: String,
+    /// The number of the series, from 1, for its color. Zero when it has none.
+    pub mark: usize,
     /// Its value, as the table writes it.
     pub value: String,
     /// Where it starts.
@@ -160,9 +162,21 @@ pub struct ChartStrip {
     pub length: String,
 }
 
+/// The points of one series.
+pub struct ChartLine {
+    /// Its name, empty for a single one.
+    pub name: String,
+    /// Its number, from 1, for the shape of its points. Zero for a single one.
+    pub mark: usize,
+    /// Those with a value.
+    pub points: Vec<ChartPoint>,
+    /// What joins one to the next.
+    pub joints: Vec<ChartJoint>,
+}
+
 /// A point of a chart.
 pub struct ChartPoint {
-    /// The groups of the line.
+    /// The groups of the line, and the series if it has one.
     pub name: String,
     /// Its value, as the table writes it.
     pub value: String,
