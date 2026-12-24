@@ -361,7 +361,7 @@ enum Outcome {
     /// What is wrong with each answer, when any is.
     Mistaken(Vec<Option<Mistake>>),
     Refused(String),
-    Ran(View, ReportPage),
+    Ran(View, Box<ReportPage>),
 }
 
 async fn answer(
@@ -440,7 +440,12 @@ async fn answer(
         Ok((_, page)) if !opened.record(Operation::Browse, None, &page.personal).await => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
-        Ok((view, page)) => opened.page(&state, StatusCode::OK, &typed, Outcome::Ran(view, page)),
+        Ok((view, page)) => opened.page(
+            &state,
+            StatusCode::OK,
+            &typed,
+            Outcome::Ran(view, Box::new(page)),
+        ),
         Err(stopped) => refuse(stopped.words(t)),
     }
 }
@@ -557,7 +562,7 @@ impl Opened {
                     Runs::Blocks(report) => numbers::Numbers::of(report, &mut page),
                     Runs::Sql(_) => None,
                 };
-                let mut shown = self.running.report.shown(t, view, page, answers, file);
+                let mut shown = self.running.report.shown(t, view, *page, answers, file);
                 shown.carried.clone_from(&carried);
                 if let (Some(numbers), Some(blocks)) = (numbers, &self.running.blocks) {
                     numbers.place(t, &self.running.name, blocks, &mut shown);

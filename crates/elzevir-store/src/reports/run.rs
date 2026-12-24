@@ -97,12 +97,10 @@ fn totals(db: &Connection, query: &Query) -> rusqlite::Result<(u64, Option<Total
     })
 }
 
+type Lines = Vec<Vec<Option<Cell>>>;
+
 /// Lines of a report, and the stored values of the groups of each when it is a summary.
-fn keyed(
-    db: &Connection,
-    query: &Query,
-    lines: &Statement,
-) -> rusqlite::Result<(Vec<Vec<Option<Cell>>>, Vec<Key>)> {
+fn keyed(db: &Connection, query: &Query, lines: &Statement) -> rusqlite::Result<(Lines, Vec<Key>)> {
     let mut gathered = Vec::new();
     let mut keys = Vec::new();
     read(db, lines, |mut line| {
