@@ -415,9 +415,7 @@ fn circulation_blocks_keep_periods_and_grants_out_of_saved_revisions() {
     let form = get(&cir, template);
     assert_status(&form, 200);
     assert_opens_in_blocks(&form, "movements", &["from", "to"]);
-    for action in ["sql", "browse", "count", "full_csv", "to_sql"] {
-        assert!(!form.contains(&format!(r#"value="{action}""#)));
-    }
+    assert_no_action(&form, &["sql", "browse", "count", "full_csv", "to_sql"]);
     let token = csrf(&form);
     let blocks = r#"{"version":101,"columns":["local_uses","branch_name"],"filter":{"greater":"local_uses"}}"#;
     let post = |definition: &str, end: &str, format: &str| {
@@ -720,6 +718,12 @@ fn assert_rolling_draft(draft: &str, definition: &str) {
     assert_eq!(span.get_days() + 1, 30);
 }
 
+fn assert_no_action(form: &str, actions: &[&str]) {
+    for action in actions {
+        assert!(!form.contains(&format!(r#"value="{action}""#)), "{action}");
+    }
+}
+
 /// The page opens a line for each branch in the block editor, measured over this list, with
 /// these questions and no other.
 fn assert_opens_in_blocks(page: &str, list: &str, questions: &[&str]) {
@@ -729,15 +733,21 @@ fn assert_opens_in_blocks(page: &str, list: &str, questions: &[&str]) {
         .unwrap_or_else(|| panic!("the page has no block editor: {page}"));
     let definition = definition.split_once("</textarea>").unwrap().0;
     let definition: serde_json::Value = serde_json::from_str(definition.trim()).unwrap();
-    assert_eq!(definition["entity"], "branch", "{definition}");
-    let counted = &definition["show"]["rows"]["columns"][1]["list"]["of"];
-    assert_eq!(counted, list, "{definition}");
-    let asked: Vec<_> = definition["questions"]
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|question| question["name"].as_str().unwrap())
-        .collect();
+    let text = |of: &serde_json::Value, at: &str| {
+        let found = of.pointer(at).and_then(serde_json::Value::as_str);
+        found
+            .unwrap_or_else(|| panic!("{at}: {definition}"))
+            .to_owned()
+    };
+    assert_eq!(text(&definition, "/entity"), "branch");
+    assert_eq!(text(&definition, "/show/rows/columns/1/list/of"), list);
+    let asked: Vec<_> = (definition
+        .get("questions")
+        .and_then(|asked| asked.as_array()))
+    .into_iter()
+    .flatten()
+    .map(|question| text(question, "/name"))
+    .collect();
     assert_eq!(asked, questions, "{definition}");
 }
 
