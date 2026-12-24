@@ -148,7 +148,7 @@ fn import_registrations(
         crate::authority_import::apply(tx, a)?;
     }
     if let (Some(command), Some(create)) = (catalog, selection) {
-        crate::joint_catalog::apply(tx, command, create)?;
+        crate::joint_catalog::apply(tx, origin, command, create)?;
     }
     Ok(WriteOutput::RegistrationsImported)
 }
@@ -289,6 +289,7 @@ fn staff(
         }
         StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
         StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
+        StaffCommand::Preferences(saved) => crate::staff_preferences::save(tx, saved),
     }
 }
 

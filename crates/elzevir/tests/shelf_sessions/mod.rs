@@ -59,12 +59,13 @@ fn a_session_at_the_shelf_answers_each_reading() {
     let history = format!("/equipe/circulacao/exemplar/{item}/historico");
     let history = request(address, "GET", &history, &cat, "");
     assert!(history.contains("Read at the shelf"), "{history}");
-    // Without the script the page comes back with the line on top.
+    // Without the script the page comes back with the line on top. The barcode is looked for
+    // in its own element: the form's random token may have the same digits.
     let read = post(&reading, "key=c&barcode=ZZZ");
     assert_status(&read, 200);
     assert!(
         read.contains("Books read: 2 · Need attention: 1")
-            && read.find("ZZZ").unwrap() < read.find("0001").unwrap(),
+            && read.find(">ZZZ<").unwrap() < read.find(">0001<").unwrap(),
         "{read}"
     );
     // Signed out, the script is told so and keeps the reading; a forged one is refused.
@@ -75,12 +76,14 @@ fn a_session_at_the_shelf_answers_each_reading() {
     // What is missing and what needs attention, as a page and as a file.
     let needs = request(address, "GET", &format!("{session}/atencao"), &cat, "");
     assert!(
-        needs.contains("One reading") && needs.contains("<td>ZZZ</td>") && !needs.contains("0001"),
+        needs.contains("One reading")
+            && needs.contains("<td>ZZZ</td>")
+            && !needs.contains(">0001<"),
         "{needs}"
     );
     let missing = request(address, "GET", &format!("{session}/faltantes"), &cat, "");
     assert_status(&missing, 200);
-    assert!(!missing.contains("0001"), "{missing}");
+    assert!(!missing.contains(">0001<"), "{missing}");
     let file = format!("{session}/atencao?formato=csv");
     let file = request(address, "GET", &file, &cat, "");
     assert!(

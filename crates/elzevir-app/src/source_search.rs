@@ -79,13 +79,18 @@ pub enum NoAnswer {
     },
     /// It was not asked: its settings are wrong (item 19).
     Misconfigured(Misconfigured),
+    /// It was not asked: its address is not public, and it has no exception (item 22).
+    NotPublic,
 }
 
 impl NoAnswer {
     /// Whether the server was left alone, so it could not have answered.
     #[must_use]
     pub const fn is_not_asked(self) -> bool {
-        matches!(self, Self::Paused { .. } | Self::Misconfigured(_))
+        matches!(
+            self,
+            Self::Paused { .. } | Self::Misconfigured(_) | Self::NotPublic
+        )
     }
 
     /// Whether the server could not even be reached (item 20).
@@ -134,6 +139,10 @@ impl fmt::Display for NoAnswer {
                     Self::seconds(*limit)
                 )
             }
+            Self::NotPublic => f.write_str(
+                "not asked: its address is inside a private network, \
+                     and nobody said that it is on the library's own",
+            ),
             Self::Paused { why, left } => write!(
                 f,
                 "not asked for {} more minutes, because it {}",

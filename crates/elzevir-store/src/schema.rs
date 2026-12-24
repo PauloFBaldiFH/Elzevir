@@ -1365,23 +1365,51 @@ const MIGRATIONS: &[&str] = &[
     // `notice_languages::add_patron_column` adds when missing, and the library's texts of the
     // notices in other languages (notice-language.md, item 6).
     include_str!("notice_languages.sql"),
-    // 328: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
+    // 328: the number of each import of records, and what it did to the catalog
+    // (undoing-an-import.md, items 1 to 13).
+    include_str!("import_register.sql"),
+    // 329: an Item not found when its hold is pulled (holds-to-pull.md), columns added by
+    // `circulation_settings::add_pull_loss_columns` when missing.
+    "SELECT 1;",
+    // 330: which of them may be on the library's own network (copy-cataloging.md, item 22).
+    include_str!("source_server_own_network.sql"),
+    // 331: the spine labels to replace after a batch (call-number.md, section 46).
+    include_str!("spine_labels.sql"),
+    // 332: what a circulation policy says of its lost Items (lost-items.md, item 4a).
+    "CREATE TABLE IF NOT EXISTS policy_loss_charges (
+         policy_id           INTEGER PRIMARY KEY
+             REFERENCES circulation_policies (id) ON DELETE CASCADE,
+         default_price_cents INTEGER CHECK (default_price_cents > 0),
+         fee_note            TEXT CHECK (length(fee_note) BETWEEN 1 AND 255),
+         CHECK (default_price_cents IS NOT NULL OR fee_note IS NOT NULL)
+     ) STRICT;",
+    // 333: the "not for loan" status an Item gets at the desk (lost-items.md, item 2a).
+    include_str!("desk_status_rules.sql"),
+    // 334: the pickup branch a hold starts with (policy-choices.md, item 50), added by
+    // `circulation_settings::add_default_pickup_column`.
+    "",
+    // 335: how dates, times and amounts are written (written-forms.md, item 6), columns that
+    // `appearance::add_form_columns` adds when missing.
+    "SELECT 1;",
+    // 336: how each staff account likes its interface (account-preferences.md, item 3).
+    include_str!("staff_preferences.sql"),
+    // 337: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
-    // 329: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
+    // 338: the desk exceptions and the sign-ins to the OPAC as rows (reports.md, "Desk
     // exceptions and OPAC sign-ins in a report"), the first filled in by
     // `desk_exceptions::migrate`.
     include_str!("desk_counts.sql"),
-    // 330: the reports of the institution and their groups (reports.md, "Reports of the
+    // 339: the reports of the institution and their groups (reports.md, "Reports of the
     // institution"), whose definitions `reports::library::institution::migrate` rebuilds.
     include_str!("report_groups.sql"),
-    // 331: the results of reports that are kept (reports.md, "Kept results"); the choices of
+    // 340: the results of reports that are kept (reports.md, "Kept results"); the choices of
     // their validity are columns `circulation_settings::add_kept_report_columns` adds.
     include_str!("kept_reports.sql"),
-    // 332: the reports that answer by address (reports.md, "Reports by address").
+    // 341: the reports that answer by address (reports.md, "Reports by address").
     include_str!("report_addresses.sql"),
-    // 333: the reports on a schedule and their results (reports.md, "Reports on a schedule").
+    // 342: the reports on a schedule and their results (reports.md, "Reports on a schedule").
     include_str!("report_schedules.sql"),
-    // 334: who gets the results of a schedule (reports.md, "Delivery of a report").
+    // 343: who gets the results of a schedule (reports.md, "Delivery of a report").
     include_str!("report_deliveries.sql"),
 ];
 
@@ -1512,13 +1540,13 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
 const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
-const LOAN_RENEWALS_VERSION: i64 = 328;
+const LOAN_RENEWALS_VERSION: i64 = 337;
 /// The migration that keeps each desk exception (RS5-04).
-const DESK_COUNTS_VERSION: i64 = 329;
+const DESK_COUNTS_VERSION: i64 = 338;
 /// The migration that gives the institution its reports (RS6-01).
-const INSTITUTION_REPORTS_VERSION: i64 = 330;
+const INSTITUTION_REPORTS_VERSION: i64 = 339;
 /// The migration of the results of reports that are kept (RS6-03).
-const KEPT_REPORTS_VERSION: i64 = 331;
+const KEPT_REPORTS_VERSION: i64 = 340;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1603,6 +1631,12 @@ const SETTLED_LOSS_VERSION: i64 = 323;
 const DESK_CHOICES_VERSION: i64 = 325;
 /// The migration of the language of the notices (W4-10).
 const NOTICE_LANGUAGES_VERSION: i64 = 327;
+/// The migration of an Item not found when its hold is pulled (W3-19).
+const PULL_LOSS_VERSION: i64 = 329;
+/// The migration that adds the pickup branch a hold starts with.
+const DEFAULT_PICKUP_VERSION: i64 = 334;
+/// The migration of how dates, times and amounts are written (W4-10).
+const WRITTEN_FORMS_VERSION: i64 = 335;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1871,6 +1905,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         SETTLED_LOSS_VERSION => {
             crate::circulation_settings::add_settled_loss_columns(connection)?;
         }
+        PULL_LOSS_VERSION => {
+            crate::circulation_settings::add_pull_loss_columns(connection)?;
+        }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
@@ -1954,6 +1991,10 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_barcode_filter_column(connection)?;
         }
         NOTICE_LANGUAGES_VERSION => crate::notice_languages::add_patron_column(connection)?,
+        DEFAULT_PICKUP_VERSION => {
+            crate::circulation_settings::add_default_pickup_column(connection)?;
+        }
+        WRITTEN_FORMS_VERSION => crate::appearance::add_form_columns(connection)?,
         _ => {}
     }
     Ok(())

@@ -1,0 +1,31 @@
+{# How an account likes its interface (docs/specs/interface/account-preferences.md). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("prefs-title") }}{% endblock %}
+{% block content %}
+<div class="content-form my-navigation">
+<h1>{{ t.get("prefs-title") }}</h1>
+<p class="muted">{{ t.get("prefs-intro") }} <a href="/equipe/navegacao">{{ t.get("prefs-to-nav") }}</a></p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+<form method="post" action="/equipe/preferencias" data-unsaved="{{ refused.is_some() }}">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="revisao" value="{{ revision }}">
+  <label for="prefs-first">{{ t.get("prefs-first") }}</label>
+  <select id="prefs-first" name="tela" aria-describedby="prefs-first-hint"><option value="">{{ t.get("prefs-first-home") }}</option>{% if let Some((route, name)) = kept_first %}<option value="{{ route }}" selected>{{ t.get_with("prefs-first-kept", "screen", name) }}</option>{% endif %}{% for group in groups %}
+    <optgroup label="{{ group.name }}">{% for (route, name) in &group.screens %}<option value="{{ route }}"{% if *route == first_screen.as_str() %} selected{% endif %}>{{ name }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+  <p class="form-hint" id="prefs-first-hint">{{ t.get("prefs-first-hint") }}</p>
+  <label for="prefs-density">{{ t.get("prefs-density") }}</label>
+  <select id="prefs-density" name="linhas" aria-describedby="prefs-density-hint"><option value="">{{ t.get("prefs-density-standard") }}</option><option value="compact"{% if density == "compact" %} selected{% endif %}>{{ t.get("prefs-density-compact") }}</option><option value="roomy"{% if density == "roomy" %} selected{% endif %}>{{ t.get("prefs-density-roomy") }}</option></select>
+  <p class="form-hint" id="prefs-density-hint">{{ t.get("prefs-density-hint") }}</p>
+  <label for="prefs-view">{{ t.get("prefs-view") }}</label>
+  <select id="prefs-view" name="vista" aria-describedby="prefs-view-hint"><option value="">{{ t.get("prefs-view-standard") }}</option><option value="compact"{% if opening_view == "compact" %} selected{% endif %}>{{ t.get("prefs-view-compact") }}</option><option value="full"{% if opening_view == "full" %} selected{% endif %}>{{ t.get("prefs-view-full") }}</option></select>
+  <p class="form-hint" id="prefs-view-hint">{{ t.get("prefs-view-hint") }}</p>
+  <div class="form-actions">
+    <button type="submit">{{ t.get("prefs-save") }}</button>
+    <button type="submit" name="padrao" value="1" class="tool-btn">{{ t.get("nav-reset") }}</button>
+    <a href="/equipe">{{ t.get("nav-back") }}</a>
+  </div>
+</form>
+</div>
+{% endblock %}

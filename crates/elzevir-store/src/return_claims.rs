@@ -141,7 +141,12 @@ fn make(
         claimed: earlier.is_some(),
         charged: charged_for_loss(connection, asked.loan.0).map_err(storage)?,
         processing_fee: processing_fee(&rules, loan.holding, loan.policy),
-        replacement_price: loan.replacement_price,
+        replacement_price: crate::loss_charges::price(
+            connection,
+            loan.policy,
+            loan.replacement_price,
+        )
+        .map_err(storage)?,
     };
     let charge = policy.return_claim_charge().value.charges(asked.charge);
     let made = claim(&facts, policy.return_claim_status(), charge).map_err(
@@ -179,7 +184,7 @@ fn make(
     } else {
         Vec::new()
     };
-    post_charges(connection, &about, &charged, &at).map_err(storage)?;
+    post_charges(connection, &about, loan.policy, &charged, &at).map_err(storage)?;
     if made.lost != loan.lost {
         set_lost(connection, asked.item, made.lost, &at).map_err(storage)?;
     }
