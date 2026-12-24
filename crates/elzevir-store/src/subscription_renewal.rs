@@ -3,7 +3,7 @@
 //! (docs/specs/serials/renewal-and-expiry.md, items 6 to 13).
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::purchase_suggestions::{NewSuggestion, SuggestionFields};
+use elzevir_app::purchase_suggestions::{NewSuggestion, SuggestionFields, SuggestionId};
 use elzevir_app::subscriptions::{
     Subscription, SubscriptionId, SubscriptionOutput, SubscriptionRefusal,
 };
@@ -28,7 +28,7 @@ fn storage(error: rusqlite::Error) -> Failed {
 }
 
 /// Subscription `id` as the person read it: refused when unknown or changed since.
-fn as_read(
+pub(crate) fn as_read(
     connection: &Connection,
     id: SubscriptionId,
     row_version: i64,
@@ -57,7 +57,10 @@ fn next_version(connection: &Connection, id: SubscriptionId) -> Result<i64, Fail
 
 /// The subscription changed: its index document and its record's OPAC page are made
 /// again, and it gets a new version.
-fn changed(tx: &WriteTx<'_>, subscription: &Subscription) -> Result<SubscriptionOutput, Failed> {
+pub(crate) fn changed(
+    tx: &WriteTx<'_>,
+    subscription: &Subscription,
+) -> Result<SubscriptionOutput, Failed> {
     reindex(tx, subscription.id)?;
     record_changed(tx, subscription.draft.instance)?;
     let row_version = next_version(tx.connection(), subscription.id)?;
@@ -69,7 +72,7 @@ fn changed(tx: &WriteTx<'_>, subscription: &Subscription) -> Result<Subscription
 
 /// `ReNewSubscription` (items 7 and 8): a new start, length and end date, and the day of
 /// the renewal; the first issue's date, the expected issue, the counters and the history
-/// stay as they were.
+/// stay as they were. Returns the suggestion it added too.
 ///
 /// Koha: `C4::Serials::ReNewSubscription`
 pub(crate) fn renew(
@@ -79,7 +82,7 @@ pub(crate) fn renew(
     form: &RenewalForm,
     today: Date,
     suggestion: Option<&SuggestionFields>,
-) -> Result<SubscriptionOutput, Failed> {
+) -> Result<(SubscriptionOutput, Option<SuggestionId>), Failed> {
     let connection = tx.connection();
     let subscription = as_read(connection, id, row_version)?;
     if subscription.closed {
@@ -115,10 +118,10 @@ pub(crate) fn renew(
             params![id.0, today.to_string()],
         )
         .map_err(storage)?;
-    if let Some(fields) = suggestion {
-        suggest(tx, &subscription, fields, today)?;
-    }
-    changed(tx, &subscription)
+    let suggested = suggestion
+        .map(|fields| suggest(tx, &subscription, fields, today))
+        .transpose()?;
+    Ok((changed(tx, &subscription)?, suggested))
 }
 
 /// Adds the renewal's purchase suggestion for the library itself, from the subscribed
@@ -128,7 +131,7 @@ fn suggest(
     subscription: &Subscription,
     fields: &SuggestionFields,
     today: Date,
-) -> Result<(), Failed> {
+) -> Result<SuggestionId, Failed> {
     let new = NewSuggestion {
         patron: None,
         fields: fields.clone(),
@@ -144,8 +147,7 @@ fn suggest(
             }
             other => other,
         },
-    )?;
-    Ok(())
+    )
 }
 
 /// `CloseSubscription` (item 12): the subscription closes and its expected issue, if any,

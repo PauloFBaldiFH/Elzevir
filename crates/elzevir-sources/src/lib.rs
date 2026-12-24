@@ -28,8 +28,8 @@ use elzevir_app::server_test::TestStep;
 use elzevir_app::source_health::{Asked, Sign, Watch};
 use elzevir_app::source_search::{AskedServer, Listener, NoAnswer, SearchEvent, Stop, limit_of};
 use elzevir_app::source_servers::{
-    DEFAULT_TIMEOUT_SECONDS, MAX_TIMEOUT_SECONDS, ServerAccess, ServerEntry, ServerId,
-    ServerPassword,
+    DEFAULT_TIMEOUT_SECONDS, MAX_ADDRESS_CHARS, MAX_TIMEOUT_SECONDS, ServerAccess, ServerEntry,
+    ServerId, ServerPassword,
 };
 
 use job::{Place, Places};
@@ -37,6 +37,7 @@ use job::{Place, Places};
 pub use cql::cql;
 pub use credentials::Credentials;
 pub use elzevir_app::source_servers::{RecordCharset, RecordSyntax, SruVersion};
+pub use job::Pace;
 pub use response::{MAX_RESPONSE_BYTES, ParsedResponse, parse};
 pub use server_test::test_server;
 pub use z3950_client::{Dialer, Z3950Server, to_utf8};
@@ -132,6 +133,8 @@ pub struct HttpAnswer {
     pub body: Vec<u8>,
     /// How long the server asks to be left alone, by its `Retry-After`.
     pub retry_after: Option<Duration>,
+    /// Where the answer came from, when the server said it moved there for good.
+    pub moved_to: Option<String>,
 }
 
 /// Why the transport got nothing.
@@ -203,18 +206,20 @@ pub struct DraftSources<T, D> {
     transport: T,
     dialer: D,
     watch: Option<Arc<dyn Watch>>,
+    pace: Arc<Pace>,
 }
 
 impl<T: Transport, D: Dialer> DraftSources<T, D> {
     /// The sources of `servers`, in priority order: SRU over `transport`, Z39.50 over
     /// connections from `dialer`.
     #[must_use]
-    pub const fn new(servers: Vec<(ServerId, DraftServer)>, transport: T, dialer: D) -> Self {
+    pub fn new(servers: Vec<(ServerId, DraftServer)>, transport: T, dialer: D) -> Self {
         Self {
             servers,
             transport,
             dialer,
             watch: None,
+            pace: Arc::default(),
         }
     }
 
@@ -224,6 +229,14 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
     #[must_use]
     pub fn watched_by(mut self, watch: Arc<dyn Watch>) -> Self {
         self.watch = Some(watch);
+        self
+    }
+
+    /// The same sources, at the `pace` of the other searches that share it (docs/specs/catalog/
+    /// copy-cataloging.md, item 13b).
+    #[must_use]
+    pub fn paced_by(mut self, pace: Arc<Pace>) -> Self {
+        self.pace = pace;
         self
     }
 
@@ -247,11 +260,12 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
         fields: &[(DraftField, &str)],
         page: u32,
         read: &(dyn Fn(ReceivedRecord, &str) -> Option<R> + Sync),
-    ) -> (SourceOutcome<R>, Sign) {
+    ) -> (SourceOutcome<R>, Told) {
         match server {
             DraftServer::Sru(server) => ask_sru(&self.transport, server, fields, page, read),
             DraftServer::Z3950(server) => {
-                z3950_client::ask(&self.dialer, server, fields, page, read)
+                let (outcome, sign) = z3950_client::ask(&self.dialer, server, fields, page, read);
+                (outcome, sign.into())
             }
         }
     }
@@ -278,7 +292,7 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
             }
         }
         let signs = Mutex::new(Vec::new());
-        job::each_in_turn(&self.places(&asked), stop, &|index| {
+        job::each_in_turn(&self.places(&asked), &self.pace, stop, &|index| {
             let Some((id, server)) = asked.get(index).copied() else {
                 return;
             };
@@ -336,17 +350,18 @@ impl<T: Transport, D: Dialer> DraftSources<T, D> {
     ) -> (SourceOutcome<R>, Asked) {
         let started = Instant::now();
         // A panicking parser would be a bug; the server then counts as silent.
-        let (outcome, sign) =
+        let (outcome, told) =
             catch_unwind(AssertUnwindSafe(|| self.ask(server, fields, page, read))).unwrap_or_else(
                 |_| {
                     let why = NoAnswer::Broken;
-                    (SourceOutcome::NoResponse(why), Sign::Silent(why))
+                    (SourceOutcome::NoResponse(why), Sign::Silent(why).into())
                 },
             );
         let asked = Asked {
             server: id,
-            sign,
+            sign: told.sign,
             took: started.elapsed(),
+            moved_to: told.moved_to,
         };
         (outcome, asked)
     }
@@ -420,21 +435,21 @@ fn ask_sru<R>(
     fields: &[(DraftField, &str)],
     page: u32,
     read: &dyn Fn(ReceivedRecord, &str) -> Option<R>,
-) -> (SourceOutcome<R>, Sign) {
+) -> (SourceOutcome<R>, Told) {
     let started = Instant::now();
     let first = sru_url_of(server, fields, first_of(page), DRAFTS_PER_PAGE);
-    let (total, records, skipped) = match retrieve(transport, server, &first, server.timeout) {
+    let answer = match retrieve(transport, server, &first, server.timeout) {
         Ok(answer) => answer,
         Err(Unanswered::Silent(error)) => {
             let why = no_answer(error, server);
-            return (SourceOutcome::NoResponse(why), Sign::Silent(why));
+            return (SourceOutcome::NoResponse(why), Sign::Silent(why).into());
         }
         Err(Unanswered::Refused(message, sign)) => {
-            return (SourceOutcome::Refused(message), sign);
+            return (SourceOutcome::Refused(message), sign.into());
         }
     };
-    let mut found = Page::new(page, total);
-    let mut more = found.add(records, skipped);
+    let mut found = Page::new(page, answer.total);
+    let mut more = found.add(answer.records, answer.skipped);
     while more && found.missing() > 0 {
         let left = server.timeout.saturating_sub(started.elapsed());
         if left.is_zero() {
@@ -443,10 +458,14 @@ fn ask_sru<R>(
         let url = sru_url_of(server, fields, found.next(), found.missing());
         // What already came is worth more than a failure after it.
         more = retrieve(transport, server, &url, left)
-            .is_ok_and(|(_, records, skipped)| found.add(records, skipped));
+            .is_ok_and(|answer| found.add(answer.records, answer.skipped));
     }
     let outcome = found.outcome(&format!("sru:{}", server.name), read);
-    (outcome, Sign::Answered)
+    let told = Told {
+        sign: Sign::Answered,
+        moved_to: answer.moved_to,
+    };
+    (outcome, told)
 }
 
 /// The host and the port of an SRU address, without the brackets of an IPv6 one.
@@ -496,13 +515,54 @@ pub(crate) enum Unanswered {
     Refused(String, Sign),
 }
 
-/// One searchRetrieve: the total, the readable records and how many were not.
+/// What one searchRetrieve brought.
+pub(crate) struct Retrieved {
+    /// How many records the search found.
+    pub(crate) total: u64,
+    /// The readable ones of this answer.
+    pub(crate) records: Vec<ReceivedRecord>,
+    /// How many were not readable.
+    pub(crate) skipped: u32,
+    /// The server's new address, when it said it moved for good.
+    moved_to: Option<String>,
+}
+
+/// What asking a server told about it.
+struct Told {
+    sign: Sign,
+    moved_to: Option<String>,
+}
+
+impl From<Sign> for Told {
+    fn from(sign: Sign) -> Self {
+        Self {
+            sign,
+            moved_to: None,
+        }
+    }
+}
+
+/// The address to suggest in place of `kept` when a request ended at `address`: without what
+/// the search added to it. `None` when there is nothing better to suggest (docs/specs/catalog/
+/// copy-cataloging.md, item 19a).
+fn new_address(kept: &str, address: &str) -> Option<String> {
+    let address = address.split(['?', '#']).next()?;
+    let is_secure = |url: &str| url.starts_with("https://");
+    let fits = address != kept
+        && !address.contains('@')
+        && address.chars().count() <= MAX_ADDRESS_CHARS
+        && (is_secure(address) || !is_secure(kept))
+        && host_and_port(address).is_some();
+    fits.then(|| address.to_owned())
+}
+
+/// One searchRetrieve.
 fn retrieve(
     transport: &impl Transport,
     server: &SruServer,
     url: &str,
     timeout: Duration,
-) -> Result<(u64, Vec<ReceivedRecord>, u32), Unanswered> {
+) -> Result<Retrieved, Unanswered> {
     let authorization = server.credentials.authorization();
     let answer = transport
         .get(
@@ -539,7 +599,14 @@ fn retrieve(
                     received
                 })
                 .collect();
-            Ok((total, records, skipped))
+            Ok(Retrieved {
+                total,
+                records,
+                skipped,
+                moved_to: answer
+                    .moved_to
+                    .and_then(|address| new_address(&server.url, &address)),
+            })
         }
         Err(problem) => Err(Unanswered::Refused(problem.to_string(), sign())),
     }
@@ -713,5 +780,36 @@ impl<T: Transport, D: Dialer> AuthoritySource for DraftSources<T, D> {
     ) {
         let fields = [(query.field(), query.name())];
         self.ask_each(&fields, page, &authority, stop, hear);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::new_address;
+
+    /// docs/specs/catalog/copy-cataloging.md, item 19a.
+    #[test]
+    fn a_new_address_is_suggested_without_what_the_search_added() {
+        let kept = "https://old.example.org/sru";
+        for (address, expected) in [
+            (
+                "https://new.example.org/cat?operation=searchRetrieve&query=rio",
+                Some("https://new.example.org/cat"),
+            ),
+            (
+                "https://new.example.org/cat",
+                Some("https://new.example.org/cat"),
+            ),
+            ("https://old.example.org/sru?operation=searchRetrieve", None),
+            ("http://new.example.org/cat", None),
+            ("https://ana:secret@new.example.org/cat", None),
+        ] {
+            assert_eq!(new_address(kept, address).as_deref(), expected, "{address}");
+        }
+        let plain = "http://old.example.org/sru";
+        assert_eq!(
+            new_address(plain, "https://old.example.org/sru?query=rio").as_deref(),
+            Some(kept)
+        );
     }
 }

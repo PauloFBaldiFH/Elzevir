@@ -56,13 +56,13 @@ A subscription runs from its start date for a length, and the library renews it 
    - when the form breaks a rule of item 6. The refusal lists every reason at once.
 9. **Several at once.** From the worklist (item 18), staff renew the ticked subscriptions together. Each one starts again on its current end date and keeps its own length (Koha: `cud-multi_renew`).
 
-   A subscription is skipped, and the page lists it, when it:
+   A subscription is left as it is, and the preview lists it, when it:
    - is closed;
    - has no end date;
    - has no length;
    - has an irregular frequency, whose end date must be typed.
 
-   Each renewal is its own command, so one refusal does not stop the others.
+   Renewing several is a batch ([changing many subscriptions](subscription-batches.md), item W3-21): nothing is renewed before its preview, the batch has a number, and it can be undone as a whole. One that must be left as it is does not stop the others. One that changed after the preview stops them all, and the page shows the preview again. Before that item each renewal was its own command.
 10. **The suggestion (10.6b2).** The setting `renewal_adds_suggestion` in `[serials]` (Koha: `RenewSerialAddsSuggestion`) is off by default, as in Koha and on the copy. `import-koha-prefs` writes it.
 
     When it is on, the renewal form also asks for a branch, which defaults to the subscription's, and a note for the librarian who manages the request. Each renewal then adds a pending purchase suggestion for the library itself, with no patron ([suggestions](../acquisitions/suggestions.md), item 12). It is written in the same transaction as the renewal and holds:
@@ -116,7 +116,7 @@ A subscription runs from its start date for a length, and the library renews it 
     - **What it lists.** Every open subscription whose end date is before the chosen date. Its end date must also be after today, unless "also show expired" is ticked. The list is in title order, then by subscription number.
     - **The columns.** The ISSN, the title (linked to the subscription), the branch, the OPAC note, the staff note and the end date, with a "Renew" link for holders of "renew subscriptions".
     - **How many.** It shows at most 500 subscriptions, says how many match, and asks for an earlier date or a branch to see the others. Koha shows every one.
-    - **Renewing several.** Tick boxes and "Renew selected" renew the ticked subscriptions (item 9), for holders of "renew subscriptions". Each box carries the version the page read, so a subscription changed meanwhile is skipped. The page then says how many were renewed and lists those skipped, with the reason.
+    - **Renewing several.** Tick boxes and "Renew selected" take the ticked subscriptions to the preview of their renewal (item 9), for holders of "renew subscriptions".
     - **The address.** It carries the form (`ate`, `busca`, `biblioteca`, `vencidas`), so the list can be bookmarked.
 19. **The staff home.** For holders of "check expiry", the Serials card on the staff home shows a count of open subscriptions whose end date is in the next 30 days or already past. It links to the worklist with that date and "also show expired". The circulation counts sit inside their card's link, but the Serials card is not a link yet, so the count is the link. A count of zero shows nothing, and a failed count shows nothing either, since the home works without it. Koha has no such notice.
 
@@ -160,7 +160,7 @@ A subscription runs from its start date for a length, and the library renews it 
    - expired, about to expire and strictly expired for each length type and an irregular frequency, including an expired subscription that is also about to expire, and one with no issues (items 2 to 4);
    - the renewal form's rules and the end date it gives (items 6 and 7).
 2. Store:
-   - renewal (what changes and what stays), its refusals, and renewing several at once with the skipped ones (items 7 to 9);
+   - renewal (what changes and what stays), its refusals, and renewing several at once with those left as they are (items 7 to 9);
    - closing and reopening, with an issue stopped by hand before the closing (items 12 and 13);
    - the migration's permissions (item 14);
    - the suggestion when the setting is on and off (item 10).

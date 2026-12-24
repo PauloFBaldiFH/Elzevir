@@ -335,6 +335,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::NoticesPolicy => {
             WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
                 kind: NoticeTextKind::Hold,
+                language: None,
                 text: None,
             })
         }

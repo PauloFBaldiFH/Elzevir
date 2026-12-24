@@ -180,6 +180,7 @@ fn post(
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<Reduced> {
     let (at, amount) = (request.at.to_string(), request.amount);
+    let terms = (&request.at, policy);
     connection.execute(
         "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, item_id,
                                     branch_id, note, created_at, updated_at, send_id)
@@ -205,14 +206,10 @@ fn post(
     };
     offset(Some(credit), None, "CREATE", -amount.0)?;
     let handed = request.reduction == Reduction::Refund(RefundTo::Patron);
+    let mut items = Vec::new();
     if !handed && charge.outstanding >= amount {
-        settle(
-            connection,
-            credit,
-            amount,
-            &[(request.line.0, charge.outstanding)],
-            (&request.at, policy),
-        )?;
+        let owing = [(request.line.0, charge.outstanding)];
+        items = settle(connection, (credit, amount), &owing, terms)?.items;
         spent(connection, credit)?;
     } else {
         // A movement of zero ties the credit to the charge it is about, as Koha's does.
@@ -236,13 +233,7 @@ fn post(
         )?;
         let line = connection.last_insert_rowid();
         offset(None, Some(line), "CREATE", amount.0)?;
-        settle(
-            connection,
-            credit,
-            amount,
-            &[(line, amount)],
-            (&request.at, policy),
-        )?;
+        settle(connection, (credit, amount), &[(line, amount)], terms)?;
         spent(connection, credit)?;
         payout = Some(AccountLineId(line));
     }
@@ -250,6 +241,7 @@ fn post(
         credit: AccountLineId(credit),
         payout,
         owed: owed(connection, request.patron)?,
+        items,
     })
 }
 
@@ -279,7 +271,7 @@ pub(crate) fn cancel_whole(
         params![credit, -amount, at],
     )?;
     let charge = (line, Money(amount));
-    settle(connection, credit, charge.1, &[charge], terms)?;
+    settle(connection, (credit, charge.1), &[charge], terms)?;
     spent(connection, credit).map(drop)
 }
 

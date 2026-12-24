@@ -90,6 +90,7 @@ pub(crate) fn anonymize(
                     second_email = NULL, phone = NULL,
                     mobile_number = NULL, address = NULL, staff_note = NULL,
                     password_hash = NULL, password_set_by_staff = 0,
+                    notice_language = NULL,
                     reading_history = 0,
                     anonymized_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
                     row_version = row_version + 1
