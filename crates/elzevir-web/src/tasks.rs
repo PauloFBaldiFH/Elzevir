@@ -12,10 +12,13 @@ use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::staff::Permission;
 use elzevir_app::tasks::{
-    AskedRun, Behind, Cadence, RUNS_PER_PAGE, RunsAsk, RunsPage, Task, TaskHistory, TaskOutcome,
-    TaskPast, TaskReadError, TaskRun, TaskRunner, TaskSchedule, TaskSwitch, behind, next_run,
+    AskedRun, Behind, Cadence, IndexState, RUNS_PER_PAGE, RunsAsk, RunsPage, Task, TaskHistory,
+    TaskOutcome, TaskPast, TaskReadError, TaskRun, TaskRunner, TaskSchedule, TaskSwitch, behind,
+    next_run,
 };
-use elzevir_web_templates::{I18n, Notice, NoticeTab, RunLine, StaffTaskRuns, StaffTasks, TaskRow};
+use elzevir_web_templates::{
+    I18n, Notice, NoticeTab, RunLine, StaffTaskRuns, StaffTasks, TaskIndex, TaskRow,
+};
 use jiff::{Timestamp, Zoned};
 use serde::Deserialize;
 
@@ -90,7 +93,7 @@ impl Known {
     }
 
     fn behind(&self, now: &Zoned) -> Option<Behind> {
-        behind(self.switch, self.schedule, &self.past, now)
+        behind(self.task, self.switch, self.schedule, &self.past, now)
     }
 
     /// Whether the task is a daily one that was already done today.
@@ -102,15 +105,35 @@ impl Known {
         self.past
             .last
             .as_ref()
-            .is_some_and(|last| last.ended.is_none())
+            .is_some_and(|last| last.outcome.is_none())
     }
 }
 
-fn read_all(ports: &Ports) -> Result<Vec<Known>, TaskReadError> {
-    Task::ALL
-        .iter()
-        .map(|task| Known::read(ports, *task))
-        .collect()
+/// Every task, and how the search index follows the database.
+struct All {
+    tasks: Vec<Known>,
+    index: Option<IndexState>,
+}
+
+impl All {
+    fn read(ports: &Ports) -> Result<Self, TaskReadError> {
+        let tasks = Task::ALL.iter().map(|task| Known::read(ports, *task));
+        Ok(Self {
+            tasks: tasks.collect::<Result<_, _>>()?,
+            index: ports.runner.index(),
+        })
+    }
+
+    /// How many need attention (items 19 and 22).
+    fn behind(&self, now: &Zoned) -> u64 {
+        let tasks = self.tasks.iter().filter(|one| one.behind(now).is_some());
+        number(tasks.count() + usize::from(index_behind(self.index)))
+    }
+}
+
+/// Whether the search index needs attention: the last try failed, or nothing is known.
+fn index_behind(index: Option<IndexState>) -> bool {
+    index.is_none_or(|index| index.failed)
 }
 
 fn now(state: &AppState) -> Zoned {
@@ -166,30 +189,29 @@ async fn show(
     ports: Ports,
     asked: Option<(Task, AskedRun)>,
 ) -> Response {
-    let Ok(Ok(all)) = tokio::task::spawn_blocking(move || read_all(&ports)).await else {
+    let Ok(Ok(all)) = tokio::task::spawn_blocking(move || All::read(&ports)).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let now = now(state);
     let t = &state.inner.i18n;
     let notice = asked.map(|(task, ran)| {
         let next = all
+            .tasks
             .iter()
             .find(|known| known.task == task)
             .and_then(|known| next_run(task, known.schedule, &known.past, &now));
         answer(t, task, ran, next.as_ref())
     });
     let refused = notice.as_ref().is_some_and(|notice| notice.refused);
-    let behind = all
-        .iter()
-        .filter(|known| known.behind(&now).is_some())
-        .count();
     let mut response = render(&StaffTasks {
         t,
         csrf: &session.csrf,
         notice,
-        total: number(all.len()),
-        behind: number(behind),
-        rows: all.iter().map(|known| row(t, known, &now)).collect(),
+        // The index is one more thing the server does by itself.
+        total: number(all.tasks.len() + 1),
+        behind: all.behind(&now),
+        rows: all.tasks.iter().map(|known| row(t, known, &now)).collect(),
+        index: index_row(t, all.index),
     });
     if refused && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -201,13 +223,11 @@ async fn show(
 /// the history could not be read.
 pub(crate) async fn late_count(state: &AppState) -> Option<u64> {
     let ports = state.server.tasks.clone()?;
-    let all = tokio::task::spawn_blocking(move || read_all(&ports))
+    let all = tokio::task::spawn_blocking(move || All::read(&ports))
         .await
         .ok()?
         .ok()?;
-    let now = now(state);
-    let late = all.iter().filter(|known| known.behind(&now).is_some());
-    Some(number(late.count()))
+    Some(all.behind(&now(state)))
 }
 
 /// The filter and the page of a task's runs.
@@ -323,7 +343,11 @@ fn runs_page<'a>(
         ],
         range: (!page.runs.is_empty()).then(|| {
             t.get_numbers(
-                "task-runs-range",
+                if known.task.has_runs() {
+                    "task-runs-range"
+                } else {
+                    "task-runs-range-copies"
+                },
                 &[
                     ("first", number(first)),
                     ("last", number(first + page.runs.len() - 1)),
@@ -331,7 +355,11 @@ fn runs_page<'a>(
                 ],
             )
         }),
-        lines: page.runs.iter().map(|run| line(t, run, now)).collect(),
+        lines: page
+            .runs
+            .iter()
+            .map(|run| line(t, known.task, run, now))
+            .collect(),
         previous_url: (ask.page > 1).then(|| at_page(ask.page - 1)),
         next_url: (ask.page * RUNS_PER_PAGE < total).then(|| at_page(ask.page + 1)),
     }
@@ -370,7 +398,7 @@ fn did(t: &I18n, handled: u64, left_out: u64) -> String {
 
 /// How a run ended, in words.
 fn outcome(t: &I18n, run: &TaskRun) -> String {
-    t.get(match run.outcome() {
+    t.get(match run.outcome {
         Some(TaskOutcome::Done) => "task-done",
         Some(TaskOutcome::Failed) => "task-failed",
         Some(TaskOutcome::Interrupted) => "task-interrupted",
@@ -378,24 +406,27 @@ fn outcome(t: &I18n, run: &TaskRun) -> String {
     })
 }
 
-fn line(t: &I18n, run: &TaskRun, now: &Zoned) -> RunLine {
+fn line(t: &I18n, task: Task, run: &TaskRun, now: &Zoned) -> RunLine {
     RunLine {
         started: moment(t, run.started, now),
-        ended: run
-            .ended
-            .map(|(at, _)| moment(t, at, now))
-            .unwrap_or_default(),
+        ended: run.ended.map(|at| moment(t, at, now)).unwrap_or_default(),
         outcome: outcome(t, run),
-        did: match run.outcome() {
-            Some(TaskOutcome::Done) => did(t, run.handled, run.left_out),
+        did: match run.outcome {
+            Some(TaskOutcome::Done) if task.has_runs() => did(t, run.handled, run.left_out),
             _ => String::new(),
         },
-        asked_by: run
-            .asked_by
-            .as_deref()
-            .map_or_else(|| t.get("task-by-server"), ToOwned::to_owned),
+        asked_by: run.asked_by.as_deref().map_or_else(
+            || {
+                t.get(if task.has_runs() {
+                    "task-by-server"
+                } else {
+                    "task-by-unsaid"
+                })
+            },
+            ToOwned::to_owned,
+        ),
         attention: matches!(
-            run.outcome(),
+            run.outcome,
             Some(TaskOutcome::Failed | TaskOutcome::Interrupted)
         ),
     }
@@ -409,6 +440,9 @@ fn off_text(t: &I18n, task: Task) -> String {
         Task::LongOverdue => "task-off-long-overdue",
         Task::ReturnClaims => "task-off-return-claims",
         Task::BinPurge => "task-off-bin-purge",
+        Task::Covers => "task-off-covers",
+        Task::Backup => "task-off-backup",
+        Task::RemoteCopy => "task-off-remote-copy",
         _ => "task-off",
     })
 }
@@ -419,7 +453,7 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
         // A time that has just passed is the round going on.
         .filter(|next| next > now)
         .map(|next| moment(t, next.timestamp(), now));
-    let off = known.switch == TaskSwitch::Off;
+    let off = matches!(known.switch, TaskSwitch::Off | TaskSwitch::OnlyAsked);
     let last = match (&known.past.last, known.past.last_done) {
         (Some(run), _) => {
             let when = moment(t, run.started, now);
@@ -427,7 +461,7 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
                 "task-last",
                 &[("when", &when), ("outcome", &outcome(t, run))],
             );
-            if run.outcome() == Some(TaskOutcome::Done) {
+            if run.outcome == Some(TaskOutcome::Done) && known.task.has_runs() {
                 said = format!("{said} {}", did(t, run.handled, run.left_out));
             }
             if let Some(login) = &run.asked_by {
@@ -440,7 +474,11 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
         (None, None) => t.get("task-never"),
     };
     let behind = known.behind(now).map(|behind| match behind {
-        Behind::Failed => t.get("task-behind-failed"),
+        Behind::Failed => t.get(match known.task {
+            Task::Backup => "task-behind-failed-backup",
+            Task::RemoteCopy => "task-behind-failed-remote-copy",
+            _ => "task-behind-failed",
+        }),
         Behind::Since(day) => t.get_with("task-behind-since", "date", &shown(t, day)),
     });
     TaskRow {
@@ -453,17 +491,41 @@ fn row(t: &I18n, known: &Known, now: &Zoned) -> TaskRow {
         next: if off {
             off_text(t, known.task)
         } else {
-            next.unwrap_or_else(|| t.get("task-next-soon"))
+            next.unwrap_or_else(|| {
+                t.get(if known.task == Task::RemoteCopy {
+                    "task-next-remote-copy"
+                } else {
+                    "task-next-soon"
+                })
+            })
         },
         cadence: (!off).then(|| {
             t.get(match known.task.cadence() {
                 Cadence::Hourly => "task-hourly",
                 Cadence::Daily => "task-daily",
+                Cadence::Scheduled => "task-scheduled",
             })
         }),
         // No button that could only be refused.
         done_today: !off && known.done_today(now),
-        can_run: !off && !known.done_today(now) && !known.runs(),
+        can_run: known.switch != TaskSwitch::Off
+            // It follows the backup, and has no run of its own to ask for.
+            && known.task != Task::RemoteCopy
+            && !known.done_today(now)
+            && !known.runs(),
+    }
+}
+
+/// How the search index follows the database, in words (item 22).
+fn index_row(t: &I18n, index: Option<IndexState>) -> TaskIndex {
+    TaskIndex {
+        last: match index {
+            Some(IndexState { waiting, .. }) => {
+                t.get_numbers("task-index-waiting", &[("count", waiting)])
+            }
+            None => t.get("task-index-unread"),
+        },
+        behind: index_behind(index).then(|| t.get("task-index-behind")),
     }
 }
 
@@ -475,6 +537,9 @@ fn answer(t: &I18n, task: Task, ran: AskedRun, next: Option<&Zoned>) -> Notice {
         |next| moment(t, next.timestamp(), next),
     );
     let (refused, text) = match ran {
+        AskedRun::Ran(end) if end.done && !task.has_runs() => {
+            (false, t.get_with("task-ran-copy", "task", &name))
+        }
         AskedRun::Ran(end) if end.done => (
             false,
             t.get_texts(

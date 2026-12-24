@@ -424,6 +424,7 @@ mod tests {
             due: None,
             movement: Movement::default(),
             acquired_on: None,
+            source: None,
             opac_hidden: false,
         }
     }
