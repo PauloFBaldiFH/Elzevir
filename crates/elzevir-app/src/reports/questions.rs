@@ -7,7 +7,7 @@ use elzevir_domain::catalog::Money;
 use jiff::civil::Date;
 
 use super::compiler::Given;
-use super::definition::{Answer, Asked};
+use super::definition::Answer;
 
 /// Values of one list at most.
 pub const MAX_VALUES: usize = 10_000;
@@ -44,14 +44,15 @@ fn at(line: Option<usize>) -> String {
     line.map_or_else(String::new, |line| format!(" on line {line}"))
 }
 
-/// The values of one answer, from the fields of a form that have the name of the question.
+/// The values of one answer of this type, or of several, from the fields of a form that have
+/// the name of the question.
 /// A list that is typed is one field with a value on each line. `offered` has the numbers to
 /// pick from, for a question with a list to choose from.
 ///
 /// # Errors
 /// Returns the first mistake.
 pub fn read(
-    asked: Asked,
+    (answer, several): (Answer, bool),
     typed: &[&str],
     offered: Option<&[i64]>,
     mark: DecimalMark,
@@ -66,16 +67,16 @@ pub fn read(
     match written.len() {
         0 => return Err(Mistake::Missing),
         1 => {}
-        _ if !asked.several => return Err(Mistake::Several),
+        _ if !several => return Err(Mistake::Several),
         given if given > MAX_VALUES => return Err(Mistake::TooMany { given }),
         _ => {}
     }
-    let is_list = asked.several && offered.is_none();
+    let is_list = several && offered.is_none();
     written
         .into_iter()
         .map(|(line, value)| {
-            let given = value_of(asked.answer, value, mark).ok_or(Mistake::NotOne {
-                expected: asked.answer,
+            let given = value_of(answer, value, mark).ok_or(Mistake::NotOne {
+                expected: answer,
                 line: is_list.then_some(line),
             })?;
             match (&given, offered) {
@@ -107,16 +108,8 @@ mod tests {
     use super::*;
     use crate::reports::model::EntityId;
 
-    fn asked(field: &str, several: bool) -> Asked {
-        Asked {
-            answer: field_of(field).kind.answer(),
-            several,
-            field: field_of(field),
-            through: None,
-            part: None,
-            measure: None,
-            choice: None,
-        }
+    fn asked(field: &str, several: bool) -> (Answer, bool) {
+        (field_of(field).kind.answer(), several)
     }
 
     fn field_of(name: &str) -> &'static crate::reports::model::Field {
