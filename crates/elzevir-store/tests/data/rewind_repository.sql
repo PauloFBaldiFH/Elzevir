@@ -1,24 +1,25 @@
--- Undo migration 318 (the reports on a schedule).
+-- Undo migration 319 (the reports on a schedule).
 DROP TABLE report_scheduled_results;
 DROP TABLE report_schedules;
--- Undo migration 317 (the reports that answer by address).
+-- Undo migration 318 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 316 (the results of reports that are kept).
+-- Undo migration 317 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 315 (the groups of the reports of the institution; its columns go with
+-- Undo migration 316 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 314 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 315 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 313 (each renewal of a loan).
+-- Undo migration 314 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 313 (the languages of the OPAC, whose columns go with `appearance` below).
 -- Undo migration 312 (the message of a renewed enrolment). The rebuilt tables stay: run again,
 -- it gives the same ones.
 -- Undo migration 311 (the choices about staff accounts).
