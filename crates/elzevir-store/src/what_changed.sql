@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 335: the staff screens and the policy choices each version of this installation had
+-- 338: the staff screens and the policy choices each version of this installation had
 -- (docs/specs/operations/what-changed.md, items 1 to 5). Created only if missing, so the
 -- step can run again for fixtures that rebuild an older schema.
 CREATE TABLE IF NOT EXISTS release_photographs (

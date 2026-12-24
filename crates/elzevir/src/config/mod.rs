@@ -751,6 +751,9 @@ struct Printing {
     patron_cards: Option<PathBuf>,
     /// The receipt template, likewise (receipts.md, item 5).
     receipts: Option<PathBuf>,
+    /// The template of the statement that a patron owes nothing, likewise (discharge.md,
+    /// item 9).
+    discharges: Option<PathBuf>,
     /// The catalog card template, likewise (catalog-card.md, item 18).
     catalog_card: Option<PathBuf>,
     /// The template of a gift's agreement, likewise (gifts.md, item 35).
@@ -1336,6 +1339,7 @@ fn templates(data_dir: &Path, printing: &Printing) -> Result<elzevir_print::Temp
         spine_labels: template(data_dir, printing.spine_labels.as_deref())?,
         patron_cards: template(data_dir, printing.patron_cards.as_deref())?,
         receipts: template(data_dir, printing.receipts.as_deref())?,
+        discharges: template(data_dir, printing.discharges.as_deref())?,
         catalog_card: template(data_dir, printing.catalog_card.as_deref())?,
         gift_agreement: template(data_dir, printing.gift_agreement.as_deref())?,
         gift_thanks: template(data_dir, printing.gift_thanks.as_deref())?,
@@ -1654,7 +1658,7 @@ mod tests {
             &config,
             "[printing]\nspine_labels = \"etiquetas.typ\"\npatron_cards = \"cartoes.typ\"\n\
              receipts = \"recibo.typ\"\ngift_agreement = \"termo.typ\"\n\
-             gift_thanks = \"carta.typ\"\n",
+             gift_thanks = \"carta.typ\"\ndischarges = \"nada-consta.typ\"\n",
         )
         .unwrap();
         assert!(load(dir.path()).unwrap_err().contains("does not exist"));
@@ -1663,12 +1667,14 @@ mod tests {
         std::fs::write(dir.path().join("recibo.typ"), "#let z = 3").unwrap();
         std::fs::write(dir.path().join("termo.typ"), "#let u = 4").unwrap();
         std::fs::write(dir.path().join("carta.typ"), "#let v = 5").unwrap();
+        std::fs::write(dir.path().join("nada-consta.typ"), "#let w = 6").unwrap();
         let templates = load(dir.path()).unwrap().templates;
         assert_eq!(templates.spine_labels.as_deref(), Some("#let x = 1"));
         assert_eq!(templates.patron_cards.as_deref(), Some("#let y = 2"));
         assert_eq!(templates.receipts.as_deref(), Some("#let z = 3"));
         assert_eq!(templates.gift_agreement.as_deref(), Some("#let u = 4"));
         assert_eq!(templates.gift_thanks.as_deref(), Some("#let v = 5"));
+        assert_eq!(templates.discharges.as_deref(), Some("#let w = 6"));
     }
 
     #[test]

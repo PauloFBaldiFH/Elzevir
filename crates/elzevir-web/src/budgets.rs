@@ -60,13 +60,10 @@ pub(crate) fn changes_budgets(state: &AppState, session: &ActiveSession) -> bool
     state.budgets.is_some() && session.identity.can(Permission::Budgets)
 }
 
-/// The decimal mark of the page's language (spec item 10).
+/// The decimal mark of the page: the library's form of amounts, or the language's
+/// (spec item 10).
 pub(crate) fn decimal_mark(t: &I18n) -> DecimalMark {
-    if t.get("money-decimal-separator") == "," {
-        DecimalMark::Comma
-    } else {
-        DecimalMark::Point
-    }
+    t.forms().amount.decimal_mark(t.language())
 }
 
 /// An amount to the cent with the language's marks, thousands grouped: `1.234,56`.
@@ -80,23 +77,9 @@ pub(crate) fn balance_text(t: &I18n, balance: Balance) -> String {
     cents_text(t, balance.cents())
 }
 
-/// `cents` with the language's marks, thousands grouped.
+/// `cents` in the library's form, thousands grouped.
 fn cents_text(t: &I18n, cents: i128) -> String {
-    let (decimal, grouping) = match decimal_mark(t) {
-        DecimalMark::Comma => (',', '.'),
-        DecimalMark::Point => ('.', ','),
-    };
-    let sign = if cents < 0 { "-" } else { "" };
-    let cents = cents.unsigned_abs();
-    let whole = (cents / 100).to_string();
-    let mut grouped = String::with_capacity(whole.len() + whole.len() / 3);
-    for (index, digit) in whole.chars().enumerate() {
-        if index > 0 && (whole.len() - index).is_multiple_of(3) {
-            grouped.push(grouping);
-        }
-        grouped.push(digit);
-    }
-    format!("{sign}{grouped}{decimal}{:02}", cents % 100)
+    t.forms().amount.write(t.language(), cents)
 }
 
 /// An amount as a form field shows it: every decimal place kept, at least two, no

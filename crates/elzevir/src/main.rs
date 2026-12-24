@@ -992,6 +992,7 @@ fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_erasure_requests(Arc::clone(store) as _)
         .with_loan_notes(Arc::clone(store) as _)
         .with_return_claims(Arc::clone(store) as _)
+        .with_discharges(Arc::clone(store) as _)
         .with_policy_answers(Arc::clone(store) as _)
         .with_own_enrolments(Arc::clone(store) as _)
         .with_patron_batches(Arc::clone(store) as _)
@@ -1319,11 +1320,11 @@ impl Background {
         self,
         runtime: &tokio::runtime::Runtime,
         (works, store): (&Arc<task_works::Works>, &Arc<ElzevirStore>),
-        language: &str,
+        texts: I18n,
         (instance, control): (&str, &shutdown::Control),
     ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
-        let t = Arc::new(language_bundle(language)?);
-        let spoken = Arc::new(NoticeLanguages::of(language_bundle(language)?)?);
+        let t = Arc::new(texts.clone());
+        let spoken = Arc::new(NoticeLanguages::of(texts)?);
         let mut runs = works.spawn(runtime);
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(
@@ -1459,7 +1460,7 @@ fn serve_controlled(
                 loaded.phone.clone(),
             ),
         )?;
-        let runs = background.spawn(&runtime, (&works, &store), &settings.lang, ran_by)?;
+        let runs = background.spawn(&runtime, (&works, &store), app.state.texts(), ran_by)?;
         drop(works);
         let result = runtime.block_on(run_http(
             settings,
@@ -1470,9 +1471,7 @@ fn serve_controlled(
             operations.client(),
         ));
         // The run holds the store; it ends with the server, or is dropped with the runtime.
-        for run in runs {
-            run.abort();
-        }
+        runs.iter().for_each(tokio::task::JoinHandle::abort);
         drop(indexer);
         drop(listeners);
         // The protocol servers' records, the list of servers and the index, which asks what the

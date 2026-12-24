@@ -1,6 +1,13 @@
--- Undo migration 335 (what each version of the installation had).
+-- Undo migration 338 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;
+-- Undo migration 337 (the statements that a patron owes nothing; the columns of their choices
+-- go with `circulation_settings` below).
+DROP TABLE patron_discharges;
+-- Undo migration 336 (the interface preferences of the staff accounts).
+DROP TABLE staff_preferences;
+-- Undo migration 335 (how dates, times and amounts are written, whose columns go with
+-- `appearance` below).
 -- Undo migration 334 (the pickup branch a hold starts with).
 ALTER TABLE circulation_settings DROP COLUMN default_pickup;
 -- Undo migration 333 (the status an Item gets at the desk).

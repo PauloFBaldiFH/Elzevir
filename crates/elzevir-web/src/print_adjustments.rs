@@ -106,7 +106,7 @@ pub(crate) fn tabs(t: &I18n, session: &ActiveSession, current: &str) -> Vec<Prin
 
 /// The decimal separator of the page's language.
 pub(crate) fn separator(t: &I18n) -> char {
-    if t.get("money-decimal-separator") == "," {
+    if t.decimal_separator() == ',' {
         ','
     } else {
         '.'

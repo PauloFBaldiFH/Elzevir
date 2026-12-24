@@ -258,7 +258,7 @@ pub(crate) async fn account(
         cardnumber: account.cardnumber,
         branch_name: account.branch_name,
         category_name: account.category_name,
-        expires: account.expires.strftime("%d/%m/%Y").to_string(),
+        expires: crate::patrons::shown(t, account.expires),
         extra: account
             .extra_lines
             .iter()
