@@ -39,6 +39,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &TaskCommand) -> Result<WriteOutp
                 .map_err(StoreError::from)?;
             TaskOutput::Begun(TaskRunId(connection.last_insert_rowid()))
         }
+        // The copies have a history of their own (item 21); the audit log keeps who asked.
+        TaskCommand::AskCopy { task, .. } if task.has_runs() => {
+            return Err(refused(TaskRefusal::HasRuns));
+        }
+        TaskCommand::AskCopy { .. } => TaskOutput::Asked,
         TaskCommand::Finish { run, at, end } => {
             if !finish(connection, *run, *at, *end).map_err(StoreError::from)? {
                 return Err(refused(TaskRefusal::NotOpen));
@@ -165,7 +170,8 @@ fn run(row: &Row<'_>) -> rusqlite::Result<TaskRun> {
     Ok(TaskRun {
         day: parsed(row, 0)?,
         started,
-        ended: ended.zip(outcome),
+        ended,
+        outcome,
         handled: count(4)?,
         left_out: count(5)?,
         asked_by: row.get(6)?,
