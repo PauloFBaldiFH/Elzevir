@@ -27,8 +27,9 @@ use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRu
 use crate::fine::{FineSettings, FinesCalendar};
 use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
-use crate::hold::HoldSettings;
+use crate::hold::{HoldPickup, HoldSettings};
 use crate::hold_pickup::MovableStatuses;
+use crate::holds_to_pull::PullLoss;
 use crate::loan_counts::LoanCountFields;
 use crate::lost_item::LostSettings;
 use crate::notice::{NoticeSettings, OverdueRestrictionEnd};
@@ -210,6 +211,8 @@ pub struct CirculationRow {
     pub allow_held_item_checkout: Option<bool>,
     /// `circulation.loans.barcode_filter` (Koha: `itemBarcodeInputFilter`).
     pub barcode_filter: Option<BarcodeFilter>,
+    /// `circulation.holds.default_pickup` (Koha: `DefaultHoldPickupLocation`).
+    pub default_pickup: Option<HoldPickup>,
     /// `circulation.desk_blocks.block_withdrawing_when` (Koha:
     /// `PreventWithdrawingItemsStatus`).
     pub block_withdrawing_when: Option<WithdrawalBlocks>,
@@ -392,6 +395,12 @@ pub struct CirculationRow {
     /// `circulation.lost_items.update_item_lost_status_when_writeoff` (Koha:
     /// `UpdateItemLostStatusWhenWriteoff`).
     pub update_item_lost_status_when_writeoff: Option<u32>,
+    /// `circulation.holds.can_mark_holds_to_pull_as_lost` (Koha:
+    /// `CanMarkHoldsToPullAsLost`).
+    pub can_mark_holds_to_pull_as_lost: Option<PullLoss>,
+    /// `circulation.holds.update_item_when_lost_from_hold_list` (Koha: `itemlost` in
+    /// `UpdateItemWhenLostFromHoldList`).
+    pub update_item_when_lost_from_hold_list: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -425,6 +434,7 @@ impl CirculationRow {
         renew_when_copies_fill_holds: None,
         allow_held_item_checkout: None,
         barcode_filter: None,
+        default_pickup: None,
         block_withdrawing_when: None,
         overdue_restriction_end: None,
         auto_use_credits: None,
@@ -496,6 +506,8 @@ impl CirculationRow {
         clean_up_return_claims_days: None,
         update_item_lost_status_when_paid: None,
         update_item_lost_status_when_writeoff: None,
+        can_mark_holds_to_pull_as_lost: None,
+        update_item_when_lost_from_hold_list: None,
         row_version: 0,
     };
 
@@ -577,6 +589,7 @@ pub struct CirculationPolicy {
     renew_when_copies_fill_holds: Resolved<bool>,
     allow_held_item_checkout: Resolved<bool>,
     barcode_filter: Resolved<BarcodeFilter>,
+    default_pickup: Resolved<HoldPickup>,
     block_withdrawing_when: Resolved<WithdrawalBlocks>,
     overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
@@ -624,6 +637,7 @@ pub struct CirculationPolicy {
     loan_count_fields: Resolved<LoanCountFields>,
     return_claims: ReturnClaimChoices,
     settled_loss: SettledLossChoices,
+    pull_loss: PullLossChoices,
     renewal_base: Resolved<RenewalBase>,
     automatic_renewal_base: Resolved<RenewalBase>,
     automatic_renewal_notices: Resolved<bool>,
@@ -924,6 +938,28 @@ impl SettledLossChoices {
     }
 }
 
+/// What the staff may say of an Item not found on the shelf, by the library's choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct PullLossChoices {
+    allowed: Resolved<PullLoss>,
+    status: Resolved<u32>,
+}
+
+impl PullLossChoices {
+    const fn resolve(row: &CirculationRow) -> Self {
+        Self {
+            allowed: saved_or_koha(
+                row.saved(row.can_mark_holds_to_pull_as_lost),
+                PullLoss::DoNotAllow,
+            ),
+            status: saved_or_koha(
+                row.saved(row.update_item_when_lost_from_hold_list),
+                koha_whole_number(ChoiceKey::UpdateItemWhenLostFromHoldList),
+            ),
+        }
+    }
+}
+
 /// The choices about the money of a lost Item, resolved.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct LostItemChoices {
@@ -981,6 +1017,20 @@ pub(crate) const fn koha_whole_number(choice: ChoiceKey) -> u32 {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::Options { .. }
         | ChoiceType::OptionSet { .. } => 0,
+    }
+}
+
+/// The value a new Koha installation has for `DefaultHoldPickupLocation`, from the registry.
+const fn koha_default_pickup() -> HoldPickup {
+    match ChoiceKey::DefaultPickup.info().value {
+        ChoiceType::Options { koha_default, .. } => match HoldPickup::from_koha(koha_default) {
+            Some(value) => value,
+            None => HoldPickup::Desk,
+        },
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => HoldPickup::Desk,
     }
 }
 
@@ -1215,6 +1265,7 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::RenewWhenCopiesFillHolds),
             ),
             barcode_filter: saved_or_koha(row.saved(row.barcode_filter), koha_barcode_filter()),
+            default_pickup: saved_or_koha(row.saved(row.default_pickup), koha_default_pickup()),
             allow_held_item_checkout: saved_or_koha(
                 row.saved(row.allow_held_item_checkout),
                 koha_boolean(ChoiceKey::AllowHeldItemCheckout),
@@ -1269,6 +1320,7 @@ impl CirculationPolicy {
             event_notices: EventNoticeChoices::resolve(row),
             return_claims: ReturnClaimChoices::resolve(row),
             settled_loss: SettledLossChoices::resolve(row),
+            pull_loss: PullLossChoices::resolve(row),
             print_notices_max_lines: saved_or_koha(
                 row.saved(row.print_notices_max_lines),
                 koha_whole_number(ChoiceKey::PrintNoticesMaxLines),
@@ -1939,6 +1991,20 @@ impl CirculationPolicy {
         self.settled_loss.written_off
     }
 
+    /// Whether the list of holds to pull marks an Item as lost (Koha:
+    /// `CanMarkHoldsToPullAsLost`, `do_not_allow`).
+    #[must_use]
+    pub const fn can_mark_holds_to_pull_as_lost(&self) -> Resolved<PullLoss> {
+        self.pull_loss.allowed
+    }
+
+    /// The lost status that list gives, 0 for the first one (Koha:
+    /// `UpdateItemWhenLostFromHoldList`, empty).
+    #[must_use]
+    pub const fn update_item_when_lost_from_hold_list(&self) -> Resolved<u32> {
+        self.pull_loss.status
+    }
+
     /// Where a renewal's new period starts (Koha: `ManualRenewalPeriodBase`, `date_due`).
     #[must_use]
     pub const fn renewal_base(&self) -> Resolved<RenewalBase> {
@@ -2095,6 +2161,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn barcode_filter(&self) -> Resolved<BarcodeFilter> {
         self.barcode_filter
+    }
+
+    /// The pickup branch the hold form of the desk starts with (Koha:
+    /// `DefaultHoldPickupLocation`, the desk's own).
+    #[must_use]
+    pub const fn default_pickup(&self) -> Resolved<HoldPickup> {
+        self.default_pickup
     }
 
     /// What keeps an Item from being withdrawn (Koha: `PreventWithdrawingItemsStatus`,

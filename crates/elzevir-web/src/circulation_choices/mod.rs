@@ -318,13 +318,7 @@ fn counts(t: &I18n, key: &str, now: u64, after: u64, value: &str) -> String {
 fn last_text(t: &I18n, choice: ChoiceKey, last: &LastChange) -> (String, String) {
     let when = last.at.as_deref().map_or_else(
         || t.get("history-unknown-time"),
-        |at| {
-            format!(
-                "{} {} UTC",
-                at.get(..10).unwrap_or(at),
-                at.get(11..16).unwrap_or("")
-            )
-        },
+        |at| crate::patrons::logged_text(t, at),
     );
     let who = last
         .actor
@@ -468,6 +462,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::RenewWhenCopiesFillHolds => row.renew_when_copies_fill_holds.is_some(),
         ChoiceKey::AllowHeldItemCheckout => row.allow_held_item_checkout.is_some(),
         ChoiceKey::BarcodeFilter => row.barcode_filter.is_some(),
+        ChoiceKey::DefaultPickup => row.default_pickup.is_some(),
         ChoiceKey::BlockWithdrawingWhen => row.block_withdrawing_when.is_some(),
         ChoiceKey::OverdueRestrictionEnd => row.overdue_restriction_end.is_some(),
         ChoiceKey::AutoUseCredits => row.auto_use_credits.is_some(),
@@ -515,6 +510,10 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ClaimReturnedTermDays => row.claim_returned_term_days.is_some(),
         ChoiceKey::ClaimReturnedWarningThreshold => row.claim_returned_warning_threshold.is_some(),
         ChoiceKey::CleanUpReturnClaimsDays => row.clean_up_return_claims_days.is_some(),
+        ChoiceKey::CanMarkHoldsToPullAsLost => row.can_mark_holds_to_pull_as_lost.is_some(),
+        ChoiceKey::UpdateItemWhenLostFromHoldList => {
+            row.update_item_when_lost_from_hold_list.is_some()
+        }
         ChoiceKey::UpdateItemLostStatusWhenPaid => row.update_item_lost_status_when_paid.is_some(),
         ChoiceKey::UpdateItemLostStatusWhenWriteoff => {
             row.update_item_lost_status_when_writeoff.is_some()

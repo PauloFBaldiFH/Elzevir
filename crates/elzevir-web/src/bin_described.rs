@@ -18,9 +18,10 @@ use elzevir_web_templates::{BinDescribedItem, BinDescribedPage, I18n};
 
 use crate::bin_pages::{
     PATH, admitted, answer, detail, key, known_as, nothing_left, parse_key, refusal_text,
-    restore_form, shown, who, withheld,
+    restore_form, who, withheld,
 };
 use crate::block_deletion::number_text;
+use crate::patrons::logged_text;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -116,7 +117,7 @@ fn page<'a>(
         about: t.get_texts(
             "bin-deletion-about",
             &[
-                ("when", &shown(&found.at)),
+                ("when", &logged_text(t, &found.at)),
                 ("who", &who(t, found.by.as_deref())),
             ],
         ),
@@ -136,7 +137,7 @@ fn page<'a>(
                 id: item.block.entity.id,
                 title: known_as(t, &item.block, true),
                 detail: detail(&item.block),
-                when: shown(&item.at),
+                when: logged_text(t, &item.at),
                 chosen: item.with_record,
             })
             .collect(),
