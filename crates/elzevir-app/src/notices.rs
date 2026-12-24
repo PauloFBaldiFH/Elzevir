@@ -8,7 +8,6 @@ use elzevir_domain::notice_text::NoticeText;
 use elzevir_domain::suggestion::SuggestionDecision;
 use jiff::Zoned;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
 use crate::account_messages::PaymentAbout;
@@ -220,6 +219,9 @@ pub enum NoticeAbout {
     /// The patron's enrolment ends on this day
     /// (docs/specs/circulation/expiry-notices.md).
     EnrolmentEnding(Date),
+    /// The patron renewed their own enrolment, which now ends on this day
+    /// (docs/specs/circulation/self-renewal.md, item 13).
+    EnrolmentRenewed(Date),
     /// The library cancelled the patron's hold (docs/specs/circulation/holds.md, item 24).
     HoldCancelled(CancelledHoldAbout),
     /// The patron has a new account, with this card number
@@ -337,13 +339,13 @@ pub trait NoticeQueue: Send + Sync {
     /// When storage fails.
     fn center(&self, ask: &NoticeAsk) -> Result<NoticesPage, NoticeQueueError>;
 
-    /// When each daily run of circulation last went through, by the days of `zone`
-    /// (docs/specs/circulation/notices.md, item 48).
+    /// When each daily run of circulation last went through (docs/specs/circulation/notices.md,
+    /// item 48).
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn runs(&self, zone: &TimeZone) -> Result<Vec<DailyRun>, NoticeQueueError>;
+    fn runs(&self) -> Result<Vec<DailyRun>, NoticeQueueError>;
 }
 
 /// A channel to the phone (docs/specs/circulation/message-preferences.md, item 15).

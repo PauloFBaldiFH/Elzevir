@@ -42,6 +42,7 @@ mod entity_history;
 mod entries;
 mod hold_cancellation_requests;
 mod hold_pickup_change;
+mod holds_filled_at_checkin;
 mod item_history;
 mod manual_entry_page;
 mod opac_item_holds;
@@ -56,6 +57,7 @@ mod payment_sent_again;
 mod refusal_pages;
 mod report_favorites;
 mod report_questions;
+mod return_claims_page;
 mod shelf_sessions;
 mod store_access;
 mod title_history;
@@ -924,6 +926,7 @@ fn late_return(data: &Path, ana: i64) {
             at: at("2026-11-19T10:00:00-03:00"),
             returned: None,
             at_desk: false,
+            fill_hold: false,
         })),
     );
     store.shutdown().unwrap();

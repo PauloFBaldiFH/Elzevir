@@ -6,7 +6,7 @@ use super::*;
 
 /// Three books with barcodes `B1`, `B2` and `B3`: one with a volume and a number on its
 /// spine, one with two classification numbers, and one with none.
-fn books(data: &Path) {
+pub(super) fn books(data: &Path) {
     library(data);
     let path = data.join("elzevir.db");
     let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
