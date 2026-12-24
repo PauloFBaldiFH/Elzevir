@@ -41,6 +41,7 @@ use crate::{AppState, render, staff::current_session};
 mod inspection;
 mod library;
 mod mixed;
+mod recipe_columns;
 mod recipe_links;
 mod recipe_patrons;
 mod recipe_propose;
