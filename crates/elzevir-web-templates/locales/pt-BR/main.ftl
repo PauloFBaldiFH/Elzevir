@@ -237,6 +237,10 @@ hub-pending-unrecorded-headings = { $count ->
     [one] 1 cabeçalho sem registro de autoridade
    *[other] { $count } cabeçalhos sem registro de autoridade
 }
+hub-pending-headings-to-link = { $count ->
+    [one] 1 cabeçalho a ligar ao seu registro de autoridade
+   *[other] { $count } cabeçalhos a ligar aos seus registros de autoridade
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
@@ -1478,6 +1482,23 @@ choice-claim-returned-charge-fee-charge = Sempre
 choice-claim-returned-charge-fee-no_charge = Nunca enquanto o livro é procurado
 choice-claim-returned-lost-value = Qual número de situação de perdido o exemplar recebe quando o leitor diz que já o devolveu? Zero usa o número 1.
 choice-claim-returned-lost-value-search = alegação, devolvido, já devolvi, perdido, situação, número, ClaimReturnedLostValue
+choice-claim-returned-term-days = Quando o leitor diz que devolveu, depois de quantos dias o livro ainda procurado é dado por perdido? Zero espera pela equipe.
+choice-claim-returned-term-days-search = alegação, devolvido, já devolvi, perdido, dias, prazo, desistir
+choice-claim-returned-term-days-no-origin = O Koha não tem preferência para isto: lá a alegação fica aberta até alguém resolvê-la.
+choice-claim-returned-warning-threshold = Acima de quantas alegações de devolução a ficha do leitor avisa? Zero avisa já na primeira.
+choice-claim-returned-warning-threshold-search = alegação, devolvido, já devolvi, aviso, muitas, limite, ClaimReturnedWarningThreshold
+choice-clean-up-return-claims-days = Por quantos dias uma alegação de devolução encerrada é guardada? Zero guarda sempre.
+choice-clean-up-return-claims-days-search = alegação, devolvido, já devolvi, apagar, dias, guardar, limpeza, CleanUpDatabaseReturnClaims
+choice-preview-claims-to-give-up = { $claims ->
+        [0] Nenhuma alegação aberta será dada por perdida na próxima execução.
+        [one] 1 alegação aberta será dada por perdida na próxima execução: o empréstimo termina e a perda é cobrada do leitor.
+       *[other] { $claims } alegações abertas serão dadas por perdidas na próxima execução: os empréstimos terminam e a perda é cobrada dos leitores.
+    }
+choice-preview-claims-to-forget = { $claims ->
+        [0] Nenhuma alegação encerrada será apagada na próxima execução.
+        [one] 1 alegação encerrada será apagada na próxima execução, de vez.
+       *[other] { $claims } alegações encerradas serão apagadas na próxima execução, de vez.
+    }
 choice-preview-prints-shortened = { $waiting ->
     [0] Nenhum aviso de atraso espera impressão agora.
     [one] De { $waiting } aviso de atraso que espera impressão agora, { $shortened } listaria só parte dos exemplares.
@@ -2113,13 +2134,6 @@ notice-center-runs = { $late ->
     [one] Rodadas do dia: 1 ainda não rodou hoje.
    *[other] Rodadas do dia: { $late } ainda não rodaram hoje.
 }
-notice-center-run-overdue-notices = Avisos de atraso
-notice-center-run-due-notices = Avisos antes e no dia do vencimento
-notice-center-run-renewals = Renovações automáticas
-notice-center-run-expiry-notices = Avisos de inscrição perto do fim
-notice-center-run-hold-reminders = Lembretes de reserva que ainda espera
-notice-center-run-fines = Multas
-notice-center-run-holds = Reservas vencidas
 notice-center-run-never = Nunca rodou.
 notice-center-run-off = Desligada nesta biblioteca: a reserva não retirada espera até a equipe cancelar. Quem cuida do servidor liga com expire_waiting na seção [circulation.holds] do elzevir.toml.
 notice-center-run-off-choice = Desligada nesta biblioteca: o número de dias é zero. Quem administra a biblioteca liga em Administração, Escolhas de política.
@@ -2181,6 +2195,110 @@ notice-center-refused-not-waiting = Nenhuma reserva deste lembrete ainda espera 
 notice-center-pages = Páginas da lista
 notice-center-previous = Página anterior
 notice-center-next = Próxima página
+# What the server does by itself (docs/specs/operations/tasks.md).
+tasks-title = Tarefas automáticas
+tasks-intro = O que o servidor faz sozinho enquanto está ligado: quando fez pela última vez, com que resultado e quando faz de novo.
+tasks-total = { $count ->
+    [one] 1 tarefa.
+   *[other] { $count } tarefas.
+}
+tasks-behind = { $count ->
+    [one] 1 precisa de atenção.
+   *[other] { $count } precisam de atenção.
+}
+tasks-task = Tarefa
+tasks-last = Última vez
+tasks-next = Próxima vez
+tasks-run-now = Executar agora
+task-hourly = A cada hora
+task-daily = Uma vez por dia
+task-next-soon = Em poucos minutos
+task-never = Ainda não rodou desde que o histórico começou.
+task-last-day = Feita em { $date }.
+task-last = { $when }: { $outcome }.
+task-done = concluída
+task-failed = falhou
+task-interrupted = interrompida, porque o servidor parou no meio
+task-running = rodando
+task-handled = { $count ->
+    [0] Não havia nada a fazer.
+    [one] Tratou 1 registro.
+   *[other] Tratou { $count } registros.
+}
+task-left-out = { $count ->
+    [one] Teve de deixar 1 de fora.
+   *[other] Teve de deixar { $count } de fora.
+}
+task-asked-by = A pedido de { $login }.
+task-by-server = O servidor
+task-done-today = Já feita hoje
+task-behind-failed = A última tentativa falhou. O servidor tenta de novo a cada hora. Próximo passo: use “Executar agora”; se falhar outra vez, mostre isto a quem cuida do servidor.
+task-behind-since = Não é feita desde { $date }. Próximo passo: use “Executar agora”; se não der certo, mostre isto a quem cuida do servidor.
+task-off = Desligada nesta biblioteca.
+task-off-age-moves = Desligada nesta biblioteca: quem passou da idade da categoria espera a equipe mudar. A escolha fica em Administração, Escolhas de política.
+task-off-return-claims = Desligada nesta biblioteca: a alegação de devolução espera a equipe resolver, e as encerradas ficam guardadas. As escolhas ficam em Administração, Escolhas de política.
+task-off-long-overdue = Desligada nesta biblioteca: o empréstimo muito atrasado continua aberto. Quem cuida do servidor liga com days na seção [circulation.long_overdue] do elzevir.toml.
+task-off-bin-purge = Desligada: nada da lixeira é apagado para sempre sozinho. Depois de ligada, ou de mudar o prazo, espera um dia para começar. A escolha fica em Administração, Prazo da lixeira.
+task-ran = { $task }: concluída agora. { $did }
+task-goes-on = { $task }: começou e continua rodando. Abra esta página de novo em alguns minutos para ver como terminou.
+task-ran-and-failed = { $task }: começou e falhou. O motivo está no registro do servidor. Próximo passo: espere alguns minutos e tente de novo; se falhar outra vez, mostre isto a quem cuida do servidor.
+task-refused-today = { $task }: já foi feita hoje, por isso não rodou de novo. Esta tarefa roda uma vez por dia, e isso evita que alguém receba o mesmo aviso duas vezes. Próxima vez: { $next }.
+task-refused-off = { $task }: nada rodou. { $why }
+task-refused-running = { $task }: já está rodando neste momento, por isso não começou outra vez. Próximo passo: abra esta página de novo em alguns minutos.
+task-refused-busy = { $task }: nada rodou, porque o servidor não conseguiu gravar o início. Próximo passo: espere um minuto e tente de novo.
+task-runs-back = Voltar às tarefas automáticas
+task-runs-which = Quais execuções
+task-runs-every = Todas
+task-runs-eventful = Só as que fizeram algo ou falharam
+task-runs-range = Execuções { $first } a { $last } de { $total }, as mais novas primeiro. O histórico guarda 90 dias.
+task-runs-empty = Nenhuma execução aqui por enquanto.
+task-runs-started = Começou
+task-runs-ended = Terminou
+task-runs-outcome = Resultado
+task-runs-did = O que fez
+task-runs-asked-by = Quem pediu
+task-runs-history = Histórico: quem mandou rodar esta tarefa
+trail-task-about = { $name }: quem mandou rodar
+trail-task-back = Voltar à tarefa
+trail-tasks-run-now = Mandou rodar a tarefa
+hub-pending-late-tasks = { $count ->
+    [one] 1 tarefa automática precisa de atenção
+   *[other] { $count } tarefas automáticas precisam de atenção
+}
+task-name-fines = Multas
+task-about-fines = Calcula as multas dos empréstimos atrasados, no valor de hoje.
+task-name-expired-holds = Reservas vencidas
+task-about-expired-holds = Cancela as reservas que esperaram além do último dia de retirada.
+task-name-suspended-holds = Reservas suspensas
+task-about-suspended-holds = Devolve à fila as reservas cuja suspensão terminou.
+task-name-auto-renewals = Renovações automáticas
+task-about-auto-renewals = Renova os empréstimos marcados para renovação automática.
+task-name-overdue-notices = Avisos de atraso
+task-about-overdue-notices = Prepara os avisos dos empréstimos em atraso.
+task-name-due-notices = Avisos antes e no dia do vencimento
+task-about-due-notices = Prepara os lembretes dos empréstimos perto de vencer.
+task-name-expiry-notices = Avisos de inscrição perto do fim
+task-about-expiry-notices = Avisa os leitores que a inscrição está perto do fim.
+task-name-hold-reminders = Lembretes de reserva que ainda espera
+task-about-hold-reminders = Lembra os leitores de uma reserva que espera a retirada.
+task-name-long-overdue = Atraso muito longo
+task-about-long-overdue = Marca como perdidos os exemplares com atraso muito longo.
+task-name-return-claims = Alegações de devolução
+task-about-return-claims = Dá por perdidos os exemplares cuja alegação de devolução passou do prazo e apaga as encerradas que passaram dos dias de guarda.
+task-name-account-closing = Contas a encerrar
+task-about-account-closing = Encerra as contas de quem recusou a política de privacidade, depois do prazo para mudar de ideia.
+task-name-age-moves = Categoria pela idade
+task-about-age-moves = Passa para a categoria seguinte os leitores que cresceram além da idade da sua.
+task-name-patrons-retention = Guarda de dados dos leitores
+task-about-patrons-retention = Retira os dados de leitores que passaram do prazo de guarda da biblioteca.
+task-name-serials-late = Fascículos atrasados
+task-about-serials-late = Marca como atrasados os fascículos que não chegaram.
+task-name-unused-images = Imagens sem uso
+task-about-unused-images = Retira as imagens que nenhuma notícia ou página do portal usa.
+task-name-bin-purge = Lixeira
+task-about-bin-purge = Apaga para sempre o que passou do prazo da lixeira.
+task-name-import-batches = Lotes de importação
+task-about-import-batches = Retira os lotes de importação que ninguém concluiu e que passaram do prazo.
 patron-notices-title = Avisos enviados
 patron-notices-all = Todos os avisos deste leitor, para ver e enviar de novo
 print-notices-title = Avisos impressos
@@ -5242,6 +5360,15 @@ return-claims-total = { $count ->
         [one] 1 alegação
        *[other] { $count } alegações
     }, { $open } em aberto
+return-claims-warning = { $count ->
+        [one] Este leitor já disse uma vez ter devolvido um livro.
+       *[other] Este leitor já disse { $count } vezes ter devolvido um livro.
+    }
+return-claims-see = Ver as alegações
+return-claims-term = { $days ->
+        [one] A alegação ainda aberta depois de 1 dia é dada por perdida sozinha.
+       *[other] A alegação ainda aberta depois de { $days } dias é dada por perdida sozinha.
+    }
 return-claims-new = O leitor diz que já devolveu um livro
 return-claims-no-loans = Nenhum empréstimo deste leitor pode receber alegação: não há nenhum, ou todos já têm a sua.
 return-claims-hint = O empréstimo continua aberto e a multa para de crescer enquanto o livro é procurado. Quando o livro aparece num balcão ou num inventário, a alegação se encerra sozinha, a favor do leitor.
@@ -8710,6 +8837,7 @@ staff-profile-last-administrator = Nenhuma conta ficaria com a permissão de per
 staff-permission-staff_interface = Interface da equipe
 staff-permission-assistant = Assistente: perguntar sobre o acervo com as suas palavras
 staff-permission-system = Sistema: relatório da troca do Koha, cópias anteriores e a Central de IA
+staff-permission-tasks = Tarefas automáticas: o que o servidor faz sozinho, e mandar rodar uma agora
 staff-permission-circulation_policy = Política de circulação: regras de empréstimo, renovação e reserva, calendário e limites de transferência
 staff-permission-money_policy = Dinheiro e bloqueios de leitores: multas, tarifas, suspensões, limites de débito e motivos de exceção
 staff-permission-privacy_policy = Política de privacidade: quanto tempo um atendimento em andamento fica em uma tela parada
@@ -8777,6 +8905,7 @@ staff-permission-basket_groups = Grupos de cestas: agrupar cestas fechadas, impr
 staff-permission-about-staff_interface = Entrar e ver o catálogo, os relatórios de toda a instituição e o mural interno. Toda conta que trabalha precisa dela.
 staff-permission-about-assistant = Abre a conversa ao lado das telas, depois que a biblioteca a liga na Central de IA. O que a pessoa escreve e o que se acha no acervo vão para o provedor de IA da biblioteca, e cada pergunta conta nos limites do dia. Não mostra nada que a conta já não pudesse ver, nem leitores.
 staff-permission-about-system = Abre o relatório da troca a partir do Koha e o relatório de memória, e muda as escolhas de "Equipe e acesso", como quem pode mudar as contas que têm esta permissão. Não muda outra regra nem mostra leitor.
+staff-permission-about-tasks = Mostra quando rodaram as multas, os avisos, as renovações e as outras tarefas do servidor, e permite mandar rodar uma agora. Uma tarefa já feita hoje não roda duas vezes.
 staff-permission-about-circulation_policy = Abre Regras de circulação, Escolhas de política, Calendário da biblioteca e Limites de transferência. Risco: uma mudança vale para todo empréstimo feito dali em diante.
 staff-permission-about-money_policy = Em Regras de circulação e Escolhas de política, muda o que é cobrado e o que impede um leitor; também a matriz de impedimentos e os motivos de exceção. Risco: um valor errado cobra ou bloqueia leitores.
 staff-permission-about-privacy_policy = Em Escolhas de política, muda as escolhas de privacidade, como o tempo que um atendimento em andamento no balcão dura sem atividade. Não mostra leitores.
@@ -10155,6 +10284,7 @@ assistant-lost-patrons = Não foi possível ler os leitores. Tente de novo daqui
 assistant-patrons-off = A biblioteca não aceita perguntas sobre leitores no assistente. Quem cuida da Central de IA pode mudar isso.
 assistant-failed-patrons = O assistente só responde sobre leitores a quem pode operar o balcão de circulação. Quem cuida dos perfis da equipe pode dar essa permissão.
 assistant-failed-cataloguing = O assistente só prepara mudanças em registros para quem pode catalogar. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-failed-reports = O assistente só procura relatórios para quem pode usar o Estúdio de relatórios. Quem cuida dos perfis da equipe pode dar essa permissão.
 assistant-patron-loans = { $loans ->
     [0] Nenhum empréstimo
     [one] 1 empréstimo
@@ -10312,6 +10442,13 @@ assistant-found = { $count ->
 }
 assistant-approximate = Só foram achadas palavras de grafia parecida.
 assistant-open-search = Abrir na pesquisa
+assistant-report = Relatório achado pelo assistente
+assistant-report-own = Dos seus relatórios
+assistant-report-received = Compartilhado com você
+assistant-report-ready = Relatório pronto: pegue a sua cópia na página que abre
+assistant-report-blank = você responde na página
+assistant-report-open = Abrir o relatório
+assistant-report-not-run = Nada foi rodado. Confira as respostas e rode na página dele.
 assistant-empty = Escreva uma pergunta.
 assistant-too-long = A pergunta está longa demais. Ela pode ter até { $limit } caracteres.
 assistant-busy = A pergunta anterior ainda está sendo respondida. Espere terminar.
@@ -10450,7 +10587,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. Quando ela pede um relatório, envia os nomes dos relatórios que ela pode abrir e do que cada um mostra e pergunta, com listas curtas de escolha, como a das unidades, e nunca uma linha de um relatório. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens do livro que o catalogador escolher, de páginas ou capas.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.

@@ -189,7 +189,9 @@ impl TrailReader for ElzevirStore {
             AuditEntity::CirculationPolicy => "SELECT name FROM circulation_policies WHERE id = ?1",
             AuditEntity::PatronCategory => "SELECT name FROM patron_categories WHERE id = ?1",
             // One entity each, always there: its heading needs no name.
-            AuditEntity::CirculationRules | AuditEntity::Settings => "SELECT '' WHERE ?1 > 0",
+            AuditEntity::CirculationRules | AuditEntity::Settings | AuditEntity::Task => {
+                "SELECT '' WHERE ?1 > 0"
+            }
             _ => return Ok(None),
         };
         self.readers()
