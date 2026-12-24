@@ -87,6 +87,17 @@ pub struct Keys {
     pub heads: Key,
 }
 
+/// The numbers of the records a report lists, to be sent to a tool.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listed {
+    /// The first of them, in the order of the report.
+    pub numbers: Vec<i64>,
+    /// How many the report lists.
+    pub total: u64,
+    /// The names of the personal fields of a patron its filter or its order read.
+    pub personal: Vec<&'static str>,
+}
+
 /// Why there is no page.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum RunError {
