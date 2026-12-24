@@ -1204,3 +1204,42 @@ Parity: `livre`. Evidence (N2): the parts of a row not saved yet in
 three screens on the running server in `crates/elzevir/tests/catalog_settings_page/spine.rs`;
 the drawing that follows the chosen number in Chromium and Firefox in
 `e2e/call-number-apply.mjs`.
+
+## 41. Checking the numbers of the collection (CN-16 part 1)
+
+A library that starts to use profiles already has thousands of numbers. "Check call numbers"
+compares them with the numbers the profiles would give. **It never changes one.**
+
+1. **Which Items.** The list of the [Item batches](item-batches.md): barcodes, Item numbers, a
+   file, or a search of the Items opened as a batch, with its filters of branch, collection and
+   record quality. At most 1,000 at a time (item 4 there). It needs the cataloging permission.
+2. **Which profile.** The one each Item takes by its branch and collection (section 6), or one
+   chosen for all of them. The proposed number is the one of the grid's preview, with the
+   volume, the date of the issue, the copy and the inventory number of the Item.
+3. **Each Item has one result:**
+   1. *No call number.*
+   2. *No classification to read:* the number has no digit.
+   3. *Another classification:* the class of the record is not in the number. `869.3` is not in
+      `869.35 A848d`; it is in `R 869.3 A848d`.
+   4. *Same classification, another ending.*
+   5. *The number of the profile with more after it*, as one told apart by hand has.
+   6. *Same number, written differently:* only spaces, punctuation or letter case differ.
+   7. *Not compared:* the profile gives no number, with the reason, or no profile covers it.
+   8. *Same number.*
+4. A record with several classification numbers is compared by the one the saved number has.
+5. **A number that another book has too** is told beside the result, in the area the profile
+   compares (section 7). A profile that lets books share numbers says nothing.
+6. **A difference is not an error.** The library may have chosen it, and nothing records who
+   did or why. So the page never says that a number is wrong, and every difference is for a
+   person to review. A mark that protects a number chosen by hand comes with CN-17, which is the
+   first step that could change it.
+7. The counts of each result are buttons that show only its Items. The Items shown can be
+   downloaded as a CSV file, with the profile and the reason of each.
+8. The page ends with a mark of the profiles and author tables used, the start of the one of
+   section 17. Two readings with the same mark used the same rules.
+
+Not here yet: classification scheme as a filter, and a whole collection past 1,000 Items at once.
+
+Parity: `livre`; Koha has no such comparison. Evidence (N2): each result in `call_number::audit`
+(`elzevir-app`); the results, the file, the refusals, the permission and nothing written on the
+running server in `crates/elzevir/tests/catalog_settings_page/audit.rs`.
