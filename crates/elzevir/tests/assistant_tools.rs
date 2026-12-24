@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The tools of the assistant over a real database and a real index, with a fictional
-//! catalog (docs/specs/interface/assistant.md, sections 5.2 to 5.8 and 5.10 to 5.15).
+//! catalog (docs/specs/interface/assistant.md, sections 5.2 to 5.8 and 5.10 to 5.17).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -11,6 +11,7 @@
 mod assistant_deposit_tools;
 mod assistant_edit_tools;
 mod assistant_name_tools;
+mod assistant_report_tools;
 mod fictional_catalog;
 mod files_desk;
 
@@ -22,7 +23,7 @@ use elzevir_app::assistant::guide::{
 };
 use elzevir_app::assistant::tools::{Tool, Toolbox};
 use elzevir_app::assistant::{
-    Call, DepositSide, EditSide, ItemSide, References, SearchShown, Shown,
+    Call, DepositSide, EditSide, ItemSide, References, ReportSide, SearchShown, Shown,
 };
 use elzevir_app::catalog::{CatalogCommand, CatalogReader as _, NewInstance, NewInstanceOfWork};
 use elzevir_app::repository::Operator;
@@ -114,6 +115,8 @@ struct Library {
     sees_holds: bool,
     /// Whether the library keeps digital files.
     keeps_files: bool,
+    /// Whether the library has the Report Studio.
+    has_studio: bool,
 }
 
 const fn editing(store: &ElzevirStore) -> EditSide<'_> {
@@ -139,6 +142,7 @@ fn library() -> Library {
         index,
         sees_holds: true,
         keeps_files: true,
+        has_studio: true,
     }
 }
 
@@ -175,6 +179,10 @@ impl Library {
             deposits: self.keeps_files.then(|| DepositSide {
                 desk: &*files,
                 actor: operator(),
+            }),
+            reports: self.has_studio.then_some(ReportSide {
+                shelf: &assistant_report_tools::Shelf,
+                today: jiff::civil::date(2026, 12, 24),
             }),
         };
         let call = Call {
