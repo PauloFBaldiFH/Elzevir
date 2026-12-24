@@ -372,8 +372,6 @@ pub struct HoldSettings {
     pub max_reserves: Option<u32>,
 }
 
-/// The Koha defaults, for unit tests; operations take theirs from
-/// [`crate::policy::CirculationPolicy`].
 /// The pickup branch a hold placed by the staff starts with (Koha:
 /// `DefaultHoldPickupLocation`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -409,6 +407,8 @@ impl HoldPickup {
     }
 }
 
+/// The Koha defaults, for unit tests; operations take theirs from
+/// [`crate::policy::CirculationPolicy`].
 #[cfg(test)]
 impl Default for HoldSettings {
     fn default() -> Self {
