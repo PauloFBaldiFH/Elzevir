@@ -1314,6 +1314,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("staff_settings.sql"),
     // 312: the message to who renewed their own enrolment (self-renewal.md, item 13).
     include_str!("enrolment_renewed_notice.sql"),
+    // 313: the languages of the OPAC and where it shows the choice (language.md, item 15),
+    // columns added by `appearance::add_language_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1507,6 +1510,8 @@ const AGE_MOVE_VERSION: i64 = 306;
 const HOLD_SUBJECTS_VERSION: i64 = 310;
 /// The version that lets notices tell of an enrolment the patron renewed.
 const RENEWED_NOTICE_VERSION: i64 = 312;
+/// The migration of the languages of the OPAC (W4-10).
+const OPAC_LANGUAGES_VERSION: i64 = 313;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1817,6 +1822,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_fill_holds_column(connection)?;
             crate::circulation_settings::add_hold_subject_columns(connection)?;
         }
+        OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
         _ => {}
     }
     Ok(())
