@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The appearance page through the running server, and the brand every page shows
-//! (docs/specs/interface/appearance.md, items 1 to 7 and 15 to 21).
+//! (docs/specs/interface/appearance.md, items 1 to 7 and 15 to 21), and the languages of the
+//! OPAC (docs/specs/opac/language.md, items 12 to 15).
 #![expect(
     clippy::unwrap_used,
     reason = "integration helpers fail the test on error"
@@ -699,4 +700,88 @@ fn the_browser_icon_is_apart_from_the_logo() {
     let history = request(address, "GET", &format!("{PAGE}/historico"), &admin, "");
     assert!(history.contains("Browser icon replaced"), "{history}");
     assert!(history.contains("Browser icon deleted"), "{history}");
+}
+
+/// docs/specs/opac/language.md, items 13 to 15.
+#[test]
+fn the_library_offers_languages_and_the_opac_follows_at_once() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "admin");
+    let editor = sign_in(address, "editor");
+    let form = request(address, "GET", PAGE, &admin, "");
+    let token = csrf(&form);
+    // Until somebody chooses, the language of the installation alone.
+    assert!(
+        form.contains("name=\"offered\" value=\"en\" checked"),
+        "{form}"
+    );
+    assert!(form.contains("name=\"offered\" value=\"pt-BR\">"), "{form}");
+    let home = |address, headers: &str| request(address, "GET", "/", headers, "");
+    let brazilian = "Accept-Language: pt-BR\r\n";
+    assert!(home(address, brazilian).contains("<html lang=\"en\""));
+
+    let save = |session: &str, token: &str, version: &str, first: &str, place: &str| {
+        let fields = [
+            ("csrf", token),
+            ("row_version", version),
+            ("first", first),
+            ("offered", "en"),
+            ("offered", "pt-BR"),
+            ("place", place),
+        ];
+        post(address, session, &format!("{PAGE}/idiomas"), &fields)
+    };
+    assert_status(&save(&editor, "any", "1", "en", "both"), 403);
+    assert_status(&save(&admin, "forged", "1", "en", "both"), 403);
+    for (first, place, message) in [
+        ("fr", "both", "Choose languages from the list"),
+        ("en", "side", "Choose one of the places of the list"),
+    ] {
+        let refused = save(&admin, &token, "1", first, place);
+        assert_status(&refused, 422);
+        assert!(refused.contains(message), "{refused}");
+    }
+    let saved = save(&admin, &token, "1", "en", "top");
+    assert_status(&saved, 303);
+    assert!(saved.contains("?feito=idiomas"), "{saved}");
+    let page = home(address, brazilian);
+    assert!(page.contains("<html lang=\"pt-BR\""), "{page}");
+    assert!(page.contains("lang=\"en\">English</button>"), "{page}");
+    // The staff interface stays as it was, whatever the browser.
+    let staff = request(address, "GET", PAGE, &format!("{admin}{brazilian}"), "");
+    assert!(staff.contains("<html lang=\"en\""), "{staff}");
+    assert!(staff.contains("value=\"top\" selected"), "{staff}");
+    // A stale form keeps what was chosen.
+    let stale = save(&admin, &token, "1", "pt-BR", "footer");
+    assert_status(&stale, 422);
+    assert!(stale.contains("value=\"footer\" selected"), "{stale}");
+    let history = request(address, "GET", &format!("{PAGE}/historico"), &admin, "");
+    assert!(history.contains("OPAC languages changed"), "{history}");
+
+    // The choice of a visitor, and the library's after the server starts again.
+    let headers = "Referer: http://localhost/search?q=a\r\n\
+                   Content-Type: application/x-www-form-urlencoded\r\n";
+    let chosen = request(address, "POST", "/idioma", headers, "idioma=en");
+    assert_status(&chosen, 303);
+    assert!(chosen.contains("location: /search?q=a\r\n"), "{chosen}");
+    let line = chosen
+        .lines()
+        .find(|line| line.starts_with("set-cookie: elzevir_language=en;"))
+        .unwrap();
+    for part in [
+        "Path=/",
+        "HttpOnly",
+        "SameSite=Lax",
+        "Max-Age=31536000",
+        "Secure",
+    ] {
+        assert!(line.contains(part), "{line}");
+    }
+    drop(server);
+    let (_server, address) = start(data.path());
+    assert!(home(address, brazilian).contains("<html lang=\"pt-BR\""));
+    let remembered = format!("{brazilian}Cookie: elzevir_language=en\r\n");
+    assert!(home(address, &remembered).contains("<html lang=\"en\""));
 }
