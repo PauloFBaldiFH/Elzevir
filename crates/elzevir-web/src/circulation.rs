@@ -1419,7 +1419,7 @@ pub(crate) async fn operate(
                 Err(response) => return response,
             };
             outcome.notices = crate::checkin_line::card_notices(state, barcode, &back, &names);
-            let moved = crate::desk_statuses::moved_notice(&state, back.status).await;
+            let moved = crate::desk_statuses::moved_notice(state, back.status).await;
             outcome.notices.extend(moved);
         }
         Ok(Ok(_)) => {}
