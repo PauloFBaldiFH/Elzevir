@@ -197,6 +197,12 @@ pub struct OrderLineForm {
 /// The fields every copy a line makes takes (item 18), and the Items it already made.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrderLineItems {
+    /// The group's name.
+    pub title: String,
+    /// When the Items are made.
+    pub hint: String,
+    /// The field that takes the focus, empty for none.
+    pub lead: &'static str,
     /// The branches, home and holding branch of each copy.
     pub branches: Vec<ContentChoice>,
     /// The shelving places, under their branches.

@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use axum::Form;
 use axum::Router;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::{get, post};
@@ -25,7 +25,7 @@ use crate::gifts::{
     Opened, Refused, Versioned, entry_name, open, option, page_of, title_refused, unprocessable,
 };
 use crate::patrons::{shown, today};
-use crate::{AppState, render};
+use crate::{AppState, gift_accept, render};
 
 /// The addresses of the titles.
 pub(crate) fn routes() -> Router<AppState> {
@@ -36,13 +36,14 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/aquisicao/doacoes/{id}/titulos/{title}",
             get(show).post(save),
         )
+        .route(&format!("{TITLE}/aceitar"), post(gift_accept::accept))
         .route(&format!("{TITLE}/recusar"), post(refuse))
         .route(&format!("{TITLE}/reabrir"), post(reopen))
         .route(&format!("{TITLE}/retirar"), post(remove))
 }
 
 /// The page of title `title` of entry `entry`.
-fn title_page_of(entry: GiftEntryId, title: GiftTitleId) -> String {
+pub(crate) fn title_page_of(entry: GiftEntryId, title: GiftTitleId) -> String {
     format!("{}/titulos/{}", page_of(entry), title.0)
 }
 
@@ -231,7 +232,7 @@ async fn added(
 
 /// The entry and the title of a page; the answer that ends the request when either is
 /// unknown.
-async fn read(
+pub(crate) async fn read(
     opened: &Opened,
     entry: GiftEntryId,
     title: GiftTitleId,
@@ -246,7 +247,7 @@ async fn read(
 }
 
 /// The page of a title as stored (item 30).
-fn page<'a>(
+pub(crate) fn page<'a>(
     t: &'a I18n,
     opened: &'a Opened,
     entry: &StoredEntry,
@@ -268,6 +269,7 @@ fn page<'a>(
         action: title_page_of(entry.id, stored.id),
         row_version: stored.row_version,
         state,
+        accept: None,
         decision: decision_text(t, &stored.decision),
         record: record.map(|id| format!("/equipe/acervo/instancia/{}/exemplares", id.0)),
         fields: GiftTitleFields {
@@ -292,15 +294,22 @@ async fn show(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path((entry, title)): Path<(i64, i64)>,
+    Query(asked): Query<gift_accept::Choosing>,
 ) -> Response {
-    let opened = match open(&state, &headers) {
-        Ok(opened) => opened,
-        Err(response) => return *response,
+    let shown = async {
+        let opened = open(&state, &headers)?;
+        let (entry, stored) = read(&opened, GiftEntryId(entry), GiftTitleId(title)).await?;
+        let t = &state.inner.i18n;
+        let mut page = page(t, &opened, &entry, &stored);
+        if !matches!(stored.decision, Decision::Accepted { .. }) {
+            let (accept, notice) =
+                gift_accept::offer(&state, &opened, &entry, &stored, asked).await?;
+            page.accept = Some(accept);
+            page.notices.extend(notice.map(|key| refused(t.get(key))));
+        }
+        Ok::<_, Box<Response>>(render(&page))
     };
-    match read(&opened, GiftEntryId(entry), GiftTitleId(title)).await {
-        Ok((entry, title)) => render(&page(&state.inner.i18n, &opened, &entry, &title)),
-        Err(response) => *response,
-    }
+    shown.await.unwrap_or_else(|response| *response)
 }
 
 /// Sends `command`: back to the entry with `done` in the address, or the title's page with
