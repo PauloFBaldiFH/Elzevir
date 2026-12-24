@@ -15,12 +15,12 @@ A cataloger working on a book the library does not have opens "+ New family," se
 5. The response for a source shows:
    - **matches**: the total, one row per draft (title; author, edition, and publication; ISBNs) with a **"✓ Approve"** button, the number of unreadable records, the number of records the server did not send, and **"Next page"** if more pages are available (up to page 50);
    - **no matches** when the total is zero;
-   - **no response** or **refused**, with the server message.
+   - **no response**, with the step that failed and the time it had ([copy cataloging](copy-cataloging.md), item 14), or **refused**, with the server message.
 6. A new family opened by scanning an ISBN missing from the database ([barcode scanning](barcode-scan.md), item 4.3) opens with the station already visible and the ISBN search already performed (§6.3, item 2). The query field that takes the focus has its text selected, so another reading replaces it; `↓` goes to the first draft and, with `↑`, walks the drafts of every source in the order shown.
 
 ### Routes
 
-7. `GET /equipe/acervo/fontes/{n}?isbn=&title=&author=&any=&page=` queries only source `n` (starting at 0, among the servers the operator asks) and returns the HTML fragment for the response. An empty or overly long query returns 422 with the message ([draft sources](draft-sources.md), item 6). An unknown source returns 404.
+7. `GET /equipe/acervo/fontes/{id}?isbn=&title=&author=&any=&page=` queries only the server with that number in the list, among the ones the operator asks, and returns the HTML fragment for the response. An empty or overly long query returns 422 with the message ([draft sources](draft-sources.md), item 6). An unknown source returns 404.
 8. `GET /equipe/acervo/nova?rascunho={chave}` returns the new-family form prefilled from the draft (item 11).
 9. `POST /equipe/acervo/nova` accepts `"draft": "{chave}"` in the body, linking the new family to the draft (item 13).
 10. All three routes require a session and the `cataloguing` permission, as with record creation ([creation](record-creation.md), item 7).

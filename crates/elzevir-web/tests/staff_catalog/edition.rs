@@ -28,7 +28,7 @@ impl CaptureCatalog for Books {
 }
 
 impl DraftSource for Books {
-    fn sources(&self) -> Vec<String> {
+    fn sources(&self) -> Vec<AskedServer> {
         Sources.sources()
     }
 
@@ -37,8 +37,8 @@ impl DraftSource for Books {
         Sources.search(query, page)
     }
 
-    fn search_one(&self, index: usize, query: &DraftQuery, page: u32) -> Option<SourceResult> {
-        Sources.search_one(index, query, page)
+    fn search_one(&self, server: ServerId, query: &DraftQuery, page: u32) -> Option<SourceResult> {
+        Sources.search_one(server, query, page)
     }
 }
 

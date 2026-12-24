@@ -4,7 +4,9 @@
 use askama::Template;
 
 use crate::advanced_panel::AdvancedPanel;
-use crate::{Badge, GridOption, HeadingsView, I18n, IncompleteMenu, MissingMark, Suggestion};
+use crate::{
+    Badge, GridOption, HeadingsView, I18n, IncompleteMenu, MissingMark, SourceSlot, Suggestion,
+};
 
 /// The listing page, or only its rows for the next page.
 #[derive(Template)]
@@ -57,7 +59,7 @@ pub struct StaffCatalog<'a> {
     pub zoom: &'static str,
     /// The authority sources' names, in the configured order, that a form row searches
     /// (docs/specs/catalog/editing.md, item 51); empty without a source.
-    pub authority_sources: Vec<String>,
+    pub authority_sources: Vec<SourceSlot>,
     /// The message key of a notice over the listing, such as how to start a digital
     /// deposit (docs/specs/repository/deposit.md, stage 5, item 17).
     pub notice_key: Option<&'static str>,
