@@ -406,6 +406,7 @@ fn off_text(t: &I18n, task: Task) -> String {
     t.get(match task {
         Task::ExpiredHolds => "notice-center-run-off",
         Task::ExpiryNotices | Task::HoldReminders => "notice-center-run-off-choice",
+        Task::AgeMoves => "task-off-age-moves",
         Task::LongOverdue => "task-off-long-overdue",
         Task::BinPurge => "task-off-bin-purge",
         _ => "task-off",

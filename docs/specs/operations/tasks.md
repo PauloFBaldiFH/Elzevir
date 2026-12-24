@@ -23,6 +23,7 @@ Fines, notices, automatic renewals, retention and other work run while nobody as
    | `hold_reminders` | [Holds still waiting](../circulation/hold-reminder.md) | daily | its number of days is zero |
    | `long_overdue` | Long overdue Items become lost (account, item 20) | hourly | not configured |
    | `account_closing` | Accounts closed after a refusal of the [privacy policy](../opac/privacy-policy-consent.md) | hourly | never |
+   | `age_moves` | The category of who grew past its ages ([ages of a category](../circulation/category-ages.md), item 17) | hourly, and a patron at most once a day | the library did not choose it |
    | `patrons.retention` | Retention periods ([LGPD](../circulation/lgpd.md), item 15) | daily | never |
    | `serials.late` | [Late serial issues](../serials/late-issues.md) | daily | never |
    | `unused_images` | Images no text mentions ([news and pages](../interface/news-and-pages.md), item 19) | hourly | never |

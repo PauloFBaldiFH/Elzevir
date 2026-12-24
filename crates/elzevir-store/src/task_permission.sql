@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 307: the permission `tasks`, to see and to run what the server does by itself
+-- 308: the permission `tasks`, to see and to run what the server does by itself
 -- (docs/specs/operations/tasks.md, item 20). It goes to every account and profile that
 -- already looks after the installation.
 INSERT OR IGNORE INTO staff_permissions (staff_id, permission)

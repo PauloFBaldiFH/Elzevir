@@ -22,7 +22,7 @@ use crate::bin_purge_run::{self, Asked};
 use crate::import_config::ImportRetention;
 use crate::logging::{self, Event};
 use crate::task_runs::{Tasks, Tried};
-use crate::{import_expiry_run, late_issues_run, overdue_run};
+use crate::{age_run, import_expiry_run, late_issues_run, overdue_run};
 
 /// How long between the tries of a task.
 const EVERY: Duration = Duration::from_hours(1);
@@ -34,7 +34,7 @@ const PATIENCE: Duration = Duration::from_secs(5);
 
 /// The tasks of the hourly round, in Koha's order of a night: the fines first, and the
 /// renewals before the notices.
-const ROUND: [Task; 12] = [
+const ROUND: [Task; 13] = [
     Task::Fines,
     Task::ExpiredHolds,
     Task::SuspendedHolds,
@@ -45,6 +45,7 @@ const ROUND: [Task; 12] = [
     Task::HoldReminders,
     Task::UnusedImages,
     Task::AccountClosing,
+    Task::AgeMoves,
     Task::Retention,
     Task::LongOverdue,
 ];
@@ -193,6 +194,10 @@ impl Works {
             Task::AccountClosing => {
                 overdue_run::close_accounts(store, at, settings.policy_published, instance).await
             }
+            Task::AgeMoves => {
+                let waiting = settings.retention.waiting.map(|waiting| waiting.category);
+                age_run::run(store, at, waiting, instance).await
+            }
             Task::Retention => {
                 overdue_run::retain(store, at.date(), settings.retention, instance).await
             }
@@ -242,12 +247,13 @@ impl Works {
 fn switch(store: &ElzevirStore, long_overdue: bool, task: Task, now: Timestamp) -> TaskSwitch {
     let on = |on: bool| if on { TaskSwitch::On } else { TaskSwitch::Off };
     match task {
-        Task::ExpiredHolds | Task::ExpiryNotices | Task::HoldReminders => {
+        Task::ExpiredHolds | Task::ExpiryNotices | Task::HoldReminders | Task::AgeMoves => {
             let Ok(policy) = store.policy_in_force() else {
                 return TaskSwitch::Unread;
             };
             on(match task {
                 Task::ExpiredHolds => policy.expire_waiting_holds().value,
+                Task::AgeMoves => policy.category_change_by_age().value,
                 Task::ExpiryNotices => policy.membership_expiry_days_notice().value > 0,
                 _ => policy.hold_reminder_days().value > 0,
             })
