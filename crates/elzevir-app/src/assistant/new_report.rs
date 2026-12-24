@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_domain::acquisitions::totals::FundValues;
 use elzevir_domain::catalog::Money;
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -219,7 +220,7 @@ const fn typed(kind: Kind) -> &'static str {
         Kind::Text | Kind::CallNumber => "text",
         Kind::Date => "day",
         Kind::Moment => "day and time",
-        Kind::Money => "amount",
+        Kind::Money | Kind::Price => "amount",
         Kind::YesNo => "yes or no",
         Kind::Coded(_) | Kind::Fixed(_) => "choice",
     }
@@ -383,9 +384,12 @@ fn allowed(
         report,
         answers: &answers,
         today,
+        // Nothing is read, so how a fund adds up makes no difference.
+        funds: FundValues::default(),
     };
     let access = Access {
         branches: &[],
+        funds: &[],
         permissions,
     };
     match compile(filled, access) {
