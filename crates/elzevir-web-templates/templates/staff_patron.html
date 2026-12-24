@@ -209,7 +209,7 @@
     <label><input form="patron-holds-form" type="radio" name="level" value="record" checked> {{ t.get("holds-level-record") }}</label>
     <label><input form="patron-holds-form" type="radio" name="level" value="item"> {{ t.get("holds-level-item") }}</label>
     <label for="hold-pickup">{{ t.get("holds-pickup-label") }}</label>
-    <select form="patron-holds-form" id="hold-pickup" name="pickup">{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select>
+    <select form="patron-holds-form" id="hold-pickup" name="pickup">{% if let Some((value, name)) = pickup_of_item %}<option value="{{ value }}" selected>{{ name }}</option>{% endif %}{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected && pickup_of_item.is_none() %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select>
     <button form="patron-holds-form" type="submit" name="op" value="place">{{ t.get("holds-place") }}</button>
   </fieldset>{% endif %}
 </section>

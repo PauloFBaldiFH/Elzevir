@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 332: the statements that a patron owes nothing (docs/specs/circulation/discharge.md;
+-- 335: the statements that a patron owes nothing (docs/specs/circulation/discharge.md;
 -- evolution roadmap item Q-01).
 --
 -- One row goes from the request to the reversal. A row with no `requested_at` was issued by

@@ -104,6 +104,7 @@ mod desk_record_loan;
 mod desk_records;
 mod desk_registration;
 mod desk_search;
+mod desk_statuses;
 mod detail_lines;
 mod discharges;
 mod donors;
@@ -2851,6 +2852,10 @@ fn admin_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/regras",
             get(circulation_rules::rules).post(circulation_rules::set_rules),
+        )
+        .route(
+            "/equipe/admin/regras/perda",
+            post(circulation_rules::set_loss_charge),
         )
         .route(koha_switch::PATH, get(koha_switch::page))
         .route(

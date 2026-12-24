@@ -344,6 +344,7 @@ mod tests {
                 Permission::EditPatrons,
                 Permission::MergePatrons,
                 Permission::PatronPrivacy,
+                Permission::IssueDischarges,
                 Permission::ReceivePayments,
                 Permission::WriteOff,
                 Permission::ManualCharges,

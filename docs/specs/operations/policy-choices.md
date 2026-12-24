@@ -825,9 +825,15 @@
     empty default as `OFF` where a list has it. It has no key in the file and
     is saved by the switch from Koha. Its effect is in
     [checkout](../circulation/checkout.md), item 12a.
+50. **The pickup branch a hold starts with, in the group "Holds"** (evolution
+    roadmap item `W2-28`, twenty-fourth group). Migration 334 adds one column,
+    empty at first: `circulation.holds.default_pickup` (Koha:
+    `DefaultHoldPickupLocation`, the branch of the staff member). It has no key
+    in the file and is saved by the switch from Koha. Its effect is in
+    [holds](../circulation/holds.md), item 3a.
 
-50. **Whether the library issues discharges, in the group "Discharge"** (evolution
-    roadmap item `Q-01`). Migration 332 adds one column for it, empty at first:
+51. **Whether the library issues discharges, in the group "Discharge"** (evolution
+    roadmap item `Q-01`). Migration 335 adds one column for it, empty at first:
     `circulation.discharges.use_discharge` (Koha: `useDischarge`, no). It has no
     key in the file and is saved by the switch from Koha. Its effect is in
     [discharge](../circulation/discharge.md), item 11.

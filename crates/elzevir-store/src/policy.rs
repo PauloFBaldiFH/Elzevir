@@ -16,6 +16,7 @@ use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
 use elzevir_domain::guarantor::SharedFields;
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatuses};
+use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::hold_pickup::MovableStatuses;
 use elzevir_domain::holds_to_pull::PullLoss;
 use elzevir_domain::loan_counts::LoanCountFields;
@@ -217,7 +218,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     update_item_lost_status_when_paid, update_item_lost_status_when_writeoff,
                     allow_held_item_checkout, barcode_filter,
                     can_mark_holds_to_pull_as_lost, update_item_when_lost_from_hold_list,
-                    use_discharge
+                    default_pickup, use_discharge
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -333,7 +334,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     barcode_filter: named(row, 97, BarcodeFilter::from_koha)?,
                     can_mark_holds_to_pull_as_lost: named(row, 98, PullLoss::from_koha)?,
                     update_item_when_lost_from_hold_list: whole(row, 99)?,
-                    use_discharge: row.get(100)?,
+                    default_pickup: named(row, 100, HoldPickup::from_koha)?,
+                    use_discharge: row.get(101)?,
                 })
             },
         )

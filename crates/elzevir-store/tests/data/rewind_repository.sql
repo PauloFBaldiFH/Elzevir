@@ -1,6 +1,12 @@
--- Undo migration 332 (the statements that a patron owes nothing; the columns of their choices
+-- Undo migration 335 (the statements that a patron owes nothing; the columns of their choices
 -- go with `circulation_settings` below).
 DROP TABLE patron_discharges;
+-- Undo migration 334 (the pickup branch a hold starts with).
+ALTER TABLE circulation_settings DROP COLUMN default_pickup;
+-- Undo migration 333 (the status an Item gets at the desk).
+DROP TABLE desk_status_rules;
+-- Undo migration 332 (what a circulation policy says of its lost Items).
+DROP TABLE policy_loss_charges;
 -- Undo migration 331 (the spine labels to replace).
 DROP TABLE spine_labels;
 -- Undo migration 330 (which servers records are copied from may be on the library's own network).

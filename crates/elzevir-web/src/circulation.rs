@@ -24,7 +24,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkout::{Alert, Confirm};
 use elzevir_domain::high_holds::HighHolds;
-use elzevir_domain::hold::HoldMatch;
+use elzevir_domain::hold::{HoldMatch, HoldPickup};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::SuspensionEnd;
@@ -415,6 +415,24 @@ fn hold_routes() -> axum::Router<AppState> {
         .merge(crate::hold_queue::routes())
 }
 
+/// The statuses of an Item, their names and what the desk changes by itself.
+fn status_routes() -> axum::Router<AppState> {
+    use axum::routing::{get, post};
+    axum::Router::new()
+        .route(
+            "/equipe/circulacao/exemplar",
+            get(crate::item_status::item_status).post(crate::item_status::change_status),
+        )
+        .route(
+            "/equipe/circulacao/situacoes",
+            get(crate::item_status::status_names).post(crate::item_status::change_name),
+        )
+        .route(
+            "/equipe/circulacao/situacoes/balcao",
+            post(crate::desk_statuses::change),
+        )
+}
+
 /// The circulation routes.
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::{get, post};
@@ -425,6 +443,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .merge(hold_routes())
         .merge(restriction_routes())
         .merge(account_routes())
+        .merge(status_routes())
         .route("/equipe/leitores/{id}", get(record))
         .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
@@ -458,14 +477,6 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/renovacao",
             get(crate::renewal_desk::desk).post(crate::renewal_desk::renew),
-        )
-        .route(
-            "/equipe/circulacao/exemplar",
-            get(crate::item_status::item_status).post(crate::item_status::change_status),
-        )
-        .route(
-            "/equipe/circulacao/situacoes",
-            get(crate::item_status::status_names).post(crate::item_status::change_name),
         )
         .route(
             "/equipe/circulacao/limites",
@@ -826,13 +837,15 @@ pub(crate) async fn answer(
 }
 
 /// What the record shows beside the operations: whether an Item may be used in the library
-/// without leaving it, the branches the desk may stand at, the messages of the patron, the
-/// loans as lines, what the patron says they already returned, what was sent to them or waits
-/// to be, and the name of the account form (account.md, item 37).
+/// without leaving it, the pickup branch a hold starts with, the branches the desk may stand
+/// at, the messages of the patron, the loans as lines, what the patron says they already
+/// returned, what was sent to them or waits to be, and the name of the account form
+/// (account.md, item 37).
 struct Beside {
     send: String,
     on_site: bool,
     may_discharge: bool,
+    default_pickup: HoldPickup,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
     loans: Vec<elzevir_web_templates::LoanLine>,
@@ -860,12 +873,13 @@ async fn beside(
 ) -> Result<Beside, Response> {
     let id = patron.id;
     // Only the choices asked for are kept: the whole policy would live through every wait below.
-    let (on_site, discharges) = crate::policy_in_force::read(state)
+    let (on_site, discharges, default_pickup) = crate::policy_in_force::read(state)
         .await
         .map(|policy| {
             (
                 policy.on_site_checkouts().value,
                 policy.use_discharge().value,
+                policy.default_pickup().value,
             )
         })
         .map_err(IntoResponse::into_response)?;
@@ -880,6 +894,7 @@ async fn beside(
         send,
         on_site,
         may_discharge: crate::discharges::offered(state, session, discharges),
+        default_pickup,
         desks,
         messages,
         loans,
@@ -984,6 +999,8 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
+        pickup_of_item: crate::patron_holds::pickup_of_item(beside.default_pickup)
+            .map(|(value, name)| (value, t.get(name))),
         sent_notices: beside.sent_notices,
         may_pay: session.identity.can(Permission::ReceivePayments),
         may_write_off: session.identity.can(Permission::WriteOff),
@@ -1365,6 +1382,8 @@ pub(crate) async fn operate(
                 Err(response) => return response,
             };
             outcome.notices = crate::checkin_line::card_notices(state, barcode, &back, &names);
+            let moved = crate::desk_statuses::moved_notice(state, back.status).await;
+            outcome.notices.extend(moved);
         }
         Ok(Ok(_)) => {}
         Ok(Err(CirculationDeskError::Refused(refusal))) => {
@@ -1863,6 +1882,8 @@ pub(crate) async fn checked_in(
             if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {
                 *first = dated;
             }
+            let moved = crate::desk_statuses::moved_notice(state, back.status).await;
+            line.notices.extend(moved);
             line.next = Some(next_step(t, &back, &names, (desk, sets_aside, item.marked)).text);
             line.title = item.title;
         }
