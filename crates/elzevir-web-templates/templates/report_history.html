@@ -9,6 +9,8 @@
 <h1>{{ t.get("studio-history") }} · {{ name }}</h1>
 <h2>{{ t.get("studio-revision") }} {{ revision }}</h2>
 <pre><code>{{ body }}</code></pre>
+{% if !asks.is_empty() %}<h3>{{ t.get("studio-sql-asks") }}</h3>
+<dl>{% for (name, title, answer) in asks %}<dt><code>{{ name }}</code></dt><dd>{% if let Some(title) = title %}{{ title }} · {% endif %}{{ answer }}</dd>{% endfor %}</dl>{% endif %}
 {% if revision == latest_revision && (can_export || !recipients.is_empty()) %}
 <section id="sharing"><h2>{{ t.get("studio-sharing") }}</h2>
 <p>{{ t.get("studio-sharing-note") }}</p>

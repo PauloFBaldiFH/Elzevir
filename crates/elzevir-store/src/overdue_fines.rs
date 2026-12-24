@@ -116,6 +116,12 @@ pub(crate) fn overdue_fine(
     };
     let calendar = read_calendar(connection, late.holding.0)?;
     let rule = fine_rule(rules, &scope, loan_rule(rules, &scope, USE_DAYS_MODE).unit);
+    // Only a fine that stops at the price of the Item asks what the policy says.
+    let default_replacement_cost = if rule.cap_to_replacement_price {
+        crate::loss_charges::read(connection, late.policy)?.default_price
+    } else {
+        None
+    };
     let computed = calc_fine(
         &late.due,
         at,
@@ -125,7 +131,7 @@ pub(crate) fn overdue_fine(
             fines_calendar: settings.calendar,
             include_grace: settings.include_grace,
             replacement_price: late.replacement_price.map(Money),
-            default_replacement_cost: None,
+            default_replacement_cost,
             overdue_recall: false,
         },
     );
