@@ -6,26 +6,18 @@
 //! the desk writes between them.
 
 use std::sync::Arc;
-use std::time::Duration;
 
 use elzevir_app::bin_purge::{PastPurged, due, purge_all};
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal};
 use elzevir_app::catalog_settings::CatalogSettingsStore;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::record_bin::PurgeDeletion;
-use elzevir_app::tasks::{Task, TaskEnd};
+use elzevir_app::tasks::TaskEnd;
 use elzevir_store::{CommandFailed, ElzevirStore};
 use jiff::Timestamp;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
 
 use crate::logging::{self, Event};
-use crate::task_runs::Tasks;
-
-/// How long after the start the first try waits.
-const FIRST: Duration = Duration::from_mins(10);
-/// How long between tries.
-const EVERY: Duration = Duration::from_hours(1);
 
 /// What one try did.
 #[derive(Debug, PartialEq, Eq)]
@@ -40,7 +32,7 @@ enum Tried {
 
 /// What the library asked of the purge.
 #[derive(Debug, PartialEq, Eq)]
-enum Asked {
+pub(crate) enum Asked {
     /// Not to run, or it changed the choice less than a day ago.
     No,
     /// To purge what went to the bin up to this day.
@@ -50,7 +42,7 @@ enum Asked {
 }
 
 /// What the library asks of the purge `now`.
-fn asked(store: &ElzevirStore, now: Timestamp) -> Asked {
+pub(crate) fn asked(store: &ElzevirStore, now: Timestamp) -> Asked {
     let (Ok(settings), Ok(changes)) = (store.catalog_settings(), store.choice_changes()) else {
         return Asked::Unread;
     };
@@ -91,7 +83,7 @@ fn purge(store: &ElzevirStore, now: Timestamp, stop: impl Fn() -> bool) -> Tried
 }
 
 /// The day's purge, for the history of the tasks.
-async fn purge_day(
+pub(crate) async fn purge_day(
     store: &Arc<ElzevirStore>,
     now: Timestamp,
     closing: tokio::sync::watch::Receiver<bool>,
@@ -112,39 +104,6 @@ async fn purge_day(
             logging::emit(instance, Event::BinPurged(None));
             TaskEnd::FAILED
         }
-    }
-}
-
-/// Tries the purge ten minutes after the start and then every hour until `shutdown` turns
-/// true; once a day's purge ran, the day's later tries do nothing.
-pub(crate) async fn run(
-    (tasks, store): (Tasks, Arc<ElzevirStore>),
-    time_zone: TimeZone,
-    instance: String,
-    mut shutdown: tokio::sync::watch::Receiver<bool>,
-) {
-    let mut wait = FIRST;
-    loop {
-        tokio::select! {
-            () = tokio::time::sleep(wait) => {}
-            changed = shutdown.changed() => {
-                if changed.is_err() || *shutdown.borrow() {
-                    return;
-                }
-            }
-        }
-        wait = EVERY;
-        let at = Timestamp::now().to_zoned(time_zone.clone());
-        let now = at.timestamp();
-        let reader = Arc::clone(&store);
-        let asks = tokio::task::spawn_blocking(move || asked(&reader, now)).await;
-        // A bin the library did not ask to purge is off, not late. A choice that could not
-        // be read goes on, so that the history has the failure.
-        if matches!(asks, Ok(Asked::No)) {
-            continue;
-        }
-        let purged = purge_day(&store, now, shutdown.clone(), &instance);
-        tasks.run(Task::BinPurge, &at, purged).await;
     }
 }
 

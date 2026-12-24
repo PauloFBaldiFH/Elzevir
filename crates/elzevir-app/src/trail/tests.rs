@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BatchId, BranchId};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::civil::date;
 
@@ -354,6 +354,31 @@ fn a_server_written_before_the_attributes_has_none() {
         serde_json::from_str::<WriteCommand>(&before).unwrap(),
         added
     );
+}
+
+#[test]
+fn a_batch_of_call_numbers_is_named_by_its_number() {
+    use crate::call_batches::CallBatchCommand;
+    let (batch, at) = (BatchId(12), jiff::Timestamp::UNIX_EPOCH);
+    let line = |command: CallBatchCommand| {
+        let command = crate::catalog::CatalogCommand::CallNumbers(Box::new(command));
+        describe(&entry(1, &WriteCommand::Catalog(command)), None)
+    };
+    let told = |kind: &str, undone| What::Batch {
+        kind: kind.to_owned(),
+        number: 12,
+        undone,
+    };
+    let apply = CallBatchCommand::Apply {
+        batch,
+        rules: String::new(),
+        numbers: Vec::new(),
+        last: true,
+        at,
+    };
+    assert_eq!(line(apply), told("catalog.apply_call_batch", false));
+    let undo = CallBatchCommand::Undo { batch, at };
+    assert_eq!(line(undo), told("catalog.undo_call_batch", true));
 }
 
 #[test]

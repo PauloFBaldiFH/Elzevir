@@ -704,17 +704,13 @@ impl AuthorityReader for ElzevirStore {
     }
 
     fn unused(&self) -> Result<elzevir_app::authority_unused::UnusedAuthorities, CatalogReadError> {
-        self.readers()
-            .read(crate::authority_unused::unused)
-            .map_err(|e| CatalogReadError(e.to_string()))
+        self.until_changed(&self.unused_authorities, crate::authority_unused::unused)
     }
 
     fn unrecorded_count(
         &self,
     ) -> Result<elzevir_app::authority_unrecorded::UnrecordedCount, CatalogReadError> {
-        self.readers()
-            .read(crate::authority_unrecorded::count)
-            .map_err(|e| CatalogReadError(e.to_string()))
+        self.until_changed(&self.unrecorded_count, crate::authority_unrecorded::count)
     }
 
     fn unrecorded(
@@ -730,6 +726,13 @@ impl AuthorityReader for ElzevirStore {
         self.readers()
             .read(crate::authority_linking::link_input)
             .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn link_plan(&self) -> Result<elzevir_app::authority_linking::LinkPlan, CatalogReadError> {
+        self.until_changed(&self.link_plan, |c| {
+            crate::authority_linking::link_input(c)
+                .map(|input| elzevir_app::authority_linking::plan(&input))
+        })
     }
 
     fn impact(
@@ -771,34 +774,37 @@ impl AuthorityReader for ElzevirStore {
     fn duplicate_groups(
         &self,
     ) -> Result<Vec<elzevir_app::authority_duplicates::DuplicateGroup>, CatalogReadError> {
-        // Kept as the shared identifiers are, below: the merge dialog asks on every opening.
-        let readers = self.readers();
-        let read = readers
-            .read(crate::authority_merge::last_change)
-            .and_then(|change| {
-                self.duplicate_groups.get(change, || {
-                    readers
-                        .read(crate::authority_merge::duplicate_input)
-                        .map(|input| elzevir_app::authority_duplicates::groups(&input))
-                })
-            });
-        read.map_err(|e| CatalogReadError(e.to_string()))
+        self.until_changed(&self.duplicate_groups, |c| {
+            crate::authority_merge::duplicate_input(c)
+                .map(|input| elzevir_app::authority_duplicates::groups(&input))
+        })
     }
 
     fn shared_identifiers(
         &self,
     ) -> Result<elzevir_app::authority_duplicates::DuplicateInput, CatalogReadError> {
-        // Every identified heading of the catalog is compared, which costs more than a hub
-        // page may spend, so the answer is kept until a command that may change it. The
-        // last such command first: one after it only makes the next call read again.
+        self.until_changed(
+            &self.shared_identifiers,
+            crate::authority_merge::shared_identifiers,
+        )
+    }
+}
+
+impl ElzevirStore {
+    /// What `read` answers, kept in `kept` until a command that may change the authorities or
+    /// their links. These readings compare every heading of the catalog, which costs more than
+    /// a hub page may spend each time it opens (docs/performance/w1-5b-authority-lists.md).
+    ///
+    /// The last such command is read first: one after it only makes the next call read again.
+    fn until_changed<T: Clone>(
+        &self,
+        kept: &crate::versioned::Versioned<T>,
+        read: impl FnOnce(&Connection) -> rusqlite::Result<T>,
+    ) -> Result<T, CatalogReadError> {
         let readers = self.readers();
-        let read = readers
+        readers
             .read(crate::authority_merge::last_change)
-            .and_then(|change| {
-                self.shared_identifiers.get(change, || {
-                    readers.read(crate::authority_merge::shared_identifiers)
-                })
-            });
-        read.map_err(|e| CatalogReadError(e.to_string()))
+            .and_then(|change| kept.get(change, || readers.read(read)))
+            .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
     }
 }

@@ -161,6 +161,8 @@ pub fn lc_cutter(text: &str) -> Option<LcCutter> {
             Some(c) if *c > 'h' => (Some('3'), false),
             _ => (Some('2'), false),
         },
+        // After `Sch`, and before `Se`.
+        ('s', Some('d')) => (Some('3'), false),
         // Past every Qu.
         ('q', Some('v'..='z')) if !after_qu => (Some('9'), false),
         (_, Some(letter)) => figure(table, letter),
@@ -364,6 +366,9 @@ mod tests {
             ("Clark", "C58"),
             ("Scanlon", "S28"),
             ("Scott", "S38"),
+            ("Science", "S38"),
+            ("Sczepanski", "S38"),
+            ("Sdobnikov", "S38"),
             ("Qadduri", "Q23"),
             ("Qvortrup", "Q98"),
             ("Aaron", "A2"),
@@ -479,6 +484,27 @@ mod tests {
                 expected,
                 "{low:?} {high:?}"
             );
+        }
+    }
+
+    /// Every start of up to three letters, in the order they file: chance does not reach a
+    /// pair such as `sch` and `sd` in most runs.
+    #[test]
+    fn the_first_figure_never_goes_back_in_the_whole_alphabet() {
+        let ends = || std::iter::once(None).chain(('a'..='z').map(Some));
+        for initial in 'a'..='z' {
+            let mut before = (String::new(), None);
+            for second in 'a'..='z' {
+                for third in ends() {
+                    let text: String = [Some(initial), Some(second), third]
+                        .into_iter()
+                        .flatten()
+                        .collect();
+                    let first = lc_cutter(&text).unwrap().figures.chars().next();
+                    assert!(before.1 <= first, "{} {text}", before.0);
+                    before = (text, first);
+                }
+            }
         }
     }
 

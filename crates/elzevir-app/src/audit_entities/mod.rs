@@ -37,6 +37,7 @@ use crate::quality_rules::QualityRulesCommand;
 use crate::record_merge::items;
 use crate::restrictions::StaffRestrictionCommand;
 use crate::shelf_inventory::ShelfInventoryOutput;
+use crate::tasks::TaskCommand;
 
 /// A kind of entity whose history the audit log is read for. The number is what
 /// `audit_entities.entity_kind` stores, and never changes once released.
@@ -95,6 +96,9 @@ pub enum AuditEntity {
     Donor,
     /// An entry without a purchase (docs/specs/acquisitions/gifts.md, item 26).
     GiftEntry,
+    /// A task the server runs by itself, by its number (docs/specs/operations/tasks.md,
+    /// item 18).
+    Task,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -116,7 +120,7 @@ pub const RECORD_DEFAULTS: i64 = 7;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 26] = [
+    pub const ALL: [Self; 27] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -143,6 +147,7 @@ impl AuditEntity {
         Self::SourceServer,
         Self::Donor,
         Self::GiftEntry,
+        Self::Task,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -176,6 +181,7 @@ impl AuditEntity {
             Self::SourceServer => 24,
             Self::Donor => 25,
             Self::GiftEntry => 26,
+            Self::Task => 27,
         }
     }
 
@@ -430,6 +436,8 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::LateOrders(command) => families::late_order(command),
         WriteCommand::Budgets(command) => families::budget(command, output),
         // The run is in the history of its task (tasks.md, item 5).
+        // What a person asked for, and not what the server does every hour.
+        WriteCommand::Tasks(TaskCommand::Ask { task, .. }) => one(E::Task, task.number()),
         WriteCommand::Tasks(_) => Touched::Nothing(Untouched::Run),
     }
 }
@@ -532,6 +540,13 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
             records.ids(E::Item, items_changed(output))
         }
+        CatalogCommand::CallNumbers(_) => records.ids(
+            E::Item,
+            as_variant!(output, CatalogOutput::CallNumbers)
+                .into_iter()
+                .flat_map(|slice| &slice.changed)
+                .map(|(item, _)| item.0),
+        ),
         CatalogCommand::AddItem(_) => records.maybe(
             E::Item,
             as_variant!(output, CatalogOutput::Item).map(|i| i.0),

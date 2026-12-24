@@ -1,0 +1,5 @@
+{# How a search of the servers goes, and what stops it (docs/specs/catalog/copy-cataloging.md, items 15 and 15a). #}
+<div class="draft-search-state" data-waiting="{{ t.get("draft-search-waiting") }}" data-queued="{{ t.get("draft-queued") }}" data-stopped="{{ t.get("draft-stopped") }}" data-ended="{{ t.get("draft-search-stopped") }}">
+  <p class="draft-status" role="status"></p>
+  <button type="button" data-action="draft-stop" hidden>{{ t.get("draft-stop") }}</button>
+</div>

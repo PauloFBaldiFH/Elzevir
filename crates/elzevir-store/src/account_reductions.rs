@@ -180,6 +180,7 @@ fn post(
     policy: &CirculationPolicy,
 ) -> rusqlite::Result<Reduced> {
     let (at, amount) = (request.at.to_string(), request.amount);
+    let terms = (&request.at, policy);
     connection.execute(
         "INSERT INTO account_lines (patron_id, credit_type, amount, outstanding, item_id,
                                     branch_id, note, created_at, updated_at, send_id)
@@ -208,7 +209,7 @@ fn post(
     let mut items = Vec::new();
     if !handed && charge.outstanding >= amount {
         let owing = [(request.line.0, charge.outstanding)];
-        items = settle(connection, policy, (credit, amount), &owing, &at)?.items;
+        items = settle(connection, (credit, amount), &owing, terms)?.items;
         spent(connection, credit)?;
     } else {
         // A movement of zero ties the credit to the charge it is about, as Koha's does.
@@ -232,7 +233,7 @@ fn post(
         )?;
         let line = connection.last_insert_rowid();
         offset(None, Some(line), "CREATE", amount.0)?;
-        settle(connection, policy, (credit, amount), &[(line, amount)], &at)?;
+        settle(connection, (credit, amount), &[(line, amount)], terms)?;
         spent(connection, credit)?;
         payout = Some(AccountLineId(line));
     }

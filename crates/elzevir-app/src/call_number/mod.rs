@@ -7,6 +7,7 @@ use elzevir_domain::catalog::AgentKind;
 
 use crate::catalog::NewRecord;
 mod alternatives;
+mod audit;
 mod biography;
 mod compiled;
 mod criticism;
@@ -16,6 +17,7 @@ mod lc;
 pub mod preview;
 pub mod versions;
 pub use alternatives::{Alternative, Request, Way, first_free, in_order};
+pub use audit::{Checked, Classed, Standing, check};
 pub use biography::{BiographyRule, BiographyUsed, subject_people};
 pub use compiled::CompiledRule;
 pub use criticism::{CriticismRule, CriticismUsed};

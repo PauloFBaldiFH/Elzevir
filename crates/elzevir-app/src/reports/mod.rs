@@ -15,6 +15,7 @@ pub mod ready;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod run;
 pub mod spreadsheet;
+pub mod sql;
 pub mod studio;
 
 use elzevir_domain::catalog::{BranchId, Money};
@@ -458,25 +459,6 @@ pub trait ReportReader: Send + Sync {
         sql: bool,
     ) -> Result<Option<studio::History>, ReportError>;
 
-    /// Local subject or Agent headings for the block editor.
-    ///
-    /// # Errors
-    /// Returns an error if the institution's headings cannot be read.
-    fn heading_choices(
-        &self,
-        class: crate::authority_search::AuthorityClass,
-        lookup: catalog::HeadingLookup,
-    ) -> Result<catalog::HeadingPage, ReportError>;
-
-    /// Registered language or relator IDs with public names for the block editor.
-    ///
-    /// # Errors
-    /// Returns an error if the institution's vocabulary cannot be read.
-    fn term_choices(
-        &self,
-        vocabulary: elzevir_domain::catalog::Vocabulary,
-    ) -> Result<Vec<catalog::TermChoice>, ReportError>;
-
     /// Checks a SQL definition against an empty isolated inventory before import.
     fn accepts_inventory_sql(&self, sql: &str) -> bool;
 
@@ -511,6 +493,31 @@ pub trait ReportReader: Send + Sync {
         sql: &str,
         value: i64,
     ) -> Result<studio::Preview, studio::PreviewError>;
+
+    /// Runs a statement over the relations of the report model, as `operator` may read them.
+    ///
+    /// # Errors
+    ///
+    /// When the account may not, when the statement is refused, or when it reads too much.
+    fn run_sql(
+        &self,
+        operator: crate::staff::StaffId,
+        asked: sql::Asked<'_>,
+    ) -> Result<sql::SqlPage, sql::SqlError>;
+
+    /// Gives every line of the answer of a statement to `visit` until it breaks, for an
+    /// account that may export.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::run_sql`].
+    fn visit_sql(
+        &self,
+        operator: crate::staff::StaffId,
+        statement: &str,
+        today: Date,
+        visit: &mut dyn FnMut(run::Piece) -> std::ops::ControlFlow<()>,
+    ) -> Result<run::Visited, sql::SqlError>;
 
     /// Loans issued and returned in `period`, by branch and category, in name order.
     ///
