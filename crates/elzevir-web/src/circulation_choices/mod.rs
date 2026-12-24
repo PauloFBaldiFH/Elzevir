@@ -273,6 +273,9 @@ fn preview_text(t: &I18n, choice: ChoiceKey, impact: Impact, value: ChoiceValue)
         Impact::StaffPasswords { patrons } => {
             return t.get_numbers("choice-preview-staff-passwords", &[("patrons", patrons)]);
         }
+        Impact::PatronsToMove { patrons } => {
+            return t.get_numbers("choice-preview-patrons-to-move", &[("patrons", patrons)]);
+        }
         Impact::AccountsToClose { accounts: n } => {
             return t.get_numbers("choice-preview-accounts-to-close", &[("accounts", n)]);
         }
@@ -508,6 +511,7 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         }
         ChoiceKey::ShowPatronFirstName => row.show_patron_first_name.is_some(),
         ChoiceKey::NoticeEmail => row.notice_email.is_some(),
+        ChoiceKey::CategoryChangeByAge => row.category_change_by_age.is_some(),
         ChoiceKey::PatronRequiredFields => row.patron_required_fields.is_some(),
         ChoiceKey::PatronHiddenFields => row.patron_hidden_fields.is_some(),
         ChoiceKey::ServiceIdle => row.service_idle.is_some(),
