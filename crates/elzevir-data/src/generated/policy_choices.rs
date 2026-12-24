@@ -1172,6 +1172,26 @@ const EXPIRED_PATRON_MAY_NOT: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Opac, Channel::Api, Channel::PeriodicRun],
 };
 
+/// `circulation.enrolment.fee_on_category_change`.
+const FEE_ON_CATEGORY_CHANGE: ChoiceInfo = ChoiceInfo {
+    key: "circulation.enrolment.fee_on_category_change",
+    domain: ChoiceDomain::Circulation,
+    column: "fee_on_category_change",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FeeOnChangePatronCategory"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-enrolment",
+    question: "choice-fee-on-category-change",
+    search_words: "choice-fee-on-category-change-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk, Channel::PeriodicRun],
+};
+
 /// `circulation.enrolment.membership_expiry_days_notice`.
 const MEMBERSHIP_EXPIRY_DAYS_NOTICE: ChoiceInfo = ChoiceInfo {
     key: "circulation.enrolment.membership_expiry_days_notice",
@@ -2415,6 +2435,46 @@ const STAFF_SET_AUTOMATIC_RENEWAL: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.lost_items.update_item_lost_status_when_paid`.
+const UPDATE_ITEM_LOST_STATUS_WHEN_PAID: ChoiceInfo = ChoiceInfo {
+    key: "circulation.lost_items.update_item_lost_status_when_paid",
+    domain: ChoiceDomain::Circulation,
+    column: "update_item_lost_status_when_paid",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateItemLostStatusWhenPaid"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-lost-items",
+    question: "choice-lost-status-when-paid",
+    search_words: "choice-lost-status-when-paid-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.lost_items.update_item_lost_status_when_writeoff`.
+const UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF: ChoiceInfo = ChoiceInfo {
+    key: "circulation.lost_items.update_item_lost_status_when_writeoff",
+    domain: ChoiceDomain::Circulation,
+    column: "update_item_lost_status_when_writeoff",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateItemLostStatusWhenWriteoff"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-lost-items",
+    question: "choice-lost-status-when-writeoff",
+    search_words: "choice-lost-status-when-writeoff-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.printed_notices.email_overdues_no_email`.
 const EMAIL_OVERDUES_NO_EMAIL: ChoiceInfo = ChoiceInfo {
     key: "circulation.printed_notices.email_overdues_no_email",
@@ -2903,6 +2963,8 @@ pub enum ChoiceKey {
     EnrolmentRenewalBase,
     /// `circulation.enrolment.expired_patron_may_not`.
     ExpiredPatronMayNot,
+    /// `circulation.enrolment.fee_on_category_change`.
+    FeeOnCategoryChange,
     /// `circulation.enrolment.membership_expiry_days_notice`.
     MembershipExpiryDaysNotice,
     /// `circulation.enrolment.notice_email`.
@@ -3013,6 +3075,10 @@ pub enum ChoiceKey {
     RenewalBase,
     /// `circulation.loans.staff_set_automatic_renewal`.
     StaffSetAutomaticRenewal,
+    /// `circulation.lost_items.update_item_lost_status_when_paid`.
+    UpdateItemLostStatusWhenPaid,
+    /// `circulation.lost_items.update_item_lost_status_when_writeoff`.
+    UpdateItemLostStatusWhenWriteoff,
     /// `circulation.printed_notices.email_overdues_no_email`.
     EmailOverduesNoEmail,
     /// `circulation.printed_notices.print_notices_max_lines`.
@@ -3103,6 +3169,7 @@ impl ChoiceKey {
         Self::DependentPrefillFields,
         Self::EnrolmentRenewalBase,
         Self::ExpiredPatronMayNot,
+        Self::FeeOnCategoryChange,
         Self::MembershipExpiryDaysNotice,
         Self::NoticeEmail,
         Self::NotifyBorrowerDeparture,
@@ -3158,6 +3225,8 @@ impl ChoiceKey {
         Self::RenewWhenFineIsPaid,
         Self::RenewalBase,
         Self::StaffSetAutomaticRenewal,
+        Self::UpdateItemLostStatusWhenPaid,
+        Self::UpdateItemLostStatusWhenWriteoff,
         Self::EmailOverduesNoEmail,
         Self::PrintNoticesMaxLines,
         Self::PolicyConsent,
@@ -3232,6 +3301,7 @@ impl ChoiceKey {
             Self::DependentPrefillFields => &DEPENDENT_PREFILL_FIELDS,
             Self::EnrolmentRenewalBase => &ENROLMENT_RENEWAL_BASE,
             Self::ExpiredPatronMayNot => &EXPIRED_PATRON_MAY_NOT,
+            Self::FeeOnCategoryChange => &FEE_ON_CATEGORY_CHANGE,
             Self::MembershipExpiryDaysNotice => &MEMBERSHIP_EXPIRY_DAYS_NOTICE,
             Self::NoticeEmail => &NOTICE_EMAIL,
             Self::NotifyBorrowerDeparture => &NOTIFY_BORROWER_DEPARTURE,
@@ -3289,6 +3359,8 @@ impl ChoiceKey {
             Self::RenewWhenFineIsPaid => &RENEW_WHEN_FINE_IS_PAID,
             Self::RenewalBase => &RENEWAL_BASE,
             Self::StaffSetAutomaticRenewal => &STAFF_SET_AUTOMATIC_RENEWAL,
+            Self::UpdateItemLostStatusWhenPaid => &UPDATE_ITEM_LOST_STATUS_WHEN_PAID,
+            Self::UpdateItemLostStatusWhenWriteoff => &UPDATE_ITEM_LOST_STATUS_WHEN_WRITEOFF,
             Self::EmailOverduesNoEmail => &EMAIL_OVERDUES_NO_EMAIL,
             Self::PrintNoticesMaxLines => &PRINT_NOTICES_MAX_LINES,
             Self::PolicyConsent => &POLICY_CONSENT,

@@ -43,8 +43,13 @@ const OVERVIEW: [&str; 5] = [
     "reservesallowed",
 ];
 
+/// The page with the rules of a patron category, for any branch and item type.
+pub(crate) fn address_of_category(id: PatronCategoryId) -> String {
+    format!("{PATH}?category={}", id.0)
+}
+
 /// The groups of the screen, each with its rules by name; every kind is in one group.
-const GROUPS: [(&str, &[&str]); 8] = [
+const GROUPS: [(&str, &[&str]); 9] = [
     (
         "rules-group-loans",
         &[
@@ -89,6 +94,7 @@ const GROUPS: [(&str, &[&str]); 8] = [
             "suspension_chargeperiod",
         ],
     ),
+    ("rules-group-fees", &["enrolment_fee"]),
     (
         "rules-group-holds",
         &[

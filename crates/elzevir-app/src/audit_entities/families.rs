@@ -61,6 +61,21 @@ pub(super) fn subscription(command: &SubscriptionCommand, output: &WriteOutput) 
         | SubscriptionCommand::Renew { id, .. }
         | SubscriptionCommand::Close { id, .. }
         | SubscriptionCommand::Reopen { id, .. } => one(E::Subscription, id.0),
+        SubscriptionCommand::ChangeSeveral(_) | SubscriptionCommand::UndoSeveral { .. } => {
+            let changed = as_variant!(output, WriteOutput::Subscriptions).and_then(|done| {
+                if let SubscriptionOutput::Batch(done) = done {
+                    Some(&done.changed)
+                } else {
+                    None
+                }
+            });
+            Touches::default()
+                .ids(
+                    E::Subscription,
+                    changed.into_iter().flatten().map(|id| id.0),
+                )
+                .or(Untouched::Run)
+        }
         SubscriptionCommand::MigrateKoha { .. } => Touched::Nothing(Untouched::Bulk),
     }
 }
@@ -126,15 +141,20 @@ pub(super) fn source_server(command: &ServerCommand, output: &WriteOutput) -> To
             ) => Touches::default()
                 .ids(E::SourceServer, ids.iter().map(|id| id.0))
                 .or(Untouched::Run),
-            Some(ServerOutput::Moved | ServerOutput::Removed | ServerOutput::Marked) | None => {
-                Touched::Nothing(Untouched::Run)
-            }
+            Some(
+                ServerOutput::Moved
+                | ServerOutput::Removed
+                | ServerOutput::Marked
+                | ServerOutput::Heard,
+            )
+            | None => Touched::Nothing(Untouched::Run),
         },
         ServerCommand::Edit { id, .. }
         | ServerCommand::SetState { id, .. }
         | ServerCommand::Move { id, .. }
         | ServerCommand::Remove { id, .. } => one(E::SourceServer, id.0),
         ServerCommand::Mark { .. } => Touched::Nothing(Untouched::NoHistory),
+        ServerCommand::Heard(_) => Touched::Nothing(Untouched::Run),
     }
 }
 

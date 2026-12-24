@@ -20,6 +20,7 @@ use elzevir_app::order_lines::LineId;
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::search::SearchError;
 use elzevir_app::subscription_search::day_number;
+use elzevir_app::system_health::IndexedDocuments;
 use elzevir_app::vendors::VendorId;
 use elzevir_domain::acquisitions::order_line::LineStatus;
 use tantivy::collector::TopDocs;
@@ -425,6 +426,16 @@ impl AcquisitionsIndex {
             (Occur::Must, wanted),
             (Occur::Must, Box::new(BooleanQuery::new(either))),
         ])))
+    }
+}
+
+impl IndexedDocuments for AcquisitionsIndex {
+    fn last_change(&self) -> Result<i64, SearchError> {
+        self.cursor()
+    }
+
+    fn documents(&self) -> Result<u64, SearchError> {
+        Ok(self.reader.searcher().num_docs())
     }
 }
 

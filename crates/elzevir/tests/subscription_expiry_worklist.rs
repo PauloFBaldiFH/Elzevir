@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The expiry worklist and renewing several subscriptions at once, through the running
-//! server (docs/specs/serials/renewal-and-expiry.md, items 9 and 18).
+//! The expiry worklist and changing or renewing several subscriptions at once, through the
+//! running server (docs/specs/serials/renewal-and-expiry.md, items 9 and 18;
+//! docs/specs/serials/subscription-batches.md).
 //!
 //! The end dates are far in the past or the future, so the real today decides nothing.
 #![expect(
@@ -334,6 +335,21 @@ fn library(data: &Path) {
 }
 
 const WORKLIST: &str = "/equipe/periodicos/vencimentos";
+/// Where the ticks go: the preview of the change of many.
+const BATCH: &str = "/equipe/periodicos/assinaturas/lotes/nova";
+const BATCHES: &str = "/equipe/periodicos/assinaturas/lotes";
+
+/// The value of the tick box of subscription `id` on `page`: `id:version`.
+fn tick(page: &str, id: &str) -> String {
+    let version = page
+        .split_once(&format!("name=\"assinatura\" value=\"{id}:"))
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0;
+    format!("{id}:{version}")
+}
 
 /// The worklist until the index has caught up with the four subscriptions.
 fn listed(address: SocketAddr, session: &str, path: &str, expected: &str) -> String {
@@ -345,6 +361,13 @@ fn listed(address: SocketAddr, session: &str, path: &str, expected: &str) -> Str
         }
         std::thread::sleep(Duration::from_millis(100));
     }
+}
+
+/// How many subscriptions are ticked on `page`.
+fn ticked(page: &str) -> usize {
+    page.lines()
+        .filter(|line| line.contains("name=\"assinatura\"") && line.contains(" checked>"))
+        .count()
 }
 
 #[test]
@@ -422,13 +445,13 @@ fn the_worklist_lists_open_subscriptions_ending_before_the_date() {
     let editor = sign_in(address, "editor");
     assert_status(&get(address, &editor, WORKLIST), 403);
     assert_status(
-        &post(address, &session, WORKLIST, &[("csrf", &csrf(&page))]),
+        &post(address, &session, BATCH, &[("csrf", &csrf(&page))]),
         403,
     );
 }
 
 #[test]
-fn renew_selected_renews_each_and_lists_those_skipped() {
+fn renew_selected_shows_the_preview_and_the_batch_can_be_undone() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
     let (_server, address) = start(data.path());
@@ -441,76 +464,195 @@ fn renew_selected_renews_each_and_lists_those_skipped() {
         "{page}"
     );
     let token = csrf(&page);
-    let tick = |id: &str| {
-        page.split_once(&format!("name=\"assinatura\" value=\"{id}:"))
-            .unwrap()
-            .1
-            .split_once('"')
-            .unwrap()
-            .0
-            .to_owned()
-    };
-    let (review, bulletin, gazette) = (
-        format!("1:{}", tick("1")),
-        format!("2:{}", tick("2")),
-        format!("3:{}", tick("3")),
-    );
-    let renewed = post(
-        address,
-        &session,
-        WORKLIST,
-        &[
-            ("csrf", &token),
-            ("ate", "2100-01-01"),
-            ("vencidas", "1"),
-            ("assinatura", &review),
-            ("assinatura", &bulletin),
-            ("assinatura", &gazette),
-        ],
-    );
-    assert_status(&renewed, 200);
-    assert!(renewed.contains("2 subscriptions renewed."), "{renewed}");
+    let [review, bulletin, gazette] = ["1", "2", "3"].map(|id| tick(&page, id));
+    let mut fields = vec![
+        ("csrf", token.as_str()),
+        ("mudar", "renovar"),
+        ("assinatura", &review),
+        ("assinatura", &bulletin),
+        ("assinatura", &gazette),
+        ("acao", "ver"),
+    ];
+    let shown = post(address, &session, BATCH, &fields);
+    assert_status(&shown, 200);
+    assert!(shown.contains("2 subscriptions will change"), "{shown}");
+    assert!(shown.contains("Renew 2 subscriptions"), "{shown}");
     assert!(
-        renewed.contains("Gazeta Perene: it has no length to keep."),
+        shown.contains("Gazeta Perene: it has no length to keep."),
+        "{shown}"
+    );
+    assert!(shown.contains("2098-06-01 to 2099-06-01"), "{shown}");
+    assert!(shown.contains("2099-06-01 to 2100-06-01"), "{shown}");
+    // Staff who only renew are not offered the other changes.
+    assert!(!shown.contains("value=\"fornecedor\""), "{shown}");
+    // Nothing is renewed before the button.
+    let one = "/equipe/periodicos/assinaturas/1";
+    assert!(get(address, &session, one).contains("<dt>Starts</dt><dd>2098-06-01</dd>"));
+
+    *fields.last_mut().unwrap() = ("acao", "gravar");
+    let renewed = post(address, &session, BATCH, &fields);
+    assert_status(&renewed, 303);
+    assert!(
+        renewed.contains(&format!("{BATCHES}/1?feito=1")),
         "{renewed}"
     );
-
     // Each started again on its end date and kept its length of 12 monthly issues.
-    let review_page = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    let review_page = get(address, &session, one);
     assert!(
         review_page.contains("<dt>Starts</dt><dd>2099-06-01</dd>"),
         "{review_page}"
     );
     assert!(review_page.contains("<dd>2100-06-01</dd>"), "{review_page}");
-    let bulletin_page = get(address, &session, "/equipe/periodicos/assinaturas/2");
-    assert!(
-        bulletin_page.contains("<dt>Starts</dt><dd>2001-01-01</dd>"),
-        "{bulletin_page}"
-    );
 
-    // The versions read are stale now: a second post renews nothing.
-    let again = post(
-        address,
-        &session,
-        WORKLIST,
-        &[
-            ("csrf", &token),
-            ("ate", "2100-01-01"),
-            ("assinatura", &review),
-        ],
+    // Pressed twice, it renews once: the versions shown are of before.
+    let again = post(address, &session, BATCH, &fields);
+    assert_status(&again, 409);
+    assert!(again.contains("Nothing was changed"), "{again}");
+
+    let batch = get(address, &session, &format!("{BATCHES}/1"));
+    assert_status(&batch, 200);
+    assert!(batch.contains("2 subscriptions changed"), "{batch}");
+    assert!(batch.contains("Undo it in 2 subscriptions"), "{batch}");
+    let list = get(address, &session, BATCHES);
+    assert!(list.contains("1 batch"), "{list}");
+    assert!(list.contains("prazos"), "{list}");
+
+    let undo = format!("{BATCHES}/1/desfazer");
+    assert_status(&post(address, &session, &undo, &[("csrf", "forged")]), 403);
+    // Undoing a renewal asks for the permission to renew.
+    let editor = sign_in(address, "editor");
+    let seen = get(address, &editor, &format!("{BATCHES}/1"));
+    assert!(!seen.contains("Undo it in"), "{seen}");
+    let other = csrf(&get(address, &editor, &format!("{BATCH}?situacao=all")));
+    assert_status(&post(address, &editor, &undo, &[("csrf", &other)]), 403);
+
+    assert_status(&post(address, &session, &undo, &[("csrf", &token)]), 303);
+    let review_page = get(address, &session, one);
+    assert!(
+        review_page.contains("<dt>Starts</dt><dd>2098-06-01</dd>"),
+        "{review_page}"
     );
-    assert_status(&again, 200);
-    assert!(again.contains("0 subscriptions renewed."), "{again}");
-    assert!(again.contains("Revista Futura: "), "{again}");
+    let twice = post(address, &session, &undo, &[("csrf", &token)]);
+    assert_status(&twice, 409);
+    assert!(twice.contains("This batch was already undone."), "{twice}");
+    assert!(twice.contains("given back the value before"), "{twice}");
+    let history = get(address, &session, &format!("{one}/alteracoes"));
+    assert!(history.contains("Batch 1 undone"), "{history}");
+    assert!(
+        history.contains("Subscription renewed together with others, in a batch"),
+        "{history}"
+    );
 
     // A wrong session token changes nothing.
-    let forged = post(
-        address,
-        &session,
-        WORKLIST,
-        &[("csrf", "forged"), ("assinatura", &review)],
+    let forged = [("csrf", "forged"), ("assinatura", review.as_str())];
+    assert_status(&post(address, &session, BATCH, &forged), 403);
+}
+
+#[test]
+fn the_vendor_and_the_place_of_what_the_list_found_change_together() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    rusqlite::Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .execute_batch(
+            "INSERT INTO branches (id, name) VALUES (2, 'Norte');
+             INSERT INTO sublocations (id, branch_id, name) VALUES (7, 2, 'Hemeroteca');
+             INSERT INTO vendors (id, name, active, notes) VALUES (5, 'Papelaria Aurora', 1, '');",
+        )
+        .unwrap();
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "editor");
+    let list = "/equipe/periodicos/assinaturas?situacao=all";
+    let page = listed(address, &session, list, "Revista Futura");
+    assert!(page.contains("lotes/nova?situacao=all"), "{page}");
+    let chosen = get(address, &session, &format!("{BATCH}?situacao=all"));
+    assert_status(&chosen, 200);
+    assert_eq!(chosen.matches("name=\"assinatura\"").count(), 4, "{chosen}");
+    assert_eq!(ticked(&chosen), 4, "{chosen}");
+    assert!(!chosen.contains("value=\"renovar\""), "{chosen}");
+
+    let token = csrf(&chosen);
+    let ticks = ["1", "2", "3", "4"].map(|id| tick(&chosen, id));
+    let send = |extra: &[(&str, &str)]| {
+        let mut fields = vec![("csrf", token.as_str()), ("lista", "1,2,3,4")];
+        fields.extend(ticks.iter().map(|tick| ("assinatura", tick.as_str())));
+        fields.extend(extra);
+        post(address, &session, BATCH, &fields)
+    };
+    // What is missing or does not fit is said, and the ticks stay.
+    for (extra, said) in [
+        (vec![], "Mark what to change."),
+        (
+            vec![("mudar", "fornecedor")],
+            "Choose a vendor from the list.",
+        ),
+        (vec![("mudar", "lugar")], "Choose a library."),
+        (
+            vec![
+                ("mudar", "lugar"),
+                ("biblioteca", "1"),
+                ("sublocalizacao", "7"),
+            ],
+            "Choose a shelving place of the chosen library.",
+        ),
+    ] {
+        let refused = send(&extra);
+        assert_status(&refused, 422);
+        assert!(refused.contains(said), "{said}: {refused}");
+        assert_eq!(ticked(&refused), 4, "{refused}");
+    }
+    let none = [
+        ("csrf", token.as_str()),
+        ("lista", "1,2"),
+        ("mudar", "fornecedor"),
+    ];
+    let none = post(address, &session, BATCH, &none);
+    assert_status(&none, 422);
+    assert!(none.contains("No subscription is ticked."), "{none}");
+    assert_status(&send(&[("mudar", "renovar")]), 403);
+
+    // The closed one in the middle is left alone and the others change.
+    let vendor = [("mudar", "fornecedor"), ("fornecedor", "5")];
+    let shown = send(&vendor);
+    assert_status(&shown, 200);
+    assert!(shown.contains("Change 3 subscriptions"), "{shown}");
+    assert!(
+        shown.contains("Anuário Encerrado: it is closed."),
+        "{shown}"
     );
-    assert_status(&forged, 403);
+    let done = send(&[vendor[0], vendor[1], ("acao", "gravar")]);
+    assert_status(&done, 303);
+    let batch = get(address, &session, &format!("{BATCHES}/1"));
+    assert!(batch.contains("Vendor: Papelaria Aurora"), "{batch}");
+    assert!(batch.contains("No vendor"), "{batch}");
+
+    // The place, over the versions of now.
+    let place = [
+        ("mudar", "lugar"),
+        ("biblioteca", "2"),
+        ("sublocalizacao", "7"),
+    ];
+    let shown = send(&place);
+    assert!(shown.contains("Norte · Hemeroteca"), "{shown}");
+    let stale = send(&[place[0], place[1], place[2], ("acao", "gravar")]);
+    assert_status(&stale, 409);
+    assert!(stale.contains("Nothing was changed"), "{stale}");
+    let now = ["1", "2", "3"].map(|id| tick(&stale, id));
+    let mut fields = vec![("csrf", token.as_str())];
+    fields.extend(now.iter().map(|tick| ("assinatura", tick.as_str())));
+    fields.extend(place);
+    fields.push(("acao", "gravar"));
+    assert_status(&post(address, &session, BATCH, &fields), 303);
+    let moved = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    assert!(moved.contains("Hemeroteca"), "{moved}");
+
+    // Who neither edits nor renews sees no batch.
+    let consults = sign_in(address, "consulta");
+    let page = get(address, &consults, list);
+    assert!(!page.contains("lotes"), "{page}");
+    for path in [BATCH, BATCHES, "/equipe/periodicos/assinaturas/lotes/1"] {
+        assert_status(&get(address, &consults, path), 403);
+    }
 }
 
 #[test]

@@ -2,8 +2,11 @@
 //! News, pages and home page blocks on SQLite (docs/specs/interface/news-and-pages.md
 //! and appearance.md, items 10 to 13).
 
+use std::collections::HashMap;
+
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::content_images::{ContentImage, ImageId};
+use elzevir_app::content_translations::{StoredTranslation, WrittenLanguage};
 use elzevir_app::contents::{
     BlockBranches, BlockPlace, Content, ContentAudience, ContentBody, ContentCommand, ContentDates,
     ContentDraft, ContentError, ContentFormat, ContentId, ContentKind, ContentLibrary,
@@ -14,12 +17,14 @@ use elzevir_app::page_address::PageSlug;
 use elzevir_app::page_history::{PageVersion, VersionId, VersionLine};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::language::Language;
 use elzevir_domain::patron::PatronId;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::content_translations::Written;
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 const COLUMNS: &str = "contents.id, contents.kind, contents.title, contents.body,
@@ -29,7 +34,7 @@ const COLUMNS: &str = "contents.id, contents.kind, contents.title, contents.body
      contents.format
      FROM contents LEFT JOIN staff_accounts ON staff_accounts.id = contents.author_id";
 
-fn refused(refusal: ContentRefusal) -> CommandFailed<WriteRefusal> {
+pub(crate) fn refused(refusal: ContentRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::Content(refusal))
 }
 
@@ -53,57 +58,12 @@ pub(crate) fn apply(
             slug,
             author,
             at,
-        } => {
-            if stored_version(connection, *id)? != *row_version {
-                return Err(refused(ContentRefusal::Stale));
-            }
-            check_branch(connection, draft.branch)?;
-            check_images(connection, &draft.body)?;
-            check_card_branches(connection, &draft.body)?;
-            let slug = match draft.dates.kind() {
-                ContentKind::Page => Some(page_slug(
-                    connection,
-                    Some(*id),
-                    draft.title.as_str(),
-                    slug.as_ref(),
-                )?),
-                ContentKind::News | ContentKind::Block => None,
-            };
-            rename(connection, *id, slug.as_ref())?;
-            crate::content_versions::keep(connection, *id, draft)?;
-            let (published, expires) = days(draft.dates);
-            let (state, on_home, in_footer) = page_columns(draft.dates);
-            connection
-                .execute(
-                    "UPDATE contents SET kind = ?1, title = ?2, body = ?3, audience = ?4,
-                         branch_id = ?5, published_on = ?6, expires_on = ?7, position = ?8,
-                         author_id = ?9, updated_at = ?10, row_version = row_version + 1,
-                         place = ?12, slug = ?13, state = ?14, on_home = ?15, in_footer = ?16,
-                         format = ?17
-                     WHERE id = ?11",
-                    params![
-                        draft.dates.kind().as_str(),
-                        draft.title.as_str(),
-                        draft.body.stored(),
-                        draft.shown_on().as_str(),
-                        draft.branch.map(|branch| branch.0),
-                        published,
-                        expires,
-                        draft.position.map(Position::get),
-                        author.0,
-                        at.as_second(),
-                        id.0,
-                        place(draft.dates),
-                        slug.as_ref().map(PageSlug::as_str),
-                        state,
-                        on_home,
-                        in_footer,
-                        draft.body.format().as_str()
-                    ],
-                )
-                .map_err(StoreError::from)?;
-            ContentOutput::Done
-        }
+        } => update(
+            connection,
+            (*id, *row_version),
+            (draft, slug.as_ref()),
+            (*author, *at),
+        )?,
         ContentCommand::SetPageState {
             id,
             row_version,
@@ -116,6 +76,36 @@ pub(crate) fn apply(
             connection
                 .execute("DELETE FROM contents WHERE id = ?1", params![id.0])
                 .map_err(StoreError::from)?;
+            ContentOutput::Done
+        }
+        ContentCommand::Translate {
+            id,
+            language,
+            row_version,
+            said,
+            author,
+            at,
+        } => {
+            let written = Written {
+                author: *author,
+                at: *at,
+            };
+            crate::content_translations::write(
+                connection,
+                *id,
+                *language,
+                *row_version,
+                said,
+                &written,
+            )?;
+            ContentOutput::Done
+        }
+        ContentCommand::RemoveTranslation {
+            id,
+            language,
+            row_version,
+        } => {
+            crate::content_translations::remove(connection, *id, *language, *row_version)?;
             ContentOutput::Done
         }
         ContentCommand::AddImage { image, author, at } => ContentOutput::Image(
@@ -135,6 +125,59 @@ pub(crate) fn apply(
         crate::page_index::announce(tx)?;
     }
     Ok(WriteOutput::Content(output))
+}
+
+/// Writes `draft` over the content, at the address asked for when it is a page.
+fn update(
+    connection: &Connection,
+    (id, row_version): (ContentId, i64),
+    (draft, slug): (&ContentDraft, Option<&PageSlug>),
+    (author, at): (StaffId, Timestamp),
+) -> Result<ContentOutput, CommandFailed<WriteRefusal>> {
+    if stored_version(connection, id)? != row_version {
+        return Err(refused(ContentRefusal::Stale));
+    }
+    check_branch(connection, draft.branch)?;
+    check_images(connection, &draft.body)?;
+    check_card_branches(connection, &draft.body)?;
+    let slug = match draft.dates.kind() {
+        ContentKind::Page => Some(page_slug(connection, Some(id), draft.title.as_str(), slug)?),
+        ContentKind::News | ContentKind::Block => None,
+    };
+    rename(connection, id, slug.as_ref())?;
+    crate::content_versions::keep(connection, id, draft)?;
+    let (published, expires) = days(draft.dates);
+    let (state, on_home, in_footer) = page_columns(draft.dates);
+    connection
+        .execute(
+            "UPDATE contents SET kind = ?1, title = ?2, body = ?3, audience = ?4,
+                 branch_id = ?5, published_on = ?6, expires_on = ?7, position = ?8,
+                 author_id = ?9, updated_at = ?10, row_version = row_version + 1,
+                 place = ?12, slug = ?13, state = ?14, on_home = ?15, in_footer = ?16,
+                 format = ?17
+             WHERE id = ?11",
+            params![
+                draft.dates.kind().as_str(),
+                draft.title.as_str(),
+                draft.body.stored(),
+                draft.shown_on().as_str(),
+                draft.branch.map(|branch| branch.0),
+                published,
+                expires,
+                draft.position.map(Position::get),
+                author.0,
+                at.as_second(),
+                id.0,
+                place(draft.dates),
+                slug.as_ref().map(PageSlug::as_str),
+                state,
+                on_home,
+                in_footer,
+                draft.body.format().as_str()
+            ],
+        )
+        .map_err(StoreError::from)?;
+    Ok(ContentOutput::Done)
 }
 
 /// Publishes a page or returns it to draft, changing nothing else (page-builder.md,
@@ -416,7 +459,7 @@ fn check_branch(
 
 /// Refuses a document whose card shows the contact of a branch that does not exist
 /// (page-builder.md, item 28). A branch removed later only leaves its card out.
-fn check_card_branches(
+pub(crate) fn check_card_branches(
     connection: &Connection,
     body: &ContentBody,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
@@ -442,7 +485,7 @@ fn check_card_branches(
 /// Refuses a document whose block shows an image the server no longer keeps
 /// (page-builder.md, item 13). Markdown keeps its rule: an image it names that is gone
 /// is simply not shown.
-fn check_images(
+pub(crate) fn check_images(
     connection: &Connection,
     body: &ContentBody,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
@@ -553,6 +596,7 @@ fn content(row: &Row<'_>) -> rusqlite::Result<Content> {
                 .transpose()
                 .map_err(|error| unexpected(8, error.to_string()))?,
         },
+        language: None,
         slug: row
             .get::<_, Option<String>>(13)?
             .map(|slug| PageSlug::new(&slug).map_err(|error| unexpected(13, error.to_string())))
@@ -562,6 +606,17 @@ fn content(row: &Row<'_>) -> rusqlite::Result<Content> {
             .map_err(|error| unexpected(10, error.to_string()))?,
         row_version: row.get(11)?,
     })
+}
+
+/// One content as stored, in its own words.
+pub(crate) fn one(connection: &Connection, id: ContentId) -> rusqlite::Result<Option<Content>> {
+    connection
+        .query_row(
+            &format!("SELECT {COLUMNS} WHERE contents.id = ?1"),
+            params![id.0],
+            content,
+        )
+        .optional()
 }
 
 impl ContentLibrary for ElzevirStore {
@@ -581,14 +636,7 @@ impl ContentLibrary for ElzevirStore {
 
     fn content(&self, id: ContentId) -> Result<Option<Content>, ContentError> {
         self.readers()
-            .read(|c| {
-                c.query_row(
-                    &format!("SELECT {COLUMNS} WHERE contents.id = ?1"),
-                    params![id.0],
-                    content,
-                )
-                .optional()
-            })
+            .read(|c| one(c, id))
             .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
     }
 
@@ -682,6 +730,30 @@ impl ContentLibrary for ElzevirStore {
     ) -> Result<Option<PageVersion>, ContentError> {
         self.readers()
             .read(|c| crate::content_versions::read(c, page, version))
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
+    }
+
+    fn said_in(
+        &self,
+        language: Language,
+        mut contents: Vec<Content>,
+    ) -> Result<Vec<Content>, ContentError> {
+        self.readers()
+            .read(|c| crate::content_translations::say_in(c, language, &mut contents))
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))?;
+        contents.sort_by(display_order);
+        Ok(contents)
+    }
+
+    fn translations(&self, content: ContentId) -> Result<Vec<StoredTranslation>, ContentError> {
+        self.readers()
+            .read(|c| crate::content_translations::of_content(c, content))
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
+    }
+
+    fn written_languages(&self) -> Result<HashMap<ContentId, Vec<WrittenLanguage>>, ContentError> {
+        self.readers()
+            .read(crate::content_translations::languages)
             .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
     }
 
