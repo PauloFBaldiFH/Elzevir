@@ -828,6 +828,20 @@ impl elzevir_app::printing::Printer for Labels {
         Ok(b"%PDF-".to_vec())
     }
 
+    fn gift_agreement(
+        &self,
+        _: &elzevir_app::printing::GiftPaper,
+    ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
+        Ok(b"%PDF-".to_vec())
+    }
+
+    fn gift_thanks(
+        &self,
+        _: &elzevir_app::printing::GiftPaper,
+    ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
+        Ok(b"%PDF-".to_vec())
+    }
+
     fn catalog_card(
         &self,
         card: &elzevir_app::citation::CatalogCard,

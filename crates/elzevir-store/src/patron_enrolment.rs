@@ -6,6 +6,8 @@ use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patron_enrolment::{EnrolmentCommand, EnrolmentOutput};
 use elzevir_app::patrons::{PatronField, PatronFields, PatronOutput, PatronRefusal, PatronUpdate};
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::enrolment_fee::EnrolmentCharge;
 use elzevir_domain::patron::{EnrolmentRenewalBase, PatronCategoryId, PatronId, renewed_expiry};
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -23,7 +25,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &EnrolmentCommand) -> Result<Patr
             patron,
             today,
             base,
-        } => renew(connection, *patron, *today, *base)?,
+        } => renew(tx, *patron, *today, *base)?,
         EnrolmentCommand::RenewOwn {
             patron,
             at,
@@ -32,7 +34,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &EnrolmentCommand) -> Result<Patr
         } => {
             let (today, policy) = (at.date(), tx.circulation_policy()?);
             crate::self_renewal::check(connection, *patron, (today, *base, &policy))?;
-            let renewed = renew(connection, *patron, today, *base)?;
+            let renewed = renew(tx, *patron, today, *base)?;
             crate::expiry_notices::queue_renewed(connection, *patron, (*phone, at))
                 .map_err(StoreError::from)?;
             renewed
@@ -53,7 +55,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &EnrolmentCommand) -> Result<Patr
             patron,
             waiting,
             category,
-        } => accept_registration(connection, *patron, *waiting, *category)?,
+        } => accept_registration(tx, *patron, *waiting, *category)?,
     };
     Ok(PatronOutput::Enrolment(output))
 }
@@ -64,11 +66,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &EnrolmentCommand) -> Result<Patr
 /// Koha: `members/memberentry.pl` with `UpdateExpiryDateOnCategoryChange` and
 /// `UpdateMessagingPrefsOnCategoryChange`, both offered by default.
 fn accept_registration(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     patron: PatronId,
     waiting: PatronCategoryId,
     category: PatronCategoryId,
 ) -> Result<EnrolmentOutput, Failed> {
+    let connection = tx.connection();
     let (row_version, fields) = crate::patron_details::record(connection, patron)?;
     if fields.category != waiting {
         return Err(refused(PatronRefusal::RegistrationNotWaiting));
@@ -94,7 +97,7 @@ fn accept_registration(
             ..fields
         },
     };
-    crate::patrons::update_patron(connection, &update)?;
+    crate::patrons::update_patron(tx, &update)?;
     if unchosen {
         crate::due_notices::start_from_category(connection, patron, category)
             .map_err(StoreError::from)?;
@@ -106,31 +109,33 @@ fn accept_registration(
     Ok(EnrolmentOutput::RegistrationAccepted { patron, expires })
 }
 
-/// Item 27, refused as item 28 says; a missing guarantor does not stop it, as in Koha.
+/// Item 27, refused as item 28 says; a missing guarantor does not stop it, as in Koha. The
+/// fee of the category goes to the account (enrolment-fee.md, item 5).
 ///
 /// Koha: `Koha::Patron::renew_account`.
 fn renew(
-    connection: &Connection,
+    tx: &WriteTx<'_>,
     patron: PatronId,
     today: Date,
     base: EnrolmentRenewalBase,
 ) -> Result<EnrolmentOutput, Failed> {
-    let found: Option<(String, i64)> = connection
+    let connection = tx.connection();
+    let found: Option<(String, i64, i64)> = connection
         .query_row(
-            "SELECT expires, category_id FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
+            "SELECT expires, category_id, branch_id FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
             [patron.0],
-            |row| Ok((row.get(0)?, row.get(1)?)),
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
         )
         .optional()
         .map_err(StoreError::from)?;
-    let Some((expires, category)) = found else {
+    let Some((expires, category, branch)) = found else {
         return Err(refused(PatronRefusal::UnknownPatron));
     };
     let expires: Date = expires
         .parse()
         .map_err(|_| StoreError::Sqlite(format!("patron {} has expiry `{expires}`", patron.0)))?;
-    let Some(enrolment) = crate::patrons::enrolment_of(connection, PatronCategoryId(category))?
-    else {
+    let category = PatronCategoryId(category);
+    let Some(enrolment) = crate::patrons::enrolment_of(connection, category)? else {
         return Err(refused(PatronRefusal::UnknownCategory));
     };
     let renewed = renewed_expiry(base, enrolment, expires, today)
@@ -141,9 +146,12 @@ fn renew(
             params![renewed.to_string(), patron.0],
         )
         .map_err(StoreError::from)?;
+    let of = (category, BranchId(branch));
+    let fee = crate::enrolment_fees::charge(tx, patron, of, EnrolmentCharge::Renewal)?;
     Ok(EnrolmentOutput::Renewed {
         patron,
         expires: renewed,
+        fee: fee.map(|fee| fee.amount),
     })
 }
 
