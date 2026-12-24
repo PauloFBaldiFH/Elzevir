@@ -26,6 +26,7 @@ use crate::item_batches::{MAX_READING_BODY, number, session_of};
 use crate::patron_batches::{about, around};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
+use crate::spine_labels::{left_by, of_batch};
 use crate::{AppState, render};
 
 /// The list of the batches; the page of one is under it.
@@ -159,7 +160,12 @@ async fn batch_page(
     notice: Option<Notice>,
     status: StatusCode,
 ) -> Response {
-    let found = match blocking(move || batches.call_batch(BatchId(id), page)).await {
+    let read = move || {
+        let labels = left_by(&*batches, BatchId(id));
+        let batch = batches.call_batch(BatchId(id), page)?;
+        Ok(batch.map(|batch| (batch, labels)))
+    };
+    let (found, labels) = match blocking(read).await {
         Ok(Some(found)) => found,
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(response) => return response,
@@ -184,6 +190,10 @@ async fn batch_page(
         }),
         left: some("call-batch-left", found.left),
         stay: some("call-batch-stay", found.stay),
+        labels: labels.map(|count| {
+            let words = t.get_numbers("call-batch-labels", &[("count", number(count))]);
+            (of_batch(id), words)
+        }),
         // A batch that wrote nothing has nothing to undo.
         to_undo: number(if undone.is_some() { 0 } else { found.to_undo }),
         rows: found.items.iter().map(|item| row(t, item)).collect(),
