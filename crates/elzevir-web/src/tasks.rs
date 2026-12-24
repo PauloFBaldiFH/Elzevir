@@ -408,6 +408,7 @@ fn off_text(t: &I18n, task: Task) -> String {
         Task::ExpiryNotices | Task::HoldReminders => "notice-center-run-off-choice",
         Task::AgeMoves => "task-off-age-moves",
         Task::LongOverdue => "task-off-long-overdue",
+        Task::ReturnClaims => "task-off-return-claims",
         Task::BinPurge => "task-off-bin-purge",
         _ => "task-off",
     })

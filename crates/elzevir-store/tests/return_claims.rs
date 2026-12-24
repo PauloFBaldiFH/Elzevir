@@ -17,6 +17,7 @@ use elzevir_app::catalog::{
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationOutput, CirculationRefusal, RuleChange,
 };
+use elzevir_app::circulation_settings::{ChoiceKey, ChoiceValue, CirculationSettingsStore, Impact};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::inventory::{InventoryArea, InventoryFilters, InventoryScan};
@@ -26,8 +27,8 @@ use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::return_claims::{
-    ClaimDone, ClaimSettlement, MakeClaim, ReturnClaimCommand, ReturnClaimId, ReturnClaimReader,
-    ReturnClaimRefusal, SettleClaim,
+    ClaimDone, ClaimSettlement, ClaimsDue, MakeClaim, ReturnClaimCommand, ReturnClaimId,
+    ReturnClaimReader, ReturnClaimRefusal, SettleClaim,
 };
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
@@ -983,6 +984,125 @@ fn a_suspension_keeps_the_day_of_the_claim_that_stopped_the_days_late() {
         (late.claimed, late.returned, late.days_late),
         (Some(claimed), found, 5)
     );
+}
+
+#[test]
+fn a_claim_past_its_term_is_given_up_and_charged_unless_somebody_settles_it_first() {
+    let library = library();
+    let (late, found, recent) = (library.lent(), library.lent(), library.lent());
+    library.claim(&late, date(2026, 12, 18)).unwrap();
+    library.claim(&found, date(2026, 12, 18)).unwrap();
+    library.claim(&recent, date(2026, 12, 20)).unwrap();
+    let day = date(2026, 12, 28);
+    let due = |day| library.store.claims_due(&on(day)).unwrap();
+
+    // Without a term nobody is given up; the preview counts who would be.
+    assert_eq!(due(day), ClaimsDue::default());
+    let preview = |days| {
+        let choice = ChoiceKey::ClaimReturnedTermDays;
+        let value = ChoiceValue::WholeNumber(days);
+        CirculationSettingsStore::impact(&library.store, choice, value, &on(day)).unwrap()
+    };
+    assert_eq!(preview(0), None);
+    assert_eq!(preview(10), Some(Impact::ClaimsToGiveUp { claims: 2 }));
+
+    library.sql("UPDATE circulation_settings SET claim_returned_term_days = 10");
+    assert_eq!(due(date(2026, 12, 27)).lost.len(), 0);
+    let lost = due(day).lost;
+    assert_eq!(
+        lost.iter().map(|claim| claim.item).collect::<Vec<_>>(),
+        [late.item, found.item]
+    );
+
+    // One turns up between the reading and the command, which is refused.
+    library.checkin(&found.barcode, day);
+    let mut done = lost
+        .into_iter()
+        .map(|claim| library.claims(ReturnClaimCommand::Settle(claim)));
+    let given_up = done.next().unwrap().unwrap();
+    assert_eq!(
+        given_up
+            .charged
+            .iter()
+            .map(|(_, amount)| amount.0)
+            .sum::<i64>(),
+        4_800
+    );
+    assert_eq!(
+        done.next().unwrap(),
+        Err(ReturnClaimRefusal::Stale {
+            outcome: Some(ClaimOutcome::FoundHere)
+        })
+    );
+    assert_eq!(library.lost(late.item), 1);
+    assert_eq!(library.lost(found.item), 0);
+    let claims = library.store.return_claims(late.patron).unwrap();
+    assert!(!claims[0].on_loan);
+    assert_eq!(due(day), ClaimsDue::default());
+}
+
+#[test]
+fn settled_claims_are_erased_after_the_days_the_library_keeps_them() {
+    let library = library();
+    let (old, new, open) = (library.lent(), library.lent(), library.lent());
+    for lent in [&old, &new, &open] {
+        library.claim(lent, date(2026, 12, 16)).unwrap();
+    }
+    library.checkin(&old.barcode, date(2026, 12, 17));
+    library.checkin(&new.barcode, date(2026, 12, 18));
+    let day = date(2026, 12, 28);
+    let forget = || {
+        let command = CirculationCommand::ForgetReturnClaims { at: on(day) };
+        let Ok(CirculationOutput::ReturnClaimsForgotten { removed }) = library.circulation(command)
+        else {
+            panic!("the claims were not erased");
+        };
+        removed
+    };
+    // By default they are kept always.
+    assert_eq!(
+        (library.store.claims_due(&on(day)).unwrap().old, forget()),
+        (0, 0)
+    );
+
+    let choice = ChoiceKey::CleanUpReturnClaimsDays;
+    let value = ChoiceValue::WholeNumber(10);
+    assert_eq!(
+        CirculationSettingsStore::impact(&library.store, choice, value, &on(day)).unwrap(),
+        Some(Impact::ClaimsToForget { claims: 1 })
+    );
+    library.sql("UPDATE circulation_settings SET clean_up_return_claims_days = 10");
+    assert_eq!(
+        (library.store.claims_due(&on(day)).unwrap().old, forget()),
+        (1, 1)
+    );
+    let left = |lent: &Lent| library.store.return_claims(lent.patron).unwrap().len();
+    assert_eq!((left(&old), left(&new), left(&open)), (0, 1, 1));
+    assert_eq!(forget(), 0);
+}
+
+#[test]
+fn the_loans_that_may_be_claimed_leave_out_the_claimed_and_say_what_was_charged() {
+    let library = library();
+    let lent = library.lent();
+    let claimable = || library.store.claimable_loans(lent.patron).unwrap();
+    let [loan] = &claimable()[..] else {
+        panic!("one loan");
+    };
+    assert_eq!(
+        (loan.loan, loan.item, loan.charged),
+        (lent.loan, lent.item, false)
+    );
+    assert_eq!(loan.book.title, "Dom Casmurro");
+    assert_eq!(loan.book.barcode.as_deref(), Some(&*lent.barcode));
+
+    let made = library.claim(&lent, date(2026, 12, 18)).unwrap();
+    assert!(claimable().is_empty());
+    let withdrawn = (made.claim, ClaimSettlement::Withdrawn);
+    library
+        .settle(&lent, withdrawn, date(2026, 12, 19))
+        .unwrap();
+    assert_eq!(claimable().len(), 1);
 }
 
 /// The library's choices about a lost Item hold for a claim that charges

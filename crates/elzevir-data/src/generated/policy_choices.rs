@@ -2066,6 +2066,66 @@ const CLAIM_RETURNED_LOST_VALUE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `circulation.return_claims.claim_returned_term_days`.
+const CLAIM_RETURNED_TERM_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_term_days",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_term_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &[],
+    koha_job: None,
+    no_koha_origin: Some("choice-claim-returned-term-days-no-origin"),
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-term-days",
+    search_words: "choice-claim-returned-term-days-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::Money,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.return_claims.claim_returned_warning_threshold`.
+const CLAIM_RETURNED_WARNING_THRESHOLD: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.claim_returned_warning_threshold",
+    domain: ChoiceDomain::Circulation,
+    column: "claim_returned_warning_threshold",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["ClaimReturnedWarningThreshold"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-claim-returned-warning-threshold",
+    search_words: "choice-claim-returned-warning-threshold-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `circulation.return_claims.clean_up_return_claims_days`.
+const CLEAN_UP_RETURN_CLAIMS_DAYS: ChoiceInfo = ChoiceInfo {
+    key: "circulation.return_claims.clean_up_return_claims_days",
+    domain: ChoiceDomain::Circulation,
+    column: "clean_up_return_claims_days",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CleanUpDatabaseReturnClaims"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-return-claims",
+    question: "choice-clean-up-return-claims-days",
+    search_words: "choice-clean-up-return-claims-days-search",
+    permission: ChoicePermission::PrivacyPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.service.service_idle`.
 const SERVICE_IDLE: ChoiceInfo = ChoiceInfo {
     key: "circulation.service.service_idle",
@@ -2378,6 +2438,12 @@ pub enum ChoiceKey {
     ClaimReturnedChargeFee,
     /// `circulation.return_claims.claim_returned_lost_value`.
     ClaimReturnedLostValue,
+    /// `circulation.return_claims.claim_returned_term_days`.
+    ClaimReturnedTermDays,
+    /// `circulation.return_claims.claim_returned_warning_threshold`.
+    ClaimReturnedWarningThreshold,
+    /// `circulation.return_claims.clean_up_return_claims_days`.
+    CleanUpReturnClaimsDays,
     /// `circulation.service.service_idle`.
     ServiceIdle,
     /// `opac.account.approve_details`.
@@ -2394,7 +2460,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 94] = [
+    pub const ALL: [Self; 97] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2483,6 +2549,9 @@ impl ChoiceKey {
         Self::RenewalNotice,
         Self::ClaimReturnedChargeFee,
         Self::ClaimReturnedLostValue,
+        Self::ClaimReturnedTermDays,
+        Self::ClaimReturnedWarningThreshold,
+        Self::CleanUpReturnClaimsDays,
         Self::ServiceIdle,
         Self::ApproveDetails,
         Self::PasswordChange,
@@ -2493,6 +2562,7 @@ impl ChoiceKey {
 
     /// What the registry declares about this choice.
     #[must_use]
+    #[expect(clippy::too_many_lines, reason = "one line for each choice")]
     pub const fn info(self) -> &'static ChoiceInfo {
         match self {
             Self::PasswordChangeEmail => &PASSWORD_CHANGE_EMAIL,
@@ -2585,6 +2655,9 @@ impl ChoiceKey {
             Self::RenewalNotice => &RENEWAL_NOTICE,
             Self::ClaimReturnedChargeFee => &CLAIM_RETURNED_CHARGE_FEE,
             Self::ClaimReturnedLostValue => &CLAIM_RETURNED_LOST_VALUE,
+            Self::ClaimReturnedTermDays => &CLAIM_RETURNED_TERM_DAYS,
+            Self::ClaimReturnedWarningThreshold => &CLAIM_RETURNED_WARNING_THRESHOLD,
+            Self::CleanUpReturnClaimsDays => &CLEAN_UP_RETURN_CLAIMS_DAYS,
             Self::ServiceIdle => &SERVICE_IDLE,
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::PasswordChange => &PASSWORD_CHANGE,

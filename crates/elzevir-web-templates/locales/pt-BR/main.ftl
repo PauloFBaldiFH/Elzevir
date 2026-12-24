@@ -1493,6 +1493,23 @@ choice-claim-returned-charge-fee-charge = Sempre
 choice-claim-returned-charge-fee-no_charge = Nunca enquanto o livro é procurado
 choice-claim-returned-lost-value = Qual número de situação de perdido o exemplar recebe quando o leitor diz que já o devolveu? Zero usa o número 1.
 choice-claim-returned-lost-value-search = alegação, devolvido, já devolvi, perdido, situação, número, ClaimReturnedLostValue
+choice-claim-returned-term-days = Quando o leitor diz que devolveu, depois de quantos dias o livro ainda procurado é dado por perdido? Zero espera pela equipe.
+choice-claim-returned-term-days-search = alegação, devolvido, já devolvi, perdido, dias, prazo, desistir
+choice-claim-returned-term-days-no-origin = O Koha não tem preferência para isto: lá a alegação fica aberta até alguém resolvê-la.
+choice-claim-returned-warning-threshold = Acima de quantas alegações de devolução a ficha do leitor avisa? Zero avisa já na primeira.
+choice-claim-returned-warning-threshold-search = alegação, devolvido, já devolvi, aviso, muitas, limite, ClaimReturnedWarningThreshold
+choice-clean-up-return-claims-days = Por quantos dias uma alegação de devolução encerrada é guardada? Zero guarda sempre.
+choice-clean-up-return-claims-days-search = alegação, devolvido, já devolvi, apagar, dias, guardar, limpeza, CleanUpDatabaseReturnClaims
+choice-preview-claims-to-give-up = { $claims ->
+        [0] Nenhuma alegação aberta será dada por perdida na próxima execução.
+        [one] 1 alegação aberta será dada por perdida na próxima execução: o empréstimo termina e a perda é cobrada do leitor.
+       *[other] { $claims } alegações abertas serão dadas por perdidas na próxima execução: os empréstimos terminam e a perda é cobrada dos leitores.
+    }
+choice-preview-claims-to-forget = { $claims ->
+        [0] Nenhuma alegação encerrada será apagada na próxima execução.
+        [one] 1 alegação encerrada será apagada na próxima execução, de vez.
+       *[other] { $claims } alegações encerradas serão apagadas na próxima execução, de vez.
+    }
 choice-preview-prints-shortened = { $waiting ->
     [0] Nenhum aviso de atraso espera impressão agora.
     [one] De { $waiting } aviso de atraso que espera impressão agora, { $shortened } listaria só parte dos exemplares.
@@ -2211,6 +2228,7 @@ task-behind-failed = A última tentativa falhou. O servidor tenta de novo a cada
 task-behind-since = Não é feita desde { $date }. Próximo passo: use “Executar agora”; se não der certo, mostre isto a quem cuida do servidor.
 task-off = Desligada nesta biblioteca.
 task-off-age-moves = Desligada nesta biblioteca: quem passou da idade da categoria espera a equipe mudar. A escolha fica em Administração, Escolhas de política.
+task-off-return-claims = Desligada nesta biblioteca: a alegação de devolução espera a equipe resolver, e as encerradas ficam guardadas. As escolhas ficam em Administração, Escolhas de política.
 task-off-long-overdue = Desligada nesta biblioteca: o empréstimo muito atrasado continua aberto. Quem cuida do servidor liga com days na seção [circulation.long_overdue] do elzevir.toml.
 task-off-bin-purge = Desligada: nada da lixeira é apagado para sempre sozinho. Depois de ligada, ou de mudar o prazo, espera um dia para começar. A escolha fica em Administração, Prazo da lixeira.
 task-ran = { $task }: concluída agora. { $did }
@@ -2257,6 +2275,8 @@ task-name-hold-reminders = Lembretes de reserva que ainda espera
 task-about-hold-reminders = Lembra os leitores de uma reserva que espera a retirada.
 task-name-long-overdue = Atraso muito longo
 task-about-long-overdue = Marca como perdidos os exemplares com atraso muito longo.
+task-name-return-claims = Alegações de devolução
+task-about-return-claims = Dá por perdidos os exemplares cuja alegação de devolução passou do prazo e apaga as encerradas que passaram dos dias de guarda.
 task-name-account-closing = Contas a encerrar
 task-about-account-closing = Encerra as contas de quem recusou a política de privacidade, depois do prazo para mudar de ideia.
 task-name-age-moves = Categoria pela idade
@@ -5322,6 +5342,15 @@ return-claims-total = { $count ->
         [one] 1 alegação
        *[other] { $count } alegações
     }, { $open } em aberto
+return-claims-warning = { $count ->
+        [one] Este leitor já disse uma vez ter devolvido um livro.
+       *[other] Este leitor já disse { $count } vezes ter devolvido um livro.
+    }
+return-claims-see = Ver as alegações
+return-claims-term = { $days ->
+        [one] A alegação ainda aberta depois de 1 dia é dada por perdida sozinha.
+       *[other] A alegação ainda aberta depois de { $days } dias é dada por perdida sozinha.
+    }
 return-claims-new = O leitor diz que já devolveu um livro
 return-claims-no-loans = Nenhum empréstimo deste leitor pode receber alegação: não há nenhum, ou todos já têm a sua.
 return-claims-hint = O empréstimo continua aberto e a multa para de crescer enquanto o livro é procurado. Quando o livro aparece num balcão ou num inventário, a alegação se encerra sozinha, a favor do leitor.

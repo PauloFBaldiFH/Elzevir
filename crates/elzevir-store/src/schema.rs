@@ -1319,7 +1319,10 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 314: the permission of the tasks (tasks.md, item 20), to who has the installation's.
     include_str!("task_permission.sql"),
-    // 315: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // 315: the term, the warning and the keeping of claims (return-claims.md), columns added
+    // by `circulation_settings::add_return_claim_days_columns` when missing.
+    "SELECT 1;",
+    // 316: the choices about closed days, overdue restrictions, renewals and withdrawing
     // (policy-choices.md, items 43 to 46), columns added by
     // `circulation_settings::add_hold_closed_days_columns`,
     // `circulation_settings::add_overdue_ends_columns`,
@@ -1521,8 +1524,10 @@ const HOLD_SUBJECTS_VERSION: i64 = 310;
 const RENEWED_NOTICE_VERSION: i64 = 312;
 /// The migration of the languages of the OPAC (W4-10).
 const OPAC_LANGUAGES_VERSION: i64 = 313;
+/// The migration of the term, the warning and the keeping of those claims (W3-19).
+const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
-const LOAN_ENDS_VERSION: i64 = 315;
+const LOAN_ENDS_VERSION: i64 = 316;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1777,6 +1782,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         RETURN_CLAIMS_VERSION => {
             crate::circulation_settings::add_return_claim_columns(connection)?;
+        }
+        RETURN_CLAIM_DAYS_VERSION => {
+            crate::circulation_settings::add_return_claim_days_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
