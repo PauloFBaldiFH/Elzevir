@@ -68,7 +68,7 @@ impl Builder<'_> {
             Show::Summary(summary) => self.of_summary(&mut from, summary, report, heads),
         };
         let (limited, personal) = (self.limited(), self.personal());
-        Ok((self.finish(lines.sql())?, limited, personal))
+        Ok((self.finish(&lines.sql())?, limited, personal))
     }
 
     /// The number of lines and what their columns come to. It reads the very lines of the
@@ -129,7 +129,7 @@ impl Builder<'_> {
         let columns: Vec<_> = (1..=lines.columns.len())
             .map(|place| format!("c{place}"))
             .collect();
-        self.finish(format!(
+        self.finish(&format!(
             "WITH line({}) AS ({}{last})\nSELECT count(*), {} FROM line",
             columns.join(", "),
             lines.sql(),
@@ -165,7 +165,7 @@ impl Builder<'_> {
                 format!("SELECT {counted} FROM ({lines})")
             }
         };
-        self.finish(sql)
+        self.finish(&sql)
     }
 
     fn of_rows(
@@ -378,7 +378,7 @@ impl Builder<'_> {
             most + 1,
             held = field.held(),
         );
-        let heads = self.finish(sql)?;
+        let heads = self.finish(&sql)?;
         Ok(Some(Across { heads, most }))
     }
 
