@@ -351,6 +351,12 @@ const FATES: &[(&str, Fate)] = &[
         ),
     ),
     (
+        "import_batch_rows",
+        Elsewhere(
+            "what an import did to it, by the number of the import (undoing-an-import.md, item 7)",
+        ),
+    ),
+    (
         "records_apart",
         Elsewhere("what was told of its number, which waits for it (record-merge.md, item 48)"),
     ),

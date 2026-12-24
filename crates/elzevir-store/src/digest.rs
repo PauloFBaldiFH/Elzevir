@@ -12,6 +12,12 @@ use rusqlite::types::ValueRef;
 const FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;
 
+/// An audited command as the digest reads it: opening and ending an import say when, which is
+/// not content (undoing-an-import.md, item 1), as the column `at` of the log is not.
+const AUDITED_COMMAND: &str = "CASE WHEN kind IN ('catalog.open_import', 'catalog.close_import')
+          THEN json_remove(command, '$.Catalog.Import.Open.at', '$.Catalog.Import.Close.at')
+          ELSE command END";
+
 struct Fnv(u64);
 
 impl Fnv {
@@ -63,7 +69,13 @@ pub(crate) fn database(connection: &Connection) -> Result<String, crate::StoreEr
             .collect();
         let list = columns
             .iter()
-            .map(|column| format!("\"{column}\""))
+            .map(|column| {
+                if table == "audit_log" && column == "command" {
+                    AUDITED_COMMAND.to_owned()
+                } else {
+                    format!("\"{column}\"")
+                }
+            })
             .collect::<Vec<_>>()
             .join(", ");
         // Table and column names come from our own schema, never from input; quoting
@@ -138,7 +150,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'budgets', 'funds', 'fund_users', 'suggestion_costs',
                             'control_numbers', 'host_keys', 'instance_hosts',
                             'part_keys', 'instance_parts', 'work_link_keys', 'instance_link_keys', 'import_catalog_cursors', 'import_activities', 'import_source_rows', 'deleted_items',
-                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'operation_batches', 'record_batches', 'record_batch_rows', 'call_batches', 'call_batch_rows', 'kept_call_numbers', 'record_merges', 'records_apart', 'authority_merge_undo', 'authority_merge_works', 'last_renamings', 'last_saves', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
+                            'deleted_instances', 'deleted_works', 'deleted_hubs', 'deleted_instance_files', 'operation_batches', 'record_batches', 'record_batch_rows', 'import_batches', 'import_batch_rows', 'import_batch_made', 'call_batches', 'call_batch_rows', 'kept_call_numbers', 'record_merges', 'records_apart', 'authority_merge_undo', 'authority_merge_works', 'last_renamings', 'last_saves', 'serial_alerts', 'routing_lists', 'routing_list_patrons')
          ORDER BY name",
     )?;
     statement

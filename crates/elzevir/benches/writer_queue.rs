@@ -48,6 +48,7 @@ use elzevir_app::catalog::{
 use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::import::register::{ImportSource, ImportWay};
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
 use elzevir_app::marc_mapping::marc_to_bibframe;
@@ -432,7 +433,12 @@ fn imports(library: &Library, stop: &AtomicBool, imported: &AtomicU64) {
         ..ImportOptions::default()
     };
     while !stop.load(Ordering::Relaxed) {
-        let report = import_marc21(library.import.as_slice(), &library.store, &options).unwrap();
+        // Under a number, as every way in imports: what it did is kept in the same transaction.
+        let source = ImportSource::new(ImportWay::File, None, None);
+        let at = jiff::Timestamp::UNIX_EPOCH;
+        let numbered = library.store.open_import(None, source, at).unwrap();
+        let report = import_marc21(library.import.as_slice(), &numbered, &options).unwrap();
+        numbered.close(report.read, at).unwrap();
         imported.fetch_add(report.imported, Ordering::Relaxed);
     }
 }
