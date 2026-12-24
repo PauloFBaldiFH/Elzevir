@@ -12,7 +12,7 @@ use super::editor::form;
 use super::{STUDIO, keep, run, shelve};
 
 /// The runs in the audit, in their order.
-fn logged(db: &rusqlite::Connection) -> Vec<String> {
+pub(super) fn logged(db: &rusqlite::Connection) -> Vec<String> {
     let sql = "SELECT command FROM audit_log WHERE kind = 'reports.run' ORDER BY seq";
     let mut statement = db.prepare(sql).unwrap();
     let lines = statement.query_map([], |row| row.get(0)).unwrap();
