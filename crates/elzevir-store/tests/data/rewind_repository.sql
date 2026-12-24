@@ -1,3 +1,6 @@
+-- Undo migration 313 (the languages of the OPAC, whose columns go with `appearance` below).
+-- Undo migration 312 (the message of a renewed enrolment). The rebuilt tables stay: run again,
+-- it gives the same ones.
 -- Undo migration 311 (the choices about staff accounts).
 DROP TABLE staff_settings;
 -- Undo migration 310 (the second copy of a title, holds filled at check-in and what may be held).
