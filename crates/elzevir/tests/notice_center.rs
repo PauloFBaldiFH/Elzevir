@@ -372,6 +372,8 @@ fn a_started_server_records_each_task_and_a_restart_repeats_none_of_the_day() {
                 "account_closing",
                 "auto_renewals",
                 "due_notices",
+                // Holds past their day in the queue end whatever the library chose.
+                "expired_holds",
                 "fines",
                 "overdue_notices",
                 "patrons.retention",
