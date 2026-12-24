@@ -132,6 +132,7 @@ fn source(t: &I18n, result: &SourceResult<SourceCandidate>) -> Value {
             drafts,
             skipped,
             missing,
+            ..
         } => {
             let records: Vec<_> = drafts
                 .iter()
@@ -200,6 +201,7 @@ mod tests {
             &SourceResult {
                 source: "North".into(),
                 outcome: SourceOutcome::Found {
+                    kept: None,
                     total: 24,
                     skipped: 2,
                     missing: 3,
