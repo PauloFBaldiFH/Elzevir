@@ -26,6 +26,7 @@ use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
+use crate::oai::{OaiSetCommand, OaiSetId, OaiSetRefusal};
 use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
@@ -94,16 +95,10 @@ pub enum WriteCommand {
     /// results"). Prepared in process only.
     #[serde(skip)]
     KeepReportResult(StaffId, Box<crate::reports::kept::Keep>),
-    /// `reports.delete_result`: one result that was kept.
+    /// `reports.delete_result`: one result that was kept: who asks, the report it is of and
+    /// which one.
     #[serde(skip)]
-    DeleteReportResult {
-        /// Who asks.
-        by: StaffId,
-        /// The report it is of.
-        report_id: i64,
-        /// Which one.
-        result: crate::reports::kept::ResultId,
-    },
+    DeleteReportResult(StaffId, i64, crate::reports::kept::ResultId),
     /// A change to what answers by address, and the keys (reports.md, "Reports by address").
     #[serde(skip)]
     ChangeReportAddress(StaffId, AddressChange),
@@ -197,6 +192,10 @@ pub enum WriteCommand {
     Board(BoardCommand),
     /// Writes the news and pages (docs/specs/interface/news-and-pages.md).
     Content(ContentCommand),
+    /// Keeps what the public searched for and did not find, sent by the server itself; the
+    /// log says only that it ran (docs/specs/opac/searches-without-result.md, item 10).
+    #[serde(skip)]
+    KeepMissedSearches(crate::missed_searches::KeepMissedSearches),
     /// Changes the library's name, logo, accent, background and icon (docs/specs/interface/appearance.md).
     Appearance(AppearanceCommand),
     /// Changes the catalog settings (docs/specs/catalog/automatic-barcodes.md, item 17).
@@ -204,6 +203,9 @@ pub enum WriteCommand {
     /// Changes the rules that hide copies from the public
     /// (docs/specs/catalog/opac-visibility.md, item 16).
     OpacRules(OpacRulesCommand),
+    /// Changes the sets offered for harvest, or what is in one (docs/specs/opac/oai-pmh.md,
+    /// items 11 to 11h).
+    OaiSets(OaiSetCommand),
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
@@ -330,6 +332,11 @@ enum AuditPayload<'a> {
     Donor(crate::donors::DonorAudit),
     CaptureUsage(&'a crate::capture_usage::Event),
     AssistantTurn(&'a crate::assistant::audit::TurnEvent),
+    OaiSetRead {
+        set: OaiSetId,
+        joined: usize,
+        left: usize,
+    },
     Capture {
         #[serde(flatten)]
         origins: &'a serde_json::Value,
@@ -499,6 +506,9 @@ enum AuditPayload<'a> {
         sha256: &'a str,
         bytes: usize,
     },
+    /// Nothing but that it ran: with a moment beside it, even how many terms would say more
+    /// than the day (searches-without-result.md, item 10).
+    MissedSearches {},
     /// Who suggested and from which record, never what was typed: the note is the
     /// reader's own words (suggestions.md, item 3).
     Suggestion {
@@ -605,12 +615,16 @@ pub enum WriteOutput {
     Board(BoardOutput),
     /// A news and pages command succeeded.
     Content(ContentOutput),
+    /// The counts of searches without a result were written.
+    MissedSearchesKept,
     /// An appearance command succeeded.
     Appearance(AppearanceOutput),
     /// A catalog settings command succeeded.
     CatalogSettings,
     /// The rules that hide copies from the public were saved.
     OpacRules,
+    /// A set offered for harvest was kept, deleted or read again.
+    OaiSets(OaiSetId),
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
     /// The default values of a content type were kept or removed.
@@ -772,6 +786,9 @@ pub enum WriteRefusal {
     /// A change to the rules that hide copies was refused.
     #[error(transparent)]
     OpacRules(#[from] OpacRulesRefusal),
+    /// A change to the sets offered for harvest was refused.
+    #[error(transparent)]
+    OaiSets(#[from] OaiSetRefusal),
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
@@ -1095,9 +1112,7 @@ impl WriteCommand {
                 lines: keep.whole.lines.len(),
                 patron_fields: &keep.whole.personal,
             },
-            Self::DeleteReportResult {
-                report_id, result, ..
-            } => AuditPayload::ReportResultDeleted {
+            Self::DeleteReportResult(_, report_id, result) => AuditPayload::ReportResultDeleted {
                 report_id: *report_id,
                 result: result.0,
             },
@@ -1181,6 +1196,12 @@ impl WriteCommand {
             }
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
             Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
+            // How many records, never the whole list of a large set.
+            Self::OaiSets(OaiSetCommand::Refresh(refresh)) => AuditPayload::OaiSetRead {
+                set: refresh.set,
+                joined: refresh.joined.len(),
+                left: refresh.left.len(),
+            },
             Self::ConfirmCapture(c) => AuditPayload::Capture {
                 origins: c.origins(),
                 assistance: c.assistance(),
@@ -1216,6 +1237,7 @@ impl WriteCommand {
             }
             Self::PurchaseSuggestions(SuggestionCommand::Create(new)) => suggestion_audit(new),
             Self::Circulation(command) if let Some(payload) = circulation_audit(command) => payload,
+            Self::KeepMissedSearches(_) => AuditPayload::MissedSearches {},
             Self::Donors(command) => AuditPayload::Donor(command.audited()),
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
@@ -1247,7 +1269,7 @@ impl WriteCommand {
             Self::ChangeReportLibrary { change, .. } => change.kind(),
             Self::ChangeReportGroup { .. } => "reports.group",
             Self::KeepReportResult(..) => "reports.keep",
-            Self::DeleteReportResult { .. } => "reports.delete_result",
+            Self::DeleteReportResult(..) => "reports.delete_result",
             Self::ChangeReportAddress(_, change) => change.kind(),
             Self::ChangeReportSchedule(_, changed) => changed.change.kind(),
             Self::NoteReportSchedule(_) => "reports.scheduled_run",
@@ -1286,9 +1308,11 @@ impl WriteCommand {
             Self::Circulation(command) => command.kind(),
             Self::Board(command) => board_kind(command),
             Self::Content(command) => command.kind(),
+            Self::KeepMissedSearches(_) => "opac.keep_missed_searches",
             Self::Appearance(command) => command.kind(),
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
+            Self::OaiSets(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
@@ -1349,7 +1373,7 @@ impl WriteCommand {
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
-            | Self::DeleteReportResult { .. }
+            | Self::DeleteReportResult(..)
             | Self::ChangeReportSchedule(..)
             | Self::NoteReportSchedule(_)
             | Self::NoteReportDelivery(_)
@@ -1430,6 +1454,8 @@ impl WriteCommand {
             Self::AuthorTable(_)
             | Self::CatalogSettings(_)
             | Self::OpacRules(_)
+            // Koha: `parameters.manage_oai_sets`.
+            | Self::OaiSets(_)
             | Self::QualityRules(_)
             | Self::RecordDefaults(_) => Permission::CatalogPolicy,
             // Koha: `manage_sysprefs` for how the portal looks.
@@ -1451,6 +1477,7 @@ impl WriteCommand {
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
             | Self::Photograph(_)
+            | Self::KeepMissedSearches(_)
             | Self::SelectCapture(_)
             | Self::ChangeReportDestination(..)
             | Self::AiCenter(_) => Permission::System,
@@ -1515,6 +1542,8 @@ impl WriteCommand {
             // Only the patron reads a message meant for them (patron-messages.md, item 4).
             Self::PatronLists(_)
             | Self::MigrateKohaList(_)
+            // Only the server says what is in a set (oai-pmh.md, item 11d).
+            | Self::OaiSets(OaiSetCommand::Refresh(_))
             // Only the server records its own runs (tasks.md, items 7 and 17).
             // and what each version had (what-changed.md, item 3).
             | Self::Photograph(_)
@@ -1620,7 +1649,7 @@ impl WriteCommand {
             // is of the institution (reports.md, "Running apart from creating").
             Self::RecordReportRun(_, _)
             | Self::KeepReportResult(..)
-            | Self::DeleteReportResult { .. }
+            | Self::DeleteReportResult(..)
             | Self::ChangeReportSchedule(..)
             | Self::NoteReportSchedule(_)
             | Self::NoteReportDelivery(_)
