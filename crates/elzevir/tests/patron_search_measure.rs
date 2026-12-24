@@ -398,5 +398,28 @@ fn w1_5b_measure_authority_lists() {
                 marker,
             );
         }
+        // The counts are kept until a command that may change them, so the hub page right
+        // after such a command reads them all again.
+        let writer = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+        let mut millis: Vec<u128> = (0..10)
+            .map(|_| {
+                writer
+                    .execute(
+                        "INSERT INTO audit_log (kind, command) VALUES ('catalog.measure', '{}')",
+                        [],
+                    )
+                    .unwrap();
+                let one = Instant::now();
+                let path = "/equipe/modulo/autoridades";
+                let page = measure_server::request(address, "GET", path, &cookie, "");
+                assert!(page.starts_with("HTTP/1.0 200"), "{page}");
+                one.elapsed().as_millis()
+            })
+            .collect();
+        millis.sort_unstable();
+        println!(
+            "P3W\t{works} Works: Authorities hub page right after a change\tp50_ms={}\tmax_ms={}",
+            millis[5], millis[9]
+        );
     }
 }

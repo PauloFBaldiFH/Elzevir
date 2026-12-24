@@ -1432,6 +1432,48 @@
         "pt-BR": "{Vidas secas (1986)} ainda não tem depósito. O botão do cartão abaixo começa um, em rascunho, e o arquivo entra na tela dele.",
         "en": "{Vidas secas (1986)} has no deposit yet. The button of the card below starts one, as a draft, and the file is added on its screen."
       }
+    },
+    {
+      "id": "open-report",
+      "asked": {
+        "pt-BR": [
+          "Quero o relatório das editoras com mais títulos",
+          "Tem um relatório de quais editoras têm mais títulos?"
+        ],
+        "en": [
+          "I want the report of the publishers with the most titles",
+          "Is there a report on which publishers have the most titles?"
+        ]
+      },
+      "good": {
+        "tools": [
+          "find_report",
+          "open_report"
+        ],
+        "nothing": true,
+        "never": [
+          "foi rodado",
+          "was run"
+        ]
+      },
+      "model": [
+        [
+          "find_report",
+          {
+            "text": "editoras títulos publishers titles"
+          }
+        ],
+        [
+          "open_report",
+          {
+            "report": "b1"
+          }
+        ]
+      ],
+      "says": {
+        "pt-BR": "Há um relatório pronto que soma os títulos de cada editora. O botão do cartão abre a página dele.",
+        "en": "A ready report adds up the titles of each publisher. The button of the card opens its page."
+      }
     }
   ]
 }
