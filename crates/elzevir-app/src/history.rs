@@ -14,6 +14,7 @@ use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
 use crate::commands::WriteCommand;
+use crate::import::register::{ImportCommand, ImportStep};
 use crate::record_batches::RecordBatchCommand;
 use crate::record_duplicates::TellApart;
 
@@ -105,6 +106,8 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::CallNumbers(_)
         | CatalogOutput::NumbersKept(_)
         | CatalogOutput::LabelsTold(_) => each_numbered(output),
+        // The records that went back, and their Works (undoing-an-import.md, item 23).
+        CatalogOutput::Import(ImportStep::Undone(slice)) => slice.entities(),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -343,6 +346,9 @@ pub enum Change {
     /// It undid this batch, which had changed it: of many records (record-batches.md, item
     /// 39) or of call numbers (call-number.md, section 43). One register numbers both.
     BatchUndone(BatchId),
+    /// The import that had brought it, or written over it, was undone
+    /// (docs/specs/catalog/undoing-an-import.md, item 23).
+    ImportUndone(BatchId),
     /// It marked the call number of an Item as chosen by the library, or took the mark away
     /// (docs/specs/catalog/call-number.md, section 44).
     NumberKept(bool),
@@ -496,6 +502,7 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::CallNumbers(command) => numbered(command),
         CatalogCommand::KeepNumbers(command) => Change::NumberKept(command.keep),
         CatalogCommand::TellLabels(command) => Change::LabelTold(command.news),
+        CatalogCommand::Import(ImportCommand::Undo { batch, .. }) => Change::ImportUndone(*batch),
         CatalogCommand::UndoAuthorityMerge(_) => Change::AuthorityMergeUndone,
         CatalogCommand::TellApart(told) => match told {
             TellApart::From { .. } => Change::ToldApart,
