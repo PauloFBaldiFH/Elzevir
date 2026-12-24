@@ -151,7 +151,7 @@ impl Runs {
     /// The headings of its columns, given what the run says of them.
     fn headings(&self, t: &I18n, heads: run::Heads) -> Vec<lines::Heading> {
         match self {
-            Self::Blocks(report) => lines::headings(t, report, heads),
+            Self::Blocks(report) => lines::headings(t, report, &heads),
             Self::Sql(_) => lines::as_written(heads),
         }
     }
@@ -165,6 +165,10 @@ impl Runs {
         answers: Vec<(String, String)>,
         file: Option<CsvOptions>,
     ) -> ReportRunLines {
+        let across = match self {
+            Self::Blocks(report) => lines::values_across(t, report, &page.heads),
+            Self::Sql(_) => None,
+        };
         let headings = self.headings(t, std::mem::take(&mut page.heads));
         let sortable = match self {
             Self::Blocks(report) => lines::sortable(report),
@@ -172,7 +176,7 @@ impl Runs {
             Self::Sql(_) => 0,
         };
         let chart = match self {
-            Self::Blocks(report) => lines::chart(t, report, &headings, &mut page),
+            Self::Blocks(report) => lines::chart(t, report, &headings, across, &mut page),
             Self::Sql(_) => None,
         };
         ReportRunLines {
