@@ -1339,6 +1339,8 @@ const MIGRATIONS: &[&str] = &[
     // 320: templates of changes, and batches whose images can go (record-batches.md, items 42
     // to 50); `record_batches.emptied_at` is added by `change_templates::add_column`.
     include_str!("change_templates.sql"),
+    // 321: the call numbers the library keeps as they are (call-number.md, section 44).
+    include_str!("kept_numbers.sql"),
 ];
 
 /// The migration that creates `match_keys`.
