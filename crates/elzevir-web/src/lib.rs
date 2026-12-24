@@ -757,10 +757,6 @@ impl AppState {
 
     /// Builds the state from its ports.
     #[must_use]
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one line for each port a library may connect"
-    )]
     pub fn new(
         staff: Arc<dyn StaffDirectory>,
         memory: Arc<dyn MemoryProbe>,
