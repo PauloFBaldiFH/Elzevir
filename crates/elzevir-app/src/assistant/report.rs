@@ -299,7 +299,13 @@ impl ReportAsk {
     fn fill(&self, values: &[String]) -> Result<Vec<(Given, Option<String>)>, Value> {
         let Some(offered) = &self.offered else {
             let typed: Vec<&str> = values.iter().map(String::as_str).collect();
-            let given = read(self.asked, &typed, None, DecimalMark::Point).map_err(explain)?;
+            let given = read(
+                (self.asked.answer, self.asked.several),
+                &typed,
+                None,
+                DecimalMark::Point,
+            )
+            .map_err(explain)?;
             return Ok(given.into_iter().map(|one| (one, None)).collect());
         };
         if values.len() > 1 && !self.asked.several {

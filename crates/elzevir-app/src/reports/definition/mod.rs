@@ -18,7 +18,8 @@ use elzevir_domain::catalog::Money;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
-pub use check::{Answer, Asked, Checked, Choice, Flaw, Part, ReadError};
+pub use check::{Answer, Asked, Checked, Choice, Flaw, MAX_QUESTIONS, Part, ReadError};
+pub(super) use check::{is_question_name, is_title};
 pub use version_1::{Named, OpenError, Unconverted, Words, convert, open, open_in};
 
 use super::model::{DayPart, EntityId, Field, Kind, Many, Relation};

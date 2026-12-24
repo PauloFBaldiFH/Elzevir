@@ -562,9 +562,7 @@ pub trait ReportReader: Send + Sync {
     fn visit_sql(
         &self,
         operator: crate::staff::StaffId,
-        statement: &str,
-        today: Date,
-        funds: elzevir_domain::acquisitions::totals::FundValues,
+        filled: sql::Filled<'_>,
         visit: &mut dyn FnMut(run::Piece) -> std::ops::ControlFlow<()>,
     ) -> Result<run::Visited, sql::SqlError>;
 
