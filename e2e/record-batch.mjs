@@ -81,7 +81,11 @@ async function check(name, browser, base, dir) {
   page.on("pageerror", (error) => errors.push(String(error)));
   const answer = page.locator(".record-batch-answer");
   const seen = (scope, text, what) => scope.getByText(text).first().waitFor({ timeout: 15000 }).catch(() => assert.fail(`${name}: ${what}: "${text}"`));
-  const focused = (matches) => page.evaluate((selector) => document.activeElement?.matches(selector), matches);
+  // The browser gives the focus (`autofocus`) as it draws the page, which may be after the
+  // field is there: whether the focus comes, not whether it is there already.
+  const focused = (matches) => page
+    .waitForFunction((selector) => document.activeElement?.matches(selector), matches)
+    .then(() => true, () => false);
   const publishers = (db) => db.prepare("SELECT publisher FROM instances ORDER BY id").all().map((row) => row.publisher);
 
   await page.goto(`${base}/equipe/login`);

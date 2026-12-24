@@ -1190,6 +1190,7 @@ fn desk_command(
             at,
             returned: None,
             at_desk: true,
+            fill_hold: true,
         }),
         _ => return None,
     })
@@ -1817,6 +1818,7 @@ pub(crate) async fn checked_in(
         at: at.clone(),
         returned: returned.clone(),
         at_desk: true,
+        fill_hold: true,
     });
     let actor = session.identity.id;
     let writer = Arc::clone(loans);
@@ -1829,8 +1831,8 @@ pub(crate) async fn checked_in(
             let sets_aside = session.identity.can(Permission::CirculationBackOffice);
             // A hold already waiting here needs nothing more, and setting aside is the
             // back office of circulation (staff-profiles.md, item 41).
-            line.aside = back
-                .hold
+            let to_set_aside = back.hold.filter(|_| back.set_aside.is_none());
+            line.aside = to_set_aside
                 .filter(|hold| sets_aside && !matches!(hold.found, HoldMatch::Waiting(_)))
                 .map(|hold| AsideForm {
                     hold: hold.found.hold().0,
@@ -1838,6 +1840,11 @@ pub(crate) async fn checked_in(
                     desk: desk.0,
                     carried: returns.carried(),
                 });
+            // One the check-in set aside by itself may have its slip printed, like any other.
+            line.slip = back
+                .hold
+                .filter(|_| sets_aside && back.set_aside.is_some())
+                .map(|hold| crate::hold_slip::url(hold.found.hold().0));
             line.notices = facts(t, code, &back, &names, &state.inner.config.time_zone);
             let dated = returned_line(t, code, &back, returned.as_ref(), &at);
             if let (Some(first), Some(dated)) = (line.notices.first_mut(), dated) {

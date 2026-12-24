@@ -14,7 +14,7 @@ A hold placed on an Instance whose Item stands on the shelf waits until someone 
    4. is not the Item of a hold waiting for pickup;
    5. has a policy whose `holdallowed` rule for any branch and any patron category is not "not allowed". As in Koha, only the rule set for every branch and category counts here: a rule for one branch does not take the Item out of the list.
 
-   A damaged Item counts (`AllowHoldsOnDamagedItems` on, Koha's default). An Item counts once even when several holds can use it.
+   A damaged Item counts, unless the library takes no hold on damaged Items ([holds](holds.md), item 6a). An Item counts once even when several holds can use it.
 3. **One row per Instance.** For each Instance with at least one Item from item 2:
    - **patrons with holds**: the number of distinct patrons with a hold on the Instance that is neither set aside nor suspended, whatever its date (Koha counts these without the dates of item 1);
    - **Items available**: the number of Items from item 2;
