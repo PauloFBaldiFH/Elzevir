@@ -108,6 +108,7 @@ pub use staff_capture::StaffCapture;
 mod patron_sections;
 mod relation_map;
 mod staff_account;
+mod staff_call_audit;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
@@ -288,6 +289,7 @@ pub use staff_budget_funds::{
 pub use staff_budget_move::{MoveTarget, MovedFundRow, StaffBudgetMove};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, HoursLine, StaffCalendar};
+pub use staff_call_audit::{CallAuditCount, CallAuditRow, StaffCallAudit};
 pub use staff_card_batches::{
     CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
 };
@@ -1672,6 +1674,7 @@ mod tests {
             include_str!("../templates/staff_items_found.html"),
             include_str!("../templates/facet_menus.html"),
             include_str!("../templates/shelf_line.html"),
+            include_str!("../templates/staff_call_audit.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),
