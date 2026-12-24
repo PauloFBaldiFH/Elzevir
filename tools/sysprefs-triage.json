@@ -1325,9 +1325,8 @@
       "nota": "The patron chooses e-mail, mobile or both for each notice, the answer to a suggestion included, so nothing falls back by itself to a number they did not choose (message-preferences.md, items 2 and 21)."
     },
     "FeeOnChangePatronCategory": {
-      "destino": "planejada",
-      "item": "W2-24",
-      "nota": "Categories charge no enrolment fee (patrons.md, section 5). The enrolment cycle decides the fee, and charging it on a change of category goes with it."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.fee_on_category_change` of data/elzevir/policy-choices.json, in the group \"Enrolment\" (docs/specs/circulation/enrolment-fee.md, item 6), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "FilterBeforeOverdueReport": {
       "destino": "interface",
