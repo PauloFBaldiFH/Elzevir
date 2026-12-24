@@ -6,14 +6,18 @@
     reason = "integration helpers fail the test on error"
 )]
 
+use std::num::NonZeroUsize;
+
+use elzevir_app::catalog::{CatalogCommand, CatalogReader as _};
 use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::notices::{NoticeFailure, NoticeId, NoticeOutcome};
-use elzevir_app::system_health::{IndexName, StoredHealth as _};
+use elzevir_app::system_health::{IndexName, Refusals, StoredHealth as _, WriteQueue};
 use elzevir_domain::notice::Transport;
-use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
-use jiff::Zoned;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig, SubmitError};
 use jiff::civil::date;
+use jiff::{ToSpan as _, Zoned};
 use rusqlite::Connection;
 
 struct Library {
@@ -157,4 +161,73 @@ fn a_channel_counts_its_week_and_keeps_failing_only_after_three_in_a_row() {
     let mail = of(Transport::Email);
     assert_eq!((mail.sent, mail.failed, mail.waiting), (0, 0, 0));
     assert_eq!(mail.oldest, None);
+}
+
+/// How the queue is, from the first day of the count on.
+fn queue(store: &ElzevirStore) -> WriteQueue {
+    store.write_queue(date(2000, 1, 1)).unwrap()
+}
+
+/// A change that anyone can count afterwards: a new branch by its number.
+fn branch(number: usize) -> WriteCommand {
+    WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+        table: CodeTable::Branch,
+        code: format!("F{number}"),
+        name: format!("Filial inventada {number}"),
+    }]))
+}
+
+#[test]
+fn what_a_full_queue_refused_is_exactly_what_was_not_recorded() {
+    const ASKED: usize = 60;
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let config = StoreConfig {
+        queue_capacity: NonZeroUsize::new(4).unwrap(),
+        max_batch: NonZeroUsize::MIN,
+        ..StoreConfig::default()
+    };
+    let store = ElzevirStore::open(&path, &config, ElzevirHandler).unwrap();
+    assert_eq!(queue(&store).refusals, Refusals::default());
+
+    // Another program holds the database: nothing is recorded, and the queue fills.
+    let mut other = Connection::open(&path).unwrap();
+    let hold = other
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .unwrap();
+    let asked: Vec<_> = (0..ASKED)
+        .map(|number| store.submit(branch(number)))
+        .collect();
+    let refused = asked
+        .iter()
+        .filter(|one| matches!(one, Err(SubmitError::Busy)))
+        .count();
+    assert!(
+        refused >= ASKED - 6,
+        "one in hand and four waiting: {refused}"
+    );
+    // Told at once, before anything can be written down.
+    assert_eq!(queue(&store).refusals.refused, refused as u64);
+    drop(hold);
+    for accepted in asked.into_iter().flatten() {
+        accepted.wait().unwrap();
+    }
+
+    let recorded = |store: &ElzevirStore| store.codes().unwrap().branches.len();
+    assert_eq!(recorded(&store) + refused, ASKED);
+    let after = queue(&store);
+    assert_eq!((after.capacity, after.peak), (4, 4));
+    store.shutdown().unwrap();
+
+    // The count outlives the server, and the peak is of each start.
+    let store = ElzevirStore::open(&path, &config, ElzevirHandler).unwrap();
+    let kept = queue(&store);
+    assert_eq!(kept.refusals.refused, refused as u64);
+    assert!(kept.refusals.last.is_some());
+    assert_eq!(kept.peak, 0);
+    let tomorrow = Zoned::now().date().saturating_add(2.days());
+    assert_eq!(
+        store.write_queue(tomorrow).unwrap().refusals,
+        Refusals::default()
+    );
 }

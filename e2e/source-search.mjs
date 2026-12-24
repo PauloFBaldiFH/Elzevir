@@ -2,6 +2,7 @@
 // One search of the servers of other catalogs (docs/specs/catalog/copy-cataloging.md,
 // items 13 to 15b; roadmap card CC3-01), by keyboard: a server that never answers holds no
 // other, Stop closes its connection and keeps what came, and so does leaving the search.
+// Then the screen of servers, where one left alone is tried again (items 21a and 21b).
 // Run by source-servers.mjs, over two servers of its own on this computer.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -30,6 +31,12 @@ async function listen(answer) {
   await once(server, "listening");
   return { server, port: server.address().port };
 }
+
+// Answers one request with one record.
+const found = (socket) => socket.once("data", () => {
+  const length = Buffer.byteLength(FOUND);
+  socket.end(`HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: ${length}\r\nConnection: close\r\n\r\n${FOUND}`);
+});
 
 async function walk(browser, base, password, silent) {
   const page = await browser.newPage({ viewport: { width: 1100, height: 700 } });
@@ -90,16 +97,52 @@ async function walk(browser, base, password, silent) {
   await station.locator('[data-action="draft-back"]').focus();
   await page.keyboard.press("Enter");
   await third.closed;
+
+  // Silent for the third time in a row, it is left alone from the next search on.
+  await page.locator('[data-action="draft-open"]').focus();
+  await page.keyboard.press("Enter");
+  await station.locator('[name="isbn"]').fill("9780000000002");
+  for (const _ of ["second", "third"]) {
+    const next = await search();
+    next.socket.destroy();
+    await shows(answer("Silent"), "No response");
+    await stop.waitFor({ state: "hidden" });
+  }
+  await page.keyboard.press("Enter");
+  await shows(answer("Silent"), "Not asked:");
+  await shows(answer("Quick"), "O rio das águas claras");
+  await stop.waitFor({ state: "hidden" });
+  await tryNow(page, base, silent);
   await page.close();
+}
+
+// The screen of servers says who is left alone, and Try now ends it once the server answers
+// (items 21a and 21b; roadmap card CC3-02).
+async function tryNow(page, base, silent) {
+  const follow = async (control) => {
+    await control.focus();
+    await Promise.all([page.waitForNavigation(), page.keyboard.press("Enter")]);
+  };
+  await page.goto(`${base}/equipe/admin/servidores`);
+  await follow(page.getByRole("link", { name: "1 server is not asked now: see why" }));
+  assert.deepEqual(await page.locator(".servers-table tbody th").allTextContents(), ["Silent"]);
+  silent.on("connection", found);
+  await follow(page.getByRole("button", { name: "Try now: Silent" }));
+  const result = await page.evaluate(() => document.activeElement.textContent);
+  assert.match(result, /It works\./, "the focus is on the result");
+  assert.match(result, /The next search asks this server again\./);
+  assert.equal(await page.getByRole("button", { name: "Try now" }).count(), 0);
+  await page.locator(".server-health summary").focus();
+  await page.keyboard.press("Enter");
+  assert.match(await page.locator(".server-health tbody tr").last().textContent(), /^Total0/);
+  await page.goto(`${base}/equipe/admin/servidores`);
+  assert.equal(await page.getByText("not asked now: see why").count(), 0);
 }
 
 /** Walks the search in `browser`, over a library of its own that `serve` starts. */
 export async function searchServers(binary, browser, serve, password) {
   const dir = mkdtempSync(join(tmpdir(), "elzevir-search-"));
-  const quick = await listen((socket) => socket.once("data", () => {
-    const length = Buffer.byteLength(FOUND);
-    socket.end(`HTTP/1.1 200 OK\r\nContent-Type: text/xml\r\nContent-Length: ${length}\r\nConnection: close\r\n\r\n${FOUND}`);
-  }));
+  const quick = await listen(found);
   const silent = await listen(() => {});
   writeFileSync(join(dir, "elzevir.lock"), "");
   // Two hosts, so that neither waits for the other.

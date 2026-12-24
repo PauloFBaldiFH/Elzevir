@@ -1,0 +1,10 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("staff-busy-title") }}{% endblock %}
+{% block content %}
+<h1>{{ t.get("staff-busy-title") }}</h1>
+<p class="codes-alert codes-refused" role="alert">{{ t.get("staff-busy-fact") }}</p>
+<p>{{ t.get("staff-busy-check") }}</p>
+<p>{{ t.get("staff-busy-next") }}</p>
+<p><a href="/equipe" autofocus>{{ t.get("staff-page-home") }}</a></p>
+{% endblock %}

@@ -487,6 +487,14 @@ pub fn describe(entry: &TrailEntry, earlier: Option<&TrailEntry>) -> What {
             batch.batch().map(|(number, undone)| (number.0, undone)),
         )
         .unwrap_or_else(|| done(None)),
+        WriteCommand::Subscriptions(crate::subscriptions::SubscriptionCommand::UndoSeveral {
+            batch,
+            ..
+        }) => What::Batch {
+            kind: entry.kind.clone(),
+            number: batch.0,
+            undone: true,
+        },
         WriteCommand::Vendors(crate::vendors::VendorCommand::Edit { vendor, .. }) => {
             records::vendor(vendor, earlier.map(|earlier| earlier.command.as_str()))
         }
