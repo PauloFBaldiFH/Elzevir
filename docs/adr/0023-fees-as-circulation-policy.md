@@ -128,8 +128,9 @@ ADR 0021. B adds three rule kinds and no table.
 - The rules screen shows a group "Fees". A library that charges nothing
   leaves it empty.
 - Payment, write-off and voiding work on fee debits as on any debit.
-- The SIP2 deviation `DEV-0005` is removed from
-  `docs/known-deviations.md`.
+- The SIP2 deviation `DEV-0005` is closed in
+  `docs/known-deviations.md`; its section stays, because numbers are not
+  used again.
 - Out of this ADR, because no card places them: the enrolment fee and the
   card replacement fee by patron category (Koha `categories.enrolmentfee`
   and the `NEW_CARD` debit). The design admits them as two more kinds with
