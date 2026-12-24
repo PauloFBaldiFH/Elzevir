@@ -1,0 +1,18 @@
+{
+  "version": 2,
+  "entity": "movement",
+  "show": {
+    "rows": {
+      "columns": [
+        {"field": "happened_at"},
+        {"field": "item.instance.title"},
+        {"field": "item.barcode"},
+        {"field": "patron.card_number"},
+        {"field": "patron.name"}
+      ],
+      "order": [{"by": "happened_at", "descending": true}]
+    }
+  },
+  "filter": {"where": {"field": "kind", "is": {"equal": {"number": 3}}}},
+  "limit": 200
+}

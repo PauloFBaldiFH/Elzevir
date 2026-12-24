@@ -45,9 +45,13 @@ fn period() -> [Vec<Given>; 2] {
 }
 
 /// A ready report as its cells, `-` for one with no value.
-fn ready(desk: &Desk, operator: i64, report: Ready, answers: &[Vec<Given>]) -> Vec<String> {
+fn ready(desk: &Desk, operator: i64, report: &str, answers: &[Vec<Given>]) -> Vec<String> {
     let page = desk
-        .answered(operator, report.definition(), answers)
+        .answered(
+            operator,
+            Ready::by_name(report).unwrap().definition,
+            answers,
+        )
         .unwrap();
     (page.lines.iter())
         .map(|line| {
@@ -126,7 +130,7 @@ fn the_ready_reports_of_the_desk_have_the_counts_of_its_tables() {
     let desk = library();
     // The total, the checkouts, and the renewals of each reason.
     assert_eq!(
-        ready(&desk, BOTH, Ready::Exceptions, &period()),
+        ready(&desk, BOTH, "exceptions", &period()),
         [
             "East - 1 1 0",
             "East Course reading 1 1 0",
@@ -134,7 +138,7 @@ fn the_ready_reports_of_the_desk_have_the_counts_of_its_tables() {
         ]
     );
     assert_eq!(
-        ready(&desk, BOTH, Ready::SignIns, &period()),
+        ready(&desk, BOTH, "sign-ins", &period()),
         ["East Adult 7", "East Child 2", "West Adult 1"]
     );
     for entity in ["desk_exception", "opac_sign_ins"] {
@@ -175,8 +179,8 @@ fn the_lost_items_equal_their_table() {
         .collect::<rusqlite::Result<_>>()
         .unwrap();
     assert_eq!(lost.len(), 3);
-    assert_eq!(ready(&desk, CATALOGER, Ready::Lost, &[]), lost);
-    let page = (desk.answered(BOTH, Ready::Lost.definition(), &[])).unwrap();
+    assert_eq!(ready(&desk, CATALOGER, "lost", &[]), lost);
+    let page = (desk.answered(BOTH, Ready::by_name("lost").unwrap().definition, &[])).unwrap();
     assert!(
         format!("{:?}", page.totals).contains("5550"),
         "{:?}",
