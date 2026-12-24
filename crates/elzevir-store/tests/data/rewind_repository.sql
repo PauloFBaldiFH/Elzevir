@@ -1,5 +1,7 @@
--- Undo migration 322 (the spine labels to replace).
+-- Undo migration 323 (the spine labels to replace).
 DROP TABLE spine_labels;
+-- Undo migration 322 (the enrolment fee; its choice goes with `circulation_settings` below).
+ALTER TABLE patron_batch_rows DROP COLUMN fee_id;
 -- Undo migration 321 (the call numbers the library keeps).
 DROP TABLE kept_call_numbers;
 -- Undo migration 320 (the templates of changes). The rows of the batches stay as they are:

@@ -100,6 +100,7 @@ mod editing;
 mod editor;
 mod effects;
 mod elzevir;
+mod enrolment_fees;
 mod enrolments_ending;
 mod expiry_notices;
 mod funds;
