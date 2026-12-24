@@ -16,6 +16,7 @@ fn column(position: usize, header: &str) -> Column {
         null: Vec::new(),
         separator: None,
         trim: false,
+        clean: None,
     }
 }
 

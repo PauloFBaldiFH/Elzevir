@@ -20,6 +20,7 @@ fn publication(text: &str) -> Publication {
             .clone(),
         source: "Synthetic".into(),
         edition: "1".into(),
+        system: None,
     }
 }
 
@@ -90,7 +91,7 @@ fn a_switch_takes_effect_without_restart_and_makes_earlier_pins_stale() {
         actor,
         0,
         Change::Publish {
-            new: publication("Ab 303"),
+            new: Box::new(publication("Ab 303")),
             baseline: Some(publication("Ab 202")),
         },
     );
@@ -123,7 +124,7 @@ fn a_damaged_selection_refuses_its_section_only() {
         0,
         Change::Publish {
             // Never read before the damage, so no parsed copy of it exists.
-            new: publication("Abdamaged 404"),
+            new: Box::new(publication("Abdamaged 404")),
             baseline: Some(publication("Ab 202")),
         },
     );
@@ -175,7 +176,7 @@ fn readers_during_switches_see_each_revision_whole() {
         actor,
         0,
         Change::Publish {
-            new: publication("Ab 001"),
+            new: Box::new(publication("Ab 001")),
             baseline: Some(publication("Ab 202")),
         },
     );
@@ -204,7 +205,7 @@ fn readers_during_switches_see_each_revision_whole() {
             actor,
             revision - 1,
             Change::Publish {
-                new: publication(&format!("Ab {revision:03}")),
+                new: Box::new(publication(&format!("Ab {revision:03}"))),
                 baseline: None,
             },
         );

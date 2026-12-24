@@ -8,7 +8,7 @@
     reason = "integration test over a recording"
 )]
 
-use std::collections::{BTreeSet, HashMap};
+use std::collections::HashMap;
 
 use elzevir_app::drafts::{DraftField, DraftQuery, TypedQuery};
 use elzevir_app::koha_migration::{ServerLeftOut, ServerNote, SourceServersRead, plan};
@@ -58,11 +58,6 @@ fn read() -> SourceServersRead {
     plan(RECORDED.as_bytes(), date(2026, 12, 23), &TimeZone::UTC)
         .unwrap()
         .source_servers
-}
-
-/// The clauses of a query, whose order says nothing: they are joined by `and`.
-fn clauses(query: &str) -> BTreeSet<&str> {
-    query.split(" and ").collect()
 }
 
 /// The query of the recording, for a server with these indexes.
@@ -134,11 +129,7 @@ fn each_server_is_asked_as_koha_asked_it() {
                     let usual = usual.replacen(".org:443/", ".org/", 1);
                     assert_eq!(access.url, usual, "{name}");
                     let fields = access.fields.clone().into_iter().collect();
-                    assert_eq!(
-                        clauses(&query(server, &fields)),
-                        clauses(koha.asked),
-                        "{name}"
-                    );
+                    assert_eq!(query(server, &fields), koha.asked, "{name}");
                 }
             }
         }
@@ -153,7 +144,7 @@ fn what_koha_had_and_the_list_does_not_take_is_named() {
     assert_eq!(named(ServerNote::Transformation), ["Seguro"]);
     assert_eq!(named(ServerNote::Libraries), ["Zeta"]);
     assert_eq!(named(ServerNote::TimeLimit), ["beta"]);
-    assert_eq!(named(ServerNote::SearchFields), ["Nomes SRU", "Beta SRU"]);
+    assert_eq!(named(ServerNote::SearchFields), ["Nomes SRU"]);
     assert_eq!(read.notes.len(), 5);
     assert_eq!(
         read.left,

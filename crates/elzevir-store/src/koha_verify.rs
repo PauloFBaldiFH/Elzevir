@@ -10,6 +10,7 @@ use elzevir_app::koha_verify::{
 };
 use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::language::Language;
 use elzevir_domain::notice::OverdueLevel;
 use elzevir_domain::suggestion::SuggestionStatus;
 use std::collections::BTreeMap;
@@ -72,6 +73,7 @@ impl crate::ElzevirStore {
                 order_claims: crate::koha_order_claims::koha_order_claims(connection)?,
                 fund_costs: crate::koha_budgets::koha_fund_costs(connection)?,
                 notice_texts: crate::notices::notice_texts(connection)?,
+                other_notice_texts: crate::notice_languages::texts(connection)?,
             })
         })
     }
@@ -107,7 +109,8 @@ fn patrons(connection: &Connection) -> Result<BTreeMap<String, FoundPatron>, Sto
                 (SELECT code FROM koha_codes WHERE kind = ?2 AND local_id = p.branch_id),
                 (SELECT koha_key FROM koha_keys WHERE kind = ?3 AND local_id = p.category_id
                  ORDER BY koha_key LIMIT 1),
-                p.anonymized_at IS NOT NULL, p.id, p.auto_renew
+                p.anonymized_at IS NOT NULL, p.id, p.auto_renew,
+                p.notice_language
          FROM koha_keys k JOIN patrons p ON p.id = k.local_id WHERE k.kind = ?1",
     )?;
     let rows = statement
@@ -130,6 +133,9 @@ fn patrons(connection: &Connection) -> Result<BTreeMap<String, FoundPatron>, Sto
                             DueNoticeOwner::Patron(PatronId(row.get(5)?)),
                         )?,
                         auto_renew: row.get(6)?,
+                        notice_language: row
+                            .get::<_, Option<String>>(7)?
+                            .and_then(|tag| Language::from_tag(&tag)),
                     },
                 ))
             },

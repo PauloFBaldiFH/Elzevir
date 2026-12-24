@@ -5,10 +5,11 @@
 
 use std::fmt::Write as _;
 
-use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleBook as _};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{KohaPlan, LetterLeftOut};
-use elzevir_domain::notice_text::NoticeTextKind;
+use elzevir_domain::language::Language;
+use elzevir_domain::notice_text::{NoticeText, NoticeTextKind};
 use elzevir_store::ElzevirStore;
 
 /// What the step did, with Koha's key, module and code of each letter it left out.
@@ -18,13 +19,34 @@ pub(crate) struct LettersDone {
     pub(crate) set: Vec<NoticeTextKind>,
     /// The notices that had the library's text already, which stays.
     pub(crate) kept: Vec<NoticeTextKind>,
+    /// The notices whose text in another language came, and those that had one already
+    /// (docs/specs/opac/language.md, item 27).
+    pub(crate) translated: (usize, usize),
     /// The letters left out, by why.
     pub(crate) left: Vec<(u64, String, String, LetterLeftOut)>,
 }
 
-/// The texts in one command, after the rest of acquisitions.
-pub(crate) fn migrate(store: &ElzevirStore, plan: &KohaPlan) -> Result<LettersDone, String> {
-    let planned = plan.letters_plan();
+/// The texts, after the rest of acquisitions: those of every language in one command, then
+/// one for each text of a language besides `library`, whose text is the one of every
+/// language.
+pub(crate) fn migrate(
+    store: &ElzevirStore,
+    plan: &KohaPlan,
+    library: Language,
+) -> Result<LettersDone, String> {
+    let mut planned = plan.letters_plan();
+    let own;
+    (own, planned.translations) = planned
+        .translations
+        .into_iter()
+        .partition(|(_, _, language, _)| *language == library);
+    let translated = translations(store, planned.translations)?;
+    let mut left = planned.left;
+    left.extend(own.into_iter().filter_map(|(id, ..)| {
+        let letter = plan.letters.iter().find(|letter| letter.id == id)?;
+        let (module, code) = (letter.module.clone(), letter.code.clone());
+        Some((id, module, code, LetterLeftOut::Language))
+    }));
     let texts = planned
         .texts
         .into_iter()
@@ -44,8 +66,44 @@ pub(crate) fn migrate(store: &ElzevirStore, plan: &KohaPlan) -> Result<LettersDo
     Ok(LettersDone {
         set,
         kept,
-        left: planned.left,
+        translated,
+        left,
     })
+}
+
+/// Writes the texts of the other languages that have none yet; returns how many came and
+/// how many had one.
+fn translations(
+    store: &ElzevirStore,
+    planned: Vec<(u64, NoticeTextKind, Language, NoticeText)>,
+) -> Result<(usize, usize), String> {
+    if planned.is_empty() {
+        return Ok((0, 0));
+    }
+    let written = store.notice_rules().map_err(|e| e.to_string())?.other_texts;
+    let (mut came, mut kept) = (0, 0);
+    for (_, kind, language, text) in planned {
+        if written
+            .iter()
+            .any(|(spoken, known, _)| (*spoken, *known) == (language, kind))
+        {
+            kept += 1;
+            continue;
+        }
+        store
+            .submit(WriteCommand::Circulation(
+                CirculationCommand::SetNoticeText {
+                    kind,
+                    language: Some(language),
+                    text: Some(text),
+                },
+            ))
+            .map_err(|e| e.to_string())?
+            .wait()
+            .map_err(|e| e.to_string())?;
+        came += 1;
+    }
+    Ok((came, kept))
 }
 
 /// Why a letter was left out, naming the placeholder Koha wrote.
@@ -69,6 +127,15 @@ pub(crate) fn report(done: &LettersDone) -> String {
         done.kept.len()
     );
     // Writing to a String cannot fail.
+    if done.translated != (0, 0) {
+        let (came, kept) = done.translated;
+        writeln!(
+            text,
+            "notice texts in other languages: {came} brought from Koha's letters, {kept} \
+             with the library's text already"
+        )
+        .unwrap_or_default();
+    }
     for kind in &done.kept {
         writeln!(text, "notice {} keeps the library's text", kind.as_str()).unwrap_or_default();
     }
@@ -92,6 +159,7 @@ mod tests {
         let done = LettersDone {
             set: vec![NoticeTextKind::Order],
             kept: vec![NoticeTextKind::OrderClaim],
+            translated: (2, 1),
             left: vec![
                 (
                     7,
