@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The Items of a search as a list (docs/specs/catalog/items-as-a-list.md; evolution roadmap
 // item W3-17): reached from the search of titles by keyboard, picked over two pages, sent to
-// the item batches and to the labels, a whole search sent as a batch, and the file.
+// the item batches and to the labels, a whole search sent as a batch, and the file. Then the
+// call numbers of a collection longer than one part (docs/specs/catalog/call-number.md,
+// section 42): stopped, gone on with, read whole, and one result of it.
 //
 // Usage: node items-as-a-list.mjs <elzevir binary> [browser ...]
 import assert from "node:assert/strict";
@@ -71,6 +73,60 @@ async function serve(dir) {
 const count = (page) => page.locator(".items-found-count").textContent();
 const box = (page, n) => page.getByLabel(`Pick ${barcode(n)}`, { exact: true });
 
+/** 2,300 more copies of the first book, the last 200 without a call number. */
+function grow(dir) {
+  const db = new DatabaseSync(join(dir, "elzevir.db"));
+  db.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2300)
+    INSERT INTO items (instance_id, barcode, home_branch, holding_branch, policy_id, call_number)
+    SELECT instances.id, 'D' || i, 1, 1, 1, CASE WHEN i <= 2100 THEN '869.3 A848d' END
+    FROM n JOIN instances ON instances.title = 'Synthetic listed book 1' ORDER BY i`);
+  db.close();
+}
+
+async function checkCallNumbers(page, base, name) {
+  const counted = (code) => page.locator(`[data-code="${code}"]`);
+  const status = page.locator(".call-audit-status");
+  const said = page.locator(".call-audit-said");
+  const go = page.locator(".call-audit-go");
+  const rows = page.locator(".call-audit-table tbody tr");
+  await page.goto(`${base}${LIST}`);
+  await page.locator(".items-found-whole a", { hasText: "Check call numbers" }).focus();
+  await page.keyboard.press("Enter");
+  await page.waitForURL(/exemplares\/conferencia/);
+  assert.equal(await status.textContent(), "Items read: 1,000. Still to read: 1,360.", name);
+
+  // Stopped while a part is on its way, then gone on with: nothing is counted twice.
+  let release;
+  const held = new Promise((resolve) => { release = resolve; });
+  await page.route(/apos=/, async (route) => { await held; await route.continue().catch(() => {}); }, { times: 1 });
+  await go.focus();
+  await page.keyboard.press("Enter");
+  await go.filter({ hasText: "Stop" }).waitFor();
+  await page.keyboard.press("Enter");
+  await said.filter({ hasText: "Stopped." }).waitFor();
+  release();
+  assert.equal(await status.textContent(), "Items read: 1,000. Still to read: 1,360.", name);
+  await page.keyboard.press("Enter");
+  await said.filter({ hasText: "All the items were read." }).waitFor();
+  assert.equal(await status.textContent(), "Items read: 2,360. Still to read: 0.", name);
+  assert.equal(await counted("").locator("span").textContent(), "2,360", name);
+  assert.equal(await counted("missing").locator("span").textContent(), "260", name);
+  assert.equal(await rows.count(), 1000, name);
+  assert.match(await page.locator(".call-audit-more").textContent(), /first 1,000 items/, name);
+  assert.ok(await go.isHidden(), `${name}: nothing is left to read`);
+
+  // One result of a collection read whole is read whole too, and its file has it all.
+  await counted("missing").click();
+  await page.waitForURL(/resultado=missing#tudo/);
+  await said.filter({ hasText: "All the items were read." }).waitFor();
+  assert.equal(await rows.count(), 260, name);
+  const [download] = await Promise.all([page.waitForEvent("download"), page.locator("section a[download]").click()]);
+  assert.equal(readFileSync(await download.path(), "utf8").trim().split("\r\n").length, 261, name);
+
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: fits a phone`);
+}
+
 for (const name of browsers) {
   const dir = library();
   const { server, base } = await serve(dir);
@@ -135,8 +191,10 @@ for (const name of browsers) {
     await page.locator(".items-found-whole a").first().click();
     await page.waitForURL(/exemplares\/lote\?/);
     assert.equal(await page.locator('textarea[name="list"]').inputValue(), [5, 6, 7].map(barcode).join("\n"), name);
+    grow(dir);
+    await checkCallNumbers(page, base, name);
     assert.deepEqual(errors, [], name);
-    console.log(`${name}: Items picked over two pages and two orders, and a whole search, reach the batches, the labels and the file`);
+    console.log(`${name}: Items picked over two pages and two orders, and a whole search, reach the batches, the labels and the file; 2,360 call numbers checked in parts`);
   } finally {
     await browser.close();
     server.removeAllListeners("exit");

@@ -169,6 +169,15 @@ pub struct ItemsFound {
     pub items: Vec<FoundItem>,
 }
 
+/// A part of a list too long to be read at once, by the numbers of its Items.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ItemsPart {
+    /// How many Items the list still had, with the ones of this part.
+    pub left: usize,
+    /// The Items of this part, in the order of their numbers.
+    pub items: Vec<ItemId>,
+}
+
 /// Reads the Items of a list.
 pub trait ItemsFoundReader: Send + Sync {
     /// The Items `asked` for, skipping `offset` and returning at most `limit`.
@@ -182,6 +191,20 @@ pub trait ItemsFoundReader: Send + Sync {
         offset: usize,
         limit: usize,
     ) -> Result<ItemsFound, CatalogReadError>;
+
+    /// The Items `asked` for whose numbers come after `after`, at most `limit`, in the order
+    /// of their numbers: what is added or deleted between two parts repeats and skips
+    /// nothing else.
+    ///
+    /// # Errors
+    ///
+    /// When the catalog cannot be read.
+    fn items_after(
+        &self,
+        asked: &ItemsAsked,
+        after: ItemId,
+        limit: usize,
+    ) -> Result<ItemsPart, CatalogReadError>;
 }
 
 /// Why a list could not be read.
@@ -207,11 +230,38 @@ pub fn items_of(
     (order, descending): (ItemOrder, bool),
     (offset, limit): (usize, usize),
 ) -> Result<ItemsFound, ItemsFoundError> {
+    let asked = asked_of(index, query, order, descending)?;
+    Ok(items.items_found(&asked, offset, limit)?)
+}
+
+/// The next part of the Items of what `query` finds, after the Item `after`.
+///
+/// # Errors
+///
+/// When the index or the catalog cannot be read.
+pub fn part_of(
+    index: &dyn SearchIndex,
+    items: &dyn ItemsFoundReader,
+    query: &SearchQuery<'_>,
+    after: ItemId,
+    limit: usize,
+) -> Result<ItemsPart, ItemsFoundError> {
+    let asked = asked_of(index, query, ItemOrder::default(), false)?;
+    Ok(items.items_after(&asked, after, limit)?)
+}
+
+/// What the store is asked for, with the Instances the index finds.
+fn asked_of(
+    index: &dyn SearchIndex,
+    query: &SearchQuery<'_>,
+    order: ItemOrder,
+    descending: bool,
+) -> Result<ItemsAsked, SearchError> {
     let mut asked = ItemsAsked::of(query, order, descending);
     if !query.is_plain() {
         asked.instances = Some(index.matching(query, SearchScope::Staff)?);
     }
-    Ok(items.items_found(&asked, offset, limit)?)
+    Ok(asked)
 }
 
 /// `found` as the box of the item batches: barcodes, or numbers when an Item has no

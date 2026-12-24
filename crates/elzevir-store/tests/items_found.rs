@@ -306,3 +306,31 @@ fn a_list_too_long_for_the_order_of_the_shelf_says_the_order_it_came_in() {
     assert!(found.total > SHELF_ORDER_LIMIT);
     assert_eq!(found.order, ItemOrder::Barcode);
 }
+
+#[test]
+fn a_list_is_read_in_parts_that_neither_repeat_nor_skip_an_item() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = library(&dir);
+    let branch = copies(&dir);
+    let asked = ItemsAsked {
+        branches: vec![branch],
+        ..ItemsAsked::default()
+    };
+    let whole = store.items_after(&asked, ItemId(0), 100).unwrap();
+    assert_eq!((whole.left, whole.items.len()), (7, 7));
+    assert!(whole.items.is_sorted());
+
+    let first = store.items_after(&asked, ItemId(0), 3).unwrap();
+    assert_eq!((first.left, first.items.as_slice()), (7, &whole.items[..3]));
+    // An Item read before leaves the list, and the next part starts where it did.
+    let gone = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    gone.execute(
+        "UPDATE items SET home_branch = (SELECT min(id) FROM branches) WHERE id = ?1",
+        [whole.items[0].0],
+    )
+    .unwrap();
+    let next = store.items_after(&asked, whole.items[2], 3).unwrap();
+    assert_eq!((next.left, next.items.as_slice()), (4, &whole.items[3..6]));
+    let last = store.items_after(&asked, whole.items[6], 3).unwrap();
+    assert_eq!((last.left, last.items.len()), (0, 0));
+}
