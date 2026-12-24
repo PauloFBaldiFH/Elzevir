@@ -132,6 +132,7 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
             HoldRefusal::OnShelf | HoldRefusal::OtherOnShelf => "opac-hold-on-shelf",
             HoldRefusal::ItemChoiceNotAllowed => "opac-hold-item-not-allowed",
             HoldRefusal::ItemChoiceRequired => "opac-hold-item-required",
+            HoldRefusal::AlreadyLent => "opac-hold-already-lent",
             _ => "opac-hold-not-allowed",
         },
     }

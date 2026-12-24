@@ -33,7 +33,7 @@ mod label;
 #[path = "call_trial.rs"]
 mod trial;
 
-pub(crate) use audit::audit;
+pub(crate) use audit::{audit, whole::whole};
 pub(crate) use label::label_with;
 pub(crate) use trial::{Tried, tried};
 
