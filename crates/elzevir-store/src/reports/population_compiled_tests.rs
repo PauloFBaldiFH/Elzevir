@@ -95,7 +95,10 @@ fn compiled(db: &Connection, blocks: &Definition, asked: i64) -> Vec<Vec<Value>>
         });
         rows(db, &statement.sql, values.collect())
     };
-    let lines = read(&query.lines(0, u64::MAX));
+    let mut lines = read(&query.lines(0, u64::MAX));
+    for line in &mut lines {
+        line.truncate(query.width());
+    }
     let total = i64::try_from(lines.len()).unwrap();
     assert_eq!(read(query.total()), [[Value::Integer(total)]]);
     lines

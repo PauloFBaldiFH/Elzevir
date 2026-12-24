@@ -147,6 +147,8 @@
       run(JSON.stringify(definition), fields);
     };
     result.addEventListener("submit", (event) => {
+      // The rows of a number go to a tab of their own, as the button says.
+      if (event.submitter?.name === "cell") return;
       event.preventDefault();
       // Another page or another order is of the lines on the screen, not of the blocks as they
       // are now.
