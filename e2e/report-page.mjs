@@ -260,7 +260,8 @@ async function run(name) {
     const refusal = late.getByRole("alert");
     assert.match(await refusal.textContent(), /^Not saved: revision 2 was saved after/);
     await ready(late);
-    assert.ok(await refusal.evaluate((said) => said === document.activeElement), name);
+    // The browser gives the focus of a page (`autofocus`) when it first draws it, which may be after the blocks are ready.
+    await late.waitForFunction(() => document.activeElement?.getAttribute("role") === "alert");
     assert.deepEqual(await carried(late), barcodes, name);
     assert.equal(await late.inputValue("#report-name"), `${title}, late`);
     assert.equal(await late.getByRole("link", { name: "See revision 2 in another tab" }).getAttribute("target"), "_blank");
