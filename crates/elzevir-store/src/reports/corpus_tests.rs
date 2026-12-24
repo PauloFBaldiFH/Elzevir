@@ -85,6 +85,7 @@ fn sheet_of(dir: &tempfile::TempDir, body: &Value, answers: &[Given]) -> Vec<Str
             report: &report,
             answers: &answers,
             today: jiff::civil::date(2026, 3, 15),
+            funds: elzevir_domain::acquisitions::totals::FundValues::default(),
         },
         skip: 0,
         most: 200,

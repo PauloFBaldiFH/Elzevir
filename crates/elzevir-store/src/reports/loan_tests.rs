@@ -80,6 +80,7 @@ impl Desk {
             report: &report,
             answers: &[],
             today: jiff::civil::date(2024, 3, 15),
+            funds: elzevir_domain::acquisitions::totals::FundValues::default(),
         };
         let asked = Asked {
             filled,
@@ -316,10 +317,12 @@ fn plan(desk: &Desk, body: &Value) -> Vec<String> {
         report: &report,
         answers: &[],
         today: jiff::civil::date(2024, 3, 15),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     let access = Access {
         branches: &[elzevir_domain::catalog::BranchId(1)],
         permissions: &std::collections::BTreeSet::from([Permission::OperateDesk]),
+        funds: &[],
     };
     let page = compile(filled, access).unwrap().lines(0, 50);
     let values = page.values.into_iter().map(|value| match value {
