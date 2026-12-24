@@ -1788,6 +1788,7 @@ fn apply_migrations(
 
 /// What a migration does in code: the columns it adds, each when missing, since a rebuilt
 /// schema may already have them, and the stored records it reads again.
+#[expect(clippy::too_many_lines, reason = "one arm for each migration")]
 fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> {
     match version {
         DEBT_CHOICES_VERSION => crate::circulation_settings::add_debt_columns(connection)?,
