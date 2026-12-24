@@ -2974,6 +2974,8 @@ mod new_record;
 mod parts_and_host;
 #[path = "staff_catalog/saved_searches.rs"]
 mod saved_searches;
+#[path = "staff_catalog/search_fields.rs"]
+mod search_fields;
 #[path = "staff_catalog/series.rs"]
 mod series;
 #[path = "staff_catalog/suggesting.rs"]

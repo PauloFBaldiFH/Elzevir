@@ -23,6 +23,7 @@ use elzevir_app::commands::WriteCommand;
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::oai::OaiSettings;
 use elzevir_app::parallelism::Parallelism;
+use elzevir_app::rdf::IriBase;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_search::TantivyIndex;
 use elzevir_store::ElzevirStore;
@@ -76,6 +77,8 @@ fn settings(max_count: usize) -> OaiSettings {
         repository_name: "Biblioteca de exemplo".to_owned(),
         admin_emails: vec!["admin@biblioteca.example".to_owned()],
         max_count,
+        resources: IriBase::new("https://biblioteca.example/bibframe")
+            .with_server("https://biblioteca.example"),
     }
 }
 
@@ -193,7 +196,7 @@ fn identify_and_the_formats_describe_the_repository() {
     assert!(!identify.contains("0001-01-01"));
 
     let formats = get(&app, &[("verb", "ListMetadataFormats")]);
-    for prefix in ["oai_dc", "marc21", "marcxml"] {
+    for prefix in ["oai_dc", "marc21", "marcxml", "bibframe"] {
         assert!(formats.contains(&format!("<metadataPrefix>{prefix}</metadataPrefix>")));
     }
     let events = events.lock().unwrap();
@@ -433,6 +436,89 @@ fn a_merged_record_is_told_as_deleted_until_the_merge_is_undone() {
         assert!(back.contains("<metadata>"), "{back}");
         assert!(!back.contains("2001-01-01"), "{back}");
     }
+}
+
+/// BIBFRAME goes out as the catalog holds it, without the Items and without a link to a
+/// record the public does not see (oai-pmh.md, item 16a).
+#[test]
+fn bibframe_goes_out_without_what_the_public_does_not_see() {
+    let (dir, store) = imported();
+    let store = Arc::new(store);
+    let (app, _) = app(&store, 1000);
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let four: Vec<i64> = connection
+        .prepare(
+            "SELECT id FROM instances WHERE id IN (SELECT instance_id FROM items)
+             ORDER BY id LIMIT 4",
+        )
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    let [host, shown, hidden, lonely] = [four[0], four[1], four[2], four[3]];
+    for part in [shown, hidden] {
+        connection
+            .execute(
+                "INSERT INTO instance_hosts (part_id, entry, host_id) VALUES (?1, 90, ?2)",
+                [part, host],
+            )
+            .unwrap();
+    }
+    hide(&store, InstanceId(hidden));
+    let iri = |id: i64| format!("\"https://biblioteca.example/bibframe/instances/{id}\"");
+    let get_one = |id: i64| {
+        let identifier = format!("biblioteca.example:{id}");
+        let asked = [
+            ("verb", "GetRecord"),
+            ("identifier", identifier.as_str()),
+            ("metadataPrefix", "bibframe"),
+        ];
+        get(&app, &asked)
+    };
+
+    let record = get_one(host);
+    assert!(record.contains("<metadata><rdf:RDF"), "{record}");
+    assert!(record.contains("</rdf:RDF></metadata>"));
+    assert_eq!(record.matches("<?xml").count(), 1);
+    assert!(record.contains(
+        "xsi:schemaLocation=\"http://www.w3.org/1999/02/22-rdf-syntax-ns# \
+         http://www.openarchives.org/OAI/2.0/rdf.xsd\""
+    ));
+    assert!(record.contains(&format!("rdf:about={}", iri(host))));
+    assert!(record.contains("<bf:mainTitle>"));
+    assert!(record.contains(&format!("<bf:hasPart rdf:resource={}", iri(shown))));
+    assert!(!record.contains(&iri(hidden)), "{record}");
+
+    // No Item, though the staff's export of the same record has them.
+    let staff = elzevir_app::rdf::export_rdf(
+        &*store,
+        InstanceId(host),
+        elzevir_app::rdf::RdfFormat::RdfXml,
+        &settings(1).resources,
+    )
+    .unwrap()
+    .unwrap();
+    assert!(staff.contains("<bf:Item ") && staff.contains(&iri(hidden)));
+    assert!(!record.contains("bf:Item") && !record.contains("bf:hasItem"));
+
+    let gone = get_one(hidden);
+    assert!(gone.contains("<header status=\"deleted\">"), "{gone}");
+    assert!(!gone.contains("rdf:RDF"));
+
+    // A record with no Item at all is a record like the others.
+    connection
+        .execute("DELETE FROM items WHERE instance_id = ?1", [lonely])
+        .unwrap();
+    assert!(get_one(lonely).contains(&format!("rdf:about={}", iri(lonely))));
+
+    // The whole harvest: everything visible, in one document per record.
+    let all = get(
+        &app,
+        &[("verb", "ListRecords"), ("metadataPrefix", "bibframe")],
+    );
+    assert_eq!(all.matches("<rdf:RDF").count(), 199);
+    assert_eq!(all.matches("status=\"deleted\"").count(), 1);
 }
 
 #[test]
