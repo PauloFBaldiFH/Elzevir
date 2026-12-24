@@ -5,12 +5,12 @@
 use std::net::TcpListener;
 
 use super::*;
-use crate::sru_stand_in::{ANSWER, ISBN, draft_key, sru, sru_with};
+use crate::sru_stand_in::{ANSWER, ISBN, draft_key, sru};
 
 /// The library of the other tests with two sources: one that answers and one that does not,
 /// with time for Windows, which takes two seconds to say that a port is closed.
 fn with_sources(data: &Path) -> BasketId {
-    with_answers_of(data, &sru())
+    with_answers_of(data, &sru(ANSWER.to_owned()))
 }
 
 /// The same, with the address of the source that answers.
@@ -236,7 +236,7 @@ fn the_search_of_a_line_asks_the_servers_this_operator_chose() {
 fn a_repeated_search_shows_the_kept_answer_and_can_ask_again() {
     let data = tempfile::tempdir().unwrap();
     // Every record it has fits the page: a page that did not come whole is not kept.
-    let url = sru_with(ANSWER.replace(">37<", ">3<"));
+    let url = sru(ANSWER.replace(">37<", ">3<"));
     let basket = with_answers_of(data.path(), &url);
     let (_server, address) = start(data.path());
     let buyer = sign_in(address, "compras");
