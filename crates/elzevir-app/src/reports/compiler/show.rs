@@ -12,13 +12,18 @@ use crate::reports::definition::{
 
 type Report = Definition<Reach, ReachMany>;
 
-/// The statement of the lines, whether the branches limit it, and the personal fields it reads.
+/// The statement of the lines, whether the branches limit it, the personal fields it reads, and
+/// where the values of the groups are.
 pub(super) struct Compiled {
     pub(super) lines: Statement,
     pub(super) of_branches: bool,
     pub(super) of_funds: bool,
     pub(super) personal: Vec<&'static str>,
     pub(super) patrons: Patrons,
+    /// The columns that are the report's own. What follows them is for its keys.
+    pub(super) width: usize,
+    /// The place of the stored value of each group, from 0.
+    pub(super) keys: Vec<usize>,
 }
 
 /// The rows of a report with their value of the field across.
@@ -39,6 +44,8 @@ struct Lines {
     parts: Vec<String>,
     /// The patrons behind the personal fields of each line, a number or a list of them.
     patrons: Vec<String>,
+    /// The value of each group as it is stored, where it is not what the group shows.
+    stored: Vec<Option<String>>,
 }
 
 impl Lines {
@@ -73,10 +80,23 @@ impl Builder<'_> {
         heads: &[Option<Bound>],
     ) -> Result<Compiled, CompileError> {
         let mut from = self.from(report.entity);
-        let lines = match &report.show {
+        let mut lines = match &report.show {
             Show::Rows(rows) => self.of_rows(&mut from, rows, report),
             Show::Summary(summary) => self.of_summary(&mut from, summary, report, heads),
         };
+        let width = lines.columns.len();
+        let stored = std::mem::take(&mut lines.stored);
+        let mut keys = Vec::new();
+        // What is kept opens no rows, and has its patrons right after its own columns.
+        for (at, stored) in stored.into_iter().enumerate().filter(|_| !self.traces) {
+            keys.push(match stored {
+                None => at,
+                Some(value) => {
+                    lines.columns.push(value);
+                    lines.columns.len() - 1
+                }
+            });
+        }
         let patrons = Patrons {
             columns: lines.patrons.len(),
             anyone: self.untraced(),
@@ -89,6 +109,8 @@ impl Builder<'_> {
             of_funds,
             personal,
             patrons,
+            width,
+            keys,
         })
     }
 
@@ -245,6 +267,7 @@ impl Builder<'_> {
             order,
             parts: Vec::new(),
             patrons: if self.traces { patrons } else { Vec::new() },
+            stored: Vec::new(),
         }
     }
 
@@ -357,6 +380,9 @@ impl Builder<'_> {
             order,
             parts,
             patrons: patrons.collect(),
+            stored: (groups.iter())
+                .map(|group| Some(group.held()).filter(|held| *held != group.shown()))
+                .collect(),
         }
     }
 

@@ -74,6 +74,8 @@ pub struct Query {
     personal: Vec<&'static str>,
     patrons: Patrons,
     across: Option<Across>,
+    width: usize,
+    keys: Vec<usize>,
 }
 
 /// Where the lines of a report say which patrons are behind its personal fields.
@@ -120,6 +122,18 @@ impl Query {
         let last = page.values.len();
         page.sql = format!("{}\nLIMIT ?{} OFFSET ?{last}", page.sql, last - 1);
         page
+    }
+
+    /// The columns of the report among those a line is read with, which come first.
+    #[must_use]
+    pub const fn width(&self) -> usize {
+        self.width
+    }
+
+    /// The place, from 0, of the stored value of each group in what a line is read with.
+    #[must_use]
+    pub fn keys(&self) -> &[usize] {
+        &self.keys
     }
 
     /// Whether the branches granted to the account decided which rows were read.
@@ -346,6 +360,8 @@ fn compile_under(
         of_funds,
         personal,
         patrons,
+        width,
+        keys,
     } = whole.lines(definition, heads)?;
     Ok(Query {
         lines,
@@ -353,6 +369,8 @@ fn compile_under(
         of_funds,
         personal,
         patrons,
+        width,
+        keys,
         total: if totals {
             builder().totals(definition, limit, heads)?
         } else {
