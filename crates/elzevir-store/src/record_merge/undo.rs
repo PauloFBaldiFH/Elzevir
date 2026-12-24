@@ -337,6 +337,11 @@ fn rows(
             found.push(Standing::Suggestion(row));
         }
     }
+    for &row in &moved.gift_titles {
+        if elsewhere("SELECT instance_id FROM gift_titles WHERE id = ?1", row)? {
+            found.push(Standing::GiftTitle(row));
+        }
+    }
     if let Some(deposit) = &moved.deposit {
         let elsewhere = connection
             .prepare_cached("SELECT 1 FROM repo_deposits WHERE hex(id) = ?1 AND instance_id <> ?2")?
