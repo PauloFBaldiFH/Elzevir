@@ -424,13 +424,15 @@ fn use_credits(
     connection: &Connection,
     done: &mut LostFound,
     patron: PatronId,
-    terms: (&Zoned, &CirculationPolicy),
+    (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<()> {
-    if terms.1.auto_use_credits().value
-        && let Some(paid) = reconcile(connection, patron, terms)?
+    if policy.auto_use_credits().value
+        && let Some(paid) = reconcile(connection, patron, (at, policy))?
     {
         let before = done.credits_used.map_or(0, |money| money.0);
         done.credits_used = Some(Money(before + paid.used.0));
+        let renewed = paid.renewals.iter().filter(|loan| loan.outcome.is_ok());
+        done.renewed += u32::try_from(renewed.count()).unwrap_or(u32::MAX);
     }
     Ok(())
 }

@@ -1,6 +1,11 @@
--- Undo migration 344 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 345 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
+-- Undo migration 344 (the choices about an ended enrolment and about renewals).
+ALTER TABLE circulation_settings DROP COLUMN renew_when_fine_is_paid;
+ALTER TABLE circulation_settings DROP COLUMN staff_set_automatic_renewal;
+ALTER TABLE circulation_settings DROP COLUMN expired_patron_may_not;
+ALTER TABLE circulation_settings DROP COLUMN credits_lower_renewal_debt;
 -- Undo migration 343 (what the public searched for and did not find).
 DROP TABLE missed_searches;
 -- Undo migration 342 (the sets offered for harvest).

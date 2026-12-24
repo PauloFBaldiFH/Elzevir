@@ -240,9 +240,8 @@
       "nota": "Any branch takes a return, as in Koha by default (check-in.md, section 2). Restricting it matters only between branches with separate collections."
     },
     "AllowSetAutomaticRenewal": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Staff cannot mark a single loan for automatic renewal; the circulation rule and the patron decide (automatic-renewal.md, section 6). Marking it at the desk becomes a choice of the group \"Loan and due date\"."
+      "destino": "escolha",
+      "nota": "`circulation.loans.staff_set_automatic_renewal` of data/elzevir/policy-choices.json (docs/specs/circulation/automatic-renewal.md, item 1), set under Administration."
     },
     "AllowStaffToSetCheckoutsVisibilityForGuarantor": {
       "destino": "fixo",
@@ -570,9 +569,8 @@
       "nota": "They add MARC fields by tag to the file. The BibTeX and RIS files are made from the model, with the fields those formats define (citation-and-interchange.md)."
     },
     "BlockExpiredPatronOpacActions": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "An expired enrollment does not stop a renewal or a hold in the OPAC, as in Koha by default (patron-account.md). It becomes a choice of the group \"Patron blocks\"."
+      "destino": "escolha",
+      "nota": "`circulation.enrolment.expired_patron_may_not` of data/elzevir/policy-choices.json (docs/specs/opac/patron-account.md, item 23a), set under Administration. `ill_request` is about interlibrary loans, which Elzevir does not have, and is left out."
     },
     "BlockReturnOfLostItems": {
       "destino": "escolha",
@@ -1339,9 +1337,8 @@
       "nota": "It applies only to Koha's web self-checkout. A SIP2 terminal refuses the renewal of a blocked patron (sip2.md, item 28)."
     },
     "FineNoRenewalsIncludeCredits": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A credit of the patron lowers the debt that stops a renewal, as in Koha by default (renewal.md). It is part of a money rule that is already a choice, and joins it."
+      "destino": "escolha",
+      "nota": "`circulation.debt.credits_lower_renewal_debt` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 2), set under Administration."
     },
     "FineNotifyAtCheckin": {
       "destino": "planejada",
@@ -3095,9 +3092,8 @@
       "nota": "It renews an overdue loan when the patron pays online, and there is no online payment."
     },
     "RenewAccruingItemWhenPaid": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Paying the fine does not renew the loan. Doing both in one step changes a due date because of money, so it becomes a choice of the group \"Loan and due date\"."
+      "destino": "escolha",
+      "nota": "`circulation.loans.renew_when_fine_is_paid` of data/elzevir/policy-choices.json (docs/specs/circulation/renewal.md, item 6d), set under Administration."
     },
     "RenewalLog": {
       "destino": "fixo",

@@ -40,6 +40,7 @@ fn late(data: &Path) -> i64 {
             exception: None,
             keep_loan_period: false,
             chosen_due: None,
+            automatic_renewal: false,
             at: "2026-11-01T10:00:00-03:00[America/Sao_Paulo]"
                 .parse()
                 .unwrap(),
