@@ -291,8 +291,8 @@ fn batches_need_cataloguing_and_the_other_tabs_keep_their_permission() {
     assert_status(&list, 200);
     assert_eq!(
         tab_links(&list),
-        [LIST],
-        "cataloguing alone sees only Batches"
+        [LIST, "/equipe/etiquetas/trocar"],
+        "cataloguing alone sees the batches and the labels to replace"
     );
     assert!(list.contains("The library has no label batch yet."));
     assert_status(

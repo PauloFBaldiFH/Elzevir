@@ -783,6 +783,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::label_print::prints_labels,
     },
     Screen {
+        route: "/equipe/etiquetas/trocar",
+        name_key: "spine-labels-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &["reprint", "spine", "reimprimir", "lombada"],
+        allowed: crate::label_batches::keeps_batches,
+    },
+    Screen {
         route: "/equipe/etiquetas/impressao",
         name_key: "label-print-listed-title",
         hub: "catalog",
@@ -3562,6 +3571,13 @@ pub(crate) const PENDING: &[PendingEntry] = &[
         hub: "administration",
         count: Count::LateTasks,
         allowed: crate::tasks::offered,
+    },
+    PendingEntry {
+        route: "/equipe/admin/saude",
+        text_key: "hub-pending-health-troubles",
+        hub: "administration",
+        count: Count::HealthTroubles,
+        allowed: crate::system_health::offered,
     },
     PendingEntry {
         route: "/equipe/importar/autoridades",

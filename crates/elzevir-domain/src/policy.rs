@@ -27,7 +27,7 @@ use crate::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours, LoanRu
 use crate::fine::{FineSettings, FinesCalendar};
 use crate::guarantor::SharedFields;
 use crate::high_holds::{HighHoldsControl, HighHoldsSettings, IgnoredStatuses};
-use crate::hold::HoldSettings;
+use crate::hold::{HoldPickup, HoldSettings};
 use crate::hold_pickup::MovableStatuses;
 use crate::holds_to_pull::PullLoss;
 use crate::loan_counts::LoanCountFields;
@@ -211,6 +211,8 @@ pub struct CirculationRow {
     pub allow_held_item_checkout: Option<bool>,
     /// `circulation.loans.barcode_filter` (Koha: `itemBarcodeInputFilter`).
     pub barcode_filter: Option<BarcodeFilter>,
+    /// `circulation.holds.default_pickup` (Koha: `DefaultHoldPickupLocation`).
+    pub default_pickup: Option<HoldPickup>,
     /// `circulation.desk_blocks.block_withdrawing_when` (Koha:
     /// `PreventWithdrawingItemsStatus`).
     pub block_withdrawing_when: Option<WithdrawalBlocks>,
@@ -432,6 +434,7 @@ impl CirculationRow {
         renew_when_copies_fill_holds: None,
         allow_held_item_checkout: None,
         barcode_filter: None,
+        default_pickup: None,
         block_withdrawing_when: None,
         overdue_restriction_end: None,
         auto_use_credits: None,
@@ -586,6 +589,7 @@ pub struct CirculationPolicy {
     renew_when_copies_fill_holds: Resolved<bool>,
     allow_held_item_checkout: Resolved<bool>,
     barcode_filter: Resolved<BarcodeFilter>,
+    default_pickup: Resolved<HoldPickup>,
     block_withdrawing_when: Resolved<WithdrawalBlocks>,
     overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
@@ -1016,6 +1020,20 @@ pub(crate) const fn koha_whole_number(choice: ChoiceKey) -> u32 {
     }
 }
 
+/// The value a new Koha installation has for `DefaultHoldPickupLocation`, from the registry.
+const fn koha_default_pickup() -> HoldPickup {
+    match ChoiceKey::DefaultPickup.info().value {
+        ChoiceType::Options { koha_default, .. } => match HoldPickup::from_koha(koha_default) {
+            Some(value) => value,
+            None => HoldPickup::Desk,
+        },
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => HoldPickup::Desk,
+    }
+}
+
 /// The value a new Koha installation has for `itemBarcodeInputFilter`, from the registry.
 const fn koha_barcode_filter() -> BarcodeFilter {
     match ChoiceKey::BarcodeFilter.info().value {
@@ -1247,6 +1265,7 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::RenewWhenCopiesFillHolds),
             ),
             barcode_filter: saved_or_koha(row.saved(row.barcode_filter), koha_barcode_filter()),
+            default_pickup: saved_or_koha(row.saved(row.default_pickup), koha_default_pickup()),
             allow_held_item_checkout: saved_or_koha(
                 row.saved(row.allow_held_item_checkout),
                 koha_boolean(ChoiceKey::AllowHeldItemCheckout),
@@ -2142,6 +2161,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn barcode_filter(&self) -> Resolved<BarcodeFilter> {
         self.barcode_filter
+    }
+
+    /// The pickup branch the hold form of the desk starts with (Koha:
+    /// `DefaultHoldPickupLocation`, the desk's own).
+    #[must_use]
+    pub const fn default_pickup(&self) -> Resolved<HoldPickup> {
+        self.default_pickup
     }
 
     /// What keeps an Item from being withdrawn (Koha: `PreventWithdrawingItemsStatus`,

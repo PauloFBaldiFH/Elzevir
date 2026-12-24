@@ -5,6 +5,7 @@
 
 use elzevir_app::circulation_rules::{CirculationDeskError, CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::desk_statuses::DeskStatusRule;
 use elzevir_app::item_status::{
     ItemAtTheDesk, ItemStatusChange, ItemStatusChanged, ItemStatusDesk, ItemStatusLine,
     ItemStatusRefusal, StatusKind, StatusName, StatusNameChange, checked_change, checked_name,
@@ -377,6 +378,12 @@ impl ItemStatusDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn desk_statuses(&self) -> Result<Vec<DeskStatusRule>, CirculationDeskError> {
+        self.readers()
+            .read(crate::desk_statuses::read)
+            .map_err(|error| unavailable(&error))
+    }
+
     fn item_at_the_desk(
         &self,
         barcode: &str,
@@ -386,7 +393,7 @@ impl ItemStatusDesk for ElzevirStore {
                 c.query_row(
                     "SELECT i.id, i.barcode, n.title, i.call_number, i.holding_branch, b.name,
                             l.due, i.lost, i.lost_on, i.damaged, i.damaged_on, i.withdrawn,
-                            i.withdrawn_on
+                            i.withdrawn_on, i.home_branch
                      FROM items i
                      JOIN instances n ON n.id = i.instance_id
                      JOIN branches b ON b.id = i.holding_branch
@@ -407,6 +414,7 @@ impl ItemStatusDesk for ElzevirStore {
                             title: row.get(2)?,
                             call_number: row.get(3)?,
                             holding: BranchId(row.get(4)?),
+                            home: BranchId(row.get(13)?),
                             holding_name: row.get(5)?,
                             due: moment(6, row.get(6)?)?,
                             statuses: vec![

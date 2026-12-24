@@ -9,7 +9,7 @@
 pub use super::paths::{discover, discover_with};
 use super::{
     Assessment, Budget, Column, Coverage, Dropped, Error, Inventory, MAX_PAIRS, Nulls, ORPHANS,
-    Pair, WEIGHTS, assess, earliest, integer, tuples, value_weight,
+    Pair, WEIGHTS, assess_by_coverage, earliest, integer, tuples, value_weight,
 };
 use crate::import::{
     scratch::Scratch,
@@ -176,7 +176,7 @@ where
     for bucket in filled {
         spill.scratch.remove(bucket).map_err(|_| Error::Scratch)?;
     }
-    assess(&mut pairs);
+    assess_by_coverage(&mut pairs);
     if !dropped.is_empty() {
         // A left-out column could have competed with any of them.
         for pair in &mut pairs {
@@ -587,6 +587,7 @@ fn pair(child: Column, parent: Column, counter: Counter) -> Pair {
         cardinality: None,
         weight: Some(counter.weight),
         competing: false,
+        share: None,
         assessment: Assessment::Unmapped,
         shorter_outside_review: false,
     }

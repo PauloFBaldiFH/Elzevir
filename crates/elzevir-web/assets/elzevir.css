@@ -42,6 +42,13 @@
   --elzevir-color-work-bg: #eff6ff;
   --elzevir-color-instance: #16a34a;
   --elzevir-color-instance-bg: #f0fdf4;
+  /* Series of a chart: apart in every kind of color vision, and never told by color alone. */
+  --elzevir-chart-1: #1f6fd0;
+  --elzevir-chart-2: #c9530f;
+  --elzevir-chart-3: #0b8570;
+  --elzevir-chart-4: #a06c00;
+  --elzevir-chart-5: #c2347a;
+  --elzevir-chart-6: #6a4ce2;
   /* Domain tones (spec de UI §22 item 8), from the home-v11 draft: accent, soft and border. */
   --elzevir-tone-circulation: #ea580c;
   --elzevir-tone-circulation-soft: #fff7ed;
@@ -110,6 +117,12 @@
     --elzevir-color-work-bg: #172338;
     --elzevir-color-instance: #4ade80;
     --elzevir-color-instance-bg: #14301f;
+    --elzevir-chart-1: #338ced;
+    --elzevir-chart-2: #e76624;
+    --elzevir-chart-3: #00a888;
+    --elzevir-chart-4: #d28e05;
+    --elzevir-chart-5: #e24d8b;
+    --elzevir-chart-6: #0aac23;
     --elzevir-tone-circulation: #fb923c;
     --elzevir-tone-circulation-soft: rgba(251, 146, 60, 0.11);
     --elzevir-tone-circulation-border: rgba(251, 146, 60, 0.3);
@@ -172,6 +185,12 @@
   --elzevir-color-work-bg: #172338;
   --elzevir-color-instance: #4ade80;
   --elzevir-color-instance-bg: #14301f;
+  --elzevir-chart-1: #338ced;
+  --elzevir-chart-2: #e76624;
+  --elzevir-chart-3: #00a888;
+  --elzevir-chart-4: #d28e05;
+  --elzevir-chart-5: #e24d8b;
+  --elzevir-chart-6: #0aac23;
   --elzevir-tone-circulation: #fb923c;
   --elzevir-tone-circulation-soft: rgba(251, 146, 60, 0.11);
   --elzevir-tone-circulation-border: rgba(251, 146, 60, 0.3);
@@ -2533,7 +2552,19 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .chart-strips div {display:contents}
 .chart-strips span {overflow-wrap:anywhere}
 .chart-strips span:last-child {text-align:end; font-variant-numeric:tabular-nums}
+.chart-strips p {grid-column:1/-1; margin:.35rem 0 0; font-weight:600}
 .chart-strips svg {stroke:none}
+.report-chart .series-1 {--series:var(--elzevir-chart-1)}
+.report-chart .series-2 {--series:var(--elzevir-chart-2)}
+.report-chart .series-3 {--series:var(--elzevir-chart-3)}
+.report-chart .series-4 {--series:var(--elzevir-chart-4)}
+.report-chart .series-5 {--series:var(--elzevir-chart-5)}
+.report-chart .series-6 {--series:var(--elzevir-chart-6)}
+.report-chart [class^=series] svg, .report-chart g[class^=series] {fill:var(--series); stroke:var(--series)}
+.chart-key {display:flex; flex-wrap:wrap; gap:.35rem 1.25rem; list-style:none; margin:0; padding:0}
+.report-chart .chart-key li {display:flex; align-items:center; gap:.4rem}
+.chart-key svg {flex:none}
+.chart-key line {stroke-width:2}
 .chart-strips .chart-whole {background:var(--elzevir-color-soft); outline:1px solid var(--elzevir-color-border-strong)}
 .chart-lines {display:flex; gap:.75rem; padding:1rem 1rem 2.25rem 0}
 .chart-lines svg {min-width:0}
@@ -2541,7 +2572,7 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .chart-lines line {stroke-width:2}
 .chart-lines .chart-zero {stroke:var(--elzevir-color-border-strong); stroke-width:1}
 @media (max-width:40rem) {.chart-lines text[text-anchor=middle] {display:none}}
-@media (forced-colors:active) {.report-chart svg {fill:CanvasText; stroke:CanvasText}}
+@media (forced-colors:active) {.report-chart :is(svg, g[class^=series], [class^=series] svg) {fill:CanvasText; stroke:CanvasText}}
 #report-lines :is(th, td) {padding:.4rem .75rem; text-align:start; border-block-end:1px solid var(--elzevir-color-border)}
 .report-questions .report-choices {display:grid; gap:.35rem; max-height:16rem; overflow:auto}
 .studio-comparison-tools {

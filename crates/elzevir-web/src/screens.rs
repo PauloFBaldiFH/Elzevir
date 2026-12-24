@@ -143,6 +143,9 @@ pub(crate) enum Count {
     PastBin,
     /// The tasks of the server that need attention (docs/specs/operations/tasks.md, item 19).
     LateTasks,
+    /// The parts of the system that need attention (docs/specs/operations/system-health.md,
+    /// item 18).
+    HealthTroubles,
     /// Catalog: groups of records that share a number.
     DuplicateRecords,
     /// Catalog: every operator's staged import batches.

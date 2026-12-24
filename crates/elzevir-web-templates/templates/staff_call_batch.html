@@ -10,6 +10,7 @@
 {% if let Some(line) = undone %}<p>{{ line }}</p>{% endif %}
 {% if let Some(line) = left %}<p>{{ line }}</p>{% endif %}
 {% if let Some(line) = stay %}<p>{{ line }}</p>{% endif %}
+{% if let Some((url, line)) = labels %}<p><a class="currency-link" href="{{ url }}">{{ line }}</a></p>{% endif %}
 {% if to_undo > 0 %}
 <details class="patron-batch-undo">
   <summary>{{ t.get("patron-batch-undo") }}</summary>
