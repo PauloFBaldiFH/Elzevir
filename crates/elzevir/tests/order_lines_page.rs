@@ -981,7 +981,8 @@ fn studio_edits_order_amounts_without_saving_budget_or_grants() {
     assert_status(&get(address, &sign_in(address, "cat"), &template), 403);
     let page = get(address, &user, &template);
     assert_status(&page, 200);
-    assert!(page.contains("fund_orders_v1") && !page.contains("data-sql"));
+    // It opens in blocks, over the funds and asking the budget (RS4-07), as a saved one does.
+    assert_funds_in_blocks(&page);
     let token = csrf(&page);
     let blocks = r#"{"version":103,"columns":["ordered_amount","fund_code"],"filter":{"greater":"ordered_amount"}}"#;
     let run = |fmt: &str, body: &str, amount: &str| {
@@ -1022,7 +1023,8 @@ fn studio_edits_order_amounts_without_saving_budget_or_grants() {
     assert_status(&run("to_sql", blocks, "0"), 400);
     let saved = location(&run("save", blocks, "189.000001"));
     let reopened = get(address, &user, &saved);
-    assert!(reopened.contains("fund_orders_v1") && !reopened.contains("189.000001"));
+    assert_funds_in_blocks(&reopened);
+    assert!(!reopened.contains("189.000001"));
     check_fund_revision(address, &user, editor, &token);
     db.execute("UPDATE funds SET access='owner_users' WHERE id=1", [])
         .unwrap();
@@ -1041,6 +1043,18 @@ fn studio_edits_order_amounts_without_saving_budget_or_grants() {
     assert_status(&run("html", blocks, "0"), 403);
     assert_status(&get(address, &user, &saved), 404);
     assert!(!get(address, &user, editor).contains(&saved));
+}
+
+/// The page is the block editor, with a report on the funds of the budget it asks.
+fn assert_funds_in_blocks(page: &str) {
+    assert!(page.contains("/static/elzevir-report-page.js"), "{page}");
+    for part in [
+        "&#34;entity&#34;:&#34;fund&#34;",
+        "&#34;questions&#34;:[{&#34;name&#34;:&#34;budget&#34;",
+    ] {
+        assert!(page.contains(part), "{part}: {page}");
+    }
+    assert!(!page.contains("fund_orders_v1"));
 }
 
 fn check_fund_revision(address: SocketAddr, user: &str, editor: &str, token: &str) {
