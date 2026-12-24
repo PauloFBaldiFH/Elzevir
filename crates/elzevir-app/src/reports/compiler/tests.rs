@@ -403,6 +403,20 @@ fn a_statement_has_no_value_it_does_not_read() {
     );
     assert!(!query.lines.sql.contains("?2"), "{}", query.lines.sql);
     assert_eq!(query.lines.values.len(), 1);
+
+    // The same when what is not read comes before what is.
+    let body = json!({
+        "version": 2, "entity": "vendor",
+        "show": {"rows": {"columns": [{"field": "id"}]}},
+        "filter": {"some": {"of": "baskets", "where": {"all": [
+            {"where": {"field": "billing_branch.granted", "is": "missing"}},
+            {"where": {"field": "id", "is": {"equal": {"number": 7}}}}
+        ]}}}
+    });
+    let report = open(&body.to_string()).unwrap();
+    let query = compile(filled(&report, &[]), access).unwrap();
+    assert_eq!(query.lines.values, [Bound::Integer(7)]);
+    assert!(query.lines.sql.contains(" = ?1"), "{}", query.lines.sql);
 }
 
 #[test]

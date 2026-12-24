@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Tables of a statement, each under an alias, and the rows a relation leads to.
 
+use std::collections::BTreeSet;
+
 use elzevir_domain::acquisitions::totals::FundValues;
 use jiff::civil::Date;
 
@@ -157,18 +159,11 @@ impl<'a> Builder<'a> {
     }
 
     /// The statement, unless a field in it is not for this account.
-    pub(super) fn finish(mut self, sql: String) -> Result<Statement, CompileError> {
+    pub(super) fn finish(self, sql: String) -> Result<Statement, CompileError> {
         // Asking only whether a value is there does not read what was bound to work it out, and
         // the database refuses more values than the statement has parameters.
-        let read = parameters(&sql);
-        self.values.truncate(read);
-        self.refused.map_or(
-            Ok(Statement {
-                sql,
-                values: self.values,
-            }),
-            Err,
-        )
+        let (sql, values) = only_read(&sql, self.values);
+        self.refused.map_or(Ok(Statement { sql, values }), Err)
     }
 
     /// Notes a field the statement uses, shown or not: a filter tells about it as well.
@@ -463,12 +458,26 @@ pub(super) fn rows(entity: &Entity, of: Option<(&str, &str)>) -> String {
     format!("({})", arms.join(" UNION ALL "))
 }
 
-/// The number of the last parameter of a statement. Texts from outside are always values, so
-/// no other question mark is in it.
-fn parameters(sql: &str) -> usize {
-    let numbers = sql.split('?').skip(1).filter_map(|after| {
-        let digits = after.find(|next: char| !next.is_ascii_digit());
-        after.get(..digits.unwrap_or(after.len()))?.parse().ok()
-    });
-    numbers.max().unwrap_or(0)
+/// The statement with only the values it reads, each under its new number. Texts from outside
+/// are always values, so no other question mark is in it.
+fn only_read(sql: &str, values: Vec<Bound>) -> (String, Vec<Bound>) {
+    // Each piece after the first starts with the number of a parameter.
+    let mut pieces = sql.split('?');
+    let mut text = pieces.next().unwrap_or_default().to_owned();
+    let pieces: Vec<(usize, &str)> = pieces
+        .filter_map(|piece| {
+            let end = piece.find(|next: char| !next.is_ascii_digit());
+            let (number, rest) = piece.split_at(end.unwrap_or(piece.len()));
+            Some((number.parse().ok()?, rest))
+        })
+        .collect();
+    let read: BTreeSet<_> = pieces.iter().map(|(number, _)| *number).collect();
+    for (number, rest) in pieces {
+        text.push('?');
+        text.push_str(&read.range(..=number).count().to_string());
+        text.push_str(rest);
+    }
+    let values = (1..).zip(values);
+    let values = values.filter_map(|(number, value)| read.contains(&number).then_some(value));
+    (text, values.collect())
 }
