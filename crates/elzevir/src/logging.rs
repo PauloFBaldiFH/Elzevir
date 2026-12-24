@@ -100,7 +100,7 @@ pub(crate) enum Event {
     /// The daily purge of what is past the period of the bin: deletions that went for good
     /// and that stayed because another needs them, or `None` when it failed
     /// (docs/specs/catalog/record-bin.md, item 56).
-    BinPurged(Option<[u64; 2]>),
+    BinPurged(Option<[u64; 3]>),
     /// The claims of returned Items the run gave up at their term and the settled ones it
     /// erased, or `None` when it failed (docs/specs/circulation/return-claims.md, items 12
     /// and 16).
@@ -252,12 +252,12 @@ fn images_forgotten(instance: &str, removed: Option<u64>) {
     }
 }
 
-/// The daily purge of the bin: deletions that went and that stayed because another needs
-/// them, or `None` when it failed.
-fn bin_purged(instance: &str, counts: Option<[u64; 2]>) {
+/// The daily purge of the bin: deletions that went, deletions that stayed because
+/// another needs them and batches of changes emptied, or `None` when it failed.
+fn bin_purged(instance: &str, counts: Option<[u64; 3]>) {
     match counts {
-        Some([deletions, kept]) => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "catalog.bin_purged", deletions, kept, "deletions past the period of the bin deleted for good");
+        Some([deletions, kept, batches]) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "catalog.bin_purged", deletions, kept, batches, "deletions past the period of the bin deleted for good");
         }
         None => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "catalog.bin_purge_failed", "deleting for good what is past the period of the bin failed; retried next hour");

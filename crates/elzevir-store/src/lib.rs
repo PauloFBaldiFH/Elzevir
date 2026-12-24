@@ -42,9 +42,11 @@ mod card_batches;
 mod card_designs;
 mod card_print_reads;
 mod catalog_settings;
+mod change_templates;
 mod circulation_settings;
 mod desk_exceptions;
 mod joint_catalog;
+mod kept_numbers;
 mod koha_authorities;
 pub use joint_catalog::{
     catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,

@@ -1,4 +1,9 @@
--- Undo migration 320 (its columns go with `circulation_settings` below).
+-- Undo migration 322 (its columns go with `circulation_settings` below).
+-- Undo migration 321 (the call numbers the library keeps).
+DROP TABLE kept_call_numbers;
+-- Undo migration 320 (the templates of changes). The rows of the batches stay as they are:
+-- the next statements drop them.
+DROP TABLE change_templates;
 -- Undo migration 319 (the texts of the contents in other languages).
 DROP TABLE content_translations;
 -- Undo migration 318 (how the servers records are copied from have been answering).

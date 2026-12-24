@@ -3904,6 +3904,10 @@ trail-catalog-open-batch = Abriu um lote de registros
 trail-catalog-change-batch = Alterado em um lote
 trail-catalog-apply-call-batch = Número de chamada alterado no lote { $batch }
 trail-catalog-undo-call-batch = Lote { $batch } desfeito: voltou o número de chamada de antes
+trail-catalog-keep-call-numbers = { $state ->
+    [on] Marcou o número de chamada como escolha da biblioteca
+   *[off] Tirou a marca de número de chamada escolhido pela biblioteca
+}
 trail-catalog-tell-records-apart = Marcado como registro diferente, ou de volta à lista
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
@@ -7248,6 +7252,35 @@ record-batch-back = { $count ->
 record-batch-stay-title = Registros que ficam como estão
 record-batch-stayed-title = Registros que ficaram como estavam
 record-batch-partly-title = Registros que voltaram, mas pedem uma conferida
+record-batch-emptied = O que estava guardado para desfazer foi apagado para sempre em { $when }, depois do prazo da lixeira.
+record-batch-kept = O que está guardado para desfazer dura o mesmo que a lixeira: { $value }.
+record-batch-named-gone = A mudança cita o registro { $number }, que não está mais no acervo.
+record-batch-template = Usar um modelo
+record-batch-template-none = Nenhum
+record-template-save = Salvar como modelo…
+record-template-save-do = Salvar
+record-template-done = Modelo salvo.
+record-template-replace = Trocar pelo desta mudança
+record-template-taken = Já existe o modelo “{ $name }”. { $change } { $who }
+record-template-taken-other = Outro modelo já tem este nome.
+record-template-bad-name = O nome tem entre 1 e 100 caracteres.
+record-template-gone = Este modelo não existe mais. Alguém o apagou.
+record-template-moved = Alguém mudou este modelo depois que você abriu a página. Nada foi salvo, e a página mostra o que está lá agora.
+record-templates-title = Modelos de mudança
+record-templates-hint = Um modelo guarda uma mudança para usar de novo com outros registros. Os registros são escolhidos a cada vez, e a prévia vem antes.
+record-templates-found = { $count ->
+    [0] Nenhum modelo ainda. Salve um embaixo da prévia de uma mudança.
+    [one] { $count } modelo
+   *[other] { $count } modelos
+}
+record-templates-name = Nome
+record-templates-saved = Salvo
+record-templates-who = Por { $who }, em { $when }
+record-templates-manage = Renomear ou apagar
+record-templates-rename = Renomear
+record-templates-delete = Apagar…
+record-templates-delete-about = As mudanças já feitas com ele continuam como estão.
+record-templates-delete-confirm = Apagar o modelo
 record-batches-title = Mudanças em muitos registros
 record-batches-hint = Cada lote tem um número, que aparece também no histórico dos registros. Abra um para ver o que ele fez, ou para desfazer.
 record-batches-found = { $count ->
@@ -7808,6 +7841,8 @@ history-merged = Fundidos: { $absorbed } em { $kept }
 history-merge-undone = Desfez uma fusão de registros
 history-in-batch = Alterado no lote { $batch }
 history-batch-undone = Desfez o lote { $batch }
+history-number-kept = Marcou o número de chamada como escolha da biblioteca
+history-number-not-kept = Tirou a marca de número de chamada escolhido pela biblioteca
 history-told-apart = Marcado como registro diferente
 history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
@@ -9436,6 +9471,10 @@ bin-period-past = { $count ->
     [one] 1 linha já passou do prazo.
    *[other] { $count } linhas já passaram do prazo.
 }
+bin-period-batches = { $count ->
+    [one] 1 mudança em muitos registros também passou do prazo.
+   *[other] { $count } mudanças em muitos registros também passaram do prazo.
+}
 bin-period-change = Mudar o prazo
 bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
 choice-bin-auto-purge = Apagar para sempre, sozinho, o que passou do prazo?
@@ -9457,6 +9496,14 @@ bin-past-slice = Vão { $count } de cada vez, das mais antigas para as mais nova
 bin-past-description-only = { $count ->
     [one] 1 outra linha foi apagada antes de existir a lixeira, só tem a descrição e fica.
    *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
+}
+bin-past-batches = { $count ->
+    [one] 1 mudança em muitos registros também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
+   *[other] { $count } mudanças em muitos registros também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
+}
+bin-past-emptied = { $count ->
+    [one] 1 mudança em muitos registros não pode mais ser desfeita.
+   *[other] { $count } mudanças em muitos registros não podem mais ser desfeitas.
 }
 bin-past-needed = { $count ->
     [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.
@@ -10355,6 +10402,13 @@ assistant-report-ready = Relatório pronto: pegue a sua cópia na página que ab
 assistant-report-blank = você responde na página
 assistant-report-open = Abrir o relatório
 assistant-report-not-run = Nada foi rodado. Confira as respostas e rode na página dele.
+assistant-new-report = Relatório novo, preparado pelo assistente
+assistant-new-report-lists = Cada linha é um registro de: { $rows }
+assistant-new-report-adds = Cada linha soma vários registros de: { $rows }
+assistant-new-report-shows = Mostra
+assistant-new-report-asks = Pergunta a cada vez
+assistant-new-report-open = Abrir no editor
+assistant-new-report-not-saved = Nada foi salvo nem rodado. Confira os blocos, principalmente as condições, antes de usar.
 assistant-empty = Escreva uma pergunta.
 assistant-too-long = A pergunta está longa demais. Ela pode ter até { $limit } caracteres.
 assistant-busy = A pergunta anterior ainda está sendo respondida. Espere terminar.
@@ -10493,7 +10547,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. Quando ela pede um relatório, envia os nomes dos relatórios que ela pode abrir e do que cada um mostra e pergunta, com listas curtas de escolha, como a das unidades, e nunca uma linha de um relatório. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. Quando ela pede um relatório, envia os nomes dos relatórios que ela pode abrir e do que cada um mostra e pergunta, com listas curtas de escolha, como a das unidades, e nunca uma linha de um relatório. Quando ela pede um relatório novo, escreve o relatório para ela conferir no editor e envia os nomes do que um relatório pode ter. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens do livro que o catalogador escolher, de páginas ou capas.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
@@ -13580,6 +13634,20 @@ call-audit-failed = A leitura não respondeu. “Ler todo o resto” continua da
 call-audit-changed = Um perfil ou uma tabela de autor mudou durante a leitura, então estes números misturam duas regras. Use “Comparar” para começar de novo.
 call-audit-more = A página mostra os primeiros {"{"}max{"}"} exemplares. O arquivo tem todos.
 call-audit-download-whole = Baixar todos os exemplares com este resultado (CSV)
+call-audit-kept = Mantido pela biblioteca
+call-kept-keep = Manter estes números
+call-kept-release = Deixar de manter
+call-kept-hint = Marque os exemplares cujo número a biblioteca escolheu, mesmo que o perfil dê outro. Uma alteração de muitos exemplares deixa o número mantido como está. A marca acaba quando alguém dá outro número ao exemplar.
+call-kept-pick-all = Marcar todos os exemplares mostrados
+call-kept-open = Abrir os marcados como lista
+call-kept-open-hint = Na lista você pode marcar os números que a biblioteca mantém.
+call-kept-done = Números mantidos a partir de agora: { $count }.
+call-kept-undone = Números que deixaram de ser mantidos: { $count }.
+call-kept-already = Já estavam assim: { $count }.
+call-kept-other = Alterados ou apagados depois que a página abriu, e deixados como estão: { $count }.
+call-kept-empty = Sem número de chamada para manter: { $count }.
+call-kept-none = Marque ao menos um exemplar com número de chamada.
+call-kept-failed = Não foi possível marcar os números. Nada mudou. Tente de novo.
 item-batches-change = Alterar estes exemplares
 item-batches-change-hint = Cada campo começa em "Sem alteração". Escolha um valor, ou Limpar para esvaziá-lo. Cada exemplar é conferido sozinho: o que falhar é apontado e os outros mudam.
 item-batches-keep = Sem alteração
