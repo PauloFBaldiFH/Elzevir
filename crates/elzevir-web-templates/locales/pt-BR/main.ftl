@@ -1791,6 +1791,7 @@ notices-text-password-change = Aviso de que a senha mudou
 notices-text-account-payment = Recibo de pagamento
 notices-text-account-writeoff = Recibo de abono
 notices-text-membership-expiry = Aviso de inscrição perto do fim
+notices-text-membership-renewed = Confirmação a quem renovou a própria inscrição
 notices-text-checkout = Aviso de empréstimo
 notices-text-renewed = Aviso de renovação
 notices-text-checkin = Aviso de devolução
@@ -4157,6 +4158,15 @@ notice-expiry-body =
     Procure a biblioteca para renová-la e continuar pegando emprestado.
 
     { $library }
+notice-enrolment-renewed-subject = Sua inscrição na { $library } foi renovada
+notice-enrolment-renewed-body =
+    Olá, { $name }.
+
+    Você renovou sua inscrição na { $library }. Agora ela vale até { $date }.
+
+    Se não foi você quem pediu, fale com a biblioteca.
+
+    { $library }
 notice-advance-subject = Empréstimos a vencer na { $library }
 notice-advance-body =
     Olá, { $name }.
@@ -4238,6 +4248,7 @@ notice-mobile-overdue = { $library }: exemplares em atraso: { $items }.
 notice-mobile-hold = { $library }: sua reserva { $items } aguarda retirada até { $date }.
 notice-mobile-hold-reminder = { $library }: sua reserva { $items } ainda espera por você, até { $date }.
 notice-mobile-expiry = { $library }: sua inscrição termina em { $date }. Renove para continuar pegando emprestado.
+notice-mobile-enrolment-renewed = { $library }: sua inscrição foi renovada. Vale até { $date }.
 notice-mobile-advance = { $library }: vence em breve: { $items }.
 notice-mobile-due = { $library }: vence hoje: { $items }.
 notice-mobile-renewal = { $library }: renovação automática: { $items }.
