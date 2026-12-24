@@ -213,6 +213,9 @@ jobs:
       - name: Check the preview of a notice's text in Chromium and Firefox
         working-directory: e2e
         run: npm run notice-preview -- ../target/debug/elzevir chromium firefox
+      - name: Check that each visitor of the OPAC reads their own language in Chromium and Firefox
+        working-directory: e2e
+        run: npm run visitor-language -- ../target/debug/elzevir chromium firefox
       - name: Check the pages of rules the library marks in Chromium and Firefox
         working-directory: e2e
         run: npm run opac-rules -- ../target/debug/elzevir chromium firefox

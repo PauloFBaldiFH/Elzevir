@@ -1,3 +1,4 @@
+-- Undo migration 309 (the languages of the OPAC, whose columns go with `appearance` below).
 -- Undo migration 308 (the history of the server's tasks).
 DROP TABLE task_runs;
 -- Undo migration 307 (what enters without a purchase).

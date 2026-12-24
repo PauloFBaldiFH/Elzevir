@@ -1301,6 +1301,9 @@ const MIGRATIONS: &[&str] = &[
     include_str!("gifts.sql"),
     // 308: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
     include_str!("task_runs.sql"),
+    // 309: the languages of the OPAC and where it shows the choice (language.md, item 15),
+    // columns added by `appearance::add_language_columns` when missing.
+    "SELECT 1;",
 ];
 
 /// The migration that creates `match_keys`.
@@ -1490,6 +1493,8 @@ const CATEGORY_AGES_VERSION: i64 = 302;
 const MONEY_CHOICES_VERSION: i64 = 304;
 /// The version that adds the choice of changing the category by age.
 const AGE_MOVE_VERSION: i64 = 306;
+/// The migration of the languages of the OPAC (W4-10).
+const OPAC_LANGUAGES_VERSION: i64 = 309;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1793,6 +1798,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_auto_credits_column(connection)?;
         }
         AGE_MOVE_VERSION => crate::circulation_settings::add_age_move_column(connection)?,
+        OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
         _ => {}
     }
     Ok(())

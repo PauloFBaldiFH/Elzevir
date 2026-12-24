@@ -2,6 +2,8 @@
 //! The languages of the interface, and the one an OPAC visitor reads
 //! (docs/specs/opac/language.md).
 
+use serde::{Deserialize, Serialize};
+
 /// Most ranges read from an `Accept-Language` header: a browser sends a handful, and what
 /// comes after this many is not worth the time.
 const MOST_RANGES: usize = 32;
@@ -10,7 +12,7 @@ const MOST_RANGES: usize = 32;
 const WHOLE: u16 = 1000;
 
 /// A language the interface is written in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Language {
     /// English.
     English,
@@ -37,6 +39,16 @@ impl Language {
         Self::ALL.into_iter().find(|language| language.tag() == tag)
     }
 
+    /// The language's name in itself, the same whatever the language of the page: whoever
+    /// looks for their language reads no other (language.md, item 13).
+    #[must_use]
+    pub const fn own_name(self) -> &'static str {
+        match self {
+            Self::English => "English",
+            Self::Portuguese => "Português",
+        }
+    }
+
     /// The part of the tag before the region: `pt` for every Portuguese.
     fn primary(self) -> &'static str {
         match self {
@@ -48,10 +60,30 @@ impl Language {
 
 /// The languages the OPAC offers, each once, the library's preferred first: that one
 /// answers whoever asks for none of them (language.md, item 1). Never empty.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "Vec<Language>", into = "Vec<Language>")]
 pub struct OpacLanguages {
     first: Language,
     others: Vec<Language>,
+}
+
+/// A list of languages with none in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("the OPAC offers at least one language")]
+pub struct NoLanguage;
+
+impl TryFrom<Vec<Language>> for OpacLanguages {
+    type Error = NoLanguage;
+
+    fn try_from(list: Vec<Language>) -> Result<Self, NoLanguage> {
+        Self::of(&list).ok_or(NoLanguage)
+    }
+}
+
+impl From<OpacLanguages> for Vec<Language> {
+    fn from(languages: OpacLanguages) -> Self {
+        languages.iter().collect()
+    }
 }
 
 impl OpacLanguages {
@@ -92,6 +124,13 @@ impl OpacLanguages {
     #[must_use]
     pub fn offers(&self, language: Language) -> bool {
         self.first == language || self.others.contains(&language)
+    }
+
+    /// The offered language a tag exactly names, as an address or a remembered choice does;
+    /// `None` for one that is not offered (language.md, items 12 and 14).
+    #[must_use]
+    pub fn chosen(&self, tag: &str) -> Option<Language> {
+        Language::from_tag(tag).filter(|language| self.offers(*language))
     }
 
     /// Whether visitors may read the OPAC in more than one language.
@@ -144,6 +183,54 @@ impl OpacLanguages {
             }
         }
         best.0
+    }
+}
+
+/// Where the pages of the OPAC show the choice of language (language.md, item 13).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub enum LanguageSelector {
+    /// Nowhere: only the browser, or an address, says which.
+    Hidden,
+    /// In the bar.
+    Top,
+    /// At the foot of the page.
+    Footer,
+    /// In both.
+    #[default]
+    Both,
+}
+
+impl LanguageSelector {
+    /// Every place, in the order of the form.
+    pub const ALL: [Self; 4] = [Self::Both, Self::Top, Self::Footer, Self::Hidden];
+
+    /// Its name, as the store and the form write it.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Hidden => "hidden",
+            Self::Top => "top",
+            Self::Footer => "footer",
+            Self::Both => "both",
+        }
+    }
+
+    /// The place named `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|place| place.as_str() == name)
+    }
+
+    /// Whether the bar shows it.
+    #[must_use]
+    pub const fn in_bar(self) -> bool {
+        matches!(self, Self::Top | Self::Both)
+    }
+
+    /// Whether the foot of the page shows it.
+    #[must_use]
+    pub const fn in_footer(self) -> bool {
+        matches!(self, Self::Footer | Self::Both)
     }
 }
 
