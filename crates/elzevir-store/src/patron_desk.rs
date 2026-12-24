@@ -15,6 +15,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::enrolment_fee::enrolment_fee;
+use elzevir_domain::language::Language;
 use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
@@ -46,7 +47,8 @@ pub(crate) const PATRON: &str =
                              p.reading_history, b.name, c.name,
                              p.password_hash IS NOT NULL, p.auto_renew, p.mobile_number,
                              p.external_id, p.preferred_name, p.second_email,
-                             (SELECT notice_email FROM circulation_settings WHERE id = 1)
+                             (SELECT notice_email FROM circulation_settings WHERE id = 1),
+                             p.notice_language
                       FROM patrons p
                       JOIN branches b ON b.id = p.branch_id
                       JOIN patron_categories c ON c.id = p.category_id
@@ -97,6 +99,10 @@ pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
         guarantors: elzevir_app::guarantors::Guarantors::default(),
         due_notices: DueNotices::default(),
         auto_renew: row.get(19)?,
+        // A language no longer written reads as the library's, as the CPF above.
+        notice_language: row
+            .get::<_, Option<String>>(25)?
+            .and_then(|tag| Language::from_tag(&tag)),
     })
 }
 
@@ -543,6 +549,7 @@ impl PatronAccounts for ElzevirStore {
                     extra_lines: patron.extra_lines,
                     due_notices: patron.due_notices,
                     auto_renew: patron.auto_renew,
+                    notice_language: patron.notice_language,
                     guarantor_view,
                     shared,
                     has_email: patron.notice_email.is_some(),
@@ -643,6 +650,25 @@ impl PatronAccounts for ElzevirStore {
 
     fn set_auto_renew(&self, id: PatronId, on: bool) -> Result<(), PatronAccountError> {
         let command = WriteCommand::Patrons(PatronCommand::SetAutoRenew { patron: id, on });
+        // No staff member acts: the audit log keeps the patron inside the command.
+        let pending = self
+            .submit(command)
+            .map_err(|error| PatronAccountError(error.to_string()))?;
+        match pending.wait() {
+            Ok(_) => Ok(()),
+            Err(failure) => Err(PatronAccountError(failure.to_string())),
+        }
+    }
+
+    fn set_notice_language(
+        &self,
+        id: PatronId,
+        language: Option<Language>,
+    ) -> Result<(), PatronAccountError> {
+        let command = WriteCommand::Patrons(PatronCommand::SetNoticeLanguage {
+            patron: id,
+            language,
+        });
         // No staff member acts: the audit log keeps the patron inside the command.
         let pending = self
             .submit(command)

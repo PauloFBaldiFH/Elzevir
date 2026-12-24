@@ -63,6 +63,8 @@ pub(crate) struct Typed {
     senha: Secret,
     /// The server takes no password; the one kept goes.
     sem_senha: Option<String>,
+    /// The server may be on the library's own network.
+    rede: Option<String>,
     /// The button pressed, when it is **Test**: of the form, or `guardado` for what the list keeps.
     pub(super) testar: String,
     /// The word a test looks for.
@@ -169,6 +171,7 @@ impl Typed {
             protocolo: entry.access.kind().to_owned(),
             grupo: entry.login.group.clone(),
             login: entry.login.name.clone(),
+            rede: entry.own_network.then(|| "1".to_owned()),
             ..Self::blank(entry.records)
         };
         match &entry.access {
@@ -312,6 +315,11 @@ impl Typed {
         }
     }
 
+    /// The same form, with the address a server moved to.
+    pub(super) fn move_to(&mut self, address: &str) {
+        address.clone_into(&mut self.url);
+    }
+
     /// The kind of records chosen.
     pub(super) fn records(&self) -> Option<ServerRecords> {
         ServerRecords::from_name(&self.tipo)
@@ -338,6 +346,7 @@ impl Typed {
                 name: self.login.clone(),
                 password: self.password_state(stored)?,
             },
+            own_network: self.rede.is_some(),
             access,
         }
         .checked()
@@ -585,6 +594,7 @@ impl Typed {
                 .map(|key| t.get(key)),
             password_again: !self.senha.0.is_empty(),
             no_password: self.sem_senha.is_some(),
+            own_network: self.rede.is_some(),
             word: self.palavra.clone(),
             in_use: self.em_uso.is_some(),
             refused: self.refused.clone(),

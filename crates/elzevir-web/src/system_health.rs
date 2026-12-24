@@ -10,7 +10,7 @@ use axum::routing::get;
 use elzevir_app::staff::Permission;
 use elzevir_app::system_health::{
     ChannelNotices, ChannelTrouble, DiskSpace, IndexCount, IndexMatch, IndexName, NOTICE_DAYS,
-    SearchTrouble, ServerHealth,
+    REFUSAL_DAYS, SearchTrouble, ServerHealth, WriteQueue,
 };
 use elzevir_domain::notice::Transport;
 use elzevir_web_templates::{HealthPart, I18n, StaffHealth};
@@ -92,6 +92,11 @@ fn parts(
     parts.push(search(t, server, now));
     parts.push(indexes(t, server));
     parts.push(notices(t, server, center, now));
+    parts.push(
+        server
+            .queue
+            .map_or_else(|| unread(t, "writes"), |queue| writes(t, queue, now)),
+    );
     parts.push(
         server
             .disk
@@ -273,6 +278,22 @@ fn notices(t: &I18n, server: &ServerHealth, center: bool, now: &Zoned) -> Health
         (path, t.get("health-notices-see"))
     });
     row
+}
+
+/// The write queue, and what it refused (item 15).
+fn writes(t: &I18n, queue: WriteQueue, now: &Zoned) -> HealthPart {
+    let days = u64::try_from(REFUSAL_DAYS).unwrap_or(0);
+    let refused = [("count", queue.refusals.refused), ("days", days)];
+    let mut lines = vec![t.get_numbers("health-writes-refused", &refused)];
+    if let Some(last) = queue.refusals.last {
+        lines.push(t.get_with("health-writes-last", "last", &moment(t, last, now)));
+    }
+    let waited = [("peak", queue.peak), ("capacity", queue.capacity)];
+    lines.push(t.get_numbers("health-writes-peak", &waited));
+    let trouble = queue
+        .refused_lately(now.timestamp())
+        .then(|| t.get("health-writes-trouble"));
+    part(t, "writes", lines, trouble.into_iter().collect())
 }
 
 /// The disk (item 11).

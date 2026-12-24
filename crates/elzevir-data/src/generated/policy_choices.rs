@@ -1575,6 +1575,29 @@ const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.holds.can_mark_holds_to_pull_as_lost`.
+const CAN_MARK_HOLDS_TO_PULL_AS_LOST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.can_mark_holds_to_pull_as_lost",
+    domain: ChoiceDomain::Circulation,
+    column: "can_mark_holds_to_pull_as_lost",
+    value: ChoiceType::Options {
+        values: &["do_not_allow", "allow", "allow_and_notify"],
+        koha_default: "do_not_allow",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CanMarkHoldsToPullAsLost"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-pull-not-found",
+    search_words: "choice-pull-not-found-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.default_pickup`.
 const DEFAULT_PICKUP: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.default_pickup",
@@ -1793,6 +1816,26 @@ const TOTAL_HOLDS_LIMIT: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
+/// `circulation.holds.update_item_when_lost_from_hold_list`.
+const UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.update_item_when_lost_from_hold_list",
+    domain: ChoiceDomain::Circulation,
+    column: "update_item_when_lost_from_hold_list",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateItemWhenLostFromHoldList"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-pull-not-found-status",
+    search_words: "choice-pull-not-found-status-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
 };
 
 /// `circulation.loans.automatic_renewal_base`.
@@ -2560,6 +2603,8 @@ pub enum ChoiceKey {
     HoldPlacedPatronEmail,
     /// `circulation.hold_notices.hold_reminder_days`.
     HoldReminderDays,
+    /// `circulation.holds.can_mark_holds_to_pull_as_lost`.
+    CanMarkHoldsToPullAsLost,
     /// `circulation.holds.default_pickup`.
     DefaultPickup,
     /// `circulation.holds.expire_waiting_holds`.
@@ -2580,6 +2625,8 @@ pub enum ChoiceKey {
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.total_holds_limit`.
     TotalHoldsLimit,
+    /// `circulation.holds.update_item_when_lost_from_hold_list`.
+    UpdateItemWhenLostFromHoldList,
     /// `circulation.loans.automatic_renewal_base`.
     AutomaticRenewalBase,
     /// `circulation.loans.automatic_renewal_notices`.
@@ -2642,7 +2689,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 105] = [
+    pub const ALL: [Self; 107] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2709,6 +2756,7 @@ impl ChoiceKey {
         Self::HoldPlacedLibraryEmail,
         Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
+        Self::CanMarkHoldsToPullAsLost,
         Self::DefaultPickup,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
@@ -2719,6 +2767,7 @@ impl ChoiceKey {
         Self::PatronsSuspendHolds,
         Self::RenewWhenCopiesFillHolds,
         Self::TotalHoldsLimit,
+        Self::UpdateItemWhenLostFromHoldList,
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
         Self::BarcodeFilter,
@@ -2823,6 +2872,7 @@ impl ChoiceKey {
             Self::HoldPlacedLibraryEmail => &HOLD_PLACED_LIBRARY_EMAIL,
             Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
+            Self::CanMarkHoldsToPullAsLost => &CAN_MARK_HOLDS_TO_PULL_AS_LOST,
             Self::DefaultPickup => &DEFAULT_PICKUP,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
@@ -2833,6 +2883,7 @@ impl ChoiceKey {
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
+            Self::UpdateItemWhenLostFromHoldList => &UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
             Self::BarcodeFilter => &BARCODE_FILTER,

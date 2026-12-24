@@ -196,27 +196,28 @@ four parents the report already lists for that column. Nobody has to reject
 a wrong proposal. In the terms of the part D exit: 9 of 15 relations (60%)
 need no search, with no false relation.
 
-### Proposals for Paulo (no change made)
+### Proposals and Paulo's decisions
 
-1. **Fix `keys.py predict` to name every column of a composite side**, as
-   `evaluate.py restore` does, before the next run. It is tooling, not
-   engine, but the script is frozen with the engine, so it waits for the
-   end of this run.
-2. **Competing small integer keys** (4 of 6 misses). Values alone cannot
-   tell `fil_unid.fil_cd` from `fin_mlt.mlt_id` when both hold 1 to 4. One
-   value-only idea is to prefer the parent whose values the child covers
-   most fully (every branch code is used, against 4 of 260 fine numbers);
-   another is the column-name tie-breaker, which the rule that no label
-   establishes a match forbids. Either one changes key discovery and needs
-   an ADR.
-3. **Orphans spread over many values** (1 miss). ADR 0022 asks for both the
-   row share and the distinct share at most 5%. This generator, like
-   Tramavelho Q7, gives each orphan row its own value, so the distinct
-   share runs high. Keeping or loosening that second share is Paulo's
-   decision.
-4. **One-to-one references** (1 miss). A one-to-one pair with no competitor
-   and a high weight (391,922 here) could be offered for review instead of
-   staying `ambiguous`; this also needs an ADR.
+Paulo decided on 2026-12-24, following the suggestion given with each:
+
+1. **`keys.py predict` names every column of a composite side**: done,
+   after this run ended. A composite side is now written with its columns
+   joined by `+`, as `evaluate.py restore` does; on the blind-run
+   conversion the new script writes exactly
+   [predictions-restored.tsv](holdout/blind-1/predictions-restored.tsv).
+2. **Competing small integer keys** (4 of 6 misses): break the tie by
+   preferring the parent whose codes the child uses almost all of (every
+   branch code is used, against 4 of 260 fine numbers), a value-only rule.
+   It changes key discovery, so an ADR comes first and no code before
+   Paulo approves it.
+3. **Orphans spread over many values** (1 miss): keep ADR 0022's 5% limit
+   on the distinct share as it is.
+4. **One-to-one references** (1 miss): offer a one-to-one pair for review
+   instead of leaving it `ambiguous`. It also needs an ADR first, possibly
+   the same one as item 2.
+
+Items 2 and 4 can only be measured blind on a new dump, since this one is
+no longer blind.
 
 To repeat the score from the repository root, with the conversion of the
 dump in `$W/csv` and a build of the engine:
@@ -276,6 +277,13 @@ Of the distinct pairs outside the oracles, 159 moved from `incompatible`
 to `ambiguous` (now 1,483 `ambiguous`, 3,597 `incompatible`, 21,800
 `unmapped`), because a share of orphans below 20% of the rows no longer
 vetoes alone.
+
+Since `keys.py predict` names composite sides in full (2026-12-24), a
+composite pair no longer folds into the single-column pair with the same
+first columns, so the distinct pairs outside the oracles count 1,484
+`ambiguous`, 6,789 `incompatible` and 21,947 `unmapped` on the same build.
+Proposals and the assessment of every true relation are unchanged, and so
+are the Tramavelho Q7 counts below.
 
 ### Tramavelho Q7 after ADR 0022 (not blind)
 
