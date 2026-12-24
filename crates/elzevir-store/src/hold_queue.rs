@@ -12,6 +12,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::{Found, HoldId, HoldShelf};
 use elzevir_domain::hold_queue::{QueueMoveRefusal, move_in_queue};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::CirculationPolicy;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::holds::{date, instance_items, suspension};
@@ -66,6 +67,7 @@ pub(crate) fn queued_titles(connection: &Connection) -> rusqlite::Result<Vec<Que
 pub(crate) fn title_queue(
     connection: &Connection,
     instance: InstanceId,
+    policy: &CirculationPolicy,
 ) -> rusqlite::Result<Option<TitleQueue>> {
     let Some((title, author)) = connection
         .query_row(
@@ -83,7 +85,7 @@ pub(crate) fn title_queue(
     Ok(Some(TitleQueue {
         title,
         author,
-        copies: copies(connection, instance)?,
+        copies: copies(connection, instance, policy)?,
         set_aside,
         queue,
     }))
@@ -126,9 +128,13 @@ fn holds(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<
 }
 
 /// The title's Items at each branch they are at, by the branch's name.
-fn copies(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<CopiesAt>> {
+fn copies(
+    connection: &Connection,
+    instance: InstanceId,
+    policy: &CirculationPolicy,
+) -> rusqlite::Result<Vec<CopiesAt>> {
     let mut at: BTreeMap<i64, [u32; 3]> = BTreeMap::new();
-    for shelved in instance_items(connection, instance.0)? {
+    for shelved in instance_items(connection, instance.0, policy)? {
         let [on_shelf, out, gone] = at.entry(shelved.item.holding.0).or_default();
         *match shelved.shelf {
             HoldShelf::OnShelf => on_shelf,

@@ -265,6 +265,7 @@ impl Library {
                 at: at(day),
                 returned: None,
                 at_desk: false,
+                fill_hold: false,
             })),
         );
         assert!(

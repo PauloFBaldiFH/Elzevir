@@ -1235,11 +1235,43 @@ compares them with the numbers the profiles would give. **It never changes one.*
    first step that could change it.
 7. The counts of each result are buttons that show only its Items. The Items shown can be
    downloaded as a CSV file, with the profile and the reason of each.
-8. The page ends with a mark of the profiles and author tables used, the start of the one of
-   section 17. Two readings with the same mark used the same rules.
+8. The page ends with a mark of the profiles compared with (the one chosen, or all of them)
+   and of their author tables, the start of the one of section 17. Two readings with the same mark used the same rules.
 
-Not here yet: classification scheme as a filter, and a whole collection past 1,000 Items at once.
+A longer collection, and the scheme as a filter, are in section 42.
 
 Parity: `livre`; Koha has no such comparison. Evidence (N2): each result in `call_number::audit`
 (`elzevir-app`); the results, the file, the refusals, the permission and nothing written on the
 running server in `crates/elzevir/tests/catalog_settings_page/audit.rs`.
+
+## 42. Checking a whole collection (CN-16 part 2)
+
+The comparison of section 41, for any number of Items. **It never changes one.**
+
+1. **Where.** "Check call numbers" beside "The whole list" of the
+   [Items as a list](items-as-a-list.md), at `/equipe/acervo/exemplares/conferencia` with the
+   same search in the address: its words and its filters of branch, collection, location, status,
+   date and record quality ("To fill in"). It needs the cataloging permission.
+2. **The scheme.** "Classification of the record" keeps the Items whose record has a number of
+   Dewey, UDC or LCC, of another scheme (or of none named), or no number at all. A record with
+   numbers of two schemes is in both.
+3. **In parts.** One request reads up to 1,000 Items, in the order of their numbers, each part
+   after the last Item of the one before. An Item added or deleted meanwhile makes no other be
+   skipped or read twice.
+4. **The rest.** "Read all the rest" reads the parts one after another, adds up the counts and
+   shows how many are left. "Stop" keeps what was read, and the same button goes on from there,
+   as it does when a part does not answer. Without scripts, "Read the next part" shows one part
+   at a time and says that its counts are of that part only.
+5. **One set of rules.** Each part has the mark of the profiles and author tables (section 41,
+   item 8). When it changes on the way, the reading ends and says so: the counts would mix two
+   rules.
+6. **What is shown.** The counts choose the result, as in section 41. The page shows the first
+   1,000 Items of it and says so when there are more. The file has all of them, and is read as it
+   is downloaded: canceling the download stops the reading.
+7. Nothing is kept: the numbers are of the moment of the reading.
+
+Parity: `livre`; Koha has no such comparison. Evidence (N2): the parts in
+`crates/elzevir-store/tests/items_found.rs`; the choice by scheme in `call_number::audit`; two
+parts, the file, a search, a scheme, a profile, the permission and nothing written on the running
+server in `crates/elzevir/tests/catalog_settings_page/audit_whole.rs`; stopping, going on, the
+counts and the file over 2,360 Items in both browsers in `e2e/items-as-a-list.mjs`.
