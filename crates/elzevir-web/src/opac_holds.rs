@@ -303,9 +303,9 @@ pub(crate) fn suggested_record(
     if holds.iter().any(|hold| hold.instance == id) {
         return Ok(Some(SuggestedRecord::Waiting));
     }
-    // One press names no day, so a library that asks for one has the form instead.
-    let asks_day = days.start_required || days.end_required;
-    let open = state.loans.is_some() && record.any_item && record.barcode.is_some() && !asks_day;
+    // One press names no day and shows no fee: with either, the form has the hold instead.
+    let asks_more = days.start_required || days.end_required || record.fee.is_some();
+    let open = state.loans.is_some() && record.any_item && record.barcode.is_some() && !asks_more;
     let own = record.pickups.into_iter().find(|pickup| pickup.selected);
     Ok(Some(match own.filter(|_| open) {
         Some(pickup) => SuggestedRecord::MayHold(pickup),
