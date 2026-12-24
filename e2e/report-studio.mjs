@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // What is left of the first Report Studio beside the blocks (docs/specs/operations/reports.md,
 // "One editor for the reports of the catalog"): the library and its preferences, the page of a
-// query in SQL and its way to the blocks, and the form of the reports whose rows are not in the
-// report model yet, by keyboard. The blocks themselves are in report-page.mjs.
+// query in SQL and its way to the blocks, and the form of a saved report by branch whose filter
+// tests a total, which has no block yet, by keyboard. The blocks themselves are in report-page.mjs.
 //
 //   npm run report-studio -- ../target/debug/elzevir chromium firefox
 import assert from "node:assert/strict";
@@ -32,6 +32,16 @@ db.exec(`INSERT INTO branches (id, name) VALUES (71, 'East'), (72, 'West');
     VALUES (1, 71, 'E-1', 71, 71, 71), (2, 71, 'E-2', 71, 71, 71), (3, 71, 'W-1', 72, 72, 71);
   INSERT INTO report_branch_grants (staff_id, branch_id)
     SELECT staff_accounts.id, branches.id FROM staff_accounts, branches;`);
+const oldReport = db.prepare("INSERT INTO report_definitions (owner, revision, name) SELECT id, 1, ? FROM staff_accounts RETURNING id");
+const oldBody = db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUES (?, 1, 'blocks', ?)");
+/** A report of version 1 for each browser, saved before the movements of the desk were in the model. */
+const totals = Object.fromEntries(
+  Object.keys(browsers).map((name) => {
+    const { id } = oldReport.get(`Busy branches in ${name}`);
+    oldBody.run(id, JSON.stringify({ version: 101, columns: ["branch_name", "checkouts", "local_uses"], filter: { greater: "local_uses" } }));
+    return [name, id];
+  }),
+);
 db.close();
 const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies", "--lang", "en"]);
 const base = await new Promise((resolve, reject) => {
@@ -214,16 +224,26 @@ async function library(name, page) {
   await page.locator("#studio-library-list tbody").waitFor({ state: "detached" });
 }
 
-/** The form of circulation is found by typing and changed with keys alone. */
+/**
+ * The template of circulation is found by typing and opens as blocks. A saved report that tests a
+ * total opens in the form, which is changed with keys alone.
+ */
 async function circulation(name, page) {
   await page.goto(`${STUDIO}/modelos`);
   await page.locator("#studio-template-search").fill("branch edit circulation");
   await page.keyboard.press("Enter");
   assert.equal(await page.evaluate(() => document.activeElement.textContent), "Edit circulation by branch");
   await page.keyboard.press("Enter");
+  await page.waitForURL(/template=circulation/);
+  await page.locator(".blocklySvg").first().waitFor();
+  const blocks = JSON.parse(await page.locator("textarea[name=definition]").inputValue());
+  assert.equal(blocks.entity, "branch");
+
+  await page.goto(`${STUDIO}/${totals[name]}/montar`);
   await page.locator("#studio-blocks:not([hidden])").waitFor();
   const before = await definition(page);
   assert.equal(before.version, 101);
+  assert.deepEqual(before.filter, { greater: "local_uses" });
 
   // A column goes, and comes back with undo.
   const [, second] = before.columns;
@@ -248,14 +268,14 @@ async function circulation(name, page) {
   assert.deepEqual((await definition(page)).filter, Object.fromEntries([test]));
   await page.locator("#report-editor [name=name]").fill(`Circulation in ${name}`);
   await page.getByRole("button", { name: "Save privately" }).press("Enter");
-  await page.waitForURL(/estudio\?id=\d+/);
-  await page.locator("#studio-blocks:not([hidden])").waitFor();
-  assert.deepEqual((await definition(page)).filter, Object.fromEntries([test]));
-
-  // From the list, its title opens the same form: it has no page of blocks yet.
+  // Saved, it runs like any other report, and what changes it leads back to the form.
+  await page.waitForURL(/estudio\/\d+\/rodar/);
   await page.goto(STUDIO);
   await page.getByRole("link", { name: `Circulation in ${name}`, exact: true }).click();
+  await page.waitForURL(/estudio\/\d+\/rodar/);
+  await page.locator("a[href$='/montar']").press("Enter");
   await page.locator("#studio-blocks:not([hidden])").waitFor();
+  assert.deepEqual((await definition(page)).filter, Object.fromEntries([test]));
 }
 
 async function run(name) {

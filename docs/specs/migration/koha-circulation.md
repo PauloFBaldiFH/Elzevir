@@ -32,8 +32,8 @@ After writing the patrons, the same `elzevir migrate-koha` from part 1 writes th
 
 ### Writing and reporting
 
-7. Each write command (`patrons.migrate_koha_circulation`, recorded in `audit_log`) handles at most 500 checkouts and 500 holds. Rerunning does not create duplicates (items 3 and 5).
-8. The report follows part 1 and contains only counts and Koha numbers. It lists checkouts migrated and excluded, with their `issue_id` and reason, and holds migrated and excluded, with their `reserve_id` and reason. It includes the item 6 counts and the number of rows already migrated.
+7. Each write command (`patrons.migrate_koha_circulation`, recorded in `audit_log`) handles at most 500 checkouts and 500 holds, or 500 open [return claims](../circulation/return-claims.md) (item 30), which go after every checkout. Rerunning does not create duplicates (items 3 and 5).
+8. The report follows part 1 and contains only counts and Koha numbers. It lists checkouts migrated and excluded, with their `issue_id` and reason, and holds migrated and excluded, with their `reserve_id` and reason. It lists the open return claims the same way, by `return_claims.id`. It includes the item 6 counts and the number of rows already migrated.
 
 ### Accounts
 
