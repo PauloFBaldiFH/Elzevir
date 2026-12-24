@@ -7228,6 +7228,35 @@ record-batch-back = { $count ->
 record-batch-stay-title = Registros que ficam como estão
 record-batch-stayed-title = Registros que ficaram como estavam
 record-batch-partly-title = Registros que voltaram, mas pedem uma conferida
+record-batch-emptied = O que estava guardado para desfazer foi apagado para sempre em { $when }, depois do prazo da lixeira.
+record-batch-kept = O que está guardado para desfazer dura o mesmo que a lixeira: { $value }.
+record-batch-named-gone = A mudança cita o registro { $number }, que não está mais no acervo.
+record-batch-template = Usar um modelo
+record-batch-template-none = Nenhum
+record-template-save = Salvar como modelo…
+record-template-save-do = Salvar
+record-template-done = Modelo salvo.
+record-template-replace = Trocar pelo desta mudança
+record-template-taken = Já existe o modelo “{ $name }”. { $change } { $who }
+record-template-taken-other = Outro modelo já tem este nome.
+record-template-bad-name = O nome tem entre 1 e 100 caracteres.
+record-template-gone = Este modelo não existe mais. Alguém o apagou.
+record-template-moved = Alguém mudou este modelo depois que você abriu a página. Nada foi salvo, e a página mostra o que está lá agora.
+record-templates-title = Modelos de mudança
+record-templates-hint = Um modelo guarda uma mudança para usar de novo com outros registros. Os registros são escolhidos a cada vez, e a prévia vem antes.
+record-templates-found = { $count ->
+    [0] Nenhum modelo ainda. Salve um embaixo da prévia de uma mudança.
+    [one] { $count } modelo
+   *[other] { $count } modelos
+}
+record-templates-name = Nome
+record-templates-saved = Salvo
+record-templates-who = Por { $who }, em { $when }
+record-templates-manage = Renomear ou apagar
+record-templates-rename = Renomear
+record-templates-delete = Apagar…
+record-templates-delete-about = As mudanças já feitas com ele continuam como estão.
+record-templates-delete-confirm = Apagar o modelo
 record-batches-title = Mudanças em muitos registros
 record-batches-hint = Cada lote tem um número, que aparece também no histórico dos registros. Abra um para ver o que ele fez, ou para desfazer.
 record-batches-found = { $count ->
@@ -9416,6 +9445,10 @@ bin-period-past = { $count ->
     [one] 1 linha já passou do prazo.
    *[other] { $count } linhas já passaram do prazo.
 }
+bin-period-batches = { $count ->
+    [one] 1 mudança em muitos registros também passou do prazo.
+   *[other] { $count } mudanças em muitos registros também passaram do prazo.
+}
 bin-period-change = Mudar o prazo
 bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
 choice-bin-auto-purge = Apagar para sempre, sozinho, o que passou do prazo?
@@ -9437,6 +9470,14 @@ bin-past-slice = Vão { $count } de cada vez, das mais antigas para as mais nova
 bin-past-description-only = { $count ->
     [one] 1 outra linha foi apagada antes de existir a lixeira, só tem a descrição e fica.
    *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
+}
+bin-past-batches = { $count ->
+    [one] 1 mudança em muitos registros também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
+   *[other] { $count } mudanças em muitos registros também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
+}
+bin-past-emptied = { $count ->
+    [one] 1 mudança em muitos registros não pode mais ser desfeita.
+   *[other] { $count } mudanças em muitos registros não podem mais ser desfeitas.
 }
 bin-past-needed = { $count ->
     [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.

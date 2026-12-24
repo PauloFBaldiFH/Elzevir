@@ -42,6 +42,7 @@ mod card_batches;
 mod card_designs;
 mod card_print_reads;
 mod catalog_settings;
+mod change_templates;
 mod circulation_settings;
 mod desk_exceptions;
 mod joint_catalog;
