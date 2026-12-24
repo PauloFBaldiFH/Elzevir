@@ -124,17 +124,20 @@ fn newest(page: &str) -> &str {
     from.split_once('"').unwrap().0
 }
 
-#[test]
-fn a_record_is_closed_with_its_holds_and_opened_again_by_the_reversal() {
-    let data = tempfile::tempdir().unwrap();
-    let ana = library(data.path());
-    stock(data.path());
-    let sql = |sql: &str| {
-        rusqlite::Connection::open(data.path().join("elzevir.db"))
-            .unwrap()
-            .execute(sql, [])
-            .unwrap()
-    };
+/// What no page of this test writes, straight to the file.
+fn write(data: &std::path::Path, sql: &str) {
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute(sql, [])
+        .unwrap();
+}
+
+/// A patron with a hold, in a library that issues statements, at a desk that issues them and
+/// lifts restrictions but reverses nothing.
+fn with_a_hold(data: &std::path::Path) -> i64 {
+    let ana = library(data);
+    stock(data);
+    let sql = |text: &str| write(data, text);
     sql("UPDATE circulation_settings SET use_discharge = 1");
     sql("INSERT INTO staff_permissions (staff_id, permission)
          SELECT s.id, p.permission FROM staff_accounts s, (SELECT 'issue_discharges' AS permission
@@ -147,6 +150,13 @@ fn a_record_is_closed_with_its_holds_and_opened_again_by_the_reversal() {
          SELECT {ana}, max(i.id), 1, 1, '2026-12-01',
                 '2026-12-01T10:00:00-03:00[America/Sao_Paulo]' FROM instances i"
     ));
+    ana
+}
+
+#[test]
+fn a_record_is_closed_with_its_holds_and_opened_again_by_the_reversal() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = with_a_hold(data.path());
     let (_server, address) = start(data.path());
     let (record, page) = (
         format!("/equipe/leitores/{ana}"),
@@ -215,8 +225,11 @@ fn a_record_is_closed_with_its_holds_and_opened_again_by_the_reversal() {
     // Reversing is a permission of its own, and asks for a reason.
     let reversal = format!("{page}/{number}/estorno");
     assert_status(&post(&who, &reversal, "reason=Engano"), 403);
-    sql("INSERT INTO staff_permissions (staff_id, permission)
-         SELECT id, 'reverse_discharges' FROM staff_accounts WHERE login = 'cir'");
+    write(
+        data.path(),
+        "INSERT INTO staff_permissions (staff_id, permission)
+         SELECT id, 'reverse_discharges' FROM staff_accounts WHERE login = 'cir'",
+    );
     who = sign_in(address, "cir");
     contains(
         &get(&who, &page),

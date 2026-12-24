@@ -9,7 +9,7 @@
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
 {% if let Some(closed) = closed %}<p><strong>{{ t.get("discharges-closed-now") }}</strong> {{ closed }}</p>
 <p class="form-hint">{{ t.get("discharges-closed-hint") }}</p>
-{% else if offered && issues %}
+{% else if issues %}
 {% if stopped.is_empty() %}
 {% if !warnings.is_empty() %}<p>{{ t.get("discharges-warnings") }}</p>
 <ul>{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>{% endif %}
@@ -56,9 +56,9 @@
       <p>{{ discharge.code }}</p>
       {% if let Some(reversed) = discharge.reversed %}<p>{{ reversed }}</p>{% else %}
       {% if prints %}<p><a href="/equipe/leitores/{{ id }}/quitacao/{{ discharge.id }}/declaracao" target="_blank" rel="noopener"{% if issued_now && loop.first %} autofocus{% endif %}>{{ t.get("discharges-print") }}</a></p>{% endif %}
-      {% if reverses %}<form method="post" action="/equipe/leitores/{{ id }}/quitacao/{{ discharge.id }}/estorno" class="registry-form" data-warn-unsaved{% if let Some((refused, _)) = reversing %}{% if *refused == discharge.id %}="typed"{% endif %}{% endif %}>
+      {% if let Some(reversal) = discharge.reversal %}<form method="post" action="/equipe/leitores/{{ id }}/quitacao/{{ discharge.id }}/estorno" class="registry-form" data-warn-unsaved{% if let Some((refused, _)) = reversing %}{% if *refused == discharge.id %}="typed"{% endif %}{% endif %}>
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <p class="form-hint" id="reversal-{{ discharge.id }}">{{ discharge.reversal }}</p>
+        <p class="form-hint" id="reversal-{{ discharge.id }}">{{ reversal }}</p>
         <label>{{ t.get("discharges-reversal-reason") }} <input type="text" name="reason" maxlength="500" required autocomplete="off" aria-describedby="reversal-{{ discharge.id }}"{% if let Some((refused, typed)) = reversing %}{% if *refused == discharge.id %} value="{{ typed }}" autofocus{% endif %}{% endif %}></label>
         <button type="submit">{{ t.get("discharges-reverse") }}</button>
       </form>{% endif %}

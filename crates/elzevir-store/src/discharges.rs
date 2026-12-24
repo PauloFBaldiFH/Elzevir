@@ -234,7 +234,7 @@ fn enrolment_end(connection: &Connection, patron: PatronId) -> rusqlite::Result<
 
 /// What a reversal reads of the statement.
 struct Issued {
-    issued: Zoned,
+    at: Zoned,
     restriction: Option<i64>,
     /// The end the enrolment had, when the closing changed it.
     former_expires: Option<String>,
@@ -253,7 +253,7 @@ fn issued(connection: &Connection, asked: &ReverseDischarge) -> rusqlite::Result
         .query_row(params![asked.discharge.0, asked.patron.0], |row| {
             let reversed = row.get::<_, Option<String>>(3)?.is_some();
             Ok(Issued {
-                issued: crate::returns::moment(row, 0)?,
+                at: crate::returns::moment(row, 0)?,
                 restriction: row.get(1)?,
                 former_expires: row.get(2)?,
                 reversed: reversed
@@ -307,7 +307,7 @@ fn reopen(connection: &Connection, patron: PatronId, found: &Issued) -> rusqlite
         )?;
     }
     if let Some(former) = &found.former_expires
-        && enrolment_end(connection, patron)? == found.issued.date()
+        && enrolment_end(connection, patron)? == found.at.date()
         && closed(connection, patron)?.is_none()
     {
         connection.execute(

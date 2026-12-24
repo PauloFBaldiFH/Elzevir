@@ -225,14 +225,12 @@ async fn page(state: &AppState, desk: Desk, patron: PatronId, said: Said) -> Res
                 .first()
                 .is_some_and(|newest| newest.reversed.is_none()),
         notices,
-        offered,
         closed: found
             .issued
             .iter()
             .find(|issued| issued.closes())
             .map(|issued| closed_text(t, issued.issued.date(), issued.by.as_deref())),
-        issues,
-        reverses,
+        issues: offered && issues,
         closing: closing_changes(t, &found, today),
         reversing: said.reversing,
         stopped: stopped
@@ -240,7 +238,11 @@ async fn page(state: &AppState, desk: Desk, patron: PatronId, said: Said) -> Res
             .map(|obstacle| stopped_by(t, patron, *obstacle, &found))
             .collect(),
         warnings: warnings(t, &found.warned),
-        issued: found.issued.iter().map(|issued| row(t, issued)).collect(),
+        issued: found
+            .issued
+            .iter()
+            .map(|issued| row(t, issued, reverses))
+            .collect(),
         prints: state.printer.is_some(),
     });
     if refusal && response.status() == StatusCode::OK {
@@ -347,7 +349,7 @@ const fn kind_key(kind: DischargeKind) -> &'static str {
     }
 }
 
-fn row(t: &I18n, issued: &Discharge) -> DischargeRow {
+fn row(t: &I18n, issued: &Discharge, reverses: bool) -> DischargeRow {
     let day = shown(t, issued.issued.date());
     let place = [issued.branch.as_deref(), issued.by.as_deref()]
         .into_iter()
@@ -373,9 +375,11 @@ fn row(t: &I18n, issued: &Discharge) -> DischargeRow {
                 None => who,
             }
         }),
-        reversal: t.get(match issued.kind {
-            DischargeKind::OnDate => "discharges-reversal-on-date",
-            DischargeKind::Closing => "discharges-reversal-closing",
+        reversal: (reverses && issued.reversed.is_none()).then(|| {
+            t.get(match issued.kind {
+                DischargeKind::OnDate => "discharges-reversal-on-date",
+                DischargeKind::Closing => "discharges-reversal-closing",
+            })
         }),
     }
 }
