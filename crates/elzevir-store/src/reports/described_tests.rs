@@ -49,10 +49,12 @@ fn query(
         report: &report,
         answers: &[],
         today: jiff::civil::date(2026, 3, 15),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     let access = Access {
         branches: &[],
         permissions,
+        funds: &[],
     };
     let lines = compile(filled, access)?.lines(0, 1000);
     Ok(lines.sql.replace("?1", "1000").replace("?2", "0"))

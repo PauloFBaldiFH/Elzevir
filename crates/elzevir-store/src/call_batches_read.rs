@@ -8,6 +8,7 @@ use elzevir_app::call_batches::{
     CallBatchItem, CallBatchPage, CallBatchRow, CallBatches, CallObstacle, ItemFate, PAGE, Versions,
 };
 use elzevir_app::catalog::CatalogReadError;
+use elzevir_app::spine_labels::{LabelQuery, SpineLabelPage};
 use elzevir_domain::catalog::{BatchId, ItemId};
 use jiff::Timestamp;
 use rusqlite::types::Type;
@@ -201,5 +202,9 @@ impl CallBatches for ElzevirStore {
         self.readers()
             .read(|c| one_batch(c, batch, page))
             .map_err(|error| failed(&error))
+    }
+
+    fn spine_labels(&self, asked: &LabelQuery) -> Result<SpineLabelPage, CatalogReadError> {
+        self.readers().read(|c| crate::spine_labels::page(c, asked))
     }
 }

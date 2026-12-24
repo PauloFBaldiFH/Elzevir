@@ -1,4 +1,4 @@
--- Undo migration 331 (the Works with no Instance, in an index of their own).
+-- Undo migration 332 (the Works with no Instance, in an index of their own).
 DROP TRIGGER lone_work_contributor_renamed;
 DROP TRIGGER lone_work_contributor_removed;
 DROP TRIGGER lone_work_contributor_changed;
@@ -10,6 +10,8 @@ DROP TRIGGER lone_work_removed;
 DROP TRIGGER lone_work_retitled;
 DROP TRIGGER lone_work_stored;
 DROP TABLE lone_work_changes;
+-- Undo migration 331 (the spine labels to replace).
+DROP TABLE spine_labels;
 -- Undo migration 330 (which servers records are copied from may be on the library's own network).
 DROP TABLE source_server_own_network;
 -- Undo migration 329 (its columns go with `circulation_settings` below).
