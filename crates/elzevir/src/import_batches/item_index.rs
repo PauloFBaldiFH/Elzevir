@@ -516,6 +516,7 @@ mod tests {
                     null: Vec::new(),
                     separator: None,
                     trim: true,
+                    clean: None,
                 })
                 .collect(),
             primary_key: Some(vec![1]),

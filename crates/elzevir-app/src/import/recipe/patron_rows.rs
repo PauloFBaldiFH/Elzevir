@@ -6,6 +6,8 @@
 //! with the checks that need no store, or names why the row is refused. The
 //! rehearsal counts these outcomes and the paged write writes them; neither
 //! ever reports a cell.
+use std::borrow::Cow;
+
 use super::patrons::{BRANCH, CATEGORY, Choice, PatronMapping};
 use super::project::identity;
 use super::rehearse::present;
@@ -215,7 +217,7 @@ impl<'r> PatronProjector<'r> {
         match self.key {
             [position] => {
                 let index = position.checked_sub(1)?;
-                present(self.columns.get(index)?, cells.get(index)?).map(str::to_owned)
+                present(self.columns.get(index)?, cells.get(index)?).map(Cow::into_owned)
             }
             key => identity(self.columns, key, cells),
         }
@@ -226,32 +228,16 @@ impl<'r> PatronProjector<'r> {
         if external_id.len() > MAX_EXTERNAL_ID_BYTES || external_id.chars().any(char::is_control) {
             return Err(PatronReason::ExternalId);
         }
-        let mut fields = PatronFields {
-            cardnumber: String::new(),
-            surname: String::new(),
-            first_name: None,
-            preferred_name: None,
-            second_email: None,
-            external_id: None,
-            cpf: None,
-            date_of_birth: None,
-            email: None,
-            phone: None,
-            mobile_number: None,
-            address: None,
-            branch: self.read(&self.branch, cells, BranchId, PatronReason::Branch)?,
-            category: self.read(
+        let mut fields = blank(
+            self.read(&self.branch, cells, BranchId, PatronReason::Branch)?,
+            self.read(
                 &self.category,
                 cells,
                 PatronCategoryId,
                 PatronReason::Category,
             )?,
-            enrolled: self.enrolled,
-            expires: None,
-            staff_note: None,
-            reading_history: ReadingHistory::NotKept,
-            extra: Vec::new(),
-        };
+            self.enrolled,
+        );
         for &(index, target) in &self.fields {
             let (Some(column), Some(cell)) = (self.columns.get(index), cells.get(index)) else {
                 continue;
@@ -259,7 +245,7 @@ impl<'r> PatronProjector<'r> {
             let Some(value) = present(column, cell) else {
                 continue;
             };
-            fill(&mut fields, target, value)?;
+            fill(&mut fields, target, &value)?;
         }
         let fields = checked_patron(fields).map_err(|refusal| {
             // `checked_patron` refuses only fields, and of those only the ones a target fills.
@@ -284,9 +270,48 @@ impl<'r> PatronProjector<'r> {
                     .zip(cells.get(*index))
                     .and_then(|(column, cell)| present(column, cell))
                     .ok_or(reason)?;
-                map.get(value).copied().map(make).ok_or(reason)
+                map.get(value.as_ref()).copied().map(make).ok_or(reason)
             }
         }
+    }
+}
+
+/// Whether the registration takes this value of `target` when nothing else in
+/// the row is wrong. Dates are compared with `enrolled` when it is known.
+pub(super) fn admits(target: &str, value: &str, enrolled: Option<Date>) -> bool {
+    let open = if target == "expires" {
+        Date::MIN
+    } else {
+        Date::MAX
+    };
+    let mut fields = blank(BranchId(1), PatronCategoryId(1), enrolled.unwrap_or(open));
+    "1".clone_into(&mut fields.cardnumber);
+    "1".clone_into(&mut fields.surname);
+    fill(&mut fields, target, value).is_ok() && checked_patron(fields).is_ok()
+}
+
+/// A registration with nothing filled but what every row has.
+fn blank(branch: BranchId, category: PatronCategoryId, enrolled: Date) -> PatronFields {
+    PatronFields {
+        cardnumber: String::new(),
+        surname: String::new(),
+        first_name: None,
+        preferred_name: None,
+        second_email: None,
+        external_id: None,
+        cpf: None,
+        date_of_birth: None,
+        email: None,
+        phone: None,
+        mobile_number: None,
+        address: None,
+        branch,
+        category,
+        enrolled,
+        expires: None,
+        staff_note: None,
+        reading_history: ReadingHistory::NotKept,
+        extra: Vec::new(),
     }
 }
 
