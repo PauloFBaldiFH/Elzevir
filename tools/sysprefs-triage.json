@@ -2147,7 +2147,7 @@
     "OAI-PMH:ConfFile": {
       "destino": "planejada",
       "item": "W4-17",
-      "nota": "It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21` and `marcxml` (oai-pmh.md, item 10), and the card adds BIBFRAME."
+      "nota": "It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10). Sending the items comes with the screen of the sets."
     },
     "OAI-PMH:DeletedRecord": {
       "destino": "fixo",

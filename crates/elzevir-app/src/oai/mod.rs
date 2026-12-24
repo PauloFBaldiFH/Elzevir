@@ -11,7 +11,9 @@ mod response;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_marc::{Limits, Record, Tag};
 
-use crate::export::{RecordExportError, RecordSource, public_marc_record};
+use crate::catalog::CatalogReadError;
+use crate::export::{RecordExportError, RecordSource, public_marc_record, stored_record};
+use crate::rdf::{IriBase, rdf_xml_element, record_graph};
 
 pub use dublin_core::{DcElement, dublin_core};
 pub use request::{Datestamp, ListState, MetadataFormat, OaiErrorCode, Request, Verb, parse};
@@ -32,6 +34,9 @@ pub struct OaiSettings {
     pub admin_emails: Vec<String>,
     /// Records per response (`OAI-PMH:MaxCount`).
     pub max_count: usize,
+    /// Where the IRIs of the BIBFRAME format start, with the server's address for the
+    /// covers and the deposits.
+    pub resources: IriBase,
 }
 
 /// The header of one record: its Instance, when it last changed, and whether it goes out as
@@ -105,6 +110,54 @@ pub fn marc(
         Err(RecordExportError::Read(error)) => Err(OaiUnavailable(error.to_string()).into()),
         Err(RecordExportError::Failure(error)) => Err(OaiRecordError::Invalid(error.to_string())),
     }
+}
+
+/// `instance` as BIBFRAME, the `rdf:RDF` element that goes in a response (item 16a): the
+/// record the export writes, without what the public does not see. `None` when it does not
+/// exist.
+///
+/// # Errors
+///
+/// When storage fails.
+pub fn bibframe(
+    catalog: &dyn OaiCatalog,
+    instance: InstanceId,
+    base: &IriBase,
+) -> Result<Option<String>, OaiUnavailable> {
+    let unavailable = |error: CatalogReadError| OaiUnavailable(error.to_string());
+    let Some(stored) = stored_record(catalog, instance).map_err(unavailable)? else {
+        return Ok(None);
+    };
+    let covers = catalog.cover_ids(instance).map_err(unavailable)?;
+    let deposit = catalog.deposit(instance).map_err(unavailable)?;
+    let mut links = catalog.instance_links(instance).map_err(unavailable)?;
+    links.hosts = harvested(catalog, links.hosts)?;
+    links.parts = harvested(catalog, links.parts)?;
+    // The Items stay out, as they do in the MARC formats, and so do the summary holdings,
+    // whose notes are the staff's.
+    let graph = record_graph(&stored, &[], &covers, deposit.as_ref(), &links, base);
+    Ok(Some(rdf_xml_element(
+        &graph,
+        MetadataFormat::Bibframe.schema(),
+    )))
+}
+
+/// The Instances of `linked` that go out whole: a record never points at one the public
+/// does not see.
+fn harvested(
+    catalog: &dyn OaiCatalog,
+    linked: Vec<InstanceId>,
+) -> Result<Vec<InstanceId>, OaiUnavailable> {
+    let mut shown = Vec::with_capacity(linked.len());
+    for instance in linked {
+        if catalog
+            .header(instance)?
+            .is_some_and(|header| !header.deleted)
+        {
+            shown.push(instance);
+        }
+    }
+    Ok(shown)
 }
 
 /// The MARC record of `instance` as the export writes it, with the Items, when the OPAC

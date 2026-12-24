@@ -15,7 +15,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `ElasticsearchIndexStatus_biblios` | `0` | Platform: It is about the servers Zebra and Elasticsearch. Elzevir has its own search engine inside the program (search.md). |
 | `OAI-PMH:AutoUpdateSets` | `0` | Planned choice (`W4-17`): The OAI-PMH server has no sets yet (oai-pmh.md, item 11). They come with this card, always up to date because they are read from the database. |
 | `OAI-PMH:AutoUpdateSetsEmbedItemData` | `0` | Planned choice (`W4-17`): The OAI-PMH server has no sets yet (oai-pmh.md, item 11). They come with this card, always up to date because they are read from the database. |
-| `OAI-PMH:ConfFile` | (empty) | Planned choice (`W4-17`): It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21` and `marcxml` (oai-pmh.md, item 10), and the card adds BIBFRAME. |
+| `OAI-PMH:ConfFile` | (empty) | Planned choice (`W4-17`): It is a file with more formats and with items in the records. The server offers `oai_dc`, `marc21`, `marcxml` and BIBFRAME (oai-pmh.md, item 10). Sending the items comes with the screen of the sets. |
 | `OAI-PMH:DeletedRecord` | `persistent` | Fixed behavior: Deleted records are announced for good, `persistent`, Koha's default (oai-pmh.md, item 8). A harvester that is not told would keep showing what left the collection. |
 | `OAI-PMH:HarvestEmailReport` | (empty) | Deferred: It is the report of Koha as a harvester. Elzevir serves its records and does not collect from other repositories. Resumes when a library in use harvests records from others by OAI-PMH. |
 | `OAI-PMH:MaxCount` | `50` | **`[oai] max_count`**. See docs/specs/opac/oai-pmh.md, item 2. |
