@@ -171,6 +171,34 @@ async function checkCallNumbers(page, base, name) {
   await page.waitForURL(/numeros\/\d+\?feito=1/);
   await page.getByRole("status").filter({ hasText: "Done." }).waitFor();
   assert.equal(await page.locator("tbody tr").count(), 1, name);
+
+  // The label the batch left to replace: printed, told, and asked again by keyboard.
+  const batch = page.url();
+  await page.getByRole("link", { name: "1 label to replace" }).press("Enter");
+  await page.waitForURL(/etiquetas\/trocar\?lote=/);
+  const whole = page.getByLabel("Pick every item shown");
+  await whole.focus();
+  await page.keyboard.press("Space");
+  await page.getByRole("button", { name: "Print the labels…" }).press("Enter");
+  await page.waitForURL(/etiquetas\/impressao\?de=trocar&item=\d+$/);
+  await page.getByRole("link", { name: "Back to the labels to replace" }).press("Enter");
+  await page.waitForURL(/etiquetas\/trocar$/);
+  await page.getByRole("link", { name: "To replace: 1", exact: true }).waitFor();
+  await page.setViewportSize({ width: 390, height: 800 });
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: the labels fit a phone`);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const told = async (button, said, shown) => {
+    await whole.focus();
+    await page.keyboard.press("Space");
+    await page.getByRole("button", { name: button }).press("Enter");
+    await page.getByRole("status").filter({ hasText: said }).waitFor();
+    await page.getByRole("link", { name: shown, exact: true }).press("Enter");
+    await page.locator('nav [aria-current="true"]', { hasText: shown }).waitFor();
+  };
+  await told("Leave for later", "1 label left for later.", "Left for later: 1");
+  await told("The new label is on the book", "1 label replaced.", "Replaced: 1");
+  await told("Put back among the ones to replace", "1 label is among the ones to replace.", "To replace: 1");
+  await page.goto(batch);
   await page.locator("details summary", { hasText: "Undo this batch" }).press("Enter");
   await page.getByRole("button", { name: "Undo for 1 item" }).press("Enter");
   await page.waitForURL(/feito=2/);
