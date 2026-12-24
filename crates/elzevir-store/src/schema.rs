@@ -1322,7 +1322,9 @@ const MIGRATIONS: &[&str] = &[
     // 315: the term, the warning and the keeping of claims (return-claims.md), columns added
     // by `circulation_settings::add_return_claim_days_columns` when missing.
     "SELECT 1;",
-    // 316: the choices about closed days, overdue restrictions, renewals and withdrawing
+    // 316: the batches that apply call numbers to many Items (call-number.md, section 43).
+    include_str!("call_batches.sql"),
+    // 317: the choices about closed days, overdue restrictions, renewals and withdrawing
     // (policy-choices.md, items 43 to 46), columns added by
     // `circulation_settings::add_hold_closed_days_columns`,
     // `circulation_settings::add_overdue_ends_columns`,
@@ -1527,7 +1529,7 @@ const OPAC_LANGUAGES_VERSION: i64 = 313;
 /// The migration of the term, the warning and the keeping of those claims (W3-19).
 const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 /// The migration that adds the choices about closed days, overdue restrictions, renewals and withdrawing.
-const LOAN_ENDS_VERSION: i64 = 316;
+const LOAN_ENDS_VERSION: i64 = 317;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
