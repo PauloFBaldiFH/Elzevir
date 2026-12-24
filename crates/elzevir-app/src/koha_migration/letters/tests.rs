@@ -2,7 +2,10 @@
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
 use elzevir_domain::suggestion::SuggestionDecision;
 
+use elzevir_domain::language::Language;
+
 use super::{KohaLetter, LetterLeftOut, letter_text};
+use crate::koha_migration::KohaPlan;
 
 fn letter(module: &str, code: &str, title: &str, content: &str) -> KohaLetter {
     KohaLetter {
@@ -26,6 +29,38 @@ fn text(subject: &str, body: &str) -> NoticeText {
 }
 
 const ACCEPTED: NoticeTextKind = NoticeTextKind::Suggestion(SuggestionDecision::Accepted);
+
+#[test]
+fn the_letters_of_a_language_come_while_koha_translated_its_notices() {
+    // docs/specs/opac/language.md, item 27.
+    let mut letters = Vec::new();
+    for (id, language) in [(1, "default"), (2, "en"), (3, "en-GB"), (4, "fr-FR")] {
+        let mut row = letter("suggestions", "REJECTED", "Title", "<<suggestions.title>>");
+        (row.id, row.language) = (id, language.to_owned());
+        letters.push(row);
+    }
+    let mut plan = KohaPlan {
+        letters,
+        notices_by_language: true,
+        ..KohaPlan::default()
+    };
+    let planned = plan.letters_plan();
+    let rejected = NoticeTextKind::Suggestion(SuggestionDecision::Rejected);
+    assert_eq!(planned.texts, [(1, rejected, text("Title", "{title}"))]);
+    assert_eq!(
+        planned.translations,
+        [(2, rejected, Language::English, text("Title", "{title}"))]
+    );
+    let left = |plan: &KohaPlan| -> Vec<(u64, LetterLeftOut)> {
+        let left = plan.letters_plan().left;
+        left.into_iter().map(|(id, .., why)| (id, why)).collect()
+    };
+    let language = LetterLeftOut::Language;
+    assert_eq!(left(&plan), [(3, language.clone()), (4, language.clone())]);
+    plan.notices_by_language = false;
+    assert_eq!(plan.letters_plan().translations, []);
+    assert_eq!(left(&plan), [2, 3, 4].map(|id| (id, language.clone())));
+}
 
 #[test]
 fn a_suggestion_letter_in_either_syntax_becomes_the_decision_s_text() {
