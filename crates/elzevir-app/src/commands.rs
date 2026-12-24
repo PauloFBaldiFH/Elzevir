@@ -5,6 +5,7 @@
 //! thread. Commands that change credentials use a separate audit payload.
 
 use crate::reports::address::{AddressChange, Validity};
+use crate::reports::delivery::DeliveryCommand;
 use crate::reports::studio::LibraryChange;
 use crate::restrictions::StaffRestrictionCommand;
 use std::collections::BTreeSet;
@@ -108,16 +109,10 @@ pub enum WriteCommand {
     /// `reports.scheduled_run`: what the server did of the run of a day.
     #[serde(skip)]
     NoteReportSchedule(crate::reports::schedule::NoteSchedule),
-    /// `reports.deliver`, `reports.not_delivered`, `reports.try_delivery`: what the server did
-    /// of the delivery of a result (reports.md, "Delivery of a report").
+    /// Where the results of reports go, and what became of a delivery (reports.md, "Delivery of
+    /// a report").
     #[serde(skip)]
-    NoteReportDelivery(crate::reports::delivery::NoteDelivery),
-    /// A change to the destinations of the results.
-    #[serde(skip)]
-    ChangeReportDestination(StaffId, crate::reports::delivery::DestinationChange),
-    /// `reports.own_address`: the address an account gives for the results sent to it.
-    #[serde(skip)]
-    SetReportAddress(StaffId, Option<String>),
+    ReportDelivery(DeliveryCommand),
     /// `reports.bring_groups`: the groups of reports the switch from Koha found, by name. One
     /// already here stays as it is (reports.md, "Reports of the institution", item 8).
     #[serde(skip)]
@@ -1122,20 +1117,24 @@ impl WriteCommand {
                 name: changed.change.name(),
             },
             Self::NoteReportSchedule(note) => scheduled_audit(note),
-            Self::NoteReportDelivery(note) => AuditPayload::ReportDelivery {
+            Self::ReportDelivery(DeliveryCommand::Note(note)) => AuditPayload::ReportDelivery {
                 report_id: note.report_id,
                 to: &note.to,
                 outcome: note.outcome.code(),
                 patron_fields: &note.personal,
             },
             // The address itself is on its page.
-            Self::SetReportAddress(_, address) => AuditPayload::ReportOwnAddress {
-                given: address.is_some(),
-            },
-            Self::ChangeReportDestination(_, change) => AuditPayload::ReportDestination {
-                name: change.name(),
-                personal: change.personal(),
-            },
+            Self::ReportDelivery(DeliveryCommand::Address(_, address)) => {
+                AuditPayload::ReportOwnAddress {
+                    given: address.is_some(),
+                }
+            }
+            Self::ReportDelivery(DeliveryCommand::Change(_, change)) => {
+                AuditPayload::ReportDestination {
+                    name: change.name(),
+                    personal: change.personal(),
+                }
+            }
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
                 previous_revision: draft.revision,
@@ -1264,9 +1263,7 @@ impl WriteCommand {
             Self::ChangeReportAddress(_, change) => change.kind(),
             Self::ChangeReportSchedule(_, changed) => changed.change.kind(),
             Self::NoteReportSchedule(_) => "reports.scheduled_run",
-            Self::NoteReportDelivery(note) => note.outcome.kind(),
-            Self::ChangeReportDestination(_, change) => change.kind(),
-            Self::SetReportAddress(..) => "reports.own_address",
+            Self::ReportDelivery(command) => command.kind(),
             Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportRecipe(_) => "recipe.import",
@@ -1367,8 +1364,7 @@ impl WriteCommand {
             | Self::DeleteReportResult(..)
             | Self::ChangeReportSchedule(..)
             | Self::NoteReportSchedule(_)
-            | Self::NoteReportDelivery(_)
-            | Self::SetReportAddress(..)
+            | Self::ReportDelivery(DeliveryCommand::Note(_) | DeliveryCommand::Address(..))
             | Self::ChangeReportAddress(
                 _,
                 AddressChange::NewKey(_) | AddressChange::DeleteKey { .. },
@@ -1470,7 +1466,7 @@ impl WriteCommand {
             | Self::Photograph(_)
             | Self::KeepMissedSearches(_)
             | Self::SelectCapture(_)
-            | Self::ChangeReportDestination(..)
+            | Self::ReportDelivery(DeliveryCommand::Change(..))
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
             // (covers.md, section 5). Koha: `catalogue` to build a label batch and
@@ -1643,8 +1639,7 @@ impl WriteCommand {
             | Self::DeleteReportResult(..)
             | Self::ChangeReportSchedule(..)
             | Self::NoteReportSchedule(_)
-            | Self::NoteReportDelivery(_)
-            | Self::SetReportAddress(..)
+            | Self::ReportDelivery(DeliveryCommand::Note(_) | DeliveryCommand::Address(..))
             | Self::ChangeReportAddress(
                 _,
                 AddressChange::NewKey(_) | AddressChange::DeleteKey { .. },

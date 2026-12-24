@@ -7,9 +7,9 @@ use std::collections::BTreeSet;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::reports::ReportError;
 use elzevir_app::reports::delivery::{
-    Delivery, DeliveryId, Destination, DestinationChange, DestinationFields, DestinationId,
-    MOST_DESTINATIONS, NoteDelivery, Outcome, Pending, Recipient, Recipients, ReportDeliveries,
-    SentToMe, mail_address,
+    Delivery, DeliveryCommand, DeliveryId, Destination, DestinationChange, DestinationFields,
+    DestinationId, MOST_DESTINATIONS, NoteDelivery, Outcome, Pending, Recipient, Recipients,
+    ReportDeliveries, SentToMe, mail_address,
 };
 use elzevir_app::reports::institution::ReportRefusal;
 use elzevir_app::reports::kept::ResultId;
@@ -114,11 +114,20 @@ pub(super) fn drop_waiting(db: &Connection, schedule: ScheduleId) -> rusqlite::R
     Ok(())
 }
 
-/// Notes what becomes of a delivery that waits.
-pub(crate) fn note(
+/// Applies one command about where the results go.
+pub(crate) fn apply(
     tx: &WriteTx<'_>,
-    note: &NoteDelivery,
+    command: &DeliveryCommand,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    match command {
+        DeliveryCommand::Note(of) => note(tx, of),
+        DeliveryCommand::Change(by, asked) => change(tx, *by, asked),
+        DeliveryCommand::Address(by, address) => set_address(tx, *by, address.as_deref()),
+    }
+}
+
+/// Notes what becomes of a delivery that waits.
+fn note(tx: &WriteTx<'_>, note: &NoteDelivery) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let done = tx
         .connection()
         .execute(
@@ -135,7 +144,7 @@ pub(crate) fn note(
 }
 
 /// Makes a change to the destinations.
-pub(crate) fn change(
+fn change(
     tx: &WriteTx<'_>,
     by: StaffId,
     change: &DestinationChange,
@@ -204,7 +213,7 @@ pub(crate) fn change(
 }
 
 /// Sets the address of an account, or takes it away.
-pub(crate) fn set_address(
+fn set_address(
     tx: &WriteTx<'_>,
     by: StaffId,
     address: Option<&str>,
@@ -334,7 +343,7 @@ impl ReportDeliveries for ElzevirStore {
         by: StaffId,
         change: DestinationChange,
     ) -> Result<(), PreviewError> {
-        let command = WriteCommand::ChangeReportDestination(by, change);
+        let command = WriteCommand::ReportDelivery(DeliveryCommand::Change(by, change));
         self.change_reports(by, command).map(|_| ())
     }
 
@@ -422,7 +431,7 @@ impl ReportDeliveries for ElzevirStore {
 
     fn note_delivery(&self, note: NoteDelivery) -> Result<bool, ReportError> {
         let noted = self
-            .submit(WriteCommand::NoteReportDelivery(note))
+            .submit(WriteCommand::ReportDelivery(DeliveryCommand::Note(note)))
             .map_err(failed)?
             .wait();
         match noted {
@@ -459,7 +468,7 @@ impl ReportDeliveries for ElzevirStore {
         account: StaffId,
         address: Option<String>,
     ) -> Result<(), PreviewError> {
-        let command = WriteCommand::SetReportAddress(account, address);
+        let command = WriteCommand::ReportDelivery(DeliveryCommand::Address(account, address));
         self.change_reports(account, command).map(|_| ())
     }
 }

@@ -359,7 +359,7 @@ fn one(entity: AuditEntity, id: i64) -> Touched {
 #[must_use]
 #[expect(clippy::too_many_lines, reason = "one arm for each group of commands")]
 pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
-    use crate::reports::delivery::Outcome as O;
+    use crate::reports::delivery::{DeliveryCommand, Outcome as O};
     use AuditEntity as E;
     match command {
         WriteCommand::SelectCapture(_) | WriteCommand::AiCenter(_) | WriteCommand::OwnAi(_) => {
@@ -375,12 +375,12 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::RestoreLeftoversRemoved(_)
         // The result it keeps, or why there is none, shows on the page of the report.
         | WriteCommand::NoteReportSchedule(_) => Touched::Nothing(Untouched::Internal),
-        WriteCommand::NoteReportDelivery(note) => match note.outcome {
+        WriteCommand::ReportDelivery(DeliveryCommand::Note(note)) => match note.outcome {
             // A message about to leave; what became of it is another line.
             O::Waiting => Touched::Nothing(Untouched::Internal),
             O::Shown | O::Told | O::Sent | O::Not(_) => one(E::Report, note.report_id),
         },
-        WriteCommand::ChangeReportDestination(staff, change) => {
+        WriteCommand::ReportDelivery(DeliveryCommand::Change(staff, change)) => {
             use crate::reports::delivery::DestinationChange as C;
             let touched = Touches::default().id(E::StaffAccount, staff.0);
             match change {
@@ -401,7 +401,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
                 .id(E::Instance, family.instance.0)
                 .or(Untouched::Bulk)
         }
-        WriteCommand::RecordReportRun(staff, _) | WriteCommand::SetReportAddress(staff, _) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
+        WriteCommand::RecordReportRun(staff, _) | WriteCommand::ReportDelivery(DeliveryCommand::Address(staff, _)) | WriteCommand::ChangeReportGroup { by: staff, .. } => one(E::StaffAccount, staff.0),
         WriteCommand::KeepReportResult(staff, keep) => of_report(*staff, keep.report_id),
         WriteCommand::ChangeReportAddress(staff, change) => {
             use crate::reports::address::AddressChange as C;

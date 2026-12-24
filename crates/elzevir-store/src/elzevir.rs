@@ -10,7 +10,6 @@ use rusqlite::{ErrorCode, OptionalExtension, params};
 
 use crate::purchase_suggestions;
 use crate::reports::library as reports;
-use crate::reports::library::deliveries;
 use crate::{CommandFailed, CommandHandler, Store, StoreError, WriteTx};
 
 /// Applies [`WriteCommand`]s with SQL. Holds no state: the database is the state.
@@ -177,11 +176,7 @@ fn dispatch(
             reports::schedules::change(tx, *by, changed)
         }
         WriteCommand::NoteReportSchedule(note) => reports::schedules::note(tx, note),
-        WriteCommand::NoteReportDelivery(note) => deliveries::note(tx, note),
-        WriteCommand::ChangeReportDestination(by, change) => deliveries::change(tx, *by, change),
-        WriteCommand::SetReportAddress(by, address) => {
-            deliveries::set_address(tx, *by, address.as_deref())
-        }
+        WriteCommand::ReportDelivery(command) => reports::deliveries::apply(tx, command),
         WriteCommand::SaveReport(owner, draft) => reports::save(tx, *owner, draft),
         WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
         WriteCommand::ImportRecipe(page) => crate::recipe_catalog::write(tx, page),

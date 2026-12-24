@@ -355,6 +355,30 @@ pub struct NoteDelivery {
     pub personal: Vec<String>,
 }
 
+/// What is written about where the results go.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DeliveryCommand {
+    /// `reports.deliver`, `reports.not_delivered`, `reports.try_delivery`: what the server did
+    /// of the delivery of a result.
+    Note(NoteDelivery),
+    /// A change to the destinations of the results.
+    Change(StaffId, DestinationChange),
+    /// `reports.own_address`: the address an account gives for the results sent to it.
+    Address(StaffId, Option<String>),
+}
+
+impl DeliveryCommand {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Note(note) => note.outcome.kind(),
+            Self::Change(_, change) => change.kind(),
+            Self::Address(..) => "reports.own_address",
+        }
+    }
+}
+
 /// A result sent to an account, on its own page.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SentToMe {
