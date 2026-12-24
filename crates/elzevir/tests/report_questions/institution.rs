@@ -302,8 +302,8 @@ fn an_account_that_only_runs_reports_runs_those_of_the_institution_and_writes_no
     only_runs(&db, "recipient", &[]);
     let (_server, addr) = start(data.path());
     let sender = Who::new(addr, "sender");
-    sender.import("Mine");
-    sender.import("Shelf count");
+    sender.keep("Mine");
+    sender.keep("Shelf count");
     assert_status(
         &sender.give(2, "Shelf+count", "grupo=Stacks&subgrupo="),
         303,
@@ -409,7 +409,7 @@ fn a_report_with_patrons_asks_whoever_runs_it_for_the_permission() {
         "version": 2, "entity": "patron",
         "show": {"rows": {"columns": [{"field": "name"}]}}
     });
-    assert_status(&import(addr, &sender.cookie, "Names", &names), 303);
+    assert_status(&keep(addr, &sender.cookie, "Names", &names), 303);
     assert_status(&sender.give(1, "Names", "grupo=&subgrupo="), 303);
     let path = format!("{STUDIO}/1/rodar");
     let noted = || -> i64 {
