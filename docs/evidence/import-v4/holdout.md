@@ -72,6 +72,49 @@ frozen setup:
    recall, and the labor saved, counted as the relations a person would
    no longer declare by hand.
 
+## Blind run 1: predictions
+
+Predictions committed before the answer key was requested, as step 3 of
+the protocol requires. The score comes in a later change, once the key is
+committed beside them.
+
+| Item | Value |
+| --- | --- |
+| Input | one `dump.sql`, 398,359 bytes, SHA-256 `8ce9c632a7b9b903515ab7a508f8544f234d7dfb4ffa99a91b8d174387c32f3e`; not committed |
+| Made by | a chat outside this repository, from Paulo's prompt; whether that chat could read Elzevir is to be confirmed with Paulo |
+| Shape | 14 tables, 7,186 rows, no declared primary key, foreign key, unique constraint or index; no table name shared with Tramavelho Q7 |
+| Engine | a build of `31d0b7ab0`; the key discovery path (`import/evidence`, `import/inspection`, the thesaurus, the CLI command and these scripts) is byte for byte the frozen merge `335f0408a`, and the baseline below reproduces the "After ADR 0022" counts exactly |
+| Profiles | none |
+| Conversion | [blind-1/conversion.txt](holdout/blind-1/conversion.txt): 14 tables, no expression blanked |
+| Predictions | [blind-1/predictions.tsv](holdout/blind-1/predictions.tsv): 6,410 reported pairs |
+
+Nothing was tuned or read by hand between the conversion and the
+prediction. The engine reports 1 `candidate`, 8 `candidate_with_orphans`,
+45 `ambiguous`, 602 `incompatible` and 5,754 `unmapped` pairs. The nine
+proposals are:
+
+| Child | Parent | Assessment | Orphan rows | Orphan values |
+| --- | --- | --- | ---: | ---: |
+| `usr_ldr.cat_ref` | `cat_usr.cat_sg` | `candidate` | 0 | 0 |
+| `cpy_fis.obr_ref` | `obr_reg.obr_cd` | `candidate_with_orphans` | 19 | 13 |
+| `lnk_obr_aut.aut_ref` | `pes_aut.aut_cd` | `candidate_with_orphans` | 22 | 16 |
+| `lnk_obr_aut.obr_ref` | `obr_reg.obr_cd` | `candidate_with_orphans` | 22 | 19 |
+| `lnk_obr_tema.obr_ref` | `obr_reg.obr_cd` | `candidate_with_orphans` | 25 | 18 |
+| `mov_emp.fil_ref` | `cpy_fis.fil_ref` | `candidate_with_orphans` | 39 | 26 |
+| `mov_emp.ldr_ref` | `usr_ldr.ldr_nr` | `candidate_with_orphans` | 36 | 21 |
+| `rsv_fila.ldr_ref` | `usr_ldr.ldr_nr` | `candidate_with_orphans` | 5 | 4 |
+| `rsv_fila.obr_ref` | `obr_reg.obr_cd` | `candidate_with_orphans` | 5 | 5 |
+
+To repeat, with the dump in a folder of its own and a build of the engine:
+
+```sh
+H=docs/evidence/import-v4/holdout W=$(mktemp -d) E=$PWD/target/debug/elzevir
+sha256sum /path/to/dump.sql
+python3 -I $H/mysql_to_csv.py $W/csv /path/to/dump.sql
+python3 -I $H/keys.py predict $E $W/csv $W/predictions.tsv
+cmp $W/predictions.tsv $H/blind-1/predictions.tsv
+```
+
 ## Baseline on the development samples
 
 This run is **not blind**: every agent has seen these samples. Each oracle
