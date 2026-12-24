@@ -146,6 +146,7 @@ fn in_the_way(t: &I18n, merge: &KeptMerge, standing: &Standing) -> String {
         Standing::Subscription(id) => number("undo-merge-subscription", id),
         Standing::OrderLine(id) => number("undo-merge-order-line", id),
         Standing::Suggestion(id) => number("undo-merge-suggestion", id),
+        Standing::GiftTitle(id) => number("undo-merge-gift-title", id),
         Standing::Deposit => t.get("undo-merge-deposit"),
         Standing::Hold(id) => number("undo-merge-hold", id),
     }

@@ -1,6 +1,15 @@
--- Undo migration 306 (the batches of call numbers).
+-- Undo migration 309 (the batches of call numbers).
 DROP TABLE call_batch_rows;
 DROP TABLE call_batches;
+-- Undo migration 308 (the history of the server's tasks).
+DROP TABLE task_runs;
+-- Undo migration 307 (what enters without a purchase).
+DROP TRIGGER gift_notes_erased;
+DROP TABLE item_sources;
+DROP TABLE gift_titles;
+DROP TABLE gift_entries;
+-- Undo migration 306 (the change of category by age).
+ALTER TABLE circulation_settings DROP COLUMN category_change_by_age;
 -- Undo migration 305 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
