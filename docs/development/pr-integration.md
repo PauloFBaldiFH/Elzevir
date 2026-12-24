@@ -29,6 +29,9 @@ The tests behind `test (linux-x86_64)` run in three parts, side by side
 (`test part 1 of 3` and so on). Each test is in exactly one part. The required check
 starts when the parts end and passes only when all three passed. Until then GitHub
 does not list it, so the status comment counts it as running while a part still runs.
+`browser smoke test` works the same way: the checks run in Chromium and in Firefox side
+by side. A new browser check in `ci.yml` passes `${{ matrix.browser }}` to its script, not
+the names of both browsers.
 
 The tests on Linux ARM64, Windows x86_64 and Windows ARM64, the desktop window on
 Windows and macOS, release builds and packages run after the merge

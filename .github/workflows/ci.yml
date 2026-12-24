@@ -87,8 +87,13 @@ jobs:
           submodules: true
       - run: perl tools/koha-extractor/extract.pl --check
 
-  e2e:
-    name: browser smoke test
+  e2e-browser:
+    # The same checks in each browser, side by side; `e2e` below is the required check.
+    name: browser smoke test in ${{ matrix.browser }}
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -101,158 +106,160 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: ci-e2e
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          save-if: ${{ github.ref == 'refs/heads/main' && matrix.browser == 'chromium' }}
       - run: cargo build --locked -p elzevir
       - name: Check WebDAV backup recovery over loopback HTTPS
+        if: matrix.browser == 'chromium'
         run: python3 e2e/webdav-upload-restart.py target/debug/elzevir
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install Playwright, Chromium and Firefox
+      - name: Install Playwright and the browser
         working-directory: e2e
-        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium firefox
-      - name: Check repository files shown in the browser in Chromium and Firefox
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Check repository files shown in the browser
         working-directory: e2e
-        run: npm run repository-view -- ../target/debug/elzevir chromium firefox
-      - name: Check the home cover carousel by keyboard and with reduced motion in Chromium and Firefox
+        run: npm run repository-view -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check the home cover carousel by keyboard and with reduced motion
         working-directory: e2e
-        run: npm run home-carousel -- ../target/debug/elzevir chromium firefox
-      - name: Check every OPAC background, the reading over each one and the browser icon in Chromium and Firefox
+        run: npm run home-carousel -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check every OPAC background, the reading over each one and the browser icon
         working-directory: e2e
-        run: npm run opac-backdrop -- ../target/debug/elzevir chromium firefox
-      - name: Check that a patron record does not come back after signing out in Chromium and Firefox
+        run: npm run opac-backdrop -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a patron record does not come back after signing out
         working-directory: e2e
-        run: npm run patron-card-after-sign-out -- ../target/debug/elzevir chromium firefox
-      - name: Check that the staff sign-in waits after refused passwords in Chromium and Firefox
+        run: npm run patron-card-after-sign-out -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that the staff sign-in waits after refused passwords
         working-directory: e2e
-        run: npm run staff-sign-in-wait -- ../target/debug/elzevir chromium firefox
-      - name: Check that no barcode reading is lost or joined to another in Chromium and Firefox
+        run: npm run staff-sign-in-wait -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that no barcode reading is lost or joined to another
         working-directory: e2e
-        run: npm run operate-by-code -- ../target/debug/elzevir chromium firefox
-      - name: Check that serial issues are received by their covers in Chromium and Firefox
+        run: npm run operate-by-code -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that serial issues are received by their covers
         working-directory: e2e
-        run: npm run receive-by-cover -- ../target/debug/elzevir chromium firefox
-      - name: Check that a book is ordered from a source and received by its code in Chromium and Firefox
+        run: npm run receive-by-cover -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a book is ordered from a source and received by its code
         working-directory: e2e
-        run: npm run receive-by-book -- ../target/debug/elzevir chromium firefox
-      - name: Check that a subscription's relation map is drawn, listed and walked by keyboard in Chromium and Firefox
+        run: npm run receive-by-book -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a subscription's relation map is drawn, listed and walked by keyboard
         working-directory: e2e
-        run: npm run relation-map -- ../target/debug/elzevir chromium firefox
-      - name: Check that a subscription's page says its situation, actions and cost in Chromium and Firefox
+        run: npm run relation-map -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a subscription's page says its situation, actions and cost
         working-directory: e2e
-        run: npm run subscription-panel -- ../target/debug/elzevir chromium firefox
-      - name: Check that a gift of twenty books becomes Items, papers and one report line in Chromium and Firefox
+        run: npm run subscription-panel -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a gift of twenty books becomes Items, papers and one report line
         working-directory: e2e
-        run: npm run gift-of-twenty -- ../target/debug/elzevir chromium firefox
-      - name: Check that 40 subscriptions change vendor in one batch and are given back in Chromium and Firefox
+        run: npm run gift-of-twenty -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that 40 subscriptions change vendor in one batch and are given back
         working-directory: e2e
-        run: npm run subscription-batch -- ../target/debug/elzevir chromium firefox
-      - name: Check that the catalog's blocks are walked by keyboard in Chromium and Firefox
+        run: npm run subscription-batch -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that the catalog's blocks are walked by keyboard
         working-directory: e2e
-        run: npm run catalog-block-keys -- ../target/debug/elzevir chromium firefox
-      - name: Check that the relationships of a block are read and followed by keyboard in Chromium and Firefox
+        run: npm run catalog-block-keys -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that the relationships of a block are read and followed by keyboard
         working-directory: e2e
-        run: npm run catalog-cords -- ../target/debug/elzevir chromium firefox
-      - name: Check that the whole record form is gone through by its index and by field names in Chromium and Firefox
+        run: npm run catalog-cords -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that the whole record form is gone through by its index and by field names
         working-directory: e2e
-        run: npm run record-form-index -- ../target/debug/elzevir chromium firefox
-      - name: Check that a block is deleted from its dialog, and never by accident, in Chromium and Firefox
+        run: npm run record-form-index -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a block is deleted from its dialog, and never by accident,
         working-directory: e2e
-        run: npm run catalog-delete-block -- ../target/debug/elzevir chromium firefox
-      - name: Check that two blocks are compared and merged, and never by accident, in Chromium and Firefox
+        run: npm run catalog-delete-block -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that two blocks are compared and merged, and never by accident,
         working-directory: e2e
-        run: npm run catalog-merge -- ../target/debug/elzevir chromium firefox
-      - name: Check the acceptance journey of the catalog in blocks in Chromium and Firefox
+        run: npm run catalog-merge -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check the acceptance journey of the catalog in blocks
         working-directory: e2e
-        run: npm run blocks-acceptance -- ../target/debug/elzevir chromium firefox
-      - name: Check that a change is undone and nothing typed is lost in Chromium and Firefox
+        run: npm run blocks-acceptance -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a change is undone and nothing typed is lost
         working-directory: e2e
-        run: npm run catalog-undo -- ../target/debug/elzevir chromium firefox
-      - name: Check the item grid's batch values and refusals in text in Chromium and Firefox
+        run: npm run catalog-undo -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check the item grid's batch values and refusals in text
         working-directory: e2e
-        run: npm run item-grid-batch -- ../target/debug/elzevir chromium firefox
-      - name: Check that a pile of books is processed by barcode reader and keyboard in Chromium and Firefox
+        run: npm run item-grid-batch -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a pile of books is processed by barcode reader and keyboard
         working-directory: e2e
-        run: npm run pile-cataloging -- ../target/debug/elzevir chromium firefox
-      - name: Check the servers of other catalogs by keyboard in Chromium and Firefox
+        run: npm run pile-cataloging -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check the servers of other catalogs by keyboard
         working-directory: e2e
-        run: npm run source-servers -- ../target/debug/elzevir chromium firefox
-      - name: Check that a shelf is read with the barcode reader alone and loses nothing without the network in Chromium and Firefox
+        run: npm run source-servers -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a shelf is read with the barcode reader alone and loses nothing without the network
         working-directory: e2e
-        run: npm run shelf-inventory -- ../target/debug/elzevir chromium firefox
+        run: npm run shelf-inventory -- ../target/debug/elzevir ${{ matrix.browser }}
       - name: The Items of a search as a list
         working-directory: e2e
-        run: npm run items-as-a-list -- ../target/debug/elzevir chromium firefox
+        run: npm run items-as-a-list -- ../target/debug/elzevir ${{ matrix.browser }}
       - name: Change a property in many records, only as the preview said
         working-directory: e2e
-        run: npm run record-batch -- ../target/debug/elzevir chromium firefox
-      - name: Check that a call number preview applies only while its table and profile are current in Chromium and Firefox
+        run: npm run record-batch -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a call number preview applies only while its table and profile are current
         working-directory: e2e
-        run: npm run call-number-apply -- ../target/debug/elzevir chromium firefox
-      - name: Check that an author table section is published from a review and rolled back after a confirmation in Chromium and Firefox
+        run: npm run call-number-apply -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that an author table section is published from a review and rolled back after a confirmation
         working-directory: e2e
-        run: npm run call-number-publish -- ../target/debug/elzevir chromium firefox
-      - name: Check that the block editor of reports works under the staff security policy in Chromium and Firefox
+        run: npm run call-number-publish -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that the block editor of reports works under the staff security policy
         working-directory: e2e
-        run: npm run report-blocks -- ../target/debug/elzevir chromium firefox
-      - name: Check that every kind of report opens as blocks and reads back the same in Chromium and Firefox
+        run: npm run report-blocks -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that every kind of report opens as blocks and reads back the same
         working-directory: e2e
-        run: npm run report-editor -- ../target/debug/elzevir chromium firefox
-      - name: Check that a report is built, saved, and changed on the page of the blocks in Chromium and Firefox
+        run: npm run report-editor -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a report is built, saved, and changed on the page of the blocks
         working-directory: e2e
-        run: npm run report-page -- ../target/debug/elzevir chromium firefox
-      - name: Check that three reports of the acceptance corpus are built with keys alone in Chromium and Firefox
+        run: npm run report-page -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that three reports of the acceptance corpus are built with keys alone
         working-directory: e2e
-        run: npm run report-keys -- ../target/debug/elzevir chromium firefox
-      - name: Check the library of reports, the query in SQL, and the form of circulation in Chromium and Firefox
+        run: npm run report-keys -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check the library of reports, the query in SQL, and the form of circulation
         working-directory: e2e
-        run: npm run report-studio -- ../target/debug/elzevir chromium firefox
-      - name: Check that the staff entries lead somewhere in Chromium and Firefox
+        run: npm run report-studio -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that the staff entries lead somewhere
         working-directory: e2e
-        run: npm run staff-entries -- ../target/debug/elzevir chromium firefox
-      - name: Check that the patron list pages and is walked by keyboard in Chromium and Firefox
+        run: npm run staff-entries -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that the patron list pages and is walked by keyboard
         working-directory: e2e
-        run: npm run patron-search-keys -- ../target/debug/elzevir chromium firefox
-      - name: Check registration at the desk, from no category to the first loan, in Chromium and Firefox
+        run: npm run patron-search-keys -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check registration at the desk, from no category to the first loan,
         working-directory: e2e
-        run: npm run desk-registration -- ../target/debug/elzevir chromium firefox
-      - name: Check that the patron record's Situation agrees with the desk's answers in Chromium and Firefox
+        run: npm run desk-registration -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that the patron record's Situation agrees with the desk's answers
         working-directory: e2e
-        run: npm run patron-record-zones -- ../target/debug/elzevir chromium firefox
-      - name: Check that a hold moves in the queue of its title by keyboard in Chromium and Firefox
+        run: npm run patron-record-zones -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a hold moves in the queue of its title by keyboard
         working-directory: e2e
-        run: npm run hold-queue -- ../target/debug/elzevir chromium firefox
-      - name: Check that a variant form in the OPAC search names the heading in Chromium and Firefox
+        run: npm run hold-queue -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a variant form in the OPAC search names the heading
         working-directory: e2e
-        run: npm run see-references -- ../target/debug/elzevir chromium firefox
-      - name: Check the preview of a notice's text in Chromium and Firefox
+        run: npm run see-references -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check the preview of a notice's text
         working-directory: e2e
-        run: npm run notice-preview -- ../target/debug/elzevir chromium firefox
-      - name: Check that each visitor of the OPAC reads their own language in Chromium and Firefox
+        run: npm run notice-preview -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that each visitor of the OPAC reads their own language
         working-directory: e2e
-        run: npm run visitor-language -- ../target/debug/elzevir chromium firefox
-      - name: Check the pages of rules the library marks in Chromium and Firefox
+        run: npm run visitor-language -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check the pages of rules the library marks
         working-directory: e2e
-        run: npm run opac-rules -- ../target/debug/elzevir chromium firefox
-      - name: Check that the mark of an incomplete record leads to the field to fill in Chromium and Firefox
+        run: npm run opac-rules -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that the mark of an incomplete record leads to the field to fill
         working-directory: e2e
-        run: npm run quality-marks -- ../target/debug/elzevir chromium firefox
-      - name: Check that default values start a new record in Chromium and Firefox
+        run: npm run quality-marks -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that default values start a new record
         working-directory: e2e
-        run: npm run record-defaults -- ../target/debug/elzevir chromium firefox
-      - name: Check that a book nobody cataloged is lent at the desk and reviewed in Chromium and Firefox
+        run: npm run record-defaults -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that a book nobody cataloged is lent at the desk and reviewed
         working-directory: e2e
-        run: npm run desk-record -- ../target/debug/elzevir chromium firefox
-      - name: Check that AI goes on and off from the AI Center, with the key on no page, in Chromium and Firefox
+        run: npm run desk-record -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that AI goes on and off from the AI Center, with the key on no page,
         working-directory: e2e
-        run: npm run ai-center -- ../target/debug/elzevir chromium firefox
-      - name: Check the assistant's panel by keyboard, from the question to the next page, in Chromium and Firefox
+        run: npm run ai-center -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check the assistant's panel by keyboard, from the question to the next page,
         working-directory: e2e
-        run: npm run assistant-panel -- ../target/debug/elzevir chromium firefox
-      - name: Check that subjects from a photograph go in only when a person marks them, in Chromium and Firefox
+        run: npm run assistant-panel -- ../target/debug/elzevir ${{ matrix.browser }}
+      - name: Check that subjects from a photograph go in only when a person marks them,
         working-directory: e2e
-        run: npm run photo-subjects -- ../target/debug/elzevir chromium firefox
+        run: npm run photo-subjects -- ../target/debug/elzevir ${{ matrix.browser }}
       - name: Start Elzevir with a test account
+        if: matrix.browser == 'chromium'
         env:
           ELZEVIR_STAFF_PASSWORD: e2e-password-123
         run: |
@@ -260,6 +267,7 @@ jobs:
           ./target/debug/elzevir serve --data-dir "$RUNNER_TEMP/elzevir" --listen 127.0.0.1:8080 --insecure-cookies &
           for _ in $(seq 50); do curl -sf -o /dev/null http://127.0.0.1:8080/ && break; sleep 0.2; done
       - name: Check staff sign-in, relation recipe replay, the page editor, every block type by keyboard and touch, the sheet preview and the label and card design editors in Chromium
+        if: matrix.browser == 'chromium'
         working-directory: e2e
         env:
           ELZEVIR_URL: http://127.0.0.1:8080
@@ -273,6 +281,19 @@ jobs:
           npm run print-sheets
           npm run label-designs
           npm run card-designs
+
+  e2e:
+    # The name the ruleset requires.
+    name: browser smoke test
+    needs: e2e-browser
+    # Always runs, for the reason given in `test`.
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Both browsers passed
+        env:
+          RESULT: ${{ needs.e2e-browser.result }}
+        run: test "$RESULT" = success
 
   test-part:
     # Every test runs in exactly one part; `test` below is the required check.
