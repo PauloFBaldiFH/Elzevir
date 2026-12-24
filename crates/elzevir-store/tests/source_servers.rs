@@ -79,6 +79,7 @@ fn sru(name: &str) -> ServerEntry {
         country: Some("BR".to_owned()),
         state: ServerState::InUse,
         login: ServerLogin::default(),
+        own_network: false,
     }
 }
 
@@ -247,6 +248,41 @@ fn a_login_comes_back_as_written_and_its_history_never_has_the_password() {
         })
         .unwrap();
     assert_eq!(left, 0);
+}
+
+/// docs/specs/catalog/copy-cataloging.md, item 22a.
+#[test]
+fn only_who_keeps_the_list_gives_a_server_the_exception_of_the_own_network() {
+    let (_dir, store) = institution();
+    let inside = |name| ServerEntry {
+        own_network: true,
+        ..sru(name)
+    };
+    let id = add(&store, inside("Example"));
+    let kept = || store.servers().unwrap()[0].entry.own_network;
+    assert!(kept());
+    // Another state leaves it, and an edit without it takes it away.
+    let state = ServerCommand::SetState {
+        id,
+        row_version: 1,
+        state: ServerState::Listed,
+    };
+    change(&store, state).unwrap();
+    assert!(kept());
+    let edit = |row_version, entry| ServerCommand::Edit {
+        id,
+        row_version,
+        entry: Box::new(entry),
+    };
+    change(&store, edit(2, sru("Example"))).unwrap();
+    assert!(!kept());
+    change(&store, edit(3, inside("Example"))).unwrap();
+    assert!(kept());
+    change(&store, ServerCommand::Remove { id, row_version: 4 }).unwrap();
+
+    // The number is of nobody else, and no list brings an exception.
+    add(&store, sru("Example"));
+    assert!(!kept());
 }
 
 #[test]
