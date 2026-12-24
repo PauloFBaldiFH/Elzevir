@@ -240,6 +240,8 @@ pub struct StaffPatron<'a> {
     /// The on-site box and whether it is ticked; `None` when the library does not lend on
     /// site (docs/specs/circulation/checkout.md, item 19).
     pub on_site: Option<bool>,
+    /// The box that marks the loan to renew itself.
+    pub automatic_renewal: AutomaticRenewalBox,
     /// Whether the box takes words too, because the library looks in the catalog for a code
     /// no Item has (docs/specs/circulation/desk-search.md, item 7).
     pub takes_words: bool,
@@ -289,6 +291,18 @@ pub struct LentNowRow {
     pub due: String,
     /// Whether the checkout may still be undone.
     pub undo: bool,
+}
+
+/// The box that marks a loan to renew itself, on the checkout form
+/// (docs/specs/circulation/automatic-renewal.md, item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AutomaticRenewalBox {
+    /// The library does not let the desk choose.
+    Hidden,
+    /// The patron turned automatic renewal off, so the mark would do nothing.
+    TurnedOff,
+    /// The desk may tick it; whether it is ticked.
+    Offered(bool),
 }
 
 /// Loans shown as cards with a cord; the Loans section lists the rest (interface §24.3,

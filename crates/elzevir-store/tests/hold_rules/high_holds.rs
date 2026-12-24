@@ -71,6 +71,7 @@ impl Library {
                 exception: None,
                 keep_loan_period: asked.keep_loan_period,
                 chosen_due: asked.chosen_due,
+                automatic_renewal: false,
                 at: AT.parse().unwrap(),
             })),
         ) {

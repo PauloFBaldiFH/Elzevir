@@ -88,6 +88,7 @@ fn lend(store: &ElzevirStore, patron: i64, barcode: &str, on_site: bool, at: &Zo
             keep_loan_period: false,
             chosen_due: None,
             at: at.clone(),
+            automatic_renewal: false,
         }),
     );
 }
