@@ -264,6 +264,19 @@ pub enum Transport {
 }
 
 impl Transport {
+    /// Every channel.
+    pub const ALL: &[Self] = &[Self::Email, Self::Mobile, Self::Print];
+
+    /// The number a report has for it.
+    #[must_use]
+    pub const fn code(self) -> u8 {
+        match self {
+            Self::Email => 1,
+            Self::Mobile => 2,
+            Self::Print => 3,
+        }
+    }
+
     /// The name stored with the notice.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
@@ -277,8 +290,9 @@ impl Transport {
     /// The transport stored under `name`, if any.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        [Self::Email, Self::Print, Self::Mobile]
-            .into_iter()
+        Self::ALL
+            .iter()
+            .copied()
             .find(|transport| transport.as_str() == name)
     }
 }
