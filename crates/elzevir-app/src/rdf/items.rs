@@ -2,6 +2,7 @@
 //! The Items of an Instance as BIBFRAME (bibframe-completo.md, item 28b): each registry row
 //! by its name, never by a code of the MARC edge.
 
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::statement::{Description, EntityKind, EntityRef};
 
@@ -40,6 +41,8 @@ pub struct HeldItem {
     pub chronology: Option<String>,
     /// Date of acquisition, ISO 8601 as written.
     pub acquired_on: Option<String>,
+    /// How the library came to have it, when that is known.
+    pub source: Option<ItemSource>,
     /// Circulation status numbers.
     pub status: ItemStatus,
     /// Its classes and statements.
@@ -96,9 +99,14 @@ pub(super) fn item_node(item: &HeldItem, instance: &str, base: &IriBase) -> Node
             node.node("enumerationAndChronology", Node::labelled(class, value));
         }
     }
-    if let Some(date) = &item.acquired_on {
-        let mut acquisition = Node::blank("ImmediateAcquisition");
-        acquisition.text("date", date);
+    if item.acquired_on.is_some() || item.source.is_some() {
+        let mut acquisition = match item.source {
+            Some(source) => Node::labelled("ImmediateAcquisition", source.as_str()),
+            None => Node::blank("ImmediateAcquisition"),
+        };
+        if let Some(date) = &item.acquired_on {
+            acquisition.text("date", date);
+        }
         node.node("immediateAcquisition", acquisition);
     }
     node.node(
