@@ -85,6 +85,7 @@ mod content_blocks;
 mod content_history;
 mod content_media;
 mod content_showcase;
+mod content_translation;
 mod contents;
 mod contents_shown;
 mod contextual_help;
@@ -2592,6 +2593,7 @@ fn content_routes() -> Router<AppState> {
             get(contents::edit_form).post(contents::update),
         )
         .route("/equipe/conteudo/{id}/remover", post(contents::remove))
+        .merge(content_translation::routes())
         .route("/equipe/conteudo/{id}/estado", post(contents::set_state))
         .route("/equipe/conteudo/{id}/duplicar", post(contents::duplicate))
         .route("/equipe/conteudo/{id}/ver", get(contents::view))
