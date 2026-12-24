@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{ChartShape, I18n, ReportRunLines};
+use crate::{ChartShape, I18n, ReportAnswer, ReportQuestion, ReportRunLines};
 
 /// A statement to write, run, and save.
 #[derive(Template)]
@@ -24,6 +24,14 @@ pub struct ReportStatement<'a> {
     pub name: &'a str,
     /// The text of the statement.
     pub statement: &'a str,
+    /// What it asks when it runs, and one more row to fill in.
+    pub asks: Vec<SqlAsk>,
+    /// What an answer that is typed can be: the value of the form and its words.
+    pub answers: Vec<(&'static str, String)>,
+    /// The lists an answer can be picked from, the same way.
+    pub lists: Vec<(String, String)>,
+    /// The questions to answer for this run. Empty until there is something to answer.
+    pub answering: Vec<ReportQuestion>,
     /// Characters it can have.
     pub limit: usize,
     /// Says that the statement comes from an earlier revision.
@@ -44,6 +52,18 @@ pub struct ReportStatement<'a> {
     pub result: Option<ReportRunLines>,
     /// What it can read.
     pub relations: Vec<SqlRelation>,
+}
+
+/// A question of a statement, as its author writes it.
+pub struct SqlAsk {
+    /// How the statement refers to it.
+    pub name: String,
+    /// What the person who runs it reads.
+    pub title: String,
+    /// What an answer is, as the form sends it.
+    pub answer: String,
+    /// Whether it takes several.
+    pub several: bool,
 }
 
 /// A relation a statement can read.

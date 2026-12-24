@@ -49,7 +49,8 @@ const base = await new Promise((resolve, reject) => {
 const STUDIO = `${base}/equipe/relatorios/estudio`;
 const DRAFT = "SELECT item_id, home_branch_id FROM inventory_v1 WHERE home_branch_id = :value ORDER BY item_id";
 const definition = (page) => page.evaluate(() => JSON.parse(document.querySelector("#report-editor [name=definition]").value));
-const focused = (page) => page.evaluate(() => document.activeElement.id);
+/** The focus a page starts with comes with its first paint, which can be after its load. */
+const focuses = (page, id) => page.waitForFunction((wanted) => document.activeElement.id === wanted, id, { timeout: 10_000 });
 
 /** Leaving asks first, and staying keeps what was typed. */
 async function asksBeforeLeaving(page) {
@@ -66,7 +67,7 @@ async function statement(name, page) {
   assert.equal(await page.locator("#report-editor").count(), 0, "the page of the Studio has no form");
   await page.getByRole("link", { name: "New query in SQL" }).press("Enter");
   await page.waitForURL(`${STUDIO}/sql`);
-  assert.equal(await focused(page), "studio-sql");
+  await focuses(page, "studio-sql");
   const box = page.getByLabel("Query", { exact: true });
   const run = page.getByRole("button", { name: "Run report" });
 
@@ -74,7 +75,7 @@ async function statement(name, page) {
   await box.fill("SELECT barcode, 'ação'\nFROM elsewhere");
   await run.press("Enter");
   await page.locator("#studio-error").waitFor();
-  assert.equal(await focused(page), "studio-error");
+  await focuses(page, "studio-error");
   const where = page.locator("[data-sql-offset]");
   assert.equal(await where.textContent(), "Line 2, column 6");
   await where.press("Enter");
@@ -112,6 +113,36 @@ async function statement(name, page) {
   await page.getByRole("link", { name: "Change the query" }).press("Enter");
   await page.waitForURL(/\/\d+\/sql$/);
   assert.equal(await box.inputValue(), query);
+}
+
+/** A query that asks for a branch: the question is written beside it, and answered to run. */
+async function asking(name, page) {
+  await page.goto(`${STUDIO}/sql`);
+  const box = page.getByLabel("Query", { exact: true });
+  const query = "SELECT barcode FROM item WHERE home_branch = :branch ORDER BY barcode";
+  await box.fill(query);
+  const questions = page.locator("details.report-asking");
+  await questions.locator("summary").press("Enter");
+  await questions.locator("[name='ask.name']").first().fill("branch");
+  await questions.locator("[name='ask.title']").first().fill("Which branch?");
+  await questions.locator("[name='ask.answer']").first().selectOption("branch.id");
+  await page.getByRole("button", { name: "Run report" }).press("Enter");
+  const branch = page.getByLabel("Which branch?", { exact: true });
+  await branch.waitFor();
+  await focuses(page, "q-branch");
+  await branch.selectOption({ label: "East" });
+  await page.getByRole("button", { name: "Run report" }).press("Enter");
+  await page.locator(".report-lines td").first().waitFor();
+  assert.deepEqual(await page.locator(".report-lines td").allTextContents(), ["E-1", "E-2"]);
+
+  await page.getByLabel("Report name").fill(`Asking in ${name}`);
+  await page.getByRole("button", { name: "Save privately" }).press("Enter");
+  await page.waitForURL(/\/\d+\/sql\?saved=true$/);
+  await page.goto(page.url().replace(/sql\?saved=true$/, "rodar"));
+  await page.getByLabel("Which branch?", { exact: true }).selectOption({ label: "West" });
+  await page.getByRole("button", { name: "Run report" }).press("Enter");
+  await page.locator(".report-lines td").first().waitFor();
+  assert.deepEqual(await page.locator(".report-lines td").allTextContents(), ["W-1"]);
 }
 
 /** A query over a source of before keeps its form: run, warned about, saved, turned into blocks. */
@@ -173,7 +204,7 @@ async function library(name, page) {
   await star.press("Enter");
   await own.getByRole("button", { name: "Remove from favorites" }).waitFor();
   assert.equal(await page.locator("#studio-library > [role=status]").textContent(), "Report added to favorites.");
-  assert.equal(await focused(page), id);
+  await focuses(page, id);
   assert.equal(await page.getByRole("searchbox", { name: "Search reports" }).inputValue(), "Query");
   await page.getByLabel("Favorites only").check();
   await page.locator("#studio-library-list form[method=get] button[type=submit]").press("Enter");
@@ -199,7 +230,7 @@ async function circulation(name, page) {
   await page.locator("#studio-column-search").focus();
   await page.locator(`#column-${second}`).press("Space");
   assert.ok(!(await definition(page)).columns.includes(second));
-  assert.equal(await focused(page), `column-${second}`);
+  await focuses(page, `column-${second}`);
   await page.locator("#studio-undo").press("Enter");
   assert.deepEqual(await definition(page), before);
 
@@ -241,6 +272,7 @@ async function run(name) {
     await page.click("form.login button[type=submit]");
     await page.waitForURL(`${base}/equipe`);
     await statement(name, page);
+    await asking(name, page);
     await sql(name, page);
     page.once("dialog", (dialog) => dialog.accept());
     await library(name, page);
