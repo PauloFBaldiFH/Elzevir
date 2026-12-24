@@ -728,7 +728,7 @@ pub(crate) fn add_auto_credits_column(connection: &Connection) -> rusqlite::Resu
     add_missing(connection, &AUTO_CREDITS_COLUMN)
 }
 
-/// The row of a title already on loan to the patron (migration 306; policy-choices.md, item
+/// The row of a title already on loan to the patron (migration 307; policy-choices.md, item
 /// 39), empty at first.
 const SEVERAL_COPIES_COLUMN: [(&str, &str); 1] = [(
     "allow_several_copies",
@@ -736,12 +736,12 @@ const SEVERAL_COPIES_COLUMN: [(&str, &str); 1] = [(
          CHECK (allow_several_copies IN (0, 1))",
 )];
 
-/// Migration 306: adds the column of a title already on loan to the patron.
+/// Migration 307: adds the column of a title already on loan to the patron.
 pub(crate) fn add_several_copies_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SEVERAL_COPIES_COLUMN)
 }
 
-/// Whether the check-in fills the hold by itself (migration 306; policy-choices.md, item
+/// Whether the check-in fills the hold by itself (migration 307; policy-choices.md, item
 /// 40), empty at first.
 const FILL_HOLDS_COLUMN: [(&str, &str); 1] = [(
     "fill_holds_at_checkin",
@@ -749,12 +749,12 @@ const FILL_HOLDS_COLUMN: [(&str, &str); 1] = [(
          CHECK (fill_holds_at_checkin IN (0, 1))",
 )];
 
-/// Migration 306: adds the column of holds filled at check-in.
+/// Migration 307: adds the column of holds filled at check-in.
 pub(crate) fn add_fill_holds_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &FILL_HOLDS_COLUMN)
 }
 
-/// What may be held (migration 306; policy-choices.md, item 41), empty at first.
+/// What may be held (migration 307; policy-choices.md, item 41), empty at first.
 const HOLD_SUBJECT_COLUMNS: [(&str, &str); 2] = [
     (
         "holds_on_damaged_items",
@@ -768,7 +768,7 @@ const HOLD_SUBJECT_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 306: adds the columns of what may be held.
+/// Migration 307: adds the columns of what may be held.
 pub(crate) fn add_hold_subject_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_SUBJECT_COLUMNS)
 }
@@ -794,6 +794,19 @@ const SUGGESTER_HOLD_COLUMN: (&str, &str) = (
 /// Migration 293: adds the column of the hold for who suggested a purchase.
 pub(crate) fn add_suggester_hold_column(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &[SUGGESTER_HOLD_COLUMN])
+}
+
+/// Whether who grew past the ages of their category goes to the next one by itself
+/// (category-ages.md, item 16); empty means Koha's default, no.
+const AGE_MOVE_COLUMN: [(&str, &str); 1] = [(
+    "category_change_by_age",
+    "ALTER TABLE circulation_settings ADD COLUMN category_change_by_age INTEGER
+         CHECK (category_change_by_age IN (0, 1))",
+)];
+
+/// Migration 306: adds that column when the row lacks it.
+pub(crate) fn add_age_move_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &AGE_MOVE_COLUMN)
 }
 
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
@@ -911,6 +924,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         }
         ChoiceKey::ShowPatronFirstName => "show_patron_first_name",
         ChoiceKey::NoticeEmail => "notice_email",
+        ChoiceKey::CategoryChangeByAge => "category_change_by_age",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",
         ChoiceKey::ServiceIdle => "service_idle",
@@ -1209,6 +1223,10 @@ impl ElzevirStore {
                 let policy = crate::policy::circulation_policy(connection, &self.circulation)?;
                 let asks = policy.policy_consent().value.asks();
                 crate::account_closing::impact(connection, at, days, asks)
+            }
+            (ChoiceKey::CategoryChangeByAge, ChoiceValue::Boolean(true)) => {
+                let patrons = crate::age_moves::to_move(connection, at)?;
+                Ok(Some(Impact::PatronsToMove { patrons }))
             }
             (ChoiceKey::ChangeStaffPassword, ChoiceValue::Boolean(true)) => {
                 crate::staff_set_passwords::impact(connection).map(Some)
