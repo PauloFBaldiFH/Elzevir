@@ -518,6 +518,7 @@ mod operational_tests {
                 },
                 csrf: "fictional-csrf".to_owned(),
                 branch: None,
+                preferences: Preferences::default(),
                 serving: None,
                 kept_due: None,
                 lent: Vec::new(),
