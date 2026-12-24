@@ -7,9 +7,11 @@
 //! declared key and foreign key is counted. Violations are reported, never repaired, and no
 //! row reaches a writer. The report holds counts and row numbers only.
 //! Version 3 link mappings are counted by [`links`].
+mod columns;
 mod links;
 mod patrons;
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 use serde::Serialize;
@@ -21,6 +23,9 @@ use crate::import::evidence::keys::ORPHAN_REVIEW_PERCENT;
 use crate::import::sheet::DescriptionMapping;
 use crate::marc_mapping::items::cents;
 
+use columns::{Accepted, Diagnosis, Side};
+
+pub use columns::{ColumnCount, FormCount, Found, StepLeft};
 pub use links::{
     LeftOutLink, LinkCount, LinkRefusal, MAX_CONTROL_NUMBER_CHARS, RefusedLink, valid_identifier,
 };
@@ -192,6 +197,9 @@ pub struct Rehearsal {
     /// Version 4: the patron member of a mixed set.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub patrons: Option<PatronCount>,
+    /// What keeps the values of each column from their destination, for
+    /// columns with a destination and columns of a key.
+    pub columns: Vec<ColumnCount>,
 }
 
 impl Rehearsal {
@@ -209,6 +217,7 @@ impl Rehearsal {
             items: None,
             links: Vec::new(),
             patrons: None,
+            columns: Vec::new(),
         }
     }
 
@@ -257,8 +266,18 @@ impl Key<'_> {
     }
 }
 
-/// The cell as interpreted, or `None` when it counts as missing.
-pub(super) fn present<'c>(column: &Column, cell: &'c str) -> Option<&'c str> {
+/// The cell as interpreted, or `None` when it counts as missing: trimmed
+/// when the column trims, then through its declared cleaning step.
+pub(super) fn present<'c>(column: &Column, cell: &'c str) -> Option<Cow<'c, str>> {
+    let value = filled(column, cell)?;
+    Some(match column.clean {
+        Some(clean) => clean.apply(value),
+        None => Cow::Borrowed(value),
+    })
+}
+
+/// As [`present`], before the cleaning step.
+fn filled<'c>(column: &Column, cell: &'c str) -> Option<&'c str> {
     let trimmed = cell.trim();
     if trimmed.is_empty() || column.null.iter().any(|token| token == trimmed) {
         return None;
@@ -275,7 +294,7 @@ pub(super) fn values(column: &Column, cell: &str) -> Vec<String> {
     parts
         .into_iter()
         .filter_map(|part| present(column, part))
-        .map(str::to_owned)
+        .map(Cow::into_owned)
         .collect()
 }
 
@@ -371,7 +390,7 @@ where
             member: number,
             row: 1,
         })?;
-        let mut scan = Scan::new(number, member, &targets);
+        let mut scan = Scan::new(number, member, &targets, &side(recipe, number));
         let items = item_plan
             .zip(item_count.as_mut())
             .map(|(plan, count)| ItemSide {
@@ -400,6 +419,7 @@ where
                 .personal
                 .extend(refused(number, member, &item_preserved));
         }
+        report.columns.extend(scan.diagnosis.finish());
         report
             .keys
             .extend(scan.primary.map(|primary| primary.count));
@@ -415,6 +435,25 @@ where
     report.items = item_count.map(|items| with_left_out(recipe, items, &report.references));
     report.patrons = patron_side.map(patrons::PatronSide::finish);
     Ok(report)
+}
+
+/// Where the recipe's decisions send the columns of member `number`.
+fn side(recipe: &Recipe, number: usize) -> Side<'_> {
+    let mapping = &recipe.mapping;
+    let items = mapping
+        .items
+        .as_ref()
+        .filter(|items| items.member == number);
+    let patrons = mapping
+        .patrons
+        .as_ref()
+        .filter(|patrons| patrons.member == number);
+    match (items, patrons) {
+        _ if number == mapping.subject => Side::Catalog(&mapping.columns),
+        (Some(items), _) => Side::Catalog(&items.columns),
+        (None, Some(patrons)) => Side::Patrons(patrons),
+        (None, None) => Side::Keys,
+    }
 }
 
 /// Counts, for each foreign key, the tuples no row of its target key has.
@@ -646,10 +685,18 @@ struct Scan<'r> {
     primary: Option<Primary<'r>>,
     referenced: Vec<Referenced<'r>>,
     waiting: Vec<Waiting<'r>>,
+    diagnosis: Diagnosis<'r>,
 }
 
 impl<'r> Scan<'r> {
-    fn new(number: usize, member: &'r Member, targets: &BTreeSet<Target<'r>>) -> Self {
+    fn new(
+        number: usize,
+        member: &'r Member,
+        targets: &BTreeSet<Target<'r>>,
+        side: &Side<'r>,
+    ) -> Self {
+        let here = targets.iter().filter(|(target, _)| *target == number);
+        let diagnosis = Diagnosis::new(number, member, side, here.map(|(_, key)| *key));
         let primary = member.primary_key.as_deref().map(|positions| Primary {
             key: Key { positions },
             count: KeyCount {
@@ -696,6 +743,7 @@ impl<'r> Scan<'r> {
             primary,
             referenced,
             waiting,
+            diagnosis,
         }
     }
 
@@ -752,16 +800,19 @@ impl<'r> Scan<'r> {
                 self.count_keys(&cells, budget)?;
             }
             links::observe(link_plans, self.number, row, self.columns, &cells, budget)?;
+            let mut accepted = Accepted::default();
             if let Some(subject) = &mut subject {
-                observe(subject.report, row, self.columns, &cells, subject.mapping);
+                accepted.description =
+                    observe(subject.report, row, self.columns, &cells, subject.mapping);
                 count_personal(subject.preserved, self.columns, &cells);
             }
             if let Some(items) = &mut items {
                 items.observe(row, self.columns, &cells);
             }
             if let Some(patron) = &mut patron {
-                patron.observe(row, &cells, budget)?;
+                accepted.patron = patron.observe(row, &cells, budget)?;
             }
+            self.diagnosis.observe(row, &cells, accepted);
         }
         Ok(())
     }
@@ -799,28 +850,30 @@ impl<'r> Scan<'r> {
 }
 
 /// Counts the cells of one subject row that the `preserve` columns keep,
-/// as they would be kept: trimmed when the column trims, missing tokens out.
+/// as they would be kept: as read, missing tokens out. A cleaning step never
+/// reaches a kept cell, so it does not hide one from the rule either.
 fn count_personal(preserved: &mut [(usize, PersonalCount)], columns: &[Column], cells: &[String]) {
     for (position, count) in preserved {
         let Some(index) = position.checked_sub(1) else {
             continue;
         };
         if let (Some(column), Some(cell)) = (columns.get(index), cells.get(index))
-            && let Some(value) = present(column, cell)
+            && let Some(value) = filled(column, cell)
         {
             count.add(value);
         }
     }
 }
 
-/// Counts one subject row, checking it only when the recipe is complete.
+/// Counts one subject row, checking it only when the recipe is complete;
+/// returns whether the description checks accepted it.
 fn observe(
     report: &mut Rehearsal,
     row: u64,
     columns: &[Column],
     cells: &[String],
     mapping: Option<&DescriptionMapping>,
-) {
+) -> bool {
     let lists: Vec<Vec<String>> = columns
         .iter()
         .zip(cells)
@@ -828,15 +881,17 @@ fn observe(
         .collect();
     if lists.iter().all(Vec::is_empty) {
         report.blank += 1;
-        return;
+        return false;
     }
     let Some(mapping) = mapping else {
-        return;
+        return false;
     };
-    if mapping.accepts_values(lists.iter().map(Vec::as_slice)) {
+    let accepted = mapping.accepts_values(lists.iter().map(Vec::as_slice));
+    if accepted {
         report.valid += 1;
     } else {
         report.invalid += 1;
         report.first_invalid.get_or_insert(row);
     }
+    accepted
 }
