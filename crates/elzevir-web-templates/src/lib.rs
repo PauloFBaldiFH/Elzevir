@@ -98,6 +98,7 @@ mod staff_desk_record;
 mod staff_detail_lines;
 mod staff_donors;
 mod staff_duplicates;
+mod staff_gifts;
 mod staff_holds_to_pull;
 mod staff_host_parts;
 mod staff_koha_switch;
@@ -162,6 +163,7 @@ mod staff_source_servers;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
+mod staff_tasks;
 mod staff_title_holds;
 mod staff_titles_to_catalog;
 mod staff_trail;
@@ -178,7 +180,7 @@ pub use ai_settings::{
     AiUseShown, CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings,
     StaffOwnKey,
 };
-pub use appearance::{CarouselGroup, StaffAppearance};
+pub use appearance::{CarouselGroup, LanguagesGroup, StaffAppearance};
 pub use board::{ArrivalRow, ArrivalsCard, BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
@@ -289,7 +291,9 @@ pub use staff_budget_funds::{
 pub use staff_budget_move::{MoveTarget, MovedFundRow, StaffBudgetMove};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, HoursLine, StaffCalendar};
-pub use staff_call_audit::{CallAuditCount, CallAuditRow, StaffCallAudit};
+pub use staff_call_audit::{
+    CallAuditCount, CallAuditRow, CallAuditScheme, StaffCallAudit, StaffCallAuditWhole,
+};
 pub use staff_card_batches::{
     CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
 };
@@ -328,6 +332,10 @@ pub use staff_donors::{DonorFields, DonorPatron, DonorRow, DonorState, StaffDono
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
+pub use staff_gifts::{
+    GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftTitleFields, GiftTitleRow, GiftTitleState,
+    GiftTitles, GiftView, StaffGiftEntries, StaffGiftEntry, StaffGiftTitle,
+};
 pub use staff_hold_queue::{
     MoveForm, QueuePurchase, QueueRowView, QueueSuggestion, QueuedTitleView, StaffHoldQueue,
     StaffHoldQueues,
@@ -449,8 +457,8 @@ pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
-    ReportStudio, ReportTable, ReportTemplates, SourceCounts, StaffReports, StudioCirculation,
-    StudioCodeList, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
+    ReportStudio, ReportTable, ReportTemplates, StaffReports, StudioCirculation, StudioDictionary,
+    StudioForm, StudioFundOrders, StudioResult, StudioRun, StudioSaved,
 };
 pub use staff_routing_list::{RoutingRow, SlipIssue, StaffRoutingList, StaffRoutingSlip};
 pub use staff_serial_alerts::{AlertPatronRow, PatronAlertRow, SubscriptionAlerts};
@@ -468,10 +476,10 @@ pub use staff_shelf_inventory::{
     StaffShelfSessions,
 };
 pub use staff_source_servers::{
-    ChosenServer, ImportedServer, KeptServer, ServerAction, ServerChoice, ServerConflict,
-    ServerForm, ServerImportPage, ServerIndex, ServerLink, ServerPreview, ServerRow, ServerTab,
-    ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer, SourceServerPage,
-    SourceServersPage, SourceSlot, StationSources,
+    ChosenServer, ImportedServer, KeptServer, SearchedServers, ServerAction, ServerChoice,
+    ServerConflict, ServerForm, ServerImportPage, ServerIndex, ServerLink, ServerPreview,
+    ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer,
+    SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
@@ -479,6 +487,7 @@ pub use staff_subscription_form::{
 };
 pub use staff_subscription_history::StaffSubscriptionHistory;
 pub use staff_subscription_renew::{RenewSuggestionFields, StaffSubscriptionRenew};
+pub use staff_tasks::{RunLine, StaffTaskRuns, StaffTasks, TaskRow};
 pub use staff_title_holds::{PatronPick, StaffTitleHolds, TitleHolding};
 pub use staff_titles_to_catalog::{TitleToCatalogView, TitlesToCatalogPage};
 pub use staff_trail::{StaffEntityTrail, StaffPatronTrail, TrailChange, TrailLine};
@@ -495,7 +504,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
 
 use askama::Template;
-use elzevir_domain::language::Language;
+use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentResource, FluentValue};
 use unic_langid::{LanguageIdentifier, langid};
@@ -523,9 +532,19 @@ pub struct I18n {
     site_blocks: Arc<RwLock<SiteBlocks>>,
 }
 
+/// The languages the OPAC offers and where its pages show the choice
+/// (docs/specs/opac/language.md, items 1 and 13).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LanguagesOffered {
+    /// The languages, the library's preferred first.
+    pub languages: OpacLanguages,
+    /// Where the choice shows.
+    pub selector: LanguageSelector,
+}
+
 /// What the pages of every language show of the library.
-#[derive(Default)]
 struct Site {
+    languages: RwLock<LanguagesOffered>,
     brand: RwLock<Brand>,
     // Whether the institution has the repository, which adds the Repository scope to the
     // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
@@ -533,6 +552,21 @@ struct Site {
     // Whether the library has published a list, which adds "Lists" to the OPAC bar on
     // every page (docs/specs/opac/lists.md, item 12).
     public_lists: AtomicBool,
+}
+
+impl Site {
+    /// Nothing of the library yet, in `language` alone.
+    fn of(language: Language) -> Self {
+        Self {
+            languages: RwLock::new(LanguagesOffered {
+                languages: OpacLanguages::only(language),
+                selector: LanguageSelector::default(),
+            }),
+            brand: RwLock::default(),
+            repository: AtomicBool::default(),
+            public_lists: AtomicBool::default(),
+        }
+    }
 }
 
 /// The home page blocks drawn the same for every reader, as safe HTML from
@@ -685,7 +719,7 @@ impl I18n {
         Ok(Self {
             language,
             bundle: Arc::new(bundle),
-            site: Arc::default(),
+            site: Arc::new(Site::of(language)),
             site_blocks: Arc::default(),
         })
     }
@@ -785,6 +819,52 @@ impl I18n {
     /// Links the OPAC bar to the library's lists from now on, or stops linking it.
     pub fn set_public_lists(&self, shown: bool) {
         self.site.public_lists.store(shown, Ordering::Relaxed);
+    }
+
+    /// The languages the OPAC offers now.
+    #[must_use]
+    pub fn languages_offered(&self) -> LanguagesOffered {
+        // A writer that panicked left a whole value behind: the next change replaces it.
+        self.site
+            .languages
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Offers `offered` on every page from now on (docs/specs/opac/language.md, item 1).
+    pub fn set_languages_offered(&self, offered: LanguagesOffered) {
+        *self
+            .site
+            .languages
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = offered;
+    }
+
+    /// The other languages the bar offers the reader; none when there is no choice there
+    /// (docs/specs/opac/language.md, item 13).
+    #[must_use]
+    pub fn languages_in_bar(&self) -> Vec<Language> {
+        let offered = self.languages_offered();
+        if !offered.selector.in_bar() {
+            return Vec::new();
+        }
+        offered
+            .languages
+            .iter()
+            .filter(|language| *language != self.language)
+            .collect()
+    }
+
+    /// Every language the foot of the page offers, this one's too; none when there is no
+    /// choice there.
+    #[must_use]
+    pub fn languages_in_footer(&self) -> Vec<Language> {
+        let offered = self.languages_offered();
+        if !offered.selector.in_footer() || !offered.languages.several() {
+            return Vec::new();
+        }
+        offered.languages.iter().collect()
     }
 
     /// The name in the browser tab and the bars: the library's, or Elzevir's.
@@ -1675,6 +1755,8 @@ mod tests {
             include_str!("../templates/facet_menus.html"),
             include_str!("../templates/shelf_line.html"),
             include_str!("../templates/staff_call_audit.html"),
+            include_str!("../templates/staff_call_audit_whole.html"),
+            include_str!("../templates/call_audit_table.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),

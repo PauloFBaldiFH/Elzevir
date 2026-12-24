@@ -435,6 +435,14 @@ pub struct CirculationRow {
     /// `circulation.return_claims.claim_returned_lost_value` (Koha:
     /// `ClaimReturnedLostValue`).
     pub claim_returned_lost_value: Option<u32>,
+    /// `circulation.return_claims.claim_returned_term_days`, which Koha does not have.
+    pub claim_returned_term_days: Option<u32>,
+    /// `circulation.return_claims.claim_returned_warning_threshold` (Koha:
+    /// `ClaimReturnedWarningThreshold`).
+    pub claim_returned_warning_threshold: Option<u32>,
+    /// `circulation.return_claims.clean_up_return_claims_days` (Koha:
+    /// `CleanUpDatabaseReturnClaims`).
+    pub clean_up_return_claims_days: Option<u32>,
     /// The version of the row, which an edit must name.
     pub row_version: i64,
 }
@@ -559,6 +567,9 @@ impl CirculationRow {
         total_holds_limit: None,
         claim_returned_charge_fee: None,
         claim_returned_lost_value: None,
+        claim_returned_term_days: None,
+        claim_returned_warning_threshold: None,
+        clean_up_return_claims_days: None,
         row_version: 0,
     };
 
@@ -960,6 +971,9 @@ impl HighHoldsChoices {
 struct ReturnClaimChoices {
     charge: Resolved<ClaimCharge>,
     lost_value: Resolved<u32>,
+    term_days: Resolved<u32>,
+    warning_threshold: Resolved<u32>,
+    clean_up_days: Resolved<u32>,
 }
 
 impl ReturnClaimChoices {
@@ -969,6 +983,18 @@ impl ReturnClaimChoices {
             lost_value: saved_or_koha(
                 row.saved(row.claim_returned_lost_value),
                 koha_whole_number(ChoiceKey::ClaimReturnedLostValue),
+            ),
+            term_days: saved_or_koha(
+                row.saved(row.claim_returned_term_days),
+                koha_whole_number(ChoiceKey::ClaimReturnedTermDays),
+            ),
+            warning_threshold: saved_or_koha(
+                row.saved(row.claim_returned_warning_threshold),
+                koha_whole_number(ChoiceKey::ClaimReturnedWarningThreshold),
+            ),
+            clean_up_days: saved_or_koha(
+                row.saved(row.clean_up_return_claims_days),
+                koha_whole_number(ChoiceKey::CleanUpReturnClaimsDays),
             ),
         }
     }
@@ -2113,6 +2139,34 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn claim_returned_lost_value(&self) -> Resolved<u32> {
         self.return_claims.lost_value
+    }
+
+    /// How many days an open claim waits before the Item is given up as lost, 0 for as long
+    /// as it takes. Koha has no such term.
+    #[must_use]
+    pub const fn claim_returned_term_days(&self) -> Resolved<u32> {
+        self.return_claims.term_days
+    }
+
+    /// The number of claims above which the patron record warns (Koha:
+    /// `ClaimReturnedWarningThreshold`, empty, which warns at the first).
+    #[must_use]
+    pub const fn claim_returned_warning_threshold(&self) -> Resolved<u32> {
+        self.return_claims.warning_threshold
+    }
+
+    /// How many days a settled claim is kept, 0 for always (Koha:
+    /// `CleanUpDatabaseReturnClaims`, empty).
+    #[must_use]
+    pub const fn clean_up_return_claims_days(&self) -> Resolved<u32> {
+        self.return_claims.clean_up_days
+    }
+
+    /// Whether the hourly run has claims to settle or erase by itself: the library chose a
+    /// term or a number of days to keep them.
+    #[must_use]
+    pub const fn settles_claims_by_itself(&self) -> bool {
+        self.return_claims.term_days.value > 0 || self.return_claims.clean_up_days.value > 0
     }
 
     /// The lost status a claimed Item gets: the number chosen, else 1. Koha offers no claims

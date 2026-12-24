@@ -354,7 +354,7 @@ fn loan_json(loan: PatronLoan, notes: &[(ItemId, LoanNote)]) -> LoanJson {
 
 /// `GET /api/v1/patron/loans` (item 15).
 pub(crate) async fn loans(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    let notes = state.loan_notes.clone();
+    let notes = state.loan_words.notes.clone();
     let at = now(&state);
     read_own(
         &state,
@@ -390,7 +390,7 @@ pub(crate) async fn write_note(
     Path(item): Path<String>,
     body: Result<Json<NoteBody>, JsonRejection>,
 ) -> Response {
-    let Some(notes) = state.loan_notes.clone() else {
+    let Some(notes) = state.loan_words.notes.clone() else {
         return not_found();
     };
     let Some((_, patron)) = bearer(&state, &headers) else {

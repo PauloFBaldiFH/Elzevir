@@ -13,7 +13,7 @@ use elzevir_domain::checkout::OverduesBlockCheckout;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::expired_patron::OwnAction;
 use elzevir_domain::fine::FinesCalendar;
-use elzevir_domain::guarantor::SharedField;
+use elzevir_domain::guarantor::{SharedField, SharedFields};
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuses};
 use elzevir_domain::hold::HoldPickup;
 use elzevir_domain::hold_days::RequiredHoldDays;
@@ -534,6 +534,17 @@ pub enum Impact {
         /// How many accounts.
         accounts: u64,
     },
+    /// The term of a claim of a returned Item: the open claims the next run gives up
+    /// (docs/specs/circulation/return-claims.md, item 12).
+    ClaimsToGiveUp {
+        /// How many claims.
+        claims: u64,
+    },
+    /// The days a settled claim is kept: those the next run erases (item 16).
+    ClaimsToForget {
+        /// How many claims.
+        claims: u64,
+    },
     /// Asking for another password after one the staff set: the patrons who still use the one
     /// the staff set, so that their next page of the account asks
     /// (docs/specs/opac/patron-account.md, item 89).
@@ -848,6 +859,11 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
         ChoiceKey::ClaimReturnedChargeFee => claim_charge(policy.return_claim_charge()),
         ChoiceKey::ClaimReturnedLostValue => whole(policy.claim_returned_lost_value()),
+        ChoiceKey::ClaimReturnedTermDays => whole(policy.claim_returned_term_days()),
+        ChoiceKey::ClaimReturnedWarningThreshold => {
+            whole(policy.claim_returned_warning_threshold())
+        }
+        ChoiceKey::CleanUpReturnClaimsDays => whole(policy.clean_up_return_claims_days()),
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => named_by(
@@ -859,13 +875,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             OnCategoryChange::koha_name,
         ),
         ChoiceKey::PatronFoldedFields => form_fields(policy.patron_folded_fields()),
-        ChoiceKey::DependentPrefillFields => {
-            let resolved = policy.dependent_prefill_fields();
-            set_of(
-                resolved.value.iter().map(SharedField::name),
-                resolved.source,
-            )
-        }
+        ChoiceKey::DependentPrefillFields => shared_fields(policy.dependent_prefill_fields()),
         ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
         ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
         ChoiceKey::PolicyConsent => named_by(policy.policy_consent(), PolicyConsent::name),
@@ -933,6 +943,14 @@ fn set_of(names: impl Iterator<Item = &'static str>, source: Source) -> Resolved
 fn ignored_statuses(resolved: Resolved<IgnoredStatuses>) -> Resolved<ChoiceValue> {
     set_of(
         resolved.value.iter().map(IgnoredStatus::koha_name),
+        resolved.source,
+    )
+}
+
+/// The fields a dependent takes from the guarantor as a set choice, with its source.
+fn shared_fields(resolved: Resolved<SharedFields>) -> Resolved<ChoiceValue> {
+    set_of(
+        resolved.value.iter().map(SharedField::name),
         resolved.source,
     )
 }
