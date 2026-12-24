@@ -226,7 +226,25 @@ pub struct ClaimChoices {
     pub charges_losses: bool,
     /// The lost status a claimed Item gets.
     pub status: i64,
+    /// The record warns above this many claims (item 15).
+    pub warning_threshold: u32,
+    /// The days an open claim waits before the Item is given up; 0 for no term (item 12).
+    pub term_days: u32,
 }
+
+/// What the hourly run has to do about claims (items 12 and 16).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct ClaimsDue {
+    /// The claims whose term is over, each to be given up by its own command, so that the
+    /// History of the patron and of the Item tell it.
+    pub lost: Vec<SettleClaim>,
+    /// How many settled claims are past the days they are kept.
+    pub old: usize,
+}
+
+/// The lost status of an Item whose claim reached its term: the first of the lost statuses,
+/// "Lost" in a new Koha and in a new library.
+pub const TERM_LOST_STATUS: i64 = 1;
 
 /// A claim, as the patron record and the shelf list show it.
 #[derive(Debug, Clone, PartialEq, Eq)]

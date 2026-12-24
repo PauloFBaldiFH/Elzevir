@@ -529,6 +529,16 @@
     the lost status a claimed Item gets; zero, the default, uses
     number 1, Lost. Neither has a preview: what patrons will claim is not known,
     and no open claim changes. Its migration adds the two columns.
+    Part 4 adds three: `claim_returned_term_days`, with no Koha origin, the
+    days an open claim waits before the Item is given up as lost;
+    `claim_returned_warning_threshold`, from
+    `ClaimReturnedWarningThreshold`, above which the patron record warns;
+    and `clean_up_return_claims_days`, from `CleanUpDatabaseReturnClaims`,
+    the days a settled claim is kept. Zero is the default of each: no term,
+    a warning at the first claim, and claims kept always. The first and the
+    last have a preview of the claims the next run gives up or erases.
+    Saving the term asks for a reason, because giving an Item up may charge
+    for it.
 
 28. **`require_payment_method`** (evolution roadmap item `W2-13`;
     [the patron's account](../circulation/account.md), item 54), in the group
@@ -711,6 +721,47 @@
     [staff profiles](staff-profiles.md), items 25a and 48a. They decide in
     the staff interface alone: the OPAC, the API and SIP2 change no staff
     account and sign no staff member in by password.
+43. **Closed days in the pickup of a hold, in the group "Closed days"**
+    (evolution roadmap item `W2-28`, fourteenth group). Migration 317 adds two
+    columns, empty at first:
+    `circulation.closed_days.pickup_skips_closed_days` (Koha:
+    `ExcludeHolidaysFromMaxPickUpDelay`, no) and
+    `circulation.closed_days.expire_holds_on_closed_days` (Koha:
+    `ExpireReservesOnHolidays`, yes). They have no key in the file, and the
+    switch from Koha saves them. Their effect is in
+    [holds](../circulation/holds.md), items 12a and 18a, proved by
+    `tools/koha-parity/hold_closed_days.pl` and
+    `crates/elzevir-domain/src/policy_hold_closed_days_oracle.rs`.
+44. **The end of an overdue suspension and the automatic renewal of who owes**
+    (evolution roadmap item `W2-28`, fifteenth group). Migration 317 adds two
+    columns, empty at first:
+    `circulation.desk_blocks.overdue_restriction_end` (Koha:
+    `AutoRemoveOverduesRestrictions`, `no`), in the group "Desk blocks and
+    exceptions", and `circulation.debt.debt_blocks_automatic_renewal` (Koha:
+    `FineNoRenewalsBlockAutoRenew`, no), in the group "Debt and fines". Both
+    need the money permission and a reason, have no key in the file, and are
+    saved by the switch from Koha. Their effect is in
+    [notices](../circulation/notices.md), item 17a, and
+    [automatic renewal](../circulation/automatic-renewal.md), item 5a, proved
+    by `tools/koha-parity/overdue_restrictions.pl` and
+    `crates/elzevir-domain/src/policy_overdue_ends_oracle.rs`.
+45. **Renewal when other copies fill the holds, in the group "Holds"**
+    (evolution roadmap item `W2-28`, sixteenth group). Migration 317 adds one
+    column, empty at first: `circulation.holds.renew_when_copies_fill_holds`
+    (Koha: `AllowRenewalIfOtherItemsAvailable`, no). It has no key in the file
+    and is saved by the switch from Koha. Its effect is in
+    [renewal](../circulation/renewal.md), item 2a, proved by
+    `tools/koha-parity/renewal_other_copies.pl` and
+    `crates/elzevir-domain/src/policy_other_copies_oracle.rs`.
+46. **What keeps an Item from being withdrawn, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-28`, seventeenth group).
+    Migration 317 adds one column, empty at first:
+    `circulation.desk_blocks.block_withdrawing_when` (Koha:
+    `PreventWithdrawingItemsStatus`, nothing), a set of `checkedout` and
+    `intransit`. It has no key in the file and is saved by the switch from
+    Koha. The block matrix shows it in two rows, one for each situation. Its
+    effect is in [lost items](../circulation/lost-items.md), item 6, proved
+    by `tools/koha-parity/withdrawal_blocks.pl`.
 
 ## 2. Koha origins
 
