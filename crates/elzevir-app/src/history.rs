@@ -9,6 +9,7 @@ use serde_json::Value as Json;
 
 use crate::authority_unlink::LinkedAuthority;
 use crate::authority_unmerge::{KeptAuthorityMerge, UndoAuthorityMerge};
+use crate::call_batches::CallBatchCommand;
 use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
@@ -63,14 +64,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             instance: i,
             ..
         } => {
-            let mut entities = vec![
-                EntityRef {
-                    entity: EntityKind::Hub,
-                    id: hub.0,
-                },
-                work(w.0),
-                instance(i.0),
-            ];
+            let mut entities = vec![one(EntityKind::Hub, hub.0), work(w.0), instance(i.0)];
             if let CatalogCommand::AddExpression(new) = command {
                 entities.push(work(new.of.0));
             }
@@ -108,6 +102,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::Merged(merged) => merged.entities(),
         CatalogOutput::Unmerged(unmerged) => unmerged.entities(),
         CatalogOutput::Batch(slice) => slice.changed.clone(),
+        CatalogOutput::CallNumbers(slice) => each_instance(slice.records()),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -337,7 +332,8 @@ pub enum Change {
     /// It changed one property of it, in this batch of many records
     /// (docs/specs/catalog/record-batches.md, item 23).
     InBatch(BatchId),
-    /// A batch of records that had changed it was undone (record-batches.md, item 39).
+    /// It undid this batch, which had changed it: of many records (record-batches.md, item
+    /// 39) or of call numbers (call-number.md, section 43). One register numbers both.
     BatchUndone(BatchId),
     /// It undid a merge of authorities (docs/specs/catalog/authority-merge.md, item 62).
     AuthorityMergeUndone,
@@ -487,6 +483,7 @@ fn change_of(command: &WriteCommand) -> Change {
             RecordBatchCommand::Change { batch, .. } => Change::InBatch(*batch),
             RecordBatchCommand::Undo { batch, .. } => Change::BatchUndone(*batch),
         },
+        CatalogCommand::CallNumbers(command) => numbered(command),
         CatalogCommand::UndoAuthorityMerge(_) => Change::AuthorityMergeUndone,
         CatalogCommand::TellApart(told) => match told {
             TellApart::From { .. } => Change::ToldApart,
@@ -500,6 +497,15 @@ fn change_of(command: &WriteCommand) -> Change {
         }
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
+    }
+}
+
+/// What a command of a batch of call numbers did.
+const fn numbered(command: &CallBatchCommand) -> Change {
+    match command.batch() {
+        None => Change::Other,
+        Some((batch, false)) => Change::InBatch(batch),
+        Some((batch, true)) => Change::BatchUndone(batch),
     }
 }
 

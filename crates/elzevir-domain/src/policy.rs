@@ -30,7 +30,7 @@ use crate::hold::HoldSettings;
 use crate::hold_pickup::MovableStatuses;
 use crate::loan_counts::LoanCountFields;
 use crate::lost_item::LostSettings;
-use crate::notice::NoticeSettings;
+use crate::notice::{NoticeSettings, OverdueRestrictionEnd};
 use crate::notice_email::NoticeEmail;
 use crate::patron::{AgeLimit, CardLength, EnrolmentRenewalBase};
 use crate::patron_form::{FormFields, PatronForm};
@@ -39,6 +39,7 @@ use crate::renewal::{NoRenewalBeforePrecision, OverduesBlockRenewing, RenewalSet
 use crate::return_claim::ClaimCharge;
 use crate::service_idle::ServiceIdle;
 use crate::suspension::{SuspensionSettings, SuspensionsCalendar};
+use crate::withdrawal::WithdrawalBlocks;
 
 /// Who places a hold, which decides whether the patron's debt is looked at.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -196,6 +197,19 @@ pub struct CirculationRow {
     pub holds_on_damaged_items: Option<bool>,
     /// `circulation.holds.holds_on_own_loans` (Koha: `AllowHoldsOnPatronsPossessions`).
     pub holds_on_own_loans: Option<bool>,
+    /// `circulation.closed_days.pickup_skips_closed_days` (Koha: `ExcludeHolidaysFromMaxPickUpDelay`).
+    pub pickup_skips_closed_days: Option<bool>,
+    /// `circulation.closed_days.expire_holds_on_closed_days` (Koha: `ExpireReservesOnHolidays`).
+    pub expire_holds_on_closed_days: Option<bool>,
+    /// `circulation.debt.debt_blocks_automatic_renewal` (Koha: `FineNoRenewalsBlockAutoRenew`).
+    pub debt_blocks_automatic_renewal: Option<bool>,
+    /// `circulation.holds.renew_when_copies_fill_holds` (Koha: `AllowRenewalIfOtherItemsAvailable`).
+    pub renew_when_copies_fill_holds: Option<bool>,
+    /// `circulation.desk_blocks.block_withdrawing_when` (Koha:
+    /// `PreventWithdrawingItemsStatus`).
+    pub block_withdrawing_when: Option<WithdrawalBlocks>,
+    /// `circulation.desk_blocks.overdue_restriction_end` (Koha: `AutoRemoveOverduesRestrictions`).
+    pub overdue_restriction_end: Option<OverdueRestrictionEnd>,
     /// `circulation.debt.auto_use_credits` (Koha: `AccountAutoReconcile`).
     pub auto_use_credits: Option<bool>,
     /// `circulation.desk_blocks.overdues_block_checkout` (Koha: `OverduesBlockCirc`).
@@ -392,6 +406,12 @@ impl CirculationRow {
         fill_holds_at_checkin: None,
         holds_on_damaged_items: None,
         holds_on_own_loans: None,
+        pickup_skips_closed_days: None,
+        expire_holds_on_closed_days: None,
+        debt_blocks_automatic_renewal: None,
+        renew_when_copies_fill_holds: None,
+        block_withdrawing_when: None,
+        overdue_restriction_end: None,
         auto_use_credits: None,
         overdues_block_checkout: None,
         restriction_blocks_renewing: None,
@@ -533,6 +553,12 @@ pub struct CirculationPolicy {
     fill_holds_at_checkin: Resolved<bool>,
     holds_on_damaged_items: Resolved<bool>,
     holds_on_own_loans: Resolved<bool>,
+    pickup_skips_closed_days: Resolved<bool>,
+    expire_holds_on_closed_days: Resolved<bool>,
+    debt_blocks_automatic_renewal: Resolved<bool>,
+    renew_when_copies_fill_holds: Resolved<bool>,
+    block_withdrawing_when: Resolved<WithdrawalBlocks>,
+    overdue_restriction_end: Resolved<OverdueRestrictionEnd>,
     overdues_block_checkout: Resolved<OverduesBlockCheckout>,
     restriction_blocks_renewing: Resolved<bool>,
     block_withdrawn_returns: Resolved<bool>,
@@ -676,6 +702,23 @@ const fn koha_on_category_change(choice: ChoiceKey) -> OnCategoryChange {
         | ChoiceType::MoneyLimit { .. }
         | ChoiceType::WholeNumber { .. }
         | ChoiceType::OptionSet { .. } => OnCategoryChange::AskYes,
+    }
+}
+
+/// The value a new Koha installation has for `AutoRemoveOverduesRestrictions`, from the
+/// registry.
+const fn koha_overdue_restriction_end() -> OverdueRestrictionEnd {
+    match ChoiceKey::OverdueRestrictionEnd.info().value {
+        ChoiceType::Options { koha_default, .. } => {
+            match OverdueRestrictionEnd::from_koha(koha_default) {
+                Some(value) => value,
+                None => OverdueRestrictionEnd::Staff,
+            }
+        }
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::WholeNumber { .. }
+        | ChoiceType::OptionSet { .. } => OverdueRestrictionEnd::Staff,
     }
 }
 
@@ -897,6 +940,18 @@ const fn koha_whole_number(choice: ChoiceKey) -> u32 {
     }
 }
 
+/// The value a new Koha installation has for `PreventWithdrawingItemsStatus`, from the
+/// registry.
+const fn koha_withdrawal_blocks() -> WithdrawalBlocks {
+    match ChoiceKey::BlockWithdrawingWhen.info().value {
+        ChoiceType::OptionSet { koha_default, .. } => WithdrawalBlocks::from_names(koha_default),
+        ChoiceType::Boolean { .. }
+        | ChoiceType::MoneyLimit { .. }
+        | ChoiceType::Options { .. }
+        | ChoiceType::WholeNumber { .. } => WithdrawalBlocks::NONE,
+    }
+}
+
 /// The value a new Koha installation has for `decreaseLoanHighHoldsIgnoreStatuses`, from
 /// the registry.
 const fn koha_ignored_statuses() -> IgnoredStatuses {
@@ -1084,6 +1139,30 @@ impl CirculationPolicy {
             holds_on_own_loans: saved_or_koha(
                 row.saved(row.holds_on_own_loans),
                 koha_boolean(ChoiceKey::HoldsOnOwnLoans),
+            ),
+            pickup_skips_closed_days: saved_or_koha(
+                row.saved(row.pickup_skips_closed_days),
+                koha_boolean(ChoiceKey::PickupSkipsClosedDays),
+            ),
+            expire_holds_on_closed_days: saved_or_koha(
+                row.saved(row.expire_holds_on_closed_days),
+                koha_boolean(ChoiceKey::ExpireHoldsOnClosedDays),
+            ),
+            debt_blocks_automatic_renewal: saved_or_koha(
+                row.saved(row.debt_blocks_automatic_renewal),
+                koha_boolean(ChoiceKey::DebtBlocksAutomaticRenewal),
+            ),
+            renew_when_copies_fill_holds: saved_or_koha(
+                row.saved(row.renew_when_copies_fill_holds),
+                koha_boolean(ChoiceKey::RenewWhenCopiesFillHolds),
+            ),
+            block_withdrawing_when: saved_or_koha(
+                row.saved(row.block_withdrawing_when),
+                koha_withdrawal_blocks(),
+            ),
+            overdue_restriction_end: saved_or_koha(
+                row.saved(row.overdue_restriction_end),
+                koha_overdue_restriction_end(),
             ),
             auto_use_credits: saved_or_koha(
                 row.saved(row.auto_use_credits),
@@ -1887,6 +1966,48 @@ impl CirculationPolicy {
         self.holds_on_own_loans
     }
 
+    /// Whether the days the pickup branch is closed stay out of the days a hold waits (Koha:
+    /// `ExcludeHolidaysFromMaxPickUpDelay`, off).
+    #[must_use]
+    pub const fn pickup_skips_closed_days(&self) -> Resolved<bool> {
+        self.pickup_skips_closed_days
+    }
+
+    /// Whether a hold past its last day to pick up is cancelled on a day its branch is closed
+    /// (Koha: `ExpireReservesOnHolidays`, on).
+    #[must_use]
+    pub const fn expire_holds_on_closed_days(&self) -> Resolved<bool> {
+        self.expire_holds_on_closed_days
+    }
+
+    /// Whether the automatic renewal looks at the debt before anything else (Koha:
+    /// `FineNoRenewalsBlockAutoRenew`, off).
+    #[must_use]
+    pub const fn debt_blocks_automatic_renewal(&self) -> Resolved<bool> {
+        self.debt_blocks_automatic_renewal
+    }
+
+    /// Whether a loan is renewed when other copies on the shelf can fill every hold of the
+    /// record (Koha: `AllowRenewalIfOtherItemsAvailable`, off).
+    #[must_use]
+    pub const fn renew_when_copies_fill_holds(&self) -> Resolved<bool> {
+        self.renew_when_copies_fill_holds
+    }
+
+    /// What keeps an Item from being withdrawn (Koha: `PreventWithdrawingItemsStatus`,
+    /// nothing).
+    #[must_use]
+    pub const fn block_withdrawing_when(&self) -> Resolved<WithdrawalBlocks> {
+        self.block_withdrawing_when
+    }
+
+    /// When a returned Item ends the restriction an overdue notice made (Koha:
+    /// `AutoRemoveOverduesRestrictions`, `no`).
+    #[must_use]
+    pub const fn overdue_restriction_end(&self) -> Resolved<OverdueRestrictionEnd> {
+        self.overdue_restriction_end
+    }
+
     /// Whether credits waiting pay what the patron owes by themselves (Koha:
     /// `AccountAutoReconcile`, off).
     #[must_use]
@@ -1954,6 +2075,7 @@ impl CirculationPolicy {
             precision: NoRenewalBeforePrecision::ExactTime,
             fine_limit: amount(self.renewal_debt_limit),
             restriction: self.restriction_blocks_renewing,
+            debt_first_when_automatic: self.debt_blocks_automatic_renewal.value,
         }
     }
 
@@ -2403,6 +2525,10 @@ mod several_copies_oracle;
 mod hold_subjects_oracle;
 
 #[cfg(test)]
+#[path = "policy_hold_closed_days_oracle.rs"]
+mod hold_closed_days_oracle;
+
+#[cfg(test)]
 #[path = "policy_patron_blocks_oracle.rs"]
 mod patron_blocks_oracle;
 
@@ -2425,3 +2551,15 @@ mod suspensions_oracle;
 #[cfg(test)]
 #[path = "policy_notices_oracle.rs"]
 mod notices_oracle;
+
+#[cfg(test)]
+#[path = "policy_overdue_ends_oracle.rs"]
+mod overdue_ends_oracle;
+
+#[cfg(test)]
+#[path = "policy_other_copies_oracle.rs"]
+mod other_copies_oracle;
+
+#[cfg(test)]
+#[path = "policy_withdrawal_oracle.rs"]
+mod withdrawal_oracle;

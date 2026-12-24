@@ -661,6 +661,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::MergeWorks(_)
             | Edit::MergeHubs(_)
             | Edit::Batch(_)
+            | Edit::CallNumbers(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -747,6 +748,19 @@ fn merge_refusal(
         return Some(CatalogRefusal::Stale { read, current: 1 });
     }
     (kept.id == 13).then_some(CatalogRefusal::Merge(MergeRefusal::UndecidedHub))
+}
+
+/// A batch of call numbers with nothing to do: no page runs one yet, and the store's own tests
+/// prove it.
+fn call_batch_output() -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::CallNumbers(elzevir_app::call_batches::CallSlice {
+        batch: elzevir_domain::catalog::BatchId(1),
+        changed: Vec::new(),
+        left: Vec::new(),
+        right: 0,
+        kept: 0,
+        finished: true,
+    })
 }
 
 /// A batch of records in which every one changes.
@@ -1963,6 +1977,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::UndoSave(_) => CatalogOutput::Undone(elzevir_app::undo::Undone::default()),
         Edit::MergeInstances(_) | Edit::MergeWorks(_) | Edit::MergeHubs(_) => blocks_merged(edit),
         Edit::Batch(command) => batch_output(command),
+        Edit::CallNumbers(_) => call_batch_output(),
         Edit::UndoMerge(undo) => CatalogOutput::Unmerged(unmerged(undo.batch)),
         Edit::UndoAuthorityMerge(undo) => apart(undo.removed),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),
