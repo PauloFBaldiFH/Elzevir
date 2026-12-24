@@ -1,4 +1,4 @@
--- Undo migration 335 (the days of a hold).
+-- Undo migration 339 (the days of a hold).
 ALTER TABLE circulation_settings DROP COLUMN later_day;
 ALTER TABLE circulation_settings DROP COLUMN patrons_choose_later_day;
 ALTER TABLE circulation_settings DROP COLUMN required_days;
@@ -9,6 +9,15 @@ ALTER TABLE circulation_settings DROP COLUMN default_end;
 ALTER TABLE circulation_settings DROP COLUMN default_end_after;
 ALTER TABLE circulation_settings DROP COLUMN default_end_unit;
 ALTER TABLE holds DROP COLUMN wanted_until;
+-- Undo migration 338 (each renewal of a loan).
+DROP TABLE loan_renewals;
+-- Undo migration 337 (the statements that a patron owes nothing; the columns of their choices
+-- go with `circulation_settings` below).
+DROP TABLE patron_discharges;
+-- Undo migration 336 (the interface preferences of the staff accounts).
+DROP TABLE staff_preferences;
+-- Undo migration 335 (how dates, times and amounts are written, whose columns go with
+-- `appearance` below).
 -- Undo migration 334 (the pickup branch a hold starts with).
 ALTER TABLE circulation_settings DROP COLUMN default_pickup;
 -- Undo migration 333 (the status an Item gets at the desk).

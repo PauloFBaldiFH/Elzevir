@@ -832,7 +832,7 @@
     in the file and is saved by the switch from Koha. Its effect is in
     [holds](../circulation/holds.md), item 3a.
 51. **The day a hold ends by itself, in the group "Holds"** (evolution roadmap
-    item `W2-28`, twenty-fifth group). Migration 335 adds three columns, empty
+    item `W2-28`, twenty-fifth group). Migration 339 adds three columns, empty
     at first, and the last day asked for to each hold:
 
     1. `circulation.holds.default_end` (Koha: `DefaultHoldExpirationdate`, off):
@@ -848,7 +848,7 @@
     also brings the last day of each hold. Their effect is in
     [holds](../circulation/holds.md), item 9a.
 52. **Holds for a later day, in the group "Holds"** (evolution roadmap item
-    `W2-28`, twenty-sixth group). Migration 335 adds five columns, empty at
+    `W2-28`, twenty-sixth group). Migration 339 adds five columns, empty at
     first, and the first day asked for to each hold:
 
     1. `circulation.holds.later_day` (Koha: `AllowHoldDateInFuture`, off):
@@ -868,6 +868,12 @@
     also brings the first day of each hold. Their effect is in
     [holds](../circulation/holds.md), item 3b, and
     [renewal](../circulation/renewal.md), item 2b.
+
+51. **Whether the library issues discharges, in the group "Discharge"** (evolution
+    roadmap item `Q-01`). Migration 337 adds one column for it, empty at first:
+    `circulation.discharges.use_discharge` (Koha: `useDischarge`, no). It has no
+    key in the file and is saved by the switch from Koha. Its effect is in
+    [discharge](../circulation/discharge.md), item 11.
 
 ## 2. Koha origins
 

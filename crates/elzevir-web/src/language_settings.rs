@@ -2,10 +2,11 @@
 //! The "Languages of the OPAC" group of the appearance page: its form and saving it
 //! (docs/specs/opac/language.md, item 15).
 
-use axum::Form;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use axum::routing::post;
+use axum::{Form, Router};
 use elzevir_app::appearance::AppearanceCommand;
 use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
 use elzevir_web_templates::{ContentChoice, I18n, LanguagesGroup, LanguagesOffered};
@@ -13,6 +14,11 @@ use elzevir_web_templates::{ContentChoice, I18n, LanguagesGroup, LanguagesOffere
 use crate::AppState;
 use crate::appearance::{Shown, after, open, page, stored};
 use crate::security::tokens_match;
+
+/// The address of the form.
+pub(crate) fn routes() -> Router<AppState> {
+    Router::new().route("/equipe/admin/aparencia/idiomas", post(save))
+}
 
 const fn place_key(place: LanguageSelector) -> &'static str {
     match place {
@@ -93,7 +99,7 @@ impl Fields {
 }
 
 /// `POST /equipe/admin/aparencia/idiomas`: saves the languages of the OPAC (item 15).
-pub(crate) async fn save(
+async fn save(
     State(state): State<AppState>,
     headers: HeaderMap,
     Form(pairs): Form<Vec<(String, String)>>,

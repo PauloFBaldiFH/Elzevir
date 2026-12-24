@@ -1388,7 +1388,17 @@ const MIGRATIONS: &[&str] = &[
     // 334: the pickup branch a hold starts with (policy-choices.md, item 50), added by
     // `circulation_settings::add_default_pickup_column`.
     "",
-    // 335: the days of a hold (holds.md, items 3b and 9a), columns added by
+    // 335: how dates, times and amounts are written (written-forms.md, item 6), columns that
+    // `appearance::add_form_columns` adds when missing.
+    "SELECT 1;",
+    // 336: how each staff account likes its interface (account-preferences.md, item 3).
+    include_str!("staff_preferences.sql"),
+    // 337: the statements that a patron owes nothing (discharge.md), and the columns of
+    // their choices, added by `circulation_settings::add_discharge_columns` when missing.
+    include_str!("discharges.sql"),
+    // 338: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
+    include_str!("loan_renewals.sql"),
+    // 339: the days of a hold (holds.md, items 3b and 9a), columns added by
     // `circulation_settings::add_hold_end_columns`,
     // `circulation_settings::add_later_hold_columns`.
     "",
@@ -1520,6 +1530,8 @@ const ACCOUNT_MESSAGES_VERSION: i64 = 248;
 const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
 const HOLD_CHANNEL_VERSION: i64 = 305;
+/// The migration that keeps each renewal of a loan (RS4-06).
+const LOAN_RENEWALS_VERSION: i64 = 338;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1608,8 +1620,12 @@ const NOTICE_LANGUAGES_VERSION: i64 = 327;
 const PULL_LOSS_VERSION: i64 = 329;
 /// The migration that adds the pickup branch a hold starts with.
 const DEFAULT_PICKUP_VERSION: i64 = 334;
+/// The migration of how dates, times and amounts are written (W4-10).
+const WRITTEN_FORMS_VERSION: i64 = 335;
+/// The migration of the statements that a patron owes nothing (Q-01).
+const DISCHARGE_VERSION: i64 = 337;
 /// The migration that adds the days of a hold.
-const HOLD_DAYS_VERSION: i64 = 335;
+const HOLD_DAYS_VERSION: i64 = 339;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1857,6 +1873,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         PAYMENT_SEND_VERSION => crate::accounts::add_send_id(connection)?,
         HOLD_CHANNEL_VERSION => crate::hold_channel::migrate(connection)?,
+        LOAN_RENEWALS_VERSION => crate::loan_renewals::migrate(connection)?,
         PATRON_FORM_VERSION => crate::circulation_settings::add_patron_form_columns(connection)?,
         PRIVACY_POLICY_VERSION => crate::circulation_settings::add_service_columns(connection)?,
         OWN_KEYS_VERSION => crate::ai_center::add_choice(connection, "own_keys")?,
@@ -1876,6 +1893,7 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         PULL_LOSS_VERSION => {
             crate::circulation_settings::add_pull_loss_columns(connection)?;
         }
+        DISCHARGE_VERSION => crate::circulation_settings::add_discharge_columns(connection)?,
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
@@ -1962,6 +1980,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
         DEFAULT_PICKUP_VERSION => {
             crate::circulation_settings::add_default_pickup_column(connection)?;
         }
+        WRITTEN_FORMS_VERSION => crate::appearance::add_form_columns(connection)?,
         HOLD_DAYS_VERSION => {
             crate::circulation_settings::add_hold_end_columns(connection)?;
             crate::circulation_settings::add_later_hold_columns(connection)?;

@@ -7,6 +7,7 @@ use elzevir_app::{
         independent::fingerprint,
         movements::{Command, MAX_ROWS, Review, Row},
     },
+    loans::RenewalChannel,
 };
 use jiff::{Timestamp, Zoned};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -335,6 +336,13 @@ pub(crate) fn apply(
         let native = |time: &Zoned| time.with_time_zone(cmd.zone.clone()).to_string();
         let issued = native(&r.issued);
         let due = native(&r.due);
+        let renewed = |loan: i64| {
+            r.renewed.as_ref().map_or(Ok(()), |at| {
+                let made = (loan, t.item, plan.branch);
+                crate::loan_renewals::note(c, made, &native(at), RenewalChannel::Imported)
+                    .map_err(StoreError::from)
+            })
+        };
         if let Some(end) = &r.returned {
             c.execute(
                 "INSERT INTO returned_loans(item_id, patron_id, branch_id, issued_at, due,
@@ -355,6 +363,9 @@ pub(crate) fn apply(
                 ],
             )
             .map_err(StoreError::from)?;
+            // A loan that came back already has no number of its own, and is told by its place
+            // in the history.
+            renewed(-c.last_insert_rowid())?;
         } else {
             c.execute(
                 "INSERT INTO loans(item_id, patron_id, branch_id, issued_at, due, on_site,
@@ -371,6 +382,7 @@ pub(crate) fn apply(
                 ],
             )
             .map_err(StoreError::from)?;
+            renewed(c.last_insert_rowid())?;
             c.execute(
                 "UPDATE items SET row_version=row_version+1 WHERE id=?1",
                 [t.item],

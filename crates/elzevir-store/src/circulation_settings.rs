@@ -235,6 +235,26 @@ pub(crate) fn add_pull_loss_columns(connection: &Connection) -> rusqlite::Result
     add_missing(connection, &PULL_LOSS_COLUMNS)
 }
 
+/// The choices about the statements that a patron owes nothing (migration 337; discharge.md,
+/// items 11 and 22).
+const DISCHARGE_COLUMNS: [(&str, &str); 2] = [
+    (
+        "use_discharge",
+        "ALTER TABLE circulation_settings ADD COLUMN use_discharge INTEGER
+             CHECK (use_discharge IN (0, 1))",
+    ),
+    (
+        "discharge_on_date_at_once",
+        "ALTER TABLE circulation_settings ADD COLUMN discharge_on_date_at_once INTEGER
+             CHECK (discharge_on_date_at_once IN (0, 1))",
+    ),
+];
+
+/// Migration 337: adds the columns of the statements that the row lacks.
+pub(crate) fn add_discharge_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DISCHARGE_COLUMNS)
+}
+
 /// The lost status an Item gets when its loss is settled (migration 323; lost-items.md, item
 /// 21).
 const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
@@ -1024,7 +1044,7 @@ pub(crate) fn add_default_pickup_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &DEFAULT_PICKUP_COLUMNS)
 }
 
-/// The time a hold nobody gave a last day to stays in the queue (migration 335;
+/// The time a hold nobody gave a last day to stays in the queue (migration 339;
 /// policy-choices.md, item 51), empty at first.
 const HOLD_END_COLUMNS: [(&str, &str); 3] = [
     (
@@ -1044,7 +1064,7 @@ const HOLD_END_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// Migration 335: adds the columns of the choices above, and to each hold the last day it
+/// Migration 339: adds the columns of the choices above, and to each hold the last day it
 /// was asked for (holds.md, item 9a). No hold of before has one.
 pub(crate) fn add_hold_end_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &HOLD_END_COLUMNS)?;
@@ -1055,7 +1075,7 @@ pub(crate) fn add_hold_end_columns(connection: &Connection) -> rusqlite::Result<
     )
 }
 
-/// The holds for a later day (migration 335; policy-choices.md, item 52), empty at first.
+/// The holds for a later day (migration 339; policy-choices.md, item 52), empty at first.
 const LATER_HOLD_COLUMNS: [(&str, &str); 5] = [
     (
         "later_day",
@@ -1084,7 +1104,7 @@ const LATER_HOLD_COLUMNS: [(&str, &str); 5] = [
     ),
 ];
 
-/// Migration 335: adds the columns of the choices above, and to each hold the day it enters
+/// Migration 339: adds the columns of the choices above, and to each hold the day it enters
 /// the queue (holds.md, item 3b). Every hold of before is in it already.
 pub(crate) fn add_later_hold_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &LATER_HOLD_COLUMNS)?;
@@ -1260,6 +1280,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::HoldPlacedLibraryEmail => "hold_placed_library_email",
         ChoiceKey::PrintNoticesMaxLines => "print_notices_max_lines",
         ChoiceKey::EmailOverduesNoEmail => "email_overdues_no_email",
+        ChoiceKey::UseDischarge => "use_discharge",
         ChoiceKey::PatronFoldedFields => "patron_folded_fields",
         ChoiceKey::DependentPrefillFields => "dependent_prefill_fields",
         ChoiceKey::UpdateExpiryDateOnCategoryChange => "update_expiry_date_on_category_change",

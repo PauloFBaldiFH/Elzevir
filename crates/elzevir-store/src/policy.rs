@@ -220,9 +220,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     update_item_lost_status_when_paid, update_item_lost_status_when_writeoff,
                     allow_held_item_checkout, barcode_filter,
                     can_mark_holds_to_pull_as_lost, update_item_when_lost_from_hold_list,
-                    default_pickup, default_end, default_end_after, default_end_unit, later_day,
-                    patrons_choose_later_day, required_days, count_days_ahead,
-                    later_day_blocks_renewal
+                    default_pickup, use_discharge, default_end, default_end_after,
+                    default_end_unit, later_day, patrons_choose_later_day, required_days,
+                    count_days_ahead, later_day_blocks_renewal
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -339,14 +339,15 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     can_mark_holds_to_pull_as_lost: named(row, 98, PullLoss::from_koha)?,
                     update_item_when_lost_from_hold_list: whole(row, 99)?,
                     default_pickup: named(row, 100, HoldPickup::from_koha)?,
-                    default_hold_end: flag(row, 101)?,
-                    default_hold_end_after: whole(row, 102)?,
-                    default_hold_end_unit: named(row, 103, HoldEndUnit::from_koha)?,
-                    holds_for_later_day: flag(row, 104)?,
-                    patrons_choose_later_day: flag(row, 105)?,
-                    required_hold_days: named(row, 106, RequiredHoldDays::from_name)?,
-                    count_holds_days_ahead: whole(row, 107)?,
-                    later_day_blocks_renewal: flag(row, 108)?,
+                    use_discharge: row.get(101)?,
+                    default_hold_end: flag(row, 102)?,
+                    default_hold_end_after: whole(row, 103)?,
+                    default_hold_end_unit: named(row, 104, HoldEndUnit::from_koha)?,
+                    holds_for_later_day: flag(row, 105)?,
+                    patrons_choose_later_day: flag(row, 106)?,
+                    required_hold_days: named(row, 107, RequiredHoldDays::from_name)?,
+                    count_holds_days_ahead: whole(row, 108)?,
+                    later_day_blocks_renewal: flag(row, 109)?,
                 })
             },
         )
