@@ -1004,7 +1004,7 @@ opens it in the editor.
    questions, and that nothing was saved or run. Never a line.
 5. To the screen, a card: the title, what the report lists or adds up, the
    fields it shows by their names in the system and not by the headings
-   the model wrote, what it asks, and the button **Check in the editor**.
+   the model wrote, what it asks, and the button **Open in the editor**.
    Only the last one of a turn has a card.
 6. The button opens the block editor with the report **not saved**, by a
    form and never in the address. The person sees every condition as a

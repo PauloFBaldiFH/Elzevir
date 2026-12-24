@@ -210,7 +210,7 @@ async fn a_new_report_opens_in_the_editor_and_nothing_is_saved_until_the_person_
             "Barcode; ",
             "Asks each time: <bdi>Dearer &#60;than&#62;</bdi>",
             "<form method=\"post\" action=\"/equipe/relatorios/estudio/montar\"",
-            "Check in the editor",
+            "Open in the editor",
             "Nothing was saved or run.",
         ],
     );
