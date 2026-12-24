@@ -699,6 +699,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::PatronDetails => boolean(policies.opac.patron_details()),
         ChoiceKey::ApproveDetails => boolean(policies.opac.approve_details()),
         ChoiceKey::PasswordChange => boolean(policies.opac.password_change()),
+        ChoiceKey::Maintenance => boolean(policies.opac.maintenance()),
         ChoiceKey::ProtectSystemAccounts => boolean(policies.staff.protect_system_accounts()),
         ChoiceKey::RecordSignIns => boolean(policies.staff.record_sign_ins()),
         ChoiceKey::ReturnBeforeExpiry => boolean(policy.return_before_expiry()),

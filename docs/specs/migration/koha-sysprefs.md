@@ -709,7 +709,7 @@ All 916 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacLangSelectorMode` | `both` | Planned choice (`W4-10`): The OPAC has one language for everyone. The selector comes with the language of each visitor. |
 | `OpacLocationBranchToDisplay` | `holding` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
 | `OpacLocationOnDetail` | `holding` | Planned choice (`R-05`): A copy shows its home branch. Showing where it is now matters to a network that moves its collection. |
-| `OpacMaintenance` | `0` | Planned choice (`W4-07`): While the program is updated the OPAC does not answer. A page that says so comes with the update that warns people first. |
+| `OpacMaintenance` | `0` | Policy choice: `opac.portal.maintenance` of data/elzevir/policy-choices.json (docs/specs/opac/maintenance.md), set under Administration > Policy choices. The switch does not bring an OPAC that Koha kept closed; it brings the text of OpacMaintenanceNotice. |
 | `OpacMaxItemsToDisplay` | `50` | Fixed behavior: The copies of the edition are all on its page. A list that stops at a number would hide the copy that is on the shelf. |
 | `OpacMetaDescription` | (empty) | Planned choice (`W4-11`): The card makes the catalog easy to find in search engines, with what the pages tell them and what they may read. |
 | `OpacMetaRobots` | `noindex,nofollow` | Planned choice (`W4-11`): The card makes the catalog easy to find in search engines, with what the pages tell them and what they may read. |

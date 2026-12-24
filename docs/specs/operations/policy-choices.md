@@ -711,6 +711,12 @@
     [staff profiles](staff-profiles.md), items 25a and 48a. They decide in
     the staff interface alone: the OPAC, the API and SIP2 change no staff
     account and sign no staff member in by password.
+43. **The closed OPAC** (evolution roadmap item `W4-07`). The row of the domain
+    `opac` has one more column (migration 318), empty at first:
+    `opac.portal.maintenance` (Koha: `OpacMaintenance`, no), in the group "OPAC".
+    It has no key in the file, and its permission is **system**. The switch brings
+    it only when it is off. Its effect is in
+    [maintenance](../opac/maintenance.md).
 
 ## 2. Koha origins
 

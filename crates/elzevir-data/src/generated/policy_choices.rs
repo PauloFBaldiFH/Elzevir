@@ -2019,6 +2019,28 @@ const PATRON_DETAILS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac],
 };
 
+/// `opac.portal.maintenance`.
+const MAINTENANCE: ChoiceInfo = ChoiceInfo {
+    key: "opac.portal.maintenance",
+    domain: ChoiceDomain::Opac,
+    column: "maintenance",
+    value: ChoiceType::Boolean {
+        koha_default: false,
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["OpacMaintenance"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-portal",
+    question: "choice-opac-maintenance",
+    search_words: "choice-opac-maintenance-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Opac],
+};
+
 /// `staff.accounts.protect_system_accounts`.
 const PROTECT_SYSTEM_ACCOUNTS: ChoiceInfo = ChoiceInfo {
     key: "staff.accounts.protect_system_accounts",
@@ -2236,6 +2258,8 @@ pub enum ChoiceKey {
     PasswordChange,
     /// `opac.account.patron_details`.
     PatronDetails,
+    /// `opac.portal.maintenance`.
+    Maintenance,
     /// `staff.accounts.protect_system_accounts`.
     ProtectSystemAccounts,
     /// `staff.accounts.record_sign_ins`.
@@ -2244,7 +2268,7 @@ pub enum ChoiceKey {
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 88] = [
+    pub const ALL: [Self; 89] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2331,6 +2355,7 @@ impl ChoiceKey {
         Self::ApproveDetails,
         Self::PasswordChange,
         Self::PatronDetails,
+        Self::Maintenance,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
     ];
@@ -2427,6 +2452,7 @@ impl ChoiceKey {
             Self::ApproveDetails => &APPROVE_DETAILS,
             Self::PasswordChange => &PASSWORD_CHANGE,
             Self::PatronDetails => &PATRON_DETAILS,
+            Self::Maintenance => &MAINTENANCE,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,
         }

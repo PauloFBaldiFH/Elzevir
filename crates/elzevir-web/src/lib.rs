@@ -192,6 +192,7 @@ mod opac_hosts;
 mod opac_language;
 mod opac_lists;
 mod opac_loan_note;
+mod opac_maintenance;
 mod opac_on_order;
 mod opac_password_change;
 mod opac_privacy;
@@ -1950,6 +1951,10 @@ fn layered(routes: Router<AppState>, state: AppState) -> Router {
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),
             opac_password_change::gate,
+        ))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            opac_maintenance::gate,
         ))
         // Inside the header's layer, so the pages it writes get the header too.
         .layer(axum::middleware::from_fn_with_state(

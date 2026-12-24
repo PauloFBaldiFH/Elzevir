@@ -2441,9 +2441,8 @@
       "nota": "The patron signs in with the card number (patron-account.md, item 5). Accepting the e-mail or the ID number, with the label that matches, becomes a choice of the group of the OPAC."
     },
     "OpacMaintenance": {
-      "destino": "planejada",
-      "item": "W4-07",
-      "nota": "While the program is updated the OPAC does not answer. A page that says so comes with the update that warns people first."
+      "destino": "escolha",
+      "nota": "`opac.portal.maintenance` of data/elzevir/policy-choices.json (docs/specs/opac/maintenance.md), set under Administration > Policy choices. The switch does not bring an OPAC that Koha kept closed; it brings the text of OpacMaintenanceNotice."
     },
     "OPACMandatoryHoldDates": {
       "destino": "planejada",

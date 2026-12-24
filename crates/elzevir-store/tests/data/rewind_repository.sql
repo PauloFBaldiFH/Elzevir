@@ -1,3 +1,5 @@
+-- Undo migration 318 (the closed OPAC: its column goes with `opac_account_settings`, and
+-- the rebuilt `contents` is dropped, below).
 -- Undo migration 317 (what each account saw of what changed).
 DROP TRIGGER staff_account_starts_at_version;
 DROP TABLE staff_changes_seen;

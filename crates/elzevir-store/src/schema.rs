@@ -1325,6 +1325,10 @@ const MIGRATIONS: &[&str] = &[
     include_str!("what_changed.sql"),
     // 317: what each account saw of it (what-changed.md, items 12 and 13).
     include_str!("changes_seen.sql"),
+    // 318: the place of the blocks of the closed OPAC, and whether it is closed
+    // (maintenance.md, items 1 and 3), a column added by
+    // `circulation_settings::add_maintenance_column`.
+    include_str!("maintenance_blocks.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1520,6 +1524,9 @@ const HOLD_SUBJECTS_VERSION: i64 = 310;
 const RENEWED_NOTICE_VERSION: i64 = 312;
 /// The migration of the languages of the OPAC (W4-10).
 const OPAC_LANGUAGES_VERSION: i64 = 313;
+
+/// The migration that adds whether the OPAC is closed for maintenance.
+const OPAC_MAINTENANCE_VERSION: i64 = 318;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1831,6 +1838,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_hold_subject_columns(connection)?;
         }
         OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
+        OPAC_MAINTENANCE_VERSION => {
+            crate::circulation_settings::add_maintenance_column(connection)?;
+        }
         _ => {}
     }
     Ok(())
