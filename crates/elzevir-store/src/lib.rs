@@ -332,6 +332,7 @@ mod vendors;
 mod versioned;
 mod waiting_holds;
 mod worklist;
+mod write_refusals;
 mod writer;
 
 pub use backup::{
@@ -465,6 +466,11 @@ impl<H: CommandHandler> Store<H> {
     /// Fails if a read fails.
     pub fn digest(&self) -> Result<String, StoreError> {
         self.readers.read(digest::database)
+    }
+
+    /// How the write queue has been since the store opened.
+    pub(crate) fn queue(&self) -> &writer::QueueWatch {
+        self.writer.watch()
     }
 
     /// The read-only connection pool.

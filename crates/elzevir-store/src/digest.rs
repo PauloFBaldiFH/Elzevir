@@ -115,7 +115,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'loans', 'returned_loans', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits',
                             'patron_restrictions', 'patron_messages', 'patron_batch_rows', 'restriction_types', 'account_lines', 'account_offsets', 'patron_payment_methods',
                             'holds', 'ended_holds', 'overdue_notice_rules',
-                            'notices', 'notice_items', 'notice_suggestions', 'notice_serial_issues', 'notice_cancelled_holds', 'notice_payments', 'notice_payment_lines', 'notice_placed_holds', 'notice_loan_notes', 'loan_notes', 'daily_runs', 'task_runs',
+                            'notices', 'notice_items', 'notice_suggestions', 'notice_serial_issues', 'notice_cancelled_holds', 'notice_payments', 'notice_payment_lines', 'notice_placed_holds', 'notice_loan_notes', 'loan_notes', 'daily_runs', 'task_runs', 'write_refusals',
                             'hold_notice_preferences', 'due_notice_preferences', 'notice_texts', 'notice_short_texts',
                             'telegram_links', 'telegram_offset', 'patron_relationships', 'patron_guarantors',
                             'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests', 'patron_erasure_requests', 'patron_policy_answers',
