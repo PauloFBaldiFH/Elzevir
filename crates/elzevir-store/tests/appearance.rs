@@ -23,6 +23,7 @@ use elzevir_app::content_images::{ImageBytes, ImageId, unused_before};
 use elzevir_app::contents::{ContentCommand, ContentLibrary, ContentOutput};
 use elzevir_app::record_lists::ListId;
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Timestamp;
 
@@ -286,6 +287,48 @@ fn the_carousel_is_saved_over_the_version_read_and_needs_a_published_library_lis
         .collect::<Result<_, _>>()
         .unwrap();
     assert_eq!(kinds.len(), 1);
+}
+
+/// docs/specs/opac/language.md, item 15.
+#[test]
+fn the_languages_are_saved_over_the_version_read() {
+    let (_dir, store, db) = institution();
+    let before = store.appearance().unwrap();
+    assert_eq!(before.languages, None);
+    assert_eq!(before.language_selector, LanguageSelector::Both);
+    let both = OpacLanguages::of(&[Language::Portuguese, Language::English]).unwrap();
+    let save = |actor, row_version| {
+        AppearanceSettings::change(
+            &store,
+            actor,
+            AppearanceCommand::Languages {
+                languages: both.clone(),
+                selector: LanguageSelector::Footer,
+                row_version,
+            },
+        )
+    };
+    assert!(matches!(
+        save(CLERK, before.row_version),
+        Err(AppearanceError::Unavailable(_))
+    ));
+    assert_eq!(save(ADMIN, before.row_version), Ok(AppearanceOutput::Done));
+    let after = store.appearance().unwrap();
+    assert_eq!(after.languages, Some(both.clone()));
+    assert_eq!(after.language_selector, LanguageSelector::Footer);
+    assert_eq!(after.row_version, before.row_version + 1);
+    assert_eq!((after.name, after.accent), (before.name, before.accent));
+    assert_eq!(
+        save(ADMIN, before.row_version),
+        Err(AppearanceError::Refused(AppearanceRefusal::Stale))
+    );
+    for sql in [
+        "UPDATE appearance SET opac_languages = ''",
+        "UPDATE appearance SET language_selector = 'side'",
+        "UPDATE appearance SET language_selector = NULL",
+    ] {
+        assert!(db.execute(sql, []).is_err(), "{sql}");
+    }
 }
 
 #[test]
