@@ -1,3 +1,5 @@
+-- Undo migration 308 (the history of the server's tasks).
+DROP TABLE task_runs;
 -- Undo migration 307 (what enters without a purchase).
 DROP TRIGGER gift_notes_erased;
 DROP TABLE item_sources;
