@@ -13,7 +13,7 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 3. **The Item gets the lost status of claims**, a number the library chooses (Koha: `ClaimReturnedLostValue`), unless it already has a lost status, which is kept. With none chosen it gets 1, so claims work in a new library; Koha offers no claims until a number is chosen. That takes it out of what looks for books on loan: the OPAC shows it unavailable, and overdue notices and daily fines pass over it. The run that declares long overdue Items lost passes over it too while the claim is open: the claim has a term of its own (item 12).
 4. **The fine stops at the claim.** Nothing is added for the days after it: the daily run passes over a lost Item, and a check-in does not calculate the fine of one. What the last run had posted stays owed. A loan already late when it is claimed and never reached by the daily run owes no fine.
 5. **The charge for the loss** follows the library's choice: never at the claim, always, or asked each time (Koha's default). When charged, the fine posted so far becomes `LOST`, and the patron is charged the processing fee and the replacement price, as in lost-items.md, item 4, never twice for the same loan. The library's choices about a lost Item (lost-items.md, item 4: whether it charges, and whether it forgives the fine) hold here too, as in Koha, whose `claim_returned` calls `LostItem`. The loan stays open here too.
-6. **Paying the charge ends the loan** when nothing of the `LOST` debit is left to pay, whether by payment or write-off (Koha: `onpayment` in `MarkLostItemsAsReturned`). The claim stays open: the book is still looked for.
+6. **Paying the charge ends the loan** when nothing of the `LOST` debit is left to pay, whether by payment or write-off (Koha: `onpayment` in `MarkLostItemsAsReturned`). The claim stays open: the book is still looked for. A loan that ends so, or when the Item is found, may end the restriction of an overdue notice, as a return does (notices.md, item 17a).
 7. **An earlier charge for the loss** on the same loan can be given back when claiming, by the rules and the terms of a finding (lost-items.md, items 10 to 16), without the Item being found.
 
 ### The two outcomes (part 2)
@@ -49,6 +49,12 @@ A patron says a book on loan was already returned, and it is not on the shelf. E
 24. **Settling one** offers only what still applies: an open claim may be given up, choosing the lost status the Item gets, or withdrawn while the loan is open; one found may be said to have been brought by the patron. The lost statuses offered are the ones the library named, without the one that means "claimed", unless there is no other. To say the book was found there is no button: checking it in does it.
 25. **On the record**, a loan with an open claim says so where the others offer the link, and a line says how many claims the patron made and how many are open. Withdrawn ones do not count (item 15).
 26. After a change the browser goes back to the page's address, which says once what was done and what was charged, forgiven or given back, so a reload repeats nothing ([barcode-scan](../catalog/barcode-scan.md), item 31).
+
+### Looking for the book (part 5)
+
+27. `GET /equipe/circulacao/alegacoes` lists the Items of the open claims, so that somebody walks the shelves with it. It is of the session's active branch, by the branch each Item should be at, and an institution without branches lists everything. A claim on a loan that ended by payment is on it while it is open (item 5): the book is still looked for. One settled leaves the list, and so does one whose Item was deleted.
+28. The order is that of the shelves: shelving location by name, then call number by the contract of [shelf order](../catalog/shelf-order.md), read as Dewey as in the inventory (Koha has no such list). What the scheme does not place comes after what it does, and an Item with no location or no call number comes last. Fifty rows a page, with the total.
+29. It shows the location, the call number, the title, the barcode, which opens the Item's status page for staff who may use it, and the day of the claim. **No patron**, neither name nor link, and not the note, which may name somebody. It needs the permission to operate the desk. The Circulation hub counts it at the active branch and leads to it.
 
 ## 2. Edge cases
 

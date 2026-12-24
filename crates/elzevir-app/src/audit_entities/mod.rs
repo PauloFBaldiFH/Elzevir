@@ -589,6 +589,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         }
         CatalogCommand::ChangeSavedList(_)
         | CatalogCommand::ChangeSavedSearch(_)
+        | CatalogCommand::ChangeTemplate(_)
         | CatalogCommand::NameCodes(_)
         | CatalogCommand::NameKohaPlaces(_)
         | CatalogCommand::SetTypeTranslations(_) => return Touched::Nothing(Untouched::NoHistory),
