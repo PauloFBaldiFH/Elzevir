@@ -42,9 +42,13 @@
     {% endfor %}
   </nav>
   <p class="form-hint call-audit-empty"{% if !rows.is_empty() %} hidden{% endif %}>{{ t.get("call-audit-empty") }}</p>
-  <div class="call-audit-table"{% if rows.is_empty() %} hidden{% endif %}>
+  <form method="post" action="/equipe/acervo/exemplares/lote/conferencia" class="call-audit-table call-audit-picks"{% if rows.is_empty() %} hidden{% endif %}>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="profile" value="{{ profile }}">
   {% include "call_audit_table.html" %}
-  </div>
+    <p class="form-hint" id="call-kept-hint">{{ t.get("call-kept-open-hint") }}</p>
+    <div class="call-kept-buttons"><button type="submit" class="quiet" aria-describedby="call-kept-hint">{{ t.get("call-kept-open") }}</button></div>
+  </form>
   <p class="form-hint call-audit-more" hidden></p>
   <p><a class="currency-link" href="{{ file_url }}" download data-no-prefetch>{{ t.get("call-audit-download-whole") }}</a></p>
   {% if !pin.is_empty() %}<p class="form-hint">{{ t.get_with("call-audit-pin", "mark", pin) }}</p>{% endif %}
