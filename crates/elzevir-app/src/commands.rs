@@ -271,6 +271,9 @@ pub enum StaffCommand {
     ActiveBranch(crate::staff::ActiveBranchChanged),
     /// An account saved its own navigation (docs/specs/interface/personal-navigation.md).
     Navigation(crate::staff_navigation::NavigationSaved),
+    /// An account saved its interface preferences
+    /// (docs/specs/interface/account-preferences.md).
+    Preferences(crate::staff_preferences::PreferencesSaved),
     /// An account saw what changed up to a version.
     ChangesSeen(crate::what_changed::ChangesSeen),
 }
@@ -461,6 +464,8 @@ pub enum WriteOutput {
     ActiveBranchRecorded,
     /// An account's own navigation was stored.
     NavigationSaved,
+    /// An account's interface preferences were stored.
+    PreferencesSaved,
     /// The switch report is in the audit log.
     KohaSwitchReportRecorded,
     /// The report before the switch is in the audit log.
@@ -605,6 +610,9 @@ pub enum WriteRefusal {
     /// The account saved its navigation elsewhere after this form was drawn.
     #[error("the navigation was saved elsewhere meanwhile")]
     NavigationChanged,
+    /// The account saved its preferences elsewhere after this form was drawn.
+    #[error("the preferences were saved elsewhere meanwhile")]
+    PreferencesChanged,
     /// The staff account that sent the command lacks the permission it needs
     /// (docs/specs/operations/staff-profiles.md, item 11).
     #[error("this staff account lacks the `{}` permission", .0.as_str())]
@@ -888,6 +896,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::SignedIn(_) => "staff.signed_in",
         StaffCommand::ActiveBranch(_) => "staff.active_branch",
         StaffCommand::Navigation(_) => "staff.navigation",
+        StaffCommand::Preferences(_) => "staff.preferences",
         StaffCommand::ChangesSeen(_) => "staff.changes_seen",
         StaffCommand::Profile(command) => command.kind(),
     }
@@ -936,9 +945,9 @@ impl WriteCommand {
                 Some(lines.len())
             }
             // Which patron had which Item stays out of the audit log (lgpd.md, item 38).
-            Self::Patrons(PatronCommand::MigrateKohaCirculation(batch)) => {
-                Some(batch.loans.len() + batch.holds.len() + batch.transfers.len())
-            }
+            Self::Patrons(PatronCommand::MigrateKohaCirculation(batch)) => Some(
+                batch.loans.len() + batch.holds.len() + batch.transfers.len() + batch.claims.len(),
+            ),
             // The values say something about their patrons (lgpd.md, item 5).
             Self::Patrons(PatronCommand::MigrateKohaAttributes(batch)) => Some(batch.values.len()),
             Self::Patrons(PatronCommand::MigrateKohaHistory(batch)) => {
@@ -1251,11 +1260,13 @@ impl WriteCommand {
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
             // Koha: any staff member changes the library of their own session
             // (`changelibrary`); the account sends it for itself.
-            // An account's own navigation is its own too (personal-navigation.md, item 1).
+            // An account's own navigation is its own too (personal-navigation.md, item 1),
+            // and so are its preferences (account-preferences.md, item 1).
             Self::Staff(
                 StaffCommand::ActiveBranch(_)
                 | StaffCommand::SignedIn(_)
                 | StaffCommand::Navigation(_)
+                | StaffCommand::Preferences(_)
                 | StaffCommand::ChangesSeen(_),
             ) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
@@ -1580,6 +1591,8 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         | CirculationCommand::StaffRestriction(
             StaffRestrictionCommand::Place(_) | StaffRestrictionCommand::Lift(_),
         ) => Permission::ManageRestrictions,
+        // Koha: `borrowers.edit_borrowers`, which here is a permission of its own.
+        CirculationCommand::Discharge(_) => Permission::IssueDischarges,
         // Koha: `reserveforothers`.
         CirculationCommand::PlaceHold(_)
         | CirculationCommand::CancelHold(_)
@@ -1618,14 +1631,18 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::ChangeCalendar(_)
         | CirculationCommand::SetStartingRules { .. }
         | CirculationCommand::SetTransferLimits(_)
+        | CirculationCommand::ChangeDeskStatus(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }
         | CirculationCommand::ForgetReturnClaims { .. }
         | CirculationCommand::AutoRenew { .. } => Permission::CirculationPolicy,
-        // Koha: `parameters.manage_auth_values`, where `PAYMENT_TYPE` is.
-        CirculationCommand::ChangePaymentMethod(_) => Permission::MoneyPolicy,
+        // Koha: `parameters.manage_auth_values`, where `PAYMENT_TYPE` is, and
+        // `parameters.manage_itemtypes`, where the default replacement cost is.
+        CirculationCommand::ChangePaymentMethod(_) | CirculationCommand::SetLossCharge(_) => {
+            Permission::MoneyPolicy
+        }
         // Koha: `tools.edit_notices` and `edit_notice_status_triggers`.
         CirculationCommand::SetOverdueNoticeRule(_)
         | CirculationCommand::SetNoticeText { .. }

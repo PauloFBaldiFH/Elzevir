@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Tables of a statement, each under an alias, and the rows a relation leads to.
 
+use std::collections::BTreeSet;
+
 use elzevir_domain::acquisitions::totals::FundValues;
 use jiff::civil::Date;
 
@@ -130,14 +132,11 @@ impl<'a> Builder<'a> {
     }
 
     /// The statement, unless a field in it is not for this account.
-    pub(super) fn finish(self, sql: String) -> Result<Statement, CompileError> {
-        self.refused.map_or(
-            Ok(Statement {
-                sql,
-                values: self.values,
-            }),
-            Err,
-        )
+    pub(super) fn finish(self, sql: &str) -> Result<Statement, CompileError> {
+        // Asking only whether a value is there does not read what was bound to work it out, and
+        // the database refuses more values than the statement has parameters.
+        let (sql, values) = only_read(sql, self.values);
+        self.refused.map_or(Ok(Statement { sql, values }), Err)
     }
 
     /// Notes a field the statement uses, shown or not: a filter tells about it as well.
@@ -186,8 +185,20 @@ impl<'a> Builder<'a> {
         let columns = match (self.rules.scope)(entity) {
             Scope::Institution => return None,
             Scope::GrantedBranch(columns) => columns,
+            Scope::PartOf(whole) => return Some(self.part_of(entity, alias, whole)),
             Scope::NamedFund(column) => return Some(self.named_fund(alias, column)),
         };
+        let of: Vec<_> = (columns.iter())
+            .map(|column| self.of_granted(&format!("{alias}.{column}")))
+            .collect();
+        Some(match of.as_slice() {
+            [one] => one.clone(),
+            several => format!("({})", several.join(" OR ")),
+        })
+    }
+
+    /// Whether this is the number of a branch granted to the account for reports.
+    fn of_granted(&mut self, branch: &str) -> String {
         let branches = if let Some(known) = &self.branches {
             known.clone()
         } else {
@@ -195,14 +206,12 @@ impl<'a> Builder<'a> {
             let list = self.bind(Bound::Text(list.to_string()));
             self.branches.insert(list).clone()
         };
-        let of: Vec<_> = columns
-            .iter()
-            .map(|column| format!("{alias}.{column} IN (SELECT value FROM json_each({branches}))"))
-            .collect();
-        Some(match of.as_slice() {
-            [one] => one.clone(),
-            several => format!("({})", several.join(" OR ")),
-        })
+        format!("{branch} IN (SELECT value FROM json_each({branches}))")
+    }
+
+    /// The same, as a value of its own.
+    pub(super) fn granted(&mut self, branch: &str) -> String {
+        format!("({})", self.of_granted(branch))
     }
 
     /// What keeps rows to those of the funds the account may use.
@@ -215,6 +224,26 @@ impl<'a> Builder<'a> {
             self.funds.insert(list).clone()
         };
         format!("{alias}.{column} IN (SELECT value FROM json_each({funds}))")
+    }
+
+    /// What keeps rows to those that are part of a row the account may read.
+    fn part_of(&mut self, entity: &'static Entity, alias: &str, whole: &str) -> String {
+        // The test of the model finds every relation declared so.
+        let Some((relation, Link::Column(column))) =
+            (entity.relation(whole)).map(|relation| (relation, relation.link))
+        else {
+            return "0".to_owned();
+        };
+        let target = relation.target.entity();
+        let whole = self.alias();
+        let within = self
+            .scope(target, &whole)
+            .map_or_else(String::new, |scope| format!(" AND {scope}"));
+        format!(
+            "(EXISTS (SELECT 1 FROM {table} {whole} WHERE {whole}.{key} = {alias}.{column}{within}))",
+            table = rows(target, None),
+            key = target.identifier(),
+        )
     }
 
     /// Binds a value and returns its parameter.
@@ -263,7 +292,15 @@ impl<'a> Builder<'a> {
             (Stored::Table(_), Some((column, key))) => Some(format!("{alias}.{column} = {key}")),
             _ => None,
         };
-        let within = belongs.into_iter().chain(self.scope(entity, &alias));
+        let scope = match (of, (self.rules.scope)(entity)) {
+            // Whoever reads the row of the list reads what is part of it.
+            (Some(_), Scope::PartOf(_)) => {
+                self.open(entity);
+                None
+            }
+            _ => self.scope(entity, &alias),
+        };
+        let within = belongs.into_iter().chain(scope);
         From {
             within: within.reduce(|belongs, scope| format!("{belongs} AND {scope}")),
             tables: vec![format!("{} {alias}", rows(entity, of))],
@@ -366,4 +403,28 @@ pub(super) fn rows(entity: &Entity, of: Option<(&str, &str)>) -> String {
         })
         .collect();
     format!("({})", arms.join(" UNION ALL "))
+}
+
+/// The statement with only the values it reads, each under its new number. Texts from outside
+/// are always values, so no other question mark is in it.
+fn only_read(sql: &str, values: Vec<Bound>) -> (String, Vec<Bound>) {
+    // Each piece after the first starts with the number of a parameter.
+    let mut pieces = sql.split('?');
+    let mut text = pieces.next().unwrap_or_default().to_owned();
+    let pieces: Vec<(usize, &str)> = pieces
+        .filter_map(|piece| {
+            let end = piece.find(|next: char| !next.is_ascii_digit());
+            let (number, rest) = piece.split_at(end.unwrap_or(piece.len()));
+            Some((number.parse().ok()?, rest))
+        })
+        .collect();
+    let read: BTreeSet<_> = pieces.iter().map(|(number, _)| *number).collect();
+    for (number, rest) in pieces {
+        text.push('?');
+        text.push_str(&read.range(..=number).count().to_string());
+        text.push_str(rest);
+    }
+    let values = (1..).zip(values);
+    let values = values.filter_map(|(number, value)| read.contains(&number).then_some(value));
+    (text, values.collect())
 }

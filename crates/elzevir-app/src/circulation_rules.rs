@@ -3,7 +3,7 @@
 
 pub use elzevir_data::RuleKind;
 use elzevir_domain::account::{ManualKind, Reduction};
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, PolicyId};
 use elzevir_domain::circulation_rules::{
     CirculationRule, RuleEffect, RuleScopeKey, RuleValueError, charges_or_blocks, checked_value,
     rule_effect,
@@ -91,6 +91,8 @@ pub enum CirculationCommand {
     /// Records what a patron says they already returned, or how that ended
     /// (docs/specs/circulation/return-claims.md).
     ReturnClaim(crate::return_claims::ReturnClaimCommand),
+    /// States that a patron owes nothing (docs/specs/circulation/discharge.md).
+    Discharge(crate::discharges::DischargeCommand),
     /// Says that an Item of the list of holds to pull is not on the shelf
     /// (docs/specs/circulation/holds-to-pull.md, item 10).
     NotOnShelf(crate::holds_to_pull::NotOnShelf),
@@ -101,6 +103,12 @@ pub enum CirculationCommand {
     /// Replaces the branch transfer limits of a policy (docs/specs/circulation/transfers.md,
     /// item 10).
     SetTransferLimits(crate::transfers::TransferLimitsChange),
+    /// Replaces what a policy says of its lost Items (docs/specs/circulation/lost-items.md,
+    /// item 4a).
+    SetLossCharge(crate::loss_charges::LossChargeChange),
+    /// Changes a rule of the status an Item gets when it passes the desk
+    /// (docs/specs/circulation/lost-items.md, item 2a).
+    ChangeDeskStatus(crate::desk_statuses::DeskStatusChange),
     /// Places a hold (docs/specs/circulation/holds.md).
     PlaceHold(HoldRequest),
     /// Cancels a hold (docs/specs/circulation/holds.md).
@@ -309,6 +317,7 @@ impl CirculationCommand {
             Self::SetHoldAside(aside) => Some(aside.desk),
             Self::Transfer(request) => Some(request.from),
             Self::ReturnClaim(command) => Some(command.desk()),
+            Self::Discharge(command) => Some(command.desk()),
             _ => None,
         }
     }
@@ -352,10 +361,13 @@ impl CirculationCommand {
             Self::ChangePaymentMethod(_) => "circ.change_payment_method",
             Self::SetItemStatus(_) => "circ.set_item_status",
             Self::ReturnClaim(command) => command.kind(),
+            Self::Discharge(command) => command.kind(),
             Self::NotOnShelf(_) => "circ.not_on_shelf",
             Self::Transfer(_) => "circ.transfer",
             Self::CancelTransfer(_) => "circ.cancel_transfer",
             Self::SetTransferLimits(_) => "circ.set_transfer_limits",
+            Self::SetLossCharge(_) => "circ.set_loss_charge",
+            Self::ChangeDeskStatus(_) => "circ.change_desk_status",
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
             Self::CancelHold(_) => "circ.cancel_hold",
@@ -570,6 +582,10 @@ pub enum CirculationOutput {
     TransferCancelled,
     /// A policy's branch transfer limits were replaced.
     TransferLimitsSet,
+    /// What a policy says of its lost Items was replaced.
+    LossChargeSet,
+    /// A rule of the status an Item gets at the desk was changed.
+    DeskStatusChanged,
     /// A hold was placed.
     HoldPlaced(HoldPlaced),
     /// A hold was cancelled.
@@ -601,6 +617,8 @@ pub enum CirculationOutput {
     ItemStatusChanged(crate::item_status::ItemStatusChanged),
     /// A claim was made or settled.
     ReturnClaim(Box<crate::return_claims::ClaimDone>),
+    /// The statement issued.
+    Discharge(crate::discharges::DischargeId),
     /// What saying that an Item is not on the shelf did.
     NotOnShelf(crate::holds_to_pull::NotOnShelfDone),
     /// Settled claims were erased.
@@ -791,6 +809,12 @@ pub enum CirculationRefusal {
     /// The credits were not used.
     #[error(transparent)]
     UseCredits(#[from] UseCreditsRefusal),
+    /// What a policy says of its lost Items was refused.
+    #[error(transparent)]
+    LossCharge(#[from] crate::loss_charges::LossChargeRefusal),
+    /// A rule of the status an Item gets at the desk was refused.
+    #[error(transparent)]
+    DeskStatus(#[from] crate::desk_statuses::DeskStatusRefusal),
     /// The register of payment methods was not changed.
     #[error(transparent)]
     PaymentMethod(#[from] crate::patron_payment_methods::PaymentMethodRefusal),
@@ -815,6 +839,9 @@ pub enum CirculationRefusal {
     /// A claim was not made or not settled.
     #[error(transparent)]
     ReturnClaim(#[from] crate::return_claims::ReturnClaimRefusal),
+    /// The statement that a patron owes nothing was refused.
+    #[error(transparent)]
+    Discharge(#[from] crate::discharges::DischargeRefusal),
     /// Saying that an Item is not on the shelf was refused.
     #[error(transparent)]
     NotOnShelf(#[from] crate::holds_to_pull::NotOnShelfRefusal),
@@ -871,6 +898,8 @@ impl CirculationRefusal {
             Self::Manual(refusal) => refusal.message_key(),
             Self::Reduce(refusal) => refusal.message_key(),
             Self::UseCredits(refusal) => refusal.message_key(),
+            Self::LossCharge(refusal) => refusal.message_key(),
+            Self::DeskStatus(refusal) => refusal.message_key(),
             Self::PaymentMethod(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
             Self::Transfer(refusal) => refusal.message_key(),
@@ -889,6 +918,7 @@ impl CirculationRefusal {
             Self::Restriction(refusal) => refusal.message_key(),
             Self::ItemStatus(refusal) => refusal.message_key(),
             Self::ReturnClaim(refusal) => refusal.message_key(),
+            Self::Discharge(refusal) => refusal.message_key(),
             Self::NotOnShelf(refusal) => refusal.message_key(),
             Self::Resend(refusal) => refusal.message_key(),
             Self::LoanNote(refusal) => refusal.message_key(),
@@ -977,6 +1007,27 @@ pub trait RuleBook: Send + Sync {
         change: RuleChange,
     ) -> Result<CirculationOutput, CirculationDeskError>;
 
+    /// What `policy` says of its lost Items (docs/specs/circulation/lost-items.md, item 4a).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn loss_charge(
+        &self,
+        policy: PolicyId,
+    ) -> Result<crate::loss_charges::LossCharge, CirculationDeskError>;
+
+    /// Runs `circ.set_loss_charge` as `actor`.
+    ///
+    /// # Errors
+    ///
+    /// [`CirculationDeskError::Refused`] with the refusal, or why storage failed.
+    fn set_loss_charge(
+        &self,
+        actor: StaffId,
+        change: crate::loss_charges::LossChargeChange,
+    ) -> Result<CirculationOutput, CirculationDeskError>;
+
     /// The overdue notice rules and the hold notice preferences.
     ///
     /// # Errors
@@ -999,7 +1050,6 @@ pub trait RuleBook: Send + Sync {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use elzevir_domain::catalog::PolicyId;
 
     fn change(values: &[(&str, Option<&str>)]) -> RuleChange {
         RuleChange {

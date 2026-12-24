@@ -15,6 +15,7 @@ use elzevir_app::koha_migration::{
 };
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
 use elzevir_app::restrictions::MAX_REASON_CHARS;
+use elzevir_app::return_claims::MAX_NOTE_CHARS;
 
 use elzevir_store::ElzevirStore;
 
@@ -345,6 +346,7 @@ pub(crate) const fn circulation_leftover(why: CirculationLeftover) -> &'static s
         CirculationLeftover::Record => "no record, or two, with its biblionumber",
         CirculationLeftover::Branch => "branchcode not in branches",
         CirculationLeftover::ItemOnLoan => "Item already lent to another patron",
+        CirculationLeftover::LoanEnded => "its loan ended, or did not come",
     }
 }
 
@@ -366,7 +368,7 @@ pub(crate) fn circulation_report(plan: &KohaPlan, done: &KohaCirculationMigrated
         ));
     }
     lines.push(format!(
-        "holds: {} migrated, {} left out, {} suspended, {} with a cancellation request ({} repeated requests dropped), {} queued with an end date (dropped)",
+        "holds: {} migrated, {} left out, {} suspended, {} with a cancellation request ({} repeated requests dropped), {} queued with an end date",
         done.holds,
         holds_left.len(),
         plan.suspended_holds,
@@ -385,6 +387,7 @@ pub(crate) fn circulation_report(plan: &KohaPlan, done: &KohaCirculationMigrated
         done.already_migrated
     ));
     lines.extend(transfer_lines(plan, done));
+    lines.extend(claim_lines(plan, done));
     let mut text = lines.join("\n");
     text.push('\n');
     text
@@ -415,6 +418,27 @@ fn transfer_lines(plan: &KohaPlan, done: &KohaCirculationMigrated) -> Vec<String
         lines.push(format!(
             "  branchtransfer_id {number}: {}",
             transfer_leftover(*why)
+        ));
+    }
+    lines
+}
+
+/// The open return claims, by Koha's numbers only (return-claims.md, item 31).
+fn claim_lines(plan: &KohaPlan, done: &KohaCirculationMigrated) -> Vec<String> {
+    let mut left = plan.claims_left.clone();
+    left.extend(done.claims_left.iter().copied());
+    left.sort_unstable();
+    let mut lines = vec![format!(
+        "open return claims: {} migrated, {} already migrated, {} left out, {} notes cut to {MAX_NOTE_CHARS} characters",
+        done.claims,
+        done.claims_existing,
+        left.len(),
+        plan.claim_notes_cut
+    )];
+    for (number, why) in &left {
+        lines.push(format!(
+            "  return_claims.id {number}: {}",
+            circulation_leftover(*why)
         ));
     }
     lines

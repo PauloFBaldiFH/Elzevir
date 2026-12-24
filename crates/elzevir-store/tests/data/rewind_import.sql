@@ -1,11 +1,37 @@
--- Undo migration 334 (the closed OPAC: its column goes with `opac_account_settings`, and
+-- Undo migration 342 (the closed OPAC: its column goes with `opac_account_settings`, and
 -- the rebuilt `contents` is dropped, below).
--- Undo migration 333 (what each account saw of what changed).
+-- Undo migration 341 (what each account saw of what changed).
 DROP TRIGGER staff_account_starts_at_version;
 DROP TABLE staff_changes_seen;
--- Undo migration 332 (what each version of the installation had).
+-- Undo migration 340 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;
+-- Undo migration 339 (the days of a hold).
+ALTER TABLE circulation_settings DROP COLUMN later_day;
+ALTER TABLE circulation_settings DROP COLUMN patrons_choose_later_day;
+ALTER TABLE circulation_settings DROP COLUMN required_days;
+ALTER TABLE circulation_settings DROP COLUMN count_days_ahead;
+ALTER TABLE circulation_settings DROP COLUMN later_day_blocks_renewal;
+ALTER TABLE holds DROP COLUMN starts_on;
+ALTER TABLE circulation_settings DROP COLUMN default_end;
+ALTER TABLE circulation_settings DROP COLUMN default_end_after;
+ALTER TABLE circulation_settings DROP COLUMN default_end_unit;
+ALTER TABLE holds DROP COLUMN wanted_until;
+-- Undo migration 338 (each renewal of a loan).
+DROP TABLE loan_renewals;
+-- Undo migration 337 (the statements that a patron owes nothing; the columns of their choices
+-- go with `circulation_settings` below).
+DROP TABLE patron_discharges;
+-- Undo migration 336 (the interface preferences of the staff accounts).
+DROP TABLE staff_preferences;
+-- Undo migration 335 (how dates, times and amounts are written, whose columns go with
+-- `appearance` below).
+-- Undo migration 334 (the pickup branch a hold starts with).
+ALTER TABLE circulation_settings DROP COLUMN default_pickup;
+-- Undo migration 333 (the status an Item gets at the desk).
+DROP TABLE desk_status_rules;
+-- Undo migration 332 (what a circulation policy says of its lost Items).
+DROP TABLE policy_loss_charges;
 -- Undo migration 331 (the spine labels to replace).
 DROP TABLE spine_labels;
 -- Undo migration 330 (which servers records are copied from may be on the library's own network).

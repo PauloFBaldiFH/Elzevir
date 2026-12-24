@@ -202,6 +202,15 @@ impl Draw<'_> {
                 let share = measures[at]["share"] == true;
                 let draw = ["bars", "lines", "shares"][self.below(if share { 3 } else { 2 })];
                 summary["chart"] = json!({"draw": draw, "measure": at + 1});
+                let series = [
+                    (summary["across"].is_string(), "across"),
+                    (groups.len() > 1, "group"),
+                ];
+                for (given, from) in series {
+                    if given && self.below(2) == 1 {
+                        summary["chart"]["series"] = json!(from);
+                    }
+                }
             }
         }
         json!({ "summary": summary })
@@ -221,6 +230,12 @@ impl Draw<'_> {
                 _ => {}
             }
         }
+        let (measure, is) = self.measured(entity);
+        json!({"where": {"field": measure, "is": is}})
+    }
+
+    /// A measure of rows of an entity, and a test of it.
+    fn measured(&mut self, entity: EntityId) -> (Value, Value) {
         let (path, kind, _) = self.field(entity);
         let measure = self.measure(&path, kind);
         let counts = measure.get("count").or(measure.get("distinct")).is_some();
@@ -230,7 +245,7 @@ impl Draw<'_> {
             kind.answer()
         };
         let is = self.test(answer, !counts, false);
-        json!({"where": {"field": measure, "is": is}})
+        (measure, is)
     }
 
     fn measure(&mut self, path: &str, kind: Kind) -> Value {
@@ -272,7 +287,7 @@ impl Draw<'_> {
         self.parts += 1;
         let many = entity.entity().many;
         if depth < 5 && self.parts < 12 {
-            match self.below(6) {
+            match self.below(7) {
                 kind @ (0 | 1) => {
                     let parts: Vec<_> = (0..=self.below(3))
                         .map(|_| self.filter(entity, depth + 1))
@@ -287,6 +302,15 @@ impl Draw<'_> {
                         some["where"] = self.filter(many.target, depth + 1);
                     }
                     return json!({ "some": some });
+                }
+                4 if !many.is_empty() => {
+                    let many = &many[self.below(many.len())];
+                    let mut list = json!({"of": many.name});
+                    if self.below(3) > 0 {
+                        list["where"] = self.filter(many.target, depth + 1);
+                    }
+                    let (measure, is) = self.measured(many.target);
+                    return json!({"measured": {"list": list, "measure": measure, "is": is}});
                 }
                 _ => {}
             }

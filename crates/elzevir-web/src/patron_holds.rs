@@ -17,7 +17,7 @@ use elzevir_app::holds::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
-use elzevir_domain::hold::Found;
+use elzevir_domain::hold::{Found, HoldPickup};
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::RestrictionKind;
 use elzevir_web_templates::{HoldRow, HoldSuspensionAction, I18n, PatronSection, ReadingLine};
@@ -31,6 +31,22 @@ use crate::circulation::{
 use crate::patrons::shown;
 use crate::security::tokens_match;
 
+/// "from D" and "until D", for a hold not yet waiting that has a first day or ends by itself
+/// (holds.md, items 3b and 9a); a waiting one says its last day where it stands.
+pub(crate) fn days(t: &I18n, hold: &PatronHold) -> Option<String> {
+    if hold.found == Some(Found::Waiting) {
+        return None;
+    }
+    let first = hold.starts_on.map(|day| ("holds-starts", day));
+    let last = hold.expires_on.map(|day| ("holds-ends", day));
+    let words: Vec<String> = [first, last]
+        .into_iter()
+        .flatten()
+        .map(|(key, day)| t.get_with(key, "date", &shown(t, day)))
+        .collect();
+    (!words.is_empty()).then(|| words.join(" · "))
+}
+
 /// The patron's holds as shown.
 pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
     holds
@@ -40,6 +56,7 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold]) -> Vec<HoldRow> {
             title: hold.title.clone(),
             barcode: hold.barcode.clone(),
             pickup: hold.pickup.clone(),
+            days: days(t, hold),
             day: shown(t, hold.placed_on),
             status: if hold.giving_up == GivingUp::Asked {
                 format!("{} · {}", status(t, hold), t.get("holds-asked-to-cancel"))
@@ -207,12 +224,69 @@ pub(crate) async fn set_aside(
     checkin_answer(&state, (&headers, &session), (desk, returns), line).await
 }
 
+/// The pickup branch the hold form asked for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Pickup {
+    /// This one.
+    Branch(BranchId),
+    /// The one of the Item, which only its barcode tells: its home, or where it is.
+    OfItem(HoldPickup),
+}
+
+/// The value the form sends for a pickup branch that comes from the Item (holds.md, item 3a).
+pub(crate) const fn pickup_of_item(choice: HoldPickup) -> Option<(&'static str, &'static str)> {
+    match choice {
+        HoldPickup::Desk => None,
+        HoldPickup::ItemHome => Some(("homebranch", "holds-pickup-item-home")),
+        HoldPickup::ItemHolding => Some(("holdingbranch", "holds-pickup-item-holding")),
+    }
+}
+
+impl Pickup {
+    /// Reads the field: a branch, or one of the values of [`pickup_of_item`].
+    fn read(value: &str) -> Option<Self> {
+        match HoldPickup::from_koha(value) {
+            Some(HoldPickup::Desk) => None,
+            Some(of_item) => Some(Self::OfItem(of_item)),
+            None => value.parse().ok().map(|id| Self::Branch(BranchId(id))),
+        }
+    }
+
+    /// The branch, reading the Item where it comes from it. An unknown barcode has none:
+    /// `desk` stands in, and placing the hold refuses the barcode.
+    async fn branch(
+        self,
+        state: &AppState,
+        barcode: &str,
+        desk: Option<BranchId>,
+    ) -> Result<BranchId, CirculationDeskError> {
+        let of_item = match self {
+            Self::Branch(branch) => return Ok(branch),
+            Self::OfItem(of_item) => of_item,
+        };
+        let unavailable = |why: &str| CirculationDeskError::Unavailable(why.to_owned());
+        let Some(items) = state.item_statuses.clone() else {
+            return Err(unavailable("no Items to read"));
+        };
+        let barcode = barcode.trim().to_owned();
+        let item = tokio::task::spawn_blocking(move || items.item_at_the_desk(&barcode))
+            .await
+            .map_err(|error| unavailable(&error.to_string()))??;
+        Ok(match item {
+            Some(item) if of_item == HoldPickup::ItemHome => item.home,
+            Some(item) => item.holding,
+            None => desk.unwrap_or(BranchId(0)),
+        })
+    }
+}
+
 /// What the hold form asked for.
 enum Asked {
     Place {
         barcode: String,
         level: HoldLevel,
-        pickup: BranchId,
+        pickup: Pickup,
+        days: (Option<Date>, Option<Date>),
     },
     Cancel(HoldId, Option<CancellationReasonId>),
     Suspension(HoldId, SuspensionChange),
@@ -223,6 +297,7 @@ enum Asked {
 fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>, Asked)> {
     let (mut csrf, mut desk, mut op) = (String::new(), None, None);
     let (mut barcode, mut level, mut pickup) = (String::new(), None, None);
+    let (mut first_day, mut last_day) = (None, None);
     let mut reason = None;
     let mut until: Vec<(i64, String)> = Vec::new();
     for (name, value) in fields {
@@ -236,7 +311,11 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             "barcode" => barcode = value,
             "level" if value == "item" => level = Some(HoldLevel::Item),
             "level" if value == "record" => level = Some(HoldLevel::Record),
-            "pickup" => pickup = value.parse().ok().map(BranchId),
+            "pickup" => pickup = Pickup::read(&value),
+            // The browser sends an empty date when none was chosen.
+            "first-day" | "last-day" if value.trim().is_empty() => {}
+            "first-day" => first_day = Some(value.trim().parse::<Date>().ok()?),
+            "last-day" => last_day = Some(value.trim().parse::<Date>().ok()?),
             // The empty choice is a cancellation without a reason.
             "reason" if value.is_empty() => {}
             "reason" => reason = Some(CancellationReasonId(value.parse().ok()?)),
@@ -249,6 +328,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             barcode,
             level: level?,
             pickup: pickup?,
+            days: (first_day, last_day),
         },
         other => match other.split_once(':')? {
             ("cancel", hold) => Asked::Cancel(HoldId(hold.parse().ok()?), reason),
@@ -304,14 +384,22 @@ pub(crate) async fn change(
             barcode,
             level,
             pickup,
-        } => CirculationCommand::PlaceHold(HoldRequest {
-            patron,
-            barcode,
-            level,
-            pickup,
-            at,
-            by_patron: false,
-        }),
+            days: (from, until),
+        } => {
+            let Ok(pickup) = pickup.branch(&state, &barcode, desk).await else {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            };
+            CirculationCommand::PlaceHold(HoldRequest {
+                patron,
+                barcode,
+                level,
+                pickup,
+                from,
+                until,
+                at,
+                by_patron: false,
+            })
+        }
         Asked::Cancel(hold, reason) => CirculationCommand::CancelHold(HoldCancellation {
             patron,
             hold,
@@ -442,6 +530,7 @@ mod tests {
             barcode: None,
             pickup: pickup.to_owned(),
             placed_on: "2026-12-01".parse().unwrap(),
+            starts_on: None,
             priority: 0,
             found,
             expires_on: expires_on.map(|day| day.parse().unwrap()),
@@ -494,7 +583,11 @@ mod tests {
         };
         assert_eq!(
             (desk, level, pickup),
-            (Some(BranchId(2)), HoldLevel::Record, BranchId(1))
+            (
+                Some(BranchId(2)),
+                HoldLevel::Record,
+                Pickup::Branch(BranchId(1))
+            )
         );
         assert!(matches!(
             read_form(fields(&[("op", "cancel:7"), ("reason", "")])),

@@ -138,6 +138,16 @@ const PAST: &[(&str, E, Found)] = &[
         Id("$.Circulation.SetTransferLimits.policy"),
     ),
     (
+        "circ.set_loss_charge",
+        E::CirculationPolicy,
+        Id("$.Circulation.SetLossCharge.policy"),
+    ),
+    (
+        "circ.change_desk_status",
+        E::CirculationPolicy,
+        Id("$.Circulation.ChangeDeskStatus.Set.policy"),
+    ),
+    (
         "circ.place_hold",
         E::Patron,
         Id("$.Circulation.PlaceHold.patron"),
@@ -392,6 +402,7 @@ const PAST: &[(&str, E, Found)] = &[
     ("appearance.remove_icon", E::Settings, Fixed(APPEARANCE)),
     ("appearance.carousel", E::Settings, Fixed(APPEARANCE)),
     ("appearance.languages", E::Settings, Fixed(APPEARANCE)),
+    ("appearance.forms", E::Settings, Fixed(APPEARANCE)),
     ("appearance.migrate_koha", E::Settings, Fixed(APPEARANCE)),
     (
         "catalog_settings.save",

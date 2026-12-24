@@ -206,6 +206,16 @@ pub trait AuthoritySource: Send + Sync {
         page: u32,
     ) -> Option<SourceResult<AuthorityDraft>>;
 
+    /// As [`DraftSource::search_again`](crate::drafts::DraftSource::search_again).
+    fn search_authority_again(
+        &self,
+        server: ServerId,
+        query: &AuthorityQuery,
+        page: u32,
+    ) -> Option<SourceResult<AuthorityDraft>> {
+        self.search_one_authority(server, query, page)
+    }
+
     /// As [`DraftSource::search_each`](crate::drafts::DraftSource::search_each).
     fn search_each_authority(
         &self,

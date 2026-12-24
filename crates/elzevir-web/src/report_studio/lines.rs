@@ -5,10 +5,11 @@
 
 use elzevir_app::accounts::LineKind;
 use elzevir_app::holds::{HoldChannel, HoldStanding};
+use elzevir_app::loans::{MovementKind, RenewalChannel};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::notice_center::NoticeState;
 use elzevir_app::reports::definition::{
-    Checked, Column, ListColumn, Measure, Measurement, Reach, ReachMany, Read, Show, Shown,
+    Checked, Column, ListColumn, Measure, Measurement, Reach, ReachMany, Read, Show, Shown, Summary,
 };
 use elzevir_app::reports::file::FileCell;
 use elzevir_app::reports::model::{DayPart, Field, FixedList, Kind, Relation};
@@ -69,6 +70,12 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         FixedList::CarrierKind => all(CarrierKind::all(), CarrierKind::code, |kind| {
             t.get(carrier_badge(kind).label_key)
         }),
+        FixedList::MovementKind => all(MovementKind::ALL, MovementKind::code, |kind| {
+            t.get(movement_key(kind))
+        }),
+        FixedList::RenewalChannel => all(RenewalChannel::ALL, RenewalChannel::code, |channel| {
+            t.get(renewed_by_key(channel))
+        }),
         FixedList::HoldStanding => all(HoldStanding::ALL, HoldStanding::code, |standing| {
             t.get(standing_key(standing))
         }),
@@ -125,6 +132,15 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
     }
 }
 
+const fn movement_key(kind: MovementKind) -> &'static str {
+    match kind {
+        MovementKind::Checkout => "studio-movement-checkout",
+        MovementKind::Return => "studio-movement-return",
+        MovementKind::Renewal => "studio-movement-renewal",
+        MovementKind::InHouseUse => "studio-movement-in-house",
+    }
+}
+
 const fn standing_key(standing: HoldStanding) -> &'static str {
     match standing {
         HoldStanding::Queued => "studio-hold-queued",
@@ -143,6 +159,16 @@ const fn channel_key(channel: HoldChannel) -> &'static str {
         HoldChannel::RoutingList => "studio-hold-by-routing-list",
         HoldChannel::Imported => "studio-hold-imported",
         HoldChannel::Suggestion => "studio-hold-by-suggestion",
+    }
+}
+
+const fn renewed_by_key(channel: RenewalChannel) -> &'static str {
+    match channel {
+        RenewalChannel::Staff => "studio-renewed-by-staff",
+        RenewalChannel::Patron => "studio-renewed-by-patron",
+        RenewalChannel::SelfCheck => "studio-renewed-by-self-check",
+        RenewalChannel::Automatic => "studio-renewed-by-automatic",
+        RenewalChannel::Imported => "studio-renewed-imported",
     }
 }
 
@@ -296,8 +322,29 @@ impl View {
     }
 }
 
+/// The name of the field across, and of each of its values.
+pub(super) type Across = (String, Vec<String>);
+
+/// What the values across a report are called.
+pub(super) fn values_across(t: &I18n, report: &Checked, heads: &Heads) -> Option<Across> {
+    match &report.definition().show {
+        Show::Summary(summary) => across(t, summary, heads),
+        Show::Rows(_) => None,
+    }
+}
+
+fn across(t: &I18n, summary: &Summary<Reach>, heads: &Heads) -> Option<Across> {
+    let field = summary.across.as_ref()?;
+    let holds = holds(t, field);
+    let named = |head: &Option<Cell>| match head {
+        Some(cell) => holds.write(t, cell.clone()),
+        None => t.get("studio-run-no-value"),
+    };
+    Some((self::named(t, field), heads.iter().map(named).collect()))
+}
+
 /// Every column of a report, in order, with these values across.
-pub(super) fn headings(t: &I18n, report: &Checked, heads: Heads) -> Vec<Heading> {
+pub(super) fn headings(t: &I18n, report: &Checked, heads: &Heads) -> Vec<Heading> {
     headings_of(t, &report.definition().show, heads)
 }
 
@@ -321,11 +368,11 @@ pub(super) fn fields(t: &I18n, report: &Checked) -> Vec<String> {
             across = summary.across.take().map(|field| named(t, &field));
         }
     }
-    let headings = headings_of(t, &show, Heads::default()).into_iter();
+    let headings = headings_of(t, &show, &Heads::default()).into_iter();
     headings.map(|one| one.text).chain(across).collect()
 }
 
-fn headings_of(t: &I18n, show: &Show<Reach, ReachMany>, heads: Heads) -> Vec<Heading> {
+fn headings_of(t: &I18n, show: &Show<Reach, ReachMany>, heads: &Heads) -> Vec<Heading> {
     match show {
         Show::Rows(rows) => (rows.columns.iter())
             .map(|column| match column {
@@ -338,15 +385,10 @@ fn headings_of(t: &I18n, show: &Show<Reach, ReachMany>, heads: Heads) -> Vec<Hea
             let mut headings: Vec<_> = (summary.groups.iter().map(|group| field(t, group)))
                 .chain(measures())
                 .collect();
-            let Some(across) = &summary.across else {
+            let Some((_, values)) = across(t, summary, heads) else {
                 return headings;
             };
-            let across = holds(t, across);
-            for head in heads {
-                let value = head.map_or_else(
-                    || t.get("studio-run-no-value"),
-                    |cell| across.write(t, cell),
-                );
+            for value in values {
                 headings.extend(measures().map(|Heading { text, holds }| Heading {
                     // One measure needs no name over each value.
                     text: if summary.measures.len() == 1 {
@@ -386,13 +428,20 @@ pub(super) fn chart(
     t: &I18n,
     report: &Checked,
     headings: &[Heading],
+    across: Option<Across>,
     page: &mut ReportPage,
 ) -> Option<ReportRunChart> {
     let Show::Summary(summary) = &report.definition().show else {
         return None;
     };
     let drawn = std::mem::take(&mut page.drawn);
-    super::chart::drawn(t, summary, summary.chart?, headings, drawn, page.total)
+    let of = super::chart::Drawn {
+        summary,
+        chart: summary.chart?,
+        headings,
+        across,
+    };
+    super::chart::drawn(t, of, drawn, page.total)
 }
 
 /// A page with its headings, of which the first ones can be sorted by.
@@ -562,7 +611,7 @@ fn balance(cell: &Cell) -> Option<Balance> {
 }
 
 pub(super) fn decimal(t: &I18n, number: f64) -> String {
-    format!("{number:.2}").replace('.', &t.get("money-decimal-separator"))
+    format!("{number:.2}").replace('.', &t.decimal_separator().to_string())
 }
 
 impl Heading {
@@ -588,7 +637,10 @@ impl Heading {
             }
             (Holds::Money | Holds::Mean, cell @ (Cell::Integer(_) | Cell::Real(_))) => {
                 let shown = self.holds.write(t, cell);
-                number(shown.replace(&t.get("money-decimal-separator"), "."), shown)
+                number(
+                    shown.replace(&t.decimal_separator().to_string(), "."),
+                    shown,
+                )
             }
             (Holds::AsIs, cell @ (Cell::Integer(_) | Cell::Real(_))) => {
                 let plain = cell.to_string();
@@ -640,11 +692,7 @@ impl Holds {
                 Err(_) => day,
             },
             (Self::Moment, Cell::Text(moment)) => match moment.parse::<DateTime>() {
-                Ok(at) => format!(
-                    "{} {}",
-                    crate::patrons::shown(t, at.date()),
-                    at.strftime("%H:%M")
-                ),
+                Ok(at) => crate::patrons::moment_text(t, at),
                 Err(_) => moment,
             },
             (_, cell) => cell.to_string(),

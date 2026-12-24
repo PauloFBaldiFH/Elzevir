@@ -13,6 +13,7 @@ mod report_statement;
 mod self_renewal;
 mod staff_invoices;
 mod staff_repository;
+pub use staff_discharges::{DischargeRow, StaffDischarges, StoppedBy};
 pub use staff_invoices::{
     AdjustmentView, AdjustmentsView, AwaitingRow, FundReceivedRow, InvoiceButton, InvoiceDuplicate,
     InvoiceFilterView, InvoiceForm, InvoiceLineRow, InvoiceLinesView, InvoiceRow, MergeRow,
@@ -117,6 +118,7 @@ mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
 mod staff_claims_to_look_for;
+mod staff_discharges;
 mod staff_enrolments_ending;
 mod staff_expiry_worklist;
 mod staff_health;
@@ -148,6 +150,7 @@ mod staff_order_lines;
 mod staff_outside_ages;
 mod staff_overdue_loans;
 mod staff_patrons;
+mod staff_preferences;
 mod staff_print_images;
 mod staff_print_settings;
 mod staff_profiles;
@@ -165,6 +168,7 @@ mod staff_routing_list;
 mod staff_serials;
 mod staff_shelf_inventory;
 mod staff_source_servers;
+mod staff_spine_labels;
 mod staff_subscription_form;
 mod staff_subscription_history;
 mod staff_subscription_renew;
@@ -186,7 +190,7 @@ pub use ai_settings::{
     AiUseShown, CaptureOption, CaptureTotals, StaffAiCenter, StaffAiUsage, StaffCaptureSettings,
     StaffOwnKey,
 };
-pub use appearance::{CarouselGroup, LanguagesGroup, StaffAppearance};
+pub use appearance::{CarouselGroup, FormsGroup, LanguagesGroup, StaffAppearance};
 pub use board::{ArrivalRow, ArrivalsCard, BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use catalog_settings::{
     BarcodeFormatChoice, ProfileForm, StaffCatalogSettings, StarterChoice, TableInspection,
@@ -208,11 +212,11 @@ pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, Notice
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
-    HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
-    OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
-    OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRegistration, OpacRelative,
-    OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep,
-    RegistrationValues,
+    HoldDayField, HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView,
+    OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice,
+    OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy,
+    OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure,
+    PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -250,8 +254,8 @@ pub use relation_map::{
 };
 pub use report_editor::ReportEditor;
 pub use report_run::{
-    ChartJoint, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportHeading,
-    ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
+    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer,
+    ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
 };
 pub use report_statement::{ReportStatement, SqlAsk, SqlColumn, SqlRelation};
 pub use self_renewal::{
@@ -325,7 +329,7 @@ pub use staff_catalog::{
     SignalCountLine, StaffCatalog, StaffItemPill, StaffLendServed, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
-    Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
+    Choice, LossPart, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
 pub use staff_claims_to_look_for::{ClaimLookedFor, StaffClaimsToLookFor};
 pub use staff_cords::{
@@ -385,8 +389,8 @@ pub use staff_item_grid::{
 };
 pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
-    ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
-    StatusKindNames,
+    DeskStatusLine, DeskStatusPart, ItemStatusView, StaffHoldReasons, StaffItemStatus,
+    StaffStatusNames, StatusForm, StatusKindNames,
 };
 pub use staff_items_found::{FoundItemLine, ItemColumn, StaffItemsFound};
 pub use staff_koha_switch::{
@@ -443,6 +447,7 @@ pub use staff_patrons::{
     StaffPatronPaymentMethods, StaffPatronRestrictions, StaffPatronSheet, StaffPatrons,
     StaffRenewal, StaffRestrictionTypes, StatusChip,
 };
+pub use staff_preferences::StaffPreferences;
 pub use staff_print_images::{ImageFacts, ImageForm, ImageRow, StaffPrintImage, StaffPrintImages};
 pub use staff_print_settings::{
     AdjustmentForm, AdjustmentRow, LengthGroup, LengthInput, PrintChoice, PrintTab, SheetForm,
@@ -503,6 +508,7 @@ pub use staff_source_servers::{
     ServerPreview, ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice,
     SourceChoiceAnswer, SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };
+pub use staff_spine_labels::{SpineLabelRow, SpineLabelView, StaffSpineLabels};
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
     SubscriptionCounter, SubscriptionInstance, SubscriptionPreview, WeekdayBox,
@@ -532,6 +538,7 @@ use std::sync::{Arc, RwLock};
 
 use askama::Template;
 use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
+use elzevir_domain::written_forms::{DateForm, TimeForm, WrittenForms};
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentResource, FluentValue};
 use unic_langid::{LanguageIdentifier, langid};
@@ -574,6 +581,8 @@ struct Site {
     // The language the library writes in, which its staff interface is in.
     library: Language,
     languages: RwLock<LanguagesOffered>,
+    // How the library writes dates, times and amounts (docs/specs/opac/written-forms.md).
+    forms: RwLock<WrittenForms>,
     brand: RwLock<Brand>,
     // Whether the institution has the repository, which adds the Repository scope to the
     // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
@@ -592,6 +601,7 @@ impl Site {
                 languages: OpacLanguages::only(language),
                 selector: LanguageSelector::default(),
             }),
+            forms: RwLock::default(),
             brand: RwLock::default(),
             repository: AtomicBool::default(),
             public_lists: AtomicBool::default(),
@@ -871,6 +881,48 @@ impl I18n {
             .languages
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = offered;
+    }
+
+    /// How the library writes dates, times and amounts now.
+    #[must_use]
+    pub fn forms(&self) -> WrittenForms {
+        *self
+            .site
+            .forms
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Writes dates, times and amounts as `forms` says from now on, in every language
+    /// (docs/specs/opac/written-forms.md, item 1).
+    pub fn set_forms(&self, forms: WrittenForms) {
+        *self
+            .site
+            .forms
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = forms;
+    }
+
+    /// The library's form of a date for the scripts, which write some in the browser; none
+    /// while the language decides, as the browser knows how each language does.
+    #[must_use]
+    pub fn date_pattern(&self) -> Option<&'static str> {
+        match self.forms().date {
+            DateForm::Language => None,
+            form => Some(form.as_str()),
+        }
+    }
+
+    /// Whether the library writes the time with the twelve hours clock.
+    #[must_use]
+    pub fn twelve_hours(&self) -> bool {
+        self.forms().time == TimeForm::Hours12
+    }
+
+    /// The mark before the decimals, in what is shown and in what is typed.
+    #[must_use]
+    pub fn decimal_separator(&self) -> char {
+        self.forms().amount.decimal_mark(self.language).character()
     }
 
     /// The other languages the bar offers the reader; none when there is no choice there
@@ -1670,6 +1722,9 @@ pub struct StaffHome<'a> {
     pub pins: Vec<BarPin>,
     /// The page where the account changes its navigation, where accounts keep one.
     pub customize: Option<&'static str>,
+    /// Why the home opened in place of the first screen the account chose
+    /// (docs/specs/interface/account-preferences.md, item 8).
+    pub instead: Option<String>,
     /// The notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
     /// What an update changed, for who answers for a policy and did not see it yet.

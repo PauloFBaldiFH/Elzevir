@@ -35,7 +35,9 @@ const WORDS: &[(&str, &[&str])] = &[
     ("measures", &[]),
     ("keep", &[]),
     ("chart", &[]),
-    ("drawing", &["drawing", "measure"]),
+    ("drawing", &["drawing", "measure", "series"]),
+    ("series-single", &[]),
+    ("series-of", &["field"]),
     ("chart-bars", &[]),
     ("chart-lines", &[]),
     ("chart-shares", &[]),
@@ -59,6 +61,7 @@ const WORDS: &[(&str, &[&str])] = &[
     ("gap-chart", &[]),
     ("gap-chart-group", &[]),
     ("gap-chart-share", &[]),
+    ("gap-chart-series", &[]),
     ("gap-instead", &[]),
     ("gap-list", &[]),
     ("gap-test", &[]),
@@ -237,7 +240,7 @@ fn write(
         .collect();
     Ok(json!({
         "language": t.lang(),
-        "decimal": t.get("money-decimal-separator"),
+        "decimal": t.decimal_separator(),
         "words": words(t),
         "library": library(t),
         "kinds": kinds,

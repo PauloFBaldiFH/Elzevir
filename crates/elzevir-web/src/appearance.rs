@@ -17,6 +17,7 @@ use elzevir_app::appearance::{
 use elzevir_app::carousel::HomeCarousel;
 use elzevir_app::content_images::{ImageBytes, ImageError, ImageId};
 use elzevir_app::staff::Permission;
+use elzevir_domain::written_forms::WrittenForms;
 use elzevir_web_templates::{Brand, ContentChoice, LanguagesOffered, StaffAppearance};
 use serde::Deserialize;
 
@@ -64,6 +65,7 @@ pub(crate) fn refresh(state: &AppState, settings: &dyn AppearanceSettings) {
 /// (cover-carousel.md, item 16) and the languages (language.md, item 15).
 fn shown(state: &AppState, appearance: &Appearance) {
     state.inner.i18n.set_brand(brand(appearance));
+    state.show_forms(appearance.forms);
     state.inner.carousel.set_home(appearance.carousel);
     state.offer_languages(appearance.languages.clone(), appearance.language_selector);
 }
@@ -122,6 +124,8 @@ pub(crate) struct Shown {
     pub(crate) background: Option<String>,
     /// The languages as chosen in their form; `None` shows the ones in use.
     pub(crate) languages: Option<LanguagesOffered>,
+    /// How dates, times and amounts are written, as chosen; `None` shows the ones in use.
+    pub(crate) forms: Option<WrittenForms>,
 }
 
 impl Shown {
@@ -138,6 +142,7 @@ impl Shown {
             carousel: None,
             background: None,
             languages: None,
+            forms: None,
         }
     }
 }
@@ -193,6 +198,7 @@ pub(crate) async fn page(
             t,
             &shown.languages.unwrap_or_else(|| t.languages_offered()),
         ),
+        forms: crate::form_settings::group(t, shown.forms.unwrap_or_else(|| t.forms())),
         row_version: shown.row_version,
         notice,
         refused: refused.map(|(_, message)| message),
@@ -233,6 +239,7 @@ pub(crate) async fn form(
         Some("icone") => Some(t.get("appearance-icon-saved")),
         Some("sem-icone") => Some(t.get("appearance-icon-removed")),
         Some("idiomas") => Some(t.get("appearance-languages-saved")),
+        Some("formas") => Some(t.get("appearance-forms-saved")),
         Some("carrossel") => Some(t.get("appearance-carousel-saved")),
         _ => None,
     };
@@ -273,6 +280,7 @@ pub(crate) async fn save(
         carousel: None,
         background: None,
         languages: None,
+        forms: None,
     };
     let checked = match (
         LibraryName::new(&fields.name),
@@ -674,6 +682,7 @@ mod tests {
             icon: Some(ImageId(8)),
             languages: None,
             language_selector: LanguageSelector::default(),
+            forms: WrittenForms::default(),
             row_version: 3,
         };
         assert_eq!(
