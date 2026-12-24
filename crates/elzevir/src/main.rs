@@ -146,6 +146,7 @@ mod update;
 mod update_journal;
 mod update_recovery;
 mod verify_cli;
+mod version_started;
 mod z3950_server;
 
 use std::future::IntoFuture;
@@ -1182,7 +1183,7 @@ fn public_catalog(
 /// The OAI-PMH repository and the SRU server that `[oai]` and `[sru]` turn on.
 fn public_services(
     (settings, loaded): (&server_config::Settings, &config::Loaded),
-    catalog: &Arc<dyn elzevir_app::oai::OaiCatalog>,
+    (store, catalog): (&Arc<ElzevirStore>, &Arc<dyn elzevir_app::oai::OaiCatalog>),
     index: &Arc<TantivyIndex>,
     instance: &str,
 ) -> (
@@ -1193,7 +1194,7 @@ fn public_services(
         loaded
             .oai
             .as_ref()
-            .map(|oai| oai_config::repository(oai, settings, catalog, instance)),
+            .map(|oai| oai_config::repository(oai, settings, (store, catalog), instance)),
         loaded
             .sru
             .as_ref()
@@ -1305,6 +1306,7 @@ impl Background {
             import_retention: self.import_retention,
             covers: self.covers.clone(),
         };
+        version_started::record(store, instance);
         Ok(Arc::new(task_works::Works::open(
             Arc::clone(store),
             settings,
@@ -1431,7 +1433,8 @@ fn serve_controlled(
         let sources = source_servers(&store, data_dir, &loaded)?;
         let background = Background::from(&loaded);
         let catalog = public_catalog(&store, settings);
-        let (oai, sru) = public_services((settings, &loaded), &catalog, &index, &instance);
+        let (oai, sru) =
+            public_services((settings, &loaded), (&store, &catalog), &index, &instance);
         let listeners = Listeners::open(&loaded, (&store, &catalog), &index, &instance)?;
         let kept = (
             loaded.retention.reading_history_days,

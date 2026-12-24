@@ -212,6 +212,7 @@ fn dispatch(
         WriteCommand::AuthorTable(command) => crate::author_tables::apply(tx, command),
         WriteCommand::CatalogSettings(command) => crate::catalog_settings::apply(tx, command),
         WriteCommand::OpacRules(command) => crate::opac_rules::apply(tx, command),
+        WriteCommand::OaiSets(command) => crate::oai_sets::apply(tx, command),
         WriteCommand::QualityRules(command) => crate::quality_rules::apply(tx, command),
         WriteCommand::RecordDefaults(command) => crate::record_defaults::apply(tx, command),
         WriteCommand::CirculationSettings(command) => {
@@ -239,6 +240,10 @@ fn dispatch(
         WriteCommand::CardBatches(command) => crate::card_batches::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
         WriteCommand::Tasks(command) => crate::task_runs::apply(tx, command),
+        WriteCommand::Photograph(ask) => {
+            crate::what_changed::record(tx, ask).map_err(StoreError::from)?;
+            Ok(WriteOutput::Photographed)
+        }
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
         WriteCommand::Issues(command) => crate::serial_issues::apply(tx, command),
         WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),

@@ -202,7 +202,8 @@ pub(crate) fn collect(
     end_hold(connection, hold.0, &at, ("CANCELLED", None)).map_err(storage)?;
     fix_priority(connection, found.instance).map_err(storage)?;
     let rules = read_rules(connection).map_err(storage)?;
-    let next = hold_answered(connection, &rules, &item, (item.holding, policy)).map_err(storage)?;
+    let there = (item.holding, request.at.date(), policy);
+    let next = hold_answered(connection, &rules, &item, there).map_err(storage)?;
     let destination = CollectedDestination::of(
         next.map(|next| next.pickup),
         item.holding,

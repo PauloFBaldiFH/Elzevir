@@ -25,6 +25,7 @@ use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::invoices::InvoiceCommand;
 use crate::loan_notes::LoanNoteCommand;
+use crate::oai::{OaiSetCommand, OaiSetId, OaiSetRefusal};
 use crate::opac_rules::{OpacRulesCommand, OpacRulesRefusal};
 use crate::patron_messages::MessageCommand;
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
@@ -156,6 +157,9 @@ pub enum WriteCommand {
     /// Changes the rules that hide copies from the public
     /// (docs/specs/catalog/opac-visibility.md, item 16).
     OpacRules(OpacRulesCommand),
+    /// Changes the sets offered for harvest, or what is in one (docs/specs/opac/oai-pmh.md,
+    /// items 11 to 11h).
+    OaiSets(OaiSetCommand),
     /// Changes what the library expects of a record, or reads the catalog for it
     /// (docs/specs/catalog/quality-rules.md, items 8 and 11).
     QualityRules(QualityRulesCommand),
@@ -230,6 +234,8 @@ pub enum WriteCommand {
     Budgets(crate::budgets::BudgetCommand),
     /// Records a run of a task of the server (docs/specs/operations/tasks.md, item 7).
     Tasks(TaskCommand),
+    /// What the version that started has, for the comparison after an update.
+    Photograph(Box<crate::what_changed::RecordPhotograph>),
 }
 
 /// Staff account commands.
@@ -280,6 +286,11 @@ enum AuditPayload<'a> {
     Donor(crate::donors::DonorAudit),
     CaptureUsage(&'a crate::capture_usage::Event),
     AssistantTurn(&'a crate::assistant::audit::TurnEvent),
+    OaiSetRead {
+        set: OaiSetId,
+        joined: usize,
+        left: usize,
+    },
     Capture {
         #[serde(flatten)]
         origins: &'a serde_json::Value,
@@ -492,6 +503,8 @@ pub enum WriteOutput {
     CatalogSettings,
     /// The rules that hide copies from the public were saved.
     OpacRules,
+    /// A set offered for harvest was kept, deleted or read again.
+    OaiSets(OaiSetId),
     /// The rules of what a record must have were saved or read the catalog.
     QualityRules,
     /// The default values of a content type were kept or removed.
@@ -542,6 +555,8 @@ pub enum WriteOutput {
     Budgets(crate::budgets::BudgetOutput),
     /// What was recorded of a run of a task of the server.
     Tasks(crate::tasks::TaskOutput),
+    /// What the version that started has was recorded.
+    Photographed,
     /// A subscription command succeeded.
     Subscriptions(SubscriptionOutput),
     /// An issue command succeeded.
@@ -648,6 +663,9 @@ pub enum WriteRefusal {
     /// A change to the rules that hide copies was refused.
     #[error(transparent)]
     OpacRules(#[from] OpacRulesRefusal),
+    /// A change to the sets offered for harvest was refused.
+    #[error(transparent)]
+    OaiSets(#[from] OaiSetRefusal),
     /// A change to what the library expects of a record was refused.
     #[error(transparent)]
     QualityRules(#[from] QualityRulesRefusal),
@@ -1042,6 +1060,12 @@ impl WriteCommand {
             },
             Self::CaptureUsage(_, event) => AuditPayload::CaptureUsage(event),
             Self::AssistantTurn(_, event) => AuditPayload::AssistantTurn(event),
+            // How many records, never the whole list of a large set.
+            Self::OaiSets(OaiSetCommand::Refresh(refresh)) => AuditPayload::OaiSetRead {
+                set: refresh.set,
+                joined: refresh.joined.len(),
+                left: refresh.left.len(),
+            },
             Self::ConfirmCapture(c) => AuditPayload::Capture {
                 origins: c.origins(),
                 assistance: c.assistance(),
@@ -1140,6 +1164,7 @@ impl WriteCommand {
             Self::Appearance(command) => command.kind(),
             Self::CatalogSettings(command) => command.kind(),
             Self::OpacRules(command) => command.kind(),
+            Self::OaiSets(command) => command.kind(),
             Self::QualityRules(command) => command.kind(),
             Self::RecordDefaults(command) => command.kind(),
             Self::AuthorTable(command) => command.kind(),
@@ -1165,6 +1190,7 @@ impl WriteCommand {
             Self::CardBatches(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Tasks(command) => command.kind(),
+            Self::Photograph(_) => "operations.version_started",
             Self::Subscriptions(command) => command.kind(),
             Self::Issues(command) => command.kind(),
             Self::PurchaseSuggestions(command) => command.kind(),
@@ -1265,6 +1291,8 @@ impl WriteCommand {
             Self::AuthorTable(_)
             | Self::CatalogSettings(_)
             | Self::OpacRules(_)
+            // Koha: `parameters.manage_oai_sets`.
+            | Self::OaiSets(_)
             | Self::QualityRules(_)
             | Self::RecordDefaults(_) => Permission::CatalogPolicy,
             // Koha: `manage_sysprefs` for how the portal looks.
@@ -1285,6 +1313,7 @@ impl WriteCommand {
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
+            | Self::Photograph(_)
             | Self::SelectCapture(_)
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
@@ -1347,7 +1376,11 @@ impl WriteCommand {
             // Only the patron reads a message meant for them (patron-messages.md, item 4).
             Self::PatronLists(_)
             | Self::MigrateKohaList(_)
+            // Only the server says what is in a set (oai-pmh.md, item 11d).
+            | Self::OaiSets(OaiSetCommand::Refresh(_))
             // Only the server records its own runs (tasks.md, items 7 and 17).
+            // and what each version had (what-changed.md, item 3).
+            | Self::Photograph(_)
             | Self::Tasks(
                 TaskCommand::Begin { .. }
                 | TaskCommand::Finish { .. }

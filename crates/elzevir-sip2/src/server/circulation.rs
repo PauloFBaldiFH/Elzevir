@@ -53,7 +53,7 @@ fn item_by(
     session
         .desk
         .self_check
-        .item(barcode)
+        .item(barcode, (session.desk.clock)().date())
         .map_err(|_| Unavailable)
 }
 
