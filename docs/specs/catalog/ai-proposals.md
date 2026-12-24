@@ -115,7 +115,10 @@ a record of any age, so it stays apart from the station, which only creates reco
    or logged. The completion of such a reading cannot confirm a capture.
 8. **Refusals.** No photograph, a file that is not JPEG, too many or too large ones, a
    reading in progress, the daily limit, a provider that does not answer and a reading
-   with no subject are each said on the same screen, with what to do next.
+   with no subject are each said on the same screen, with what to do next. The server
+   reads the rest of a refused form, up to 64 MiB and for 30 seconds, and throws it away:
+   a browser that is still sending when the connection closes shows an error of its own
+   in the place of the refusal.
 
 Out: creating subjects, choosing by the model, classification numbers, and names of
 persons as contributors.
