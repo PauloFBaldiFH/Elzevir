@@ -82,6 +82,41 @@ fn a_password_of_the_spreadsheet_is_one_the_staff_set() {
     assert_eq!(staff_set(&dir).as_deref(), Some("A0001,N0009"));
 }
 
+/// A new patron of the spreadsheet pays the enrolment fee, and one it moves to another
+/// category the fee of the change (docs/specs/circulation/enrolment-fee.md, items 4 and 6).
+#[test]
+fn the_spreadsheet_charges_the_enrolment_fees() {
+    let (dir, store) = migrated();
+    let database = Connection::open(dir.path().join("elzevir.db")).unwrap();
+    database
+        .execute_batch(
+            "INSERT INTO circulation_rules (category_id, kind, value)
+             SELECT id, 'enrolment_fee', '5' FROM patron_categories WHERE name = 'Estudante'",
+        )
+        .unwrap();
+    let sheet = "cardnumber,surname,branchcode,categorycode\n\
+                 A0001,Silva,NRT,EST\n\
+                 N0009,Nova,CTR,EST\n\
+                 N0010,Outra,CTR,ADU\n";
+    let mut asked = options();
+    asked.overwrite = true;
+    import(&store, sheet, asked.clone(), false);
+    let lines = || -> String {
+        database
+            .query_row(
+                "SELECT coalesce(group_concat(p.cardnumber || ' ' || l.debit_type || ' '
+                                              || l.amount, ', ' ORDER BY l.id), '')
+                 FROM account_lines l JOIN patrons p ON p.id = l.patron_id",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    assert_eq!(lines(), "", "the check of a spreadsheet writes nothing");
+    import(&store, sheet, asked, true);
+    assert_eq!(lines(), "A0001 ACCOUNT_RENEW 500, N0009 ACCOUNT 500");
+}
+
 /// The same, with the external identifiers from the attribute type `external_id`.
 fn migrated_with(external_id: Option<&str>) -> (tempfile::TempDir, ElzevirStore) {
     let dir = tempfile::tempdir().unwrap();
