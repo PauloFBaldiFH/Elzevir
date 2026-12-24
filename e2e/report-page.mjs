@@ -3,7 +3,7 @@
 // a report is built with keys on the page itself, saved, run, opened again, and changed, and
 // what is not finished or is behind another revision is not saved and not lost. What is missing
 // is said on its block, and the blocks run beside themselves without being saved. A report of the
-// form editor opens as blocks, and runs with scripts off.
+// form editor opens as blocks, and runs with scripts off. A number of a report opens its rows.
 //
 //   npm run report-page -- ../target/debug/elzevir chromium firefox
 import assert from "node:assert/strict";
@@ -51,6 +51,15 @@ Object.keys(browsers).forEach((name, place) => {
     JSON.stringify({ version: 2, entity: "item", show: { summary } }),
   );
 });
+db.prepare("INSERT INTO report_definitions (id, owner, name, revision) VALUES (?, ?, 'Copies by branch', 1)").run(OLD + 20, author);
+db.prepare("INSERT INTO report_revisions (report_id, revision, mode, body) VALUES (?, 1, 'blocks', ?)").run(
+  OLD + 20,
+  JSON.stringify({
+    version: 2,
+    entity: "item",
+    show: { summary: { groups: [{ field: "home_branch.name" }], measures: [{ of: { count: "id" }, title: "Copies" }] } },
+  }),
+);
 db.exec("UPDATE items SET price_cents = 1000 * (2 * id - 1) WHERE id < 3");
 db.close();
 const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies", "--lang", "en"]);
@@ -133,6 +142,36 @@ async function charts(name, page) {
   assert.equal(await page.locator("figure circle").count(), 2, name);
   assert.equal(await over(), 0, name);
   await page.setViewportSize(wide);
+}
+
+/** A number opens the rows it is made of in another tab, from a saved report and beside the
+ * blocks, and the rows open as blocks of their own. */
+async function numbers(name, page) {
+  const rows = async (from) => {
+    const [tab] = await Promise.all([page.context().waitForEvent("page"), from.focus().then(() => page.keyboard.press("Enter"))]);
+    await tab.getByText(/in the whole report/).waitFor();
+    return tab;
+  };
+  const list = (tab) => tab.locator("tbody tr td:first-child").allTextContents();
+  const own = `${base}/equipe/relatorios/estudio/${OLD + 20}`;
+  await page.goto(`${own}/rodar`);
+  await page.locator("main").getByRole("button", { name: "Run report" }).click();
+  const saved = await rows(page.locator("tbody").getByRole("button", { name: "3", exact: true }));
+  assert.deepEqual(await list(saved), ["E-1", "E-2", "E-3"], name);
+  assert.equal(await saved.locator("#report-about").textContent(), "Home branch · Name: East · Copies", name);
+  await saved.getByRole("button", { name: "Open these rows in the blocks" }).click();
+  await ready(saved);
+  assert.equal((await carried(saved)).show.rows.columns[0].field, "barcode", name);
+  await saved.close();
+
+  await page.goto(`${own}/montar`);
+  await ready(page);
+  await page.getByRole("button", { name: "Run report" }).click();
+  const beside = await rows(page.locator("#report-try tbody").getByRole("button", { name: "3", exact: true }));
+  assert.deepEqual(await list(beside), ["E-1", "E-2", "E-3"], name);
+  await beside.close();
+  // The blocks and their result are as they were.
+  assert.equal(await page.locator("#report-try tbody tr").count(), 1, name);
 }
 
 async function run(name) {
@@ -297,6 +336,7 @@ async function run(name) {
     assert.equal(await answer.inputValue(), "E-2");
 
     await charts(name, page);
+    await numbers(name, page);
     await old(name, page, browser);
     await context.close();
     return wrong;
