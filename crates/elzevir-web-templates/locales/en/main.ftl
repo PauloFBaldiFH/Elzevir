@@ -618,6 +618,8 @@ library-list-join-close = Close
 library-list-join-apply = Add
 library-list-join-failed = The list could not be saved. Try again.
 library-list-join-open = Open the list
+library-list-adding-existing = Add to a list you have
+library-list-adding-hint = A title already in the list stays where it is. Up to 5,000 titles fit in one list. A new list stays out of the OPAC until you publish it.
 library-list-join-done = { $count ->
     [one] The list "{ $name }" now has one title.
    *[other] The list "{ $name }" now has { $count } titles.
@@ -8287,6 +8289,7 @@ studio-send-patron-cards = Add to a card batch
 studio-send-none-holds = Elzevir has no tool yet that changes many holds at once. Each one is changed on the record of its title or of its patron.
 studio-send-note-patrons = Every patron of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there. The History of your account notes that you sent them.
 studio-send-record-batch = Change records in batch
+studio-send-library-list = Add to a library list
 studio-send-note-records = Every record of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there.
 studio-send-none = That tool does not take what this report lists. Run the report again and choose one of the tools it offers.
 studio-send-forbidden = “{ $tool }” needs a permission this account does not have: { $permission }. Whoever manages the staff accounts can give it.

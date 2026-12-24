@@ -15,6 +15,7 @@ use elzevir_app::reports::definition::{Checked, Show};
 use elzevir_app::reports::model::EntityId;
 use elzevir_app::reports::run::Listed;
 use elzevir_app::staff::Permission;
+use elzevir_domain::record_list::MAX_ENTRIES;
 use elzevir_web_templates::{ReportRunLines, ReportSend, ReportSendPart, ReportSent};
 
 use super::{Opened, Refused, Running, Runs, Stopped, View};
@@ -54,7 +55,7 @@ pub(super) struct Destination {
 }
 
 /// Every tool, in the order they are offered.
-static DESTINATIONS: [Destination; 5] = [
+static DESTINATIONS: [Destination; 6] = [
     Destination {
         name: "item-batch",
         of: &[EntityId::Item],
@@ -102,6 +103,20 @@ static DESTINATIONS: [Destination; 5] = [
                 crate::record_batches::INSTANCES
             };
             vec![(name, numbers.join(" "))]
+        },
+    },
+    Destination {
+        name: "library-list",
+        of: &[EntityId::Instance],
+        label: "studio-send-library-list",
+        permissions: &[Permission::PublicLists],
+        is_here: |state| state.library_lists.is_some(),
+        action: crate::library_list_adding::CHOSEN,
+        posts: Some("application/x-www-form-urlencoded"),
+        most: MAX_ENTRIES,
+        fields: |_, records| {
+            let numbers: Vec<_> = records.iter().map(i64::to_string).collect();
+            vec![("instances", numbers.join(" "))]
         },
     },
     Destination {
