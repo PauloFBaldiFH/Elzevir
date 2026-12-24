@@ -1,5 +1,7 @@
--- Undo migration 309 (each renewal of a loan).
+-- Undo migration 310 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 309 (the lost Items).
+DROP INDEX IF EXISTS items_lost;
 -- Undo migration 308 (the history of the server's tasks).
 DROP TABLE task_runs;
 -- Undo migration 307 (what enters without a purchase).

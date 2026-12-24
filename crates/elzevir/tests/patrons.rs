@@ -2446,22 +2446,18 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     let form = format!("{design}Content-Type: application/x-www-form-urlencoded\r\n");
     let post = |body: &str| request(addr, "POST", path, &form, &format!("csrf={token}&{body}"));
     assert_status(&post("mode=sql"), 403);
-    assert_status(&post("mode=blocks&format=json"), 403);
-    assert_status(&post("mode=blocks&format=full_csv"), 403);
-    let count = post("mode=blocks&format=count");
-    assert_status(&count, 200);
-    assert!(count.contains("Matching items: <strong>1</strong>"));
-    assert_status(&post("format=count&definition=%7B%7D"), 422);
-    let full = post("mode=blocks&format=html");
-    assert_status(&full, 200);
-    assert!(full.contains("1 line in the whole report.") && full.contains("<td>1</td>"));
-    assert!(
-        !full.contains("value=\"xlsx\""),
-        "no files without the permission"
-    );
-    assert_status(&post("mode=blocks&definition=%7B%7D"), 422);
+    let query = format!("{path}/sql");
+    assert_status(&request(addr, "GET", &query, &design, ""), 403);
+    // A report of the catalog has no form here: its blocks have a page of their own.
+    assert!(!page.contains("id=\"report-editor\"") && !page.contains("/estudio/sql"));
+    for blocks in ["", "&definition={\"version\":1,\"columns\":[\"item_id\"]}"] {
+        for format in ["html", "count", "save"] {
+            assert_status(&post(&format!("mode=blocks&format={format}{blocks}")), 400);
+        }
+    }
     assert_status(&request(addr, "POST", path, &form, "csrf=x"), 403);
-    let saved = post("format=save&name=Current");
+    let keep = |args: &str| report_favorites::keep(addr, &design, token, args);
+    let saved = keep("name=Current");
     assert_status(&saved, 303);
     // A report of the catalog opens by running; its blocks are one link away.
     let opened = request(addr, "GET", &format!("{path}?id=1"), &design, "");
@@ -2470,14 +2466,20 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     let opened = request(addr, "GET", &format!("{path}/1/montar"), &design, "");
     assert_status(&opened, 200);
     assert!(opened.contains("name=\"revision\" value=\"1\""));
-    assert_status(&post("format=save&name=Updated&id=1&revision=1"), 303);
-    assert_status(&post("format=save&name=Stale&id=1&revision=1"), 409);
+    assert_status(&keep("name=Updated&id=1&revision=1"), 303);
+    assert_status(&keep("name=Stale&id=1&revision=1"), 409);
     let other = sign_in(addr, "analyst");
     assert_status(
         &request(addr, "GET", &format!("{path}?id=1"), &other, ""),
         404,
     );
     let page = request(addr, "GET", path, &other, "");
+    assert!(page.contains("/estudio/sql\">New query in SQL</a>"));
+    let empty = request(addr, "GET", &query, &other, "");
+    assert_status(&empty, 200);
+    assert!(empty.contains("id=\"studio-sql\"") && !empty.contains("data-blocks"));
+    // Every source a query can read is described beside it.
+    assert_eq!(empty.matches("_v1</code> · ").count(), 14);
     let form = format!("{other}Content-Type: application/x-www-form-urlencoded\r\n");
     let export = request(
         addr,
@@ -2503,8 +2505,7 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     assert_status(&library("method=unknown", &other), 400);
     check_portable_reports(addr, path, &other, csrf(&page), &design, token);
     check_inventory_templates(addr, path, &design, &other, &cat);
-    check_library_pagination(post, |query| library(query, &design), data.path());
-    check_full_inventory_exports(addr, path, &form, csrf(&page), data.path());
+    check_library_pagination(keep, |query| library(query, &design), data.path());
     check_revoked_report_grants(addr, path, &other, &form, csrf(&page), data.path());
 }
 
@@ -2556,16 +2557,16 @@ fn check_inventory_templates(
     let withdrawn = get("template=withdrawn", analyst);
     assert_status(&withdrawn, 200);
     assert!(withdrawn.contains("WHERE withdrawn = 1 ORDER BY item_id"));
-    assert!(withdrawn.contains(r#"<option value="sql" selected>"#));
+    assert!(withdrawn.contains(r#"name="mode" value="sql""#));
 }
 
 fn check_library_pagination(
-    post: impl Fn(&str) -> String,
+    keep: impl Fn(&str) -> String,
     library: impl Fn(&str) -> String,
     data: &Path,
 ) {
     for i in 0..11 {
-        assert_status(&post(&format!("format=save&name=Shelf-{i:02}")), 303);
+        assert_status(&keep(&format!("name=Shelf-{i:02}")), 303);
     }
     let second = library("q=Shelf-&page_size=10&page=2");
     assert_status(&second, 200);
@@ -2604,8 +2605,13 @@ fn check_revoked_report_grants(
     token: &str,
     data: &Path,
 ) {
-    // Revoke the synthetic operator's SQL grant while the original session is active.
+    // Revoke the synthetic operator's grants while the original session is active.
     let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute("DELETE FROM staff_permissions WHERE permission='report_export' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
+    for (format, status) in [("csv", 403), ("tsv", 403), ("json", 403), ("html", 200)] {
+        let sent = format!("csrf={token}&mode=sql&format={format}");
+        assert_status(&request(addr, "POST", path, form, &sent), status);
+    }
     db.execute("DELETE FROM staff_permissions WHERE permission='report_sql' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
     let history = |suffix: &str| request(addr, "GET", &format!("{path}/{suffix}"), cookie, "");
     report_favorites::check_revoked_sql(addr, path, form, token);
@@ -2663,15 +2669,16 @@ fn check_report_history(
         )
     };
     let query = "SELECT+item_id+FROM+inventory_v1+ORDER+BY+item_id";
-    assert_status(&save("name=History"), 303);
+    let keep = |args: &str| report_favorites::keep(addr, form, token, args);
+    assert_status(&keep("name=History"), 303);
     assert_status(
         &save(&format!(
             "name=History&id=2&revision=1&mode=sql&sql={query}"
         )),
         303,
     );
-    assert_status(&save("name=Renamed&id=2&revision=2&mode=blocks"), 303);
-    assert_status(&save("name=SQL-head"), 303);
+    assert_status(&keep("name=Renamed&id=2&revision=2"), 303);
+    assert_status(&keep("name=SQL-head"), 303);
     assert_status(
         &save(&format!(
             "name=SQL-head&id=3&revision=1&mode=sql&sql={query}"
@@ -2710,7 +2717,7 @@ fn check_report_history(
     assert_status(&copy, 200);
     assert!(copy.contains("name=\"id\" value=\"0\""));
     assert!(copy.contains("name=\"revision\" value=\"0\""));
-    assert!(copy.contains("<option value=\"sql\" selected>"));
+    assert!(copy.contains("name=\"mode\" value=\"sql\""));
     assert!(copy.contains("SELECT item_id FROM inventory_v1 ORDER BY item_id</textarea>"));
     assert_status(
         &request(
@@ -2726,7 +2733,7 @@ fn check_report_history(
         &request(addr, "GET", &format!("{path}?id=4"), form, ""),
         404,
     );
-    assert_status(&save("id=0&revision=0&name=Renamed"), 409);
+    assert_status(&keep("name=Renamed"), 409);
     assert_status(
         &request(
             addr,
@@ -2807,7 +2814,7 @@ fn check_portable_reports(
     );
     for invalid in [
         body.replacen("\"version\":1", "\"version\":9", 1),
-        body.replace("instance_id", "item_id"),
+        body.replace("instance.id", "id"),
         body.replacen("\"name\":", "\"id\":2,\"name\":", 1),
         r#"{"version":1,"name":"X","definition":{"sql":"SELECT missing FROM inventory_v1"}}"#
             .into(),
@@ -2821,72 +2828,18 @@ fn check_portable_reports(
 }
 
 fn check_preview_csv_options(addr: SocketAddr, path: &str, form: &str, token: &str) {
-    let names = [
-        "Item ID",
-        "Instance · Instance ID",
-        "Home branch · Branch ID",
-    ];
+    let names = ["item_id", "instance_id"];
+    let query = "SELECT+item_id,instance_id+FROM+inventory_v1+ORDER+BY+item_id";
     for (options, mark, separator) in [
         ("", "", ","),
         ("&csv_semicolon=true", "", ";"),
         ("&csv_bom=true", "\u{feff}", ","),
     ] {
-        let sent = format!("csrf={token}&format=csv&size=50{options}");
+        let sent = format!("csrf={token}&mode=sql&sql={query}&format=csv{options}");
         let response = request(addr, "POST", path, form, &sent);
         assert_status(&response, 200);
         let (_, body) = response.split_once("\r\n\r\n").unwrap();
         let header = format!("{mark}{}", names.join(separator));
         assert_eq!(body.lines().next(), Some(header.as_str()));
-    }
-}
-
-fn check_full_inventory_exports(
-    addr: SocketAddr,
-    path: &str,
-    form: &str,
-    token: &str,
-    data: &Path,
-) {
-    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
-    db.execute_batch("UPDATE items SET withdrawn=1;
-        WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<1250)
-        INSERT INTO items(id,instance_id,home_branch,holding_branch,policy_id,withdrawn)
-        SELECT n,instance_id,home_branch,holding_branch,policy_id,n<=1000 FROM seq,items WHERE id=1").unwrap();
-    let post = |format: &str, extras: &str| {
-        let body = format!("csrf={token}&format={format}&{extras}");
-        request(addr, "POST", path, form, &body)
-    };
-    let all = r#"definition={"version":1,"columns":["instance_id"],"filter":null}"#;
-    for (extras, retained, withdrawn) in
-        [("value=1", 0, 1000), ("value=42", 0, 0), (all, 250, 1000)]
-    {
-        let response = post("count", extras);
-        assert_status(&response, 200);
-        let total = retained + withdrawn;
-        assert!(response.contains(&format!("Matching items: <strong>{total}</strong>")));
-        for (label, value) in [("Not withdrawn", retained), ("Withdrawn", withdrawn)] {
-            assert!(response.contains(&format!(
-                r#"<meter aria-label="{label}" min="0" max="{}" value="{value}">"#,
-                total.max(1)
-            )));
-        }
-    }
-    assert_status(
-        &post("count", r#"definition={"version":1,"columns":[]}"#),
-        422,
-    );
-    assert_status(&post("count", "mode=sql"), 400);
-    // Every line leaves in the file, past the 1,000 the old engine read.
-    for (format, lines) in [("csv", 1251), ("tsv", 1251)] {
-        let response = post(format, all);
-        assert_status(&response, 200);
-        let (_, body) = response.split_once("\r\n\r\n").unwrap();
-        assert_eq!(body.split_terminator("\r\n").count(), lines);
-    }
-    db.execute("DELETE FROM staff_permissions WHERE permission='report_export' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
-    for format in ["csv", "tsv", "json"] {
-        for definition in ["", all] {
-            assert_status(&post(format, definition), 403);
-        }
     }
 }
