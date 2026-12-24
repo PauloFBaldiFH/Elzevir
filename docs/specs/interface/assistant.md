@@ -541,7 +541,8 @@ without both knowing it.
 | Prepare a publication | Whether the digital files of a record can go public, as a proposal (sections 5.15 and 7) | E6, third part |
 | Find a report | The reports of the operator's library in the Report Studio, those shared with them, and the ready ones (section 5.16) | E8, first part |
 | Open a report | What one of them asks, with the answers the person gave (section 5.17) | E8, first part |
-| Prepare a report | A definition the Studio's compiler accepts, for the person to check in its editor | E8, second part |
+| Say what a report is made of | The kinds of row, fields and lists a new report may use, and how one is written (section 5.18) | E8, second part |
+| Prepare a report | A definition the Studio's compiler accepts, for the person to check in its editor (section 5.19) | E8, second part |
 
 The stage that delivers a tool writes its arguments and its outcome here
 before the code.
@@ -958,6 +959,64 @@ with a button, and the person opens and runs the report.
    taken away, a report that is gone, branches the account does not have.
 7. The card shows in the conversation as a record does, and it is not a
    proposal: it changes nothing, so it does not expire.
+
+### 5.18 Say what a report is made of (`report_parts`)
+
+What the model needs before it writes a new report. The permission is
+`report_studio`.
+
+1. Argument: `rows`, from 1 to 6 kinds of row of the
+   [report model](../operations/reports.md#report-model): `item`, `loan`,
+   `work` and the others, by their names in a definition.
+2. To the model, for each: what one is, its fields with their names on the
+   screen and their types, which can be missing, the names of a list when
+   it has at most 20, or how many it has, the rows it leads to and the
+   lists it has. After them, how a definition is written, with three
+   examples that a test compiles.
+3. A field the operator may not see is not there, nor is a way to rows
+   they may not read. A kind of row that is closed to them comes with the
+   permission it needs and nothing else.
+4. It reads the declarations of the Studio and the short lists of the
+   library. It reads no record, loan or patron. The number of a value of a
+   list stays in the library.
+
+### 5.19 Prepare a report (`prepare_report`)
+
+Answers "how many loans did each branch make this year?" when no report
+fits. The model writes a definition, the Studio checks it, and the person
+opens it in the editor.
+
+1. Arguments: `title`, up to 100 characters, and the parts of a
+   [definition](../operations/reports.md#report-definition): `rows` (its
+   entity), `questions`, `show`, `filter` and `limit`. There is no place
+   for SQL.
+2. A value of a list is written by its name, `{"named": "Main branch"}`.
+   Elzevir finds its number in the list that the page of the report would
+   offer, without regard to case or accents. A name that is not there
+   refuses the call with the names of the list (at most 40). One
+   definition has at most 16 of them; more than that is a question that
+   takes several answers.
+3. The definition is read by the Studio's own reader and compiled for this
+   account. What either refuses returns to the model with the reason, and
+   it may correct it within the steps of the turn. Compiling reads
+   nothing of the library.
+4. To the model: what it lists or adds up, the names of the fields, the
+   questions, and that nothing was saved or run. Never a line.
+5. To the screen, a card: the title, what the report lists or adds up, the
+   fields it shows by their names in the system and not by the headings
+   the model wrote, what it asks, and the button **Check in the editor**.
+   Only the last one of a turn has a card.
+6. The button opens the block editor with the report **not saved**, by a
+   form and never in the address. The person sees every condition as a
+   block, and changes, saves or runs it. Leaving without saving asks
+   first. The editor checks the definition again.
+7. It is not a proposal: it changes nothing, so it does not expire. The
+   branches of the operator limit the lines when the report runs, as in
+   every report.
+8. Circulation by branch, patrons by branch and balances by fund still
+   open in the form, so they are found (section 5.16) and not prepared.
+   Changing a saved report by conversation is out: the person changes it
+   in the editor.
 
 ## 6. Privacy classes
 
