@@ -29,6 +29,13 @@ The server's panel tells whoever looks after the computer how it is. The person 
 12. **The computer's clock:** it needs attention when the last change recorded is more than five minutes ahead of now. Due dates, fines and notices follow this clock. The row shows only then.
 13. **Version:** the version that runs, and since when this server has been on. Whether there is a newer one is asked in the server's panel, because the server contacts nobody by itself.
 
+### When the system cannot keep up
+
+14. **What was refused is counted.** Every change waits its turn in one queue. When it is full, the next change is refused at once, instead of leaving the operator waiting or being lost in silence. Each refusal is counted by day, for 90 days, without saying who or what. The count is written with the next changes, and until then the page adds what is still in memory.
+15. **Recording what is done**, a row of the page: how many changes were refused in the last seven days, when the last one was, and the most that waited at once since the server started. It needs attention for a day after a refusal.
+16. **Whoever was refused is told.** A request that the system did not finish answers 503 with a page, or a line on the screen that was open, in the staff interface and in the OPAC: it is busy, see whether it was recorded, try again. It does not claim that nothing was recorded, because the same answer covers a change whose end nobody saw. The answer has `Retry-After`. A program, which does not ask for HTML, keeps getting the bare status.
+17. **The desk without the search.** Lending, returning and renewing by barcode read the database alone. With the index gone, the desk goes on as before.
+
 ## 2. Origin in Koha
 
 - `about.pl`: versions, modules and a list of configuration problems, for whoever installed it. It says nothing of the notices, the copies, the disk, or how far behind the index is.
@@ -38,7 +45,7 @@ Nothing comes in the switch.
 
 ## 3. Parity
 
-Not a parity area. Evidence: `crates/elzevir-app/src/system_health.rs` (the rule of each part, with the clock as a parameter), `crates/elzevir-store/tests/system_health.rs` (the counts against the database), `crates/elzevir/tests/health_page.rs` (the page of a running server).
+Not a parity area. Evidence: `crates/elzevir-app/src/system_health.rs` (the rule of each part, with the clock as a parameter), `crates/elzevir-store/tests/system_health.rs` (the counts against the database, and a queue filled on purpose: what it shows as refused is exactly what was not recorded), `crates/elzevir/tests/health_page.rs` (the page of a running server, and the desk with the index deleted).
 
 ## 4. Edge cases
 
@@ -49,6 +56,8 @@ Not a parity area. Evidence: `crates/elzevir-app/src/system_health.rs` (the rule
 5. A record in the bin is in no index and in no count.
 6. A channel was turned off with notices waiting: it is not set up, and says how many wait.
 7. The size of the disk cannot be read: that row says so.
+
+8. The server stops with refusals not yet written down: a full queue still has changes to record, and the count goes with them.
 
 ## 5. Open questions
 

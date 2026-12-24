@@ -121,7 +121,10 @@ pub(crate) async fn bring(
         .await
         .unwrap_or_else(|error| Err(CirculationSettingsError::Unavailable(error.to_string())));
     match result {
-        Ok(()) => Redirect::to(&format!("{PAGE}?feito=arquivo")).into_response(),
+        Ok(()) => {
+            crate::access_limits::refresh(&state).await;
+            Redirect::to(&format!("{PAGE}?feito=arquivo")).into_response()
+        }
         Err(CirculationSettingsError::Refused(refusal)) => {
             // What is stored now, so the person sees what the other change left.
             match read(&store, None, crate::circulation::now(&state)).await {

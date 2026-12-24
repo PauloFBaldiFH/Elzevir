@@ -808,6 +808,7 @@ async fn change(
             | BatchReply::Recipe(_)
             | BatchReply::RecipeWrite(_)
             | BatchReply::PatronRecipe(_)
+            | BatchReply::Proposal(_)
             | BatchReply::PatronWrite(_)
             | BatchReply::StoredRecipe(_)
             | BatchReply::Order(_),
