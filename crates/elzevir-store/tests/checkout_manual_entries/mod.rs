@@ -345,6 +345,7 @@ fn credits_pay_by_themselves_when_the_library_chose_so() {
             lines: vec![credit.line, charge.line],
             owed: Money(300),
             items: Vec::new(),
+            renewals: Vec::new(),
         })
     );
     assert_eq!(lines(&library), "CREDIT -500 0, MANUAL 800 300");

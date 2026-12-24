@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Paying and writing off what a patron owes (docs/specs/circulation/account.md).
 
+use crate::loans::{RenewRefusal, Renewed};
 use elzevir_domain::account::{
     CreditType, DebitType, ManualKind, PaymentKind, PaymentRefusal, Reduction,
 };
@@ -105,6 +106,22 @@ pub struct Paid {
     /// The Items whose loss this settled to the last cent (lost-items.md, item 21): each may
     /// have got another lost status, or had its loan ended.
     pub items: Vec<ItemId>,
+    /// The loans whose fine it paid whole and tried to renew.
+    pub renewals: Vec<PaidRenewal>,
+}
+
+/// A late loan that the library tried to renew because its fine was paid whole
+/// (docs/specs/circulation/renewal.md, item 6d).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaidRenewal {
+    /// The Item on loan.
+    pub item: ItemId,
+    /// Its barcode.
+    pub barcode: String,
+    /// The title of its Instance.
+    pub title: String,
+    /// The renewal, or why the loan stayed as it was.
+    pub outcome: Result<Renewed, RenewRefusal>,
 }
 
 /// Why a payment or a write-off did not happen.
@@ -398,6 +415,8 @@ pub struct Reduced {
     /// The Items whose loss this settled to the last cent (lost-items.md, item 21): each may
     /// have got another lost status, or had its loan ended.
     pub items: Vec<ItemId>,
+    /// The loan whose fine it paid whole and tried to renew.
+    pub renewals: Vec<PaidRenewal>,
 }
 
 /// Why a charge was neither discounted nor refunded.
@@ -471,6 +490,8 @@ pub struct CreditsUsed {
     /// The Items whose loss this settled to the last cent (lost-items.md, item 21): each may
     /// have got another lost status, or had its loan ended.
     pub items: Vec<ItemId>,
+    /// The loans whose fine they paid whole and tried to renew.
+    pub renewals: Vec<PaidRenewal>,
 }
 
 /// Why no credit was used.

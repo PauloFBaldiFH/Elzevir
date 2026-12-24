@@ -1412,7 +1412,12 @@ const MIGRATIONS: &[&str] = &[
     // 343: what the public searched for and did not find, by day
     // (searches-without-result.md, item 8).
     include_str!("missed_searches.sql"),
-    // 344: what each account saw of it (what-changed.md, items 12 and 13).
+    // 344: the choices about an ended enrolment and about renewals (policy-choices.md, items 53
+    // to 55), columns added by `circulation_settings::add_expired_patron_columns`,
+    // `circulation_settings::add_staff_set_automatic_column`,
+    // `circulation_settings::add_renew_when_paid_column`.
+    "",
+    // 345: what each account saw of it (what-changed.md, items 12 and 13).
     include_str!("changes_seen.sql"),
 ];
 
@@ -1640,6 +1645,9 @@ const DISCHARGE_VERSION: i64 = 337;
 const HOLD_DAYS_VERSION: i64 = 339;
 /// The migration that adds the declared system of author table versions (CN-05).
 pub(crate) const TABLE_SYSTEM_VERSION: i64 = 341;
+
+/// The migration that adds the choices about an ended enrolment and about renewals.
+const RENEWAL_CHOICES_VERSION: i64 = 344;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -2000,6 +2008,11 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_later_hold_columns(connection)?;
         }
         TABLE_SYSTEM_VERSION => crate::author_tables::add_system_column(connection)?,
+        RENEWAL_CHOICES_VERSION => {
+            crate::circulation_settings::add_expired_patron_columns(connection)?;
+            crate::circulation_settings::add_staff_set_automatic_column(connection)?;
+            crate::circulation_settings::add_renew_when_paid_column(connection)?;
+        }
         _ => {}
     }
     Ok(())

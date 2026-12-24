@@ -371,9 +371,10 @@ pub use staff_import::{
     ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage,
     ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
     JunctionMapping, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
-    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeItemsView,
-    RecipeLinkView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks, RefusedLinkRow,
-    RefusedTitle, RelationView, RelationsView, SourceMemberRow,
+    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeColumnView,
+    RecipeFinding, RecipeItemsView, RecipeLinkView, RecipeStepView, RecipeView, RecipeWriteItems,
+    RecipeWriteView, RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView,
+    SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -435,11 +436,11 @@ pub use staff_order_search::{FoundLineRow, StaffOrderLineCopy, StaffOrderLineSea
 pub use staff_outside_ages::{OutsideAgesCount, OutsideAgesRow, StaffOutsideAges};
 pub use staff_overdue_loans::{OverdueRow, OverdueSort, StaffOverdueLoans};
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, CategoryMoveView, ChosenDueField,
-    CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption, DuplicateRow,
-    DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule, FirstCategoryView,
-    GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow, ListedCode,
-    LoanCountLine, LoanLine, Notice, PasswordSection, PatronClaims, PatronFieldForm,
+    AccountRow, AnonymizeSection, AsideForm, AutomaticRenewalBox, CategoryLine, CategoryMoveView,
+    ChosenDueField, CodeList, DeleteSection, DependentView, DeskFound, DeskFoundItem, DeskOption,
+    DuplicateRow, DuplicatesView, EnrolmentEnding, EntryTyped, ExtraInput, FieldRule,
+    FirstCategoryView, GuarantorRow, HoldHistoryRow, HoldRow, HoldSuspensionAction, LentNowRow,
+    ListedCode, LoanCountLine, LoanLine, Notice, PasswordSection, PatronClaims, PatronFieldForm,
     PatronFormRules, PatronFormValues, PatronHeader, PatronLine, PatronWarnings, ReductionTyped,
     RestrictionLift, RestrictionRow, RestrictionTyped, SheetChoices, SheetLineView, SheetResult,
     SituationAction, SituationRow, SlipLine, SlipSection, StaffChargeReduction, StaffCheckin,
