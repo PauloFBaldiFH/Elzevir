@@ -1,0 +1,24 @@
+{# The batches of subscriptions (docs/specs/serials/subscription-batches.md, item 10). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("subscription-batches-title") }}{% endblock %}
+{% block content %}
+<div class="contents-admin subscription-batch">
+<p><a href="/equipe/periodicos/assinaturas">{{ t.get("subscriptions-title") }}</a></p>
+<h1>{{ t.get("subscription-batches-title") }}</h1>
+<p class="muted">{{ t.get("subscription-batches-hint") }}</p>
+<p class="muted" role="status">{{ total }}</p>
+{% if !rows.is_empty() %}
+<div class="contents-scroll"><table class="contents-table">
+<thead><tr><th scope="col">{{ t.get("subscription-batch-number") }}</th><th scope="col">{{ t.get("subscription-batch-change") }}</th><th scope="col">{{ t.get("subscription-batch-made") }}</th><th scope="col">{{ t.get("subscription-batch-state") }}</th></tr></thead>
+<tbody>
+{% for row in rows %}<tr><th scope="row"><a href="/equipe/periodicos/assinaturas/lotes/{{ row.id }}">{{ row.id }}</a></th><td>{{ row.change }}</td><td>{{ row.about }}</td><td>{{ row.state }}</td></tr>
+{% endfor %}</tbody>
+</table></div>
+{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="subscription-pages" aria-label="{{ t.get("subscriptions-pages") }}">
+  {% if let Some(url) = previous %}<a class="tool-btn" href="{{ url }}" rel="prev">{{ t.get("subscriptions-previous") }}</a>{% endif %}
+  {% if let Some(url) = next %}<a class="tool-btn" href="{{ url }}" rel="next">{{ t.get("subscriptions-next") }}</a>{% endif %}
+</nav>{% endif %}
+</div>
+{% endblock %}

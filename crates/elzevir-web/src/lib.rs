@@ -86,6 +86,7 @@ mod content_blocks;
 mod content_history;
 mod content_media;
 mod content_showcase;
+mod content_translation;
 mod contents;
 mod contents_shown;
 mod contextual_help;
@@ -110,6 +111,7 @@ mod due_notices;
 mod duplicates;
 mod editing;
 mod enrolment_ending;
+mod enrolment_fee;
 mod enrolments_ending;
 mod entity_trail;
 mod exception_reasons;
@@ -121,6 +123,7 @@ mod fund_uses;
 mod funds;
 mod generated;
 mod gift_accept;
+mod gift_papers;
 mod gift_titles;
 mod gifts;
 mod history;
@@ -276,6 +279,7 @@ mod record_fields;
 mod record_form;
 mod record_merging;
 mod record_order_lines;
+mod record_templates;
 mod record_unmerging;
 mod record_use;
 mod refusal;
@@ -317,6 +321,7 @@ mod suggestion_cost;
 mod suggestion_page;
 mod suggestion_worklist;
 mod suspension_reason;
+mod system_health;
 mod system_map;
 mod tasks;
 mod titles_to_catalog;
@@ -611,6 +616,7 @@ pub struct AppState {
     /// A subscription's issues (docs/specs/serials/receiving.md).
     serial_issues: Option<Arc<dyn elzevir_app::serial_issues::SerialIssues>>,
     /// The subscriptions' search index, for their list (subscriptions.md, item 20).
+    subscription_batches: Option<Arc<dyn elzevir_app::subscription_batches::SubscriptionBatches>>,
     subscription_index: Option<Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>>,
     /// Patrons' requests for alerts of new issues (history-and-alerts.md, items 18 to 25).
     serial_alerts: Option<Arc<dyn elzevir_app::serial_alerts::SerialAlerts>>,
@@ -847,6 +853,7 @@ impl AppState {
             serials: None,
             subscriptions: None,
             serial_issues: None,
+            subscription_batches: None,
             subscription_index: None,
             serial_alerts: None,
             routing_lists: None,
@@ -1495,12 +1502,14 @@ impl AppState {
             + elzevir_app::serial_claims::SerialClaims
             + elzevir_app::serial_alerts::SerialAlerts
             + elzevir_app::routing_lists::RoutingLists
+            + elzevir_app::subscription_batches::SubscriptionBatches
             + 'static,
     {
         self.subscriptions = Some(Arc::clone(&store) as _);
         self.serial_claims = Some(Arc::clone(&store) as _);
         self.serial_alerts = Some(Arc::clone(&store) as _);
         self.routing_lists = Some(Arc::clone(&store) as _);
+        self.subscription_batches = Some(Arc::clone(&store) as _);
         self.serial_issues = Some(store);
         self.subscription_index = Some(index);
         self
@@ -2203,7 +2212,7 @@ fn serial_routes() -> Router<AppState> {
     };
     Router::new()
         .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
-        .route(expiry::WORKLIST, get(expiry::worklist).post(expiry::renew))
+        .route(expiry::WORKLIST, get(expiry::worklist))
         .route(
             "/equipe/periodicos/reclamacoes",
             get(claims::page).post(claims::claim),
@@ -2599,6 +2608,7 @@ fn content_routes() -> Router<AppState> {
             get(contents::edit_form).post(contents::update),
         )
         .route("/equipe/conteudo/{id}/remover", post(contents::remove))
+        .merge(content_translation::routes())
         .route("/equipe/conteudo/{id}/estado", post(contents::set_state))
         .route("/equipe/conteudo/{id}/duplicar", post(contents::duplicate))
         .route("/equipe/conteudo/{id}/ver", get(contents::view))
@@ -2652,6 +2662,7 @@ fn block_routes() -> Router<AppState> {
         .merge(record_merging::routes())
         .merge(record_batches::routes())
         .merge(record_batches_done::routes())
+        .merge(record_templates::routes())
         .merge(record_duplicates::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())
@@ -2802,7 +2813,9 @@ fn admin_routes() -> Router<AppState> {
         .merge(ai_center::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(own_key::routes().layer(axum::extract::DefaultBodyLimit::max(16 * 1024)))
         .merge(tasks::routes())
+        .merge(system_health::routes())
         .merge(serial_routes())
+        .merge(serials::batches::routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))
         .route(hub_pages::PATH, get(hub_pages::hub))
