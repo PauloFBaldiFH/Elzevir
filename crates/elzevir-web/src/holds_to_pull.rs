@@ -253,7 +253,7 @@ async fn page(
     notices: Vec<Notice>,
 ) -> Response {
     let now = today(state);
-    let counted = match crate::policy_in_force::read(&state).await {
+    let counted = match crate::policy_in_force::read(state).await {
         Ok(policy) => PullFilter::opening(now, policy.holds_counted_until(now)),
         Err(status) => return status.into_response(),
     };
