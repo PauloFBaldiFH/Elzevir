@@ -110,7 +110,10 @@ fn a_statement_is_refused_with_the_title_still_out_and_issued_after_the_return()
         &get(&format!("{record}/historico")),
         &["Discharge issued, on the date"],
     );
-    let lent = post(&record, "op=lend&barcode=0001&desk=1");
+    let lent = post(
+        &format!("{record}/circulacao"),
+        "op=lend&barcode=0001&desk=1",
+    );
     assert!(!lent.starts_with("HTTP/1.0 4"), "{lent}");
     contains(&get(&page), &["1 item on loan", "Code: "]);
 }

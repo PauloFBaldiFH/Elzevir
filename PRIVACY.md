@@ -2,7 +2,7 @@
 
 # Elzevir privacy policy
 
-Version of 2026-12-23. It describes Elzevir as published in this repository.
+Version of 2026-12-24. It describes Elzevir as published in this repository.
 
 Elzevir is a library system that each library installs on its own computer or server. This policy keeps two things apart:
 
