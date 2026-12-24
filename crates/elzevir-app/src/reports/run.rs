@@ -4,6 +4,7 @@
 
 use std::time::Duration;
 
+use super::behind::Key;
 use super::compiler::{CompileError, Filled};
 use super::definition::{Checked, Show};
 use super::studio::Cell;
@@ -68,11 +69,22 @@ pub struct ReportPage {
     pub totals: Option<Totals>,
     /// The first lines of the report, for its chart, whatever the page. Empty when it has none.
     pub drawn: Vec<Vec<Option<Cell>>>,
+    /// What tells the lines and the values across from one another.
+    pub keys: Keys,
     /// The names of the branches it read, those granted to the account, when it reads only
     /// what belongs to them.
     pub branches: Option<Vec<String>>,
     /// The names of the personal fields of a patron it read.
     pub personal: Vec<&'static str>,
+}
+
+/// The values of a page of a summary as they are stored: two of them can have one name.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Keys {
+    /// Of the groups of each line.
+    pub lines: Vec<Key>,
+    /// Of the field across, for each of its columns.
+    pub heads: Key,
 }
 
 /// Why there is no page.

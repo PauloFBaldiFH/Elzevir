@@ -5,6 +5,7 @@ use std::collections::BTreeSet;
 use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
+use elzevir_app::reports::behind::Key;
 use elzevir_app::reports::compiler::{
     Access, Bound, FUNCTIONS, Filled, MAIN_CLASS, Query, RESOURCE, Statement, YEAR, compile,
     compile_across, compile_traced, names,
@@ -12,7 +13,7 @@ use elzevir_app::reports::compiler::{
 use elzevir_app::reports::institution::may_run;
 use elzevir_app::reports::model::{CodeList, EntityId};
 use elzevir_app::reports::run::{
-    Asked, Heads, MAX_PAGE, Narrow, Piece, ReportPage, RunError, Totals, Visited,
+    Asked, Heads, Keys, MAX_PAGE, Narrow, Piece, ReportPage, RunError, Totals, Visited,
     drawn as chart_lines,
 };
 use elzevir_app::reports::search_text;
@@ -79,9 +80,9 @@ pub(super) fn page_with(
         For::Page,
         asked.filled,
         limit,
-        |tx, query, heads, granted| {
+        |tx, query, (heads, stored), granted| {
             let most = asked.most.min(MAX_PAGE);
-            let page = gathered(tx, &query.lines(asked.skip, most))?;
+            let (page, keys) = keyed(tx, query, &query.lines(asked.skip, most))?;
             // The first page often has every line of the chart.
             let points = chart_lines(asked.filled.report);
             let drawn = if points == 0 {
@@ -92,7 +93,7 @@ pub(super) fn page_with(
                     .cloned()
                     .collect()
             } else {
-                gathered(tx, &query.lines(0, points))?
+                keyed(tx, query, &query.lines(0, points))?.0
             };
             between();
             let (total, totals) = totals(tx, query)?;
@@ -102,6 +103,10 @@ pub(super) fn page_with(
                 total,
                 totals,
                 drawn,
+                keys: Keys {
+                    lines: keys,
+                    heads: stored,
+                },
                 branches: query.of_branches().then_some(granted.names),
                 personal: query.personal().to_vec(),
             })
@@ -122,13 +127,31 @@ pub(super) fn totals(db: &Connection, query: &Query) -> rusqlite::Result<(u64, O
     })
 }
 
-fn gathered(db: &Connection, lines: &Statement) -> rusqlite::Result<Vec<Vec<Option<Cell>>>> {
+type Lines = Vec<Vec<Option<Cell>>>;
+
+/// Lines of a report, and the stored values of the groups of each when it is a summary.
+fn keyed(db: &Connection, query: &Query, lines: &Statement) -> rusqlite::Result<(Lines, Vec<Key>)> {
     let mut gathered = Vec::new();
-    read(db, lines, |line| {
+    let mut keys = Vec::new();
+    read(db, lines, |mut line| {
+        if !query.keys().is_empty() {
+            let key = query.keys().iter().map(|&at| stored(line.get(at)));
+            keys.push(key.collect());
+        }
+        line.truncate(query.width());
         gathered.push(line);
         ControlFlow::Continue(())
     })?;
-    Ok(gathered)
+    Ok((gathered, keys))
+}
+
+fn stored(cell: Option<&Option<Cell>>) -> Option<Bound> {
+    match cell?.as_ref()? {
+        Cell::Integer(number) => Some(Bound::Integer(*number)),
+        Cell::Text(text) => Some(Bound::Text(text.clone())),
+        // No field of the report model holds one.
+        Cell::Real(_) | Cell::Amount(_) => None,
+    }
 }
 
 /// Gives every line to `visit` until it breaks, and returns the totals when it does not, with
@@ -146,10 +169,11 @@ pub(super) fn visit(
         For::File,
         filled,
         limit,
-        |tx, query, heads, _| {
+        |tx, query, (heads, _), _| {
             let mut whole = visit(Piece::Heads(heads)).is_continue();
             if whole {
-                read(tx, &query.lines(0, u64::MAX), |line| {
+                read(tx, &query.lines(0, u64::MAX), |mut line| {
+                    line.truncate(query.width());
                     let next = visit(Piece::Line(line));
                     whole = next.is_continue();
                     next
@@ -264,7 +288,7 @@ pub(super) fn reading<T>(
     what: For,
     filled: Filled<'_>,
     limit: Duration,
-    read: impl FnOnce(&Connection, &Query, Heads, Granted) -> rusqlite::Result<T>,
+    read: impl FnOnce(&Connection, &Query, (Heads, Key), Granted) -> rusqlite::Result<T>,
 ) -> Result<T, RunError> {
     let failed = |error: rusqlite::Error| {
         if error.sqlite_error_code() == Some(ErrorCode::OperationInterrupted) {
@@ -306,7 +330,7 @@ pub(super) fn reading<T>(
     if what == For::Keeping {
         query = compile_traced(filled, access, &across)?;
     }
-    read(&tx, &query, shown, granted).map_err(failed)
+    read(&tx, &query, (shown, across), granted).map_err(failed)
 }
 
 /// Each value of the field across, as it is stored and as it is shown.

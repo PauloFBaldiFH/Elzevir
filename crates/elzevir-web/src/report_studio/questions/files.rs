@@ -249,7 +249,7 @@ pub(super) fn json(
     title: &str,
     (heads, lines, totals): (Heads, Vec<Vec<Option<Cell>>>, Option<Totals>),
 ) -> Result<Vec<u8>, FileError> {
-    let columns = headings(t, report, heads);
+    let columns = headings(t, report, &heads);
     let names: Vec<_> = columns.iter().map(|column| column.text.clone()).collect();
     let out = io::Cursor::new(Vec::new());
     let mut file = ReportFile::new(out, FileFormat::Json, title, &names)?;
