@@ -1766,6 +1766,7 @@ A search with no matches produces only a header in those formats.
 2. **Saving.** The page has the name of the report, one button, and the board. Saving writes the next revision and opens the report again, saying which revision it is. As in the form editor, the report stays private, and saving over one that is shared ends the sharing.
 3. **What is not finished stays.** With an empty place, or a block outside the report, nothing is sent, and the page says what is missing ("Mistakes, result, and unsaved work", item 1).
 4. **Refusals.** The server checks the definition again. A refusal gives back the page with the blocks as they were sent and says the reason: no name or a name over 100 characters, a definition over 8,192 bytes, one the server does not accept, a newer revision than the one that was opened, another report with the same name, or the limits of 100 reports for each person and 100 revisions for each report. Starting from an earlier revision and saving follows the latest one, not that one.
+   - **To check first.** A new report sent with the field `check` opens on the page as it came and is not saved, and leaving asks first. The card of the assistant uses it ([assistant.md](../interface/assistant.md), section 5.19).
 5. **Without scripts.** The page says that the editor needs them. Running a saved report does not.
 6. **A page of its own.** The links of the staff pages change only the middle of the page. This one is always loaded whole, coming and leaving, because it holds the editor.
 7. **Focus.** A new report starts at its name, a saved one at its first block, and a refusal at its reason.
@@ -1805,7 +1806,7 @@ A search with no matches produces only a header in those formats.
 1. **No step needs a pointer.** From the page of the Studio, keys alone name a report, put its blocks, choose what they say, run it, answer its questions, and save it.
 2. **Where the keys are.** Tab enters and leaves the board. In it, arrows go from a block to its fields and places, T opens the groups of blocks, and Enter takes a block and puts it where the keyboard was. A block taken from a group lands in the place that was chosen, not beside the report.
 3. **What is typed whole comes first.** In a choice with a box to type in, an offer that begins with all that was typed comes before one that only has its words: "has a value" before "has no value".
-4. **Proof.** A browser test presses keys and does nothing else. It builds, runs, and saves three reports of the [acceptance corpus](report-acceptance-corpus.md): the Items in a range of call numbers (C-21), the 50 publishers with the most titles (C-24), and the overdue loans, with the patron and the days, longest overdue first (C-05). It compares the lines with those of a small library and the saved definition with the one expected.
+4. **Proof.** A browser test, in Chromium and Firefox, presses keys and does nothing else. It builds, runs, and saves three reports of the [acceptance corpus](report-acceptance-corpus.md): the Items in a range of call numbers (C-21), the 50 publishers with the most titles (C-24), and the overdue loans, with the patron and the days, longest overdue first (C-05). It compares the lines with those of a small library and the saved definition with the one expected.
 
 ### Texts of the library
 

@@ -75,7 +75,7 @@ Items 25 to 30 are Elzevir's own: Koha keeps no origin of a suspension beyond it
 
 - Hourly loans do not yet cause suspension. Koha mixes hours and days in that calculation (`DateTime::Duration` with `finedays × 24`), and the oracle has yet to verify this.
 - Whether a suspension prevents a renewal is a choice of the library, off by default ([desk exceptions](desk-exceptions.md), item 29).
-- `AutoRemoveOverduesRestrictions` (default `no`) comes later, and so do Koha's limits by type (`lift_after_payment`, `fee_limit`).
+- Koha's limits by type (`lift_after_payment`, `fee_limit`) come later. When a return ends the suspension an overdue notice made is item 17a of [notices](notices.md).
 
 ## 6. Deviations
 
