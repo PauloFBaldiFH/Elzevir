@@ -14,6 +14,7 @@ use axum::http::{HeaderMap, HeaderValue, Method, Uri, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::{Form, Router};
 use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
+use elzevir_domain::written_forms::WrittenForms;
 use elzevir_web_templates::{I18n, LanguagesOffered};
 use serde::Deserialize;
 use tower::ServiceExt;
@@ -90,6 +91,17 @@ impl AppState {
         });
     }
 
+    /// Writes dates, times and amounts as `forms` says from the next request on
+    /// (docs/specs/opac/written-forms.md, item 1). The records kept as rendered are read
+    /// again, since what they say is written the old way.
+    pub(crate) fn show_forms(&self, forms: WrittenForms) {
+        let own = &self.languages.own;
+        if own.forms() != forms {
+            own.set_forms(forms);
+            self.inner.records.clear();
+        }
+    }
+
     /// The languages a content may also be written in: the ones the OPAC offers now but the
     /// library's own (docs/specs/opac/language.md, item 16).
     pub(crate) fn other_languages(&self) -> Vec<Language> {
@@ -104,6 +116,13 @@ impl AppState {
     /// The library's own language.
     pub(crate) const fn library_language(&self) -> Language {
         self.languages.own.language()
+    }
+
+    /// The library's own texts, under its brand and its forms of dates and amounts as they
+    /// stand at each moment: whoever sends notices writes with them.
+    #[must_use]
+    pub fn texts(&self) -> I18n {
+        self.languages.own.clone()
     }
 
     /// The interface texts in `language`; the library's when they could not be read.
