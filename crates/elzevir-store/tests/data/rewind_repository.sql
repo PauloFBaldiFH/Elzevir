@@ -1,6 +1,13 @@
--- Undo migration 312 (the batches of call numbers).
+-- Undo migration 316 (the batches of call numbers).
 DROP TABLE call_batch_rows;
 DROP TABLE call_batches;
+-- Undo migration 315 (its columns go with `circulation_settings` below).
+-- Undo migration 314 (the permission of the tasks).
+DELETE FROM staff_permissions WHERE permission = 'tasks';
+DELETE FROM staff_profile_permissions WHERE permission = 'tasks';
+-- Undo migration 313 (the languages of the OPAC, whose columns go with `appearance` below).
+-- Undo migration 312 (the message of a renewed enrolment). The rebuilt tables stay: run again,
+-- it gives the same ones.
 -- Undo migration 311 (the choices about staff accounts).
 DROP TABLE staff_settings;
 -- Undo migration 310 (the second copy of a title, holds filled at check-in and what may be held).
