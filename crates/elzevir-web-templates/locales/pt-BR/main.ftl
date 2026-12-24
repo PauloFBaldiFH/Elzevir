@@ -237,6 +237,10 @@ hub-pending-unrecorded-headings = { $count ->
     [one] 1 cabeçalho sem registro de autoridade
    *[other] { $count } cabeçalhos sem registro de autoridade
 }
+hub-pending-headings-to-link = { $count ->
+    [one] 1 cabeçalho a ligar ao seu registro de autoridade
+   *[other] { $count } cabeçalhos a ligar aos seus registros de autoridade
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
@@ -7132,6 +7136,43 @@ record-batch-why-has-another = Já tinha outro valor, e esta propriedade só ace
 record-batch-why-no-title = Ficaria sem título
 record-batch-why-does-not-fit = O valor não combinava com o resto da descrição
 record-batch-why-itself = A obra ficaria ligada a ela mesma
+record-batch-why-partly = Algo que ele citava foi fundido ou não está mais no acervo
+record-batch-undo = Desfazer este lote…
+record-batch-undo-title = Desfazer o lote { $number }
+record-batch-goes-back = { $count ->
+    [one] { $count } registro volta ao que era
+   *[other] { $count } registros voltam ao que eram
+}
+record-batch-goes-back-none = Nenhum registro deste lote pode voltar.
+record-batch-undo-do = { $count ->
+    [one] Desfazer em { $count } registro
+   *[other] Desfazer em { $count } registros
+}
+record-batch-undo-cancel = Voltar ao lote
+record-batch-undo-stopped = O desfazer parou no meio. Os registros que voltaram continuam assim. O botão segue com os que faltam.
+record-batch-undone-who = Desfeito por { $who }, em { $when }
+record-batch-back = { $count ->
+    [0] Nenhum registro voltou
+    [one] { $count } registro voltou ao que era
+   *[other] { $count } registros voltaram ao que eram
+}
+record-batch-stay-title = Registros que ficam como estão
+record-batch-stayed-title = Registros que ficaram como estavam
+record-batch-partly-title = Registros que voltaram, mas pedem uma conferida
+record-batches-title = Mudanças em muitos registros
+record-batches-hint = Cada lote tem um número, que aparece também no histórico dos registros. Abra um para ver o que ele fez, ou para desfazer.
+record-batches-found = { $count ->
+    [0] Nenhum lote ainda
+    [one] { $count } lote
+   *[other] { $count } lotes
+}
+record-batches-number = Lote
+record-batches-change = Mudança
+record-batches-made = Feita
+record-batches-state = Resultado
+record-batch-state-done = { $changed } de { $asked } registros mudaram
+record-batch-state-stopped = Parou no meio: { $changed } de { $asked } registros mudaram
+record-batch-state-undone = Desfeito; { $changed } de { $asked } registros tinham mudado
 batch-items-title = Alterar os exemplares das famílias selecionadas
 batch-items-hint = Todos os exemplares de todos os registros das famílias selecionadas são alterados de uma vez, ou nenhum deles é alterado.
 batch-items-keep = Não alterar
@@ -7194,6 +7235,10 @@ facet-item-status-withdrawn = Retirado
 facet-item-status-damaged = Danificado
 facet-item-status-restricted = Restrito
 facet-item-status-not-for-loan = Não circula
+facet-item-source = Origem do exemplar
+facet-item-source-purchase = Compra
+facet-item-source-gift = Doação
+facet-item-source-exchange = Permuta
 facet-acquired = Aquisição
 advanced-acquired-from = Adquirido a partir de
 advanced-acquired-to = Adquirido até
@@ -10049,6 +10094,7 @@ assistant-lost-patrons = Não foi possível ler os leitores. Tente de novo daqui
 assistant-patrons-off = A biblioteca não aceita perguntas sobre leitores no assistente. Quem cuida da Central de IA pode mudar isso.
 assistant-failed-patrons = O assistente só responde sobre leitores a quem pode operar o balcão de circulação. Quem cuida dos perfis da equipe pode dar essa permissão.
 assistant-failed-cataloguing = O assistente só prepara mudanças em registros para quem pode catalogar. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-failed-reports = O assistente só procura relatórios para quem pode usar o Estúdio de relatórios. Quem cuida dos perfis da equipe pode dar essa permissão.
 assistant-patron-loans = { $loans ->
     [0] Nenhum empréstimo
     [one] 1 empréstimo
@@ -10206,6 +10252,13 @@ assistant-found = { $count ->
 }
 assistant-approximate = Só foram achadas palavras de grafia parecida.
 assistant-open-search = Abrir na pesquisa
+assistant-report = Relatório achado pelo assistente
+assistant-report-own = Dos seus relatórios
+assistant-report-received = Compartilhado com você
+assistant-report-ready = Relatório pronto: pegue a sua cópia na página que abre
+assistant-report-blank = você responde na página
+assistant-report-open = Abrir o relatório
+assistant-report-not-run = Nada foi rodado. Confira as respostas e rode na página dele.
 assistant-empty = Escreva uma pergunta.
 assistant-too-long = A pergunta está longa demais. Ela pode ter até { $limit } caracteres.
 assistant-busy = A pergunta anterior ainda está sendo respondida. Espere terminar.
@@ -10344,7 +10397,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. Quando ela pede um relatório, envia os nomes dos relatórios que ela pode abrir e do que cada um mostra e pergunta, com listas curtas de escolha, como a das unidades, e nunca uma linha de um relatório. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens do livro que o catalogador escolher, de páginas ou capas.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
@@ -12254,6 +12307,16 @@ gift-decision-items = { $count ->
    *[other] { $count } exemplares
 }
 gift-decision-refused = Recusado em { $day }: { $destination }
+gift-accept = Aceitar este título
+gift-accept-search-hint = Os livros que ficam precisam de um registro no catálogo. Escolha um que a biblioteca já tem, traga de uma fonte ou digite um novo.
+gift-accept-record = Registro no catálogo
+gift-accept-other = Usar outro registro
+gift-accept-new-hint = O registro é criado quando o título é aceito. O catalogador o revisa depois.
+gift-accept-copies = Exemplares que ficam
+gift-accept-copies-hint = Se ficam menos do que vieram, os outros continuam esperando uma decisão.
+gift-accept-items = Exemplares
+gift-accept-items-hint = Um exemplar para cada cópia que fica, já disponível, com estes campos. O lugar do último título aceito vem preenchido.
+gift-accept-confirm = Aceitar o título
 gift-refuse = Recusar este título
 gift-refuse-hint = Nenhum exemplar é criado. Dá para mudar de ideia depois.
 gift-refuse-confirm = Recusar o título

@@ -133,6 +133,7 @@ pub(crate) fn open<P: Provider + Clone + 'static>(
     .with_staff_profiles(Arc::clone(&store) as _)
     .with_patrons(Arc::clone(&store) as _)
     .with_loans(Arc::clone(&store) as _)
+    .with_reports(Arc::clone(&store) as _)
     .with_repository_desk(files_desk::files_desk(&store))
     .with_trail(Arc::clone(&store) as _)
     .with_pending(Arc::clone(&store) as _)

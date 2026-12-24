@@ -309,6 +309,7 @@ pub(crate) const fn title_key(facet: Facet) -> &'static str {
         Facet::DigitalCollection => "facet-digital-collection",
         Facet::FileFormat => "facet-file-format",
         Facet::ItemStatus => "facet-item-status",
+        Facet::ItemSource => "facet-item-source",
     }
 }
 
@@ -360,6 +361,10 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
         Facet::Genre | Facet::Subject | Facet::Author | Facet::Series | Facet::Year => None,
         Facet::FileFormat => Some(t.get(crate::icons::file_format_badge(value).label_key)),
         Facet::ItemStatus => item_status(t, value),
+        Facet::ItemSource => {
+            let key = format!("{}-{}", title_key(facet), value.replace('_', "-"));
+            t.has(&key).then(|| t.get(&key))
+        }
     };
     named.unwrap_or_else(|| value.to_owned())
 }
@@ -473,12 +478,13 @@ fn menu(
 
 /// The facets that say something of the Item, which the list of Items puts first
 /// (docs/specs/catalog/items-as-a-list.md, item 5).
-const ITEM_FACETS: [Facet; 5] = [
+const ITEM_FACETS: [Facet; 6] = [
     Facet::Availability,
     Facet::ItemStatus,
     Facet::Branch,
     Facet::Location,
     Facet::Collection,
+    Facet::ItemSource,
 ];
 
 /// The strip of the list of Items: the menus and the chips, without the saved lists and

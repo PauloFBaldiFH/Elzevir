@@ -65,6 +65,16 @@ impl Conditions {
         if !statuses.is_empty() {
             all.texts.push(statuses.join(" OR "));
         }
+        if !asked.sources.is_empty() {
+            let names: Vec<_> = asked.sources.iter().map(|s| s.as_str()).collect();
+            all.texts.push(
+                "items.id IN (SELECT item_id FROM item_sources
+                              WHERE source IN (SELECT value FROM json_each(?)))"
+                    .to_owned(),
+            );
+            all.values
+                .push(Value::Text(format!("[\"{}\"]", names.join("\",\""))));
+        }
         if let Some(days) = asked.acquired {
             all.acquired(days);
         }
@@ -213,12 +223,14 @@ fn items(c: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<FoundItem>> {
                 items.not_for_loan, items.damaged, items.lost, items.withdrawn,
                 items.restricted, loans.due, {MOVEMENT}, items.acquired_on, instances.title,
                 items.price_cents, items.replacement_price_cents, works.id, works.hub_id,
-                EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
+                EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id),
+                item_sources.source
          FROM json_each(?1) AS asked
          JOIN items ON items.id = asked.value
          JOIN instances ON instances.id = items.instance_id
          JOIN works ON works.id = instances.work_id
          LEFT JOIN loans ON loans.item_id = items.id
+         LEFT JOIN item_sources ON item_sources.item_id = items.id
          ORDER BY asked.key"
     ))?
     .query_map([format!("[{}]", list.join(","))], |row| {
@@ -237,6 +249,7 @@ fn items(c: &Connection, ids: &[i64]) -> rusqlite::Result<Vec<FoundItem>> {
                 movement: movement_at(row, 14)?,
                 acquired_on: row.get(15)?,
                 opac_hidden: row.get(21)?,
+                source: crate::gifts::source_at(row, 22)?,
             },
             title: row.get(16)?,
             family: match row.get::<_, Option<i64>>(20)? {

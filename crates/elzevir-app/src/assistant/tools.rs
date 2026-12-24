@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::guide::SystemGuide;
 use super::{
     Call, Output, Ran, References, Shown, ToolsFailure, deposit, edit, guide, item, name, patron,
-    record, renewal, search, subjects,
+    record, renewal, report, search, subjects,
 };
 use crate::catalog::CatalogReader;
 use crate::listing::CatalogListing;
@@ -47,6 +47,10 @@ pub enum Tool {
     PrepareNameCorrection,
     /// Says whether the digital files of a record can go public, for the person to confirm.
     PreparePublication,
+    /// Finds reports of the Report Studio.
+    FindReport,
+    /// Leaves a report for the person to open, with answers filled in.
+    OpenReport,
 }
 
 /// What of a tool's outcome may return to the model (section 6 of the specification).
@@ -54,7 +58,8 @@ pub enum Tool {
 pub enum Privacy {
     /// Titles, names of contributors, subjects, editions, Items and their availability.
     Bibliographic,
-    /// Screens, choices and their values, terms, procedures.
+    /// Screens, choices and their values, terms, procedures, and what a report is, never
+    /// what it says.
     System,
     /// Anything of a person: only an opaque reference, numbers and dates.
     Patron,
@@ -72,7 +77,7 @@ pub struct ToolOffer {
 
 impl Tool {
     /// Every tool.
-    pub const ALL: [Self; 14] = [
+    pub const ALL: [Self; 16] = [
         Self::SearchCatalog,
         Self::ReadRecord,
         Self::FindScreen,
@@ -87,6 +92,8 @@ impl Tool {
         Self::FindNames,
         Self::PrepareNameCorrection,
         Self::PreparePublication,
+        Self::FindReport,
+        Self::OpenReport,
     ];
 
     /// The tools of a conversation, with the ones about patrons only when the library
@@ -115,6 +122,8 @@ impl Tool {
             Self::FindNames => "find_names",
             Self::PrepareNameCorrection => "prepare_name_correction",
             Self::PreparePublication => "prepare_publication",
+            Self::FindReport => "find_report",
+            Self::OpenReport => "open_report",
         }
     }
 
@@ -140,6 +149,8 @@ impl Tool {
             | Self::PrepareSubjects
             | Self::PrepareNameCorrection
             | Self::PreparePublication => Permission::Cataloguing,
+            // As every page of the Studio.
+            Self::FindReport | Self::OpenReport => Permission::ReportStudio,
         }
     }
 
@@ -156,7 +167,11 @@ impl Tool {
             | Self::FindNames
             | Self::PrepareNameCorrection
             | Self::PreparePublication => Privacy::Bibliographic,
-            Self::FindScreen | Self::Explain | Self::DeskCounts => Privacy::System,
+            Self::FindScreen
+            | Self::Explain
+            | Self::DeskCounts
+            | Self::FindReport
+            | Self::OpenReport => Privacy::System,
             Self::PatronSituation | Self::PrepareRenewal => Privacy::Patron,
         }
     }
@@ -179,6 +194,8 @@ impl Tool {
             Self::FindNames => (subjects::NAMES, subjects::schema()),
             Self::PrepareNameCorrection => (name::DESCRIPTION, name::schema()),
             Self::PreparePublication => (deposit::DESCRIPTION, deposit::schema()),
+            Self::FindReport => (report::FIND, report::find_schema()),
+            Self::OpenReport => (report::OPEN, report::open_schema()),
         };
         ToolOffer {
             name: self.name(),
@@ -229,6 +246,8 @@ pub struct Toolbox<'a> {
     pub editing: edit::EditSide<'a>,
     /// The digital files, in a library that keeps them, for who may manage them.
     pub deposits: Option<deposit::DepositSide<'a>>,
+    /// The reports, in a library that has the Studio.
+    pub reports: Option<report::ReportSide<'a>>,
 }
 
 impl Toolbox<'_> {
@@ -293,6 +312,12 @@ impl Toolbox<'_> {
             }
             Tool::PreparePublication => {
                 decoded(arguments).and_then(|asked| deposit::run(self, references, &asked))
+            }
+            Tool::FindReport => {
+                decoded(arguments).and_then(|asked| report::find(self, references, &asked))
+            }
+            Tool::OpenReport => {
+                decoded(arguments).and_then(|asked| report::open(self, references, &asked))
             }
             Tool::DeskCounts => decoded(arguments)
                 .map(|guide::Nothing {}| guide::desk(self.guide.desk(), references)),
