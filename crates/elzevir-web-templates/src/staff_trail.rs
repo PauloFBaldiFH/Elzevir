@@ -53,6 +53,9 @@ pub struct TrailLine {
     /// Where to undo it, for the last change of a block of the catalog or of an
     /// authority's name (undo.md, item 25).
     pub undo: Option<String>,
+    /// The merges of authorities the entry made and that can be undone: the words and the
+    /// address (authority-merge.md, item 61).
+    pub unmerge: Vec<(String, String)>,
 }
 
 /// A part a change touched.
