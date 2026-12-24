@@ -193,6 +193,7 @@ fn lend(
             exception: None,
             keep_loan_period: false,
             chosen_due: None,
+            automatic_renewal: false,
             at: now.clone(),
         })
     };
@@ -679,9 +680,13 @@ fn renewal_message(refusal: &CirculationRefusal) -> String {
             RenewalRefusal::Restricted { .. } => "restriction",
             RenewalRefusal::Overdue { .. } => "overdue",
             RenewalRefusal::OnSite => "onsite_checkout",
+            RenewalRefusal::AutomaticExpired { .. } => "auto_account_expired",
+            RenewalRefusal::AutomaticTooLate { .. } => "auto_too_late",
+            RenewalRefusal::AutomaticDebt { .. } => "auto_too_much_owing",
             RenewalRefusal::TooMuchOwing { .. } => "too_much_owing",
         },
         CirculationRefusal::Renew(RenewRefusal::Restricted) => "restriction",
+        CirculationRefusal::Renew(RenewRefusal::Expired { .. }) => "card_expired",
         CirculationRefusal::Renew(RenewRefusal::NotOnLoan) => "no_checkout",
         CirculationRefusal::Renew(RenewRefusal::UnknownBarcode) => "no_item",
         _ => "renewal failed",

@@ -1725,6 +1725,7 @@ dependencies = [
  "mimalloc",
  "opendal",
  "opendal-http-transport-reqwest",
+ "quick-xml 0.41.0",
  "rcgen",
  "reqwest",
  "rpassword",

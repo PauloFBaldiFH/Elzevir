@@ -207,10 +207,13 @@ fn post(
     offset(Some(credit), None, "CREATE", -amount.0)?;
     let handed = request.reduction == Reduction::Refund(RefundTo::Patron);
     let mut items = Vec::new();
+    let credited = (credit, amount);
+    let mut renewals = Vec::new();
     if !handed && charge.outstanding >= amount {
         let owing = [(request.line.0, charge.outstanding)];
-        items = settle(connection, (credit, amount), &owing, terms)?.items;
-        spent(connection, credit)?;
+        let settled = settle(connection, credited, &owing, terms)?;
+        items = settled.items;
+        renewals = settled.renewals;
     } else {
         // A movement of zero ties the credit to the charge it is about, as Koha's does.
         offset(Some(credit), Some(request.line.0), "APPLY", 0)?;
@@ -233,8 +236,7 @@ fn post(
         )?;
         let line = connection.last_insert_rowid();
         offset(None, Some(line), "CREATE", amount.0)?;
-        settle(connection, (credit, amount), &[(line, amount)], terms)?;
-        spent(connection, credit)?;
+        settle(connection, credited, &[(line, amount)], terms)?;
         payout = Some(AccountLineId(line));
     }
     Ok(Reduced {
@@ -242,6 +244,7 @@ fn post(
         payout,
         owed: owed(connection, request.patron)?,
         items,
+        renewals,
     })
 }
 
@@ -271,14 +274,5 @@ pub(crate) fn cancel_whole(
         params![credit, -amount, at],
     )?;
     let charge = (line, Money(amount));
-    settle(connection, (credit, charge.1), &[charge], terms)?;
-    spent(connection, credit).map(drop)
-}
-
-/// The credit has nothing left.
-fn spent(connection: &Connection, credit: i64) -> rusqlite::Result<usize> {
-    connection.execute(
-        "UPDATE account_lines SET outstanding = 0 WHERE id = ?1",
-        [credit],
-    )
+    settle(connection, (credit, charge.1), &[charge], terms).map(drop)
 }
