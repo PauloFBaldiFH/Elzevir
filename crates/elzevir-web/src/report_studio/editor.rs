@@ -7,15 +7,14 @@ use axum::extract::{DefaultBodyLimit, Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
-use elzevir_app::reports::definition::{Definition, MAX_TEXT};
-use elzevir_app::reports::studio::{Draft, PreviewError};
+use elzevir_app::reports::definition::{self, Definition, MAX_TEXT};
+use elzevir_app::reports::studio::{self, Draft, PreviewError};
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{I18n, ReportEditor};
 use serde::Deserialize;
 
-use super::access;
-use super::questions::{self, runs_here};
+use super::{Input, access, questions};
 use crate::security::tokens_match;
 use crate::{AppState, render};
 
@@ -41,6 +40,20 @@ pub(super) fn routes() -> Router<AppState> {
             axum::routing::post(questions::run_unsaved)
                 .layer(DefaultBodyLimit::max(questions::MAX_FORM)),
         )
+}
+
+/// The report in version 2 of the format, as the blocks have it. Nothing for a query in SQL and
+/// for rows the report model does not have.
+pub(super) fn in_blocks(mode: &str, body: &str) -> Option<String> {
+    if mode != "blocks" {
+        return None;
+    }
+    if Definition::read(body).is_ok() {
+        return Some(body.to_owned());
+    }
+    let old: studio::Definition = serde_json::from_str(body).ok()?;
+    let new = serde_json::to_string(&definition::convert(&old).ok()?).ok()?;
+    Definition::read(&new).is_ok().then_some(new)
 }
 
 /// Where the blocks of a saved report are.
@@ -70,7 +83,7 @@ struct Blocks {
 
 /// What the page shows.
 #[derive(Default)]
-struct Shown {
+pub(super) struct Shown {
     /// 0 for a new report.
     id: i64,
     revision: i64,
@@ -78,6 +91,10 @@ struct Shown {
     source: Option<i64>,
     name: String,
     definition: String,
+    /// The title and the revision the blocks were copied from.
+    copied: Option<(String, i64)>,
+    /// Whether the blocks are not those of the library.
+    changed: bool,
     saved: bool,
     refusal: Option<String>,
     /// The revision that came in between, when that is the refusal.
@@ -85,7 +102,21 @@ struct Shown {
 }
 
 impl Shown {
-    fn answer(&self, status: StatusCode, t: &I18n, csrf: &str) -> Response {
+    /// A report that is not from this page, when it has blocks: a template, a copy, a file.
+    pub(super) fn unsaved(input: &Input, copied: Option<(String, i64)>) -> Option<Self> {
+        Some(Self {
+            id: input.id,
+            revision: input.revision,
+            source: input.source_revision,
+            name: input.name.clone(),
+            definition: in_blocks(&input.mode, &input.definition)?,
+            copied,
+            changed: input.id != 0,
+            ..Self::default()
+        })
+    }
+
+    pub(super) fn answer(&self, status: StatusCode, t: &I18n, csrf: &str) -> Response {
         let number = |key, n: i64| t.get_texts(key, &[("revision", &n.to_string())]);
         let action = if self.id == 0 {
             format!("{STUDIO}/montar")
@@ -101,6 +132,11 @@ impl Shown {
             name: &self.name,
             definition: &self.definition,
             source: self.source.map(|n| number("studio-editor-source", n)),
+            copied: (self.copied.as_ref()).map(|(name, n)| {
+                let places = [("name", name.as_str()), ("revision", &n.to_string())];
+                t.get_texts("studio-editor-copied", &places)
+            }),
+            unsaved: self.changed || self.refusal.is_some(),
             saved: (self.saved).then(|| number("studio-editor-saved", self.revision)),
             refusal: self.refusal.as_deref(),
             newer: self.newer,
@@ -145,15 +181,15 @@ async fn open(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let draft = history.selected;
-    if !runs_here(&draft) {
+    let Some(definition) = in_blocks(&draft.mode, &draft.body) else {
         return Redirect::to(&format!("{STUDIO}?id={id}")).into_response();
-    }
+    };
     let shown = Shown {
         id,
         revision: latest,
         source: (draft.revision < latest).then_some(draft.revision),
         name: draft.name,
-        definition: draft.body,
+        definition,
         saved: opening.saved && draft.revision == latest,
         ..Shown::default()
     };
