@@ -158,6 +158,7 @@ pub(super) fn line(
         ServerCommand::Add(_)
         | ServerCommand::Remove { .. }
         | ServerCommand::Mark { .. }
+        | ServerCommand::Heard(_)
         | ServerCommand::EnterFromFile(_)
         | ServerCommand::MigrateKoha(_)
         | ServerCommand::Import(_) => What::Done {

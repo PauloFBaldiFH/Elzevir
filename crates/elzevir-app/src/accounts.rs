@@ -103,6 +103,9 @@ pub struct Paid {
     pub credit: AccountLineId,
     /// What the patron owes now.
     pub owed: Money,
+    /// The Items whose loss this settled to the last cent (lost-items.md, item 21): each may
+    /// have got another lost status, or had its loan ended.
+    pub items: Vec<ItemId>,
     /// The loans whose fine it paid whole and tried to renew.
     pub renewals: Vec<PaidRenewal>,
 }
@@ -409,6 +412,9 @@ pub struct Reduced {
     pub payout: Option<AccountLineId>,
     /// What the patron owes now.
     pub owed: Money,
+    /// The Items whose loss this settled to the last cent (lost-items.md, item 21): each may
+    /// have got another lost status, or had its loan ended.
+    pub items: Vec<ItemId>,
     /// The loan whose fine it paid whole and tried to renew.
     pub renewals: Vec<PaidRenewal>,
 }
@@ -481,6 +487,9 @@ pub struct CreditsUsed {
     pub lines: Vec<AccountLineId>,
     /// What the patron owes now.
     pub owed: Money,
+    /// The Items whose loss this settled to the last cent (lost-items.md, item 21): each may
+    /// have got another lost status, or had its loan ended.
+    pub items: Vec<ItemId>,
     /// The loans whose fine they paid whole and tried to renew.
     pub renewals: Vec<PaidRenewal>,
 }

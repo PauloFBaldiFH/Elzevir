@@ -842,8 +842,10 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::UndoMerge(_) => "catalog.undo_merge",
         CatalogCommand::Batch(command) => command.kind(),
         CatalogCommand::CallNumbers(command) => command.kind(),
+        CatalogCommand::KeepNumbers(_) => "catalog.keep_call_numbers",
         CatalogCommand::TellApart(_) => "catalog.tell_records_apart",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
+        CatalogCommand::ChangeTemplate(_) => "catalog.change_template",
         CatalogCommand::ChangeSavedSearch(_) => "catalog.change_saved_search",
         CatalogCommand::NameCodes(_) => "catalog.name_codes",
         CatalogCommand::NameKohaPlaces(_) => "catalog.name_koha_places",
@@ -1680,6 +1682,8 @@ const fn catalog_permission(command: &CatalogCommand) -> Permission {
         CatalogCommand::Restore(restore) => restore.permission(),
         CatalogCommand::RestoreDeletion(restore) => restore.permission(),
         CatalogCommand::PurgeDeletion(_) => Permission::PurgeBin,
+        // What a batch keeps for its undoing goes as the bin does (record-batches.md, item 49).
+        CatalogCommand::Batch(command) => command.permission(),
         // Koha: `editcatalogue.fast_cataloging` (desk-record.md, item 11).
         CatalogCommand::AddDeskRecord(_) => Permission::FastCataloging,
         // Koha: `editcatalogue.edit_catalogue` (record-merge.md, item 18).
@@ -1725,7 +1729,16 @@ const fn subscription_permission(command: &SubscriptionCommand) -> Permission {
         | SubscriptionCommand::Reopen { .. } => Permission::EditSubscriptions,
         SubscriptionCommand::Delete { .. } => Permission::DeleteSubscriptions,
         // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
-        SubscriptionCommand::Renew { .. } => Permission::RenewSubscriptions,
+        SubscriptionCommand::Renew { .. }
+        | SubscriptionCommand::UndoSeveral { renewal: true, .. } => Permission::RenewSubscriptions,
+        // A batch asks for the permission of what it changes (subscription-batches.md,
+        // items 4 and 13).
+        SubscriptionCommand::ChangeSeveral(batch) if batch.change.renews() => {
+            Permission::RenewSubscriptions
+        }
+        SubscriptionCommand::ChangeSeveral(_) | SubscriptionCommand::UndoSeveral { .. } => {
+            Permission::EditSubscriptions
+        }
     }
 }
 

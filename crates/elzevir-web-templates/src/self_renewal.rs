@@ -54,6 +54,9 @@ pub enum OwnRenewalStep {
     Form {
         /// The last day now, and the one once renewed.
         dates: String,
+        /// What the renewal adds to the account (docs/specs/circulation/enrolment-fee.md,
+        /// item 12).
+        fee: Option<String>,
         /// The details the library has, by name.
         details: Vec<(String, String)>,
         /// Where the patron asks to change them.

@@ -825,6 +825,7 @@ impl Table {
                 "description",
                 "enrolmentperiod",
                 "enrolmentperioddate",
+                "enrolmentfee",
                 "category_type",
                 "can_be_guarantee",
                 "overduenoticerequired",

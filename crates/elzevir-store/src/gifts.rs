@@ -549,7 +549,7 @@ fn title(row: &Row<'_>) -> rusqlite::Result<StoredTitle> {
 }
 
 /// The stored kind of the column `at`.
-fn kind(row: &Row<'_>, at: usize) -> rusqlite::Result<GiftKind> {
+pub(crate) fn kind(row: &Row<'_>, at: usize) -> rusqlite::Result<GiftKind> {
     let name: String = row.get(at)?;
     GiftKind::from_name(&name).ok_or_else(|| unreadable(at, &name))
 }

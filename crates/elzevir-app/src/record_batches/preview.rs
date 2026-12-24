@@ -7,9 +7,13 @@ use std::collections::BTreeSet;
 use elzevir_domain::catalog::{BatchId, InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use jiff::Timestamp;
+use jiff::civil::Date;
 
 use super::undoing::BatchUndoing;
-use super::{Decision, MAX_RECORDS, Obstacle, PropertyValue, RecordChange, SeenRecord, values};
+use super::{
+    ChangeTemplate, Decision, MAX_RECORDS, Obstacle, PropertyValue, RecordChange, SeenRecord,
+    values,
+};
 use crate::catalog::CatalogReadError;
 use crate::entity_image::EntityImage;
 use crate::listing::{Family, FamilyHead};
@@ -72,6 +76,8 @@ pub struct RecordBatchView {
     pub undone: Option<(Timestamp, String)>,
     /// How many records an undoing may still give back.
     pub kept: usize,
+    /// When what was kept for its undoing went for good (item 48).
+    pub emptied: Option<Timestamp>,
     /// How many went back.
     pub back: usize,
     /// The ones that stayed as they were at the undoing.
@@ -142,6 +148,21 @@ pub trait RecordBatchReader: Send + Sync {
         &self,
         page: usize,
     ) -> Result<(Vec<RecordBatchLine>, usize), CatalogReadError>;
+
+    /// The batches that began up to the day `until`, in UTC, and still keep something for
+    /// their undoing, the oldest first (item 49).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn past_batches(&self, until: Date) -> Result<Vec<BatchId>, CatalogReadError>;
+
+    /// The templates, by name (item 46).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn change_templates(&self) -> Result<Vec<ChangeTemplate>, CatalogReadError>;
 }
 
 /// More records than a batch takes (item 27).
@@ -210,6 +231,11 @@ pub fn preview(
     if ids.len() > MAX_RECORDS {
         return Err(TooMany(ids.len()).into());
     }
+    for named in change.records_named() {
+        if reader.blocks(named.entity, &[named.id])?.is_empty() {
+            return Err(PreviewFailed::NamedGone(named));
+        }
+    }
     let mut preview = Preview::default();
     let mut left = Vec::new();
     for part in ids.chunks(READ_AT_ONCE) {
@@ -263,6 +289,9 @@ pub enum PreviewFailed {
     /// More records than a batch takes.
     #[error(transparent)]
     TooMany(#[from] TooMany),
+    /// The change names a record that is no longer in the catalog (item 45).
+    #[error("{0:?} is not in the catalog")]
+    NamedGone(EntityRef),
     /// The catalog could not be read.
     #[error(transparent)]
     Unavailable(#[from] CatalogReadError),
