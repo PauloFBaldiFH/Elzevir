@@ -1,3 +1,8 @@
+-- Undo migration 320 (the templates of changes). The rows of the batches stay as they are:
+-- the next statements drop them.
+DROP TABLE change_templates;
+-- Undo migration 319 (the texts of the contents in other languages).
+DROP TABLE content_translations;
 -- Undo migration 318 (how the servers records are copied from have been answering).
 DROP TABLE source_server_days;
 DROP TABLE source_server_health;

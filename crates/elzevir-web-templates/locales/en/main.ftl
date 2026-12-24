@@ -906,6 +906,35 @@ record-batch-back = { $count ->
 record-batch-stay-title = Records that stay as they are
 record-batch-stayed-title = Records that stayed as they were
 record-batch-partly-title = Records that went back, but are worth a look
+record-batch-emptied = What was kept to undo it was deleted for good on { $when }, past the period of the bin.
+record-batch-kept = What is kept to undo it lasts as long as the bin: { $value }.
+record-batch-named-gone = The change names record { $number }, which is no longer in the catalog.
+record-batch-template = Use a template
+record-batch-template-none = None
+record-template-save = Save as a template…
+record-template-save-do = Save
+record-template-done = Template saved.
+record-template-replace = Replace it with this change
+record-template-taken = There is a template “{ $name }” already. { $change } { $who }
+record-template-taken-other = Another template has this name.
+record-template-bad-name = A name has between 1 and 100 characters.
+record-template-gone = This template is no longer there. Someone deleted it.
+record-template-moved = Someone changed this template after you opened the page. Nothing was saved, and the page shows what is there now.
+record-templates-title = Templates of changes
+record-templates-hint = A template keeps a change to use again with other records. The records are chosen each time, and the preview comes first.
+record-templates-found = { $count ->
+    [0] No template yet. Save one under the preview of a change.
+    [one] { $count } template
+   *[other] { $count } templates
+}
+record-templates-name = Name
+record-templates-saved = Saved
+record-templates-who = By { $who }, on { $when }
+record-templates-manage = Rename or delete
+record-templates-rename = Rename
+record-templates-delete = Delete…
+record-templates-delete-about = The changes already made with it stay as they are.
+record-templates-delete-confirm = Delete the template
 record-batches-title = Changes in many records
 record-batches-hint = Each batch has a number, which also shows in the History of the records. Open one to see what it did, or to undo it.
 record-batches-found = { $count ->
@@ -8512,6 +8541,18 @@ contents-view = View
 contents-duplicate = Duplicate
 contents-copy-suffix = { $title } (copy)
 contents-duplicated = A draft copy was made. Change what you need and publish it.
+contents-languages = Languages of this text
+contents-language-own = main text
+contents-language-missing = not written
+contents-language-written = written
+contents-language-behind = to review
+contents-language-hint = The title and the text that people who read the OPAC in { $language } see. Dates, branch, address and the rest are those of the main text. While there is nothing written here, they see the main text.
+contents-language-behind-hint = The main text was saved after this one. Check that they still say the same.
+contents-language-original = Main text, to translate from
+contents-language-remove = Delete the text in { $language }…
+contents-language-remove-warning = People who read that language will see the main text again.
+contents-language-saved = Text saved.
+contents-language-removed = Text deleted. People who read that language see the main text again.
 contents-history = { $count ->
     [one] Earlier versions (1)
    *[other] Earlier versions ({ $count })
@@ -9425,6 +9466,10 @@ bin-period-past = { $count ->
     [one] 1 deletion is past the period.
    *[other] { $count } deletions are past the period.
 }
+bin-period-batches = { $count ->
+    [one] 1 change in many records is past it too.
+   *[other] { $count } changes in many records are past it too.
+}
 bin-period-change = Change the period
 bin-period-kept-then-purged = Kept in the bin, then deleted for good by itself: { $value }.
 choice-bin-auto-purge = Delete for good, by itself, what is past the period?
@@ -9446,6 +9491,14 @@ bin-past-slice = { $count } go each time, the oldest first.
 bin-past-description-only = { $count ->
     [one] 1 other line was deleted before the bin existed, has only a description and stays.
    *[other] { $count } other lines were deleted before the bin existed, have only a description and stay.
+}
+bin-past-batches = { $count ->
+    [one] 1 change in many records is past the period too. Afterwards it can no longer be undone; the records stay as they are.
+   *[other] { $count } changes in many records are past the period too. Afterwards they can no longer be undone; the records stay as they are.
+}
+bin-past-emptied = { $count ->
+    [one] 1 change in many records can no longer be undone.
+   *[other] { $count } changes in many records can no longer be undone.
 }
 bin-past-needed = { $count ->
     [one] 1 deletion stayed, because another one in the bin needs it. Open it from the list to see which.
@@ -10926,7 +10979,7 @@ appearance-languages-intro = Whoever visits the OPAC reads it in their own langu
 appearance-languages-first = Main language
 appearance-languages-first-hint = Shown to whoever asks for none of the languages offered, and to search engines.
 appearance-languages-offered = Languages offered
-appearance-languages-offered-hint = The main language is always offered. With two or more, each visitor starts in the language their browser prefers. What the library wrote itself, such as news, is shown as it was written.
+appearance-languages-offered-hint = The main language is always offered. With two or more, each visitor starts in the language their browser prefers. News, pages and site areas show their main text until somebody writes the text of the other language.
 appearance-languages-place = Where visitors change the language
 appearance-languages-place-hint = Shown only when there are two or more languages. The browser remembers the choice for a year.
 appearance-languages-place-both = In the bar and at the foot of the page

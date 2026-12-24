@@ -1,0 +1,2 @@
+<p{% if saved %} role="status"{% else %} class="form-alert" role="alert"{% endif %}>{{ text }}{% if saved %} <a href="/equipe/acervo/registros/modelos">{{ t.get("record-templates-title") }}</a>{% endif %}</p>
+{% if let Some((id, version)) = replaces %}<p><button type="button" class="record-template-replace" data-template="{{ id }}" data-version="{{ version }}">{{ t.get("record-template-replace") }}</button></p>{% endif %}

@@ -7,6 +7,7 @@ mod change;
 mod kept;
 mod preview;
 mod property;
+mod templates;
 #[cfg(test)]
 mod tests;
 mod typed;
@@ -21,7 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::catalog::{CatalogOutput, CatalogRefusal};
 use crate::editing::{CatalogEditor, Edit, EditFailed};
-use crate::staff::StaffId;
+use crate::staff::{Permission, StaffId};
 
 pub use change::{Action, ChangeRefusal, Decision, MAX_TEXT, Obstacle, RecordChange};
 pub use kept::only;
@@ -32,14 +33,20 @@ pub use preview::{
 pub use property::{
     BatchProperty, BlockChanges, NotOffered, PropertyValue, ValueKind, offered, values,
 };
+pub use templates::{
+    ChangeTemplate, MAX_TEMPLATE_NAME, SeenTemplate, TemplateEdit, TemplateId, TemplateRefusal,
+};
 pub use typed::{form_change, of_instance, of_work};
-pub use undoing::{BatchUndoing, RecordBatchUndone, goes_back, undo_all};
+pub use undoing::{BatchUndoing, RecordBatchUndone, empty_batch, goes_back, undo_all};
 
 /// Most records of one batch (item 4).
 pub const MAX_RECORDS: usize = 5_000;
 
 /// Most records of one slice, which is one transaction of the writer (item 3).
 pub const SLICE: usize = 50;
+
+/// Most records one transaction takes the kept images of (item 48).
+pub const EMPTIED_AT_ONCE: usize = 500;
 
 /// A record as it was read (item 19).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -82,6 +89,14 @@ pub enum RecordBatchCommand {
         /// When.
         at: Timestamp,
     },
+    /// Takes away what the batch keeps for its undoing (item 48), of at most
+    /// [`EMPTIED_AT_ONCE`] records.
+    Empty {
+        /// The batch.
+        batch: BatchId,
+        /// When.
+        at: Timestamp,
+    },
 }
 
 impl RecordBatchCommand {
@@ -92,6 +107,17 @@ impl RecordBatchCommand {
             Self::Open { .. } => "catalog.open_batch",
             Self::Change { .. } => "catalog.change_batch",
             Self::Undo { .. } => "catalog.undo_batch",
+            Self::Empty { .. } => "catalog.purge_batch",
+        }
+    }
+
+    /// The permission it needs: taking away what undoes a batch is deleting for good (item
+    /// 49), and the rest is cataloging.
+    #[must_use]
+    pub const fn permission(&self) -> Permission {
+        match self {
+            Self::Empty { .. } => Permission::PurgeBin,
+            Self::Open { .. } | Self::Change { .. } | Self::Undo { .. } => Permission::Cataloguing,
         }
     }
 
@@ -100,7 +126,9 @@ impl RecordBatchCommand {
     pub const fn batch(&self) -> Option<BatchId> {
         match self {
             Self::Open { .. } => None,
-            Self::Change { batch, .. } | Self::Undo { batch, .. } => Some(*batch),
+            Self::Change { batch, .. } | Self::Undo { batch, .. } | Self::Empty { batch, .. } => {
+                Some(*batch)
+            }
         }
     }
 }
