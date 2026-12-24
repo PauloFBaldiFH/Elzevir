@@ -6,6 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_domain::due_notice::DueNotices;
+use elzevir_domain::language::Language;
 use elzevir_domain::notice::OverdueLevel;
 
 use crate::calendar::Holiday;
@@ -158,6 +159,12 @@ pub struct Footprint {
         elzevir_domain::notice_text::NoticeTextKind,
         elzevir_domain::notice_text::NoticeText,
     >,
+    /// The library's texts of the notices in other languages (language.md, item 27).
+    pub other_notice_texts: Vec<(
+        Language,
+        elzevir_domain::notice_text::NoticeTextKind,
+        elzevir_domain::notice_text::NoticeText,
+    )>,
 }
 
 /// A patron as the Elzevir holds it, with its branch and category as Koha codes.
@@ -175,6 +182,8 @@ pub struct FoundPatron {
     pub due_notices: DueNotices,
     /// Whether the loans are renewed automatically (automatic-renewal.md, item 20).
     pub auto_renew: bool,
+    /// The language of the messages the patron chose (docs/specs/opac/language.md, item 26).
+    pub notice_language: Option<Language>,
 }
 
 /// An Item as the Elzevir holds it, with its places as Koha codes.
@@ -570,6 +579,11 @@ fn patrons(plan: &KohaPlan, found: &Footprint) -> TableCheck {
         .iter()
         .map(|patron| patron.borrowernumber.to_string())
         .collect();
+    let chosen: BTreeSet<Language> = found
+        .patrons
+        .values()
+        .filter_map(|patron| patron.notice_language)
+        .collect();
     for (patron, number) in plan.patrons.iter().zip(&numbers) {
         check.in_dump += 1;
         seen.insert(number.as_str());
@@ -596,6 +610,16 @@ fn patrons(plan: &KohaPlan, found: &Footprint) -> TableCheck {
         }
         if stored.auto_renew != patron.auto_renew {
             check.differ(number, Unexplained::Field("autorenew_checkouts"));
+        }
+        // The library's own language is no choice (language.md, item 26): the one that some
+        // patron keeps as a choice is not the library's.
+        if stored.notice_language != patron.notice_language
+            && (stored.notice_language.is_some()
+                || patron
+                    .notice_language
+                    .is_some_and(|spoken| chosen.contains(&spoken)))
+        {
+            check.differ(number, Unexplained::Field("lang"));
         }
     }
     extras(&mut check, found.patrons.iter(), &seen);
@@ -754,6 +778,7 @@ mod tests {
                         anonymized: false,
                         due_notices: p.due_notices,
                         auto_renew: p.auto_renew,
+                        notice_language: p.notice_language,
                     };
                     (p.borrowernumber.to_string(), patron)
                 })
