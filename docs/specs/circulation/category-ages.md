@@ -43,12 +43,12 @@ A library has "Child" until 12, "Youth" until 17 and "Adult" from 18 on. Childre
 
 ### By itself
 
-16. **A choice of the library**, `circulation.enrolment.category_change_by_age` in the group "Enrolment" of the [policy choices](../operations/policy-choices.md): Elzevir **proposes** (the page and the count of items 10 and 13, the value of a new library) or **changes by itself**.
-17. **Once a day**, with the choice on, the scheduler moves the patrons of every branch who are over the greatest age of a category to its next one, one numbered batch for each category, with no staff member. The batches show in the list of batches, each with its button to undo.
+16. **A choice of the library**, `circulation.enrolment.category_change_by_age` in the group "Enrolment" of the [policy choices](../operations/policy-choices.md): Elzevir only tells who has grown (the page and the count of items 10 and 13, the value of a new library) or **changes them by itself**. The preview of the choice says how many patrons the next run would change.
+17. **Once a day**, with the choice on, the scheduler moves the patrons of every branch who are over the greatest age of a category to its next one, one numbered batch for each category, with no staff member. A batch takes at most 20,000 patrons; the next run takes the others. The page of item 10 says that the library chose it, and who stays there for the staff. The batches show in the list of batches, each with its button to undo.
 18. **What the patron takes from the new category** follows the two choices of the library ([patrons](patrons.md), items 57 to 60). Where the library asks each time there is nobody to ask, and the patron keeps the end of the enrolment and the notices they have, as in Koha.
-19. **Undone means undone.** A patron taken back by undoing one of these batches is not moved again by itself out of the same category. They stay on the page of item 10.
-20. **One step a day.** Who goes from Child to Youth and is already over the ages of Youth goes on to Adult on the next day.
-21. **The run** says in its result how many patrons changed, and how many were left with a guarantor (item 15).
+19. **Undone means undone.** A patron taken back by undoing a batch, of the staff or of Elzevir, is not moved again by itself out of the same category. They stay on the page of item 10.
+20. **One step a day.** Who goes from Child to Youth and is already over the ages of Youth goes on to Adult on the next day. The same holds for who a batch of the staff moved today.
+21. **The run** writes in the operations log how many patrons changed and how many stay over the ages for the staff, and nothing when nobody changed.
 
 ### From Koha
 

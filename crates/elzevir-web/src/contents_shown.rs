@@ -613,9 +613,12 @@ fn site_blocks(t: &I18n, library: &dyn ContentLibrary, today: Date) -> SiteBlock
 }
 
 /// Reads again the blocks every page draws the same for everyone, so a change shows on
-/// the next page.
-pub(crate) fn load_site_blocks(i18n: &I18n, library: &dyn ContentLibrary, today: Date) {
-    i18n.set_site_blocks(site_blocks(i18n, library, today));
+/// the next page, in every language in use; a language read later reads them before its
+/// first page.
+pub(crate) fn load_site_blocks(state: &AppState, library: &dyn ContentLibrary, today: Date) {
+    for t in state.languages.in_use() {
+        t.set_site_blocks(site_blocks(t, library, today));
+    }
 }
 
 /// [`load_site_blocks`] off the async runtime, after a change.
@@ -624,12 +627,9 @@ pub(crate) async fn refresh_site_blocks(state: &AppState) {
         return;
     };
     let today = today(state);
-    let inner = Arc::clone(&state.inner);
-    if let Ok(blocks) =
-        tokio::task::spawn_blocking(move || site_blocks(&inner.i18n, &*library, today)).await
-    {
-        state.inner.i18n.set_site_blocks(blocks);
-    }
+    let state = state.clone();
+    // Should the task fail, the pages keep the blocks they had until the next change.
+    drop(tokio::task::spawn_blocking(move || load_site_blocks(&state, &*library, today)).await);
 }
 
 /// Before any request, reads the site blocks again once the library's day has changed

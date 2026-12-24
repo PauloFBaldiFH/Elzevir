@@ -13,8 +13,8 @@
 {% if next_page.is_some() %}<p class="draft-status"><a class="currency-link" href="{{ source.next_url }}">{{ t.get("draft-next") }}</a></p>{% endif %}
 {% when Some with (DraftOutcome::Nothing) %}
 <p class="draft-status">{{ t.get("draft-nothing") }}</p>
-{% when Some with (DraftOutcome::NoResponse) %}
-<p class="draft-status draft-silent">{{ t.get("draft-no-response") }} <a class="currency-link" href="{{ source.url }}">{{ t.get("order-source-again") }}</a></p>
+{% when Some with (DraftOutcome::NoResponse(why)) %}
+<p class="draft-status draft-silent">{{ why }} <a class="currency-link" href="{{ source.url }}">{{ t.get("order-source-again") }}</a></p>
 {% when Some with (DraftOutcome::Refused(message)) %}
 <p class="draft-status draft-refused">{{ t.get("draft-refused") }} {{ message }}</p>
 {% endmatch %}
