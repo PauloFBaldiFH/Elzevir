@@ -599,7 +599,8 @@ impl Pair {
     /// whose nonblank values repeat, competing for two parents or more,
     /// wins when it uses at least [`TIE_BREAK_PERCENT`] of this parent's
     /// distinct values and every rival parent's share is at most half of
-    /// it. Shares are compared with integers. Values alone decide.
+    /// it. Rivals are competing pairs with a unique parent key. Shares are
+    /// compared with integers. Values alone decide.
     fn tie_break(&self, group: &[Pair], clean: usize, rivals: usize) -> Option<Share> {
         let nonblank = self.child.rows.saturating_sub(self.child.blank);
         if self.child.second.is_some() || nonblank <= self.child.distinct {
@@ -614,8 +615,17 @@ impl Pair {
         if distinct == 0 || used * 100 < distinct * u128::from(TIE_BREAK_PERCENT) {
             return None;
         }
+        // A column with repeated values cannot be referenced, so it is no
+        // parent to win against, whatever it covers.
+        let unique = |pair: &Pair| pair.parent.distinct == pair.parent.rows;
+        if !unique(self) {
+            return None;
+        }
         let mut runner_up: Option<&Pair> = None;
-        for other in group.iter().filter(|o| !std::ptr::eq(*o, self) && rival(o)) {
+        for other in group
+            .iter()
+            .filter(|o| !std::ptr::eq(*o, self) && rival(o) && unique(o))
+        {
             let (other_used, other_distinct) =
                 (u128::from(other.used()), u128::from(other.parent.distinct));
             // Over half of this share: no margin, the pair keeps competing.

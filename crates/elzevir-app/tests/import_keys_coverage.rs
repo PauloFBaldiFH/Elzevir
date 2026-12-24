@@ -109,6 +109,17 @@ fn no_tie_break_below_the_share_or_without_the_margin() {
     let three = version_three(&close).unwrap();
     assert_eq!(link(&three, 2)["competing"], true);
     assert_eq!(link(&three, 3)["competing"], true);
+    // A column with repeated codes is no parent, whatever it covers.
+    let repeated = [
+        copies(4, 5),
+        column("code", 1..=4),
+        copies(4, 3),
+        column("fine", 1..=260),
+    ];
+    let three = version_three(&repeated).unwrap();
+    assert_eq!(link(&three, 3)["assessment"], "incompatible");
+    assert_eq!(link(&three, 2)["competing"], false);
+    assert_eq!(link(&three, 2)["share"]["runner_up_distinct"], 260);
     // Exactly half: 4 of 8 codes is 50% against 100%, so the margin holds.
     let half = [copies(4, 5), column("code", 1..=4), column("unit", 1..=8)];
     let three = version_three(&half).unwrap();

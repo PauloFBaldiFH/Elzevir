@@ -477,7 +477,11 @@ Status: accepted with [ADR 0037](../../adr/0037-competing-small-codes-and-one-to
   repeat (more nonblank rows than distinct values) and to a pair that the
   version 3 rules make `competing`: a clean cover among two or more clean
   covers, or a pair in the review band among two or more rivals (ADR 0022,
-  competition). Its rivals are those same pairs of the same child.
+  competition), with a unique parent key. Its rivals are those same pairs
+  of the same child whose parent key is unique too: a column with repeated
+  values cannot be referenced, is `incompatible` whatever it covers, and
+  is no parent to win against (it still makes the version 3 rules count
+  the child as competing).
 - The pair wins when its share is at least 90% and every rival's share is
   at most half of its own. Shares are compared with integers
   (`100 · used ≥ 90 · distinct`, `2 · used′ · distinct ≤ used · distinct′`).
