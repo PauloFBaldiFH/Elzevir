@@ -479,7 +479,7 @@ fn change_of(command: &WriteCommand) -> Change {
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
         CatalogCommand::Batch(command) => match &**command {
-            RecordBatchCommand::Open { .. } => Change::Other,
+            RecordBatchCommand::Open { .. } | RecordBatchCommand::Empty { .. } => Change::Other,
             RecordBatchCommand::Change { batch, .. } => Change::InBatch(*batch),
             RecordBatchCommand::Undo { batch, .. } => Change::BatchUndone(*batch),
         },

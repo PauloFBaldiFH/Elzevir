@@ -274,6 +274,7 @@ mod record_fields;
 mod record_form;
 mod record_merging;
 mod record_order_lines;
+mod record_templates;
 mod record_unmerging;
 mod record_use;
 mod refusal;
@@ -2647,6 +2648,7 @@ fn block_routes() -> Router<AppState> {
         .merge(record_merging::routes())
         .merge(record_batches::routes())
         .merge(record_batches_done::routes())
+        .merge(record_templates::routes())
         .merge(record_duplicates::routes())
         .merge(bin_pages::routes())
         .merge(titles_to_catalog::routes())

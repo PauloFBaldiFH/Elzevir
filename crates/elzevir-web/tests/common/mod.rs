@@ -639,6 +639,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             }
             Edit::SavedList(_)
             | Edit::SavedSearch(_)
+            | Edit::Template(_)
             | Edit::NewRecord(_)
             | Edit::NewPart(_)
             | Edit::NewInstance(_)
@@ -795,13 +796,15 @@ fn batch_output(
             right: 0,
             finished: *last,
         },
-        RecordBatchCommand::Undo { batch, .. } => RecordSlice {
-            batch: *batch,
-            changed: Vec::new(),
-            left: Vec::new(),
-            right: 0,
-            finished: true,
-        },
+        RecordBatchCommand::Undo { batch, .. } | RecordBatchCommand::Empty { batch, .. } => {
+            RecordSlice {
+                batch: *batch,
+                changed: Vec::new(),
+                left: Vec::new(),
+                right: 0,
+                finished: true,
+            }
+        }
     })
 }
 
@@ -1915,6 +1918,9 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
     match edit {
         Edit::SavedList(change) => saved_list_output(change),
         Edit::SavedSearch(change) => saved_search_output(change),
+        Edit::Template(_) => {
+            CatalogOutput::TemplateChanged(elzevir_app::record_batches::TemplateId(7))
+        }
         Edit::Work(update) => work_updated(update.work),
         Edit::ConfirmIdentifier(change) => updated_instance(change.instance),
         Edit::ConfirmIdentifiers(changes) => {

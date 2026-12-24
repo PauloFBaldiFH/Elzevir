@@ -906,6 +906,35 @@ record-batch-back = { $count ->
 record-batch-stay-title = Records that stay as they are
 record-batch-stayed-title = Records that stayed as they were
 record-batch-partly-title = Records that went back, but are worth a look
+record-batch-emptied = What was kept to undo it was deleted for good on { $when }, past the period of the bin.
+record-batch-kept = What is kept to undo it lasts as long as the bin: { $value }.
+record-batch-named-gone = The change names record { $number }, which is no longer in the catalog.
+record-batch-template = Use a template
+record-batch-template-none = None
+record-template-save = Save as a template…
+record-template-save-do = Save
+record-template-done = Template saved.
+record-template-replace = Replace it with this change
+record-template-taken = There is a template “{ $name }” already. { $change } { $who }
+record-template-taken-other = Another template has this name.
+record-template-bad-name = A name has between 1 and 100 characters.
+record-template-gone = This template is no longer there. Someone deleted it.
+record-template-moved = Someone changed this template after you opened the page. Nothing was saved, and the page shows what is there now.
+record-templates-title = Templates of changes
+record-templates-hint = A template keeps a change to use again with other records. The records are chosen each time, and the preview comes first.
+record-templates-found = { $count ->
+    [0] No template yet. Save one under the preview of a change.
+    [one] { $count } template
+   *[other] { $count } templates
+}
+record-templates-name = Name
+record-templates-saved = Saved
+record-templates-who = By { $who }, on { $when }
+record-templates-manage = Rename or delete
+record-templates-rename = Rename
+record-templates-delete = Delete…
+record-templates-delete-about = The changes already made with it stay as they are.
+record-templates-delete-confirm = Delete the template
 record-batches-title = Changes in many records
 record-batches-hint = Each batch has a number, which also shows in the History of the records. Open one to see what it did, or to undo it.
 record-batches-found = { $count ->
@@ -9537,6 +9566,10 @@ bin-period-past = { $count ->
     [one] 1 deletion is past the period.
    *[other] { $count } deletions are past the period.
 }
+bin-period-batches = { $count ->
+    [one] 1 change in many records is past it too.
+   *[other] { $count } changes in many records are past it too.
+}
 bin-period-change = Change the period
 bin-period-kept-then-purged = Kept in the bin, then deleted for good by itself: { $value }.
 choice-bin-auto-purge = Delete for good, by itself, what is past the period?
@@ -9558,6 +9591,14 @@ bin-past-slice = { $count } go each time, the oldest first.
 bin-past-description-only = { $count ->
     [one] 1 other line was deleted before the bin existed, has only a description and stays.
    *[other] { $count } other lines were deleted before the bin existed, have only a description and stay.
+}
+bin-past-batches = { $count ->
+    [one] 1 change in many records is past the period too. Afterwards it can no longer be undone; the records stay as they are.
+   *[other] { $count } changes in many records are past the period too. Afterwards they can no longer be undone; the records stay as they are.
+}
+bin-past-emptied = { $count ->
+    [one] 1 change in many records can no longer be undone.
+   *[other] { $count } changes in many records can no longer be undone.
 }
 bin-past-needed = { $count ->
     [one] 1 deletion stayed, because another one in the bin needs it. Open it from the list to see which.
