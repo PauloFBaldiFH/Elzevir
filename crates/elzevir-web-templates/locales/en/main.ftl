@@ -1889,6 +1889,16 @@ draft-any = Any field
 draft-search = Search
 draft-back = ← Back
 draft-waiting = Searching…
+draft-queued = Waiting for its turn…
+draft-stop = Stop the search
+draft-stopped = Not answered: the search was stopped.
+draft-search-waiting = Searching the servers…
+draft-search-stopped = Search stopped. The answers that came stay below.
+draft-search-ended = Search finished: { $answered } of { $asked } { $asked ->
+    [one] server
+   *[other] servers
+} answered.
+draft-search-silent = Next step: use the answers that came, or search again later. If a server stays silent, tell whoever looks after the list of servers.
 draft-failed = The search did not reach the server.
 draft-found = { $total ->
     [one] 1 found

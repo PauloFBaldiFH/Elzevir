@@ -4925,6 +4925,16 @@ draft-any = Qualquer campo
 draft-search = Buscar
 draft-back = ← Voltar
 draft-waiting = Buscando…
+draft-queued = Esperando a vez…
+draft-stop = Parar a busca
+draft-stopped = Não respondeu: a busca foi interrompida.
+draft-search-waiting = Buscando nos servidores…
+draft-search-stopped = Busca interrompida. As respostas que chegaram continuam abaixo.
+draft-search-ended = Busca encerrada: { $answered } de { $asked } { $asked ->
+    [one] servidor respondeu
+   *[other] servidores responderam
+}.
+draft-search-silent = Próximo passo: use as respostas que chegaram ou busque de novo mais tarde. Se um servidor continuar sem resposta, avise quem cuida da lista de servidores.
 draft-failed = A busca não chegou ao servidor.
 draft-found = { $total ->
     [one] 1 achado
