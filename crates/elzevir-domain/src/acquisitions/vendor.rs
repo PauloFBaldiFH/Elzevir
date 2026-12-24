@@ -268,8 +268,10 @@ fn within(text: &str, most: usize, field: ContactField) -> Result<String, Contac
     Ok(text.to_owned())
 }
 
-/// Text before and after one `@`, with no space, as a patron's address is checked.
-pub(super) fn is_email(text: &str) -> bool {
+/// Whether it is an e-mail address: text before and after one `@`, with no space, as a
+/// patron's address is checked.
+#[must_use]
+pub fn is_email(text: &str) -> bool {
     text.split_once('@')
         .is_some_and(|(user, host)| !user.is_empty() && !host.is_empty() && !host.contains('@'))
         && !text.chars().any(char::is_whitespace)

@@ -344,7 +344,7 @@ impl ReportDeliveries for ElzevirStore {
         report: i64,
     ) -> Result<Vec<(StaffId, String)>, ReportError> {
         self.readers()
-            .read(|db| {
+            .read(|db| -> rusqlite::Result<_> {
                 if !kept::runs(db, operator, report)? {
                     return Ok(Vec::new());
                 }

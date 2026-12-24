@@ -16,6 +16,7 @@ mod model_tests;
 mod questions;
 pub(crate) use questions::address::report as by_address;
 pub use questions::scheduled::{ScheduledRound, run_scheduled_reports};
+pub(crate) use questions::schedules::outcome;
 mod runs;
 #[cfg(test)]
 mod samples;

@@ -517,6 +517,10 @@ pub(crate) fn routes() -> Router<AppState> {
         )
         .route("/equipe/leitores/categorias/{id}/historico", get(category))
         .route("/equipe/relatorios/estudio/{id}/alteracoes", get(report))
+        .route(
+            "/equipe/relatorios/destinos/{id}/historico",
+            get(report_destination),
+        )
         .route("/equipe/admin/regras/historico", get(rules))
         .route("/equipe/admin/catalogo/historico", get(catalog_settings))
         .route("/equipe/admin/visibilidade/historico", get(opac_rules))

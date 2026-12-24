@@ -4,6 +4,7 @@
 
 mod address;
 mod blocks;
+mod deliveries;
 mod editor;
 mod files;
 mod institution;

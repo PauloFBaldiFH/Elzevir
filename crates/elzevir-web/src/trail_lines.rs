@@ -9,6 +9,7 @@ use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::desk_exceptions::DeskException;
 use elzevir_app::item_status::{StatusKind, StatusName};
 use elzevir_app::loans::ReturnDate;
+use elzevir_app::reports::delivery::Outcome;
 use elzevir_app::trail::{
     AuthorityEdited, OpenedReport, Part, PartChange, PatronPart, ReadHow, ServerPart, TrailEntry,
     TrailReader, VendorPart, What, describe,
@@ -358,7 +359,7 @@ impl<'a> Words<'a> {
 
 /// The result of a report that was sent to somebody, or was not.
 fn delivered(t: &I18n, to: &str, outcome: Outcome, fields: &[String]) -> String {
-    let how = report_studio::outcome(t, outcome);
+    let how = crate::report_studio::outcome(t, outcome);
     let texts = [
         ("to", to),
         ("how", &*how),

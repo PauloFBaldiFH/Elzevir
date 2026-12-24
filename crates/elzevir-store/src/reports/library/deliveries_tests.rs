@@ -242,8 +242,8 @@ fn a_result_waits_for_each_until_it_is_delivered() {
 fn a_result_without_lines_goes_only_when_it_is_asked() {
     let library = library();
     let mut body = patrons();
-    body["where"] = serde_json::json!(
-        {"all": [{"field": "surname", "test": "equals", "value": "Nobody"}]}
+    body["filter"] = serde_json::json!(
+        {"where": {"field": "surname", "is": {"equal": {"text": "Nobody"}}}}
     );
     let report = library.save("Nobody", &body);
     let schedule = library.sends(report, to(&[EAST], &[])).unwrap();
