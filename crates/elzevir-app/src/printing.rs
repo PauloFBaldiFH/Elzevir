@@ -201,6 +201,28 @@ pub struct Receipt {
     pub texts: ReceiptTexts,
 }
 
+/// The statement that a patron owes nothing, already written out in the interface's
+/// language (docs/specs/circulation/discharge.md, item 9).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct DischargePaper {
+    /// The heading.
+    pub title: String,
+    /// The branch that issued it, while it exists.
+    pub branch: Option<String>,
+    /// The statement as the built-in template prints it, one paragraph each.
+    pub lines: Vec<String>,
+    /// The masked ID number with its label, when the record has one.
+    pub id_number: Option<String>,
+    /// The code with its label; none on a statement that came from Koha.
+    pub code: Option<String>,
+    /// The patron's name alone, for a text of the library's own.
+    pub patron: String,
+    /// The day of the issue alone, likewise.
+    pub day: String,
+    /// `on_date` or `closing`, likewise.
+    pub kind: String,
+}
+
 /// Why a document was not printed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PrintError {
@@ -445,6 +467,14 @@ pub trait Printer: Send + Sync {
     ///
     /// When the template fails.
     fn receipt(&self, receipt: &Receipt) -> Result<Vec<u8>, PrintError>;
+
+    /// A PDF with the statement that a patron owes nothing, on its template
+    /// (docs/specs/circulation/discharge.md, item 9).
+    ///
+    /// # Errors
+    ///
+    /// When the template fails.
+    fn discharge(&self, paper: &DischargePaper) -> Result<Vec<u8>, PrintError>;
 
     /// A PDF with `card`, on the catalog card template
     /// (docs/specs/catalog/catalog-card.md, item 17).

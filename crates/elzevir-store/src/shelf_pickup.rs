@@ -12,7 +12,7 @@ use rusqlite::{Connection, params};
 
 use crate::{CommandFailed, StoreError};
 
-/// Migration 337: whether a hold may be picked up where the title is on the shelf, empty at
+/// Migration 341: whether a hold may be picked up where the title is on the shelf, empty at
 /// first, and the patron categories that always may, none at first, as in Koha.
 pub(crate) fn add_columns(connection: &Connection) -> rusqlite::Result<()> {
     crate::circulation_settings::add_missing(

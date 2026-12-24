@@ -3,11 +3,17 @@
 
 #[cfg(test)]
 mod account_tests;
+#[cfg(test)]
+mod branch_tests;
 mod circulation;
 #[cfg(test)]
 mod compiler_tests;
 #[cfg(test)]
 mod corpus;
+#[cfg(test)]
+mod corpus_loan_tests;
+#[cfg(test)]
+mod corpus_loans;
 #[cfg(test)]
 mod corpus_tests;
 #[cfg(test)]
@@ -572,22 +578,14 @@ impl ReportReader for ElzevirStore {
     fn visit_sql(
         &self,
         operator: StaffId,
-        statement: &str,
-        today: Date,
-        funds: elzevir_domain::acquisitions::totals::FundValues,
+        filled: elzevir_app::reports::sql::Filled<'_>,
         visit: &mut dyn FnMut(elzevir_app::reports::run::Piece) -> std::ops::ControlFlow<()>,
     ) -> Result<elzevir_app::reports::run::Visited, SqlError> {
         let library = self
             .readers()
             .export_reader()
             .map_err(|error| SqlError::Unavailable(error.to_string()))?;
-        sql::visit(
-            library,
-            operator,
-            (statement, today, funds),
-            EXPORT_DEADLINE,
-            visit,
-        )
+        sql::visit(library, operator, filled, EXPORT_DEADLINE, visit)
     }
 
     fn circulation(&self, period: Period) -> Result<Vec<CirculationLine>, ReportError> {
