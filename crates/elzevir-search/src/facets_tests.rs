@@ -9,6 +9,7 @@ use elzevir_app::search::{
     AVAILABLE, FACET_VALUES, Facet, Filter, Finders, ITEM_STATUSES, IndexBatch, SearchDocument,
     SearchIndex, SearchQuery, SearchScope,
 };
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
 
 use crate::tests::document;
@@ -90,6 +91,11 @@ fn instance(number: i64, sequence: &mut Sequence) -> SearchDocument {
         .into_iter()
         .filter(|_| sequence.next(6) == 0)
         .collect();
+    made.item_sources = ItemSource::ALL
+        .into_iter()
+        .filter(|_| sequence.next(4) == 0)
+        .map(ItemSource::as_str)
+        .collect();
     if number % 5 == 0 {
         made.title = format!("Livro raro {number}");
     }
@@ -156,6 +162,11 @@ fn values_of(document: &SearchDocument, facet: Facet) -> Vec<String> {
             .item_statuses
             .iter()
             .map(|status| (*status).to_owned())
+            .collect(),
+        Facet::ItemSource => document
+            .item_sources
+            .iter()
+            .map(|source| (*source).to_owned())
             .collect(),
         _ => Vec::new(),
     }

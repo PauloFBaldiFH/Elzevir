@@ -10,6 +10,7 @@ mod property;
 #[cfg(test)]
 mod tests;
 mod typed;
+mod undoing;
 
 use std::collections::BTreeSet;
 
@@ -25,13 +26,14 @@ use crate::staff::StaffId;
 pub use change::{Action, ChangeRefusal, Decision, MAX_TEXT, Obstacle, RecordChange};
 pub use kept::only;
 pub use preview::{
-    LeftRecord, PREVIEW_ROWS, Preview, PreviewFailed, PreviewRow, ReadBlock, RecordBatchReader,
-    RecordBatchView, TooMany, blocks_of, preview,
+    BATCH_PAGE, LeftRecord, PREVIEW_ROWS, Preview, PreviewFailed, PreviewRow, ReadBlock,
+    RecordBatchLine, RecordBatchReader, RecordBatchView, TooMany, blocks_of, preview,
 };
 pub use property::{
     BatchProperty, BlockChanges, NotOffered, PropertyValue, ValueKind, offered, values,
 };
 pub use typed::{form_change, of_instance, of_work};
+pub use undoing::{BatchUndoing, RecordBatchUndone, goes_back, undo_all};
 
 /// Most records of one batch (item 4).
 pub const MAX_RECORDS: usize = 5_000;
@@ -72,6 +74,14 @@ pub enum RecordBatchCommand {
         /// When.
         at: Timestamp,
     },
+    /// One slice of the undoing (items 34 to 40): the next records the batch changed and that
+    /// were not looked at yet, at most [`SLICE`].
+    Undo {
+        /// The batch.
+        batch: BatchId,
+        /// When.
+        at: Timestamp,
+    },
 }
 
 impl RecordBatchCommand {
@@ -81,6 +91,7 @@ impl RecordBatchCommand {
         match self {
             Self::Open { .. } => "catalog.open_batch",
             Self::Change { .. } => "catalog.change_batch",
+            Self::Undo { .. } => "catalog.undo_batch",
         }
     }
 
@@ -89,12 +100,12 @@ impl RecordBatchCommand {
     pub const fn batch(&self) -> Option<BatchId> {
         match self {
             Self::Open { .. } => None,
-            Self::Change { batch, .. } => Some(*batch),
+            Self::Change { batch, .. } | Self::Undo { batch, .. } => Some(*batch),
         }
     }
 }
 
-/// What one slice did.
+/// What one slice did: of an undoing, `changed` are the records that went back.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RecordSlice {
     /// The batch.
@@ -132,6 +143,12 @@ pub enum RecordBatchRefusal {
     /// The batch has ended.
     #[error("batch {} has ended", .0.0)]
     Ended(BatchId),
+    /// The batch was undone already.
+    #[error("batch {} was undone already", .0.0)]
+    Undone(BatchId),
+    /// Nothing the batch changed is kept.
+    #[error("batch {} has nothing to undo", .0.0)]
+    NothingKept(BatchId),
 }
 
 /// What a whole batch did.
