@@ -185,7 +185,7 @@ pub struct StaffPatron<'a> {
     /// The patron's loans, the first due first.
     pub loans: Vec<LoanLine>,
     /// What the patron says they already returned
-    /// (docs/specs/circulation/return-claims.md, item 25).
+    /// (docs/specs/circulation/return-claims.md, items 15 and 25).
     pub claims: PatronClaims,
     /// The branches the desk may be at, and the one it is at.
     pub desks: Vec<DeskOption>,
@@ -422,6 +422,8 @@ pub struct StatusChip {
 pub struct PatronClaims {
     /// How many claims, when any.
     pub total: Option<String>,
+    /// The warning of a patron with more claims than the library's number.
+    pub warning: Option<String>,
 }
 
 /// One loan on the patron's side of the wall.
