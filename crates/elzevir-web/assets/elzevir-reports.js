@@ -164,7 +164,10 @@
   form.addEventListener("change", guardDraft);
   window.addEventListener("pageshow", guardDraft);
   window.addEventListener("submit", event => {
-    submission = event.target === form ? event : null;
+    // Another page of the lines brings the statement they came from, and nothing typed since.
+    const lines = event.target.id === "report-lines-form" &&
+      drafts.every(control => control.value === control.defaultValue);
+    submission = event.target === form || lines ? event : null;
   });
   // Some browsers keep downloads on the page without firing beforeunload.
   for (const type of ["pageshow", "pointerdown", "keydown", "input"]) {
@@ -194,7 +197,9 @@
     });
   }
   if (controls.mode.value === "sql") {
-    baseline = drafts.map(control => control.value);
+    // What the library does not have would be lost, changed here or not.
+    baseline = drafts.map(control => form.dataset.unsaved === "true" ? null : control.defaultValue);
+    guardDraft();
     return;
   }
   const dictionary = Array.from(form.querySelectorAll("[data-field]"));
