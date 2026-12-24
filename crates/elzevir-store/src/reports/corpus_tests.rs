@@ -24,8 +24,13 @@ fn library() -> (tempfile::TempDir, rusqlite::Connection) {
     db.execute_batch(
         "INSERT INTO staff_accounts (id, login, password_hash) VALUES (7, 'author', 'x');
          INSERT INTO staff_permissions (staff_id, permission) VALUES
-            (7, 'staff_interface'), (7, 'report_studio'), (7, 'cataloguing');
+            (7, 'staff_interface'), (7, 'report_studio'), (7, 'cataloguing'),
+            (7, 'operate_desk');
          INSERT INTO branches (id, name) VALUES (1, 'East'), (2, 'West');
+         INSERT INTO report_branch_grants (staff_id, branch_id) VALUES (7, 1);
+         INSERT INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Adult', 12);
+         INSERT INTO patrons (id, cardnumber, surname, branch_id, category_id, enrolled, expires)
+            VALUES (1, 'P1', 'Fictional', 1, 1, '2024-01-01', '2030-01-01');
          INSERT INTO sublocations (id, branch_id, name) VALUES (1, 1, 'Tower');
          INSERT INTO circulation_policies (id, name) VALUES (1, 'Regular');
          DELETE FROM item_status_names;
@@ -48,7 +53,15 @@ fn library() -> (tempfile::TempDir, rusqlite::Connection) {
             (2, 200, 'A2', 1, 2, 1, 1, '869.12 L732r', 1, '2023-01-05', '2025-12-31', NULL),
             (3, 200, NULL, 2, 2, 1, NULL, NULL, 0, NULL, NULL, NULL),
             (4, 201, 'B1', 2, 2, 1, NULL, '780 S725c', 0, '2025-07-01', '2026-01-01', 0),
-            (5, 202, '', 1, 1, 1, NULL, '1000', 0, '2020-01-01', NULL, NULL);",
+            (5, 202, '', 1, 1, 1, NULL, '1000', 0, '2020-01-01', NULL, NULL);
+         INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site, renewals) VALUES
+            (4, 1, 1, '2026-03-10T10:00:00-03:00', '2026-03-24T23:59:00-03:00', 0, 0);
+         INSERT INTO returned_loans (item_id, branch_id, issued_at, due, on_site, returned_at,
+                                     return_branch_id, renewals) VALUES
+            (2, 1, '2025-12-01T10:00:00-03:00', '2025-12-15T23:59:00-03:00', 0,
+             '2025-12-20T09:00:00-03:00', 1, 2),
+            (2, 1, '2025-12-29T10:00:00-03:00', '2026-01-15T23:59:00-03:00', 0,
+             '2025-12-31T09:00:00-03:00', 1, 1);",
     )
     .unwrap();
     let describe = |entity, id, classes: &[&str], statements| {
@@ -115,11 +128,11 @@ fn c_01_lists_every_item_newest_accession_first() {
     assert_eq!(
         sheet(&corpus::c_01(), &[]),
         [
-            "Cantos | Souza, Rui | - | 3 | - | 780 S725c | - | Som | B1 | West | 2025-07-01",
-            "Rios | Lima, Ada | 9780306406157 | 1 | 1 | 869.3 L732r | Recife | Casa Azul | A1 | East | 2024-02-10",
-            "Rios | Lima, Ada | 9780306406157 | 1 | 1 | 869.12 L732r | Recife | Casa Azul | A2 | East | 2023-01-05",
-            "Sem dados | - | - | - | - | 1000 | - | - | - | East | 2020-01-01",
-            "Rios | Lima, Ada | 9780306406157 | 1 | 1 | 869.3 | Recife | Casa Azul | - | West | -",
+            "Cantos | Souza, Rui | - | 3 | - | 780 S725c | - | Som | B1 | West | 2025-07-01 | 1",
+            "Rios | Lima, Ada | 9780306406157 | 1 | 1 | 869.3 L732r | Recife | Casa Azul | A1 | East | 2024-02-10 | 0",
+            "Rios | Lima, Ada | 9780306406157 | 1 | 1 | 869.12 L732r | Recife | Casa Azul | A2 | East | 2023-01-05 | 0",
+            "Sem dados | - | - | - | - | 1000 | - | - | - | East | 2020-01-01 | 0",
+            "Rios | Lima, Ada | 9780306406157 | 1 | 1 | 869.3 | Recife | Casa Azul | - | West | - | 0",
         ]
     );
 }
@@ -140,7 +153,7 @@ fn c_07_lists_the_withdrawn_items_with_both_branches_and_both_notes() {
     assert_eq!(
         sheet(&corpus::c_07(), &[]),
         [
-            "Rios | Lima, Ada | A2 | 869.12 L732r | 1 | East | West | Tower | Signed | Water damage | 2023-01-05"
+            "Rios | Lima, Ada | A2 | 869.12 L732r | 1 | East | West | Tower | 0 | Signed | Water damage | 2023-01-05"
         ]
     );
 }
@@ -170,13 +183,13 @@ fn c_14_lists_the_items_not_seen_since_a_day_or_never() {
 fn c_17_shows_every_item_in_full() {
     let lines = sheet(&corpus::c_17(), &[]);
     let columns: Vec<_> = lines.iter().map(|line| line.split(" | ").count()).collect();
-    assert_eq!(columns, [43; 5]);
+    assert_eq!(columns, [46; 5]);
     assert_eq!(
         lines[1],
         "2 | A2 | - | 869.12 L732r | - | Regular | East | West | Tower | - | 2023-01-05 | \
-         2025-12-31 | - | - | - | - | - | - | Worn out | - | - | 0 | Signed | Water damage | 200 | \
+         2025-12-31 | - | - | - | - | - | - | Worn out | - | - | 0 | Signed | Water damage | 0 | 2 | 200 | \
          Rios | - | Recife | Casa Azul | c1998 | 1998 | 120 p. | - | 9780306406157 | - | 1 | 1 | \
-         100 | Rios | Lima, Ada | 869.3 | - | -"
+         100 | Rios | Lima, Ada | 869.3 | - | - | 3"
     );
 }
 

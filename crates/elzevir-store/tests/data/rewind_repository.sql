@@ -1,6 +1,8 @@
--- Undo migration 338 (what each version of the installation had).
+-- Undo migration 339 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;
+-- Undo migration 338 (each renewal of a loan).
+DROP TABLE loan_renewals;
 -- Undo migration 337 (the statements that a patron owes nothing; the columns of their choices
 -- go with `circulation_settings` below).
 DROP TABLE patron_discharges;

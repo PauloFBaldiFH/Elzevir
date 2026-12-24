@@ -210,6 +210,7 @@ mod listing;
 mod loan_counts;
 mod loan_desk;
 mod loan_notes;
+mod loan_renewals;
 mod loans;
 mod local_subjects;
 mod long_overdue;
