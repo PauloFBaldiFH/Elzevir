@@ -99,7 +99,7 @@ impl CommandHandler for ElzevirHandler {
         // Last, the records announced above are read again for what the library expects of
         // a record (docs/specs/catalog/quality-rules.md, item 7).
         crate::quality_rules::refresh(tx)?;
-        // And the first copy an order brought puts its record before who catalogs it
+        // And the first copy an order or a gift brought puts its record before who catalogs it
         // (item 27 there).
         crate::titles_to_catalog::react(tx)?;
         Ok(output)

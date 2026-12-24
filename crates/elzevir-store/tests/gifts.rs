@@ -25,6 +25,7 @@ use elzevir_app::patron_enrolment::EnrolmentCommand;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory, Retention,
 };
+use elzevir_app::quality_rules::QualityRulesStore as _;
 use elzevir_app::reports::{Period, ReportReader as _};
 use elzevir_app::search::document_of;
 use elzevir_app::staff::StaffId;
@@ -509,6 +510,79 @@ fn a_decision_goes_back_only_while_no_item_depends_on_it() {
     library.refuse(entry, &waiting).unwrap();
     assert_eq!(delete(1), Ok(GiftOutput::Deleted(entry)));
     assert_eq!(library.number("SELECT count(*) FROM gift_titles"), 0);
+}
+
+/// The list of titles received that wait for cataloging: the record and the day.
+fn to_catalog(library: &Library) -> Vec<(InstanceId, Date)> {
+    let page = library.store.titles_to_catalog(1).unwrap();
+    let titles = page.titles.into_iter();
+    titles
+        .map(|title| (title.instance, title.received_on))
+        .collect()
+}
+
+/// Item 22a, and items 24 to 27 of docs/specs/catalog/quality-rules.md.
+#[test]
+fn the_first_copy_given_puts_the_title_before_who_catalogs_it() {
+    let library = Library::open();
+    let entry = library.create(gift(None));
+    let title = library.title(entry, "O rio fictício", 3);
+    library.refuse(entry, &title).unwrap();
+    assert_eq!(to_catalog(&library), []);
+
+    // Two of the three copies, and then the other: the title waits once.
+    let refused = library.stored_title(entry, title.id);
+    let (instance, items) = library
+        .accept(entry, &refused, 2, new_record("O rio"))
+        .unwrap();
+    let waiting = [(instance, TODAY)];
+    assert_eq!(to_catalog(&library), waiting);
+    let rest = library.entry(entry).titles.pop().unwrap();
+    let (_, others) = library
+        .accept(entry, &rest, 1, AcceptedAs::Stored(instance))
+        .unwrap();
+    assert_eq!(to_catalog(&library), waiting);
+
+    // Putting one back to wait leaves the other, and putting both back takes it off.
+    for item in items {
+        library.delete_item(item);
+    }
+    library.reopen(entry, title.id).unwrap();
+    assert_eq!(to_catalog(&library), waiting);
+    library.delete_item(*others.first().unwrap());
+    library.reopen(entry, rest.id).unwrap();
+    assert_eq!(to_catalog(&library), []);
+}
+
+/// Item 24 of docs/specs/catalog/quality-rules.md: one more copy of a title cataloged when
+/// the first one came does not wait again.
+#[test]
+fn one_more_copy_given_of_a_title_does_not_wait_for_cataloging() {
+    let library = Library::open();
+    let entry = library.create(gift(None));
+    let first = library.title(entry, "O rio fictício", 1);
+    let (instance, _) = library
+        .accept(entry, &first, 1, new_record("O rio"))
+        .unwrap();
+    library.catalog(CatalogCommand::FinishCataloging(instance));
+    assert_eq!(to_catalog(&library), []);
+    let more = library.title(entry, "O rio fictício", 1);
+    library
+        .accept(entry, &more, 1, AcceptedAs::Stored(instance))
+        .unwrap();
+    assert_eq!(to_catalog(&library), []);
+
+    // Nor does one of a title whose only Item has no known source.
+    let connection = library.connection();
+    connection
+        .execute("UPDATE gift_titles SET instance_id = NULL", [])
+        .unwrap();
+    connection.execute("DELETE FROM item_sources", []).unwrap();
+    let again = library.title(entry, "O rio fictício", 1);
+    library
+        .accept(entry, &again, 1, AcceptedAs::Stored(instance))
+        .unwrap();
+    assert_eq!(to_catalog(&library), []);
 }
 
 #[test]

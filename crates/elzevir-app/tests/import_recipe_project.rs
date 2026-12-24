@@ -29,6 +29,7 @@ fn member(digest: &str, header: &[&str]) -> Member {
                 null: Vec::new(),
                 separator: None,
                 trim: false,
+                clean: None,
             })
             .collect(),
         primary_key: None,
