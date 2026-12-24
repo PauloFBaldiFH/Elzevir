@@ -5,6 +5,8 @@ use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::thread::JoinHandle;
 
 use elzevir_domain::policy::{CirculationFile, CirculationPolicy};
+use jiff::tz::TimeZone;
+use jiff::{Timestamp, Zoned};
 use rusqlite::{Connection, Transaction, params};
 use serde::Serialize;
 use tokio::sync::oneshot;
@@ -41,11 +43,17 @@ pub trait CommandHandler: Send + 'static {
     ) -> Result<Self::Output, CommandFailed<Self::Rejection>>;
 }
 
+/// What the writer knows of the library beside the database: the values of its file.
+struct Library {
+    circulation: CirculationFile,
+    time_zone: TimeZone,
+}
+
 /// The write side of one command: its connection (inside the command's savepoint) and the
 /// `audit_log` entry it belongs to.
 pub struct WriteTx<'a> {
     connection: &'a Connection,
-    circulation: &'a CirculationFile,
+    library: &'a Library,
     audit_seq: i64,
     actor: Option<i64>,
 }
@@ -65,8 +73,24 @@ impl WriteTx<'_> {
     pub fn circulation_policy(&self) -> Result<CirculationPolicy, StoreError> {
         Ok(crate::policy::circulation_policy(
             self.connection(),
-            self.circulation,
+            &self.library.circulation,
         )?)
+    }
+
+    /// When this command ran, as its line of the audit log has it, in the library's time
+    /// zone.
+    ///
+    /// # Errors
+    /// The line could not be read.
+    pub fn at(&self) -> Result<Zoned, StoreError> {
+        let at: String = self
+            .connection
+            .prepare_cached("SELECT at FROM audit_log WHERE seq = ?1")?
+            .query_row([self.audit_seq], |row| row.get(0))?;
+        let at: Timestamp = at
+            .parse()
+            .map_err(|_| StoreError::Sqlite(format!("the audit log has the time `{at}`")))?;
+        Ok(at.to_zoned(self.library.time_zone.clone()))
     }
 
     /// The staff account the command comes from; `None` for the system (the command line,
@@ -164,10 +188,13 @@ impl<H: CommandHandler> WriterHandle<H> {
         refresh_statistics(&connection)?;
         let (queue, requests) = mpsc::sync_channel(config.queue_capacity.get());
         let max_batch = config.max_batch.get();
-        let circulation = config.circulation;
+        let library = Library {
+            circulation: config.circulation,
+            time_zone: config.time_zone.clone(),
+        };
         let thread = std::thread::Builder::new()
             .name("elzevir-writer".to_owned())
-            .spawn(move || run(connection, handler, &requests, (max_batch, &circulation)))
+            .spawn(move || run(connection, handler, &requests, (max_batch, &library)))
             .map_err(|e| StoreError::Thread(e.to_string()))?;
         Ok(Self {
             queue: Some(queue),
@@ -240,7 +267,7 @@ fn run<H: CommandHandler>(
     mut connection: Connection,
     mut handler: H,
     requests: &Receiver<Request<H>>,
-    (max_batch, circulation): (usize, &CirculationFile),
+    (max_batch, library): (usize, &Library),
 ) -> Result<(), StoreError> {
     while let Ok(first) = requests.recv() {
         let mut batch = Vec::with_capacity(max_batch);
@@ -251,7 +278,7 @@ fn run<H: CommandHandler>(
                 Err(_) => break,
             }
         }
-        commit_batch(&mut connection, &mut handler, batch, circulation);
+        commit_batch(&mut connection, &mut handler, batch, library);
     }
     connection.execute_batch("PRAGMA optimize;")?;
     let busy = connection.query_row_cached("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
@@ -268,7 +295,7 @@ fn commit_batch<H: CommandHandler>(
     connection: &mut Connection,
     handler: &mut H,
     batch: Vec<Request<H>>,
-    circulation: &CirculationFile,
+    library: &Library,
 ) {
     let tx = match connection.transaction() {
         Ok(tx) => tx,
@@ -276,7 +303,7 @@ fn commit_batch<H: CommandHandler>(
     };
     let mut outcomes = Vec::with_capacity(batch.len());
     for request in batch {
-        let outcome = apply_one(&tx, handler, (request.actor, circulation), &request.command);
+        let outcome = apply_one(&tx, handler, (request.actor, library), &request.command);
         outcomes.push((request.reply, outcome));
     }
     match tx.commit() {
@@ -297,7 +324,7 @@ fn commit_batch<H: CommandHandler>(
 fn apply_one<H: CommandHandler>(
     tx: &Transaction<'_>,
     handler: &mut H,
-    (actor, circulation): (Option<i64>, &CirculationFile),
+    (actor, library): (Option<i64>, &Library),
     command: &H::Command,
 ) -> Outcome<H> {
     let savepoint = CommandSavepoint::start(tx)?;
@@ -311,7 +338,7 @@ fn apply_one<H: CommandHandler>(
     .map_err(StoreError::from)?;
     let write = WriteTx {
         connection: tx,
-        circulation,
+        library,
         audit_seq: tx.last_insert_rowid(),
         actor,
     };

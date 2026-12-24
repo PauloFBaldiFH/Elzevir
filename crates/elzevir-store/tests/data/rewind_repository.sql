@@ -1,8 +1,17 @@
--- Undo migration 320 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 324 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 319 (each renewal of a loan).
+-- Undo migration 323 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 322 (the enrolment fee; its choice goes with `circulation_settings` below).
+ALTER TABLE patron_batch_rows DROP COLUMN fee_id;
+-- Undo migration 321 (the call numbers the library keeps).
+DROP TABLE kept_call_numbers;
+-- Undo migration 320 (the templates of changes). The rows of the batches stay as they are:
+-- the next statements drop them.
+DROP TABLE change_templates;
+-- Undo migration 319 (the texts of the contents in other languages).
+DROP TABLE content_translations;
 -- Undo migration 318 (how the servers records are copied from have been answering).
 DROP TABLE source_server_days;
 DROP TABLE source_server_health;

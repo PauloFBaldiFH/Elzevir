@@ -30,11 +30,17 @@
 9c. Rows go by branch name (no branch last), then by method ("Not stated", then the refunds, last), then the total. The totals equal the sums of the account entries they come from. It has no patron data.
 9d. It is read by staff who receive payments. Another account does not see the form, and gets the reason with a 403 when it asks for the address. Koha: `reports/cash_register_stats.pl`.
 
+### Entries without a purchase
+
+9e. **What came without a purchase.** For each gift or exchange ([gifts](../acquisitions/gifts.md)) received in the period, one line with its number, the day it came and the branch that received it, the first received first.
+9f. Each line counts the copies that came and, of those, the accepted, the refused and the ones that wait for a decision, followed by a total row. An entry without titles counts zero. The counts are the decisions as they are now: a title decided after the period still counts in the line of the entry it came in.
+9g. The report names no donor, so it has the same access as the other fixed reports. Who gave each entry is on its own page, for staff with the permission **gifts**.
+
 ### Screen
 
 10. **Reports** at `/equipe/relatorios` are available to any signed-in staff member, except the payments (item 9d), and contain only counts, without patron data. The link is in the Reports module in the navigation bar.
-11. The page has a form for each report. Circulation asks for a period (the first day of the month through today by default). Collection asks for nothing. Patrons asks for the start date (one year before today by default). Payments asks for a period, as circulation does. The requested report appears in a table below the forms.
-12. Each table has a "Download CSV" link for the same report: `relatorio-circulacao.csv`, `relatorio-acervo.csv`, `relatorio-leitores.csv`, or `relatorio-recebido.csv`. It includes headers and text in the page language, the total row, and the inventory CSV cell rules (quoting and an `'` before values a spreadsheet would read as formulas).
+11. The page has a form for each report. Circulation asks for a period (the first day of the month through today by default). Collection asks for nothing. Patrons asks for the start date (one year before today by default). Payments and entries without a purchase ask for a period, as circulation does. The requested report appears in a table below the forms.
+12. Each table has a "Download CSV" link for the same report: `relatorio-circulacao.csv`, `relatorio-acervo.csv`, `relatorio-leitores.csv`, `relatorio-recebido.csv`, or `relatorio-entradas.csv`. It includes headers and text in the page language, the total row, and the inventory CSV cell rules (quoting and an `'` before values a spreadsheet would read as formulas).
 13. An invalid date, reversed period, or unknown report returns to the page with a message (422).
 
 ### Institutional scope
@@ -1685,7 +1691,7 @@ validated against an empty projection. Import opens an editable private
 draft. Only **Save as private** creates the report, subject to local
 name and quota rules.
 
-In all three fixed reports, each measure can open as a bar chart. The
+In every fixed report, each measure can open as a bar chart. The
 ranking uses all groups in the query and shows up to 12 per measure in
 descending order, with an indication of the remaining groups. It is
 computed before creating the synthetic total row. The table and chart use

@@ -23,6 +23,7 @@ mod described_tests;
 #[cfg(test)]
 mod desk_tests;
 mod fund_orders;
+mod gifts;
 #[cfg(test)]
 mod hold_tests;
 pub(crate) mod library;
@@ -68,7 +69,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use elzevir_app::material::ContentKind;
 use elzevir_app::reports::{
-    BranchQuery, BranchScope, BranchTotal, CirculationLine, CollectionLine, MoneyLine,
+    BranchQuery, BranchScope, BranchTotal, CirculationLine, CollectionLine, GiftLine, MoneyLine,
     OPEN_LOANS_PER_PAGE, OpenLoanLine, OpenLoansPage, PatronGroup, PatronsLine, PaymentsLine,
     Period, ReportError, ReportReader, ReturnLine,
 };
@@ -616,6 +617,12 @@ impl ReportReader for ElzevirStore {
     fn patrons(&self, since: Date) -> Result<Vec<PatronsLine>, ReportError> {
         self.readers()
             .read(|db| patron_lines(db, since, None))
+            .map_err(failed)
+    }
+
+    fn gifts(&self, period: Period) -> Result<Vec<GiftLine>, ReportError> {
+        self.readers()
+            .read(|db| gifts::lines(db, period))
             .map_err(failed)
     }
 }

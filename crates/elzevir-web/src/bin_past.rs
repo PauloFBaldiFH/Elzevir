@@ -8,9 +8,12 @@ use axum::Form;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::bin_purge::{DELETIONS_PER_REQUEST, PastPurged, purge_all};
+use elzevir_app::bin_purge::{
+    BATCHES_PER_REQUEST, DELETIONS_PER_REQUEST, PastPurged, empty_all, purge_all,
+};
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::editing::{Edit, EditFailed};
+use elzevir_app::record_batches::empty_batch;
 use elzevir_app::record_bin::PurgeDeletion;
 use elzevir_app::staff::Permission;
 use elzevir_domain::bin_period::BinPeriod;
@@ -87,6 +90,7 @@ fn page(
     let t = &state.inner.i18n;
     let can_go = waiting.deletions.len();
     let listed = waiting.past.map_or(0, |past| past.count);
+    let batches = waiting.past.map_or(0, |past| past.batches);
     let numbers = |key: &str, value: usize| t.get_numbers(key, &[("count", count(value))]);
     let some = |key: &str, value: usize| (value > 0).then(|| numbers(key, value));
     render(&BinPastPage {
@@ -111,7 +115,10 @@ fn page(
         needed: done.and_then(|done| some("bin-past-needed", done.purged.needed)),
         stopped: done.is_some_and(|done| done.stopped),
         // Nothing to offer again when all that is left is what another deletion needs.
-        offers: can_go > done.map_or(0, |done| done.purged.needed),
+        offers: can_go > done.map_or(0, |done| done.purged.needed) || batches > 0,
+        batches: some("bin-past-batches", batches),
+        batch_list: crate::record_batches_done::list_for(state, session),
+        emptied: done.and_then(|done| some("bin-past-emptied", done.purged.batches)),
         total: numbers("bin-past-total", can_go),
         most: some(
             "bin-past-slice",
@@ -195,15 +202,31 @@ async fn purge_until(state: &AppState, session: &ActiveSession, until: Date) -> 
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let editor = Arc::clone(&state.inner.staff_ports.editor);
     let actor = session.identity.id;
+    let reader = state.record_batches.clone();
     tokio::task::spawn_blocking(move || {
         let deletions = catalog.past_deletions(until).ok()?;
-        let (purged, end) = purge_all(&deletions, DELETIONS_PER_REQUEST, |deletion| {
+        let batches = match reader {
+            Some(reader) => reader.past_batches(until).ok()?,
+            None => Vec::new(),
+        };
+        let (mut purged, mut end) = purge_all(&deletions, DELETIONS_PER_REQUEST, |deletion| {
             match editor.apply(actor, Edit::PurgeDeletion(PurgeDeletion { deletion })) {
                 Ok(CatalogOutput::Purged(purged)) => Ok(Ok(purged)),
                 Err(EditFailed::Refused(CatalogRefusal::Purge(refusal))) => Ok(Err(refusal)),
                 Ok(_) | Err(_) => Err(()),
             }
         });
+        if end.is_ok() {
+            let now = jiff::Timestamp::now();
+            (purged.batches, end) = empty_all(&batches, BATCHES_PER_REQUEST, |batch| {
+                empty_batch(batch, now, |command| {
+                    match editor.apply(actor, Edit::Batch(Box::new(command))) {
+                        Ok(CatalogOutput::Batch(slice)) => Ok(slice),
+                        Ok(_) | Err(_) => Err(()),
+                    }
+                })
+            });
+        }
         Some(Done {
             purged,
             stopped: end.is_err(),

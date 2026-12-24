@@ -77,6 +77,22 @@ if (form) {
   show();
 }
 
+// The box that picks every Item of the comparison shown (docs/specs/catalog/call-number.md,
+// section 44).
+const picks = document.querySelector(".call-audit-picks");
+
+if (picks) {
+  const every = picks.querySelector(".call-audit-page");
+  every.hidden = false;
+  picks.addEventListener("change", (event) => {
+    const items = [...picks.querySelectorAll('input[name="item"]')];
+    if (event.target === every) for (const box of items) box.checked = every.checked;
+    const marked = items.filter((box) => box.checked).length;
+    every.checked = marked === items.length;
+    every.indeterminate = marked > 0 && marked < items.length;
+  });
+}
+
 // A whole search beside the profiles (docs/specs/catalog/call-number.md, section 42): the
 // parts are read one after another, and their counts and rows are added to this page.
 const audit = document.querySelector(".call-audit-whole");
@@ -110,6 +126,9 @@ if (audit?.querySelector(".call-audit-next")) {
     const rows = [...body(page).rows];
     const room = MAX - body(audit).rows.length;
     body(audit).append(...rows.slice(0, room));
+    const every = part(audit, "page");
+    every.indeterminate ||= every.checked;
+    every.checked = false;
     if (rows.length > room) {
       part(audit, "more").textContent = audit.dataset.more.replace("{max}", whole.format(MAX));
       part(audit, "more").hidden = false;
