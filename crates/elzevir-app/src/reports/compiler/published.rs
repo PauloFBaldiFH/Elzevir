@@ -5,6 +5,7 @@
 //! The rows and the values are those of a block report, made by the same parts of the
 //! compiler, so what an account may see is decided once.
 
+use elzevir_domain::acquisitions::totals::FundValues;
 use jiff::civil::Date;
 
 use super::field::FieldSql;
@@ -34,7 +35,10 @@ pub struct Published {
 /// Without the permission that sees patrons, a patron keeps what is not personal. An entity
 /// that asks for any other permission is closed as in a block report.
 const PUBLISHED: Rules = Rules {
-    needs: |entity| (entity.needs).filter(|&needed| !only_guards_people(entity, needed)),
+    needs: |entity| match entity.needs {
+        &[needed] if only_guards_people(entity, needed) => &[],
+        needs => needs,
+    },
     ..DECLARED
 };
 
@@ -79,8 +83,18 @@ pub fn storage(entity: EntityId, column: &str) -> Storage {
 /// The relations this account can read, each with the columns it may see.
 #[must_use]
 pub fn published(access: Access<'_>) -> Vec<Published> {
-    // What the account may read is the same on any day.
-    let readable = |entity, columns: &[_]| rows(entity, columns, &[], Date::MIN, access).is_ok();
+    // What the account may read is the same on any day and however its funds are summed.
+    let readable = |entity, columns: &[_]| {
+        rows(
+            entity,
+            columns,
+            &[],
+            Date::MIN,
+            FundValues::default(),
+            access,
+        )
+        .is_ok()
+    };
     (EntityId::ALL.into_iter())
         .filter(|&entity| readable(entity, &key(entity)))
         .map(|entity| Published {
@@ -95,7 +109,8 @@ pub fn published(access: Access<'_>) -> Vec<Published> {
 /// Reads these columns of an entity, in no order, and of its rows those a block report could
 /// show to the account. `read` is every relation the statement reads, with its columns: what
 /// is part of a row, as the patron is of a loan, is there when the statement can reach it.
-/// `today` is the day of the library, which tells what is overdue.
+/// `today` is the day of the library, which tells what is overdue, and `funds` how the
+/// library sums its funds.
 ///
 /// # Errors
 /// Returns the field or the entity that is not for this account.
@@ -104,9 +119,10 @@ pub fn rows(
     columns: &[&'static str],
     read: &[(EntityId, Vec<&'static str>)],
     today: Date,
+    funds: FundValues,
     access: Access<'_>,
 ) -> Result<Statement, CompileError> {
-    let mut builder = Builder::bare(access, PUBLISHED, today);
+    let mut builder = Builder::bare(access, PUBLISHED, today, funds);
     let mut from = builder.from(entity);
     let of = entity.entity();
     let cells: Vec<_> = (columns.iter())

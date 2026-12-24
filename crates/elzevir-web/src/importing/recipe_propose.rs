@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The catalog recipe proposed for a source set, with the references in
+//! doubt for the operator to choose (ADR 0036, spec `import-recipe.md`,
+//! "Choosing among alternatives").
+use super::{AppState, ImportSession, tokens_match};
+use axum::extract::{Form, Path, State};
+use axum::http::StatusCode;
+use axum::response::Response;
+use elzevir_app::import::batches::{
+    BatchCommand, BatchError, BatchReply, CatalogProposal, ProposeRequest, SourceReview,
+};
+use elzevir_app::import::recipe::propose::{Alternatives, Choice};
+use elzevir_app::import::recipe::{Chosen, Recipe};
+use elzevir_web_templates::{AlternativeOption, AlternativesView, ImportView, ProposalView};
+use std::collections::BTreeMap;
+
+/// Most choices one form may carry, as many as a member's foreign keys.
+const MAX_CHOICES: usize = 64;
+
+/// Reads the form once: a repeated, unknown or malformed field refuses it.
+fn submission(form: Vec<(String, String)>) -> Result<(u64, ProposeRequest), String> {
+    let invalid = "invalid proposal form";
+    let mut fields = BTreeMap::new();
+    for (key, value) in form {
+        if fields.insert(key, value).is_some() {
+            return Err(invalid.into());
+        }
+    }
+    // The handler checked the token before the form was read.
+    fields.remove("csrf");
+    let number = |value: String| value.parse().map_err(|_| invalid);
+    let revision = number(fields.remove("revision").ok_or(invalid)?)?;
+    let subject = fields
+        .remove("subject")
+        .map_or(Ok(1), |value| value.parse().map_err(|_| invalid))?;
+    let mut choices = Vec::new();
+    for (key, value) in fields {
+        let child = key.strip_prefix("choose-").ok_or(invalid)?;
+        if value.is_empty() {
+            continue;
+        }
+        let (member, columns) = child.split_once('-').ok_or(invalid)?;
+        let choice: Choice = format!("{member}:{columns}={value}")
+            .parse()
+            .map_err(|_| invalid)?;
+        choices.push(choice);
+    }
+    if choices.len() > MAX_CHOICES {
+        return Err(invalid.into());
+    }
+    Ok((revision, ProposeRequest { subject, choices }))
+}
+
+/// Proposes a catalog draft for the set, applying the posted choices.
+/// Nothing is stored; the draft goes to the recipe review from there.
+pub(super) async fn propose(
+    State(state): State<AppState>,
+    session: ImportSession,
+    Path(id): Path<String>,
+    Form(form): Form<Vec<(String, String)>>,
+) -> Response {
+    let csrf = form
+        .iter()
+        .find(|(key, _)| key == "csrf")
+        .map(|(_, v)| v.as_str());
+    if !session.can_inventory_sources()
+        || !csrf.is_some_and(|c| tokens_match(&session.active.csrf, c))
+    {
+        return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
+    }
+    let (revision, request) = match submission(form) {
+        Ok(form) => form,
+        Err(err) => return session.failure(&state, BatchError::Invalid(err)),
+    };
+    match session
+        .run(BatchCommand::Propose(id, revision, Box::new(request)))
+        .await
+    {
+        Ok(BatchReply::Proposal(review)) => match present(*review) {
+            Ok(view) => session.page(
+                &state,
+                ImportView::Proposal(Box::new(view)),
+                StatusCode::OK,
+                None,
+                None,
+            ),
+            Err(err) => session.failure(&state, err),
+        },
+        Err(err) => session.failure(&state, err),
+        Ok(_) => session.error(
+            &state,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "import-unavailable",
+            None,
+        ),
+    }
+}
+
+/// Names a key as its table's file name and its columns' headers.
+fn side(recipe: &Recipe, files: &[String], member: usize, columns: &[usize]) -> String {
+    let file = member
+        .checked_sub(1)
+        .and_then(|index| files.get(index))
+        .map_or("?", String::as_str);
+    let headers: Vec<&str> = columns
+        .iter()
+        .map(|&position| {
+            member
+                .checked_sub(1)
+                .and_then(|index| recipe.source.members.get(index))
+                .and_then(|m| position.checked_sub(1).and_then(|p| m.columns.get(p)))
+                .map_or("?", |column| column.header.as_str())
+        })
+        .collect();
+    format!("{member} · {file} · {}", headers.join(" + "))
+}
+
+/// Joins positions with `+`, as a choice names them.
+fn joined(positions: &[usize]) -> String {
+    positions
+        .iter()
+        .map(usize::to_string)
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+fn present(review: SourceReview<CatalogProposal>) -> Result<ProposalView, BatchError> {
+    let SourceReview {
+        batch,
+        revision,
+        sources,
+        report,
+        ..
+    } = review;
+    let CatalogProposal {
+        positions,
+        proposal,
+    } = report;
+    let recipe = &proposal.recipe;
+    let files: Vec<String> = positions
+        .iter()
+        .map(|&position| {
+            sources
+                .members
+                .iter()
+                .find(|member| member.position == position)
+                .map_or_else(String::new, |member| member.name.clone())
+        })
+        .collect();
+    let members = positions
+        .iter()
+        .zip(&files)
+        .enumerate()
+        .map(|(index, (&position, file))| (index + 1, position, file.clone()))
+        .collect();
+    let (written, chosen) = written(recipe, &files);
+    let with_orphans = proposal
+        .with_orphans
+        .iter()
+        .map(|pair| {
+            (
+                side(recipe, &files, pair.member, &pair.columns),
+                side(recipe, &files, pair.parent, &pair.key),
+                pair.orphans,
+                pair.orphan_values,
+            )
+        })
+        .collect();
+    let alternatives = proposal
+        .alternatives
+        .iter()
+        .map(|key| alternatives(recipe, &files, key, &chosen))
+        .collect();
+    let canonical = String::from_utf8(
+        recipe
+            .canonical()
+            .map_err(|error| BatchError::Invalid(error.to_string()))?,
+    )
+    .map_err(|error| BatchError::Invalid(error.to_string()))?;
+    Ok(ProposalView {
+        batch,
+        revision,
+        members,
+        subject: recipe.mapping.subject,
+        written,
+        with_orphans,
+        alternatives,
+        canonical,
+    })
+}
+
+/// A chosen reference: child member and columns, parent member and key.
+type ChosenKey = (usize, Vec<usize>, usize, Vec<usize>);
+
+/// The references in the draft, as child, parent and whether a person chose
+/// it, with the chosen ones apart so their options show as checked.
+fn written(recipe: &Recipe, files: &[String]) -> (Vec<(String, String, bool)>, Vec<ChosenKey>) {
+    let mut written = Vec::new();
+    let mut chosen = Vec::new();
+    for (index, member) in recipe.source.members.iter().enumerate() {
+        for reference in member.foreign_keys.iter().flatten() {
+            let person = reference.chosen == Some(Chosen::Person);
+            if person {
+                chosen.push((
+                    index + 1,
+                    reference.columns.clone(),
+                    reference.member,
+                    reference.key.clone(),
+                ));
+            }
+            written.push((
+                side(recipe, files, index + 1, &reference.columns),
+                side(recipe, files, reference.member, &reference.key),
+                person,
+            ));
+        }
+    }
+    (written, chosen)
+}
+
+/// One key in doubt as its group of choices.
+fn alternatives(
+    recipe: &Recipe,
+    files: &[String],
+    key: &Alternatives,
+    chosen: &[ChosenKey],
+) -> AlternativesView {
+    let options: Vec<AlternativeOption> = key
+        .options
+        .iter()
+        .map(|option| AlternativeOption {
+            value: format!("{}:{}", option.parent, joined(&option.key)),
+            parent: side(recipe, files, option.parent, &option.key),
+            matched: option.matched,
+            orphans: option.orphans,
+            weight: option.weight.unwrap_or(0),
+            competing: option.competing,
+            chosen: chosen.contains(&(
+                key.member,
+                key.columns.clone(),
+                option.parent,
+                option.key.clone(),
+            )),
+        })
+        .collect();
+    AlternativesView {
+        field: format!("choose-{}-{}", key.member, joined(&key.columns)),
+        child: side(recipe, files, key.member, &key.columns),
+        nonblank: key.nonblank,
+        distinct: key.distinct,
+        undecided: !options.iter().any(|option| option.chosen),
+        options,
+    }
+}
