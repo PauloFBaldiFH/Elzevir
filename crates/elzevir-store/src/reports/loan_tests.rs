@@ -383,3 +383,17 @@ fn each_table_of_loans_is_read_once_and_from_its_index() {
     let joined = lent(&json!({"joined": "branch.name"}));
     assert_eq!(reads(&joined), [of_item, of_item].concat());
 }
+
+/// The days a loan is late take the day of the library: the lines sort by them, and what the
+/// columns come to has no order.
+#[test]
+fn what_columns_come_to_does_not_ask_what_only_the_order_reads() {
+    let desk = desk();
+    let mut body = rows("loan", &["renewals"], Value::Null);
+    body["show"]["rows"]["totals"] = json!([1]);
+    let without = desk.page(BOTH, &body).unwrap();
+    assert!(without.totals.is_some());
+    body["show"]["rows"]["order"] = json!([{"by": "days_overdue", "descending": true}]);
+    let page = desk.page(BOTH, &body).unwrap();
+    assert_eq!((page.total, page.totals), (without.total, without.totals));
+}
