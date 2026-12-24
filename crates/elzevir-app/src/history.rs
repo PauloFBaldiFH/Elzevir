@@ -487,11 +487,7 @@ fn change_of(command: &WriteCommand) -> Change {
             kept: merge.kept.entity(),
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
-        CatalogCommand::Batch(command) => match &**command {
-            RecordBatchCommand::Open { .. } => Change::Other,
-            RecordBatchCommand::Change { batch, .. } => Change::InBatch(*batch),
-            RecordBatchCommand::Undo { batch, .. } => Change::BatchUndone(*batch),
-        },
+        CatalogCommand::Batch(command) => batched(command),
         CatalogCommand::CallNumbers(command) => numbered(command),
         CatalogCommand::KeepNumbers(command) => Change::NumberKept(command.keep),
         CatalogCommand::UndoAuthorityMerge(_) => Change::AuthorityMergeUndone,
@@ -507,6 +503,15 @@ fn change_of(command: &WriteCommand) -> Change {
         }
         CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
+    }
+}
+
+/// What a command of a batch of records did.
+const fn batched(command: &RecordBatchCommand) -> Change {
+    match command {
+        RecordBatchCommand::Open { .. } => Change::Other,
+        RecordBatchCommand::Change { batch, .. } => Change::InBatch(*batch),
+        RecordBatchCommand::Undo { batch, .. } => Change::BatchUndone(*batch),
     }
 }
 
