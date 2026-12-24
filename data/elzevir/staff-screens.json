@@ -402,6 +402,7 @@
     { "screen": "/equipe/importar/autoridades", "text": "hub-pending-authority-imports", "count": "AuthorityImports" },
     { "screen": "/equipe/acervo/autoridades/duplicadas", "text": "hub-pending-shared-identifiers", "count": "SharedIdentifiers" },
     { "screen": "/equipe/acervo/autoridades/sem-registro", "text": "hub-pending-unrecorded-headings", "count": "UnrecordedHeadings" },
+    { "screen": "/equipe/acervo/autoridades/ligar", "text": "hub-pending-headings-to-link", "count": "HeadingsToLink" },
     { "screen": "/equipe/acervo/autoridades/sem-uso", "text": "hub-pending-unused-authorities", "count": "UnusedAuthorities" },
     { "screen": "/equipe/periodicos/vencimentos", "text": "hub-pending-expiring-subscriptions", "count": "ExpiringSubscriptions" },
     { "screen": "/equipe/aquisicao/sugestoes", "text": "hub-pending-suggestions", "count": "PendingSuggestions" },
