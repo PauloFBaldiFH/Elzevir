@@ -8,7 +8,7 @@ use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, request, sign_in, start};
 use super::files::download;
 use super::institution::{Who, only_runs, refuses};
-use super::{STUDIO, import, run, stacks};
+use super::{STUDIO, keep, run, stacks};
 
 /// The address a page leads to, which must be `path` with a number after it.
 pub(super) fn led_to(page: &str, path: &str) -> String {
@@ -30,7 +30,7 @@ fn a_result_is_kept_opened_downloaded_and_deleted() {
     stacks(&db);
     let (_server, addr) = start(data.path());
     let sender = Who::new(addr, "sender");
-    sender.import("Shelf");
+    sender.keep("Shelf");
     let report = format!("{STUDIO}/1/rodar");
     let kept = format!("{STUDIO}/1/guardados");
     assert!(
@@ -128,7 +128,7 @@ fn a_kept_result_with_patrons_asks_again_and_goes_with_the_patron() {
         "version": 2, "entity": "patron",
         "show": {"rows": {"columns": [{"field": "name"}]}}
     });
-    assert_status(&import(addr, &sender.cookie, "Names", &names), 303);
+    assert_status(&keep(addr, &sender.cookie, "Names", &names), 303);
     assert_status(&sender.give(1, "Names", "grupo=&subgrupo="), 303);
     let kept = format!("{STUDIO}/1/guardados");
     let one = led_to(&sender.post(&kept, ""), &kept);
@@ -204,7 +204,7 @@ fn a_result_over_the_limit_is_not_kept_and_says_what_to_do() {
         "version": 2, "entity": "item",
         "show": {"rows": {"columns": [{"field": "barcode"}]}}
     });
-    assert_status(&import(addr, &sender.cookie, "All", &all), 303);
+    assert_status(&keep(addr, &sender.cookie, "All", &all), 303);
     let kept = format!("{STUDIO}/1/guardados");
     refuses(
         &sender.post(&kept, ""),

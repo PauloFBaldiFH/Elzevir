@@ -230,15 +230,15 @@ fn shared_definitions_are_revocable_and_bound_to_one_recipient_and_revision() {
     assert_status(&get(&recipient, "/1/historico"), 404);
     let draft = get(&recipient, open_copy);
     assert_status(&draft, 200);
-    assert!(draft.contains(r#"name="id" value="0""#) && draft.contains("SharedStacks"));
-    assert_status(
-        &post(
-            &recipient,
-            "",
-            &format!("csrf={}&format=save&name=Independent", csrf(&draft)),
-        ),
-        303,
+    assert!(draft.contains("SharedStacks") && draft.contains("Make a copy</a>"));
+    let copy = get(&recipient, "/recebido/1/1?copy=true");
+    assert!(copy.contains(r#"name="revision" value="0""#) && copy.contains("SharedStacks"));
+    let own = r#"{"version":2,"entity":"item","show":{"rows":{"columns":[{"field":"id"}]}}}"#;
+    let sent = format!(
+        "csrf={}&revision=0&name=Independent&definition={own}",
+        csrf(&copy)
     );
+    assert_status(&post(&recipient, "/montar", &sent), 303);
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     let id: i64 = db
         .query_row(

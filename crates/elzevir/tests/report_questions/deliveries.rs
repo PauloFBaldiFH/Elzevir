@@ -16,7 +16,7 @@ use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, start, start_with};
 use super::institution::{Who, only_runs, refuses};
 use super::kept::led_to;
-use super::{STUDIO, import, stacks};
+use super::{STUDIO, keep, stacks};
 
 const SENT: &str = "/equipe/relatorios/entregas";
 const DESTINATIONS: &str = "/equipe/relatorios/destinos";
@@ -158,7 +158,7 @@ fn a_schedule_offers_only_who_can_get_its_result() {
     stacks(&db);
     let (_server, addr) = start(data.path());
     let sender = Who::new(addr, "sender");
-    sender.import("Shelf");
+    sender.keep("Shelf");
     let list = format!("{STUDIO}/1/agendas");
     // A report of one's own goes only to oneself, and to no address without a mail server.
     let page = sender.get(&list);
@@ -259,10 +259,10 @@ fn a_result_reaches_each_as_it_may() {
             .unwrap();
         ids += &format!("&conta={id}");
     }
-    sender.import("Shelf");
+    sender.keep("Shelf");
     let surnames = json!({"version": 2, "entity": "patron",
         "show": {"rows": {"columns": [{"field": "surname"}]}}});
-    assert_status(&import(addr, &sender.cookie, "Readers", &surnames), 303);
+    assert_status(&keep(addr, &sender.cookie, "Readers", &surnames), 303);
     for (report, name, answers) in [(1, "Shelf", ANSWERS), (2, "Readers", "")] {
         assert_status(&sender.give(report, name, "grupo=&subgrupo="), 303);
         let list = format!("{STUDIO}/{report}/agendas");

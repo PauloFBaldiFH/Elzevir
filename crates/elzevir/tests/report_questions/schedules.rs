@@ -10,7 +10,7 @@ use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, start};
 use super::institution::{Who, only_runs, refuses};
 use super::kept::led_to;
-use super::{STUDIO, import, stacks};
+use super::{STUDIO, keep, stacks};
 
 const ANSWERS: &str = "q.codes=C0001%0AC0002%0AC0003&q.branch=71&q.since=today&q.price=1";
 const WEEK: &str = "quando=semana&dia=1&dia=2&dia=3&dia=4&dia=5&dia=6&dia=7&mes=1&hora=00:00";
@@ -22,7 +22,7 @@ fn a_schedule_is_made_changed_paused_and_deleted_on_its_page() {
     stacks(&db);
     let (_server, addr) = start(data.path());
     let sender = Who::new(addr, "sender");
-    sender.import("Shelf");
+    sender.keep("Shelf");
     let list = format!("{STUDIO}/1/agendas");
     let run = sender.get(&format!("{STUDIO}/1/rodar"));
     assert!(run.contains(&format!("<a href=\"{list}\">")), "{run}");
@@ -125,7 +125,7 @@ fn each_one_has_its_own_schedules_of_a_report_of_the_institution() {
     only_runs(&db, "recipient", &[]);
     let (_server, addr) = start(data.path());
     let sender = Who::new(addr, "sender");
-    sender.import("Shelf");
+    sender.keep("Shelf");
     let list = format!("{STUDIO}/1/agendas");
     let recipient = super::super::sign_in(addr, "recipient");
     let get = |path: &str| super::super::request(addr, "GET", path, &recipient, "");
@@ -161,7 +161,7 @@ fn a_report_that_asks_who_a_patron_is_takes_no_schedule() {
         "show": {"rows": {"columns": [{"field": "id"}]}},
         "filter": {"where": {"field": "surname", "is": {"equal": {"question": "who"}}}}
     });
-    assert_status(&import(addr, &sender.cookie, "By name", &by_name), 303);
+    assert_status(&keep(addr, &sender.cookie, "By name", &by_name), 303);
     let list = format!("{STUDIO}/1/agendas");
     let page = sender.get(&list);
     assert!(
@@ -181,7 +181,7 @@ fn the_server_runs_what_was_missed_while_it_was_off() {
     stacks(&db);
     let (server, addr) = start(data.path());
     let sender = Who::new(addr, "sender");
-    sender.import("Shelf");
+    sender.keep("Shelf");
     let list = format!("{STUDIO}/1/agendas");
     for name in ["Good", "Changed", "New"] {
         let made = sender.post(&list, &format!("nome={name}&{WEEK}&{ANSWERS}"));

@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, start};
 use super::institution::{Who, only_runs, refuses};
-use super::{STUDIO, import, stacks};
+use super::{STUDIO, keep, stacks};
 
 const LIST: &str = "/equipe/relatorios/instituicao";
 const KEYS: &str = "/equipe/relatorios/chaves";
@@ -49,7 +49,7 @@ fn a_marked_report_answers_a_key_with_the_same_result_while_it_is_valid() {
     stacks(&db);
     let (_server, addr) = start(data.path());
     let sender = Who::new(addr, "sender");
-    sender.import("Shelf");
+    sender.keep("Shelf");
     assert_status(&sender.give(1, "Shelf", "grupo=&subgrupo="), 303);
     let address = format!("/api/v1/reports/1?{ANSWERS}");
     let unauthorized = json!({"error": "unauthorized"});
@@ -164,7 +164,7 @@ fn a_public_report_answers_anybody_and_only_an_administrator_makes_it() {
     let loans = json!({"version": 2, "entity": "loan",
         "show": {"rows": {"columns": [{"field": "id"}]}}});
     for (id, name, body) in [(1, "Counted", &counted), (2, "Loans", &loans)] {
-        assert_status(&import(addr, &sender.cookie, name, body), 303);
+        assert_status(&keep(addr, &sender.cookie, name, body), 303);
         assert_status(&sender.give(id, name, "grupo=&subgrupo="), 303);
         let marked = sender.post(&format!("{LIST}/{id}/endereco"), "acao=marcar&validade=5");
         assert_status(&marked, 303);
@@ -217,7 +217,7 @@ fn a_key_reads_what_its_account_may() {
         .unwrap();
     };
     see("sender");
-    assert_status(&import(addr, &sender.cookie, "Named", &named), 303);
+    assert_status(&keep(addr, &sender.cookie, "Named", &named), 303);
     assert_status(&sender.give(1, "Named", "grupo=&subgrupo="), 303);
     let mark = format!("{LIST}/1/endereco");
     assert_status(&sender.post(&mark, "acao=marcar&validade=60"), 303);
