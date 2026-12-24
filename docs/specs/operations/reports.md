@@ -663,18 +663,16 @@ Reports the product brings written, on the page of templates (`/equipe/relatorio
 
 ## Report in the editor
 
-> Status: `RS1-08`. The editor of today writes version 1 until the block editor replaces it (`RS3-02`).
+> Status: `RS1-08`, and `RS3-05` for what left with the form editor.
 
-Blocks over the catalog run on the whole collection, from the editor as from the page of a saved report. Nothing of them reads a sample any more.
+Blocks over the catalog run on the whole collection, beside the blocks as from the page of a saved report. Nothing of them reads a sample any more.
 
-1. **Run report** shows the lines under the editor as "Report result" says: exact, with the total, in pages, and sorted by a heading. The blocks do not have to be saved, and the title on the page names the file.
+1. **Run report** shows the lines beside the blocks as "Mistakes, result, and unsaved work", item 3, says. A saved report runs on its own page, with every page of lines, the order by a heading, and the file.
 2. **The whole report as a file**, for an account that may export, is under the lines in the five formats of "Report files". There is one export: what was on the screen as "sample", "all matches", and "full collection summary" is now the same report.
 3. **Summaries** count, add up, and compare every row the filter lets in. A total is never of a part of the collection, and there is no limit of groups other than the pages.
-4. **Count all matching** stays: how many rows the blocks let in, divided by withdrawal, or by what tells the rows of the source apart, with its chart. It applies to rows. A calculation already says how many rows it reads if asked to, so the action is refused there, with that reason.
-5. **What a value looks like.** As in "Report result", 12: names, not codes. A summary by owning or holding branch shows the number of the branch, as the author chose, and its name beside it, also in the file.
-6. **After an edit**, the lines say they belong to the run before, and their buttons wait until the blocks and the parameter are as they were. Running again starts at the first page.
-7. **Limits and refusals** are those of a run: 5 seconds for a page, 60 for a file, two jobs at a time, and the reason on the page with the draft untouched. The count is a run too.
-8. **What stays on a sample.** A report written in SQL, whose first 1,000 rows are copied apart ([ADR 0009](../../adr/0009-report-studio.md)); the page says so, and its files are of that preview.
+4. **What a value looks like.** As in "Report result", 12: names, not codes. A summary by owning or holding branch shows the number of the branch, as the author chose, and its name beside it, also in the file.
+5. **Limits and refusals** are those of a run: 5 seconds for a page, 60 for a file, two jobs at a time, and the reason on the page with the draft untouched.
+6. **What stays on a sample.** A report written in SQL, whose first 1,000 rows are copied apart ([ADR 0009](../../adr/0009-report-studio.md)); the page says so, and its files are of that preview.
 
 ## Relations for SQL
 
@@ -1021,7 +1019,10 @@ A page of the library's site shows the books that arrived this month; a spreadsh
 
 The fields and sources below are those of format version 1 and of the SQL
 mode. Where the text says **preview sample**, it speaks of a query written in
-SQL. Blocks run as "Report in the editor" says.
+SQL. A template opens its report converted to blocks, and what each block
+offers is in "Block editor". The words for choosing an output, a group, a
+measure, and a term by name in the form that wrote version 1 left with it
+(`RS3-05`).
 
 The v1 inventory dictionary is the shared catalog for the block palette,
 SQL field lookup, isolated projection and its permitted integer operations.
@@ -1054,7 +1055,7 @@ required `hub_id` identifies one catalog Hub. `has_works` is 1 when any
 Work refers to that Hub through the catalog's expression relationship, and 0
 otherwise. The template starts with `has_works = :value` and value 0. Clearing
 the filter includes every Hub, once per ID, regardless of the number of Works
-or Items. The count chart groups matching Hubs by the presence of Works.
+or Items. 
 
 **Holdings by Hub** opens version 15 on `hub_holdings_v1`. Each catalog Hub
 appears once in `hub_id` order. Follow its Works through `works.hub_id`,
@@ -1062,8 +1063,7 @@ then their Instances and Items. Count each entity once at its own level,
 even when it has no children. Works without a Hub do not contribute.
 The four integer measures are `work_count`, `instance_count`, `item_count`
 and `withdrawn_count`. Total Items include withdrawn Items. Missing
-descendants count as zero. The count groups Hubs by `has_items`,
-which is 1 for any Item and 0 otherwise. The original `hubs_v1` remains unchanged.
+descendants count as zero. `has_items` is 1 for any Item and 0 otherwise. The original `hubs_v1` remains unchanged.
 
 **Holdings by Work** opens a version 13 block report on
 `work_holdings_v1`. Each row represents one Work, ordered by `work_id`.
@@ -1094,7 +1094,7 @@ Work filters select whole Works. If one Instance matches an identifier
 type, the totals still include every Instance and Item of that Work.
 Repeated credits, subjects and identifiers never multiply these counts.
 A SQL preview covers up to 1,000 Works and counts all their descendants.
-The count chart counts Works by Item presence. For presence
+ For presence
 alone, `works_v1` can stop at the first Item.
 
 **Holdings by Instance** opens a version 14 block report on
@@ -1102,8 +1102,7 @@ alone, `works_v1` can stop at the first Item.
 `instance_id`. The row includes its `work_id` and nullable `hub_id`.
 The same `item_count`, `withdrawn_count` and `has_items` measures apply
 to this Instance alone. An empty Instance has three zeros. A Work with
-no Instances contributes no rows. The chart counts Instances with and
-without Items.
+no Instances contributes no rows. 
 
 For example, select Instances with an ISBN and more than a given number
 of Items. Two ISBNs on one Instance still produce one row. An ISBN on a
@@ -1126,8 +1125,7 @@ exposes `work_id, hub_id, has_items`, including Works with no Instances. The
 including Instances without Items. A missing Hub is NULL. The flag is one if
 any Item exists, including a withdrawn Item. The first column identifies each
 source row and determines its order. Filters can use the flag even when omitted
-from the output. A SQL preview samples the first 1,000 source entities. The count
-chart groups by presence of Items.
+from the output. A SQL preview samples the first 1,000 source entities. 
 
 **Relationships between Works** opens a version 11 block report on
 `work_relations_v1`. Each row represents one stored link from `work_id`
@@ -1148,8 +1146,8 @@ local name of the corresponding BIBFRAME property.
 | 4 | `supplementTo` | Supplement to the target |
 | 5 | `continues` | Continuation of the target |
 
-An unknown kind retains its number with a NULL property. The count chart
-groups links by `related_has_items`. It is 1 if any Instance of the target
+An unknown kind retains its number with a NULL property.
+`related_has_items` is 1 if any Instance of the target
 has an Item, including a withdrawn Item, otherwise 0. Several Items never
 multiply a link. To compare links with
 distinct source and target Works in the preview sample, run
@@ -1183,20 +1181,11 @@ the 16-operand budget and is available on `works_v1`, `work_holdings_v1`,
 `instances_v1`, `instance_holdings_v1` and `inventory_v2`. Changing from another ID domain resets the list to
 `:value`. Only integer operands and the parameter marker enter a definition.
 
-To find translations without specifying the original, choose **Work has
-any selected relationship kind** in the Work, Instance or Item editor.
-Tab from the codes to the named checkboxes. Press Space to select or
-remove a kind. The first kind replaces a lone `:value`, as in other
-membership pickers. Select the parameter after a kind to include both.
-Clearing the last choice leaves an empty list to complete before running.
-Each toggle keeps focus and takes one undo step.
+To find translations without specifying the original, start from **Works by
+related Work** and test the kind of the link instead of its target.
 
-The comma-separated field stays editable. Toggling a name preserves other
-codes, including unrecognized integers. Removing a kind removes every
-occurrence of its code, including zero-padded forms. At the list limit
-staff can still remove a choice. The server checks the combined budget
-across filters. The following query selects translations and adaptations
-regardless of their destination.
+The following query selects translations and adaptations regardless of
+their destination.
 
 ```sql
 SELECT work_id FROM works_v1
@@ -1213,15 +1202,7 @@ The existence check uses an index on `(work_id, kind)`. The target-first
 index still serves lookups by destination. The upgrade builds the new
 index from the existing positions without modifying link data.
 
-To require a particular link, choose **Work has this relationship
-to another Work** in the same three editors. Enter a target Work ID.
-Type the relationship code or tab to **Relationship by name** and choose
-the link from the source Work to the target. The list uses the catalog's
-localized names and codes. It also offers the run parameter `:value`.
-Choosing a name updates the code in one undo step and keeps keyboard focus
-in the list. Typing a known code selects its name. An empty or unknown
-code has no selected name and stays editable. Only the original operands
-enter the definition and SQL.
+To require a particular link, name its target and its kind together.
 
 Both values must occur on one outgoing link. For example, this query finds
 Items of translations of the Work whose ID is supplied at execution.
@@ -1267,8 +1248,8 @@ SELECT identifier_class, count(*), count(DISTINCT instance_id), count(DISTINCT w
 FROM instance_identifiers_v1 GROUP BY identifier_class
 ```
 
-The count chart separates the first stored entry on each Instance
-(`is_first = 1`) from subsequent entries. This flag is set before filtering.
+The first stored entry on each Instance has `is_first = 1`. This flag is set
+before filtering.
 To count represented Instances in a filtered sample, use
 `count(DISTINCT instance_id)`. To filter by kind, compare
 `identifier_kind` with `:value`.
@@ -1315,8 +1296,7 @@ Each row represents one ordered content language (`bf:language`), keyed by
 `work_id, language_position`. A Work with no content language contributes no
 rows. Languages qualified by part, including the original of a translation,
 remain separate. The first stored position for each Work has `is_first = 1`.
-The chart counts first and subsequent entries. Order implies no language
-priority.
+Order implies no language priority.
 
 `language_id` is the local term ID. `language_code` shows a catalog code such
 as `por` if it consists of three lowercase ASCII letters in the language
@@ -1347,8 +1327,7 @@ term, 7 organization, 8 meeting, 9 family). The optional `thesaurus_id` and
 the `is_uncontrolled` flag have the same meaning as in subject assignments.
 `has_assignments` is 1 when at least one Work uses this ID as a subject.
 Filter on 0 to find unused subjects. A contribution by a related Agent
-does not count as a subject assignment. The count chart groups subjects
-by this flag. Heading text and authority
+does not count as a subject assignment.  Heading text and authority
 record identifiers stay outside the projection.
 
 **Subject assignments by Work** opens a version 8 block report on
@@ -1359,21 +1338,13 @@ assignments and `count(DISTINCT work_id)` counts represented Works. A Work
 with no assigned subjects contributes zero rows. `thesaurus_id` is the optional
 local vocabulary term ID. `is_uncontrolled` is the catalog flag for an
 uncontrolled index term. An ordinary heading can also have no thesaurus.
-The count chart groups assignments by this flag. The source contains only integer identifiers and the flag.
+ The source contains only integer identifiers and the flag.
 
 **Works by subject**, **Instances by Work subject** and **Items by Work subject**
-start with a membership filter. In **Find a subject**, type at least two
-characters from the beginning of a catalog heading and press Enter. The first
-matching button receives focus. Use Tab and Enter to select a subject or
-request the next eight matches. Repeat the search to start again. Matching
-ignores ASCII case and treats accents, percent signs and underscores literally.
-The list includes uncontrolled terms. Each button shows the heading (up to 256
-characters) and local ID to distinguish homonyms. A first selection replaces
-a lone `:value` and preserves a parameter in a mixed list. Removing the last
-selection restores `:value`. Only IDs enter the definition.
+start with a membership filter on the local ID of a catalog subject. Its
+blocks can compare the heading instead, which finds a subject by its words.
 
-You can also enter a local catalog subject ID (`subjects.id`) in the integer parameter, or edit the filter to
-list IDs separated by commas. A list can also include `:value`. Literal IDs
+A list has local catalog subject IDs (`subjects.id`) and can include `:value`. Literal IDs
 are saved with the report. There are up to 16 operands per list and 16 distinct
 operands per query. Matching any selected ID includes the parent once, even
 when several subject assignments match. An unassigned Work fails this test.
@@ -1381,17 +1352,13 @@ The SQL equivalent on `works_v1`, `work_holdings_v1`, `instances_v1`,
 `instance_holdings_v1` and `inventory_v2` is
 `has_any_subject(work_id, 17, 23)`. Use the same expression in Boolean filters
 or aggregate queries. Preview examines the usual first 1,000 parent rows.
-Full block counts and exports apply the filter across the complete source.
+Reports of blocks and their files apply the filter across the complete source.
 
 **Works by Agent**, **Instances by Work Agent** and **Items by Work Agent**
-let staff select contributors by catalog heading or enter Agent IDs
-(`agents.id`) directly. In **Find an Agent**, type at least two characters
-from the beginning of the name as cataloged and press Enter. Use Tab and
-Enter to select a match or request the next eight. Matching follows the same
-literal prefix rules as subject selection. The local ID distinguishes namesakes.
-The list includes all catalog Agents, even those without a primary contribution.
-The filter determines which contributions count. Only IDs enter the definition.
-A subject with the same number belongs to a separate list.
+start with a membership filter on the local ID of an Agent (`agents.id`), and
+their blocks can compare its heading instead. All catalog Agents count, even
+those without a primary contribution. The filter determines which
+contributions count. A subject with the same number belongs to a separate list.
 
 The predicate
 `has_any_agent(work_id, :value, 23)` checks all contributions to the Work,
@@ -1405,10 +1372,8 @@ Items and the other has several. A Work without Instances contributes zero
 rows. Use `work_id` as the first argument and order by `instance_id` when
 converting the SQL to blocks.
 
-In any Agent template, apply **Work credits any selected Agent as primary**
-to the existing condition to restrict the search to `bf:PrimaryContribution`.
-The editor keeps the Agent IDs when switching between the two Agent filters
-and initializes a different identifier type with `:value`. The SQL predicate
+To restrict the search to `bf:PrimaryContribution`, test the primary flag of
+the same contribution. The SQL predicate
 `has_any_primary_agent(work_id, :value, 23)` requires the selected Agent and
 the primary flag on the same contribution. A secondary credit alone fails
 even when a different Agent has the primary credit. Several matching primary
@@ -1421,12 +1386,6 @@ three sources as the Agent filter. The arguments are local `role_id` values
 from **Contributions by Work**. Each Work, Instance or Item qualifies once, even with
 several matching credits. An absent role or a term from another vocabulary
 cannot match. The shared limit of 16 operands includes role IDs.
-
-Search for a role by its Library of Congress name or code, such as `trl`
-for translator. Offer current relator codes present in this catalog. Older
-or local relator terms can still be entered by ID. Saved blocks and SQL
-contain the IDs only. Switching from a different identifier type resets
-the list to `:value`.
 
 A separate Agent condition and role condition can match different credits
 on the same Work. To require the same credit, choose **Work credits this
@@ -1456,25 +1415,6 @@ or Item once at the selected source's grain. Use two predicates joined by AND
 to require both languages. Switching from Agent or subject IDs to language IDs
 resets the list to `:value`.
 
-In the block editor, **Find a language** searches by code, by the Library of
-Congress name or by the browser's name in the interface language. Case and
-accents do not affect the search. Choices come from the institution's language
-terms with a current three-letter code in the bundled vocabulary. A term can
-have no matching Works. The list requires Studio access and contains only local
-IDs, codes and public vocabulary names. Search text stays in the browser.
-
-Choose a language to replace a lone `:value` or append to a list. A mixed
-list retains its parameter. Removing the last selection restores `:value`.
-Use the keyboard to search, select, remove, undo and redo. The ID input remains
-available for other terms and when choices cannot load. Saved definitions
-and SQL keep the original integer operands. Names and search text are never
-part of a query or a saved definition.
-
-Typing in a membership ID field takes one undo step per focus session.
-Returning to the exact initial text before leaving the field restores both
-undo and redo, even when the 40-step history is full. Further typing in the
-same field can still start a new edit.
-
 Combine these filters with AND, OR or NOT. All membership filters share the
 16-operand query budget. Each distinct combination of predicate and operand
 counts once. For example, testing the same ID for any contribution and for
@@ -1485,15 +1425,14 @@ row represents one stored catalog Agent, ordered by `agent_id`, including Agents
 with no Work contribution. `agent_kind` is the catalog's stable integer code
 (1 Person, 2 Organization, 3 Meeting, 4 Family). `has_contributions` is 1 if
 any Work credits the Agent, otherwise 0. Multiple roles or Works still count
-as one Agent. The count chart splits Agents by that flag. Names and authority record identifiers are outside
+as one Agent.  Names and authority record identifiers are outside
 this projection.
 
 **Contributions by Work** lists one row per stored contribution in
 `contributions_v1`. Its row key is `work_id, contribution_position` in ascending
 order. Positions are local to a Work. `agent_id` identifies the bibliographic
 Agent, `role_id` is the local controlled role ID, and `is_primary` is 0 or 1.
-A free-text-only role yields NULL for `role_id`. The count chart groups
-contributions by primary status. A SQL preview samples the first 1,000 contributions, even if they belong to one Work.
+A free-text-only role yields NULL for `role_id`.  A SQL preview samples the first 1,000 contributions, even if they belong to one Work.
 
 For example, this SQL counts distinct participating Agents and contributions
 to the selected Work in the preview sample. The same Agent in two roles adds
@@ -1525,10 +1464,14 @@ Supported fields are `withdrawn`, `has_items`, `has_works`,
 `= 0` and `= 1` on those fields when converting SQL, including the
 **Withdrawn items** template. The blocks use `is_no` and `is_yes`.
 Keep `= :value` parameterized even when the current value is zero or one.
-Reject fixed comparisons on IDs, amounts and counts, and preserve both
-drafts on conversion failure. Apply the same conditions to the lines, the
-count and the files. In a summary, apply both the fixed condition and the
+Reject fixed comparisons on IDs, amounts and counts, and preserve the
+query on conversion failure. Apply the same conditions to the lines and the
+files. In a summary, apply both the fixed condition and the
 parameter before counting by group.
+
+The form of circulation, patrons, and funds is the one that is left ("One
+editor for the reports of the catalog", item 4), and the next three
+paragraphs are about it.
 
 **Compare a field** lists only fields with at least one comparison in
 the current source. Choosing one narrows the palette to its supported
@@ -1551,54 +1494,41 @@ Changing the selection must leave the buttons in place.
 
 **Find a column** narrows the available choices by label or field ID.
 Words match in any order, ignoring case and accents. Selected columns stay
-visible in their current order. In **By column**, search applies only to
-**Add measure** and also accepts operation names. Enter focuses the first
+visible in their current order.  Enter focuses the first
 available match. Escape clears the search. Searching leaves the definition,
-undo history and preview unchanged. Removing a measure focuses the selector
-in its place. If the search leaves **Add measure** disabled there, focus
-returns to **Find a column** with the search intact.
+undo history and preview unchanged. 
 
-For inventory and bibliographic sources, choose **Output** in the
-column controls. Rows remain the default for existing definitions. The two
-count options apply the same operation separately to each selected field
-after filtering. Both ignore
-NULL and include zero. Without grouping, an empty selection returns one row of zeros. With three
-items linked to two Works, distinct counts of item ID and Work ID return
-3 and 2. Counting present Work IDs returns 3. No joins are introduced.
+A summary filters first and then applies each operation to its own field.
+Both counts ignore NULL and include zero. Without grouping, an empty
+selection returns one row of zeros. With three items linked to two Works,
+distinct counts of item ID and Work ID return 3 and 2. Counting present Work
+IDs returns 3. No joins are introduced.
 
-For any summary, **Group by** selects zero or more distinct fields from the
-same catalog source, independently of the fields to count. Add, move and
-remove keys by keyboard. For example, group by owning branch and withdrawal
-flag and count distinct item IDs and Work IDs. Each combination gets its
-own totals, even if a Work appears at several branches. Never add
-these distinct Work totals to estimate the number of Works in the collection.
+A summary groups by zero or more distinct fields of its source. For example,
+group by owning branch and withdrawal flag and count distinct item IDs and
+Work IDs. Each combination gets its own totals, even if a Work appears at
+several branches. Never add these distinct Work totals to estimate the
+number of Works in the collection.
 
 Filter first. Show one row per combination, with the keys first
 in the chosen order. SQLite sorts each key ascending. Missing values group
 together only when the other keys also match. Counts
 still ignore NULL operands within a group. An empty selection produces no
-groups. Returning to Rows clears grouping in the
-same undo step. Omit `group_by` without keys. Keep the original field name
-for one key and use an ordered array for several keys.
+groups. In version 1, `group_by` is absent without keys, a field name for one
+key, and an ordered array for several.
 
 For holdings, **Sum**, **Average**, **Minimum** and **Maximum** apply to
 Item and withdrawn Item counts per Hub, Work or Instance, Instance counts
-per Hub or Work, and Work counts per Hub. Keep selected quantities or
-select the first available quantity
-if none were selected. Undo restores the previous projection. Identifiers,
+per Hub or Work, and Work counts per Hub. Identifiers,
 flags and positions can group results but cannot be measured this way.
 Count zero holdings as zero. Ignore NULL operands. For an empty selection,
 return NULL for each numeric measure without grouping and no grouped rows.
 Average divides the sum by the number of non-NULL observations. Refuse
 integer sum overflow.
 
-Choose **By column** to mix operations. Each measure combines one operation
-and one eligible source field. Add, change, move and remove measures by
-keyboard. The same field can appear with different operations. Reject
-identical pairs and more than 16 output columns including grouping keys,
-the isolated SQLite limit. Returning to a single operation or Rows keeps
-each selected field once, in first-use order, subject to eligibility.
-Undo restores the previous measures.
+Measures can mix operations, each with its own field, and the same field can
+appear with different operations. Version 1 rejects identical pairs and more
+than 16 output columns including grouping keys, the isolated SQLite limit.
 
 On Work holdings, `COUNT(work_id), AVG(item_count), MAX(item_count)`
 counts Works and reports the mean and maximum number of Items per Work.
@@ -1621,13 +1551,13 @@ tests first, then `NOT`, then `AND`, then `OR`, as SQLite does. For example,
 keeps every item matching the withdrawal flag. Parentheses around the first
 two comparisons apply the item exclusion to both branches instead. Preserve
 explicit groups and the order of operands. Reject incomplete conditions and
-trees beyond the existing block limits without replacing either draft.
+trees beyond the existing block limits, and leave the query as it is.
 
 When a SQL draft cannot be converted to blocks, the editor identifies a
 part the converter cannot represent, such as aggregation, the source,
 the filter or the ordering. For a specific token or missing input, the message
 links to its one-based line and column in the SQL draft. With JavaScript enabled,
-following the link places the caret there. Both drafts remain available for editing.
+following the link places the caret there. The query remains available for editing.
 
 In the block editor, each integer field can be compared with the run parameter
 using `=`, `<>`, `<`, `<=`, `>`, or `>=`. For example, choose **At most the parameter**
@@ -1700,8 +1630,8 @@ My reports with the last submitted order and page size. This navigation
 works without JavaScript and follows the editor's draft warning rules.
 
 **Leaving the editor.** With JavaScript, request the browser's native
-confirmation before leaving a page with local edits to the title, mode,
-blocks or SQL, including an inactive draft. Compare with the editor as
+confirmation before leaving a page with local edits to the title, the
+blocks or the SQL. Compare with the editor as
 loaded. Undoing or reverting all edits clears the warning. Runtime inputs,
 file options and searches alone do not change the report definition.
 
@@ -1713,7 +1643,7 @@ and requires prior interaction. Do not persist drafts in browser storage.
 **My recent runs.** On the new report screen, show up to 20 successful
 Studio operations by the signed-in operator, most recent first by audit
 sequence. Include UTC time, editor, operation and output format. Count
-each prepared preview, page of a report, count and file once. A prepared download does not imply delivery to the browser.
+each prepared preview, page of a report and file once. A prepared download does not imply delivery to the browser.
 Opening, converting, saving, downloading a definition and refused requests
 do not count. If the audit write fails, withhold the prepared response.
 
@@ -1832,7 +1762,7 @@ IDs in order can be transferred in this format.
 {"version":1,"name":"IDs dos exemplares","definition":{"blocks":{"version":1,"columns":["item_id"],"filter":null}}}
 ```
 
-Under **New report / My reports**, **Import definition** accepts a JSON
+On the page of the Studio, **Import definition** accepts a JSON
 file of up to 32 KiB. The studio validates its version, fields, and
 definition. SQL requires the corresponding local permission and is
 validated against an empty projection. Import opens an editable private
@@ -1845,21 +1775,11 @@ descending order, with an indication of the remaining groups. It is
 computed before creating the synthetic total row. The table and chart use
 the same read.
 
-In the interactive editor, label the displayed output as belonging to the
-previous run when the method, active draft, parameter, dates or fund inputs
-change. Keep the output readable. Disable the buttons of the result while
-those inputs differ, and restore them when the original inputs return,
-including through undo.
-The choice of operator, report title, inactive SQL draft and CSV settings
-do not change the displayed block results. Carry the current title, SQL
-draft and CSV choices forward on continuation. Keep the original report
-identity and revision. Editing alone never runs or saves a report.
-
-**Count all matching items** returns the exact number of inventory items that
-match the current blocks and parameter. It requires Report Studio access. Its chart divides the matching items by current
-withdrawal status, even when the report shows other columns. Both counts
-come from the same snapshot and add up to the displayed total. With no
-matches, both categories show zero.
+In the form and beside a query in SQL, label the displayed output as belonging to the
+previous run when the draft, parameter, dates or fund inputs change. Keep the
+output readable. The choice of operator, the report title and the CSV
+settings do not change the displayed results. Editing alone never runs or
+saves a report.
 
 CSV defaults to a comma separator and UTF-8 without a byte order mark.
 Under **CSV options**, staff can select a semicolon separator and a UTF-8
@@ -1927,11 +1847,12 @@ A search with no matches produces only a header in those formats.
 1. **Every saved report opens in blocks.** A definition of version 1 over the catalog is converted when it is opened ("Report definition", items 10 to 13), and its one number becomes a question. Saving writes the next revision in version 2. The earlier revisions stay as they were written, and each of them opens in blocks too.
 2. **The title of a report runs it.** From the list, the title opens the page that asks its questions and runs it, whatever its version, with no script needed. **Change the blocks** opens the editor.
 3. **What starts a report.** An empty board, a template, a copy of a revision of one's own, a definition file, and a query in SQL turned into blocks all open the same page, unsaved. A template of a branch comes with that branch in its condition. A copy asks for a name of its own.
-4. **What stays in the form.** A report by circulation, patrons, or funds, saved in version 1, whose filter tests a total: that test has no block yet. It runs in the page of every report, and its **Change the blocks** opens the form. The other reports of those three open in blocks (`RS4-06`, `RS4-07`). A query in SQL has its own box, for the accounts with that permission.
+4. **What stays in the form.** The form over the catalog is gone. What is left is a report by circulation, patrons, or funds, saved in version 1, whose filter tests a total: that test has no block yet. It runs in the page of every report, and its **Change the blocks** opens the form. The other reports of those three open in blocks (`RS4-06`, `RS4-07`). A query in SQL has its own page, `/equipe/relatorios/estudio/sql`, for the accounts with that permission, with the fields of every source it can read.
 5. **What was in the form only.**
    - **Count all matching.** Every run already says how many lines the whole report has. The division by withdrawal is a summary with one line for each value of that field, which can then be saved, sorted, and downloaded, and covers any field, not one for each source. Its bar chart comes back with the charts of phase R5.
+   - **A subject, an Agent, or a language picked by its name.** The form had to turn a name into the number the old sources held. The blocks compare the heading itself, exactly or by its words, and offer the lists of languages and roles by name.
    - **Blocks to SQL.** A query in SQL reads one source of integers at a time, from the first 1,000 rows. A report of blocks reads fields of several entities, as text, dates, and names, from the whole collection, and no source holds that. The other way stays: SQL that has blocks opens as blocks.
-6. **Proof.** An integration test opens in blocks every template of the catalog, a saved report of version 1 of each source, its earlier revision, its copy, and its file, and runs each saved one with the form of the page alone. The browser test opens one of them, saves it, and runs it, and answers its question with scripts off.
+6. **Proof.** An integration test opens in blocks every template of the catalog, a saved report of version 1 of each source, its earlier revision, its copy, and its file, and runs each saved one with the form of the page alone. Another refuses a report of the catalog sent to the old form. The browser test opens one of them, saves it, and runs it, and answers its question with scripts off.
 
 ### Texts of the library
 

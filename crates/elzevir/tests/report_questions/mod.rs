@@ -3,7 +3,6 @@
 //! (docs/specs/operations/reports.md, "Report questions").
 
 mod address;
-mod blocks;
 mod converted;
 mod editor;
 mod files;

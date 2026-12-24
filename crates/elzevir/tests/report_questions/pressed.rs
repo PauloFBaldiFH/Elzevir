@@ -8,7 +8,6 @@ use serde_json::json;
 
 use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, sign_in, start};
-use super::blocks::{blocks, items};
 use super::{STUDIO, keep, run, stacks};
 
 /// The value of an attribute of a tag, as text.
@@ -128,9 +127,4 @@ fn a_heading_sorts_when_it_is_pressed_and_the_order_stays() {
     let saved = |form: &str| run(addr, &sender, &path, form);
     let lines = ["C0004", "C1200", "C1000", "Lost"];
     sorts_and_goes_on(&saved("q.branch=72"), "Barcode", lines, saved);
-
-    let editor = |form: &str| run(addr, &sender, STUDIO, form);
-    let first = blocks(addr, &sender, &items(), "format=html&value=72");
-    let lines = ["7004", "8200", "8000", "Withdrawn"];
-    sorts_and_goes_on(&first, "Item ID", lines, editor);
 }
