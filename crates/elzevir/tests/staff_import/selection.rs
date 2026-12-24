@@ -827,6 +827,22 @@ fn relational_copy_catalog_pages_resume_after_restart_and_rollback() {
     verify_catalog_pages("copy");
 }
 
+/// Both pages, one of them asked again after it failed, are one numbered import
+/// (undoing-an-import.md, item 2).
+fn assert_one_mixed_import(db: &Connection) {
+    assert_eq!(
+        db.query_row(
+            "SELECT group_concat(i.way || ' ' || i.origin || ' ' || b.asked || ' ' || b.changed
+                        || ' ' || (b.finished_at IS NOT NULL))
+             FROM import_batches i JOIN operation_batches b ON b.id = i.batch_id",
+            [],
+            |r| r.get::<_, String>(0)
+        )
+        .unwrap(),
+        "mixed pages 2 2 1"
+    );
+}
+
 fn verify_catalog_pages(reader: &str) {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path();
@@ -926,6 +942,7 @@ fn verify_catalog_pages(reader: &str) {
             .unwrap(),
         2
     );
+    assert_one_mixed_import(&db);
 }
 
 #[test]

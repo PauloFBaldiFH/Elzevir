@@ -288,6 +288,9 @@ pub struct Completion {
     pub refusals: Vec<Refusal>,
     /// Cleanup or interruption error, if the batch was retained.
     pub error: Option<String>,
+    /// The number by which the import can be undone; none when nothing entered
+    /// (docs/specs/catalog/undoing-an-import.md, items 4 and 5).
+    pub import: Option<elzevir_domain::catalog::BatchId>,
 }
 
 /// How an edit changes the source format selection.

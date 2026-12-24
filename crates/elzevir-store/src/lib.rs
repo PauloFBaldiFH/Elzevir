@@ -267,6 +267,7 @@ mod patron_privacy;
 mod patron_reading_history;
 pub use patron_import::review_patrons;
 mod call_batches;
+mod import_register;
 mod patron_list_privacy;
 mod patron_lists;
 mod patron_loan_log;
@@ -343,7 +344,7 @@ pub use backup::{
 pub use config::StoreConfig;
 pub use elzevir::{ElzevirHandler, ElzevirStore, inspect_offline_administrator};
 pub use error::{CommandFailed, StoreError, SubmitError};
-pub use import::PendingAdd;
+pub use import::{NumberedImport, PendingAdd};
 pub use preview::{preview_import, preview_sheet, preview_table_source};
 pub use readers::ReadPool;
 pub use writer::{CommandHandler, Pending, WriteTx};

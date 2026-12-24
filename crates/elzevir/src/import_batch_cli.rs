@@ -592,6 +592,10 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
                     serde_json::to_string(&receipt).map_err(|error| error.to_string())?
                 );
             }
+            // Beside the receipt, which a program reads whole from the standard output.
+            if let Some(import) = completion.import {
+                eprintln!("elzevir: this is import {}", import.0);
+            }
             completion.error.map_or(Ok(()), Err)
         }
         BatchReply::Cancelled

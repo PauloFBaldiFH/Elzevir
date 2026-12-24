@@ -1365,6 +1365,9 @@ const MIGRATIONS: &[&str] = &[
     // `notice_languages::add_patron_column` adds when missing, and the library's texts of the
     // notices in other languages (notice-language.md, item 6).
     include_str!("notice_languages.sql"),
+    // 328: the number of each import of records, and what it did to the catalog
+    // (undoing-an-import.md, items 1 to 13).
+    include_str!("import_register.sql"),
 ];
 
 /// The migration that creates `match_keys`.

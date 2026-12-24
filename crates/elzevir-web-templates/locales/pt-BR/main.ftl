@@ -361,6 +361,7 @@ import-cancel-copy = Cancelar apaga o arquivo original e as edições salvas.
 import-confirm-cancel = Apagar este lote
 import-acknowledge = Conferi o catálogo após a confirmação interrompida.
 import-result = Resultado da importação
+import-numbered = Esta é a importação { $number }. O que ela fez no acervo fica guardado com esse número.
 import-removed = O arquivo original e as edições salvas foram apagados.
 import-download = Baixar relatório (JSON)
 import-more-refusals = O relatório para baixar contém as demais posições de recusa.
