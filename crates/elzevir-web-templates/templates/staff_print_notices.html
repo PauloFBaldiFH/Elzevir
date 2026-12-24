@@ -15,7 +15,7 @@
 {% endif %}
 </div>
 {% for notice in notices %}
-<article class="printed-notice">
+<article class="printed-notice"{% if let Some(lang) = notice.lang %} lang="{{ lang }}"{% endif %}>
   <p class="printed-notice-to">{{ notice.name }}{% if let Some(address) = notice.address %}<br>{{ address }}{% endif %}</p>
   <h2>{{ notice.subject }}</h2>
   <p class="printed-notice-text">{{ notice.text }}</p>

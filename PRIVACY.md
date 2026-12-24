@@ -29,7 +29,7 @@ Everything below is stored in the installation's data folder, on the computer wh
 | Library use | Current loans and holds, fines and payments, suspensions, purchase suggestions, lists, alerts and routing lists. |
 | Reading history | Returned loans and ended holds linked to the patron, **only if the patron chose to keep a reading history**. Otherwise they are kept without the patron's name. |
 | Donors | For who gave books to the library: name and, if the library fills them in, address, e-mail, phone and notes. A donor who is a patron is kept as a link to the patron record, with nothing copied. |
-| Messages | Notices sent to the patron, the address each one went to and, if the patron linked it, their Telegram chat. |
+| Messages | The language the patron asked for them in, if any, the notices sent to the patron, the address each one went to and, if the patron linked it, their Telegram chat. |
 | Staff | Each staff member's login, permissions and the changes they made. |
 | Change log | Who changed what and when. It includes each time staff opened a patron's record, and their loans and holds while they are open. Once a loan or hold ends, its lines lose the patron the next day, **unless the patron chose to keep a reading history**. It also keeps the network address of failed staff sign-ins. |
 | Passwords | Only a scrambled form (Argon2id hash) that does not reveal the password. |
