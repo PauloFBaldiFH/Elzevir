@@ -108,7 +108,7 @@ struct Opened {
 
 fn opened(state: &AppState, headers: &HeaderMap) -> Result<Opened, Box<Response>> {
     let (session, desk) = open(state, headers, manages)?;
-    let Some(batches) = state.patron_batches.clone() else {
+    let Some(batches) = state.batches.patrons.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
     Ok(Opened {

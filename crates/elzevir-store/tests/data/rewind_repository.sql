@@ -12,6 +12,13 @@ DROP TRIGGER lone_work_stored;
 DROP TABLE lone_work_changes;
 -- Undo migration 329 (which servers records are copied from may be on the library's own network).
 DROP TABLE source_server_own_network;
+-- Undo migration 328 (the numbers of the imports).
+DROP TABLE import_batch_made;
+DROP TABLE import_batch_rows;
+DROP TABLE import_batches;
+DROP INDEX statements_of_named;
+DROP INDEX import_identities_by_instance;
+DROP INDEX item_origins_by_item;
 -- Undo migration 327 (the language of the notices).
 DROP TABLE notice_short_text_translations;
 DROP TABLE notice_text_translations;
