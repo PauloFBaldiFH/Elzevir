@@ -214,7 +214,7 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
-/// The lost status an Item gets when its loss is settled (migration 322; lost-items.md, item
+/// The lost status an Item gets when its loss is settled (migration 323; lost-items.md, item
 /// 21).
 const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
     (
@@ -229,7 +229,7 @@ const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
     ),
 ];
 
-/// Migration 322: adds the columns of the status of a settled loss that the row lacks.
+/// Migration 323: adds the columns of the status of a settled loss that the row lacks.
 pub(crate) fn add_settled_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
     add_missing(connection, &SETTLED_LOSS_COLUMNS)
 }
@@ -855,6 +855,19 @@ pub(crate) fn add_age_move_column(connection: &Connection) -> rusqlite::Result<(
     add_missing(connection, &AGE_MOVE_COLUMN)
 }
 
+/// Whether a change of category charges the enrolment fee of the new one
+/// (enrolment-fee.md, item 6); empty means Koha's default, yes.
+const ENROLMENT_FEE_COLUMN: [(&str, &str); 1] = [(
+    "fee_on_category_change",
+    "ALTER TABLE circulation_settings ADD COLUMN fee_on_category_change INTEGER
+         CHECK (fee_on_category_change IN (0, 1))",
+)];
+
+/// Migration 322: adds that column when the row lacks it.
+pub(crate) fn add_enrolment_fee_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &ENROLMENT_FEE_COLUMN)
+}
+
 /// Migration 224: adds each ceiling's column that the row lacks, so that a step run again
 /// on a schema that already has them changes nothing.
 pub(crate) fn add_debt_columns(connection: &Connection) -> rusqlite::Result<()> {
@@ -1041,6 +1054,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         }
         ChoiceKey::ShowPatronFirstName => "show_patron_first_name",
         ChoiceKey::NoticeEmail => "notice_email",
+        ChoiceKey::FeeOnCategoryChange => "fee_on_category_change",
         ChoiceKey::CategoryChangeByAge => "category_change_by_age",
         ChoiceKey::PatronRequiredFields => "patron_required_fields",
         ChoiceKey::PatronHiddenFields => "patron_hidden_fields",

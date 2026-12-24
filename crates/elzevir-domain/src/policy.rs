@@ -325,6 +325,8 @@ pub struct CirculationRow {
     /// `circulation.enrolment.notice_email` (Koha: `EmailFieldPrimary`,
     /// `EmailFieldPrecedence` and `EmailFieldSelection`).
     pub notice_email: Option<NoticeEmail>,
+    /// `circulation.enrolment.fee_on_category_change` (Koha: `FeeOnChangePatronCategory`).
+    pub fee_on_category_change: Option<bool>,
     /// `circulation.enrolment.category_change_by_age` (Koha: the job
     /// `misc/cronjobs/update_patrons_category.pl`).
     pub category_change_by_age: Option<bool>,
@@ -464,6 +466,7 @@ impl CirculationRow {
         patron_self_registration_age_restriction: None,
         show_patron_first_name: None,
         notice_email: None,
+        fee_on_category_change: None,
         category_change_by_age: None,
         policy_consent: None,
         unsubscribe_reflection_days: None,
@@ -604,6 +607,7 @@ pub struct CirculationPolicy {
     patron_self_registration_age_restriction: Resolved<u32>,
     show_patron_first_name: Resolved<bool>,
     notice_email: Resolved<NoticeEmail>,
+    fee_on_category_change: Resolved<bool>,
     category_change_by_age: Resolved<bool>,
     policy_consent: Resolved<PolicyConsent>,
     unsubscribe_reflection_days: Resolved<u32>,
@@ -1304,6 +1308,10 @@ impl CirculationPolicy {
                 koha_boolean(ChoiceKey::ShowPatronFirstName),
             ),
             notice_email: saved_or_koha(row.saved(row.notice_email), NoticeEmail::FirstThenSecond),
+            fee_on_category_change: saved_or_koha(
+                row.saved(row.fee_on_category_change),
+                koha_boolean(ChoiceKey::FeeOnCategoryChange),
+            ),
             category_change_by_age: saved_or_koha(
                 row.saved(row.category_change_by_age),
                 koha_boolean(ChoiceKey::CategoryChangeByAge),
@@ -1700,6 +1708,13 @@ impl CirculationPolicy {
     #[must_use]
     pub const fn notice_email(&self) -> Resolved<NoticeEmail> {
         self.notice_email
+    }
+
+    /// Whether a patron who changes category owes the enrolment fee of the new one (Koha:
+    /// `FeeOnChangePatronCategory`).
+    #[must_use]
+    pub const fn fee_on_category_change(&self) -> Resolved<bool> {
+        self.fee_on_category_change
     }
 
     /// Whether who grew past the ages of their category goes to the next one by itself

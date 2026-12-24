@@ -1141,6 +1141,21 @@
       "consumers": ["desk", "opac", "periodic_run"]
     },
     {
+      "key": "circulation.enrolment.fee_on_category_change",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["FeeOnChangePatronCategory"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-enrolment",
+      "question": "choice-fee-on-category-change",
+      "search_words": "choice-fee-on-category-change-search",
+      "permission": "money_policy",
+      "sensitivity": "money",
+      "consumers": ["desk", "periodic_run"]
+    },
+    {
       "key": "circulation.enrolment.category_change_by_age",
       "type": "boolean",
       "koha_default": false,
