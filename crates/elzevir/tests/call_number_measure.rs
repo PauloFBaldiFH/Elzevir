@@ -368,7 +368,7 @@ fn pages(data: &Path, records: u32) {
     let cookie = sign_in(address, "med");
     let items = records * 2;
     let audit = "/equipe/acervo/exemplares/conferencia";
-    wait_for_the_index(address, &cookie, &format!("{audit}?q=conto"));
+    wait_for_the_index(address, &cookie, &format!("{audit}?q=conto"), records);
     for (label, path, marker) in [
         (
             "check of the whole list, first 1,000",
@@ -419,16 +419,24 @@ fn pages(data: &Path, records: u32) {
     println!("CN-19\tserver peak memory\tkb={}", peak_memory(data));
 }
 
-/// The server fills its search index after it starts; the last records come last.
-fn wait_for_the_index(address: SocketAddr, cookie: &str, path: &str) {
+/// The server fills its search index after it starts, and nothing is measured before it is
+/// whole and the server is quiet: until then every reading takes about ten times as long.
+fn wait_for_the_index(address: SocketAddr, cookie: &str, path: &str, records: u32) {
     let started = Instant::now();
-    while !request(address, "GET", path, cookie, "").contains("data-code=\"\" data-count=\"1000\"")
-    {
+    // Two Items for each of the books numbered `F`, less the part read.
+    let left = format!(
+        "Still to read: {}.",
+        (records - records / 10 * 9) * 2 - 1000
+    );
+    while !request(address, "GET", path, cookie, "").contains(&left) {
         assert!(started.elapsed() < Duration::from_mins(5), "no index");
         std::thread::sleep(Duration::from_millis(500));
     }
-    let waited = started.elapsed().as_millis();
-    println!("CN-19\tthe search has every record\twait_ms={waited}");
+    println!(
+        "CN-19\tthe search has every record\twait_ms={}",
+        started.elapsed().as_millis()
+    );
+    std::thread::sleep(Duration::from_secs(30));
 }
 
 /// The preview of the grid for one row, with its neighbors on the shelf.
