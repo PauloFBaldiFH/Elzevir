@@ -144,8 +144,8 @@ pub(crate) fn balance(connection: &Connection, patron: PatronId) -> rusqlite::Re
 /// A suspended hold does not count (Koha: `current_holds` asks for `suspend = 0`).
 ///
 /// Koha: `Koha::Item::current_holds` and `C4::Reserves::CheckReserves` in
-/// `CanBookBeRenewed`, with `AllowRenewalIfOtherItemsAvailable` as resolved;
-/// `FutureHoldsBlockRenewals` is off.
+/// `CanBookBeRenewed`, with `AllowRenewalIfOtherItemsAvailable` and
+/// `FutureHoldsBlockRenewals` as resolved.
 fn on_hold(
     connection: &Connection,
     rules: &[CirculationRule],
@@ -154,8 +154,12 @@ fn on_hold(
 ) -> rusqlite::Result<bool> {
     let on_item: bool = connection.query_row(
         "SELECT EXISTS (SELECT 1 FROM holds
-                 WHERE item_id = ?1 AND found IS NULL AND suspended = 0)",
-        [loan.item.0],
+                 WHERE item_id = ?1 AND found IS NULL AND suspended = 0
+                   AND (starts_on IS NULL OR starts_on <= ?2))",
+        params![
+            loan.item.0,
+            policy.renewal_holds_until(now.date()).to_string()
+        ],
         |row| row.get(0),
     )?;
     if on_item {
@@ -167,7 +171,15 @@ fn on_hold(
         holding: loan.branch,
         policy: loan.policy,
     };
-    if hold_for_checkout(connection, rules, &item, loan.instance, policy)?.is_none() {
+    if hold_for_checkout(
+        connection,
+        rules,
+        &item,
+        loan.instance,
+        (now.date(), policy),
+    )?
+    .is_none()
+    {
         return Ok(false);
     }
     Ok(!(policy.renew_when_copies_fill_holds().value

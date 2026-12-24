@@ -314,7 +314,7 @@ fn a_koha_dump_brings_its_patrons_once() {
         "  issue_id 6: a number, patron, Item or date missing",
         "  issue_id 3: patron not migrated",
         "  issue_id 1: no Item, or two, with its itemnumber or barcode",
-        "holds: 0 migrated, 6 left out, 1 suspended, 2 with a cancellation request (1 repeated requests dropped), 1 queued with an end date (dropped)",
+        "holds: 0 migrated, 6 left out, 1 suspended, 2 with a cancellation request (1 repeated requests dropped), 1 queued with an end date",
         "  reserve_id 4: no record, or two, with its biblionumber",
         "loans and holds already migrated: 0",
         "patron accounts: 2 migrated with 5 lines and 4 offsets, 0 already migrated, 1 left out",
@@ -376,7 +376,7 @@ fn koha_news_come_once_and_the_report_has_no_text() {
         "news and pages: 11 news, 0 pages and 0 home page blocks migrated, 0 from an \
          earlier switch replaced; 1 images kept, 0 already kept; 0 titled from their text; \
          5 positions moved to keep Koha's order; 0 blocks given a position to keep Koha's \
-         order; 0 texts in other languages not kept; 0 without their author's staff \
+         order; 0 texts in other languages brought, 0 left out; 0 without their author's staff \
          account",
         "news and pages HTML dropped: 1 scripts",
     ] {

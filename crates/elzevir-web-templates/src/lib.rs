@@ -211,11 +211,11 @@ pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, Notice
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
-    HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm,
-    OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice, OpacPasswordAsk,
-    OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy, OpacRegistration, OpacRelative,
-    OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure, PrivacyMonth, RegistrationStep,
-    RegistrationValues,
+    HoldDayField, HoldGivingUp, HoldItemChoice, NewPasswordStep, OpacAccount, OpacGuarantorView,
+    OpacHoldForm, OpacHoldPickup, OpacHoldRow, OpacLoan, OpacLogin, OpacNote, OpacNotice,
+    OpacPasswordAsk, OpacPasswordChange, OpacPasswordNew, OpacPolicy, OpacPrivacy,
+    OpacRegistration, OpacRelative, OwnPasswordStep, PatronPanel, PickupChoice, PrivacyErasure,
+    PrivacyMonth, RegistrationStep, RegistrationValues,
 };
 pub use opac_lists::{
     AddingChoice, InvitedList, OpacList, OpacListAdding, OpacListInvitation, OpacListLink,
@@ -254,7 +254,8 @@ pub use relation_map::{
 pub use report_editor::ReportEditor;
 pub use report_run::{
     ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportCell,
-    ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
+    ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines, ReportSend,
+    ReportSendPart, ReportSent,
 };
 pub use report_statement::{ReportStatement, SqlAsk, SqlColumn, SqlRelation};
 pub use self_renewal::{

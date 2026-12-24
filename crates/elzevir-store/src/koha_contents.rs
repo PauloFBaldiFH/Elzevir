@@ -4,7 +4,9 @@
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::contents::{ContentDates, ContentRefusal, MAX_CONTENTS, Position};
-use elzevir_app::koha_migration::{KohaContent, KohaContentsBatch, KohaContentsMigrated};
+use elzevir_app::koha_migration::{
+    KohaContent, KohaContentsBatch, KohaContentsMigrated, KohaHtml, KohaTranslation,
+};
 use elzevir_app::page_address::PageSlug;
 use elzevir_app::staff::StaffId;
 use jiff::Timestamp;
@@ -55,31 +57,13 @@ pub(crate) fn migrate(
     for content in &batch.contents {
         let author = author(connection, content.author.as_deref())?;
         done.without_author += usize::from(content.author.is_some() && author.is_none());
-        let mut urls = Vec::with_capacity(content.text.images.len());
-        for image in &content.text.images {
-            let known = connection
-                .query_row(
-                    "SELECT id FROM content_images WHERE sha256 = ?1",
-                    params![image.sha256()],
-                    |row| row.get::<_, i64>(0),
-                )
-                .optional()
-                .map_err(StoreError::from)?;
-            *if known.is_some() {
-                &mut done.images_known
-            } else {
-                &mut done.images_added
-            } += 1;
-            let id = crate::content_images::add(connection, image, author, at)?;
-            urls.push(id.url());
+        let body = keep(connection, &content.text, (author, at), &mut done)?;
+        let id = write(connection, content, &body, author, at)?;
+        for translation in &content.translations {
+            let body = keep(connection, &translation.text, (author, at), &mut done)?;
+            translate(connection, (id, translation), &body, (author, at))?;
+            done.translations += 1;
         }
-        write(
-            connection,
-            content,
-            content.text.markdown(&urls).trim(),
-            author,
-            at,
-        )?;
         match content.dates {
             ContentDates::News { .. } => done.news += 1,
             ContentDates::Page { .. } => done.pages += 1,
@@ -87,6 +71,58 @@ pub(crate) fn migrate(
         }
     }
     Ok(done)
+}
+
+/// Keeps the images `text` wrote into its HTML, once each, and gives it with their
+/// addresses.
+fn keep(
+    connection: &Connection,
+    text: &KohaHtml,
+    (author, at): (Option<StaffId>, Timestamp),
+    done: &mut KohaContentsMigrated,
+) -> Result<String, CommandFailed<WriteRefusal>> {
+    let mut urls = Vec::with_capacity(text.images.len());
+    for image in &text.images {
+        let known = connection
+            .query_row(
+                "SELECT id FROM content_images WHERE sha256 = ?1",
+                params![image.sha256()],
+                |row| row.get::<_, i64>(0),
+            )
+            .optional()
+            .map_err(StoreError::from)?;
+        *if known.is_some() {
+            &mut done.images_known
+        } else {
+            &mut done.images_added
+        } += 1;
+        let id = crate::content_images::add(connection, image, author, at)?;
+        urls.push(id.url());
+    }
+    Ok(text.markdown(&urls).trim().to_owned())
+}
+
+/// What the content `id` says in another language (docs/specs/opac/language.md, item 25).
+fn translate(
+    connection: &Connection,
+    (id, translation): (i64, &KohaTranslation),
+    body: &str,
+    (author, at): (Option<StaffId>, Timestamp),
+) -> Result<(), StoreError> {
+    connection.execute(
+        "INSERT INTO content_translations
+             (content_id, language, title, format, body, author_id, updated_at)
+         VALUES (?1, ?2, ?3, 'markdown', ?4, ?5, ?6)",
+        params![
+            id,
+            translation.language.tag(),
+            translation.title.as_str(),
+            body,
+            author.map(|author| author.0),
+            at.as_second()
+        ],
+    )?;
+    Ok(())
 }
 
 /// The staff account with the login, if it is in the Elzevir.
@@ -104,13 +140,14 @@ fn author(connection: &Connection, login: Option<&str>) -> Result<Option<StaffId
         .map(StaffId))
 }
 
+/// Writes the content and gives its number.
 fn write(
     connection: &Connection,
     content: &KohaContent,
     body: &str,
     author: Option<StaffId>,
     at: Timestamp,
-) -> Result<(), CommandFailed<WriteRefusal>> {
+) -> Result<i64, CommandFailed<WriteRefusal>> {
     let branch = match content.branch.as_deref() {
         Some(code) => Some(
             by_code(connection, Coded::Branch, code)?
@@ -156,17 +193,14 @@ fn write(
             ],
         )
         .map_err(StoreError::from)?;
+    let id = connection.last_insert_rowid();
     connection
         .execute(
             "INSERT INTO koha_keys (kind, koha_key, local_id) VALUES (?1, ?2, ?3)",
-            params![
-                CONTENT_KEY,
-                content.koha_id.to_string(),
-                connection.last_insert_rowid()
-            ],
+            params![CONTENT_KEY, content.koha_id.to_string(), id],
         )
         .map_err(StoreError::from)?;
-    Ok(())
+    Ok(id)
 }
 
 /// The content that came from Koha's `additional_contents.id` `koha_id`, if the switch
