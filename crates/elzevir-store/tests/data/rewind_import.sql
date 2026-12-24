@@ -1,5 +1,6 @@
--- Undo migration 313 (each renewal of a loan).
+-- Undo migration 314 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 313 (the languages of the OPAC, whose columns go with `appearance` below).
 -- Undo migration 312 (the message of a renewed enrolment). The rebuilt tables stay: run again,
 -- it gives the same ones.
 -- Undo migration 311 (the choices about staff accounts).
