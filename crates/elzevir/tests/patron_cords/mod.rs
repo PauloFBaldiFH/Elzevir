@@ -29,6 +29,8 @@ fn hold(store: &ElzevirStore, patron: PatronId, barcode: &str, desk: BranchId) {
             pickup: desk,
             at: Zoned::now(),
             by_patron: false,
+            until: None,
+            from: None,
         }),
     );
 }

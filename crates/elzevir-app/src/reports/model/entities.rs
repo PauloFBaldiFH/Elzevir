@@ -6,8 +6,8 @@ use elzevir_domain::catalog::{IdentifierKind, Vocabulary};
 
 use super::super::projections::Owner;
 use super::{
-    Arm, CodeList, Entity, EntityId, EntryOf, Exposure, Field, FirstOf, FixedList, Kind, Link,
-    Many, NoteOf, Pick, Relation, Rows, Scope, Source, Stored,
+    AnswerOf, Arm, CodeList, Entity, EntityId, EntryOf, Exposure, Field, FirstOf, FixedList, Kind,
+    Link, Many, NoteOf, Pick, Relation, Rows, Scope, Source, Stored,
 };
 use crate::staff::Permission;
 
@@ -713,9 +713,49 @@ pub(super) static BRANCH: Entity = Entity {
         Field::new("phone", "registries-phone", Kind::Text).optional(),
         Field::new("email", "registries-email", Kind::Text).optional(),
         Field::new("url", "registries-url", Kind::Text).optional(),
+        Field {
+            source: Source::Granted,
+            ..Field::new("granted", "studio-field-branch-granted", Kind::YesNo)
+        },
     ],
     relations: &[],
-    many: &[],
+    many: &[
+        Many {
+            name: "movements",
+            label: "studio-many-movements",
+            target: EntityId::Movement,
+            column: "branch_id",
+        },
+        Many {
+            name: "patrons",
+            label: "studio-many-patrons",
+            target: EntityId::Patron,
+            column: "branch_id",
+        },
+    ],
+};
+
+/// The categories the library gives its patrons, with the patrons of each.
+pub(super) static PATRON_CATEGORY: Entity = Entity {
+    name: "patron_category",
+    label: "patron-category",
+    owner: Owner::Institution,
+    scope: Scope::Institution,
+    needs: &[],
+    stored: Stored::Table("patron_categories"),
+    key: &["id"],
+    erased: None,
+    fields: &[
+        Field::new("id", "studio-field-patron-category-id", Kind::Identifier),
+        Field::new("name", "registries-name", Kind::Text),
+    ],
+    relations: &[],
+    many: &[Many {
+        name: "patrons",
+        label: "studio-many-patrons",
+        target: EntityId::Patron,
+        column: "category_id",
+    }],
 };
 
 /// Open loans are in one table and returned ones in another, so a loan is a row of either.
@@ -742,10 +782,7 @@ pub(super) static LOAN: Entity = Entity {
                 ("auto_renew", "auto_renew"),
                 ("on_site", "on_site"),
                 ("patron_id", "patron_id"),
-                (
-                    "category_id",
-                    "(SELECT p.category_id FROM patrons p WHERE p.id = loans.patron_id)",
-                ),
+                ("category_id", CATEGORY_NOW),
                 ("returned_at", "NULL"),
                 ("return_branch_id", "NULL"),
             ],
@@ -855,6 +892,154 @@ pub(super) static LOAN: Entity = Entity {
     many: &[],
 };
 
+/// The category the patron of an open loan has today.
+const CATEGORY_NOW: &str = "(SELECT p.category_id FROM patrons p WHERE p.id = loans.patron_id)";
+/// The patron of the loan a renewal is of, which is open or ended.
+const RENEWED_PATRON: &str = "coalesce((SELECT l.patron_id FROM loans l \
+     WHERE l.id = loan_renewals.loan_id), \
+     (SELECT r.patron_id FROM returned_loans r WHERE r.item_id = loan_renewals.item_id \
+     AND coalesce(r.loan_id, -r.id) = loan_renewals.loan_id))";
+/// The category that loan counts for, as in the arms of the loans.
+const RENEWED_CATEGORY: &str = "coalesce((SELECT p.category_id \
+     FROM loans l JOIN patrons p ON p.id = l.patron_id WHERE l.id = loan_renewals.loan_id), \
+     (SELECT r.category_id FROM returned_loans r WHERE r.item_id = loan_renewals.item_id \
+     AND coalesce(r.loan_id, -r.id) = loan_renewals.loan_id))";
+
+/// What the desk did, each checkout, return, renewal, and in-house use a row, so a report can
+/// count them side by side by day and branch.
+pub(super) static MOVEMENT: Entity = Entity {
+    name: "movement",
+    label: "studio-entity-movement",
+    owner: Owner::Circulation,
+    scope: Scope::GrantedBranch(&["branch_id"]),
+    needs: &[Permission::OperateDesk],
+    stored: Stored::Arms(&[
+        Arm {
+            table: "loans",
+            columns: &[
+                ("kind", "1"),
+                ("number", "id"),
+                ("item_id", "item_id"),
+                ("branch_id", "branch_id"),
+                ("happened_at", "issued_at"),
+                ("patron_id", "patron_id"),
+                ("category_id", CATEGORY_NOW),
+                ("on_site", "on_site"),
+                ("channel", "NULL"),
+            ],
+        },
+        Arm {
+            table: "returned_loans",
+            columns: &[
+                ("kind", "1"),
+                ("number", "coalesce(loan_id, -id)"),
+                ("item_id", "item_id"),
+                ("branch_id", "branch_id"),
+                ("happened_at", "issued_at"),
+                ("patron_id", "patron_id"),
+                ("category_id", "category_id"),
+                ("on_site", "on_site"),
+                ("channel", "NULL"),
+            ],
+        },
+        Arm {
+            table: "returned_loans",
+            columns: &[
+                ("kind", "2"),
+                ("number", "coalesce(loan_id, -id)"),
+                ("item_id", "item_id"),
+                ("branch_id", "return_branch_id"),
+                ("happened_at", "returned_at"),
+                ("patron_id", "patron_id"),
+                ("category_id", "category_id"),
+                ("on_site", "on_site"),
+                ("channel", "NULL"),
+            ],
+        },
+        Arm {
+            table: "loan_renewals",
+            columns: &[
+                ("kind", "3"),
+                ("number", "id"),
+                ("item_id", "item_id"),
+                ("branch_id", "branch_id"),
+                ("happened_at", "renewed_at"),
+                ("patron_id", RENEWED_PATRON),
+                ("category_id", RENEWED_CATEGORY),
+                ("on_site", "NULL"),
+                ("channel", "channel"),
+            ],
+        },
+        Arm {
+            table: "local_uses",
+            columns: &[
+                ("kind", "4"),
+                ("number", "id"),
+                ("item_id", "item_id"),
+                ("branch_id", "branch_id"),
+                ("happened_at", "used_at"),
+                ("patron_id", "NULL"),
+                ("category_id", "NULL"),
+                ("on_site", "NULL"),
+                ("channel", "NULL"),
+            ],
+        },
+    ]),
+    key: &["kind", "number"],
+    erased: None,
+    fields: &[
+        Field::new(
+            "kind",
+            "studio-field-movement-kind",
+            Kind::Fixed(FixedList::MovementKind),
+        ),
+        Field::new("happened_on", "studio-field-happened-on", Kind::Date).clock("happened_at"),
+        Field::new("happened_at", "studio-field-happened-at", Kind::Moment).clock("happened_at"),
+        Field::new("happened_hour", "studio-field-happened-hour", Kind::Number)
+            .clock("happened_at"),
+        // Nobody says who used an Item in the library.
+        Field::new("category", "studio-field-loan-category", CATEGORIES)
+            .column("category_id")
+            .optional(),
+        Field::new("on_site", "studio-field-on-site", Kind::YesNo).optional(),
+        Field::new(
+            "renewed_by",
+            "studio-field-renewed-by",
+            Kind::Fixed(FixedList::RenewalChannel),
+        )
+        .column("channel")
+        .optional(),
+    ],
+    relations: &[
+        Relation {
+            name: "item",
+            label: "studio-entity-item",
+            link: Link::Column("item_id"),
+            target: EntityId::Item,
+            optional: true,
+            whole: false,
+        },
+        // As the patron of the loan.
+        Relation {
+            name: "patron",
+            label: "studio-entity-patron",
+            link: Link::Column("patron_id"),
+            target: EntityId::Patron,
+            optional: true,
+            whole: true,
+        },
+        Relation {
+            name: "branch",
+            label: "studio-relation-movement-branch",
+            link: Link::Column("branch_id"),
+            target: EntityId::Branch,
+            optional: false,
+            whole: false,
+        },
+    ],
+    many: &[],
+};
+
 pub(super) static PATRON: Entity = Entity {
     name: "patron",
     label: "studio-entity-patron",
@@ -922,7 +1107,52 @@ pub(super) static PATRON: Entity = Entity {
             target: EntityId::AccountLine,
             column: "patron_id",
         },
+        Many {
+            name: "additional_fields",
+            label: "patron-group-extra",
+            target: EntityId::PatronFieldValue,
+            column: "patron_id",
+        },
     ],
+};
+
+/// The fields a library adds are rows, so a report names one of them by a filter on `field`.
+pub(super) static PATRON_FIELD_VALUE: Entity = Entity {
+    name: "patron_field_value",
+    label: "studio-entity-patron-field-value",
+    owner: Owner::Patrons,
+    scope: Scope::PartOf("patron"),
+    needs: &[Permission::SeePatrons],
+    stored: Stored::Table("patron_field_values"),
+    key: &["id"],
+    // Its rows are deleted when the patron is anonymized.
+    erased: None,
+    fields: &[
+        Field::new("id", "studio-field-patron-field-value-id", Kind::Identifier),
+        Field::new(
+            "field",
+            "studio-field-patron-field",
+            named_rows("patron_fields"),
+        )
+        .column("field_id"),
+        Field::new("value", "studio-field-patron-field-value", Kind::Text)
+            .from(Source::Answer(AnswerOf {
+                typed: "text",
+                picked: "option_id",
+                table: "patron_field_options",
+                label: "label",
+            }))
+            .personal(),
+    ],
+    relations: &[Relation {
+        name: "patron",
+        label: "studio-entity-patron",
+        link: Link::Column("patron_id"),
+        target: EntityId::Patron,
+        optional: false,
+        whole: false,
+    }],
+    many: &[],
 };
 
 /// Active holds are in one table and ended ones in another, so a hold is a row of either.
@@ -956,6 +1186,8 @@ pub(super) static HOLD: Entity = Entity {
                 ("suspended_until", "suspended_until"),
                 ("waiting_since", "waiting_since"),
                 ("expires_on", "expires_on"),
+                ("starts_on", "starts_on"),
+                ("wanted_until", "wanted_until"),
                 (
                     "cancel_requested",
                     "CAST(EXISTS (SELECT 1 FROM hold_cancellation_requests r \
@@ -986,6 +1218,8 @@ pub(super) static HOLD: Entity = Entity {
                 ("suspended_until", "NULL"),
                 ("waiting_since", "NULL"),
                 ("expires_on", "NULL"),
+                ("starts_on", "NULL"),
+                ("wanted_until", "NULL"),
                 ("cancel_requested", "NULL"),
                 ("ended_at", "ended_at"),
                 ("cancellation_reason", "cancellation_reason"),
@@ -1019,6 +1253,8 @@ pub(super) static HOLD: Entity = Entity {
         .optional(),
         Field::new("waiting_since", "studio-field-waiting-since", Kind::Date).optional(),
         Field::new("expires_on", "studio-field-pickup-by", Kind::Date).optional(),
+        Field::new("starts_on", "studio-field-hold-starts-on", Kind::Date).optional(),
+        Field::new("wanted_until", "studio-field-hold-wanted-until", Kind::Date).optional(),
         Field::new(
             "cancel_requested",
             "studio-field-cancel-requested",
