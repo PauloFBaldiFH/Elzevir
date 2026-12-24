@@ -17,8 +17,10 @@ use elzevir_app::catalog::{
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::editing::{CatalogEditor, Edit, EditFailed};
 use elzevir_app::history::{Change, HistoryReader, entry};
+use elzevir_app::items::ItemGridSource;
+use elzevir_app::kept_numbers::{KeepNumbers, NumbersKept};
 use elzevir_app::staff::{Permission, StaffId};
-use elzevir_domain::catalog::{BatchId, ItemId};
+use elzevir_domain::catalog::{BatchId, InstanceId, ItemId};
 use elzevir_domain::statement::{Description, EntityKind, EntityRef};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Timestamp;
@@ -182,6 +184,31 @@ impl Library {
 
     fn undo(&self, batch: BatchId) -> Result<CallSlice, CallBatchRefusal> {
         self.run(CallBatchCommand::Undo { batch, at: at(2) })
+    }
+
+    /// Keeps the numbers these Items have, or no longer.
+    fn keep(&self, items: &[(i64, &str)], keep: bool) -> NumbersKept {
+        let items = items
+            .iter()
+            .map(|(item, number)| (ItemId(*item), (*number).to_owned()));
+        let command = KeepNumbers {
+            items: items.collect(),
+            keep,
+            at: at(3),
+        };
+        let store = self.store.as_ref().unwrap();
+        match store.apply(CLERK, Edit::KeepNumbers(command)) {
+            Ok(CatalogOutput::NumbersKept(done)) => done,
+            other => panic!("keeping numbers answered {other:?}"),
+        }
+    }
+
+    fn kept(&self, record: i64) -> Vec<i64> {
+        let store = self.store.as_ref().unwrap();
+        let kept = store.kept_numbers(InstanceId(record)).unwrap();
+        let mut kept: Vec<i64> = kept.into_iter().map(|item| item.0).collect();
+        kept.sort_unstable();
+        kept
     }
 
     /// The program is closed and opened again.
@@ -426,4 +453,56 @@ fn the_history_names_the_batch_and_its_undoing_and_only_who_catalogs_runs_one() 
     let undo = CallBatchCommand::Undo { batch, at: at(0) };
     let undo = WriteCommand::Catalog(CatalogCommand::CallNumbers(Box::new(undo)));
     assert_eq!(undo.permission(), Permission::Cataloguing);
+}
+
+#[test]
+fn a_number_is_kept_while_the_item_has_it() {
+    let library = Library::with(3);
+    let marked = library.keep(
+        &[(1, "old 1"), (2, "another"), (3, "old 3"), (9, "x")],
+        true,
+    );
+    assert_eq!(
+        marked.changed,
+        [(ItemId(1), InstanceId(1)), (ItemId(3), InstanceId(3))]
+    );
+    assert_eq!(marked.other, [ItemId(2), ItemId(9)], "not what was seen");
+    assert_eq!(library.keep(&[(1, "old 1")], true).right, 1);
+    assert_eq!((library.kept(1), library.kept(2)), (vec![1], vec![]));
+    assert_eq!(
+        library.count("SELECT sum(row_version) FROM instances"),
+        3,
+        "the mark changes no record"
+    );
+
+    // Another number has no mark, and the old one written again has.
+    library.write("UPDATE items SET call_number = 'by hand' WHERE id = 1");
+    assert_eq!(library.kept(1), Vec::<i64>::new());
+    library.write("UPDATE items SET call_number = 'old 1' WHERE id = 1");
+    assert_eq!(library.kept(1), [1]);
+    library.write("UPDATE items SET call_number = 'by hand' WHERE id = 1");
+    assert_eq!(library.keep(&[(1, "by hand")], true).changed.len(), 1);
+    assert_eq!(library.keep(&[(1, "by hand")], false).changed.len(), 1);
+    assert_eq!(library.keep(&[(1, "by hand")], false).right, 1);
+    assert_eq!(library.kept(1), Vec::<i64>::new());
+}
+
+#[test]
+fn a_batch_and_its_undoing_leave_a_kept_number() {
+    let library = Library::with(3);
+    let batch = library.open(3);
+    let numbers = [(1, "340 A"), (2, "340 B"), (3, "340 C")]
+        .map(|(item, number)| library.reviewed(item, number));
+    // Marked after the review: the mark does not change the Item, and still counts.
+    library.keep(&[(2, "old 2")], true);
+    let slice = library.apply(batch, numbers.to_vec(), true).unwrap();
+    assert_eq!(items(&slice), [1, 3]);
+    assert_eq!(slice.left, [(ItemId(2), CallObstacle::Kept)]);
+
+    // A number of the batch the library then chose to keep stays when the batch is undone.
+    library.keep(&[(3, "340 C")], true);
+    let undone = library.undo(batch).unwrap();
+    assert_eq!((items(&undone), undone.kept), (vec![1], 1));
+    assert_eq!(library.number(1).as_deref(), Some("old 1"));
+    assert_eq!(library.number(3).as_deref(), Some("340 C"));
 }

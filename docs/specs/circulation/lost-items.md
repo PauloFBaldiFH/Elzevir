@@ -58,6 +58,10 @@ An Item has three statuses that take it out of circulation: **lost**, **damaged*
     Recorded on 2026-11-28 on a copy of the oracle, restored afterwards. The copy has no replacement price and a processing fee of 0, so two Items got a price of 45.00 and their item type a fee of 3.00 before the dump. The fictitious patron of the copy borrowed both. Plan: `checkout`, `lose`, `pay 4800`, `checkin` for the first Item, then `checkout`, `lose`, `checkin` for the second. Result: 7 steps, 7 the same, lines included. The paid charges came back as credits of 45.00 and 3.00 (the patron in credit), and the unpaid ones cancelled what was owed.
 20. **The choices against Koha** (evolution roadmap item `W2-28`). `tools/koha-parity/lost_items.pl` recorded, on 2026-12-22 and undone in the same transaction, the account lines Koha 26.05.06 writes when an Item on loan is lost and found: each value of the two choices of item 4 with the rules `refund` and `restore`, the days around each term of item 16, and each rule with `AccountAutoReconcile` on, unpaid, paid in part and paid whole. The 34 cases are replayed on the store, line by line, in `crates/elzevir-store/tests/checkout_policy_choices/lost_items.rs`, with no difference. The branch of a `FORGIVEN` credit is the one of the charges of the loss; Koha gives the branch of the staff account, and none in the periodic run.
 
+### A loss paid (evolution roadmap item W3-19)
+
+21. When a credit leaves nothing owed of a `LOST` debit, the Item gets the lost status the library chose, if it chose one: `circulation.lost_items.update_item_lost_status_when_paid` for any credit but a write-off, a discount and a refund included, and `update_item_lost_status_when_writeoff` for a write-off (Koha: `UpdateItemLostStatusWhenPaid` and `UpdateItemLostStatusWhenWriteoff`, `Koha::Account::Line::apply`; both 0, which leave the status as it is). So a library tells the books already paid for from those it still waits for. A debt paid in parts changes the Item at the last one. The status keeps the moment of the loss, charges nobody, and the History of the Item shows the payment that changed it. When credits pay by themselves as another Item is found ([account](account.md), item 40), the change is in the History of the Item found and of the patron, not in that of the Item paid. Undoing the payment does not bring the status back, as in Koha.
+
 ## 2. Edge cases
 
 1. An Item with neither a replacement price nor a processing fee is marked lost while on loan: the loan ends, nobody is charged, and finding it does nothing to the account.
@@ -67,6 +71,7 @@ An Item has three statuses that take it out of circulation: **lost**, **damaged*
 5. A lost charge partly paid and partly written off, `refund`: the credit is what is owed plus what was paid, without the written off part.
 6. The patron charged was anonymized: the debits stay with the anonymized record and are refunded the same way.
 7. Withdrawing an Item on loan, where the library lets it: the loan stays, and its return is refused while the Item is withdrawn.
+8. A lost Item found, whose charge the rules did not give back, and then paid: the Item is on the shelf, so it keeps its status (item 21). Koha marks it lost again (section 5).
 
 ## 3. Origin in Koha
 
@@ -82,7 +87,7 @@ An Item has three statuses that take it out of circulation: **lost**, **damaged*
 
 ## 5. Deviations
 
-None so far.
+- **A loss paid after the Item was found** (edge case 8). Koha gives the chosen lost status to an Item that is no longer lost, which takes a book on the shelf out of circulation. Elzevir changes only an Item still lost. It is outside the parity of section 4: no charge depends on it.
 
 ## 6. Out of this version
 

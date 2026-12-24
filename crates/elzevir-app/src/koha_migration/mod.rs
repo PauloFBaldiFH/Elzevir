@@ -612,6 +612,8 @@ pub struct KohaPlan {
     pub fines_off: Vec<KohaRule>,
     /// The rules that take the place of a preference, for any scope and without an `id`.
     pub rules_of_preferences: Vec<KohaRule>,
+    /// The rules made of the enrolment fees of the categories, without an `id` (item 7f).
+    pub rules_of_categories: Vec<KohaRule>,
     /// The overdue notice rules that come, by `overduerules_id` (koha-cutover.md, item 7d).
     pub overdue_rules: Vec<KohaOverdueRule>,
     /// What reading the overdue notice rules left out or changed.

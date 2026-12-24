@@ -236,6 +236,11 @@ pub struct StaffSubscriptions<'a> {
     pub notice: Option<String>,
     /// The address of a new subscription, for staff who may create one.
     pub new_url: Option<String>,
+    /// The address that changes the subscriptions found, for staff who may change many
+    /// (subscription-batches.md, item 1).
+    pub change_url: Option<String>,
+    /// The batches made, for the same staff.
+    pub batches_url: Option<&'static str>,
     /// The state tabs.
     pub tabs: Vec<SubscriptionLink>,
     /// The state of the tab shown, sent back with the search; empty for every state.
