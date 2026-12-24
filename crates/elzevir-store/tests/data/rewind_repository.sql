@@ -1,3 +1,5 @@
+-- Undo migration 311 (the spine labels to replace).
+DROP TABLE spine_labels;
 -- Undo migration 310 (the call numbers the library keeps).
 DROP TABLE kept_call_numbers;
 -- Undo migration 309 (the batches of call numbers).

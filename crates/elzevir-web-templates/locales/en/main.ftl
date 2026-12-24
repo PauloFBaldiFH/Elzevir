@@ -1424,6 +1424,9 @@ history-in-batch = Changed in batch { $batch }
 history-batch-undone = Undid batch { $batch }
 history-number-kept = Marked the call number as chosen by the library
 history-number-not-kept = Took away the mark of a call number chosen by the library
+history-label-replaced = Said that the new spine label is on the book
+history-label-set-aside = Left the spine label for later
+history-label-waits = Put the spine label back among the ones to replace
 history-told-apart = Marked as not the same record
 history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
@@ -5285,6 +5288,9 @@ trail-catalog-keep-call-numbers = { $state ->
     [on] Marked the call number as chosen by the library
    *[off] Took away the mark of a call number chosen by the library
 }
+trail-catalog-spine-labels-replaced = Said that the new spine label is on the book
+trail-catalog-spine-labels-set-aside = Left the spine label for later
+trail-catalog-spine-labels-wait = Put the spine label back among the ones to replace
 trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }

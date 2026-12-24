@@ -1305,6 +1305,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("call_batches.sql"),
     // 310: the call numbers the library keeps as they are (call-number.md, section 44).
     include_str!("kept_numbers.sql"),
+    // 311: the spine labels to replace after a batch (call-number.md, section 46).
+    include_str!("spine_labels.sql"),
 ];
 
 /// The migration that creates `match_keys`.

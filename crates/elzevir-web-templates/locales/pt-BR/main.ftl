@@ -3722,6 +3722,9 @@ trail-catalog-keep-call-numbers = { $state ->
     [on] Marcou o número de chamada como escolha da biblioteca
    *[off] Tirou a marca de número de chamada escolhido pela biblioteca
 }
+trail-catalog-spine-labels-replaced = Informou que a etiqueta nova está no livro
+trail-catalog-spine-labels-set-aside = Deixou a etiqueta de lombada para depois
+trail-catalog-spine-labels-wait = Devolveu a etiqueta de lombada para as que faltam trocar
 trail-catalog-tell-records-apart = Marcado como registro diferente, ou de volta à lista
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
@@ -7609,6 +7612,9 @@ history-in-batch = Alterado no lote { $batch }
 history-batch-undone = Desfez o lote { $batch }
 history-number-kept = Marcou o número de chamada como escolha da biblioteca
 history-number-not-kept = Tirou a marca de número de chamada escolhido pela biblioteca
+history-label-replaced = Informou que a etiqueta nova está no livro
+history-label-set-aside = Deixou a etiqueta de lombada para depois
+history-label-waits = Devolveu a etiqueta de lombada para as que faltam trocar
 history-told-apart = Marcado como registro diferente
 history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
