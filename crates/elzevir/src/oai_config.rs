@@ -5,10 +5,11 @@
 use std::sync::Arc;
 
 use elzevir_app::oai::{OaiCatalog, OaiSettings};
+use elzevir_app::rdf::IriBase;
 use elzevir_web::{OaiEvent, OaiRepository};
 use serde::Deserialize;
 
-use crate::logging;
+use crate::{logging, server_config};
 
 /// The default records per response (`OAI-PMH:MaxCount`).
 const DEFAULT_MAX_COUNT: usize = 50;
@@ -74,6 +75,7 @@ impl OaiSection {
             return Err(format!("max_count is 1 to {MAX_MAX_COUNT}"));
         }
         Ok(Some(OaiSettings {
+            resources: resources(&base_url, None, None),
             repository_identifier: identifier,
             base_url,
             repository_name: name.to_owned(),
@@ -83,16 +85,44 @@ impl OaiSection {
     }
 }
 
-/// The repository of `settings` over `catalog`, logging as `instance`.
+/// Where the IRIs of the BIBFRAME format start (item 16a): the server's `iri_base`, else
+/// `/bibframe` at its public address, else at the host of `base_url`. A harvester keeps
+/// what it read, so they never follow the host of a request.
+fn resources(base_url: &str, iri_base: Option<&str>, public_address: Option<&str>) -> IriBase {
+    let host_end = base_url
+        .find("://")
+        .map_or(0, |scheme| scheme.saturating_add(3));
+    let host = base_url
+        .char_indices()
+        .find(|(at, character)| *at >= host_end && *character == '/')
+        .and_then(|(at, _)| base_url.get(..at))
+        .unwrap_or(base_url);
+    let server = public_address.unwrap_or(host);
+    iri_base
+        .map_or_else(|| IriBase::new(&format!("{server}/bibframe")), IriBase::new)
+        .with_server(server)
+}
+
+/// The repository of `settings` over `catalog`, with the addresses of `server`, logging as
+/// `instance`.
 pub(crate) fn repository(
     settings: &OaiSettings,
+    server: &server_config::Settings,
     catalog: &Arc<dyn OaiCatalog>,
     instance: &str,
 ) -> OaiRepository {
     let instance = instance.to_owned();
+    let settings = OaiSettings {
+        resources: resources(
+            &settings.base_url,
+            server.iri_base.as_deref(),
+            server.public_address.as_deref(),
+        ),
+        ..settings.clone()
+    };
     OaiRepository {
         catalog: Arc::clone(catalog),
-        settings: Arc::new(settings.clone()),
+        settings: Arc::new(settings),
         log: Arc::new(move |event: OaiEvent| logging::oai_request(&instance, &event)),
     }
 }
@@ -118,6 +148,41 @@ mod tests {
         let on = settings(VALID).unwrap().unwrap();
         assert_eq!(on.max_count, 50);
         assert_eq!(on.admin_emails, ["admin@example.org"]);
+    }
+
+    #[test]
+    fn the_iris_follow_the_server_and_then_the_repository_address() {
+        let instance = |base: &IriBase| {
+            base.entity(elzevir_domain::statement::EntityRef {
+                entity: elzevir_domain::statement::EntityKind::Instance,
+                id: 7,
+            })
+        };
+        let oai = "https://opac.example.org/lib/oai";
+        for (iri_base, public_address, iri, page) in [
+            (
+                None,
+                None,
+                "https://opac.example.org/bibframe/instances/7",
+                "https://opac.example.org/p",
+            ),
+            (
+                None,
+                Some("https://lib.example"),
+                "https://lib.example/bibframe/instances/7",
+                "https://lib.example/p",
+            ),
+            (
+                Some("https://id.example/bf"),
+                Some("https://lib.example"),
+                "https://id.example/bf/instances/7",
+                "https://lib.example/p",
+            ),
+        ] {
+            let base = resources(oai, iri_base, public_address);
+            assert_eq!(instance(&base), iri);
+            assert_eq!(base.served("/p").as_deref(), Some(page));
+        }
     }
 
     #[test]
