@@ -120,6 +120,12 @@ help-deposit = Crie um rascunho para a instância selecionada. Antes de publicar
 help-deposit-file = Informe o rótulo, escolha o papel e o acesso e adicione o arquivo lógico. Envie a primeira versão no cartão do arquivo. Cada depósito pode ter um arquivo principal. Documentos administrativos exigem acesso restrito à equipe.
 help-deposit-version = Para substituir a versão vigente, envie uma nova versão neste cartão. A retirada nunca restaura uma versão anterior. Para retirar a versão vigente do arquivo principal público de um depósito publicado, é preciso retirar também o depósito.
 help-deposit-collection = Busque a coleção pelo nome ou crie uma. Selecione a coleção e escolha “Associar coleção”. A criação por si só não faz a associação. A associação facilita encontrar o depósito e mantém as permissões dos arquivos.
+help-call-profiles = Um perfil diz como o número de chamada é montado. Em “Começar de um perfil pronto”, escolha o mais parecido com a sua biblioteca, leia o código de barras de um livro em “Testar com um livro da biblioteca” e confira o número antes de salvar. Depois diga qual coleção ou unidade de origem usa o perfil, ou faça dele o padrão da biblioteca. Um perfil novo não muda nenhum exemplar salvo.
+help-call-tables = Para instalar uma tabela, abra “Conferir arquivo de tabela de autor”, faça a prévia, corrija as linhas apontadas, revise e publique. A publicação muda os próximos números e nenhum exemplar salvo, e uma versão anterior pode ser escolhida de novo. Depois abra “Consultar tabelas de autor”, que mostra a linha que um nome recebe, e compare alguns nomes com a sua tabela impressa.
+help-call-generate = Escolha o perfil e pressione Alt+G para a linha ativa. Leia por que o número saiu assim, quem são os vizinhos na estante e se outro livro já tem o número. “Ajustar entrada e marca do título” corrige só este livro. “Aplicar ao rascunho” preenche a linha, e nada é gravado até você salvar a grade.
+help-call-check = Nada muda aqui. Compare os números, abra um resultado e olhe o livro antes de decidir: um número diferente pode estar certo. Marque os exemplares que a biblioteca numerou de propósito e escolha “Manter estes números”. Para os outros, “Usar os números do perfil…” mostra cada alteração antes de você confirmar.
+help-call-batch = Para alterar muitos números, comece por “Conferir números de chamada” em uma lista de exemplares e revise cada alteração. Cada alteração de muitos exemplares recebe um número e fica nesta lista. Abra-a para ver o que houve com cada exemplar ou para desfazer tudo. O exemplar que alguém editou depois fica como está. No fim, troque as etiquetas.
+help-call-labels = O número destes exemplares mudou, e o livro ainda está com a etiqueta antiga. Marque os exemplares, imprima as etiquetas e cole cada uma no seu livro. Só então escolha “A etiqueta nova está no livro”. Se a impressão falhar, imprima de novo: nada foi marcado. A lista segue os números antigos, que é onde os livros estão.
 help-other = Ainda não há um procedimento documentado para esta tela.
 bar-lists = Listas
 bar-user-menu = Abrir menu do operador
@@ -1101,6 +1107,8 @@ koha-switch-step-covers = Lida pela troca para as capas.
 koha-switch-step-label-templates = Lida pela troca para os modelos de etiqueta.
 koha-switch-step-authority-records = Lida pela troca para os registros de autoridade.
 koha-switch-step-appearance = Lida pela troca para o nome da biblioteca.
+koha-switch-step-languages = Lida pela troca para os idiomas do portal e o jeito de escrever datas, horas e valores.
+koha-switch-step-notice-languages = Lida pela troca para o idioma dos avisos de cada leitor.
 koha-switch-step-new-items = Lida pela troca para a localização inicial dos exemplares novos de cada unidade.
 koha-switch-step-fine-values = Lida pela troca: os valores de multa só vêm quando o Koha cobra multas (production).
 koha-switch-step-general-rule = Lida pela troca: virou a regra de circulação para qualquer unidade, categoria e política de circulação, onde nenhuma regra tinha valor.
@@ -6795,6 +6803,20 @@ studio-number-name = Linhas de “{ $name }”
 studio-number-none = Este número não tem uma lista de linhas. Volte ao relatório e rode-o de novo.
 studio-number-no-day = Esta linha é de uma data que não existe no calendário, por isso não dá para pedir as linhas dela por dia. Abra o total do relatório e procure essa data na lista.
 studio-number-too-much = Não dá para listar as linhas deste número: para separá-las seriam precisos mais valores do que cabem num relatório. Abra uma linha em vez do total.
+studio-send-title = Mandar o resultado inteiro para uma ferramenta
+studio-send-note = Vão todos os exemplares do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
+studio-send-item-batch = Alterar ou apagar em lote
+studio-send-item-labels = Adicionar a um lote de etiquetas
+studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
+studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
+studio-sent-items = { $count ->
+    [0] O relatório não tem nenhum exemplar agora. Volte a ele e rode-o de novo.
+    [one] { $count } exemplar do relatório está pronto para ir.
+   *[other] { $count } exemplares do relatório estão prontos para ir.
+}
+studio-sent-left = O relatório tem { $total } exemplares, e { $left } deles não estão aqui. Filtre o relatório para ter menos e mande o resto depois destes.
+studio-sent-parts = A ferramenta recebe até { $most } por vez, por isso eles estão em { $parts } partes. Cada uma abre em outra aba: termine uma, feche-a e abra a próxima daqui.
+studio-sent-part = Abrir com os exemplares { $first } a { $last }
 studio-chart-name = { $measure }, por { $groups }
 studio-chart-series = { $chart }, com uma série para cada { $field }
 studio-chart-first-series = O gráfico tem os primeiros { $count } valores de { $field }. A tabela tem os outros.

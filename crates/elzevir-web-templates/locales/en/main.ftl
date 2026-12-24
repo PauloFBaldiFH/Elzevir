@@ -127,6 +127,12 @@ help-deposit = Start a draft for the selected Instance. Before publishing, make 
 help-deposit-file = Enter a label, choose the role and access, then add the logical file. Upload its first version on the file card. A deposit can have one primary file. Keep administrative documents staff only.
 help-deposit-version = Upload a new version on this card to replace the current one. Withdrawing a version never restores an older one. Withdrawing the current public primary version of a published deposit also requires withdrawing the deposit.
 help-deposit-collection = Find the collection by name or create it first. Select it and choose “Associate collection”. Creating a collection does not associate it. Membership helps people find the deposit and keeps file access unchanged.
+help-call-profiles = A profile says how a call number is made. Under “Start from a ready profile”, choose the one closest to your library, read a book’s barcode under “Try with a book of the library” and look at the number before you save. Then say which collection or home branch uses the profile, or make it the library default. A new profile changes no saved item.
+help-call-tables = To install a table, open “Check an author table file”, preview it, correct the lines it points out, then review and publish it. Publishing changes the next numbers and no saved item, and an earlier version can be selected again. Then open “Inspect author tables”, which shows the line a name takes, and compare a few names with your printed table.
+help-call-generate = Choose the profile and press Alt+G for the active row. Read why the number came out so, its neighbors on the shelf and whether another book has it. “Adjust entry and title mark” corrects this one book. “Apply to draft” fills the row, and nothing is saved until you save the grid.
+help-call-check = Nothing changes here. Compare the numbers, open a result and look at the book before you decide: a different number may be right. Pick the items the library numbered on purpose and choose “Keep these numbers”. For the others, “Use the numbers of the profile…” shows each change before you confirm.
+help-call-batch = To change many numbers, start from “Check call numbers” in a list of items and review each change. Each change of many items gets a number and stays in this list. Open it to see what became of each item or to undo it whole. An item that someone edited since then stays as it is. Afterwards, replace the labels.
+help-call-labels = The number of these items changed and the book still has the old label. Pick the items, print the labels and stick each one on its book. Only then choose “The new label is on the book”. If the print fails, print again: nothing was marked. The list follows the old numbers, which is where the books are.
 help-other = There is no documented procedure for this screen yet.
 bar-lists = Lists
 bar-user-menu = Open operator menu
@@ -2770,6 +2776,8 @@ koha-switch-step-covers = Read by the switch for the covers.
 koha-switch-step-label-templates = Read by the switch for the label templates.
 koha-switch-step-authority-records = Read by the switch for the authority records.
 koha-switch-step-appearance = Read by the switch for the library's name.
+koha-switch-step-languages = Read by the switch for the languages of the OPAC and the way dates, times and amounts are written.
+koha-switch-step-notice-languages = Read by the switch for the language of the notices of each patron.
 koha-switch-step-new-items = Read by the switch for the location where the new items of each branch start.
 koha-switch-step-fine-values = Read by the switch: fine values come only when Koha charges fines (production).
 koha-switch-step-general-rule = Read by the switch: it became the circulation rule for any branch, category and circulation policy, where no rule had a value.
@@ -8381,6 +8389,20 @@ studio-number-name = Rows of “{ $name }”
 studio-number-none = This number has no list of rows. Go back to the report and run it again.
 studio-number-no-day = This line stands for a date that is not in the calendar, so its rows cannot be asked for by day. Open the total of the report and look for that date in the list.
 studio-number-too-much = The rows of this number cannot be listed: telling them apart takes more values than a report can hold. Open one line instead of the total.
+studio-send-title = Send the whole result to a tool
+studio-send-note = Every Item of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there.
+studio-send-item-batch = Change or delete in batch
+studio-send-item-labels = Add to a label batch
+studio-send-none = That tool does not take what this report lists. Run the report again and choose one of the tools it offers.
+studio-send-forbidden = “{ $tool }” needs a permission this account does not have: { $permission }. Whoever manages the staff accounts can give it.
+studio-sent-items = { $count ->
+    [0] The report has no Item now. Go back to it and run it again.
+    [one] { $count } Item of the report is ready to go.
+   *[other] { $count } Items of the report are ready to go.
+}
+studio-sent-left = The report has { $total } Items, and { $left } of them are not here. Filter the report to fewer, and send the rest after these.
+studio-sent-parts = The tool takes up to { $most } at a time, so they are in { $parts } parts. Each opens in another tab: finish one, close it, and open the next from here.
+studio-sent-part = Open with Items { $first } to { $last }
 studio-chart-name = { $measure }, for each { $groups }
 studio-chart-series = { $chart }, with a series for each { $field }
 studio-chart-first-series = The chart has the first { $count } values of { $field }. The table has the others.

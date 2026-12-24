@@ -30,6 +30,12 @@ Keep both packs and these references together when the procedures change.
 | deposit-file | [File role and access](../repository/deposit.md#staff) | Same as deposit | Repository listing |
 | deposit-version | [Uploading and withdrawing versions](../repository/deposit.md#staff-operations-stage-4c) | Same as deposit | Repository listing |
 | deposit-collection | [Associating a collection](../repository/deposit.md#staff) | Same as deposit | Repository listing |
+| call-profiles | Focus in the call number profiles. [Guide](../../call-numbers.md#1-make-a-profile) | Catalog settings | Catalog settings |
+| call-tables | Focus in the author tables. [Guide](../../call-numbers.md#2-install-an-author-table) | Same as call-profiles | Catalog settings |
+| call-generate | Focus in an item grid that has call number profiles. [Guide](../../call-numbers.md#give-a-number-to-a-new-item) | Cataloguing | Catalog |
+| call-check | Open check of call numbers. [Guide](../../call-numbers.md#check-the-numbers-the-library-already-has) | Same as call-generate | Items as a list |
+| call-batch | Review of a change of numbers, its page, or the list of changes. [Guide](../../call-numbers.md#change-many-numbers) | Same as call-generate | Changes to call numbers |
+| call-labels | Open labels to replace. [Guide](../../call-numbers.md#replace-the-labels) | Same as call-generate | Labels to replace |
 | other | No documented procedure yet | None | Staff home |
 
 A focused block takes priority over the screen. A daily refusal takes

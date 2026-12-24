@@ -290,6 +290,14 @@ async function run(name, browser, base, dir) {
   assert.equal(await tools.locator(".call-title-text").isVisible(), false, `${name}: the field closes with the choice`);
   await focusCall(page);
 
+  // The help explains the tools the focus is in, and closing it keeps the draft and the focus.
+  await tools.locator(".call-title").focus();
+  await page.keyboard.press("Alt+i");
+  await page.locator("#staff-help").getByText("press Alt+G for the active row").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator("#staff-help").waitFor({ state: "hidden" });
+  assert.ok(await tools.locator(".call-title").evaluate((field) => field === document.activeElement), `${name}: the focus is back on the tools`);
+
   // The letters of a translation can be typed for this preview; an empty field is refused.
   await tools.locator(".call-language").selectOption("typed");
   await focusCall(page);

@@ -685,6 +685,27 @@ In a summary, each number opens the rows it is made of: a cell, a value across, 
 9. **From Koha.** Koha's statistics wizards show totals with no way to the rows (`reports/issues_stats.pl` and its template), and for a saved report somebody writes the list as another report in SQL. Here every number of every summary has its rows, and nobody writes anything.
 10. **Proof.** A test draws reports at random over the whole model and compares every count, each value across and each total included, with the lines of the list it opens, and every sum with the total of its list; another does so for the grouped reports of the [corpus](report-acceptance-corpus.md).
 
+## From a result to a tool
+
+> Status: `RS5-03`, Items. Records and patrons come next.
+
+A list of Items goes from a report to the tools that work on many of them, without a file or a pasted list.
+
+1. **What can be sent.** A report that lists Items, saved, shared, or still in the blocks, and the Items behind a number ("From a number to its rows"). A summary is not a list of Items: its numbers open one. A report in SQL is not sent.
+2. **Where.** **Send the whole result to a tool** offers each tool the account can use:
+
+   | Tool | Takes at a time | Permission, asked by the tool |
+   |---|---|---|
+   | change or delete in batch ([item batches](../catalog/item-batches.md)) | 1,000 Items | cataloguing, or deleting Items |
+   | add to a label batch ([labels](../catalog/labels.md), item 56) | 1,000 Items | cataloguing |
+
+3. **What goes.** Every Item of the report, not only those on the page, in the order of the page, read again at one instant with what the account may read. A report that keeps its first lines sends those lines. The Item numbers go, so an Item with no barcode is not left out.
+4. **Nothing is lost in silence.** The page says how many Items go. More than the tool takes are divided in parts, each with its button, so 30,000 Items arrive whole in 30 parts. One page has at most 50,000; past that it says how many are not there and what to do. A label batch holds 5,000 labels, and says itself when a part does not fit.
+5. **Nothing is written here.** The tool gets the numbers as if they were typed in it. Its own reading, preview, refusals, confirmation, and History are the ones of any use of it, and its permission is asked again. Without a permission the button is not there, and a request that names the tool is answered on the page of the report, with which permission is missing and who gives it.
+6. **A registry.** The tools are a list in one place (`questions/sending.rs`): what each takes, its permission, its limit, and the fields of its form. Removing a line removes one destination and nothing else.
+7. **From Koha.** Koha offers its batch tools when a column of an SQL report is called `itemnumber` (`reports/guided_reports.pl`, the template's "Batch operations with visible records"), with the lines on the page unless the page is made larger. Here what the report lists decides it, and the whole result goes.
+8. **Proof.** Tests compare what the tool reads with the lines of the report, with an order over a column that reads a list, with first lines kept, and with 2,300 Items in three parts. A browser script sends a report to both tools with the keyboard, from a saved report and from the blocks.
+
 ## Report files
 
 > Status: `RS1-06`.
