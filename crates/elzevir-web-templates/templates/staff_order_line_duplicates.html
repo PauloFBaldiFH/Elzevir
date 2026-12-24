@@ -1,0 +1,12 @@
+{# The stored records that the new record of `form` may repeat (docs/specs/catalog/record-creation.md, items 29 to 33). #}
+  {% if !form.duplicates.is_empty() %}
+  <section class="order-record-duplicates" role="alert" aria-labelledby="order-record-duplicates-title">
+    <h3 id="order-record-duplicates-title"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-alert"></use></svg>{{ t.get("duplicates-title") }}</h3>
+    <ul>
+    {% for duplicate in form.duplicates %}<li><strong>{{ duplicate.title }}</strong>{% if !duplicate.detail.is_empty() %} <span class="muted">{{ duplicate.detail }}</span>{% endif %} <span class="muted">({{ duplicate.why }})</span>
+      <span class="order-record-duplicate-actions"><a class="currency-link" href="{{ duplicate.use_url }}">{{ t.get("order-record-use") }}</a> <a class="currency-link" href="{{ duplicate.open_url }}" target="_blank" rel="noopener">{{ t.get("duplicates-open") }}</a></span></li>{% endfor %}
+    </ul>
+    <p class="form-hint">{{ t.get("order-record-duplicates-hint") }}</p>
+    <div class="currency-buttons"><button type="submit" name="confirmed" value="1" class="secondary">{{ t.get("duplicates-create-anyway") }}</button></div>
+  </section>
+  {% endif %}

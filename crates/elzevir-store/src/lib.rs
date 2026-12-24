@@ -279,6 +279,7 @@ mod readers;
 mod receipts;
 mod record_batches;
 mod record_batches_read;
+mod record_batches_undo;
 mod record_bin;
 mod record_defaults;
 mod record_duplicates;

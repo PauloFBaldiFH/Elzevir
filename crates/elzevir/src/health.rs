@@ -81,6 +81,13 @@ impl Probe {
         }
     }
 
+    /// Whether the last try to put the changes in the index failed.
+    pub(crate) fn index_failed(&self) -> bool {
+        self.indexer.lock().map_or(true, |observation| {
+            matches!(*observation, Some((Check::Failed, _)))
+        })
+    }
+
     fn report(&self, database: Check) -> Report {
         let indexer = self.indexer.lock().map_or(Check::Failed, |observation| {
             index_state(*observation, Instant::now())

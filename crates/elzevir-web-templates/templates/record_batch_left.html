@@ -1,0 +1,5 @@
+<table>
+  <thead><tr><th scope="col">{{ t.get("record-batch-record") }}</th><th scope="col">{{ t.get("record-batch-why") }}</th></tr></thead>
+  <tbody>{% for record in records %}<tr><th scope="row">{% if let Some(href) = record.href.as_ref() %}<a href="{{ href }}">{{ record.title }}</a>{% else %}{{ record.title }}{% endif %}</th><td>{{ record.why }}</td></tr>
+  {% endfor %}</tbody>
+</table>
