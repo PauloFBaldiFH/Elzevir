@@ -1,8 +1,11 @@
--- Undo migration 338 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 339 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 337 (each renewal of a loan).
+-- Undo migration 338 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 337 (the statements that a patron owes nothing; the columns of their choices
+-- go with `circulation_settings` below).
+DROP TABLE patron_discharges;
 -- Undo migration 336 (the interface preferences of the staff accounts).
 DROP TABLE staff_preferences;
 -- Undo migration 335 (how dates, times and amounts are written, whose columns go with

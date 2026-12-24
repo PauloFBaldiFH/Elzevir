@@ -1559,6 +1559,9 @@ choice-lost-status-when-paid = Qual número de situação de perdido o exemplar 
 choice-lost-status-when-paid-search = perdido, pago, pagamento, reposição, situação, número, UpdateItemLostStatusWhenPaid
 choice-lost-status-when-writeoff = Qual número de situação de perdido o exemplar recebe quando a perda é abonada? Zero mantém a que ele tem.
 choice-lost-status-when-writeoff-search = perdido, abono, abonado, situação, número, UpdateItemLostStatusWhenWriteoff
+choice-group-discharges = Nada consta
+choice-use-discharge = A biblioteca emite a declaração de que o leitor nada deve?
+choice-use-discharge-search = nada consta, quitação, declaração, certidão, débito, desligamento, useDischarge
 choice-group-return-claims = Devoluções que o leitor alega
 choice-claim-returned-charge-fee = Quando o leitor diz que já devolveu um livro emprestado, a perda do livro é cobrada na hora?
 choice-claim-returned-charge-fee-search = alegação, devolvido, já devolvi, perdido, cobrança, tarifa, reposição, ClaimReturnedChargeFee
@@ -4836,6 +4839,7 @@ opac-privacy-kept-ended-holds = Reservas encerradas ligadas a você
 opac-privacy-kept-account-lines = Débitos e pagamentos
 opac-privacy-kept-account-offsets = Pagamentos aplicados a débitos
 opac-privacy-kept-return-claims = Livros que você disse já ter devolvido
+opac-privacy-kept-discharges = Declarações de que você nada devia
 opac-privacy-kept-restrictions = Suspensões e bloqueios
 opac-privacy-kept-notices = Avisos enviados a você
 opac-privacy-kept-notice-items = Exemplares citados nos seus avisos
@@ -5088,6 +5092,7 @@ trail-circ-claim-returned = O leitor disse que já devolveu o exemplar
 trail-circ-settle-return-claim-lost = Devolução alegada pelo leitor: o exemplar foi dado por perdido
 trail-circ-settle-return-claim-withdrawn = Devolução alegada pelo leitor: registrada por engano e retirada
 trail-circ-settle-return-claim-brought = Devolução alegada pelo leitor: o leitor trouxe o exemplar
+trail-circ-issue-discharge = Declaração de nada consta emitida, na data
 trail-circ-mark-loan-notes = { $state ->
     [on] Nota do leitor sobre o empréstimo marcada como vista
    *[off] Nota do leitor sobre o empréstimo marcada como não vista
@@ -5627,6 +5632,48 @@ return-claims-opened = Alegação registrada. Procure o livro na estante.
 return-claims-given-up = O livro foi dado por perdido.
 return-claims-withdrawn = Alegação retirada. O empréstimo segue como antes.
 return-claims-brought = Ficou registrado que o leitor trouxe o livro.
+discharges-title = Nada consta
+discharges-record-link = Emitir a declaração de nada consta deste leitor
+discharges-on-date-title = Declaração na data
+discharges-on-date-hint = Diz que hoje o leitor não tem empréstimos e nada deve. Nada mais muda: ele continua emprestando.
+discharges-warnings = Nada disto impede a declaração, mas confira antes:
+discharges-warn-credit = O leitor tem { $amount } de crédito sem usar.
+discharges-warn-guarantees = Os leitores de quem ele é fiador devem { $amount }.
+discharges-warn-holds = { $count ->
+    [one] O leitor tem 1 reserva.
+   *[other] O leitor tem { $count } reservas.
+}
+discharges-warn-restrictions = { $count ->
+    [one] O leitor tem 1 restrição em vigor.
+   *[other] O leitor tem { $count } restrições em vigor.
+}
+discharges-issue = Emitir a declaração na data
+discharges-stopped = A biblioteca só emite a declaração para quem não tem empréstimo nem débito. O que impede agora:
+discharges-stopped-loans = { $count ->
+    [one] 1 exemplar emprestado
+   *[other] { $count } exemplares emprestados
+}
+discharges-stopped-debt = Débito de { $amount }
+discharges-credit-may-pay = Há { $amount } de crédito sem usar. Aplique o crédito ao débito, na conta.
+discharges-see-loans = Ir para os empréstimos
+discharges-see-account = Ir para a conta
+discharges-issued = Declaração emitida. Imprima abaixo.
+discharges-refused = A declaração não foi emitida: o leitor tem empréstimo ou débito. Veja abaixo o que impede.
+discharges-not-offered = Esta biblioteca não emite a declaração de nada consta. Quem cuida da política de circulação liga em Administração, Escolhas de política, Nada consta.
+discharges-unknown-patron = Este cadastro de leitor não existe mais. Busque o leitor de novo.
+discharges-issued-title = Declarações emitidas
+discharges-none = Nenhuma declaração foi emitida para este leitor.
+discharges-kind-on-date = Na data
+discharges-kind-closing = Encerramento
+discharges-issued-on = Emitida em { $date }
+discharges-code = Código: { $code }
+discharges-no-code = Veio do sistema anterior e não tem código.
+discharges-print = Imprimir a declaração
+discharge-paper-title = Declaração de nada consta
+discharge-paper-on-date = Declaramos que { $name } não tinha, em { $date }, empréstimos nem débitos com esta biblioteca.
+discharge-paper-closing = Declaramos que { $name } não tinha, em { $date }, empréstimos nem débitos com esta biblioteca, e que a sua inscrição foi encerrada nesse dia.
+discharge-paper-issued = Emitida em { $date }.
+discharge-paper-id-number = CPF: { $number }
 claims-list-title = Livros a procurar que leitores dizem ter devolvido
 claims-list-intro = Livros emprestados que um leitor diz já ter devolvido. Estão na ordem das estantes, e nenhum leitor é nomeado.
 claims-list-intro-branch = Livros emprestados que um leitor diz já ter devolvido e que deveriam estar em { $branch }. Estão na ordem das estantes, e nenhum leitor é nomeado. Para ver outra unidade, troque-a no cabeçalho.
@@ -9221,6 +9268,7 @@ staff-permission-report_sql = SQL nos relatórios
 staff-permission-report_export = Exportar relatórios
 staff-permission-holds = Reservas para leitores
 staff-permission-reorder_holds = Mudar a ordem de uma fila de reservas
+staff-permission-issue_discharges = Emitir a declaração de nada consta
 staff-permission-receive_payments = Receber pagamentos e quitar débitos
 staff-permission-write_off = Abonar débitos e estornar créditos
 staff-permission-manual_charges = Cobranças e créditos manuais: lançar na conta de um leitor, com um motivo
@@ -9288,6 +9336,7 @@ staff-permission-about-report_sql = No Estúdio de relatórios, escreve a consul
 staff-permission-about-report_export = No Estúdio de relatórios, baixa as linhas de um relatório em arquivo. Anda junto com o estúdio.
 staff-permission-about-holds = Abre Reservas aguardando retirada e Filas de reservas por título, e faz, cancela e suspende reservas no cadastro do leitor.
 staff-permission-about-reorder_holds = Na fila de reservas de um título, muda uma reserva de posição, com um motivo que fica no Histórico. Anda junto com Reservas para leitores, que abre a fila.
+staff-permission-about-issue_discharges = Na ficha do leitor, emite e imprime a declaração de que o leitor não tem empréstimos e nada deve. Anda junto com Operar o balcão, que abre a ficha.
 staff-permission-about-receive_payments = Na conta do leitor, registra um pagamento, ou quita um débito por reposição ou compensação. Não abona débitos.
 staff-permission-about-write_off = Na conta do leitor, abona um débito ou estorna um crédito. Risco: a biblioteca abre mão de um valor que lhe era devido.
 staff-permission-about-manual_charges = No cadastro do leitor, lança na conta uma dívida ou um valor a favor dele. Anda junto com o balcão.
