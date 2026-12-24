@@ -3,6 +3,7 @@
 //! questions", item 9). The query already names the coded values of the library; what is left
 //! is the names of the product, amounts, and days.
 
+use elzevir_app::holds::{HoldChannel, HoldStanding};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::reports::definition::{
     Checked, Column, ListColumn, Measure, Measurement, Reach, ReachMany, Read, Show, Shown, Summary,
@@ -58,6 +59,25 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
         }),
         FixedList::CarrierKind => all(CarrierKind::all(), CarrierKind::code, |kind| {
             t.get(carrier_badge(kind).label_key)
+        }),
+        FixedList::HoldStanding => all(HoldStanding::ALL, HoldStanding::code, |standing| {
+            t.get(match standing {
+                HoldStanding::Queued => "studio-hold-queued",
+                HoldStanding::Suspended => "studio-hold-suspended",
+                HoldStanding::InTransit => "studio-hold-in-transit",
+                HoldStanding::Waiting => "studio-hold-waiting",
+                HoldStanding::Filled => "hold-history-filled",
+                HoldStanding::Cancelled => "hold-history-cancelled",
+            })
+        }),
+        FixedList::HoldChannel => all(HoldChannel::ALL, HoldChannel::code, |channel| {
+            t.get(match channel {
+                HoldChannel::Staff => "studio-hold-by-staff",
+                HoldChannel::Patron => "studio-hold-by-patron",
+                HoldChannel::RoutingList => "studio-hold-by-routing-list",
+                HoldChannel::Imported => "studio-hold-imported",
+                HoldChannel::Suggestion => "studio-hold-by-suggestion",
+            })
         }),
         FixedList::Weekday => (0..7)
             .map(|day| (day, t.get(&format!("calendar-weekday-{day}"))))

@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::baskets::BasketId;
 use crate::catalog::NewRecord;
+use crate::holds::HoldId;
 use crate::order_line_items::{ItemsRefusal, OrderItems};
 use crate::purchase_suggestions::{Suggestion, SuggestionId};
 use crate::staff::StaffId;
@@ -225,6 +226,9 @@ pub enum LineOutput {
         id: LineId,
         /// Its version now.
         row_version: i64,
+        /// The hold placed for the reader who suggested the purchase, by the library's
+        /// choice (suggestions.md, item 24a).
+        holds: Vec<HoldId>,
     },
     /// The line is gone.
     Removed(LineId),

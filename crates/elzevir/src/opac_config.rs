@@ -4,6 +4,7 @@
 //! items 28, 35, 41, 45, 47, 50 and 59), and sharing patron lists by link
 //! (docs/specs/opac/lists.md, item 21).
 
+use elzevir_domain::opac_policy::OpacFile;
 use serde::Deserialize;
 
 /// `[opac]` as written.
@@ -90,17 +91,14 @@ impl OpacSection {
         ))
     }
 
-    /// Whether patrons change their details, and whether without the staff, when on
-    /// (items 47 and 50).
-    pub(crate) fn details(&self) -> Option<bool> {
-        self.patron_details
-            .unwrap_or(true)
-            .then_some(self.approve_details.unwrap_or(false))
-    }
-
-    /// Whether signed-in patrons change their own password (item 59).
-    pub(crate) fn password_change(&self) -> bool {
-        self.password_change.unwrap_or(true)
+    /// What the file says for the choices the library may save instead (items 47, 50 and
+    /// 59), each `None` when absent.
+    pub(crate) const fn choices(&self) -> OpacFile {
+        OpacFile {
+            patron_details: self.patron_details,
+            approve_details: self.approve_details,
+            password_change: self.password_change,
+        }
     }
 
     /// The names of self-registration when it is on, or what is wrong: it needs the
@@ -184,12 +182,18 @@ mod tests {
     }
 
     #[test]
-    fn patrons_ask_to_change_their_details_unless_turned_off() {
-        assert_eq!(OpacSection::default().details(), Some(false));
-        assert_eq!(section("approve_details = true").details(), Some(true));
-        assert_eq!(section("patron_details = false").details(), None);
-        assert!(OpacSection::default().password_change());
-        assert!(!section("password_change = false").password_change());
+    fn the_choices_of_the_patrons_account_are_as_written_or_absent() {
+        assert_eq!(OpacSection::default().choices(), OpacFile::default());
+        let written =
+            section("patron_details = false\napprove_details = true\npassword_change = false");
+        assert_eq!(
+            written.choices(),
+            OpacFile {
+                patron_details: Some(false),
+                approve_details: Some(true),
+                password_change: Some(false),
+            }
+        );
     }
 
     #[test]

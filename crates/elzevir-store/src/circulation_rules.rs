@@ -22,8 +22,8 @@ use crate::undo_checkout::undo;
 use crate::{
     CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx, account_messages,
     account_reductions, accounts, due_notices, hold_pickup, hold_reasons, holds, item_status,
-    loan_notes, loans, notice_center, notices, renewals, returns, starting_rules, transfers,
-    waiting_holds,
+    loan_notes, loans, notice_center, notices, renewals, return_claims, returns, starting_rules,
+    transfers, waiting_holds,
 };
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -74,11 +74,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::RehearseRenewals(asked) => rehearse(connection, asked, &policy),
         CirculationCommand::Pay(request) => accounts::pay(connection, request, &policy),
         CirculationCommand::VoidCredit(request) => accounts::void(connection, request),
-        CirculationCommand::PostManual(entry) => accounts::post_manual(connection, entry),
+        CirculationCommand::PostManual(entry) => accounts::post_manual(connection, entry, &policy),
         CirculationCommand::ReduceCharge(change) => account_reductions::reduce(connection, change),
         CirculationCommand::UseCredits(request) => accounts::use_credits(connection, request),
         CirculationCommand::ChangePaymentMethod(change) => change_method(connection, change),
         CirculationCommand::SetItemStatus(change) => set_status(connection, change, &policy),
+        CirculationCommand::ReturnClaim(command) => return_claims::apply(tx, command),
         CirculationCommand::ChangeStatusName(name) => item_status::change_name(connection, name),
         CirculationCommand::Transfer(request) => transfers::transfer(connection, request, &policy),
         CirculationCommand::CancelTransfer(transfer) => transfers::cancel(connection, *transfer),
@@ -104,7 +105,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::LoanNote(note) => loan_notes::apply(connection, note, &policy),
         CirculationCommand::ResumeSuspendedHolds { at } => resume_suspended_holds(connection, at),
         CirculationCommand::MarkLongOverdue { at, settings } => {
-            crate::long_overdue::mark_long_overdue(connection, at, settings)
+            crate::long_overdue::mark_long_overdue(connection, at, settings, &policy)
         }
         CirculationCommand::SetOverdueNoticeRule(rule) => notices::set_rule(connection, rule),
         CirculationCommand::SetNoticeText { kind, text } => {

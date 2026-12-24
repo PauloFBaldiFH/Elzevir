@@ -8,10 +8,13 @@ use std::time::{Duration, Instant};
 use elzevir_app::authority_sources::AuthorityDraft;
 use elzevir_app::drafts::{DraftField, ReceivedRecord};
 use elzevir_app::server_test::{ServerTest, TestEnd, TestFailure, TestStep};
-use elzevir_app::source_servers::{ServerEntry, ServerRecords};
+use elzevir_app::source_servers::{ServerEntry, ServerPassword, ServerRecords};
 
-use crate::z3950_client::{self, Stop};
-use crate::{Dialer, DraftServer, SruServer, Transport, TransportError, Unanswered, Z3950Server};
+use crate::z3950_client::{self, Stop, by};
+use crate::{
+    Dialer, DraftServer, SruServer, Transport, TransportError, Unanswered, Z3950Server,
+    host_and_port,
+};
 
 /// How long each step took, while the test runs.
 struct Clock {
@@ -54,13 +57,15 @@ impl Clock {
     }
 }
 
-/// Tests `server`: looks for `word` and reads the first record, within its time limit.
+/// Tests `server`, asked with `password`: looks for `word` and reads the first record,
+/// within its time limit.
 #[must_use]
 pub fn test_server(
     transport: &impl Transport,
     dialer: &impl Dialer,
     server: &ServerEntry,
     word: &str,
+    password: Option<ServerPassword>,
 ) -> ServerTest {
     let mut clock = Clock::new(Duration::from_secs(server.timeout_seconds.into()));
     let field = match server.records {
@@ -69,7 +74,7 @@ pub fn test_server(
     };
     let fields = [(field, word)];
     let read = |record| label(record, server.records);
-    let end = match DraftServer::from(server) {
+    let end = match DraftServer::new(server, password) {
         DraftServer::Sru(server) => sru(&mut clock, transport, dialer, &server, &fields, &read),
         DraftServer::Z3950(server) => z3950(&mut clock, dialer, &server, &fields, &read),
     };
@@ -129,7 +134,7 @@ fn z3950_steps(
     read: &impl Fn(ReceivedRecord) -> Option<String>,
 ) -> Result<TestEnd, Failed> {
     clock.run(TestStep::Greeting, |_| {
-        z3950_client::init(stream).map_err(stopped)
+        z3950_client::init(stream, server).map_err(stopped)
     })?;
     let total = clock.run(TestStep::Search, |_| {
         z3950_client::search(stream, server, fields).map_err(stopped)
@@ -161,7 +166,7 @@ fn sru(
     let left = clock.left(TestStep::Search)?;
     let url = crate::sru_url_of(server, fields, 1, 1);
     let started = Instant::now();
-    let answer = crate::retrieve(transport, &url, left);
+    let answer = crate::retrieve(transport, server, &url, left);
     let took = started.elapsed();
     let (step, result) = match answer {
         Ok((0, ..)) => (TestStep::Search, Ok(TestEnd::NothingFound)),
@@ -186,7 +191,7 @@ fn connect<D: Dialer>(
     port: u16,
 ) -> Result<D::Stream, Failed> {
     let addresses = clock.run(TestStep::Name, |deadline| {
-        match dialer.resolve(host, port, deadline) {
+        match dialer.resolve(host, port, by(TestStep::Name, deadline)) {
             Ok(addresses) if !addresses.is_empty() => Ok(addresses),
             Err(error) if error.kind() == io::ErrorKind::TimedOut => Err(TestFailure::TimedOut),
             Ok(_) | Err(_) => Err(TestFailure::NoAddress),
@@ -194,34 +199,9 @@ fn connect<D: Dialer>(
     })?;
     clock.run(TestStep::Connection, |deadline| {
         dialer
-            .connect(&addresses, deadline)
+            .connect(&addresses, by(TestStep::Connection, deadline), deadline)
             .map_err(|error| broken(error.kind()))
     })
-}
-
-/// The host and the port of an SRU address, without the brackets of an IPv6 one.
-fn host_and_port(url: &str) -> Option<(&str, u16)> {
-    let (rest, default) = match url.strip_prefix("https://") {
-        Some(rest) => (rest, 443),
-        None => (url.strip_prefix("http://")?, 80),
-    };
-    let authority = rest.split('/').next()?;
-    let place = authority.rsplit('@').next()?;
-    let (host, port) = match place.strip_prefix('[') {
-        Some(inner) => {
-            let (host, after) = inner.split_once(']')?;
-            (host, after.strip_prefix(':'))
-        }
-        None => match place.split_once(':') {
-            Some((host, port)) => (host, Some(port)),
-            None => (place, None),
-        },
-    };
-    let port = match port {
-        Some(port) => port.parse().ok()?,
-        None => default,
-    };
-    (!host.is_empty()).then_some((host, port))
 }
 
 const fn broken(kind: io::ErrorKind) -> TestFailure {
@@ -249,7 +229,7 @@ fn silent(unanswered: Unanswered) -> Failed {
             TransportError::UnknownName => (TestStep::Name, TestFailure::NoAddress),
             TransportError::NotListening => (TestStep::Connection, TestFailure::NotListening),
             TransportError::Insecure => (TestStep::Security, TestFailure::Insecure),
-            TransportError::TimedOut => (TestStep::Search, TestFailure::TimedOut),
+            TransportError::TimedOut { step } => (step, TestFailure::TimedOut),
             TransportError::NoResponse | TransportError::TooLarge => {
                 (TestStep::Search, TestFailure::Broken)
             }

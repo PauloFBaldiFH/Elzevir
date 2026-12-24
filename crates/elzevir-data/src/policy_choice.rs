@@ -5,7 +5,7 @@
 //! A policy choice is a value that changes the result of an operation and that the library,
 //! not the server operator, decides. The registry, `data/elzevir/policy-choices.json`,
 //! declares each one; `cargo xtask codegen` turns it into one enumeration per domain
-//! ([`ChoiceKey`] for circulation, [`CatalogChoiceKey`] for the catalog) and its
+//! ([`ChoiceKey`] for circulation and the OPAC, [`CatalogChoiceKey`] for the catalog) and its
 //! [`ChoiceInfo`]. These types are written by hand; the table is generated.
 
 use crate::RuleScope;
@@ -40,6 +40,8 @@ pub enum ChoiceDomain {
     Circulation,
     /// The catalog: the row `catalog_settings`.
     Catalog,
+    /// The OPAC and the patron's account in it: the row `opac_account_settings`.
+    Opac,
 }
 
 /// The type of a choice's value, with the value Koha installs.
@@ -226,7 +228,8 @@ impl CatalogChoiceKey {
 mod tests {
     use super::*;
 
-    /// The catalog's choices are of the catalog's row, and circulation's of circulation's.
+    /// The catalog's choices are of the catalog's row, and the others of the rows that the
+    /// page of the policy choices shows.
     #[test]
     fn each_enumeration_holds_the_choices_of_its_domain() {
         for choice in CatalogChoiceKey::ALL {
@@ -235,7 +238,7 @@ mod tests {
             assert_eq!(choice.info().domain, ChoiceDomain::Catalog);
         }
         for choice in ChoiceKey::ALL {
-            assert_eq!(choice.info().domain, ChoiceDomain::Circulation);
+            assert_ne!(choice.info().domain, ChoiceDomain::Catalog);
         }
     }
 
