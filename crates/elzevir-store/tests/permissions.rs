@@ -322,6 +322,14 @@ fn task_command(at: &jiff::Zoned) -> WriteCommand {
     })
 }
 
+fn notice_text_command() -> WriteCommand {
+    WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
+        kind: NoticeTextKind::Hold,
+        language: None,
+        text: None,
+    })
+}
+
 /// A command that needs `permission`, and nothing in the store to succeed or fail on.
 fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
     let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
@@ -341,13 +349,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::CirculationPolicy => rules(&["issuelength"]),
         Permission::MoneyPolicy => rules(&["fine"]),
         Permission::PrivacyPolicy => privacy_choice(),
-        Permission::NoticesPolicy => {
-            WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
-                kind: NoticeTextKind::Hold,
-                language: None,
-                text: None,
-            })
-        }
+        Permission::NoticesPolicy => notice_text_command(),
         Permission::StaffAccounts => profile_command(author),
         Permission::Cataloguing => WriteCommand::Catalog(CatalogCommand::CreateBranch {
             name: format!("Unidade {}", author.0),
