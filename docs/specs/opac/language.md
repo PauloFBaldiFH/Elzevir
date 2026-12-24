@@ -1,6 +1,6 @@
 # The language of each OPAC visitor (v0)
 
-> Status: v0, item `W4-10` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-wave-4-reports-opac-and-visible-operations), being delivered in five parts (§6). Parts 1 to 3 are this version. Based on [search and record](search-and-record.md) and [appearance](../interface/appearance.md). Based on Koha 26.05.06.
+> Status: v0, item `W4-10` of the [evolution roadmap](../../architecture/03-reconstruction-strategy.md#evolution-wave-4-reports-opac-and-visible-operations), delivered in five parts (§6). Based on [search and record](search-and-record.md) and [appearance](../interface/appearance.md). Based on Koha 26.05.06.
 
 A library has one language, and its public has several. Until this item the server had a single one, so a visitor who reads English met a Portuguese page. Now each visitor of the OPAC reads it in their own language, among those the library offers, and the staff interface stays in the library's.
 
@@ -34,6 +34,16 @@ A library has one language, and its public has several. Until this item the serv
 20. **Found in any language.** A search in the OPAC finds a page by the words of any of its texts ([page builder](../interface/page-builder.md), item 34), and shows it in the visitor's.
 21. **Kept and taken away.** `content.translate` writes a text over the version it read, and `content.remove_translation` takes one away, both with the permission **news and pages** and in the audit. Whoever reads that language sees the main text again. Removing the content removes its texts; "Duplicate" copies them. An image that only one of them shows is kept. A language that stops being offered keeps its texts, still reachable from the form, and they show again when it comes back. A content for the staff alone has only its main text. Table `content_translations`, one row for each content and language.
 
+### The switch from Koha (part 5)
+
+22. **What comes, and when.** `switch-from-koha` brings the library's choices of languages and forms (items 23 and 24), and with `migrate-koha`, which reads no other preference, the texts and the choices of the patrons (items 25 to 27). The library's language is the one of `--lang`, as for the news.
+23. **The languages of the OPAC.** `OPACLanguages` gives the languages offered, in Koha's order, the first one the main. `en` and its regions are English and `pt-BR` is Brazilian Portuguese. Any other code has no interface here, `pt-PT` included, and the report names it. With fewer than two languages left there is no choice to bring, and the OPAC answers in the library's language. `opaclanguagesdisplay` and `OpacLangSelectorMode` say where the choice shows; with the first one off, nowhere, as in Koha, where the browser still chose.
+24. **The forms.** `dateformat`: `metric`, `dmydot` and `iso` become `31/12/2026`, `31.12.2026` and `2026-12-31`. `TimeFormat`: `12hr` and `24hr`. `CurrencyFormat`: `FR` and `CH` become `1 234,56` and `1'234.56` ([written forms](written-forms.md)). `us` and `US`, Koha's defaults, bring nothing: nobody can tell a library that chose them from one that never looked, so its dates and amounts follow the language, and the page Appearance changes them.
+25. **The texts of the news, pages and blocks.** The main text is the one of the library's language, else `default`, else the first by code ([news and pages](../interface/news-and-pages.md), item 21). The text of each other language with an interface here comes as that language's (item 16), with its images. Left out and counted: a language without an interface, the `default` text beside one of the library's language, an empty or too long text, a second text of the same language (`en` and `en-GB`), and those of a content for the staff alone, which has only its main text.
+26. **The choice of each patron.** While `TranslateNotices` was on, `borrowers.lang` becomes the language of the patron's messages ([notice language](../circulation/notice-language.md), item 1). `default`, a language without an interface here and the library's own bring no choice, so the patron follows the library. With `TranslateNotices` off, its default, the column has no effect in Koha and does not come.
+27. **The letters of a language.** While `TranslateNotices` was on, a letter with a `lang` that translates exactly ([cutover](../migration/koha-cutover.md), item 9d) becomes the library's text of that notice in that language. One of the library's own language is left out, because there the notice has one text, the one of `default`. A text the library already wrote here stays.
+28. **The report** says the languages offered and where the choice shows, the codes without an interface, each form with the preference it came from, how many texts of the news came in other languages and how many did not, how many patrons keep a language of their own, and how many letters came in other languages. No name and no text.
+
 ## 2. Edge cases
 
 - Two people write the English text of the same page: the second is refused and keeps what they typed.
@@ -56,6 +66,7 @@ A library has one language, and its public has several. Until this item the serv
 - `opac/opac-changelanguage.pl` and `C4::Templates::setlanguagecookie`: the choice kept in the cookie and the page shown again, without `language` in its address (`Koha::Util::Navigation::local_referer`).
 - `opaclanguagesdisplay` (starts off) and `OpacLangSelectorMode` (`top`, `footer`, `both`; starts as `both`) in `masthead.inc` and `opac-bottom.inc`: whether and where the choice shows. Here they are one choice, whose fourth value is "nowhere".
 - `Koha::AdditionalContent::translated_content` and `additional_contents_localizations`: the text of the visitor's language, or `default`.
+- `borrowers.lang`, `letter.lang` and `TranslateNotices` in `Koha::Notice::Templates::find_effective_template`: the patron's letter, or `default`.
 - `C4::Languages::accept_language`: the browser's ranges by quality against the languages installed.
 
 ## 4. Deviations and choices
@@ -81,6 +92,8 @@ This is not a parity area ([doc 04](../../architecture/04-decisions.md), §2).
 - The same file: the order of item 12, the choice remembered, the page shown again, the choice on the screen with its refusals and History.
 - `crates/elzevir-store/tests/appearance.rs`: the languages kept, with a stale version refused, and the migration run twice.
 - `crates/elzevir-store/tests/content_translations.rs` and `crates/elzevir/tests/content_languages.rs`: the texts of the contents by language, with the refusals.
+- `crates/elzevir-app/src/koha_languages.rs` and `koha_migration/notice_languages.rs`: what the switch reads of each preference and of each patron, with fictional patrons.
+- `crates/elzevir-store/tests/koha_contents.rs` and `koha_notice_texts.rs`: the texts of other languages through the store, and `crates/elzevir/tests/koha_languages.rs`: the whole switch, its report and its verification.
 - `e2e/visitor-language.mjs`: two browsers with different languages read the same record at the same time, one of them changes language by keyboard, and the library offers the languages on the screen.
 
 ## 6. Parts
@@ -89,4 +102,4 @@ This is not a parity area ([doc 04](../../architecture/04-decisions.md), §2).
 2. The languages offered, on the screen, with the selector and its memory (Koha: `OPACLanguages`, `opaclanguagesdisplay`, `OpacLangSelectorMode`).
 3. News, pages and blocks with a text for each language.
 4. [Notices in the patron's language](../circulation/notice-language.md), and [the form of dates, times and amounts](written-forms.md) (Koha: `TranslateNotices`, `dateformat`, `TimeFormat`, `CurrencyFormat`).
-5. The switch from Koha.
+5. The switch from Koha (items 22 to 28). `LanguageToUseOnMerge` has nothing to bring: it picks, among the headings of several languages of a UNIMARC authority, the one a merge copies into the records, and here the records point at the authority.

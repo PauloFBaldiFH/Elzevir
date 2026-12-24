@@ -94,7 +94,7 @@
     { "route": "/equipe/etiquetas/lotes/carteirinhas/{id}/impressao", "hub": "catalog", "kind": "print", "access": "card_print::prints_cards", "name": "card-print-listed-title" },
     { "route": "/equipe/importar/autoridades", "hub": "authorities", "kind": "worklist", "access": "staff_bar::imports", "name": "import-authority-review" },
     { "route": "/equipe/acervo/registros-minimos", "hub": "catalog", "kind": "worklist", "access": "desk_records::reviews", "name": "desk-records-title", "words": ["fast", "review", "queue", "desk", "balcão", "fila", "revisar"] },
-    { "route": "/equipe/acervo/a-catalogar", "hub": "catalog", "kind": "worklist", "access": "titles_to_catalog::catalogs_titles", "name": "to-catalog-title", "words": ["received", "order", "queue", "pending", "recebidos", "pedido", "fila", "completar"] },
+    { "route": "/equipe/acervo/a-catalogar", "hub": "catalog", "kind": "worklist", "access": "titles_to_catalog::catalogs_titles", "name": "to-catalog-title", "words": ["received", "order", "gift", "exchange", "queue", "pending", "recebidos", "pedido", "doação", "permuta", "fila", "completar"] },
     { "route": "/equipe/acervo/desfazer/{save}", "hub": "catalog", "kind": "record", "access": "staff_bar::catalogues", "name": "undo-title" },
     { "route": "/equipe/acervo/registros/lote", "hub": "catalog", "kind": "operation", "access": "record_batches::changes", "name": "record-batch-title", "words": ["batch", "bulk", "modify", "replace", "lote", "alterar", "corrigir", "trocar"] },
     { "route": "/equipe/acervo/registros/lote/{number}", "hub": "catalog", "kind": "record", "from": "/equipe/acervo/registros/lotes", "access": "record_batches::changes", "name": "record-batch-title" },

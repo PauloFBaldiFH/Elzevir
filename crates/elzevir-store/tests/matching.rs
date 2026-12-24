@@ -2,6 +2,7 @@
 //! Matching imported records with stored ones (docs/specs/catalog/record-matching.md).
 #![expect(
     clippy::unwrap_used,
+    clippy::panic,
     reason = "integration test: helper functions fail the test on error"
 )]
 

@@ -298,3 +298,42 @@ fn a_number_the_library_keeps_is_marked_on_the_list_and_in_the_history() {
     let refused = [("csrf", "wrong"), ("mark", "keep"), ("item", hand.as_str())];
     assert_status(&post(address, &desk.chief, AUDIT, &refused), 403);
 }
+
+/// Asked once for the many books that have it, the number of each still says how many others.
+#[test]
+fn a_number_of_many_books_says_how_many_others_have_it() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO branches (id, name) VALUES (1, 'Centro');
+         INSERT INTO circulation_policies (id, name) VALUES (1, 'Livro');
+         WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 30)
+             INSERT INTO works (id, title) SELECT i, printf('Conto %02d', i) FROM n;
+         INSERT INTO instances (id, work_id, title) SELECT id, id, title FROM works;
+         INSERT INTO items (instance_id, home_branch, holding_branch, policy_id, barcode,
+             call_number, withdrawn)
+             SELECT id, 1, 1, 1, 'F' || id, 'F', id = 30 FROM instances ORDER BY id;",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let desk = Desk::open(address);
+    let list: Vec<String> = (1..=30).map(|book| format!("F{book}")).collect();
+    let list = list.join(" ");
+    let fields = [
+        ("csrf", desk.token.as_str()),
+        ("kind", "barcodes"),
+        ("list", list.as_str()),
+    ];
+    let page = post(address, &desk.chief, AUDIT, &fields);
+    assert_status(&page, 200);
+    for book in 1..=30 {
+        // The withdrawn one is not on the shelf, so the others are all the 29 that are.
+        let others = if book == 30 { 29 } else { 28 };
+        let told = row(&page, &format!("F{book}"));
+        let expected = format!("Other books with this number: {others}.");
+        assert!(told.contains(&expected), "{book}: {told}");
+        let itself = format!("{expected} For example, “Conto {book:02}”");
+        assert!(!told.contains(&itself), "{book}: {told}");
+    }
+}

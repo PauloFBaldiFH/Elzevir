@@ -8,6 +8,8 @@ use std::fmt;
 
 use elzevir_domain::catalog::InstanceId;
 
+use super::sets::is_spec;
+
 /// The longest value of an argument.
 const MAX_ARGUMENT: usize = 256;
 /// The longest resumption token.
@@ -76,11 +78,13 @@ pub enum MetadataFormat {
     Marc21,
     /// MARCXML, under Koha's `marcxml` prefix.
     MarcXml,
+    /// The record as the catalog holds it, in BIBFRAME RDF/XML (item 16a).
+    Bibframe,
 }
 
 impl MetadataFormat {
     /// Every format, in the order `ListMetadataFormats` lists them.
-    pub const ALL: [Self; 3] = [Self::OaiDc, Self::Marc21, Self::MarcXml];
+    pub const ALL: [Self; 4] = [Self::OaiDc, Self::Marc21, Self::MarcXml, Self::Bibframe];
 
     /// The `metadataPrefix`.
     #[must_use]
@@ -89,10 +93,12 @@ impl MetadataFormat {
             Self::OaiDc => "oai_dc",
             Self::Marc21 => "marc21",
             Self::MarcXml => "marcxml",
+            Self::Bibframe => "bibframe",
         }
     }
 
-    /// The schema, as Koha lists it.
+    /// The schema: Koha's for its formats, and for BIBFRAME the one the Open Archives
+    /// Initiative publishes for RDF inside a response.
     #[must_use]
     pub const fn schema(self) -> &'static str {
         match self {
@@ -100,17 +106,17 @@ impl MetadataFormat {
             Self::Marc21 | Self::MarcXml => {
                 "http://www.loc.gov/standards/marcxml/schema/MARC21slim.xsd"
             }
+            Self::Bibframe => "http://www.openarchives.org/OAI/2.0/rdf.xsd",
         }
     }
 
-    /// The namespace, as Koha lists it.
+    /// The namespace: Koha's for its formats, and the ontology's for BIBFRAME.
     #[must_use]
     pub const fn namespace(self) -> &'static str {
         match self {
             Self::OaiDc => "http://www.openarchives.org/OAI/2.0/oai_dc/",
-            Self::Marc21 | Self::MarcXml => {
-                "http://www.loc.gov/MARC21/slim http://www.loc.gov/standards/marcxml/schema/MARC21slim"
-            }
+            Self::Marc21 | Self::MarcXml => "http://www.loc.gov/MARC21/slim",
+            Self::Bibframe => crate::rdf::BF,
         }
     }
 
@@ -202,6 +208,8 @@ pub struct ListState {
     pub from: Option<Datestamp>,
     /// The latest datestamp, inclusive.
     pub until: Option<Datestamp>,
+    /// The `setSpec` asked for, if any.
+    pub set: Option<String>,
     /// The first Instance id still to give.
     pub next_id: i64,
 }
@@ -219,11 +227,12 @@ impl ListState {
                 .to_owned()
         };
         format!(
-            "{}/{}/{}/{}//{next_id}",
+            "{}/{}/{}/{}/{}/{next_id}",
             self.format.prefix(),
             self.cursor.saturating_add(given),
             text(&self.from),
             text(&self.until),
+            self.set.as_deref().unwrap_or_default(),
         )
     }
 
@@ -244,12 +253,13 @@ impl ListState {
             }
         };
         let next_id: i64 = next_id.parse().ok()?;
-        (set.is_empty() && next_id >= 0).then_some(())?;
+        ((set.is_empty() || is_spec(set)) && next_id >= 0).then_some(())?;
         Some(Self {
             format: MetadataFormat::from_prefix(prefix)?,
             cursor: cursor.parse().ok()?,
             from: bound(from)?,
             until: bound(until)?,
+            set: (!set.is_empty()).then(|| (*set).to_owned()),
             next_id,
         })
     }
@@ -282,8 +292,6 @@ pub enum Request {
         state: ListState,
         /// Whether the request carried a resumption token.
         resumed: bool,
-        /// Whether a set was asked for.
-        set: bool,
     },
 }
 
@@ -352,6 +360,11 @@ pub fn parse(arguments: &[(String, String)]) -> Result<Request, Vec<OaiError>> {
         Verb::ListMetadataFormats => Some(Request::ListMetadataFormats {
             identifier: value("identifier").map(str::to_owned),
         }),
+        // The sets go out in one answer, so no token of theirs was ever given.
+        Verb::ListSets if value("resumptionToken").is_some() => {
+            errors.push(bad_token());
+            None
+        }
         Verb::ListSets => Some(Request::ListSets),
         Verb::GetRecord => match (value("identifier"), format) {
             (Some(identifier), Some(format)) => Some(Request::GetRecord {
@@ -415,18 +428,20 @@ fn list<'a>(
     let records = verb == Verb::ListRecords;
     if let Some(token) = value("resumptionToken") {
         let Some(state) = ListState::from_token(token) else {
-            errors.push((
-                OaiErrorCode::BadResumptionToken,
-                "The resumptionToken is invalid".to_owned(),
-            ));
+            errors.push(bad_token());
             return None;
         };
         return Some(Request::List {
             records,
             state,
             resumed: true,
-            set: false,
         });
+    }
+    if let Some(set) = value("set")
+        && !is_spec(set)
+    {
+        errors.push(bad_argument("set is not a setSpec".to_owned()));
+        return None;
     }
     let (from, until) = bounds(value("from"), value("until"), errors)?;
     Some(Request::List {
@@ -436,10 +451,10 @@ fn list<'a>(
             cursor: 0,
             from,
             until,
+            set: value("set").map(str::to_owned),
             next_id: 0,
         },
         resumed: false,
-        set: value("set").is_some(),
     })
 }
 
@@ -480,6 +495,13 @@ fn bounds(
         from.map(|(datestamp, _)| datestamp),
         until.map(|(datestamp, _)| datestamp),
     ))
+}
+
+pub(super) fn bad_token() -> OaiError {
+    (
+        OaiErrorCode::BadResumptionToken,
+        "The resumptionToken is invalid".to_owned(),
+    )
 }
 
 fn bad_argument(message: String) -> OaiError {
@@ -598,10 +620,18 @@ mod tests {
             cursor: 50,
             from: Datestamp::parse("2026-11-01T00:00:00Z"),
             until: None,
+            set: None,
             next_id: 0,
         };
         let token = state.token(50, 131);
         assert_eq!(token, "oai_dc/100/2026-11-01T00:00:00Z///131");
+        let of_set = ListState {
+            set: Some("theses:law".to_owned()),
+            ..state.clone()
+        };
+        let token_of_set = of_set.token(0, 0);
+        assert_eq!(token_of_set, "oai_dc/50/2026-11-01T00:00:00Z//theses:law/0");
+        assert_eq!(ListState::from_token(&token_of_set), Some(of_set));
         assert_eq!(
             ListState::from_token(&token).unwrap(),
             ListState {
@@ -613,7 +643,7 @@ mod tests {
         for bad in [
             "oai_dc/1////",
             "mods/0////1",
-            "oai_dc/0///set/1",
+            "oai_dc/0///a set/1",
             "oai_dc/-1////1",
             "oai_dc/0////-1",
             "oai_dc/0/yesterday///1",
