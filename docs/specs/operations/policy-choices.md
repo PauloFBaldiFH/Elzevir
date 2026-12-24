@@ -410,6 +410,11 @@
     name of who uses a preferred name ([patrons](../circulation/patrons.md),
     item 71). It has no preview: it changes
     what a list says, not a record.
+    `category_change_by_age` says whether who grew past the ages of their
+    category goes to the next one by itself ([ages of a
+    category](../circulation/category-ages.md), items 16 to 21), in the column
+    of migration 306. Koha has a scheduled job in its place. Its preview counts
+    the patrons the next run would change.
     `patron_folded_fields` says which fields the desk form keeps folded
     ([patron form](../circulation/patron-form.md), items 11 to 14), from Koha's
     `CollapseFieldsPatronAddForm` and `PatronQuickAddFields`. It has no preview: it changes how a form is drawn.

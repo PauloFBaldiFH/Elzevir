@@ -1,17 +1,19 @@
--- Undo migration 309 (the results of reports that are kept).
+-- Undo migration 310 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 308 (the groups of the reports of the institution; its columns go with
+-- Undo migration 309 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 307 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 308 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 306 (each renewal of a loan).
+-- Undo migration 307 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 306 (the change of category by age).
+ALTER TABLE circulation_settings DROP COLUMN category_change_by_age;
 -- Undo migration 305 (the channel of a hold).
 DROP INDEX IF EXISTS ended_holds_by_instance;
 ALTER TABLE ended_holds DROP COLUMN channel;
