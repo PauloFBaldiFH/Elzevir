@@ -505,8 +505,8 @@ impl ReportReader for ElzevirStore {
             .map_err(failed)
     }
 
-    fn accepts_inventory_sql(&self, sql: &str) -> bool {
-        studio::accepts_sql(sql)
+    fn accepts_inventory_sql(&self, statement: &str) -> bool {
+        sql::accepts(statement)
     }
 
     fn change_library(

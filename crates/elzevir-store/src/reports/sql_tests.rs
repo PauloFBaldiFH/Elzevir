@@ -17,7 +17,7 @@ use rusqlite::Connection;
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use serde_json::json;
 
-use super::sql::{page, visit};
+use super::sql::{accepts, page, visit};
 
 /// Sees patrons, operates the desk and its holds, with the first branch granted.
 const EAST: i64 = 7;
@@ -181,6 +181,7 @@ fn every_relation_of_the_model_can_be_read_whole() {
             .unwrap();
             assert_eq!(page.headings, some, "{name}");
         }
+        assert!(accepts(&format!("SELECT count(*) FROM {name}")), "{name}");
     }
 }
 
@@ -452,6 +453,7 @@ fn only_one_statement_that_reads_the_relations_runs() {
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n",
     ] {
         assert_eq!(wrong(&dir, statement), Wrong::NotOneRead, "{statement}");
+        assert!(!accepts(statement), "{statement}");
     }
     for (statement, relation) in [
         ("SELECT * FROM items", "items"),
