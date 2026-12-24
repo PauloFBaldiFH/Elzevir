@@ -3579,6 +3579,9 @@ main:has(.call-audit) { max-width: 72rem; }
 .call-audit-said:empty { display: none; }
 .call-audit-counts [aria-current="true"] { border-color: var(--elzevir-color-primary); color: var(--elzevir-color-primary); font-weight: 700; }
 .call-audit td small { display: block; margin-top: 3px; color: var(--elzevir-color-muted); }
+.call-batch-left { font-weight: 600; }
+.call-new::before { content: "→ "; content: "→ " / ""; }
+.call-review-back { margin: 0 0 12px; }
 .call-audit-same, .call-audit-written, .call-audit-kept { color: var(--elzevir-color-muted); }
 .item-batch-missing-title { margin: 18px 0 6px; font-size: 1rem; }
 .item-batch-missing { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; }
