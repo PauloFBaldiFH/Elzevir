@@ -271,7 +271,8 @@ pub(crate) fn suggested_record(
         None => CirculationPolicy::koha_defaults(),
     };
     let days = policy.hold_days(HoldPlacer::Patron);
-    let Some(record) = read_record(state, patron, id, days)? else {
+    let notes = policy.patron_hold_notes().value;
+    let Some(record) = read_record(state, patron, id, (days, notes))? else {
         return Ok(None);
     };
     if holds.iter().any(|hold| hold.instance == id) {
