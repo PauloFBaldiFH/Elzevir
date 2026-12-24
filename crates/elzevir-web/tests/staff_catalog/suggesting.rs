@@ -214,7 +214,7 @@ async fn with_authority_sources_the_list_ends_with_searching_them() {
     let page = read(&app, &ana, "/equipe/acervo").await;
     assert!(page.contains(r#"<template id="row-sources">"#));
     assert!(page.contains(
-        r#"<li class="draft-source" data-source="0">
+        r#"<li class="draft-source" data-server="0">
         <h4 class="draft-source-name">Nomes</h4>"#
     ));
     let form = read(&app, &ana, "/equipe/acervo/instancia/10/campos?level=work").await;

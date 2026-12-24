@@ -5,16 +5,19 @@
 
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
-use std::net::{SocketAddr, TcpStream, ToSocketAddrs};
+use std::net::{Shutdown, SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, mpsc};
+use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
 
 use clap::Args;
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, SourceResult, TypedQuery};
-use elzevir_app::server_test::{ServerTest, ServerTester};
-use elzevir_app::source_servers::{ServerEntry, ServerPassword, ServerRecords, ServerState};
+use elzevir_app::server_test::{ServerTest, ServerTester, TestStep};
+use elzevir_app::source_search::{AskedServer, Listener, Open, SearchEvent, Stop, limit_of};
+use elzevir_app::source_servers::{
+    ServerEntry, ServerId, ServerPassword, ServerRecords, ServerState,
+};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
@@ -57,7 +60,7 @@ pub(crate) struct DraftSearchArgs {
 
 /// The servers in use of the library's list that answer with `records`: from the
 /// database, or from `elzevir.toml` until its servers enter the list (item 23).
-fn listed(data_dir: &Path, records: ServerRecords) -> Result<Vec<DraftServer>, String> {
+fn listed(data_dir: &Path, records: ServerRecords) -> Result<Vec<(ServerId, DraftServer)>, String> {
     let list = elzevir_store::source_servers_at(&data_dir.join("elzevir.db"))
         .map_err(|e| e.to_string())?;
     let servers = if let Some(servers) = list {
@@ -72,7 +75,8 @@ fn listed(data_dir: &Path, records: ServerRecords) -> Result<Vec<DraftServer>, S
                     && entry.state == ServerState::InUse
                     && entry.can_be_asked()
             })
-            .map(|entry| DraftServer::new(entry, None))
+            .zip(1..)
+            .map(|(entry, place)| (ServerId(place), DraftServer::new(entry, None)))
             .collect()
     };
     if servers.is_empty() {
@@ -96,7 +100,7 @@ pub(crate) fn run(args: &DraftSearchArgs) -> Result<(), String> {
     })
     .map_err(|e| e.to_string())?;
     let servers = listed(&args.data_dir, ServerRecords::Bibliographic)?;
-    let sources = DraftSources::new(servers, HttpTransport::new()?, TcpDialer);
+    let sources = DraftSources::new(servers, HttpTransport::new()?, TcpDialer::default());
     for result in sources.search(&query, args.page) {
         match result.outcome {
             SourceOutcome::Found {
@@ -132,7 +136,7 @@ pub(crate) fn run(args: &DraftSearchArgs) -> Result<(), String> {
                     println!("  not sent by the server: {missing}");
                 }
             }
-            SourceOutcome::NoResponse => println!("{}: no response", result.source),
+            SourceOutcome::NoResponse(why) => println!("{}: no response: {why}", result.source),
             SourceOutcome::Refused(message) => {
                 println!("{}: refused: {message}", result.source);
             }
@@ -180,7 +184,7 @@ pub(crate) fn run_authorities(args: &AuthoritySearchArgs) -> Result<(), String> 
         .ok_or_else(|| format!("unknown class {}", args.class))?;
     let query = AuthorityQuery::new(&args.name, kind).map_err(|e| e.to_string())?;
     let servers = listed(&args.data_dir, ServerRecords::Authority)?;
-    let sources = DraftSources::new(servers, HttpTransport::new()?, TcpDialer);
+    let sources = DraftSources::new(servers, HttpTransport::new()?, TcpDialer::default());
     for result in sources.search_authorities(&query, args.page) {
         match result.outcome {
             SourceOutcome::Found {
@@ -213,7 +217,7 @@ pub(crate) fn run_authorities(args: &AuthoritySearchArgs) -> Result<(), String> 
                     println!("  not sent by the server: {missing}");
                 }
             }
-            SourceOutcome::NoResponse => println!("{}: no response", result.source),
+            SourceOutcome::NoResponse(why) => println!("{}: no response: {why}", result.source),
             SourceOutcome::Refused(message) => {
                 println!("{}: refused: {message}", result.source);
             }
@@ -225,6 +229,8 @@ pub(crate) fn run_authorities(args: &AuthoritySearchArgs) -> Result<(), String> 
 /// Plain GETs with the system's certificates; SRU servers may still be plain `http`.
 pub(crate) struct HttpTransport {
     agent: ureq::Agent,
+    /// What closes its connections when the search it serves stops.
+    _open: Option<Open>,
 }
 
 impl HttpTransport {
@@ -232,7 +238,19 @@ impl HttpTransport {
     pub(crate) fn new() -> Result<Self, String> {
         Ok(Self {
             agent: agent(3, MAX_TIMEOUT, false)?,
+            _open: None,
         })
+    }
+
+    /// One like it for a single search, whose connections `stop` closes
+    /// (docs/specs/catalog/copy-cataloging.md, item 15a).
+    fn for_search(&self, stop: &Stop) -> Self {
+        let agent = ureq::Agent::new_with_config(self.agent.config().clone());
+        let closed = agent.clone();
+        Self {
+            agent,
+            _open: Some(stop.on_stop(move || closed.shutdown())),
+        }
     }
 }
 
@@ -243,6 +261,8 @@ impl Transport for HttpTransport {
         authorization: Option<&str>,
         timeout: Duration,
     ) -> Result<HttpAnswer, TransportError> {
+        // Each redirect starts its steps again, all of them within `timeout`.
+        let within = |step| limit_of(step, url.starts_with("https://"), timeout);
         let mut request = self.agent.get(url);
         if let Some(authorization) = authorization {
             request = request.header("Authorization", authorization);
@@ -250,6 +270,8 @@ impl Transport for HttpTransport {
         let mut response = request
             .config()
             .timeout_global(Some(timeout))
+            .timeout_resolve(Some(within(TestStep::Name)))
+            .timeout_connect(Some(within(TestStep::Connection)))
             .build()
             .call()
             .map_err(|error| unanswered(&error))?;
@@ -272,13 +294,21 @@ impl Transport for HttpTransport {
 fn unanswered(error: &ureq::Error) -> TransportError {
     match error {
         ureq::Error::BodyExceedsLimit(_) => TransportError::TooLarge,
-        ureq::Error::Timeout(_) => TransportError::TimedOut,
+        ureq::Error::Timeout(limit) => TransportError::TimedOut {
+            step: match limit {
+                ureq::Timeout::Resolve => TestStep::Name,
+                ureq::Timeout::Connect => TestStep::Connection,
+                _ => TestStep::Search,
+            },
+        },
         ureq::Error::HostNotFound => TransportError::UnknownName,
         ureq::Error::Tls(_) | ureq::Error::Rustls(_) | ureq::Error::Pem(_) => {
             TransportError::Insecure
         }
         ureq::Error::Io(error) => match error.kind() {
-            io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => TransportError::TimedOut,
+            io::ErrorKind::TimedOut | io::ErrorKind::WouldBlock => TransportError::TimedOut {
+                step: TestStep::Search,
+            },
             io::ErrorKind::ConnectionRefused => TransportError::NotListening,
             // The TLS library reports a certificate it refuses as the cause of an I/O error.
             _ if error
@@ -294,7 +324,11 @@ fn unanswered(error: &ureq::Error) -> TransportError {
 }
 
 /// Plain TCP connections to Z39.50 servers, without TLS (cliente-z3950.md, item 24).
-pub(crate) struct TcpDialer;
+/// Its connections close when the search they serve stops.
+#[derive(Default)]
+pub(crate) struct TcpDialer {
+    stop: Stop,
+}
 
 /// The test of one server from the screen (docs/specs/catalog/copy-cataloging.md, item 5).
 struct Tester {
@@ -323,7 +357,13 @@ impl ServerTester for Tester {
         let password = password
             .cloned()
             .or_else(|| source_directory::password(&self.folder, server));
-        test_server(&self.transport, &TcpDialer, server, word, password)
+        test_server(
+            &self.transport,
+            &TcpDialer::default(),
+            server,
+            word,
+            password,
+        )
     }
 }
 
@@ -332,6 +372,8 @@ impl ServerTester for Tester {
 pub(crate) struct DeadlineStream {
     stream: TcpStream,
     deadline: Instant,
+    /// What closes it when the search stops.
+    _open: Open,
 }
 
 /// The time left before `deadline`, or a time-out error once it has passed.
@@ -370,11 +412,27 @@ impl Dialer for TcpDialer {
         })
     }
 
-    fn connect(&self, addresses: &[SocketAddr], deadline: Instant) -> io::Result<DeadlineStream> {
+    fn connect(
+        &self,
+        addresses: &[SocketAddr],
+        by: Instant,
+        deadline: Instant,
+    ) -> io::Result<DeadlineStream> {
         let mut last = io::Error::from(io::ErrorKind::NotFound);
         for address in addresses {
-            match TcpStream::connect_timeout(address, remaining(deadline)?) {
-                Ok(stream) => return Ok(DeadlineStream { stream, deadline }),
+            match TcpStream::connect_timeout(address, remaining(by)?) {
+                Ok(stream) => {
+                    let socket = stream.try_clone()?;
+                    let close = move || {
+                        // One already gone needs no closing.
+                        socket.shutdown(Shutdown::Both).unwrap_or_default();
+                    };
+                    return Ok(DeadlineStream {
+                        _open: self.stop.on_stop(close),
+                        stream,
+                        deadline,
+                    });
+                }
                 Err(error) => last = error,
             }
         }
@@ -412,6 +470,20 @@ struct LoggedSources {
     transport: Arc<HttpTransport>,
     instance: Arc<str>,
 }
+
+/// The line of the log for a server's position, its outcome and its time in milliseconds.
+type Logged = fn(u64, &'static str, u64) -> Event;
+
+const DRAFT: Logged = |position, outcome, millis| Event::DraftSourceAnswered {
+    position,
+    outcome,
+    millis,
+};
+const AUTHORITY: Logged = |position, outcome, millis| Event::AuthoritySourceAnswered {
+    position,
+    outcome,
+    millis,
+};
 
 /// The sources of each operator, over one transport.
 struct OperatorSources {
@@ -462,21 +534,54 @@ impl LoggedSources {
     /// The servers the operator asks now.
     fn now(&self) -> DraftSources<&HttpTransport, TcpDialer> {
         let servers = self.list.asked(self.staff, self.records);
-        DraftSources::new(servers, &self.transport, TcpDialer)
+        DraftSources::new(servers, &self.transport, TcpDialer::default())
+    }
+
+    /// The same servers for a search that `stop` may end, each connection its own.
+    fn until(&self, stop: &Stop) -> DraftSources<HttpTransport, TcpDialer> {
+        let servers = self.list.asked(self.staff, self.records);
+        let dialer = TcpDialer { stop: stop.clone() };
+        DraftSources::new(servers, self.transport.for_search(stop), dialer)
+    }
+
+    /// Tells `hear` what `search` says, each answer logged as `event` on its way.
+    fn overheard<R>(
+        &self,
+        hear: &Listener<'_, R>,
+        event: Logged,
+        search: impl FnOnce(&Listener<'_, R>),
+    ) {
+        // Where each server is in the order, and when its turn came.
+        let turns = Mutex::new(Vec::<(ServerId, Instant)>::new());
+        // Each change is one step, so a panic leaves the list whole.
+        let turns = || turns.lock().unwrap_or_else(PoisonError::into_inner);
+        search(&|said| {
+            match &said {
+                SearchEvent::Asking(servers) => {
+                    turns().extend(servers.iter().map(|server| (server.id, Instant::now())));
+                }
+                SearchEvent::Started(server) => {
+                    if let Some(turn) = turns().iter_mut().find(|(id, _)| id == server) {
+                        turn.1 = Instant::now();
+                    }
+                }
+                SearchEvent::Answered { server, outcome } => {
+                    let mut turns = turns().clone().into_iter().enumerate();
+                    if let Some((index, (_, started))) = turns.find(|(_, (id, _))| id == server) {
+                        self.log(index, outcome, started, event);
+                    }
+                }
+            }
+            hear(said);
+        });
     }
 
     /// Logs the answer of source `index`, asked at `started`, as `event`.
-    fn log<R>(
-        &self,
-        index: usize,
-        outcome: &SourceOutcome<R>,
-        started: Instant,
-        event: fn(u64, &'static str, u64) -> Event,
-    ) {
+    fn log<R>(&self, index: usize, outcome: &SourceOutcome<R>, started: Instant, event: Logged) {
         let position = u64::try_from(index).map_or(u64::MAX, |index| index.saturating_add(1));
         let outcome = match outcome {
             SourceOutcome::Found { .. } => "found",
-            SourceOutcome::NoResponse => "no_response",
+            SourceOutcome::NoResponse(_) => "no_response",
             SourceOutcome::Refused(_) => "refused",
         };
         let millis = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -485,63 +590,55 @@ impl LoggedSources {
 }
 
 impl DraftSource for LoggedSources {
-    fn search(&self, query: &DraftQuery, page: u32) -> Vec<SourceResult> {
-        self.now().search(query, page)
-    }
-
-    fn sources(&self) -> Vec<String> {
+    fn sources(&self) -> Vec<AskedServer> {
         self.now().sources()
     }
 
-    fn search_one(&self, index: usize, query: &DraftQuery, page: u32) -> Option<SourceResult> {
-        let started = Instant::now();
-        let result = self.now().search_one(index, query, page)?;
-        self.log(
-            index,
-            &result.outcome,
-            started,
-            |position, outcome, millis| Event::DraftSourceAnswered {
-                position,
-                outcome,
-                millis,
-            },
-        );
+    fn search_one(&self, server: ServerId, query: &DraftQuery, page: u32) -> Option<SourceResult> {
+        let (sources, started) = (self.now(), Instant::now());
+        let index = sources.sources().iter().position(|one| one.id == server)?;
+        let result = sources.search_one(server, query, page)?;
+        self.log(index, &result.outcome, started, DRAFT);
         Some(result)
+    }
+
+    fn search_each(&self, query: &DraftQuery, page: u32, stop: &Stop, hear: &Listener<'_>) {
+        self.overheard(hear, DRAFT, |hear| {
+            self.until(stop).search_each(query, page, stop, hear);
+        });
     }
 }
 
 impl AuthoritySource for LoggedSources {
-    fn search_authorities(
-        &self,
-        query: &AuthorityQuery,
-        page: u32,
-    ) -> Vec<SourceResult<AuthorityDraft>> {
-        self.now().search_authorities(query, page)
-    }
-
-    fn authority_sources(&self) -> Vec<String> {
+    fn authority_sources(&self) -> Vec<AskedServer> {
         self.now().authority_sources()
     }
 
     fn search_one_authority(
         &self,
-        index: usize,
+        server: ServerId,
         query: &AuthorityQuery,
         page: u32,
     ) -> Option<SourceResult<AuthorityDraft>> {
-        let started = Instant::now();
-        let result = self.now().search_one_authority(index, query, page)?;
-        self.log(
-            index,
-            &result.outcome,
-            started,
-            |position, outcome, millis| Event::AuthoritySourceAnswered {
-                position,
-                outcome,
-                millis,
-            },
-        );
+        let (sources, started) = (self.now(), Instant::now());
+        let servers = sources.authority_sources();
+        let index = servers.iter().position(|one| one.id == server)?;
+        let result = sources.search_one_authority(server, query, page)?;
+        self.log(index, &result.outcome, started, AUTHORITY);
         Some(result)
+    }
+
+    fn search_each_authority(
+        &self,
+        query: &AuthorityQuery,
+        page: u32,
+        stop: &Stop,
+        hear: &Listener<'_, AuthorityDraft>,
+    ) {
+        self.overheard(hear, AUTHORITY, |hear| {
+            self.until(stop)
+                .search_each_authority(query, page, stop, hear);
+        });
     }
 }
 
@@ -566,5 +663,100 @@ mod tests {
         assert_eq!(addresses(later, move || Ok(vec![found])).unwrap(), [found]);
         let failed = addresses(later, || Err(io::ErrorKind::NotFound.into()));
         assert_eq!(failed.unwrap_err().kind(), io::ErrorKind::NotFound);
+    }
+
+    /// docs/specs/catalog/copy-cataloging.md, item 15a.
+    #[test]
+    fn a_stopped_search_closes_its_connections() {
+        use std::net::TcpListener;
+
+        use elzevir_app::source_servers::{
+            ServerAccess, ServerLogin, SruAccess, SruVersion, Z3950Access,
+        };
+
+        // Two servers that take the connection and never answer.
+        let (accepted, connections) = mpsc::channel();
+        let silent = || {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let address = listener.local_addr().unwrap();
+            let accepted = accepted.clone();
+            std::thread::spawn(move || accepted.send(listener.accept().unwrap().0).unwrap());
+            address
+        };
+        let entry = |name: &str, access| ServerEntry {
+            name: name.to_owned(),
+            records: ServerRecords::Bibliographic,
+            access,
+            timeout_seconds: 60,
+            country: None,
+            state: ServerState::InUse,
+            login: ServerLogin::default(),
+        };
+        let z3950 = silent();
+        let entries = [
+            entry(
+                "Z",
+                ServerAccess::Z3950(Z3950Access {
+                    host: z3950.ip().to_string(),
+                    port: z3950.port(),
+                    databases: vec!["books".to_owned()],
+                    syntax: elzevir_sources::RecordSyntax::Usmarc,
+                    charset: elzevir_sources::RecordCharset::Auto,
+                    query: elzevir_app::source_servers::QuerySettings::default(),
+                }),
+            ),
+            entry(
+                "S",
+                ServerAccess::Sru(SruAccess {
+                    url: format!("http://localhost:{}/sru", silent().port()),
+                    version: SruVersion::V1_2,
+                    record_schema: "marcxml".to_owned(),
+                    fields: BTreeMap::new(),
+                }),
+            ),
+        ];
+        let stop = Stop::default();
+        let direct = HttpTransport {
+            agent: ureq::Agent::config_builder().proxy(None).build().into(),
+            _open: None,
+        };
+        let servers = entries
+            .iter()
+            .zip(1..)
+            .map(|(entry, id)| (ServerId(id), DraftServer::new(entry, None)))
+            .collect();
+        let sources = DraftSources::new(
+            servers,
+            direct.for_search(&stop),
+            TcpDialer { stop: stop.clone() },
+        );
+        let query = DraftQuery::new(&TypedQuery {
+            title: "rio",
+            ..TypedQuery::default()
+        })
+        .unwrap();
+
+        let limit = Duration::from_secs(20);
+        std::thread::scope(|scope| {
+            let search = scope.spawn(|| {
+                let answers = Mutex::new(0);
+                sources.search_each(&query, 1, &stop, &|event| {
+                    if matches!(event, SearchEvent::Answered { .. }) {
+                        *answers.lock().unwrap() += 1;
+                    }
+                });
+                answers.into_inner().unwrap()
+            });
+            let mut open: Vec<_> = (0..2)
+                .map(|_| connections.recv_timeout(limit).unwrap())
+                .collect();
+            stop.stop();
+            for connection in &mut open {
+                // Whatever was asked, then the end: a read that times out would be an error.
+                connection.set_read_timeout(Some(limit)).unwrap();
+                connection.read_to_end(&mut Vec::new()).unwrap();
+            }
+            assert_eq!(search.join().unwrap(), 0, "a stopped server gave no answer");
+        });
     }
 }
