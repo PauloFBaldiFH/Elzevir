@@ -1039,10 +1039,10 @@ fn studio_edits_order_amounts_without_saving_budget_or_grants() {
     )
     .unwrap();
     assert_status(&run("html", blocks, "0"), 403);
-    // The report is still theirs, and gives them no line.
-    let refused = run_funds(address, &user, &runs, &token);
-    assert_status(&refused, 403);
-    assert!(!refused.contains("LIV"), "{refused}");
+    assert_status(&get(address, &user, &saved), 404);
+    assert_status(&run_funds(address, &user, &runs, &token), 404);
+    assert!(!get(address, &user, editor).contains(&saved));
+    assert!(!get(address, &user, editor).contains(&runs));
 }
 
 /// A saved report runs where the reports run, which asks for the budget; gives that address.
