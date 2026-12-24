@@ -33,6 +33,7 @@ use crate::catalog::{CatalogCommand, CatalogOutput};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
 use crate::commands::{StaffCommand, WriteCommand, WriteOutput};
 use crate::holds::HoldId;
+use crate::oai::OaiSetCommand;
 use crate::patrons::{PatronCommand, PatronOutput};
 use crate::quality_rules::QualityRulesCommand;
 use crate::record_merge::items;
@@ -120,6 +121,8 @@ pub const OPAC_SETTINGS: i64 = 5;
 pub const QUALITY_SETTINGS: i64 = 6;
 /// The id of the default values of a new record as an [`AuditEntity::Settings`] entity.
 pub const RECORD_DEFAULTS: i64 = 7;
+/// The id of the sets offered for harvest as an [`AuditEntity::Settings`] entity.
+pub const OAI_SETS: i64 = 8;
 
 impl AuditEntity {
     /// Every kind, in number order.
@@ -433,7 +436,10 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         | WriteCommand::LabelBatches(_)
         | WriteCommand::CardBatches(_)
         // Reading the catalog for a rule is nobody's decision.
-        | WriteCommand::QualityRules(QualityRulesCommand::Measure) => Touched::Nothing(Untouched::NoHistory),
+        | WriteCommand::QualityRules(QualityRulesCommand::Measure)
+        // What a search finds changes by itself all day: only the choices of people are the
+        // history of the sets.
+        | WriteCommand::OaiSets(OaiSetCommand::Refresh(_)) => Touched::Nothing(Untouched::NoHistory),
         // The book read is in its Item's History; opening and ending a session touch none.
         WriteCommand::ShelfInventory(_) => match as_variant!(output, WriteOutput::ShelfInventory) {
             Some(ShelfInventoryOutput::Read(reading, _)) => reading
@@ -448,6 +454,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Appearance(_) => one(E::Settings, APPEARANCE),
         WriteCommand::AuthorTable(_) | WriteCommand::CatalogSettings(_) => one(E::Settings, CATALOG_SETTINGS),
         WriteCommand::OpacRules(_) => one(E::Settings, OPAC_SETTINGS),
+        WriteCommand::OaiSets(_) => one(E::Settings, OAI_SETS),
         WriteCommand::QualityRules(_) => one(E::Settings, QUALITY_SETTINGS),
         WriteCommand::RecordDefaults(_) => one(E::Settings, RECORD_DEFAULTS),
         WriteCommand::CirculationSettings(_) => one(E::Settings, CIRCULATION_SETTINGS),
@@ -469,7 +476,7 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         // The run is in the history of its task (tasks.md, item 5).
         // What a person asked for, and not what the server does every hour.
         WriteCommand::Tasks(TaskCommand::Ask { task, .. }) => one(E::Task, task.number()),
-        WriteCommand::Tasks(_) | WriteCommand::Photograph(_) => Touched::Nothing(Untouched::Run),
+        WriteCommand::Tasks(_) | WriteCommand::Photograph(_) | WriteCommand::KeepMissedSearches(_) => Touched::Nothing(Untouched::Run),
     }
 }
 
