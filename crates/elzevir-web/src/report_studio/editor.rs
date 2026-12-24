@@ -43,8 +43,9 @@ pub(super) fn routes() -> Router<AppState> {
 }
 
 /// The report in version 2 of the format, as the blocks have it. Nothing for a query in SQL and
-/// for rows the report model does not have.
-pub(super) fn in_blocks(mode: &str, body: &str) -> Option<String> {
+/// for a report of version 1 that tests what a list comes to, which has no block yet and stays
+/// in the form.
+pub(super) fn in_blocks(t: &I18n, mode: &str, body: &str) -> Option<String> {
     if mode != "blocks" {
         return None;
     }
@@ -52,8 +53,9 @@ pub(super) fn in_blocks(mode: &str, body: &str) -> Option<String> {
         return Some(body.to_owned());
     }
     let old: studio::Definition = serde_json::from_str(body).ok()?;
-    let new = serde_json::to_string(&definition::convert(&old).ok()?).ok()?;
-    Definition::read(&new).is_ok().then_some(new)
+    let words = |named| Some(t.get(questions::word(named)));
+    let new = serde_json::to_string(&definition::convert(&old, &words).ok()?).ok()?;
+    (!new.contains("\"measured\":") && Definition::read(&new).is_ok()).then_some(new)
 }
 
 /// Where the blocks of a saved report are.
@@ -103,13 +105,13 @@ pub(super) struct Shown {
 
 impl Shown {
     /// A report that is not from this page, when it has blocks: a template, a copy, a file.
-    pub(super) fn unsaved(input: &Input, copied: Option<(String, i64)>) -> Option<Self> {
+    pub(super) fn unsaved(t: &I18n, input: &Input, copied: Option<(String, i64)>) -> Option<Self> {
         Some(Self {
             id: input.id,
             revision: input.revision,
             source: input.source_revision,
             name: input.name.clone(),
-            definition: in_blocks(&input.mode, &input.definition)?,
+            definition: in_blocks(t, &input.mode, &input.definition)?,
             copied,
             changed: input.id != 0,
             ..Self::default()
@@ -181,7 +183,7 @@ async fn open(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let draft = history.selected;
-    let Some(definition) = in_blocks(&draft.mode, &draft.body) else {
+    let Some(definition) = in_blocks(&state.inner.i18n, &draft.mode, &draft.body) else {
         return Redirect::to(&format!("{STUDIO}?id={id}")).into_response();
     };
     let shown = Shown {
