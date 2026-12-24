@@ -6,7 +6,9 @@
 //!
 //! The catalog is the staff export repeated without barcodes, so its copies do not
 //! collide. `import only` stops when the writer has committed the last record, so the two
-//! measurements tell the writer's share from the index's.
+//! measurements tell the writer's share from the index's. `import under a number` is the same
+//! as `import only`, keeping what the import did so that it can be undone
+//! (docs/specs/catalog/undoing-an-import.md, item 14).
 #![expect(clippy::unwrap_used, reason = "benchmark binary: fails loudly")]
 
 use std::collections::BTreeSet;
@@ -18,6 +20,7 @@ use criterion::{BatchSize, Criterion, Throughput, criterion_group};
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::WriteCommand;
+use elzevir_app::import::register::{ImportSource, ImportWay};
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::marc_mapping::marc_to_bibframe;
 use elzevir_app::parallelism::Parallelism;
@@ -97,7 +100,26 @@ fn whole_import(criterion: &mut Criterion) {
             BatchSize::PerIteration,
         );
     });
+    group.bench_function("import under a number", |bench| {
+        bench.iter_batched(
+            || fresh(&export),
+            |fresh| {
+                let source = ImportSource::new(ImportWay::File, None, None);
+                let numbered = fresh.store.open_import(None, source, now()).unwrap();
+                let report = import_marc21(file.as_slice(), &numbered, &options).unwrap();
+                assert_eq!(report.imported, records);
+                assert!(numbered.close(report.read, now()).unwrap().is_some());
+                fresh
+            },
+            BatchSize::PerIteration,
+        );
+    });
     group.finish();
+}
+
+/// A fixed time: the bench measures no clock.
+fn now() -> jiff::Timestamp {
+    jiff::Timestamp::UNIX_EPOCH
 }
 
 fn fresh(export: &[u8]) -> Fresh {

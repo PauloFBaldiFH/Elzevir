@@ -11,10 +11,18 @@ mod running_server;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpListener};
 use std::path::Path;
+use std::time::Duration;
 
 use elzevir_app::commands::{StaffCommand, WriteCommand};
+use elzevir_app::source_health::{
+    DaySums, Health, Heard, Misconfigured, PauseReason, Sign, Standing,
+};
+use elzevir_app::source_search::NoAnswer;
+use elzevir_app::source_servers::{ServerCommand, ServerId, SourceServers};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::tz::TimeZone;
+use jiff::{SignedDuration, Timestamp};
 use running_server::{Server, between, header, request, sign_in, start};
 
 const LIST: &str = "/equipe/admin/servidores";
@@ -522,20 +530,29 @@ fn only_who_keeps_the_list_opens_it_and_a_forged_form_changes_nothing() {
     assert!(forged.get(LIST).contains("No server yet."));
 }
 
-/// A Z39.50 server on this computer that takes one conversation and answers each message
-/// with the next of `answers`, then closes.
-fn neighbour(answers: &'static [&'static [u8]]) -> u16 {
+/// What a server answers to each message of one conversation.
+type Conversation = &'static [&'static [u8]];
+
+/// A Z39.50 server on this computer that takes one conversation, then closes.
+fn neighbour(answers: Conversation) -> u16 {
+    taking(vec![answers])
+}
+
+/// A Z39.50 server on this computer that takes one conversation after the other.
+fn taking(conversations: Vec<Conversation>) -> u16 {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = listener.local_addr().unwrap().port();
     std::thread::spawn(move || {
-        let (mut stream, _) = listener.accept().unwrap();
-        let mut message = vec![0_u8; 4096];
-        for answer in answers {
-            // Each request of the client is one short write.
-            if stream.read(&mut message).unwrap_or(0) == 0 {
-                return;
+        for answers in conversations {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut message = vec![0_u8; 4096];
+            for answer in answers {
+                // Each request of the client is one short write.
+                if stream.read(&mut message).unwrap_or(0) == 0 {
+                    break;
+                }
+                stream.write_all(answer).unwrap();
             }
-            stream.write_all(answer).unwrap();
         }
     });
     port
@@ -555,7 +572,7 @@ fn a_test_reads_one_record_and_saves_nothing() {
 
     // A server not yet in the list, with a word of the operator's.
     let port = neighbour(&[GREETING, FOUND, RECORDS]);
-    let here = format!("host=127.0.0.1&porta={port}&testar=digitado&palavra=rio");
+    let here = format!("rede=1&host=127.0.0.1&porta={port}&testar=digitado&palavra=rio");
     let page = ana.add("Vizinha", &here);
     assert!(page.starts_with("HTTP/1.0 200"), "{page}");
     assert!(page.contains("It works. The search for “rio”"), "{page}");
@@ -567,7 +584,7 @@ fn a_test_reads_one_record_and_saves_nothing() {
 
     // From the list, as it is kept, and in the step it stops at.
     let port = neighbour(&[GREETING, REFUSED]);
-    ana.add("Vizinha", &format!("host=127.0.0.1&porta={port}"));
+    ana.add("Vizinha", &format!("rede=1&host=127.0.0.1&porta={port}"));
     let list = ana.get(LIST);
     assert!(list.contains("aria-label=\"Test: Vizinha\""), "{list}");
     let page = ana.post(&format!("{LIST}/1"), "testar=guardado");
@@ -590,6 +607,234 @@ fn a_test_reads_one_record_and_saves_nothing() {
         1,
         "{history}"
     );
+}
+
+/// What the searches found out of the servers of the list, written while the program is
+/// not running: `Quiet` (1) is paused, `Gone` (2) has a wrong name, `Well` (3) answers.
+fn searched(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let now = Timestamp::now();
+    let later = now + SignedDuration::from_mins(4 * 60 + 30);
+    let yesterday = (now - SignedDuration::from_hours(24))
+        .to_zoned(TimeZone::UTC)
+        .date();
+    let paused = Standing::Paused {
+        why: PauseReason::Failures,
+        until: later,
+    };
+    let wrong = Standing::Misconfigured(Misconfigured::NoAddress);
+    let answered = DaySums::of(Sign::Answered, Duration::from_millis(800));
+    let silent = DaySums::of(Sign::Silent(NoAnswer::Broken), Duration::from_secs(2));
+    let heard = [
+        (
+            1,
+            Health::kept(paused, 3, 1, Some(later)),
+            answered.and(silent),
+        ),
+        (2, Health::kept(wrong, 4, 1, None), silent),
+        (3, Health::default(), answered),
+    ];
+    let heard = heard.map(|(id, health, sums)| Heard {
+        server: ServerId(id),
+        health,
+        day: yesterday,
+        sums,
+    });
+    store
+        .change_server(None, ServerCommand::Heard(heard.to_vec()))
+        .unwrap();
+    store.shutdown().unwrap();
+}
+
+#[test]
+fn a_server_left_alone_says_why_and_is_asked_again_once_it_answers() {
+    let data = tempfile::tempdir().unwrap();
+    let quiet = taking(vec![&[GREETING, REFUSED], &[GREETING, FOUND, RECORDS]]);
+    {
+        let (_server, address) = library(data.path());
+        let ana = Person::of(address, "ana");
+        let here = format!("em_uso=1&rede=1&host=127.0.0.1&porta={quiet}");
+        ana.add("Quiet", &here);
+        ana.add("Gone", "em_uso=1");
+        ana.add("Well", "em_uso=1");
+        let page = ana.get(&format!("{LIST}/1"));
+        assert!(page.contains("Nothing stands in the way"), "{page}");
+        assert!(page.contains("No search asked it in the last 90 days."));
+        assert!(!page.contains("Try now"), "{page}");
+        assert!(!ana.get(LIST).contains("not asked now: see why"));
+    }
+    searched(data.path());
+    let (_server, address) = start(data.path());
+    let ana = Person::of(address, "ana");
+
+    // The list says who and why, and shows only them.
+    let list = ana.get(LIST);
+    assert!(
+        list.contains("2 servers are not asked now: see why"),
+        "{list}"
+    );
+    assert!(list.contains("paused: several times without an answer"));
+    assert!(list.contains("to correct: the address"));
+    assert!(list.contains("aria-label=\"Try now: Quiet\">Try now</button>"));
+    assert!(list.contains("aria-label=\"Test: Well\">Test</button>"));
+    let alone = ana.get(&format!("{LIST}?situacao=parados"));
+    assert_eq!(names(&alone), ["Quiet", "Gone"]);
+    assert!(alone.contains("Status: Not asked now"), "{alone}");
+
+    // The page says it in full, with the days.
+    let page = ana.get(&format!("{LIST}/1"));
+    let again = "A search asks it again in 4 h.";
+    assert!(page.contains(again), "{page}");
+    assert!(page.contains("Next step: use “Try now”"), "{page}");
+    assert!(page.contains("the servers of the same provider are asked one at a time"));
+    assert!(page.contains("it answered 1 of the 2 times a search asked it"));
+    let line = "<td>1</td><td>800 ms</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td>";
+    assert_eq!(page.matches(line).count(), 2, "a day and the total: {page}");
+    let gone = ana.get(&format!("{LIST}/2"));
+    assert!(gone.contains("correct the server above and save"), "{gone}");
+
+    // Refused, it stays as it was; so does it when other fields are what works.
+    let page = ana.post(&format!("{LIST}/1"), "testar=guardado");
+    assert!(page.contains("The test stopped at “Search”"), "{page}");
+    assert!(page.contains(again), "{page}");
+    let port = neighbour(&[GREETING, FOUND, RECORDS]);
+    let typed = format!("rede=1&host=127.0.0.1&porta={port}&testar=digitado");
+    let page = ana.post(&format!("{LIST}/1"), &fields("Quiet", &typed));
+    assert!(page.contains("It works."), "{page}");
+    assert!(page.contains(again), "{page}");
+
+    // Once it answers, the next search asks it.
+    let page = ana.post(&format!("{LIST}/1"), "testar=guardado");
+    assert!(page.contains("It works."), "{page}");
+    assert!(page.contains("The next search asks this server again."));
+    assert!(page.contains("Nothing stands in the way"), "{page}");
+    assert!(!page.contains("Try now"), "{page}");
+    let list = ana.get(LIST);
+    assert!(
+        list.contains("1 server is not asked now: see why"),
+        "{list}"
+    );
+}
+
+/// The box of the exception of the library's own network, ticked.
+const EXCEPTION: &str =
+    "name=\"rede\" value=\"1\" aria-describedby=\"server-own-network-hint\" checked";
+
+/// docs/specs/catalog/copy-cataloging.md, items 22 to 22b.
+#[test]
+fn a_server_inside_the_library_is_asked_once_the_screen_says_it_is() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+    let port = neighbour(&[GREETING, FOUND, RECORDS]);
+    // Saving refuses nothing; the search and the test say what happened and what to do.
+    let here = format!("host=localhost&porta={port}");
+    ana.add("Inside", &format!("em_uso=1&{here}"));
+    let search = || Person::of(address, "cata").get("/equipe/acervo/fontes/1?title=rio");
+    let answer = search();
+    assert!(
+        answer.contains("Not asked: the server’s address is inside a private network."),
+        "{answer}"
+    );
+    let page = ana.post(&format!("{LIST}/1"), "testar=guardado");
+    assert!(
+        page.contains("The test stopped at “Find the address”"),
+        "{page}"
+    );
+    assert!(
+        page.contains("“localhost” leads to an address inside"),
+        "{page}"
+    );
+    // It says nothing of the server, so nothing was counted.
+    let page = ana.get(&format!("{LIST}/1"));
+    assert!(
+        page.contains("No search asked it in the last 90 days."),
+        "{page}"
+    );
+    assert!(!page.contains(EXCEPTION), "{page}");
+
+    let typed = format!("row_version=1&rede=1&{here}");
+    ana.post(&format!("{LIST}/1"), &fields("Inside", &typed));
+    assert!(ana.get(&format!("{LIST}/1")).contains(EXCEPTION));
+    let answer = search();
+    assert!(answer.starts_with("HTTP/1.0 200"), "{answer}");
+    assert!(!answer.contains("Not asked"), "{answer}");
+    let history = ana.get(&format!("{LIST}/1/historico"));
+    assert!(
+        history.contains("On the library’s own network"),
+        "{history}"
+    );
+}
+
+/// An SRU server on this computer that answers every request with `answer`.
+fn catalog(answer: String) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let mut stream = stream.unwrap();
+            let mut request = vec![0_u8; 4096];
+            // The connection a test opens only to time it says nothing.
+            if stream.read(&mut request).unwrap_or(0) > 0 {
+                stream.write_all(answer.as_bytes()).unwrap();
+            }
+        }
+    });
+    port
+}
+
+/// docs/specs/catalog/copy-cataloging.md, item 19a.
+#[test]
+fn the_address_a_server_moved_to_is_suggested_and_never_adopted() {
+    let data = tempfile::tempdir().unwrap();
+    let (_server, address) = library(data.path());
+    let ana = Person::of(address, "ana");
+    let none =
+        "<searchRetrieveResponse><numberOfRecords>0</numberOfRecords></searchRetrieveResponse>";
+    let new = catalog(format!(
+        "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{none}",
+        none.len()
+    ));
+    let there = format!("http://127.0.0.1:{new}/cat");
+    let old = catalog(format!(
+        "HTTP/1.1 301 Moved\r\nLocation: {there}?operation=searchRetrieve\r\n\
+         Content-Length: 0\r\nConnection: close\r\n\r\n"
+    ));
+    let here = format!("http://127.0.0.1:{old}/sru");
+    ana.add(
+        "Old",
+        &format!("em_uso=1&protocolo=sru&rede=1&url={here}&indice_title=dc.title"),
+    );
+    assert!(!ana.get(LIST).contains("moved: see the new address"));
+
+    let answer = Person::of(address, "cata").get("/equipe/acervo/fontes/1?title=rio");
+    assert!(answer.starts_with("HTTP/1.0 200"), "{answer}");
+    assert!(ana.get(LIST).contains("moved: see the new address"));
+    let page = ana.get(&format!("{LIST}/1"));
+    let says = format!("moved for good to “{there}”");
+    assert!(page.contains(&says), "{page}");
+    assert!(page.contains(&format!("name=\"url\" value=\"{here}\"")));
+    // The link fills the form in and saves nothing.
+    let page = ana.get(&format!("{LIST}/1?endereco=novo"));
+    assert!(
+        page.contains(&format!("name=\"url\" value=\"{there}\"")),
+        "{page}"
+    );
+    assert!(page.contains("data-unsaved=\"true\""), "{page}");
+    let kept = ana.get(&format!("{LIST}/1"));
+    assert!(kept.contains(&format!("name=\"url\" value=\"{here}\"")));
+
+    // Saved, there is nothing left to suggest.
+    let typed = format!("row_version=1&protocolo=sru&rede=1&url={there}&indice_title=dc.title");
+    ana.post(&format!("{LIST}/1"), &fields("Old", &typed));
+    let list = ana.get(LIST);
+    assert!(list.contains(&there), "{list}");
+    assert!(!list.contains("moved: see the new address"));
 }
 
 #[test]
@@ -687,7 +932,7 @@ fn a_list_exported_here_enters_another_library_and_none_is_in_use() {
     ana.add("Alfa", "em_uso=1");
     ana.add(
         "Beta",
-        "em_uso=1&protocolo=sru&url=https%3A%2F%2Fsru.example.org%2Fa&indice_any=cql.any",
+        "em_uso=1&rede=1&protocolo=sru&url=https%3A%2F%2Fsru.example.org%2Fa&indice_any=cql.any",
     );
     let other_data = tempfile::tempdir().unwrap();
     let (_other_server, other_address) = library(other_data.path());
@@ -707,6 +952,7 @@ fn a_list_exported_here_enters_another_library_and_none_is_in_use() {
             ))
         );
         let (_, file) = answer.split_once("\r\n\r\n").unwrap();
+        assert!(!file.contains("network"), "{file}");
         let preview = rui.upload(file);
         assert!(preview.starts_with("HTTP/1.0 200"), "{preview}");
         // Reading it enters nothing, so the second format still finds both new.
@@ -726,6 +972,9 @@ fn a_list_exported_here_enters_another_library_and_none_is_in_use() {
     }
     let page = rui.get(&format!("{LIST}/1"));
     assert!(page.contains("value=\"cql.any\""), "{page}");
+    // The exception is of the network it was given in.
+    assert!(ana.get(&format!("{LIST}/2")).contains(EXCEPTION));
+    assert!(!page.contains(EXCEPTION), "{page}");
     let history = rui.get(&format!("{LIST}/1/historico"));
     assert!(history.contains("Server imported from a file"), "{history}");
 }

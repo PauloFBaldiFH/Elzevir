@@ -112,6 +112,7 @@ mod patron_sections;
 mod relation_map;
 mod staff_account;
 mod staff_call_audit;
+mod staff_call_batches;
 mod staff_card_batches;
 mod staff_card_designs;
 mod staff_card_print;
@@ -203,7 +204,7 @@ pub use contents::{
     OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent, ShowcaseTexts,
     StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
-pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
+pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
@@ -248,8 +249,11 @@ pub use relation_map::{
     Carries, RelationBlock, RelationColumn, RelationGroup, RelationLine, RelationMap, Tie,
 };
 pub use report_editor::ReportEditor;
-pub use report_run::{ReportAnswer, ReportHeading, ReportQuestion, ReportRun, ReportRunLines};
-pub use report_statement::{ReportStatement, SqlColumn, SqlRelation};
+pub use report_run::{
+    ChartJoint, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportHeading,
+    ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
+};
+pub use report_statement::{ReportStatement, SqlAsk, SqlColumn, SqlRelation};
 pub use self_renewal::{
     OpacSelfRenewal, OwnRenewalOffer, OwnRenewalStep, SelfRenewalForm, StaffSelfRenewal,
 };
@@ -299,6 +303,10 @@ pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, HoursLine, StaffCalendar};
 pub use staff_call_audit::{
     CallAuditCount, CallAuditRow, CallAuditScheme, StaffCallAudit, StaffCallAuditWhole,
+};
+pub use staff_call_batches::{
+    CallBatchItemRow, CallBatchLine, CallReviewRow, StaffCallBatch, StaffCallBatches,
+    StaffCallReview,
 };
 pub use staff_card_batches::{
     CardBatchEntryRow, StaffCardBatch, StaffCardBatchChoose, StaffCardBatchNew, StaffCardBatches,
@@ -354,12 +362,13 @@ pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_host_parts::{HostChoiceDialog, HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
-    BiblivreForm, FieldMapping, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns,
-    ImportDetail, ImportDraft, ImportMatching, ImportPage, ImportPreview, ImportReceipt,
-    ImportRule, ImportSample, ImportUpload, ImportView, JunctionMapping, LibraryBatchRow,
-    PatronChoiceView, PatronPartView, PatronProposalView, PatronRecipeView, PatronWriteView,
-    PostgresTable, RecipeItemsView, RecipeLinkView, RecipeView, RecipeWriteItems, RecipeWriteView,
-    RecordBlocks, RefusedLinkRow, RefusedTitle, RelationView, RelationsView, SourceMemberRow,
+    AlternativeOption, AlternativesView, BiblivreForm, FieldMapping, ImportBatchLink, ImportChoice,
+    ImportColumn, ImportColumns, ImportDetail, ImportDraft, ImportMatching, ImportPage,
+    ImportPreview, ImportReceipt, ImportRule, ImportSample, ImportUpload, ImportView,
+    JunctionMapping, LibraryBatchRow, PatronChoiceView, PatronPartView, PatronProposalView,
+    PatronRecipeView, PatronWriteView, PostgresTable, ProposalView, RecipeItemsView,
+    RecipeLinkView, RecipeView, RecipeWriteItems, RecipeWriteView, RecordBlocks, RefusedLinkRow,
+    RefusedTitle, RelationView, RelationsView, SourceMemberRow,
 };
 pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_instance_orders::InstanceOrdersDialog;
@@ -402,7 +411,8 @@ pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
-    NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
+    NoticeTextForm, NoticeTextLanguage, NoticeTextState, PrintedNotice, StaffNoticeRules,
+    StaffPrintNotices,
 };
 pub use staff_opac_rules::{
     OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
@@ -487,9 +497,9 @@ pub use staff_shelf_inventory::{
 };
 pub use staff_source_servers::{
     ChosenServer, ImportedServer, KeptServer, SearchedServers, ServerAction, ServerChoice,
-    ServerConflict, ServerForm, ServerImportPage, ServerIndex, ServerLink, ServerPreview,
-    ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice, SourceChoiceAnswer,
-    SourceServerPage, SourceServersPage, SourceSlot, StationSources,
+    ServerConflict, ServerForm, ServerHealth, ServerImportPage, ServerIndex, ServerLink,
+    ServerPreview, ServerRow, ServerTab, ServerTestResult, ServerTestStep, SourceChoice,
+    SourceChoiceAnswer, SourceServerPage, SourceServersPage, SourceSlot, StationSources,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
@@ -1784,6 +1794,9 @@ mod tests {
             include_str!("../templates/staff_call_audit.html"),
             include_str!("../templates/staff_call_audit_whole.html"),
             include_str!("../templates/call_audit_table.html"),
+            include_str!("../templates/staff_call_review.html"),
+            include_str!("../templates/staff_call_batches.html"),
+            include_str!("../templates/staff_call_batch.html"),
             include_str!("../templates/staff_item_batches.html"),
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),

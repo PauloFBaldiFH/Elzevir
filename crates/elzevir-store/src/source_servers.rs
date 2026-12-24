@@ -2,11 +2,13 @@
 //! The list of servers records are copied from (docs/specs/catalog/copy-cataloging.md,
 //! section 1).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::drafts::DraftField;
-use elzevir_app::source_health::{Health, Heard, Misconfigured, PauseReason, Standing};
+use elzevir_app::source_health::{
+    DaySums, Health, Heard, KEPT_DAYS, Misconfigured, PauseReason, Standing,
+};
 use elzevir_app::source_servers::{
     Brought, PasswordState, QuerySettings, RecordCharset, RecordSyntax, ServerAccess,
     ServerCommand, ServerEntry, ServerError, ServerId, ServerLogin, ServerOutput, ServerRecords,
@@ -15,6 +17,7 @@ use elzevir_app::source_servers::{
 };
 use elzevir_app::staff::{Permission, StaffId};
 use jiff::Timestamp;
+use jiff::civil::Date;
 use rusqlite::{Connection, OpenFlags, OptionalExtension, Row, named_params, params, types::Type};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
@@ -206,7 +209,8 @@ fn edit(db: &Connection, id: ServerId, entry: &ServerEntry) -> Result<ServerOutp
     Ok(ServerOutput::Saved { id, row_version })
 }
 
-/// Runs `sql` with the columns of `entry`, and writes its search fields and its login.
+/// Runs `sql` with the columns of `entry`, and writes its search fields, its login and its
+/// exception.
 fn write(
     db: &Connection,
     sql: &str,
@@ -264,6 +268,16 @@ fn write(
             "INSERT INTO source_server_logins (server_id, group_name, login, password, file)
              VALUES (?1, ?2, ?3, ?4, ?5)",
             params![id, entry.login.group, entry.login.name, password, file],
+        )?;
+    }
+    db.execute(
+        "DELETE FROM source_server_own_network WHERE server_id = ?1",
+        [id],
+    )?;
+    if entry.own_network {
+        db.execute(
+            "INSERT INTO source_server_own_network (server_id) VALUES (?1)",
+            [id],
         )?;
     }
     Ok((ServerId(id), row_version))
@@ -331,9 +345,6 @@ fn step_over(db: &Connection, id: ServerId, step: Step) -> Result<ServerOutput, 
     Ok(ServerOutput::Moved)
 }
 
-/// Days the sums are kept (item 21).
-const KEPT_DAYS: i64 = 90;
-
 /// Keeps how one server is after a search, unless the list lost it meanwhile.
 fn hear(db: &Connection, heard: &Heard) -> rusqlite::Result<()> {
     let Heard {
@@ -370,6 +381,9 @@ fn hear(db: &Connection, heard: &Heard) -> rusqlite::Result<()> {
                 health.slower_until.map(|at| at.to_string()),
             ],
         )?;
+    }
+    if sums.asked() == 0 {
+        return Ok(());
     }
     db.execute(
         "INSERT INTO source_server_days (server_id, day, answered, no_name, no_connection,
@@ -452,6 +466,20 @@ fn read_health(row: &Row<'_>) -> rusqlite::Result<(ServerId, Health)> {
         at("slower_until")?,
     );
     Ok((ServerId(row.get("server_id")?), health))
+}
+
+fn read_day(row: &Row<'_>) -> rusqlite::Result<(Date, DaySums)> {
+    let day: String = row.get("day")?;
+    let sums = DaySums {
+        answered: row.get("answered")?,
+        no_name: row.get("no_name")?,
+        no_connection: row.get("no_connection")?,
+        no_answer: row.get("no_answer")?,
+        blocked: row.get("blocked")?,
+        asked_for_less: row.get("asked_for_less")?,
+        answered_in: u64::try_from(row.get::<_, i64>("answered_in")?).unwrap_or_default(),
+    };
+    Ok((day.parse().map_err(|_| unknown("day"))?, sums))
 }
 
 fn mark(
@@ -544,11 +572,14 @@ fn read(db: &Connection) -> rusqlite::Result<Vec<SourceServer>> {
             .insert(row.get(1)?, row.get(2)?);
     }
     let mut logins = logins(db)?;
+    let own_network = on_own_network(db)?;
     db.prepare_cached("SELECT * FROM source_servers ORDER BY position, id")?
         .query_map([], |row| {
             let id = row.get("id")?;
             let login = logins.remove(&id).unwrap_or_default();
-            server(row, id, fields.remove(&id).unwrap_or_default(), login)
+            let mut server = server(row, id, fields.remove(&id).unwrap_or_default(), login)?;
+            server.entry.own_network = own_network.contains(&id);
+            Ok(server)
         })?
         .collect()
 }
@@ -577,6 +608,17 @@ fn logins(db: &Connection) -> rusqlite::Result<BTreeMap<i64, ServerLogin>> {
         Ok((row.get(0)?, login))
     })?
     .collect()
+}
+
+/// The servers that may be on the library's own network (item 22), in a database that may be
+/// of the version before the table.
+fn on_own_network(db: &Connection) -> rusqlite::Result<BTreeSet<i64>> {
+    if !has_table(db, "source_server_own_network")? {
+        return Ok(BTreeSet::new());
+    }
+    db.prepare_cached("SELECT server_id FROM source_server_own_network")?
+        .query_map([], |row| row.get(0))?
+        .collect()
 }
 
 fn has_table(db: &Connection, name: &str) -> rusqlite::Result<bool> {
@@ -626,6 +668,7 @@ fn server(
             country: row.get("country")?,
             state: named(row, "state", ServerState::from_name)?,
             login,
+            own_network: false,
         },
     })
 }
@@ -690,6 +733,18 @@ impl SourceServers for ElzevirStore {
                 db.prepare_cached("SELECT * FROM source_server_health")?
                     .query_map([], read_health)?
                     .collect()
+            })
+            .map_err(|_: rusqlite::Error| ServerError::Unavailable)
+    }
+
+    fn days(&self, server: ServerId) -> Result<Vec<(Date, DaySums)>, ServerError> {
+        self.readers()
+            .read(|db| {
+                db.prepare_cached(
+                    "SELECT * FROM source_server_days WHERE server_id = ?1 ORDER BY day DESC",
+                )?
+                .query_map([server.0], read_day)?
+                .collect()
             })
             .map_err(|_: rusqlite::Error| ServerError::Unavailable)
     }

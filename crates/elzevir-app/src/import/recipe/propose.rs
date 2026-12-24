@@ -11,10 +11,13 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use super::{
-    Decision, ForeignKey, MAX_FOREIGN_KEYS, PENDING, Recipe, RecipeError,
+    Chosen, Decision, ForeignKey, KeyProblem, MAX_FOREIGN_KEYS, PENDING, Recipe, RecipeError,
     convert::{Staged, member, recipe},
 };
-use crate::import::evidence::keys::{Assessment, Inventory, Pair, pass};
+use crate::import::{
+    evidence::keys::{Assessment, Inventory, Pair, pass},
+    relations::Cardinality,
+};
 
 /// Why a candidate pair did not become a foreign key.
 #[derive(Serialize, Debug, Clone, Copy, PartialEq, Eq)]
@@ -70,6 +73,86 @@ pub struct WithOrphans {
     pub first_orphan: Option<u64>,
 }
 
+/// One parent that an ambiguous child key may refer to, with the
+/// inventory's own evidence (ADR 0036, spec "Choosing among alternatives").
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct Alternative {
+    /// One-based parent member.
+    pub parent: usize,
+    /// Parent positions, aligned with the child's columns.
+    pub key: Vec<usize>,
+    /// Child rows whose value one parent row holds.
+    pub matched: u64,
+    /// Child rows whose value no parent holds.
+    pub orphans: u64,
+    /// Distinct child values no parent holds.
+    pub orphan_values: u64,
+    /// Overlap weight in centibits, when the pair was weighed.
+    pub weight: Option<u64>,
+    /// Cardinality, when the parent key is unique.
+    pub cardinality: Option<Cardinality>,
+    /// Whether other parents hold the same values.
+    pub competing: bool,
+}
+
+/// A child key that key discovery left ambiguous, with every parent it may
+/// refer to, heaviest first. Nothing of it is written until chosen.
+#[derive(Serialize, Debug, Clone, PartialEq, Eq)]
+pub struct Alternatives {
+    /// One-based child member.
+    pub member: usize,
+    /// Child positions, in comparison order.
+    pub columns: Vec<usize>,
+    /// Child rows with a nonblank reference.
+    pub nonblank: u64,
+    /// Distinct nonblank child values.
+    pub distinct: u64,
+    /// The parents on offer.
+    pub options: Vec<Alternative>,
+}
+
+/// The operator's choice of one offered parent for one child key.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Choice {
+    /// One-based child member.
+    pub member: usize,
+    /// Child positions, as offered.
+    pub columns: Vec<usize>,
+    /// One-based parent member.
+    pub parent: usize,
+    /// Parent positions, as offered.
+    pub key: Vec<usize>,
+}
+
+impl std::str::FromStr for Choice {
+    type Err = String;
+
+    /// Reads `member:column[+column...]=member:column[+column...]`, the
+    /// child key and then the parent key, in proposal numbering.
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let side = |side: &str| -> Option<(usize, Vec<usize>)> {
+            let (member, columns) = side.split_once(':')?;
+            let columns = columns
+                .split('+')
+                .map(|column| column.parse().ok())
+                .collect::<Option<Vec<usize>>>()?;
+            Some((member.parse().ok()?, columns))
+        };
+        let parsed = text
+            .split_once('=')
+            .and_then(|(child, parent)| Some((side(child)?, side(parent)?)));
+        let Some(((member, columns), (parent, key))) = parsed else {
+            return Err("a choice is CHILD=PARENT, each member:column[+column]".into());
+        };
+        Ok(Self {
+            member,
+            columns,
+            parent,
+            key,
+        })
+    }
+}
+
 /// A proposed draft and what the operator still chooses.
 #[derive(Serialize, Debug)]
 pub struct Proposal {
@@ -81,6 +164,8 @@ pub struct Proposal {
     pub unwritten: Vec<Unwritten>,
     /// References with orphans for the operator to confirm or leave out.
     pub with_orphans: Vec<WithOrphans>,
+    /// Ambiguous child keys and their parents, for the operator to choose.
+    pub alternatives: Vec<Alternatives>,
 }
 
 impl Proposal {
@@ -91,7 +176,7 @@ impl Proposal {
     pub fn keep_primary(&mut self, candidate: &PrimaryCandidate) -> Result<(), RecipeError> {
         let refused = RecipeError::Key {
             member: candidate.member,
-            problem: super::KeyProblem::Primary,
+            problem: KeyProblem::Primary,
         };
         if !self.primary_candidates.contains(candidate) {
             return Err(refused);
@@ -105,6 +190,55 @@ impl Proposal {
             return Err(refused);
         };
         member.primary_key = Some(candidate.columns.clone());
+        draft.validate()?;
+        self.recipe = draft;
+        Ok(())
+    }
+
+    /// Writes one offered alternative into the draft as a foreign key
+    /// marked as chosen by a person.
+    /// # Errors
+    /// Refuses a reference that was not offered, a second reference for a
+    /// child key already chosen, and one that makes the draft invalid, such
+    /// as a member past its limit of foreign keys; the draft stays as it was.
+    pub fn choose(&mut self, choice: &Choice) -> Result<(), RecipeError> {
+        let refused = |problem| RecipeError::Key {
+            member: choice.member,
+            problem,
+        };
+        let offered = self.alternatives.iter().any(|alternatives| {
+            alternatives.member == choice.member
+                && alternatives.columns == choice.columns
+                && alternatives
+                    .options
+                    .iter()
+                    .any(|option| option.parent == choice.parent && option.key == choice.key)
+        });
+        if !offered {
+            return Err(refused(KeyProblem::NotOffered));
+        }
+        let mut draft = self.recipe.clone();
+        let Some(member) = choice
+            .member
+            .checked_sub(1)
+            .and_then(|index| draft.source.members.get_mut(index))
+        else {
+            return Err(refused(KeyProblem::NotOffered));
+        };
+        let foreign = member.foreign_keys.get_or_insert_with(Vec::new);
+        if foreign
+            .iter()
+            .any(|reference| reference.columns == choice.columns)
+        {
+            return Err(refused(KeyProblem::AlreadyChosen));
+        }
+        foreign.push(ForeignKey {
+            columns: choice.columns.clone(),
+            member: choice.parent,
+            key: choice.key.clone(),
+            orphans: None,
+            chosen: Some(Chosen::Person),
+        });
         draft.validate()?;
         self.recipe = draft;
         Ok(())
@@ -135,6 +269,7 @@ pub fn propose(
         return Err(RecipeError::Engine);
     }
     let with_orphans = with_orphans(inventories);
+    let alternatives = alternatives(inventories);
     let candidates: Vec<&Pair> = inventories
         .iter()
         .flat_map(|inventory| &inventory.pairs)
@@ -147,6 +282,7 @@ pub fn propose(
             member: pair.parent.member,
             key: pair.parent.components().collect(),
             orphans: None,
+            chosen: None,
         };
         let found = parents
             .entry((pair.child.member, reference.columns.clone()))
@@ -218,6 +354,7 @@ pub fn propose(
         primary_candidates,
         unwritten,
         with_orphans,
+        alternatives,
     })
 }
 
@@ -237,6 +374,71 @@ fn with_orphans(inventories: &[Inventory]) -> Vec<WithOrphans> {
             nonblank: pair.child.rows.saturating_sub(pair.child.blank),
             distinct: pair.child.distinct,
             first_orphan: pair.first_orphan,
+        })
+        .collect()
+}
+
+/// Child keys whose pairs are all `ambiguous`, each with its parents, the
+/// heaviest first (ADR 0036). A key with a `candidate` or a
+/// `candidate_with_orphans` pair already has its proposal elsewhere.
+fn alternatives(inventories: &[Inventory]) -> Vec<Alternatives> {
+    let pairs = || inventories.iter().flat_map(|inventory| &inventory.pairs);
+    let child = |pair: &Pair| {
+        (
+            pair.child.member,
+            pair.child.components().collect::<Vec<_>>(),
+        )
+    };
+    let settled: Vec<_> = pairs()
+        .filter(|pair| {
+            matches!(
+                pair.assessment,
+                Assessment::Candidate | Assessment::CandidateWithOrphans
+            )
+        })
+        .map(child)
+        .collect();
+    let mut keys: BTreeMap<(usize, Vec<usize>), Alternatives> = BTreeMap::new();
+    for pair in pairs().filter(|pair| matches!(pair.assessment, Assessment::Ambiguous)) {
+        let (member, columns) = child(pair);
+        if settled.iter().any(|(m, c)| *m == member && *c == columns) {
+            continue;
+        }
+        let option = Alternative {
+            parent: pair.parent.member,
+            key: pair.parent.components().collect(),
+            matched: pair.matched,
+            orphans: pair.orphans,
+            orphan_values: pair.orphan_values,
+            weight: pair.weight,
+            cardinality: pair.cardinality,
+            competing: pair.competing,
+        };
+        let entry = keys
+            .entry((member, columns.clone()))
+            .or_insert_with(|| Alternatives {
+                member,
+                columns,
+                nonblank: pair.child.rows.saturating_sub(pair.child.blank),
+                distinct: pair.child.distinct,
+                options: Vec::new(),
+            });
+        if !entry
+            .options
+            .iter()
+            .any(|known| known.parent == option.parent && known.key == option.key)
+        {
+            entry.options.push(option);
+        }
+    }
+    keys.into_values()
+        .map(|mut alternatives| {
+            alternatives.options.sort_by(|a, b| {
+                b.weight
+                    .cmp(&a.weight)
+                    .then_with(|| (a.parent, &a.key).cmp(&(b.parent, &b.key)))
+            });
+            alternatives
         })
         .collect()
 }

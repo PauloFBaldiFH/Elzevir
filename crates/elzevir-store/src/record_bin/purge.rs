@@ -118,6 +118,7 @@ fn empty(connection: &Connection, deletion: i64) -> rusqlite::Result<()> {
     )?;
     crate::call_batches::forget(connection, deletion)?;
     crate::kept_numbers::forget(connection, deletion)?;
+    crate::spine_labels::forget(connection, deletion)?;
     for (kind, also) in [
         (EntityKind::Hub, ""),
         (EntityKind::Work, ""),
@@ -125,6 +126,7 @@ fn empty(connection: &Connection, deletion: i64) -> rusqlite::Result<()> {
         (EntityKind::Item, ", statements = '[]'"),
     ] {
         crate::record_batches::forget(connection, kind, table(kind), deletion)?;
+        crate::import_register::forget(connection, kind, table(kind), deletion)?;
         connection.execute(
             &format!(
                 "UPDATE {} SET image = NULL,

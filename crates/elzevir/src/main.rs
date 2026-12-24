@@ -93,6 +93,7 @@ mod logging;
 mod managed_restore;
 mod managed_tools;
 mod memory;
+mod notice_languages;
 mod notice_mail;
 mod notice_phone;
 mod notice_telegram;
@@ -174,6 +175,7 @@ use elzevir_search::{
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig};
 use elzevir_web_templates::I18n;
+use notice_languages::NoticeLanguages;
 
 /// Elzevir library system.
 #[derive(Parser)]
@@ -993,6 +995,7 @@ fn with_patron_account(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
         .with_policy_answers(Arc::clone(store) as _)
         .with_own_enrolments(Arc::clone(store) as _)
         .with_patron_batches(Arc::clone(store) as _)
+        .with_call_batches(Arc::clone(store) as _)
         .with_own_passwords(Arc::clone(store) as _)
         .with_account_messages(Arc::clone(store) as _)
 }
@@ -1321,11 +1324,12 @@ impl Background {
         (instance, control): (&str, &shutdown::Control),
     ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
         let t = Arc::new(language_bundle(language)?);
+        let spoken = Arc::new(NoticeLanguages::of(language_bundle(language)?)?);
         let mut runs = works.spawn(runtime);
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
-                (mail, Arc::clone(&t), self.time_zone.clone()),
+                (mail, Arc::clone(&spoken), self.time_zone.clone()),
                 instance.to_owned(),
                 control.receiver(),
             )));
@@ -1348,7 +1352,7 @@ impl Background {
         }
         runs.push(runtime.spawn(notice_phone::run(
             Arc::clone(store),
-            (self.phone, t, self.time_zone),
+            (self.phone, spoken, self.time_zone),
             instance.to_owned(),
             control.receiver(),
         )));

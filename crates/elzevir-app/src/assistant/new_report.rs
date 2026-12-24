@@ -5,6 +5,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_domain::acquisitions::totals::FundValues;
 use elzevir_domain::catalog::Money;
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -190,7 +191,10 @@ pub(super) fn parts(tools: &Toolbox<'_>, asked: &Described) -> Outcome {
     let mut made = Vec::with_capacity(asked.rows.len());
     for id in &asked.rows {
         let entity = id.entity();
-        if let Some(needed) = entity.needs.filter(|one| !side.permissions.contains(one)) {
+        let open = entity.needs.is_empty()
+            || (entity.needs.iter()).any(|one| side.permissions.contains(one));
+        // Any of them opens it, so the first is the one to ask for.
+        if let Some(needed) = entity.needs.first().filter(|_| !open) {
             made.push(json!({ "rows": entity.name, "needs_the_permission": needed.as_str() }));
             continue;
         }
@@ -216,7 +220,7 @@ const fn typed(kind: Kind) -> &'static str {
         Kind::Text | Kind::CallNumber => "text",
         Kind::Date => "day",
         Kind::Moment => "day and time",
-        Kind::Money => "amount",
+        Kind::Money | Kind::Price => "amount",
         Kind::YesNo => "yes or no",
         Kind::Coded(_) | Kind::Fixed(_) => "choice",
     }
@@ -380,9 +384,12 @@ fn allowed(
         report,
         answers: &answers,
         today,
+        // Nothing is read, so how a fund adds up makes no difference.
+        funds: FundValues::default(),
     };
     let access = Access {
         branches: &[],
+        funds: &[],
         permissions,
     };
     match compile(filled, access) {
