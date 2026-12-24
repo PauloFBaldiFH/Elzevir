@@ -105,6 +105,24 @@ pub struct PatronRecipeReview {
     pub proposal: Option<PatronProposalNotes>,
 }
 
+/// What the operator asks of a catalog proposal: the subject member and
+/// the alternatives chosen (ADR 0036, spec "Choosing among alternatives").
+pub struct ProposeRequest {
+    /// One-based member, in the proposal's order, whose rows describe the catalog.
+    pub subject: usize,
+    /// Alternatives the operator chose, applied in order.
+    pub choices: Vec<super::recipe::propose::Choice>,
+}
+
+/// A catalog proposal for a source set, with the members it numbers.
+#[derive(Serialize)]
+pub struct CatalogProposal {
+    /// The staged position of each proposal member, in proposal order.
+    pub positions: Vec<usize>,
+    /// The draft and what the operator still chooses.
+    pub proposal: super::recipe::propose::Proposal,
+}
+
 /// What a proposed patron draft wrote and what the operator may still
 /// choose, shown beside its review. Names positions, never a cell.
 #[derive(Serialize)]
@@ -288,6 +306,9 @@ pub struct Completion {
     pub refusals: Vec<Refusal>,
     /// Cleanup or interruption error, if the batch was retained.
     pub error: Option<String>,
+    /// The number by which the import can be undone; none when nothing entered
+    /// (docs/specs/catalog/undoing-an-import.md, items 4 and 5).
+    pub import: Option<elzevir_domain::catalog::BatchId>,
 }
 
 /// How an edit changes the source format selection.
@@ -328,6 +349,10 @@ pub enum BatchCommand {
     /// Propose a patron draft for a set captured for patrons, then rehearse
     /// and keep it like a posted recipe.
     PatronPropose(String, u64),
+    /// Propose a catalog draft from key discovery on every delimited
+    /// member, with the operator's choices among alternatives. Nothing is
+    /// stored.
+    Propose(String, u64, Box<ProposeRequest>),
     /// Review, or with a stamp confirm, the next page a recipe's patron
     /// member writes.
     PatronWrite(
@@ -431,6 +456,8 @@ pub enum BatchReply {
     RecipeWrite(Box<super::recipe::write::PageReview>),
     /// A patron-set recipe's rehearsal against the source set.
     PatronRecipe(Box<SourceReview<PatronRecipeReview>>),
+    /// A catalog draft proposed for the source set.
+    Proposal(Box<SourceReview<CatalogProposal>>),
     /// The next patron page, or the page just written.
     PatronWrite(Box<super::recipe::patron_write::PatronPageReply>),
     /// Canonical bytes of the recipe last rehearsed against a batch.

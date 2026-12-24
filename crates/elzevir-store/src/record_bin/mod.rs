@@ -173,6 +173,21 @@ pub(crate) fn image_now(
     })
 }
 
+/// The whole image of `block`, which is in the catalog.
+pub(crate) fn whole_now(
+    connection: &Connection,
+    block: EntityRef,
+) -> Result<EntityImage, StoreError> {
+    Ok(match block.entity {
+        EntityKind::Hub => EntityImage::Hub(hub_now(connection, HubId(block.id))?),
+        EntityKind::Work => EntityImage::Work(Box::new(work_now(connection, WorkId(block.id))?)),
+        EntityKind::Instance => {
+            EntityImage::Instance(Box::new(instance_now(connection, InstanceId(block.id))?))
+        }
+        EntityKind::Item => EntityImage::Item(Box::new(image::item(connection, ItemId(block.id))?)),
+    })
+}
+
 /// The image of `hub`, which is in the catalog.
 pub(crate) fn hub_now(connection: &Connection, hub: HubId) -> Result<HubImage, StoreError> {
     image::hub(connection, hub)
