@@ -38,7 +38,7 @@ Os registros técnicos diários têm eventos e contagens, nunca nomes, buscas ou
 
 A biblioteca usa esses dados para emprestar, controlar reservas e multas, enviar avisos e manter o catálogo. O Elzevir não os usa para propaganda nem para traçar perfis, e não os vende.
 
-**Cookies.** O Elzevir usa apenas os cookies necessários para entrar na conta e proteger os formulários. O navegador também lembra escolhas de exibição, como o tema claro ou escuro. Não há cookies de rastreamento.
+**Cookies.** O Elzevir usa apenas os cookies necessários para entrar na conta e proteger os formulários. O navegador também lembra escolhas de exibição, como o tema claro ou escuro e, por um ano, o idioma escolhido no catálogo online; o servidor não guarda essa escolha. Não há cookies de rastreamento.
 
 ## O que sai do computador da biblioteca
 

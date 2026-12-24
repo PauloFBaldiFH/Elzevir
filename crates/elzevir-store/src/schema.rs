@@ -1301,9 +1301,30 @@ const MIGRATIONS: &[&str] = &[
     include_str!("gifts.sql"),
     // 308: the history of the tasks the server runs by itself (tasks.md, items 5 to 12).
     include_str!("task_runs.sql"),
-    // 309: the batches that apply call numbers to many Items (call-number.md, section 43).
+    // 309: the lost Items, few among many, so the count of overdue loans takes theirs off
+    // without looking up the Item of each loan (docs/performance/t-med-05-volume.md).
+    "CREATE INDEX IF NOT EXISTS items_lost ON items (id) WHERE lost <> 0;",
+    // 310: the second copy of a title, holds filled at check-in and what may be held
+    // (desk-exceptions.md, item 33; holds.md, items 6a and 14a), columns added by
+    // `circulation_settings::add_several_copies_column`,
+    // `circulation_settings::add_fill_holds_column`,
+    // `circulation_settings::add_hold_subject_columns`.
+    "",
+    // 311: the choices about staff accounts (policy-choices.md, item 42).
+    include_str!("staff_settings.sql"),
+    // 312: the message to who renewed their own enrolment (self-renewal.md, item 13).
+    include_str!("enrolment_renewed_notice.sql"),
+    // 313: the languages of the OPAC and where it shows the choice (language.md, item 15),
+    // columns added by `appearance::add_language_columns` when missing.
+    "SELECT 1;",
+    // 314: the permission of the tasks (tasks.md, item 20), to who has the installation's.
+    include_str!("task_permission.sql"),
+    // 315: the term, the warning and the keeping of claims (return-claims.md), columns added
+    // by `circulation_settings::add_return_claim_days_columns` when missing.
+    "SELECT 1;",
+    // 316: the batches that apply call numbers to many Items (call-number.md, section 43).
     include_str!("call_batches.sql"),
-    // 310: the call numbers the library keeps as they are (call-number.md, section 44).
+    // 317: the call numbers the library keeps as they are (call-number.md, section 44).
     include_str!("kept_numbers.sql"),
 ];
 
@@ -1494,6 +1515,14 @@ const CATEGORY_AGES_VERSION: i64 = 302;
 const MONEY_CHOICES_VERSION: i64 = 304;
 /// The version that adds the choice of changing the category by age.
 const AGE_MOVE_VERSION: i64 = 306;
+/// The migration that adds the second copy of a title, holds filled at check-in and what may be held.
+const HOLD_SUBJECTS_VERSION: i64 = 310;
+/// The version that lets notices tell of an enrolment the patron renewed.
+const RENEWED_NOTICE_VERSION: i64 = 312;
+/// The migration of the languages of the OPAC (W4-10).
+const OPAC_LANGUAGES_VERSION: i64 = 313;
+/// The migration of the term, the warning and the keeping of those claims (W3-19).
+const RETURN_CLAIM_DAYS_VERSION: i64 = 315;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1583,13 +1612,15 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 }
 
 /// The migrations that rebuild `notices`: for the decisions on purchase suggestions, for
-/// the alerts of new serial issues, and for the end of an enrolment.
-const NOTICE_REBUILDS: [i64; 5] = [
+/// the alerts of new serial issues, for the end of an enrolment and for its renewal by the
+/// patron.
+const NOTICE_REBUILDS: [i64; 6] = [
     132,
     177,
     ENROLMENT_NOTICE_VERSION,
     EVENT_NOTICES_VERSION,
     PATRON_CHOICES_VERSION,
+    RENEWED_NOTICE_VERSION,
 ];
 
 fn migrate_range(
@@ -1747,6 +1778,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         RETURN_CLAIMS_VERSION => {
             crate::circulation_settings::add_return_claim_columns(connection)?;
         }
+        RETURN_CLAIM_DAYS_VERSION => {
+            crate::circulation_settings::add_return_claim_days_columns(connection)?;
+        }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
@@ -1797,6 +1831,12 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
             crate::circulation_settings::add_auto_credits_column(connection)?;
         }
         AGE_MOVE_VERSION => crate::circulation_settings::add_age_move_column(connection)?,
+        HOLD_SUBJECTS_VERSION => {
+            crate::circulation_settings::add_several_copies_column(connection)?;
+            crate::circulation_settings::add_fill_holds_column(connection)?;
+            crate::circulation_settings::add_hold_subject_columns(connection)?;
+        }
+        OPAC_LANGUAGES_VERSION => crate::appearance::add_language_columns(connection)?,
         _ => {}
     }
     Ok(())
