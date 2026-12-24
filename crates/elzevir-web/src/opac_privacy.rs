@@ -126,6 +126,8 @@ struct Own {
     erasure: Option<OwnErasure>,
     /// Where the library's policy is answered, while patrons are asked.
     policy: Option<&'static str>,
+    /// The library lets patrons correct their details in the account.
+    corrects: bool,
 }
 
 /// The "Erase my data" part (items 79 to 82).
@@ -183,7 +185,7 @@ fn view(state: &AppState, csrf: &str, own: &Own, said: Said, status: StatusCode)
             .iter()
             .map(|openings| month(t, openings))
             .collect(),
-        corrects: state.inner.config.patron_details.is_some() && state.details.is_some(),
+        corrects: own.corrects,
         erasure: own.erasure.as_ref().map(|own| erasure(state, own, &said)),
         error: said.download,
         forget_error: said.forget,
@@ -199,6 +201,11 @@ async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
     let Some(accounts) = state.accounts.clone() else {
         return Err(StatusCode::NOT_FOUND.into_response());
     };
+    let corrects = state.details.is_some()
+        && match crate::policy_in_force::read_opac(state).await {
+            Ok(policy) => policy.patron_details().value,
+            Err(status) => return Err(status.into_response()),
+        };
     let erasures = state.erasures.clone();
     let read = move || {
         let Some(document) = accounts.own_data(patron)? else {
@@ -215,6 +222,7 @@ async fn own_data(state: &AppState, patron: PatronId) -> Result<Own, Response> {
             document,
             erasure,
             policy: crate::policy_consent::on_account(state, patron).await.link,
+            corrects,
         }),
         Ok(Ok(None)) => Err(no_store(crate::opac::not_found(state))),
         Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),

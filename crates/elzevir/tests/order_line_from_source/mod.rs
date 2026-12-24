@@ -39,7 +39,8 @@ fn sru_with(answer: String) -> String {
     url
 }
 
-/// The library of the other tests with two sources: one that answers and one that does not.
+/// The library of the other tests with two sources: one that answers and one that does not,
+/// with time for Windows, which takes two seconds to say that a port is closed.
 fn with_sources(data: &Path) -> BasketId {
     with_answers_of(data, &sru())
 }
@@ -56,7 +57,7 @@ fn with_answers_of(data: &Path, url: &str) -> BasketId {
             "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{url}\"\nown_network = true\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n\
              [[draft_sources]]\nname = \"Fechada\"\nkind = \"sru\"\nurl = \"{closed_url}\"\nown_network = true\n\
-             timeout_seconds = 2\n"
+             timeout_seconds = 20\n"
         ),
     )
     .unwrap();

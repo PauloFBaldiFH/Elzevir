@@ -47,6 +47,17 @@ A library writes "Ed. Atica" in 500 records and wants "Ática"; a donation of 30
 24. **The audit log** has a line for the opening, with the change, and one for each slice, with the number of the batch and the records.
 25. The button "Undo" of the last save ([undo](undo.md)) does not follow a batch: a batch is undone by its number. A save made before the batch can still be undone where the batch did not touch the same part.
 
+### The screen (PR 2)
+
+26. **Its own page**, `/equipe/acervo/registros/lote`, in the registry of staff screens, for whoever may catalog. The list of titles reaches it with the families selected ("Change a property"), from the bar of the selection, and with everything a search found or a saved list holds, from the strip above the list. The address says which: the heads selected, or the search or the list itself with `busca=1`. Opened with none, it says how to choose the records.
+27. **Which records.** The Works or the Instances of those families, as the property belongs to one or to the other. Of a search, only the Instances it found and their Works, and never a part of a family the search left out. The page says how many there are. More than 5,000 are refused with the count, and nothing is cut in silence.
+28. **What to change:** the property, with the names of the record form, in alphabetical order; then the action, of the five of items 10 to 14 that the property takes; then the value, in the field the record form has for it. "Shown to the public" is one of the choices, for Instances. Changing the property draws the fields again and keeps the records.
+29. **The preview.** "See what changes" writes nothing. It says how many records change, how many are already right and how many are left out, by reason, and shows the first 50 that change, each with its title and what the property says before and after. `Enter` in a field asks for it, as `Ctrl+Enter` does, because it only counts; the focus goes to the preview, and typing again takes the preview away. The function is the one of the writer (item 18).
+30. **The button** says the number of records, "Change 480 records". It sends the records with the versions the preview read. When what was asked no longer counts the same, because a record changed, came or went in the meantime, nothing is written, the answer is 409 and the preview is drawn again with the new count.
+31. **The result** is a page of its own, `/equipe/acervo/registros/lote/{number}`: the number of the batch, who and when, what was asked, how many changed, how many were already right, and every record left out with its reason and a link to it. It reads the register, so it opens again later. A batch that stopped midway says so, and how many records it had not reached or were already right.
+32. When no record would change, the preview says it and has no button.
+33. A form left with something typed warns before it is lost.
+
 ## 2. Origin in Koha
 
 - `tools/batch_record_modification.pl`, with `C4/MarcModificationTemplates.pm`: a template is a list of actions on MARC fields (delete, add new, update existing or add new, move, copy, copy and replace), each with a substitution by regular expression and a condition on another field. The records come from a list of numbers or a list; the preview is of one record at a time; it runs as a background job (`BatchUpdateBiblio`), one record after another, and cannot be undone.

@@ -529,10 +529,16 @@ async fn trial(
             items: &*state.inner.staff_ports.items,
             tables: &tables,
         };
-        crate::items::tried(&from, &profile, &barcode)
+        let answer = crate::items::tried(&from, &profile, &barcode)?;
+        Ok::<_, ()>(answer.map(|answer| {
+            let label = answer
+                .proposed
+                .map(|(item, number)| crate::items::label_with(&state, item, &number));
+            serde_json::json!({"said": answer.said, "label": label})
+        }))
     });
     match read.await {
-        Ok(Ok(Ok(said))) => said.into_response(),
+        Ok(Ok(Ok(answer))) => axum::Json(answer).into_response(),
         Ok(Ok(Err(why))) => (StatusCode::UNPROCESSABLE_ENTITY, why).into_response(),
         _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }

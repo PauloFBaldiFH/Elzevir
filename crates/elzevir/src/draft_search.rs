@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::io::{self, Read, Write};
-use std::net::{Shutdown, SocketAddr, TcpStream, ToSocketAddrs};
+use std::net::{SocketAddr, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError, mpsc};
 use std::time::{Duration, Instant};
@@ -14,7 +14,7 @@ use clap::Args;
 use elzevir_app::authority_sources::{AuthorityDraft, AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{DraftQuery, DraftSource, SourceOutcome, SourceResult, TypedQuery};
 use elzevir_app::server_test::{ServerTest, ServerTester, TestStep};
-use elzevir_app::source_search::{AskedServer, Listener, Open, SearchEvent, Stop, limit_of};
+use elzevir_app::source_search::{AskedServer, Listener, SearchEvent, Stop, limit_of};
 use elzevir_app::source_servers::{
     ServerEntry, ServerId, ServerPassword, ServerRecords, ServerState, is_public,
 };
@@ -35,6 +35,7 @@ use crate::config;
 use crate::http_client::agent;
 use crate::logging::{self, Event};
 use crate::source_directory::{self, Directory};
+use crate::stoppable::{Connection, agent_until, remaining};
 
 /// `elzevir draft-search`.
 #[derive(Args)]
@@ -264,8 +265,6 @@ pub(crate) struct HttpTransport {
     agent: ureq::Agent,
     /// Connects only to public addresses.
     public: ureq::Agent,
-    /// What closes its connections when the search it serves stops.
-    _open: Option<Open>,
 }
 
 impl HttpTransport {
@@ -279,22 +278,15 @@ impl HttpTransport {
         Self {
             agent: ureq::Agent::new_with_config(config.clone()),
             public: public_agent(config.clone()),
-            _open: None,
         }
     }
 
-    /// One like it for a single search, whose connections `stop` closes
+    /// One like it for a single search, whose connections end with `stop`
     /// (docs/specs/catalog/copy-cataloging.md, item 15a).
     fn for_search(&self, stop: &Stop) -> Self {
-        let own = Self::of(self.agent.config());
-        let (agent, public) = (own.agent.clone(), own.public.clone());
-        let close = move || {
-            agent.shutdown();
-            public.shutdown();
-        };
         Self {
-            _open: Some(stop.on_stop(close)),
-            ..own
+            agent: agent_until(stop, &self.agent, DefaultResolver::default()),
+            public: agent_until(stop, &self.public, PublicOnly::default()),
         }
     }
 }
@@ -507,7 +499,7 @@ fn unanswered(error: &ureq::Error) -> TransportError {
 }
 
 /// Plain TCP connections to Z39.50 servers, without TLS (cliente-z3950.md, item 24).
-/// Its connections close when the search they serve stops.
+/// Its connections end when the search they serve stops.
 #[derive(Default)]
 pub(crate) struct TcpDialer {
     stop: Stop,
@@ -553,20 +545,8 @@ impl ServerTester for Tester {
 /// A TCP connection whose every read and write must end before the conversation's
 /// deadline.
 pub(crate) struct DeadlineStream {
-    stream: TcpStream,
+    connection: Connection,
     deadline: Instant,
-    /// What closes it when the search stops.
-    _open: Open,
-}
-
-/// The time left before `deadline`, or a time-out error once it has passed.
-fn remaining(deadline: Instant) -> io::Result<Duration> {
-    let left = deadline.saturating_duration_since(Instant::now());
-    if left.is_zero() {
-        Err(io::ErrorKind::TimedOut.into())
-    } else {
-        Ok(left)
-    }
 }
 
 /// What `lookup` finds, or a time-out error at `deadline`. The system's name lookup takes no
@@ -601,45 +581,27 @@ impl Dialer for TcpDialer {
         by: Instant,
         deadline: Instant,
     ) -> io::Result<DeadlineStream> {
-        let mut last = io::Error::from(io::ErrorKind::NotFound);
-        for address in addresses {
-            match TcpStream::connect_timeout(address, remaining(by)?) {
-                Ok(stream) => {
-                    let socket = stream.try_clone()?;
-                    let close = move || {
-                        // One already gone needs no closing.
-                        socket.shutdown(Shutdown::Both).unwrap_or_default();
-                    };
-                    return Ok(DeadlineStream {
-                        _open: self.stop.on_stop(close),
-                        stream,
-                        deadline,
-                    });
-                }
-                Err(error) => last = error,
-            }
-        }
-        Err(last)
+        Ok(DeadlineStream {
+            connection: Connection::open(addresses, by, &self.stop)?,
+            deadline,
+        })
     }
 }
 
 impl Read for DeadlineStream {
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
-        self.stream
-            .set_read_timeout(Some(remaining(self.deadline)?))?;
-        self.stream.read(buffer)
+        self.connection.read(buffer, Some(self.deadline))
     }
 }
 
 impl Write for DeadlineStream {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        self.stream
-            .set_write_timeout(Some(remaining(self.deadline)?))?;
-        self.stream.write(bytes)
+        self.connection.write(bytes, Some(self.deadline))
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        self.stream.flush()
+        // Nothing is kept back here.
+        Ok(())
     }
 }
 
@@ -1118,6 +1080,7 @@ mod tests {
             let mut open: Vec<_> = (0..2)
                 .map(|_| connections.recv_timeout(limit).unwrap())
                 .collect();
+            let stopped = Instant::now();
             stop.stop();
             for connection in &mut open {
                 // Whatever was asked, then the end: a read that times out would be an error.
@@ -1125,6 +1088,7 @@ mod tests {
                 connection.read_to_end(&mut Vec::new()).unwrap();
             }
             assert_eq!(search.join().unwrap(), 0, "a stopped server gave no answer");
+            assert!(stopped.elapsed() < limit, "and the search waited for none");
         });
     }
 }

@@ -232,11 +232,20 @@ fn a_model_that_never_answers_is_cut_after_four_rounds() {
 
 #[test]
 fn a_turn_that_spends_too_much_stops_before_the_next_step() {
-    let mut model = Script::new([Ok(wants(&["a"], Some(usage(TURN_TOKENS, 0))))]);
-    let tools = Tools::default();
-    let turn = asked(&mut model, &tools, "?");
-    assert_eq!(turn.answer, Err(NoAnswer::Ceiling));
-    assert_eq!(*tools.ran.lock().unwrap(), 0);
+    let ceiling = u64::try_from(TURN_TOKENS).unwrap();
+    // What came from the provider's cache was read too, although it costs less.
+    let cached = ReportedUsage {
+        cache_creation_input_tokens: Some(1),
+        cache_read_input_tokens: Some(ceiling - 2),
+        ..usage(1, 0)
+    };
+    for spent in [usage(ceiling, 0), cached] {
+        let mut model = Script::new([Ok(wants(&["a"], Some(spent)))]);
+        let tools = Tools::default();
+        let turn = asked(&mut model, &tools, "?");
+        assert_eq!(turn.answer, Err(NoAnswer::Ceiling));
+        assert_eq!(*tools.ran.lock().unwrap(), 0);
+    }
 }
 
 #[test]
