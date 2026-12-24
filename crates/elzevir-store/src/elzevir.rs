@@ -237,6 +237,7 @@ fn dispatch(
         WriteCommand::ShelfInventory(command) => crate::shelf_inventory::apply(tx, command),
         WriteCommand::CardBatches(command) => crate::card_batches::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
+        WriteCommand::Tasks(command) => crate::task_runs::apply(tx, command),
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
         WriteCommand::Issues(command) => crate::serial_issues::apply(tx, command),
         WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),

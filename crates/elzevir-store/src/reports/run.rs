@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Runs a compiled report (docs/specs/operations/reports.md, "Report run").
 
+use std::collections::BTreeSet;
 use std::ops::ControlFlow;
 use std::time::{Duration, Instant};
 
@@ -156,6 +157,46 @@ pub(super) fn lend(db: &Connection) -> rusqlite::Result<()> {
     Ok(())
 }
 
+/// What the account that runs a report may read.
+pub(super) struct Account {
+    pub(super) permissions: BTreeSet<Permission>,
+    pub(super) branches: Vec<BranchId>,
+    /// The names of the branches, in their order.
+    pub(super) names: Vec<String>,
+}
+
+/// Why an account runs nothing.
+pub(super) enum Closed {
+    NotAllowed,
+    Unavailable(String),
+    Database(rusqlite::Error),
+}
+
+/// The account, enabled and with every permission needed.
+pub(super) fn account(
+    db: &Connection,
+    operator: StaffId,
+    needed: &[Permission],
+) -> Result<Account, Closed> {
+    let standing =
+        standing(db, operator.0).map_err(|error| Closed::Unavailable(error.to_string()))?;
+    let Standing::Active(permissions) = standing else {
+        return Err(Closed::NotAllowed);
+    };
+    if !needed.iter().all(|needed| permissions.contains(needed)) {
+        return Err(Closed::NotAllowed);
+    }
+    let (branches, names) = super::circulation::assigned_to(db, operator)
+        .map_err(Closed::Database)?
+        .into_iter()
+        .unzip();
+    Ok(Account {
+        permissions,
+        branches,
+        names,
+    })
+}
+
 /// Reads a report as this account may, all of it at one instant, until the deadline.
 fn reading<T>(
     db: &mut Connection,
@@ -187,18 +228,15 @@ fn reading<T>(
         .map_err(failed)?;
     // What the account may read and what it reads are of one instant.
     let tx = db.transaction().map_err(failed)?;
-    let standing =
-        standing(&tx, operator.0).map_err(|error| RunError::Unavailable(error.to_string()))?;
-    let Standing::Active(permissions) = standing else {
-        return Err(RunError::NotAllowed);
-    };
-    if !needed.iter().all(|needed| permissions.contains(needed)) {
-        return Err(RunError::NotAllowed);
-    }
-    let (branches, names): (Vec<BranchId>, _) = super::circulation::assigned_to(&tx, operator)
-        .map_err(failed)?
-        .into_iter()
-        .unzip();
+    let Account {
+        permissions,
+        branches,
+        names,
+    } = account(&tx, operator, needed).map_err(|error| match error {
+        Closed::NotAllowed => RunError::NotAllowed,
+        Closed::Unavailable(error) => RunError::Unavailable(error),
+        Closed::Database(error) => failed(error),
+    })?;
     let access = Access {
         branches: &branches,
         permissions: &permissions,
@@ -278,7 +316,7 @@ fn cell(value: Value) -> rusqlite::Result<Option<Cell>> {
     }))
 }
 
-struct Parameter<'a>(&'a Bound);
+pub(super) struct Parameter<'a>(&'a Bound);
 
 impl ToSql for Parameter<'_> {
     fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
@@ -289,6 +327,6 @@ impl ToSql for Parameter<'_> {
     }
 }
 
-fn bound(statement: &Statement) -> impl Iterator<Item = Parameter<'_>> {
+pub(super) fn bound(statement: &Statement) -> impl Iterator<Item = Parameter<'_>> {
     statement.values.iter().map(Parameter)
 }
