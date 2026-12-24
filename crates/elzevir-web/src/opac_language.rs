@@ -1,39 +1,50 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The language of whoever asks (docs/specs/opac/language.md): the OPAC answers each
-//! visitor in the offered language their browser prefers, and the staff interface always
-//! in the library's.
+//! visitor in the offered language they chose, or else the one their browser prefers, and
+//! the staff interface always in the library's.
 //!
 //! Every handler reads its texts from the state, so the language is chosen once, before
 //! any of them: the same routes exist once for each language, over the same sessions,
 //! settings and ports.
 
-use std::sync::{Arc, OnceLock, PoisonError, RwLock};
+use std::sync::{Arc, OnceLock};
 
-use axum::Router;
 use axum::extract::{Request, State};
-use axum::http::{HeaderMap, HeaderValue, header};
-use axum::response::Response;
-use elzevir_domain::language::{Language, OpacLanguages};
-use elzevir_web_templates::I18n;
+use axum::http::{HeaderMap, HeaderValue, Method, Uri, header};
+use axum::response::{IntoResponse, Redirect, Response};
+use axum::{Form, Router};
+use elzevir_domain::language::{Language, LanguageSelector, OpacLanguages};
+use elzevir_web_templates::{I18n, LanguagesOffered};
+use serde::Deserialize;
 use tower::ServiceExt;
 
+use crate::staff::{cookie, set_cookie};
 use crate::{AppState, Inner};
 
-/// The texts of the interface in each language, and the languages the OPAC offers now.
+/// The cookie that remembers the language a visitor chose (item 14). It holds the tag of a
+/// language and nothing of the visitor.
+const LANGUAGE_COOKIE: &str = "elzevir_language";
+
+/// How long the choice is remembered after it was last made: a year.
+const REMEMBERED_SECONDS: u32 = 365 * 24 * 60 * 60;
+
+/// The part of an address that names the language to read it in (item 12).
+const PARAMETER: &str = "idioma";
+
+/// The texts of the interface in each language. Which of them the OPAC offers now is kept
+/// with what every page shows of the library ([`I18n::languages_offered`]).
 #[derive(Clone)]
 pub(crate) struct Languages {
     own: I18n,
     /// The other languages, each read when somebody first needs it: a library that offers
     /// one language does not pay for the memory of two.
     others: Arc<[(Language, OnceLock<Option<I18n>>)]>,
-    offered: Arc<RwLock<OpacLanguages>>,
 }
 
 impl Languages {
     /// Every language of the interface, the library's `own` being the only one offered.
     pub(crate) fn of(own: I18n) -> Self {
         Self {
-            offered: Arc::new(RwLock::new(OpacLanguages::only(own.language()))),
             others: Language::ALL
                 .into_iter()
                 .filter(|language| *language != own.language())
@@ -64,23 +75,19 @@ impl Languages {
     }
 
     fn offered(&self) -> OpacLanguages {
-        // A writer that panicked left a whole value behind: the next change replaces it.
-        self.offered
-            .read()
-            .unwrap_or_else(PoisonError::into_inner)
-            .clone()
+        self.own.languages_offered().languages
     }
 }
 
 impl AppState {
     /// Offers `languages` to the OPAC's visitors from the next request on
-    /// (docs/specs/opac/language.md, item 1).
-    pub fn offer_languages(&self, languages: OpacLanguages) {
-        *self
-            .languages
-            .offered
-            .write()
-            .unwrap_or_else(PoisonError::into_inner) = languages;
+    /// (docs/specs/opac/language.md, item 1); `None` is the library's own alone.
+    pub fn offer_languages(&self, languages: Option<OpacLanguages>, selector: LanguageSelector) {
+        let own = &self.languages.own;
+        own.set_languages_offered(LanguagesOffered {
+            languages: languages.unwrap_or_else(|| OpacLanguages::only(own.language())),
+            selector,
+        });
     }
 
     /// This state, with its pages in `language`.
@@ -147,20 +154,117 @@ fn accepted(headers: &HeaderMap) -> Option<&str> {
     headers.get(header::ACCEPT_LANGUAGE)?.to_str().ok()
 }
 
+/// The offered language the address names (item 12).
+fn named(uri: &Uri, offered: &OpacLanguages) -> Option<Language> {
+    // A tag has only letters and a hyphen, so nothing in it is ever escaped.
+    uri.query()?
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .find(|(name, _)| *name == PARAMETER)
+        .and_then(|(_, tag)| offered.chosen(tag))
+}
+
+/// Remembers `language` in the visitor's browser (item 14).
+fn remember(state: &AppState, response: &mut Response, language: Language) {
+    let secure = if state.inner.config.secure_cookies {
+        "; Secure"
+    } else {
+        ""
+    };
+    let tag = language.tag();
+    set_cookie(
+        response,
+        &format!(
+            "{LANGUAGE_COOKIE}={tag}; Path=/; HttpOnly; SameSite=Lax; \
+             Max-Age={REMEMBERED_SECONDS}{secure}"
+        ),
+    );
+}
+
+/// The language chosen in the bar or at the foot of a page.
+#[derive(Deserialize)]
+pub(crate) struct Choice {
+    #[serde(default)]
+    idioma: String,
+}
+
+/// `POST /idioma`: remembers the language chosen and shows the page it was chosen on
+/// again (item 13). One the library no longer offers only shows the page again.
+///
+/// Koha: `opac/opac-changelanguage.pl`.
+pub(crate) async fn choose(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(choice): Form<Choice>,
+) -> Response {
+    let mut response = Redirect::to(&page_left(&headers)).into_response();
+    if let Some(language) = state.languages.offered().chosen(&choice.idioma) {
+        remember(&state, &mut response, language);
+    }
+    response
+}
+
+/// The address of the page the visitor was on, without the language it may name; the home
+/// when the browser does not say. Only the path and the query of `Referer` are read, so it
+/// never leads out of this server.
+///
+/// Koha: `Koha::Util::Navigation::local_referer`.
+fn page_left(headers: &HeaderMap) -> String {
+    let home = || "/".to_owned();
+    let Some(from) = headers
+        .get(header::REFERER)
+        .and_then(|value| value.to_str().ok()?.parse::<Uri>().ok())
+    else {
+        return home();
+    };
+    let path = from.path();
+    // `//host` would be read as another server's address.
+    if !path.starts_with('/') || path.starts_with("//") {
+        return home();
+    }
+    let kept: Vec<&str> = from
+        .query()
+        .unwrap_or_default()
+        .split('&')
+        .filter(|pair| {
+            !pair.is_empty() && pair.split('=').next().is_some_and(|name| name != PARAMETER)
+        })
+        .collect();
+    if kept.is_empty() {
+        path.to_owned()
+    } else {
+        format!("{path}?{}", kept.join("&"))
+    }
+}
+
 async fn answer(State(answering): State<Arc<Answering>>, request: Request) -> Response {
     if is_staff(request.uri().path()) {
         return sent(answering.own.clone(), request).await;
     }
     let offered = answering.state.languages.offered();
-    let language = offered.for_browser(accepted(request.headers()));
+    if !offered.several() {
+        return sent(answering.router(offered.first()), request).await;
+    }
+    let named = named(request.uri(), &offered);
+    let language = named
+        .or_else(|| offered.chosen(&cookie(request.headers(), LANGUAGE_COOKIE)?))
+        .unwrap_or_else(|| offered.for_browser(accepted(request.headers())));
+    let read = request.method() == Method::GET;
     let mut response = sent(answering.router(language), request).await;
-    if offered.several() && is_page(&response) {
+    if is_page(&response) {
         let headers = response.headers_mut();
-        headers.append(header::VARY, HeaderValue::from_static("Accept-Language"));
+        headers.append(
+            header::VARY,
+            HeaderValue::from_static("Accept-Language, Cookie"),
+        );
         headers.insert(
             header::CONTENT_LANGUAGE,
             HeaderValue::from_static(language.tag()),
         );
+        // The parts a script asks for next name no language, and neither do the links.
+        if read && let Some(language) = named {
+            remember(&answering.state, &mut response, language);
+        }
     }
     response
 }
@@ -182,7 +286,32 @@ fn is_page(response: &Response) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_staff;
+    use axum::http::{HeaderMap, header};
+
+    use super::{is_staff, page_left};
+
+    #[test]
+    fn the_page_left_is_always_one_of_this_server_and_names_no_language() {
+        for (from, back) in [
+            (Some("https://library.example/record/7"), "/record/7"),
+            (
+                Some("http://127.0.0.1:8080/search?q=a%26b&idioma=en&page=2"),
+                "/search?q=a%26b&page=2",
+            ),
+            (Some("https://library.example/?idioma=pt-BR"), "/"),
+            (Some("https://library.example"), "/"),
+            (Some("https://library.example//evil.example/x"), "/"),
+            (Some("javascript:alert(1)"), "/"),
+            (Some("not an address"), "/"),
+            (None, "/"),
+        ] {
+            let mut headers = HeaderMap::new();
+            if let Some(from) = from {
+                headers.insert(header::REFERER, from.parse().unwrap());
+            }
+            assert_eq!(page_left(&headers), back, "{from:?}");
+        }
+    }
 
     #[test]
     fn the_staff_interface_is_everything_under_its_address() {

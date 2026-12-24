@@ -27,6 +27,7 @@ use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::service_idle::ServiceIdle;
+use elzevir_domain::staff_policy::StaffRow;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use rusqlite::{Connection, OptionalExtension, Row};
 
@@ -126,6 +127,26 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
         .unwrap_or(OpacRow::EMPTY))
 }
 
+/// The institution row of the `staff` domain, `staff_settings`; empty when a fixture rebuilt
+/// a schema without it.
+pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
+    Ok(connection
+        .query_row(
+            "SELECT protect_system_accounts, record_sign_ins, row_version
+               FROM staff_settings WHERE id = 1",
+            [],
+            |row| {
+                Ok(StaffRow {
+                    protect_system_accounts: flag(row, 0)?,
+                    record_sign_ins: flag(row, 1)?,
+                    row_version: row.get(2)?,
+                })
+            },
+        )
+        .optional()?
+        .unwrap_or(StaffRow::EMPTY))
+}
+
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 #[expect(clippy::too_many_lines, reason = "one line for each column")]
@@ -162,7 +183,8 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     restriction_blocks_renewing, auto_return_checked_out, hold_for_suggester,
                     claim_returned_charge_fee, claim_returned_lost_value, charge_lost_items,
                     forgive_lost_item_fine, lost_refund_days, paid_lost_refund_days,
-                    auto_use_credits, category_change_by_age
+                    auto_use_credits, category_change_by_age, allow_several_copies,
+                    fill_holds_at_checkin, holds_on_damaged_items, holds_on_own_loans
                FROM circulation_settings WHERE id = 1",
             [],
             |row| {
@@ -255,6 +277,10 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     paid_lost_refund_days: whole(row, 77)?,
                     auto_use_credits: flag(row, 78)?,
                     category_change_by_age: row.get(79)?,
+                    allow_several_copies: flag(row, 80)?,
+                    fill_holds_at_checkin: flag(row, 81)?,
+                    holds_on_damaged_items: flag(row, 82)?,
+                    holds_on_own_loans: flag(row, 83)?,
                 })
             },
         )
