@@ -116,6 +116,8 @@ mod fund_form;
 mod fund_uses;
 mod funds;
 mod generated;
+mod gift_titles;
+mod gifts;
 mod history;
 mod hold_history;
 mod hold_queue;
@@ -290,6 +292,7 @@ mod shelf_place;
 mod shipments;
 mod short_notices;
 mod source_servers;
+mod source_stream;
 mod sru;
 mod staff;
 mod staff_account;
@@ -515,6 +518,8 @@ pub struct AppState {
     vendors: Option<Arc<dyn elzevir_app::vendors::Vendors>>,
     /// The donors of the library (docs/specs/acquisitions/gifts.md).
     donors: Option<Arc<dyn elzevir_app::donors::Donors>>,
+    /// What enters the library without a purchase (docs/specs/acquisitions/gifts.md, item 17).
+    gifts: Option<Arc<dyn elzevir_app::gifts::Gifts>>,
     /// The baskets of orders (docs/specs/acquisitions/orders.md).
     baskets: Option<Arc<dyn elzevir_app::baskets::Baskets>>,
     /// The basket groups (docs/specs/acquisitions/orders.md, item 9).
@@ -789,6 +794,7 @@ impl AppState {
             budgets: None,
             vendors: None,
             donors: None,
+            gifts: None,
             baskets: None,
             basket_groups: None,
             order_lines: None,
@@ -1156,6 +1162,14 @@ impl AppState {
     #[must_use]
     pub fn with_donors(mut self, donors: Arc<dyn elzevir_app::donors::Donors>) -> Self {
         self.donors = Some(donors);
+        self
+    }
+
+    /// Connects what enters the library without a purchase (docs/specs/acquisitions/gifts.md,
+    /// item 17). Without it, or without the donors, its pages answer 404.
+    #[must_use]
+    pub fn with_gifts(mut self, gifts: Arc<dyn elzevir_app::gifts::Gifts>) -> Self {
+        self.gifts = Some(gifts);
         self
     }
 
@@ -2447,6 +2461,7 @@ fn suggestion_routes() -> Router<AppState> {
         )
         .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
         .merge(donors::routes())
+        .merge(gifts::routes())
         .route("/equipe/aquisicao/fornecedores", get(vendors::list))
         .route(
             payment_methods::PAGE,
@@ -2866,6 +2881,10 @@ fn admin_routes() -> Router<AppState> {
 /// to Works by role (docs/specs/catalog/authorities.md).
 fn authority_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/acervo/fontes-de-autoridade",
+            get(authority_station::search),
+        )
         .route(
             "/equipe/acervo/fontes-de-autoridade/{id}",
             get(authority_station::answer),
