@@ -9,6 +9,8 @@
 //! referenced primary key, in key order, with the referring row's values,
 //! so a reference and the row it points to give the same text.
 
+use std::borrow::Cow;
+
 use super::links::{LinkMapping, LinkShape, shape};
 use super::project::{ProjectionError, Projector};
 use super::rehearse::present;
@@ -62,7 +64,10 @@ impl LinkSource<'_> {
             .map(|&position| {
                 let index = position.checked_sub(1)?;
                 let column = self.authority_columns.get(index)?;
-                Some([column.header.as_str(), present(column, cells.get(index)?)?])
+                Some([
+                    Cow::Borrowed(column.header.as_str()),
+                    present(column, cells.get(index)?)?,
+                ])
             })
             .collect::<Option<Vec<_>>>()?;
         pairs_text(&pairs)
@@ -91,7 +96,7 @@ impl LinkSource<'_> {
             .iter()
             .map(|&(index, header)| {
                 Some([
-                    header,
+                    Cow::Borrowed(header),
                     present(self.referring_columns.get(index)?, cells.get(index)?)?,
                 ])
             })
@@ -100,7 +105,7 @@ impl LinkSource<'_> {
     }
 }
 
-fn pairs_text(pairs: &[[&str; 2]]) -> Option<String> {
+fn pairs_text(pairs: &[[Cow<'_, str>; 2]]) -> Option<String> {
     // An array of string pairs serializes the same way every time.
     serde_json::to_string(pairs).ok()
 }

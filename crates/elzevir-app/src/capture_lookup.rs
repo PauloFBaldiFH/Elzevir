@@ -248,11 +248,7 @@ pub fn lookup_isbn(
     let isbn = capture_isbn(selected).ok_or(LookupError::InvalidIsbn)?;
     let local = catalog.isbn_candidates(&isbn)?;
     let sources = sources.map_or_else(Vec::new, |port| {
-        let query = DraftQuery {
-            isbn: Some(isbn.clone()),
-            ..Default::default()
-        };
-        port.search(&query, 1)
+        port.search(&DraftQuery::of_isbn(&isbn), 1)
             .into_iter()
             .map(|result| compare_source(result, &isbn))
             .collect()
