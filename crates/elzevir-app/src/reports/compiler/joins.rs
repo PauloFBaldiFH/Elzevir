@@ -3,6 +3,7 @@
 
 use jiff::civil::Date;
 
+use super::published::NO_DAY;
 use super::{Access, Bound, CompileError, Filled, Given, Rules, Statement};
 use crate::reports::definition::Question;
 use crate::reports::model::{
@@ -96,6 +97,16 @@ impl<'a> Builder<'a> {
             questions: &report.definition().questions,
             answers,
             today,
+            ..Self::bare(access, rules)
+        }
+    }
+
+    /// For a statement that is of no report, so it asks nothing and compares with no day.
+    pub(super) fn bare(access: Access<'a>, rules: Rules) -> Self {
+        Self {
+            questions: &[],
+            answers: &[],
+            today: NO_DAY,
             values: Vec::new(),
             aliases: 0,
             access,
@@ -146,7 +157,7 @@ impl<'a> Builder<'a> {
 
     /// Notes an entity the account may not open.
     fn open(&mut self, entity: &'static Entity) {
-        if let Some(permission) = entity.needs
+        if let Some(permission) = (self.rules.needs)(entity)
             && !self.access.permissions.contains(&permission)
         {
             self.refused.get_or_insert(CompileError::Closed {
