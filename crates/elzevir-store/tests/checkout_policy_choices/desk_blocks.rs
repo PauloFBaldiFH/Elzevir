@@ -67,6 +67,7 @@ fn lend_as(
         exception,
         keep_loan_period: false,
         chosen_due: None,
+        automatic_renewal: false,
         at: AT.parse().unwrap(),
     }));
     let done = match actor {

@@ -22,6 +22,7 @@ const CATEGORY: PatronCategoryId = PatronCategoryId(1);
 
 fn hold_patron(suspended: bool, balance: Money) -> HoldPatron {
     HoldPatron {
+        expired: false,
         branch: BranchId(1),
         category: CATEGORY,
         suspended,
@@ -398,6 +399,8 @@ proptest! {
             let other_overdue = overdue.iter().enumerate().any(|(other, late)| other != index && *late);
             let decided = can_renew(
                 &RenewalFacts {
+                    automatic: None,
+expired: false,
                     rules: &rules,
                     at: RuleScopeKey { branch: Some(BranchId(1)), category: Some(CATEGORY), policy: Some(PolicyId(1)) },
                     due,

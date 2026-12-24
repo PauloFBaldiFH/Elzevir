@@ -320,6 +320,9 @@ async fn reduced(
                 ],
             )));
             outcome.receipt = Some(reduced.credit.0);
+            let renewed =
+                crate::patron_loans::paid_renewals(state, session, reduced.renewals).await;
+            outcome.notices.extend(renewed);
         }
         Ok(_) => {}
         // The form had been posted before: the account says so, beside what it made.
