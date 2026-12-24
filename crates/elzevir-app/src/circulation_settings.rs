@@ -15,6 +15,7 @@ use elzevir_domain::guarantor::{SharedField, SharedFields};
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::loan_counts::LoanCountField;
+use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::patron::EnrolmentRenewalBase;
@@ -26,6 +27,7 @@ use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::staff_policy::{StaffPolicy, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
+use elzevir_domain::withdrawal::WithdrawalBlock;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::staff::Permission;
@@ -738,6 +740,21 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::FillHoldsAtCheckin => boolean(policy.fill_holds_at_checkin()),
         ChoiceKey::HoldsOnDamagedItems => boolean(policy.holds_on_damaged_items()),
         ChoiceKey::HoldsOnOwnLoans => boolean(policy.holds_on_own_loans()),
+        ChoiceKey::PickupSkipsClosedDays => boolean(policy.pickup_skips_closed_days()),
+        ChoiceKey::ExpireHoldsOnClosedDays => boolean(policy.expire_holds_on_closed_days()),
+        ChoiceKey::DebtBlocksAutomaticRenewal => boolean(policy.debt_blocks_automatic_renewal()),
+        ChoiceKey::RenewWhenCopiesFillHolds => boolean(policy.renew_when_copies_fill_holds()),
+        ChoiceKey::BlockWithdrawingWhen => {
+            let resolved = policy.block_withdrawing_when();
+            set_of(
+                resolved.value.iter().map(WithdrawalBlock::koha_name),
+                resolved.source,
+            )
+        }
+        ChoiceKey::OverdueRestrictionEnd => named_by(
+            policy.overdue_restriction_end(),
+            OverdueRestrictionEnd::koha_name,
+        ),
         ChoiceKey::AutoUseCredits => boolean(policy.auto_use_credits()),
         ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
         ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),
@@ -1154,6 +1171,9 @@ mod tests {
         }
         for field in SharedField::ALL {
             assert!(OptionSet::of([field.name()]).is_some(), "{field:?}");
+        }
+        for status in WithdrawalBlock::ALL {
+            assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
         }
         let set = OptionSet::from_text("notforloan,damaged").unwrap();
         assert_eq!(set.names(), ["damaged", "notforloan"]);
