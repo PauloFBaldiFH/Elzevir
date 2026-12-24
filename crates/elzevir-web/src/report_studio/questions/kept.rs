@@ -16,8 +16,8 @@ use elzevir_app::reports::kept::{
     Answered, Content, Keep, KeepError, KeptFrom, KeptPage, KeptResult, MOST_BYTES, MOST_LINES,
     MOST_PATRONS, OpenError, Origin, ResultId, Whole,
 };
-use elzevir_app::reports::run::{ReportPage, RunError};
-use elzevir_app::reports::studio::{Download, Operation, PreviewError, Run, RunRevision};
+use elzevir_app::reports::run::{ReportPage, RunError, drawn as chart_lines};
+use elzevir_app::reports::studio::{Cell, Download, Operation, PreviewError, Run, RunRevision};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_web_templates::{I18n, KeptRow, ReportKept, ReportRunLines};
 
@@ -270,6 +270,27 @@ impl Reading {
             .unwrap_or_else(|error| Err(OpenError::Unavailable(error.to_string())))
     }
 
+    /// The first lines of the result, for its chart, whatever the page. Empty when it has none.
+    async fn drawn(
+        &self,
+        state: &AppState,
+        report: &Checked,
+        (skip, most): (u64, u64),
+        content: &Content,
+    ) -> Result<Vec<Vec<Option<Cell>>>, OpenError> {
+        let points = chart_lines(report);
+        let mut lines = if points == 0 {
+            Vec::new()
+        } else if skip == 0 && points <= most {
+            content.lines.clone()
+        } else {
+            let first = self.page(state, (0, points)).await?;
+            first.content.map_or_else(Vec::new, |content| content.lines)
+        };
+        lines.truncate(usize::try_from(points).unwrap_or(usize::MAX));
+        Ok(lines)
+    }
+
     /// Notes that the result was opened, with the personal fields in it. Nothing of it leaves
     /// before.
     async fn note(&self, page: &KeptPage, download: Option<Download>) -> bool {
@@ -398,12 +419,17 @@ async fn answer(state: &AppState, reading: &Reading, typed: &Typed) -> Response 
             let Some(report) = report_of(t, content) else {
                 return StatusCode::SERVICE_UNAVAILABLE.into_response();
             };
+            let drawn = match reading.drawn(state, &report, view.window(), content).await {
+                Ok(drawn) => drawn,
+                Err(error) => return not_open(state, reading, error),
+            };
             let file = reading.can_export.then(|| files::csv_options(t, typed));
             let whole = ReportPage {
                 heads: content.heads.clone(),
                 lines: content.lines.clone(),
                 total: page.result.lines,
                 totals: content.totals.clone(),
+                drawn,
                 branches: content.branches.clone(),
                 personal: Vec::new(),
             };
