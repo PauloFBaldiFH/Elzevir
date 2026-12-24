@@ -43,6 +43,7 @@ mod library;
 mod mixed;
 mod recipe_links;
 mod recipe_patrons;
+mod recipe_propose;
 mod recipes;
 mod registration;
 mod relations;
@@ -316,6 +317,28 @@ fn refusal_key(refusal: &BatchRefusal) -> &'static str {
     }
 }
 
+/// The catalog recipe routes of a source set: review, proposal and writing.
+fn recipe_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/acervo/importar/{id}/receita",
+            get(recipes::download)
+                .merge(post(recipes::review).layer(DefaultBodyLimit::max(1024 * 1024))),
+        )
+        .route(
+            "/equipe/acervo/importar/{id}/receita/propor",
+            post(recipe_propose::propose).layer(DefaultBodyLimit::max(64 * 1024)),
+        )
+        .route(
+            "/equipe/acervo/importar/{id}/receita/gravar",
+            post(recipes::write).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+        .route(
+            "/equipe/acervo/importar/{id}/receita/leitores",
+            post(recipe_patrons::mixed_write).layer(DefaultBodyLimit::max(1024 * 1024)),
+        )
+}
+
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -378,19 +401,7 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/acervo/importar/{id}/relacoes",
             post(relations::preview).layer(DefaultBodyLimit::max(256 * 1024)),
         )
-        .route(
-            "/equipe/acervo/importar/{id}/receita",
-            get(recipes::download)
-                .merge(post(recipes::review).layer(DefaultBodyLimit::max(1024 * 1024))),
-        )
-        .route(
-            "/equipe/acervo/importar/{id}/receita/gravar",
-            post(recipes::write).layer(DefaultBodyLimit::max(1024 * 1024)),
-        )
-        .route(
-            "/equipe/acervo/importar/{id}/receita/leitores",
-            post(recipe_patrons::mixed_write).layer(DefaultBodyLimit::max(1024 * 1024)),
-        )
+        .merge(recipe_routes())
         .route(
             "/equipe/acervo/importar/{id}/inspecionar",
             post(inspection::preview).layer(DefaultBodyLimit::max(256 * 1024)),

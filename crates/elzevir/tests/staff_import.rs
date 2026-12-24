@@ -14,6 +14,8 @@ mod recipe_items;
 mod recipe_links;
 #[path = "staff_import/recipe_patrons.rs"]
 mod recipe_patrons;
+#[path = "staff_import/recipe_propose.rs"]
+mod recipe_propose;
 #[path = "staff_import/registration.rs"]
 mod registration;
 #[path = "staff_import/selection.rs"]
