@@ -15,8 +15,6 @@ pub struct StaffCirculationChoices<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the session.
     pub csrf: &'a str,
-    /// The version of the row the forms edit.
-    pub row_version: i64,
     /// The groups, in registry order.
     pub groups: Vec<ChoiceGroupShown>,
     /// Whether the account keeps the reasons for a desk exception, which the page links.
@@ -41,6 +39,8 @@ pub struct ChoiceGroupShown {
 pub struct FileValues {
     /// The group's name in the registry, which the button posts.
     pub group: &'static str,
+    /// The version of the row that keeps the group's choices.
+    pub row_version: i64,
     /// What the button does, with the choices and the file's values.
     pub hint: String,
 }
@@ -49,6 +49,8 @@ pub struct FileValues {
 pub struct ChoiceShown {
     /// The stable key the forms send.
     pub key: &'static str,
+    /// The version of the row that keeps the choice.
+    pub row_version: i64,
     /// An id for the page's anchors, the key with dots as dashes.
     pub anchor: String,
     /// The question the choice answers.

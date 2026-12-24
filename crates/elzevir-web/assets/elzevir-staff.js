@@ -1599,6 +1599,19 @@ document.addEventListener("input", (event) => {
   if (form && !event.target.closest(".call-trial")) form.querySelector("output").textContent = "";
 });
 
+// The library's label with a proposed number, drawn by the server: the trial of a profile
+// and the item grid send it to their figure (call-number.md, sections 39 and 40).
+document.addEventListener("elz:number-label", (event) => {
+  const [figure, label] = [event.target, event.detail];
+  figure.hidden = !label;
+  figure.querySelector("figcaption").textContent = label?.title ?? "";
+  const drawing = figure.querySelector("div");
+  drawing.innerHTML = label?.svg ?? "";
+  drawing.hidden = !label?.svg;
+  drawing.setAttribute("aria-label", label?.alt ?? "");
+  figure.querySelector("p").textContent = label?.note ?? "";
+});
+
 // The parts of a call number layout as rows (docs/specs/catalog/call-number.md, section 36).
 // The written layout stays the only value sent: opening a profile never rewrites it, and a
 // change in the rows writes it again.
@@ -1734,14 +1747,18 @@ document.addEventListener("input", (event) => {
     body.set("trial", box.dataset.book);
     // Only the answer to the last question is shown.
     const asked = (box.asked = (box.asked ?? 0) + 1);
-    let text = box.dataset.error;
+    let answer = { said: box.dataset.error };
     try {
       const response = await fetch(form.getAttribute("action"), { method: "POST", body });
-      if (!response.redirected) text = (await response.text()) || text;
+      if (response.ok && !response.redirected) answer = await response.json();
+      else if (!response.redirected) answer.said = (await response.text()) || answer.said;
     } catch {
-      // The message of a failed request is already in `text`.
+      // The message of a failed request is already in the answer.
     }
-    if (asked === box.asked) output.textContent = text;
+    if (asked !== box.asked) return;
+    output.textContent = answer.said;
+    const shown = new CustomEvent("elz:number-label", { bubbles: true, detail: answer.label });
+    box.querySelector(".number-label").dispatchEvent(shown);
   }
 
   function scan(box) {

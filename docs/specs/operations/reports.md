@@ -421,7 +421,7 @@ sources, inventory operations, handwritten SQL and SQL conversion.
 
 The report model is one declaration, in `elzevir_app::reports::model`, of what a report can read. The compiler of block reports (`RS1-03`) takes every identifier of a query from it, so no text written by an operator can become part of a statement.
 
-1. **Entity.** What one row of a report is. Each has a stable name, a label in both languages, the domain that owns it, the scope of its rows, and its fields and relations. The catalog entities are named after their BIBFRAME class, or, for a subject, after the property that leads to it: `item`, `instance`, `work`, `hub`, `agent`, `subject`. `branch` is a registry of the library. `loan` is of circulation ("Loans in a report"); `patron` is of the patrons ("Patrons in a report").
+1. **Entity.** What one row of a report is. Each has a stable name, a label in both languages, the domain that owns it, the scope of its rows, and its fields and relations. The catalog entities are named after their BIBFRAME class, or, for a subject, after the property that leads to it: `item`, `instance`, `work`, `hub`, `agent`, `subject`. `branch` is a registry of the library. `loan` is of circulation ("Loans in a report"), and so is `hold` ("Holds in a report"); `patron` is of the patrons ("Patrons in a report").
    - A row can also be one entry of a list: `contribution`, `identifier`, and, for a Work, `work_subject`, `work_language`, and `work_relation`. It is identified by the record it belongs to and its position there, and rows follow in that order.
 2. **Scope.** The rows an operator may read: every row of the institution, or only those of the branches granted to the operator for reports. The catalog is open to the institution, as its projections already declare ([LGPD](../circulation/lgpd.md), item 31): an Item has a home branch, but a catalog report is not narrowed by it unless the author asks. A loan belongs to branches. An entity can also ask for a permission of its own, without which none of its rows is read, by any way: a loan asks for the one that operates the desk, and a patron for the one that sees patrons.
 3. **Field.** A name, a label, a type, whether a row can have no value, and who may see it. The types are identifier, whole number, text, call number, day, money (cents), day with its time, yes or no, coded value, and a value of a fixed list.
@@ -441,7 +441,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
 4. **Who may see a field.** Whoever may open the entity; or only an account with one more permission; or, for personal data of a patron, only an account with a permission that sees patrons. The declaration has no way to mark a field as personal without naming the permission it needs. A personal field has no value in a row that was anonymized, whatever its columns still hold. No field of the catalog is personal. The staff note of an Item needs the cataloguing permission, as the form that writes it does.
 5. **Relation.** A link to at most one row of another entity: an Item's Instance, home branch, and current branch; an Instance's Work; a Work's Hub and main entry. It never multiplies rows, so columns, filters, and groups may follow it freely. What it leads to can be part of the row, and then it is read with the row, whatever its branch: the patron of a loan.
    - The main entry is the Agent of the Work's first contribution marked as primary, in the order of the record. A Work without a primary contribution has none: no other contributor takes its place ([authorities](../catalog/authorities.md), item 21).
-6. **Link to many rows.** A Hub's Works; a Work's Instances, contributions, subjects, languages, and relationships; an Instance's Items and identifiers; an Item's loans; a patron's loans; the contributions of an Agent; the Works with a subject. No column, sorting, or test of one field can follow it. A filter asks whether some of its rows pass, and a computed field counts them. A column of the author measures them or joins one of their fields in one text ("Report definition", item 3).
+6. **Link to many rows.** A Hub's Works; a Work's Instances, contributions, subjects, languages, and relationships; an Instance's Items, identifiers, and holds; an Item's loans; a patron's loans and holds; the contributions of an Agent; the Works with a subject. No column, sorting, or test of one field can follow it. A filter asks whether some of its rows pass, and a computed field counts them. A column of the author measures them or joins one of their fields in one text ("Report definition", item 3).
 7. **Fields offered.**
 
    | Entity | Fields |
@@ -460,6 +460,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
    | Branch | identifier, name, address, phone, e-mail, web page |
    | Loan | see "Loans in a report" |
    | Patron | see "Patrons in a report" |
+   | Hold | see "Holds in a report" |
 
 8. **What holds the model together.** Tests compare it with the migrated schema: every table, column, and link exists with the declared type, and a value is optional exactly when the column can be empty. A column of these tables that no field or relation offers must have its reason written in the test, so a column added to the catalog is not forgotten by reports in silence. Another test compares the fields with the declaration of personal data (`data/elzevir/personal-data.json`): a personal column that is not marked as personal fails, and so does a mark on a column that is not personal. A third finds every label in both languages, and no two alike in one entity.
 9. **What it can already answer.** The eight reports of the [acceptance corpus](report-acceptance-corpus.md) that phase R1 delivers, and those of loans and patrons as they come, are written as definitions in a test, which runs each over a small fictional library and compares every line.
@@ -703,6 +704,32 @@ Blocks over the catalog run on the whole collection, beside the blocks as from t
 6. **History.** Each page and each file with a personal field writes one line in the History of the staff account, before it leaves the server: which report, which personal fields, and whether it was a file. The line has no patron, no answer, and nothing that was read. If it cannot be written, nothing is shown. It is not an opening of each record, so it is not in each patron's History nor in the count the patron sees on the Privacy page.
 7. **Out of the browser.** The page of a report says `no-store` and has the mark of the pages that may show a patron.
 8. **Not here yet.** The additional patron fields, which the library defines, are rows of a list, so a column has to choose which. They come with the report that asks for one (`C-03`, `RS4-06`).
+
+## Holds in a report
+
+> Status: `RS4-04`. Basis: [holds](../circulation/holds.md); [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2.
+
+1. **One row for each hold**, active or ended. The desk keeps the active ones in one table and moves each to another when it is filled or cancelled; a report reads the two one after the other. An ended hold has another number, with a minus sign, because the history does not keep the one it had.
+2. **Fields.**
+
+   | Field | What it holds |
+   |---|---|
+   | Hold number | see item 1 |
+   | Active | yes until it is filled or cancelled |
+   | State of the hold | in the queue, suspended, in transit to the pickup branch, waiting for pickup; and, once ended, filled or cancelled |
+   | Placed by | the channel: the staff, the patron (on the OPAC or by the API), a routing list, a purchase suggestion, or another system it was brought from. It is recorded with the hold ([holds](../circulation/holds.md), item 7); one that ended before it was recorded has none |
+   | Placed on, ended on | the day; the end also with its time |
+   | Place in the queue | of an active hold not yet set aside |
+   | For one Item | whether the patron asked for that Item and no other |
+   | Suspended until, waiting since, pickup by | the days the desk works with |
+   | Patron asked to cancel | whether a request waits for the staff |
+   | Reason for cancellation | the name it had then |
+
+   The fields of the queue and of the pickup are of active holds: the history does not keep them, and an ended hold has no value there. A hold leads to its Instance, to the Item it is for or was given, to the patron, and to the pickup branch. An Instance or an Item that was deleted leaves its ended holds, with nothing under its fields.
+3. **Who reads them.** Whoever works on holds (`holds`), and only those to be picked up at one of the account's [report branches](#report-branches). The place in the queue is the one in the whole queue, whatever the branches of the others in it.
+4. **The patron of a hold** is read with it, whatever the patron's home branch, as the patron of a loan, and asks for the same permission. An ended hold has a patron only when that patron keeps a reading history.
+5. **Who placed it.** A report of what patrons ask for by themselves is one test on the channel (entry C-06 of the [corpus](report-acceptance-corpus.md), which a test runs). Koha has no such field, and its report guesses it from the action log.
+6. **The count agrees.** A test compares the active and the ended holds with the two tables counted by hand.
 
 ## Reporting Studio • first analytical surface
 
@@ -1514,7 +1541,7 @@ A search with no matches produces only a header in those formats.
 5. **Without scripts.** The page says that the editor needs them. Running a saved report does not.
 6. **A page of its own.** The links of the staff pages change only the middle of the page. This one is always loaded whole, coming and leaving, because it holds the editor.
 7. **Focus.** A new report starts at its name, a saved one at its first block, and a refusal at its reason.
-8. **Out of scope.** Reports of loans, patrons, and funds, which are not in the report model yet ("One editor for the reports of the catalog", item 4).
+8. **Out of scope.** The three reports that stay in the form ("One editor for the reports of the catalog", item 4).
 9. **Proof.** An integration test opens, saves, and is refused for each reason. The browser test builds a report on the page, saves it, runs it, and opens it again.
 
 ### Mistakes, result, and unsaved work
@@ -1536,7 +1563,7 @@ A search with no matches produces only a header in those formats.
 1. **Every saved report opens in blocks.** A definition of version 1 over the catalog is converted when it is opened ("Report definition", items 10 to 13), and its one number becomes a question. Saving writes the next revision in version 2. The earlier revisions stay as they were written, and each of them opens in blocks too.
 2. **The title of a report runs it.** From the list, the title opens the page that asks its questions and runs it, whatever its version, with no script needed. **Change the blocks** opens the editor.
 3. **What starts a report.** An empty board, a template, a copy of a revision of one's own, a definition file, and a query in SQL turned into blocks all open the same page, unsaved. A template of a branch comes with that branch in its condition. A copy asks for a name of its own.
-4. **What stays in the form.** The form over the catalog is gone. Circulation by branch, patrons by branch, and balances by fund: the rows they add up are not in the report model yet. Each leaves the form with its own card (`RS4-06`, `RS4-07`). A saved report of one of them opens in the form, as before. A query in SQL has its own page, `/equipe/relatorios/estudio/sql`, for the accounts with that permission, with the fields of every source it can read.
+4. **What stays in the form.** The form over the catalog is gone. Circulation by branch, patrons by branch, and balances by fund: the report model does not have every row they add up yet. Loans, patrons, and holds are there, and a new report of them is built in blocks. Each of the three leaves the form with its own card (`RS4-06`, `RS4-07`). A saved report of one of them opens in the form, as before. A query in SQL has its own page, `/equipe/relatorios/estudio/sql`, for the accounts with that permission, with the fields of every source it can read.
 5. **What was in the form only.**
    - **Count all matching.** Every run already says how many lines the whole report has. The division by withdrawal is a summary with one line for each value of that field, which can then be saved, sorted, and downloaded, and covers any field, not one for each source. Its bar chart comes back with the charts of phase R5.
    - **A subject, an Agent, or a language picked by its name.** The form had to turn a name into the number the old sources held. The blocks compare the heading itself, exactly or by its words, and offer the lists of languages and roles by name.

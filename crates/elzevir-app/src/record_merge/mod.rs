@@ -457,6 +457,12 @@ pub enum MergeRefusal {
     /// The union has more classes or statements than one record holds.
     #[error("the two records have too many statements for one")]
     TooMuch,
+    /// "Not the same" names more records than one command takes.
+    #[error("more than {limit} records to tell apart at once")]
+    TooManyApart {
+        /// The most it takes.
+        limit: usize,
+    },
     /// One is the host or a part of the other, or names it.
     #[error("one of the records refers to the other")]
     Related,

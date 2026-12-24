@@ -477,6 +477,8 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::WorkRelationKind
         | FixedList::ContentKind
         | FixedList::CarrierKind
+        | FixedList::HoldStanding
+        | FixedList::HoldChannel
         | FixedList::Weekday
         | FixedList::MonthOfYear
         | FixedList::MainClass => return None,

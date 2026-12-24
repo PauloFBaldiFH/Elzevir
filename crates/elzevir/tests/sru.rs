@@ -28,12 +28,13 @@ use elzevir_app::drafts::{DraftField, DraftQuery, DraftSource, SourceOutcome, Ty
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending};
+use elzevir_app::source_servers::ServerId;
 use elzevir_app::sru::SruSettings;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_search::TantivyIndex;
 use elzevir_sources::{
-    DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, SruServer as SruSource,
-    SruVersion, Transport, TransportError,
+    Credentials, DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer,
+    SruServer as SruSource, SruVersion, Transport, TransportError,
 };
 use elzevir_store::ElzevirStore;
 use elzevir_web::{AppState, OpacPorts, SruEvent, SruServer, StaffPorts, WebConfig, router};
@@ -536,7 +537,7 @@ fn without_the_sru_section_there_is_no_server() {
 struct Routed(Router);
 
 impl Transport for Routed {
-    fn get(&self, url: &str, _: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(&self, url: &str, _: Option<&str>, _: Duration) -> Result<HttpAnswer, TransportError> {
         let path = url
             .strip_prefix("https://biblioteca.example")
             .ok_or(TransportError::NoResponse)?;
@@ -557,7 +558,7 @@ impl Dialer for NoDialer {
         Ok(vec![SocketAddr::from(([192, 0, 2, 1], port))])
     }
 
-    fn connect(&self, _: &[SocketAddr], _: Instant) -> std::io::Result<Self::Stream> {
+    fn connect(&self, _: &[SocketAddr], _: Instant, _: Instant) -> std::io::Result<Self::Stream> {
         Err(std::io::ErrorKind::ConnectionRefused.into())
     }
 }
@@ -578,10 +579,14 @@ fn elzevirs_own_client_finds_the_records() {
                 (DraftField::Title, "dc.title".to_owned()),
                 (DraftField::Author, "dc.creator".to_owned()),
             ]),
+            credentials: Credentials::default(),
         })
     };
     let sources = DraftSources::new(
-        vec![server(SruVersion::V1_2), server(SruVersion::V2_0)],
+        vec![
+            (ServerId(1), server(SruVersion::V1_2)),
+            (ServerId(2), server(SruVersion::V2_0)),
+        ],
         Routed(app),
         NoDialer,
     );
