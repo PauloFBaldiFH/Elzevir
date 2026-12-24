@@ -237,6 +237,10 @@ hub-pending-unrecorded-headings = { $count ->
     [one] 1 cabeçalho sem registro de autoridade
    *[other] { $count } cabeçalhos sem registro de autoridade
 }
+hub-pending-headings-to-link = { $count ->
+    [one] 1 cabeçalho a ligar ao seu registro de autoridade
+   *[other] { $count } cabeçalhos a ligar aos seus registros de autoridade
+}
 hub-pending-unused-authorities = { $count ->
     [one] 1 autoridade que nenhuma obra cita
    *[other] { $count } autoridades que nenhuma obra cita
@@ -10107,6 +10111,7 @@ assistant-lost-patrons = Não foi possível ler os leitores. Tente de novo daqui
 assistant-patrons-off = A biblioteca não aceita perguntas sobre leitores no assistente. Quem cuida da Central de IA pode mudar isso.
 assistant-failed-patrons = O assistente só responde sobre leitores a quem pode operar o balcão de circulação. Quem cuida dos perfis da equipe pode dar essa permissão.
 assistant-failed-cataloguing = O assistente só prepara mudanças em registros para quem pode catalogar. Quem cuida dos perfis da equipe pode dar essa permissão.
+assistant-failed-reports = O assistente só procura relatórios para quem pode usar o Estúdio de relatórios. Quem cuida dos perfis da equipe pode dar essa permissão.
 assistant-patron-loans = { $loans ->
     [0] Nenhum empréstimo
     [one] 1 empréstimo
@@ -10264,6 +10269,13 @@ assistant-found = { $count ->
 }
 assistant-approximate = Só foram achadas palavras de grafia parecida.
 assistant-open-search = Abrir na pesquisa
+assistant-report = Relatório achado pelo assistente
+assistant-report-own = Dos seus relatórios
+assistant-report-received = Compartilhado com você
+assistant-report-ready = Relatório pronto: pegue a sua cópia na página que abre
+assistant-report-blank = você responde na página
+assistant-report-open = Abrir o relatório
+assistant-report-not-run = Nada foi rodado. Confira as respostas e rode na página dele.
 assistant-empty = Escreva uma pergunta.
 assistant-too-long = A pergunta está longa demais. Ela pode ter até { $limit } caracteres.
 assistant-busy = A pergunta anterior ainda está sendo respondida. Espere terminar.
@@ -10402,7 +10414,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. Quando ela pede um relatório, envia os nomes dos relatórios que ela pode abrir e do que cada um mostra e pergunta, com listas curtas de escolha, como a das unidades, e nunca uma linha de um relatório. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens do livro que o catalogador escolher, de páginas ou capas.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
