@@ -126,6 +126,23 @@
       "consumers": ["desk", "sip2"]
     },
     {
+      "key": "circulation.loans.barcode_filter",
+      "type": "options",
+      "options": ["OFF", "whitespace", "cuecat", "T-prefix", "EAN13"],
+      "koha_default": "OFF",
+      "koha_empty": "OFF",
+      "exceptions": [],
+      "koha_origin": ["itemBarcodeInputFilter"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-loans-and-due-dates",
+      "question": "choice-barcode-filter",
+      "search_words": "choice-barcode-filter-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api", "sip2"]
+    },
+    {
       "key": "circulation.debt.checkout_debt_limit",
       "type": "money_limit",
       "koha_default": "5",
@@ -1559,6 +1576,21 @@
       "consumers": ["desk"]
     },
     {
+      "key": "circulation.desk_blocks.allow_held_item_checkout",
+      "type": "boolean",
+      "koha_default": true,
+      "exceptions": [],
+      "koha_origin": ["AllowHoldCheckoutOverride"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-desk-blocks",
+      "question": "choice-allow-held-item-checkout",
+      "search_words": "choice-allow-held-item-checkout-search",
+      "permission": "money_policy",
+      "sensitivity": "patron_block",
+      "consumers": ["desk"]
+    },
+    {
       "key": "opac.account.patron_details",
       "type": "boolean",
       "koha_default": true,
@@ -1629,6 +1661,37 @@
       "group": "choice-group-staff-access",
       "question": "choice-record-sign-ins",
       "search_words": "choice-record-sign-ins-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
+      "key": "staff.accounts.wrong_passwords_before_wait",
+      "type": "whole_number",
+      "koha_default": "",
+      "exceptions": [],
+      "koha_origin": ["FailedLoginAttempts"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-wrong-passwords-before-wait",
+      "search_words": "choice-wrong-passwords-before-wait-search",
+      "permission": "system",
+      "sensitivity": "ordinary",
+      "consumers": ["desk", "opac", "api"]
+    },
+    {
+      "key": "staff.accounts.session_minutes",
+      "type": "whole_number",
+      "unit": "minutes",
+      "koha_default": "1d",
+      "exceptions": [],
+      "koha_origin": ["timeout"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-staff-access",
+      "question": "choice-session-minutes",
+      "search_words": "choice-session-minutes-search",
       "permission": "system",
       "sensitivity": "ordinary",
       "consumers": ["desk"]

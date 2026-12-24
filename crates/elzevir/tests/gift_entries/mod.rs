@@ -247,6 +247,114 @@ fn the_entries_need_the_permission_and_hide_a_patron() {
     assert_status(&forged.post(&format!("{page}/apagar"), &version), 403);
 }
 
+#[test]
+fn an_entry_prints_its_agreement_and_letter_of_thanks() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::sign_in(address, "gifts");
+    desk.add("Ágata Fictícia");
+    let page = desk.give("gift", "agata");
+    let papers = [format!("{page}/termo"), format!("{page}/agradecimento")];
+    let none = |why: &str| {
+        let shown = desk.get(&page);
+        assert!(shown.contains(why), "{why}: {shown}");
+        assert!(!shown.contains(&papers[0]), "{shown}");
+        for paper in &papers {
+            assert_status(&desk.get(paper), 404);
+        }
+    };
+    none("once a title is written down");
+    let title = desk.write_down(&page, "O rio fictício");
+    let shown = desk.get(&page);
+    for paper in &papers {
+        assert!(shown.contains(&format!(r#"href="{paper}""#)), "{shown}");
+        let pdf = desk.get(paper);
+        assert_status(&pdf, 200);
+        assert_eq!(header(&pdf, "content-type"), Some("application/pdf"));
+        assert!(pdf.contains("%PDF-"));
+    }
+    let refuse = |version, destination| {
+        let fields = [("row_version", version), ("destination", destination)];
+        desk.sent(&format!("{title}/recusar"), &fields);
+    };
+    refuse("1", "discarded");
+    assert_status(&desk.get(&papers[0]), 200);
+    desk.sent(&format!("{title}/reabrir"), &[("row_version", "2")]);
+    refuse("3", "returned");
+    none("once a title is written down");
+
+    // Nobody signs an anonymous gift.
+    let anonymous = desk.give("gift", "");
+    desk.write_down(&anonymous, "O mar fictício");
+    assert!(desk.get(&anonymous).contains("since nobody was named"));
+    assert_status(&desk.get(&format!("{anonymous}/termo")), 404);
+}
+
+#[test]
+fn the_papers_of_a_patron_are_for_who_may_see_patrons_and_are_logged() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let both = Desk::sign_in(address, "both");
+    let gifts = Desk::sign_in(address, "gifts");
+    let card = [("kind", "person"), ("cardnumber", "FIC100")];
+    both.sent(&format!("{DONORS}/novo"), &card);
+    let page = both.give("gift", "1");
+    both.write_down(&page, "O rio fictício");
+    let paper = format!("{page}/termo");
+    let opened = "SELECT count(*) FROM audit_log WHERE kind = 'patrons.view'";
+
+    let withheld = gifts.get(&page);
+    assert!(withheld.contains("your account may not see patrons"));
+    assert!(!withheld.contains(&paper), "{withheld}");
+    assert_status(&gifts.get(&paper), 403);
+    assert_eq!(number(data.path(), opened), 0);
+
+    assert!(both.get(&page).contains(&paper));
+    assert_status(&both.get(&paper), 200);
+    assert_eq!(number(data.path(), opened), 1);
+}
+
+#[test]
+fn the_report_has_a_line_for_each_entry_and_names_no_donor() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let desk = Desk::sign_in(address, "gifts");
+    desk.add("Ágata Fictícia");
+    let page = desk.give("gift", "agata");
+    desk.write_down(&page, "O rio fictício");
+    let refused = desk.write_down(&page, "O mar fictício");
+    let fields = [("row_version", "1"), ("destination", "discarded")];
+    desk.sent(&format!("{refused}/recusar"), &fields);
+    let asked = |from, to| {
+        let query = format!("relatorio=entradas&de={from}&ate={to}");
+        format!("/equipe/relatorios?{query}")
+    };
+    let report = desk.get(&asked("2026-03-10", "2026-03-10"));
+    assert_status(&report, 200);
+    assert!(
+        report.contains("<td>Gift 1</td><td>2026-03-10</td>"),
+        "{report}"
+    );
+    assert!(report.contains("<td>2</td><td>0</td><td>1</td><td>1</td>"));
+    assert!(!report.contains("gata"), "{report}");
+    let csv = desk.get(&format!(
+        "{}&formato=csv",
+        asked("2026-03-01", "2026-03-31")
+    ));
+    assert!(csv.contains("relatorio-entradas.csv"));
+    let lines: Vec<&str> = csv.lines().rev().take(3).collect();
+    assert_eq!(lines[0], "Total,,,2,0,1,1");
+    assert!(lines[1].starts_with("Gift 1,2026-03-10,") && lines[1].ends_with(",2,0,1,1"));
+    assert!(lines[2].ends_with("Copies that came,Accepted,Refused,Copies waiting"));
+    let before = desk.get(&asked("2026-01-01", "2026-03-09"));
+    assert!(before.contains("<td>Total</td><td></td><td></td><td>0</td>"));
+    let backwards = desk.get(&asked("2026-03-10", "2026-03-01"));
+    assert_status(&backwards, 422);
+}
+
 /// What the database of `data` answers to `sql`.
 fn number(data: &Path, sql: &str) -> i64 {
     rusqlite::Connection::open(data.join("elzevir.db"))

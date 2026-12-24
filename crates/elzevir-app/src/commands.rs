@@ -739,6 +739,7 @@ const fn category_kind(change: &CategoryChange) -> &'static str {
         CategoryChange::SetExpiryNotice { .. } => "patrons.set_category_expiry_notice",
         CategoryChange::SetSelfRenewal { .. } => "patrons.set_category_self_renewal",
         CategoryChange::SetAges { .. } => "patrons.set_category_ages",
+        CategoryChange::SetLongOverdue { .. } => "patrons.set_category_long_overdue",
     }
 }
 
@@ -772,6 +773,7 @@ const fn patron_kind(command: &PatronCommand) -> &'static str {
         PatronCommand::ForgetOwnHistory { .. } => "patrons.forget_own_history",
         PatronCommand::SetDueNotices { .. } => "patrons.set_due_notices",
         PatronCommand::SetAutoRenew { .. } => "patrons.set_auto_renew",
+        PatronCommand::SetNoticeLanguage { .. } => "patrons.set_notice_language",
         PatronCommand::SetGuarantors { .. } => "patrons.set_guarantors",
         PatronCommand::SetRelationships(_) => "patrons.set_relationships",
         PatronCommand::SetGuarantorView { .. } => "patrons.set_guarantor_view",
@@ -1716,7 +1718,16 @@ const fn subscription_permission(command: &SubscriptionCommand) -> Permission {
         | SubscriptionCommand::Reopen { .. } => Permission::EditSubscriptions,
         SubscriptionCommand::Delete { .. } => Permission::DeleteSubscriptions,
         // Koha: `serials.renew_subscription` (renewal-and-expiry.md, item 14).
-        SubscriptionCommand::Renew { .. } => Permission::RenewSubscriptions,
+        SubscriptionCommand::Renew { .. }
+        | SubscriptionCommand::UndoSeveral { renewal: true, .. } => Permission::RenewSubscriptions,
+        // A batch asks for the permission of what it changes (subscription-batches.md,
+        // items 4 and 13).
+        SubscriptionCommand::ChangeSeveral(batch) if batch.change.renews() => {
+            Permission::RenewSubscriptions
+        }
+        SubscriptionCommand::ChangeSeveral(_) | SubscriptionCommand::UndoSeveral { .. } => {
+            Permission::EditSubscriptions
+        }
     }
 }
 
