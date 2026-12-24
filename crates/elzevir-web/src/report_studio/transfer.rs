@@ -8,8 +8,8 @@ use crate::{AppState, render};
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::definition;
 use elzevir_app::reports::studio::Definition;
+use elzevir_app::reports::{definition, sql};
 use elzevir_app::staff::Permission;
 use serde::{Deserialize, Serialize};
 
@@ -27,7 +27,15 @@ struct ReportFile {
 #[serde(rename_all = "snake_case")]
 enum Body {
     Blocks(Blocks),
-    Sql(String),
+    Sql(Statement),
+}
+
+/// A statement that asks nothing is its text.
+#[derive(Deserialize, Serialize)]
+#[serde(untagged)]
+enum Statement {
+    Plain(String),
+    Asking(sql::Query),
 }
 
 /// Neither format accepts the text of the other.
@@ -64,7 +72,11 @@ pub(super) async fn download(
         _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     let definition = match draft.mode.as_str() {
-        "sql" => Body::Sql(draft.body),
+        "sql" => match sql::Query::read(&draft.body) {
+            Ok(query) if query.questions.is_empty() => Body::Sql(Statement::Plain(query.statement)),
+            Ok(query) => Body::Sql(Statement::Asking(query)),
+            Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+        },
         "blocks" => match serde_json::from_str(&draft.body) {
             Ok(blocks) => Body::Blocks(blocks),
             Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
@@ -166,10 +178,17 @@ pub(super) async fn import(
             };
             input.definition = body;
         }
-        Body::Sql(sql) => {
+        Body::Sql(statement) => {
             if !account.permissions.contains(&Permission::ReportSql) {
                 return StatusCode::FORBIDDEN.into_response();
             }
+            let sql = match statement {
+                Statement::Plain(sql) => sql,
+                Statement::Asking(query) => match query.write() {
+                    Ok(sql) => sql,
+                    Err(_) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+                },
+            };
             let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
                 return StatusCode::TOO_MANY_REQUESTS.into_response();
             };

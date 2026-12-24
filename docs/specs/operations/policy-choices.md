@@ -832,7 +832,7 @@
     in the file and is saved by the switch from Koha. Its effect is in
     [holds](../circulation/holds.md), item 3a.
 51. **The day a hold ends by itself, in the group "Holds"** (evolution roadmap
-    item `W2-28`, twenty-fifth group). Migration 335 adds three columns, empty
+    item `W2-28`, twenty-fifth group). Migration 339 adds three columns, empty
     at first, and the last day asked for to each hold:
 
     1. `circulation.holds.default_end` (Koha: `DefaultHoldExpirationdate`, off):
@@ -848,7 +848,7 @@
     also brings the last day of each hold. Their effect is in
     [holds](../circulation/holds.md), item 9a.
 52. **Holds for a later day, in the group "Holds"** (evolution roadmap item
-    `W2-28`, twenty-sixth group). Migration 335 adds five columns, empty at
+    `W2-28`, twenty-sixth group). Migration 339 adds five columns, empty at
     first, and the first day asked for to each hold:
 
     1. `circulation.holds.later_day` (Koha: `AllowHoldDateInFuture`, off):
@@ -869,7 +869,7 @@
     [holds](../circulation/holds.md), item 3b, and
     [renewal](../circulation/renewal.md), item 2b.
 53. **The patron whose enrolment ended, and credits in the renewal debt**
-    (evolution roadmap item `W2-28`, twenty-seventh group). Migration 336 adds
+    (evolution roadmap item `W2-28`, twenty-seventh group). Migration 340 adds
     two columns, empty at first:
 
     1. `circulation.enrolment.expired_patron_may_not` (Koha:
@@ -888,21 +888,21 @@
     [renewal](../circulation/renewal.md), item 2, and
     [automatic renewal](../circulation/automatic-renewal.md), item 5.
 54. **Marking one loan to renew itself, in the group "Loans and due dates"**
-    (evolution roadmap item `W2-28`, twenty-eighth group). Migration 336 adds
+    (evolution roadmap item `W2-28`, twenty-eighth group). Migration 340 adds
     `circulation.loans.staff_set_automatic_renewal` (Koha:
     `AllowSetAutomaticRenewal`, on), empty at first: whether the desk may mark
     one loan for automatic renewal when the rule does not. It has no key in the
     file and is saved by the switch from Koha. Its effect is in
     [automatic renewal](../circulation/automatic-renewal.md), item 1.
 55. **Renewing a loan when its fine is paid, in the group "Loans and due
-    dates"** (evolution roadmap item `W2-28`, twenty-ninth group). Migration 336
+    dates"** (evolution roadmap item `W2-28`, twenty-ninth group). Migration 340
     adds `circulation.loans.renew_when_fine_is_paid` (Koha:
     `RenewAccruingItemWhenPaid`, off), empty at first. It has no key in the file
     and is saved by the switch from Koha. Its effect is in
     [renewal](../circulation/renewal.md), item 6c. `RenewAccruingItemInOpac`
     waits for a payment in the OPAC.
 56. **Picking a hold up where the title is on the shelf, in the group
-    "Holds"** (evolution roadmap item `W2-28`, thirtieth group). Migration 337
+    "Holds"** (evolution roadmap item `W2-28`, thirtieth group). Migration 341
     adds `circulation.holds.pickup_where_on_shelf` (Koha:
     `OPACHoldsIfAvailableAtPickup`, on), empty at first, and a mark on each
     patron category for those the rule leaves out (Koha:
@@ -910,13 +910,19 @@
     file and is saved by the switch from Koha. Its effect, in the OPAC and the
     API only, is in [holds](../circulation/holds.md), item 4.10.
 57. **The note of a hold, in the group "Holds"** (evolution roadmap item
-    `W2-28`, thirty-first group). Migration 337 adds
+    `W2-28`, thirty-first group). Migration 341 adds
     `circulation.holds.patron_notes` (Koha: `OpacHoldNotes`, off), empty at
     first, and a note to each hold. The choice has no key in the file and is
     saved by the switch from Koha, which also brings the notes the holds have.
     Its effect, in the OPAC and the API, is in
     [holds](../circulation/holds.md), item 7a; the staff write notes whatever
     it says.
+
+51. **Whether the library issues discharges, in the group "Discharge"** (evolution
+    roadmap item `Q-01`). Migration 337 adds one column for it, empty at first:
+    `circulation.discharges.use_discharge` (Koha: `useDischarge`, no). It has no
+    key in the file and is saved by the switch from Koha. Its effect is in
+    [discharge](../circulation/discharge.md), item 11.
 
 ## 2. Koha origins
 

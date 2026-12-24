@@ -112,6 +112,7 @@
 /equipe/etiquetas/lotes/carteirinhas/novo: operate_desk see_patrons
 /equipe/etiquetas/lotes/faixa: cataloguing
 /equipe/etiquetas/lotes/novo: cataloguing
+/equipe/etiquetas/trocar: cataloguing
 /equipe/ia/minha-chave: assistant
 /equipe/importar/autoridades: cataloguing
 /equipe/importar/leitores: edit_patrons
@@ -149,6 +150,7 @@
 /equipe/periodicos/receber: receive_issues
 /equipe/periodicos/reclamacoes: claim_issues
 /equipe/periodicos/vencimentos: check_expiry
+/equipe/preferencias: everyone
 /equipe/relatorios: everyone
 /equipe/relatorios/devolucoes: operate_desk
 /equipe/relatorios/emprestimos: operate_desk

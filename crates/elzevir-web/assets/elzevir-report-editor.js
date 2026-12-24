@@ -659,6 +659,13 @@
     getText_() {
       const text = super.getText_();
       if (text !== null || !this.getValue()) return text;
+      const [year, month, date] = this.getValue().split("-");
+      // As the library writes a day (docs/specs/opac/written-forms.md, item 4).
+      const chosen = {
+        dmy: `${date}/${month}/${year}`, dmy_dots: `${date}.${month}.${year}`,
+        mdy: `${month}/${date}/${year}`, ymd: this.getValue(),
+      }[document.documentElement.dataset.dateForm];
+      if (chosen) return chosen;
       const day = new Date(`${this.getValue()}T00:00:00Z`);
       return day.toLocaleDateString(model.language, { timeZone: "UTC", day: "2-digit", month: "2-digit", year: "numeric" });
     }

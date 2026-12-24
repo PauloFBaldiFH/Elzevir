@@ -32,6 +32,8 @@ pub struct StaffAppearance<'a> {
     pub icon: Option<String>,
     /// The languages of the OPAC (docs/specs/opac/language.md, item 15).
     pub languages: LanguagesGroup,
+    /// How dates, times and amounts are written (docs/specs/opac/written-forms.md, item 6).
+    pub forms: FormsGroup,
     /// The version the form edits.
     pub row_version: i64,
     /// What the last change did, as shown.
@@ -52,6 +54,18 @@ pub struct LanguagesGroup {
     pub offered: Vec<ContentChoice>,
     /// Where the pages show the choice, with the chosen place selected.
     pub places: Vec<ContentChoice>,
+}
+
+/// The "Dates, times and amounts" group of the appearance page
+/// (docs/specs/opac/written-forms.md, item 6). Each label is an example, and the chosen form
+/// is selected.
+pub struct FormsGroup {
+    /// The forms of a date.
+    pub dates: Vec<ContentChoice>,
+    /// The forms of a time.
+    pub times: Vec<ContentChoice>,
+    /// The forms of an amount.
+    pub amounts: Vec<ContentChoice>,
 }
 
 /// The "Home carousel" group of the appearance page (docs/specs/opac/cover-carousel.md,

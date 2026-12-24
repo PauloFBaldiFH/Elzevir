@@ -1911,6 +1911,21 @@
       "consumers": ["desk", "opac", "api"]
     },
     {
+      "key": "circulation.discharges.use_discharge",
+      "type": "boolean",
+      "koha_default": false,
+      "exceptions": [],
+      "koha_origin": ["useDischarge"],
+      "effect": "decides",
+      "moment": "next_operations",
+      "group": "choice-group-discharges",
+      "question": "choice-use-discharge",
+      "search_words": "choice-use-discharge-search",
+      "permission": "circulation_policy",
+      "sensitivity": "ordinary",
+      "consumers": ["desk"]
+    },
+    {
       "key": "staff.accounts.session_minutes",
       "type": "whole_number",
       "unit": "minutes",

@@ -388,6 +388,7 @@
 </fieldset>{% endif %}
 {% if let Some(total) = claims.total %}<p class="patron-restrict"><a href="/equipe/leitores/{{ id }}/alegacoes">{{ t.get_with("return-claims-record-link", "total", total) }}</a></p>{% endif %}
 {% if may_restrict %}<p class="patron-restrict"><a href="/equipe/leitores/{{ id }}/restricoes">{{ t.get("restrictions-place-link") }}</a></p>{% endif %}
+{% if may_discharge %}<p class="patron-restrict"><a href="/equipe/leitores/{{ id }}/quitacao">{{ t.get("discharges-record-link") }}</a></p>{% endif %}
 {% if may_merge %}<fieldset class="patron-enrolment patron-merge">
   <legend class="visually-hidden">{{ t.get("patron-merge-title") }}</legend>
   <label for="merged-cardnumber">{{ t.get("patron-merge-cardnumber") }}</label>

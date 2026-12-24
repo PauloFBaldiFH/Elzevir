@@ -113,6 +113,30 @@
     </div>
   </form>
 </section>
+<section class="appearance-languages" aria-labelledby="appearance-forms-title">
+  <h2 id="appearance-forms-title">{{ t.get("appearance-forms") }}</h2>
+  <p class="muted">{{ t.get("appearance-forms-intro") }}</p>
+  <form method="post" action="/equipe/admin/aparencia/formas" id="appearance-forms-form">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <label for="appearance-forms-date">{{ t.get("appearance-forms-date") }}</label>
+    <select id="appearance-forms-date" name="date">
+      {% for choice in forms.dates %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+    </select>
+    <label for="appearance-forms-time">{{ t.get("appearance-forms-time") }}</label>
+    <select id="appearance-forms-time" name="time">
+      {% for choice in forms.times %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+    </select>
+    <label for="appearance-forms-amount">{{ t.get("appearance-forms-amount") }}</label>
+    <select id="appearance-forms-amount" name="amount">
+      {% for choice in forms.amounts %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+    </select>
+    <p class="form-hint">{{ t.get("appearance-forms-hint") }}</p>
+    <div class="form-actions">
+      <button type="submit">{{ t.get("appearance-forms-save") }}</button>
+    </div>
+  </form>
+</section>
 <section class="appearance-carousel" aria-labelledby="appearance-carousel-title">
   <h2 id="appearance-carousel-title">{{ t.get("appearance-carousel") }}</h2>
   <p class="muted">{{ t.get("appearance-carousel-intro") }}</p>

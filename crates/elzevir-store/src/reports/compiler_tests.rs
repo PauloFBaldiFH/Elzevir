@@ -74,7 +74,41 @@ fn catalog() -> (tempfile::TempDir, Connection) {
              '2023-01-01T11:00:00-03:00', 1);",
     )
     .unwrap();
+    of_the_desk(&db);
     (dir, db)
+}
+
+/// Some rows of what the desk keeps about a patron, so reports about them have lines too.
+fn of_the_desk(db: &Connection) {
+    db.execute_batch(
+        "INSERT INTO patron_fields (id, name, kind, repeatable, is_unique, required, opac_shown,
+                                    searchable) VALUES
+            (1, 'Course', 3, 0, 0, 0, 0, 0), (2, 'Class', 1, 1, 0, 0, 0, 0);
+         INSERT INTO patron_field_options (id, field_id, label, position) VALUES
+            (5, 1, 'Letters', 0);
+         INSERT INTO patron_field_values (patron_id, field_id, option_id, text) VALUES
+            (1, 1, 5, NULL), (1, 2, NULL, '8B'), (1, 2, NULL, '9A');
+         INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
+                            created_at, item_level, suspended, channel) VALUES
+            (1, 1, NULL, 1, 1, '2026-03-01', '2026-03-01T09:00:00-03:00', 0, 0, 2),
+            (1, 3, 4, 2, 1, '2026-03-02', '2026-03-02T09:00:00-03:00', 1, 1, 1);
+         INSERT INTO account_lines (patron_id, debit_type, credit_type, status, amount,
+                                    outstanding, item_id, branch_id, created_at, updated_at) VALUES
+            (1, 'OVERDUE', NULL, 'RETURNED', 1001, 501, 1, 1, '2026-03-01T23:30:00-03:00',
+             '2026-03-02T09:00:00-03:00'),
+            (1, NULL, 'PAYMENT', NULL, -500, 0, NULL, 1, '2026-03-02T09:00:00-03:00',
+             '2026-03-02T09:00:00-03:00');
+         INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at, arrived_at) VALUES
+            (1, 1, 2, 'Manual', '2026-03-01T23:30:00-03:00', '2026-03-04T09:00:00-03:00'),
+            (2, 2, 1, 'ReturnToHome', '2026-03-05T09:00:00-03:00', NULL);
+         INSERT INTO notices (patron_id, kind, level, branch_id, transport, to_address, status,
+                              day, created_at, sent_at) VALUES
+            (1, 'OVERDUE', 2, 1, 'email', 'ada@example.org', 'sent', '2026-03-01',
+             '2026-03-01T06:00:00-03:00', '2026-03-01T06:05:00-03:00'),
+            (1, 'HOLD', NULL, 1, 'print', NULL, 'pending', '2026-03-02',
+             '2026-03-02T06:00:00-03:00', NULL);",
+    )
+    .unwrap();
 }
 
 fn compile(report: &Checked, answers: &[Vec<Given>]) -> Result<Query, CompileError> {
@@ -1259,8 +1293,11 @@ fn a_weekday_is_that_of_the_library_across_a_change_of_its_clock() {
     // on Sunday, 1 November. Each moment is written as the library's clock shows it: whole by
     // a loan, and its day by an inventory.
     let (_dir, db) = catalog();
-    db.execute_batch("DELETE FROM loans; DELETE FROM returned_loans; DELETE FROM items;")
-        .unwrap();
+    db.execute_batch(
+        "DELETE FROM loans; DELETE FROM returned_loans; DELETE FROM holds;
+         DELETE FROM account_lines; DELETE FROM transfers; DELETE FROM items;",
+    )
+    .unwrap();
     let zone = jiff::tz::TimeZone::get("America/New_York").unwrap();
     let moments = [
         // 23:30 of Saturday, at five hours from UTC.
