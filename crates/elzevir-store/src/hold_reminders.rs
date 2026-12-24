@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use elzevir_app::circulation_rules::CirculationOutput;
 use elzevir_app::circulation_settings::Impact;
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::tasks::Task;
 use elzevir_domain::due_notice::Transports;
 use elzevir_domain::expiry_notice::{Reach, ways};
 use elzevir_domain::hold_reminder::last_days_to_remind;
@@ -23,7 +24,7 @@ use crate::notices::first_run_today;
 use crate::{CommandFailed, StoreError};
 
 /// The run's name in `daily_runs`.
-pub(crate) const RUN: &str = "hold_reminders";
+pub(crate) const RUN: &str = Task::HoldReminders.as_str();
 
 /// Whether the hold `h` of the Item `x.item_id` still waits as the reminder `n` tells it:
 /// for the same patron, at the same branch, with the same last day (item 8).

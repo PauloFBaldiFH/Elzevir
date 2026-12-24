@@ -86,6 +86,18 @@ The vendor list now follows the list pattern: 50 vendors a page, the range and t
 
 The two rows come from two days and two containers. The container of 2026-12-23 was the slower one for the server's pages, so the gain is not the machine's. The size and the number of rows, which make the cost, do not depend on it.
 
+## The overdue count, without the Items
+
+The count now takes every loan past due, without its Item, and takes off the loans of lost Items, which the partial index `items_lost` finds (`crates/elzevir-store/src/pending.rs`). The staff home also asks for the patrons' waiting requests (to change details and to erase data); with none waiting, SQLite had no statistics of those tables and read every patron to answer "none". Both readings now start at the requests.
+
+The same test on 2026-12-23, on `main` at `a8919de` and with the change, both on the same machine (a cloud container two to three times slower that day than on 2026-12-21, so these rows compare with each other and not with the table above), p50 / p95 in milliseconds:
+
+| Page, 2,000,000 Items and 49,850 overdue loans | Before | After |
+|---|---|---|
+| Staff home (pending counts) | 187.9 / **251.5** | 18.0 / **25.7** |
+
+**The patron record in the first half minute.** In this test the server starts over a library written straight to the database, so it builds its search index in the background, with about three processors, while the pages are asked. The record took 15.7 ms at the median and 1.1 s in its slowest requests meanwhile. In the same library, without that work running, it takes 5 ms. It reads no Item but its own, and a library that is already indexed starts without that work.
+
 ## What was not measured
 
 - Windows and a spinning disk: the script below is for Paulo's machine.

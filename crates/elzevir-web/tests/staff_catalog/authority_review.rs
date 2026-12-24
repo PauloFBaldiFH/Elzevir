@@ -122,3 +122,31 @@ async fn authority_review_discards_a_response_after_logout() {
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     assert!(!body(response).await.contains("Vale"));
 }
+
+/// docs/specs/catalog/copy-cataloging.md, item 15b.
+#[tokio::test]
+async fn a_search_says_nothing_more_after_logout() {
+    let (resume, wait) = mpsc::channel();
+    let source = Arc::new(Namesakes {
+        resume: Some(Mutex::new(wait)),
+        ..Namesakes::default()
+    });
+    let app = router(
+        state(Arc::new(common::Editor::default()))
+            .with_authority_sources(Arc::<Namesakes>::clone(&source)),
+    );
+    let ana = signed_in(&app).await;
+    let csrf = page_token(&app, &ana).await;
+    let url = "/equipe/acervo/fontes-de-autoridade?name=Lia&class=person";
+    let search = send(&app, get(url, Some(&ana), None)).await;
+    assert_eq!(search.status(), StatusCode::OK);
+    tokio::time::timeout(Duration::from_secs(10), source.started.notified())
+        .await
+        .unwrap();
+    let logout = post_form("/equipe/logout", Some(&ana), &format!("csrf={csrf}"));
+    assert_eq!(send(&app, logout).await.status(), StatusCode::SEE_OTHER);
+    resume.send(()).unwrap();
+    let told = events(&body(search).await);
+    let names: Vec<_> = told.iter().map(|(name, ..)| name.as_str()).collect();
+    assert_eq!(names, ["servers", "started"], "{told:?}");
+}
