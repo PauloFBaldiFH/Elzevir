@@ -1,24 +1,27 @@
--- Undo migration 342 (the reports on a schedule).
+-- Undo migration 343 (the reports on a schedule).
 DROP TABLE report_scheduled_results;
 DROP TABLE report_schedules;
--- Undo migration 341 (the reports that answer by address).
+-- Undo migration 342 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 340 (the results of reports that are kept).
+-- Undo migration 341 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 339 (the groups of the reports of the institution; its columns go with
+-- Undo migration 340 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 338 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 339 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 337 (each renewal of a loan).
+-- Undo migration 338 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 337 (the statements that a patron owes nothing; the columns of their choices
+-- go with `circulation_settings` below).
+DROP TABLE patron_discharges;
 -- Undo migration 336 (the interface preferences of the staff accounts).
 DROP TABLE staff_preferences;
 -- Undo migration 335 (how dates, times and amounts are written, whose columns go with

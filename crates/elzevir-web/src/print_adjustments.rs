@@ -87,6 +87,7 @@ pub(crate) fn tabs(t: &I18n, session: &ActiveSession, current: &str) -> Vec<Prin
     let cards = crate::patrons::sees_patrons(session);
     [
         (crate::label_batches::LIST, "label-batches-title", batches),
+        (crate::spine_labels::LIST, "spine-labels-title", batches),
         (crate::card_batches::LIST, "card-batches-title", cards),
         (crate::label_designs::LIST, "label-designs-title", settings),
         (crate::print_images::LIST, "library-images-title", settings),

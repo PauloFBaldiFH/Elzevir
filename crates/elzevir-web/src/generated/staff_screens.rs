@@ -783,6 +783,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::label_print::prints_labels,
     },
     Screen {
+        route: "/equipe/etiquetas/trocar",
+        name_key: "spine-labels-title",
+        hub: "catalog",
+        kind: "worklist",
+        from: None,
+        words: &["reprint", "spine", "reimprimir", "lombada"],
+        allowed: crate::label_batches::keeps_batches,
+    },
+    Screen {
         route: "/equipe/etiquetas/impressao",
         name_key: "label-print-listed-title",
         hub: "catalog",
@@ -1295,6 +1304,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         from: None,
         words: &[],
         allowed: crate::return_claims::hears_claims,
+    },
+    Screen {
+        route: "/equipe/leitores/{id}/quitacao",
+        name_key: "discharges-title",
+        hub: "patrons",
+        kind: "operation",
+        from: None,
+        words: &[],
+        allowed: crate::discharges::issues_discharges,
     },
     Screen {
         route: "/equipe/leitores/{id}/conta/debito",
@@ -3742,6 +3760,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/leitores/{id}/fiadores",
     "/equipe/leitores/{id}/restricoes",
     "/equipe/leitores/{id}/alegacoes",
+    "/equipe/leitores/{id}/quitacao",
     "/equipe/leitores/{id}/conta/debito",
     "/equipe/leitores/{id}/conta/credito",
     "/equipe/leitores/{id}/conta/{line}/desconto",
@@ -3772,6 +3791,7 @@ pub(crate) const PATRON_DATA_ROUTES: &[&str] = &[
     "/equipe/circulacao/reservas/{hold}/papeleta",
     "/equipe/leitores/{id}/recibo",
     "/equipe/leitores/{id}/conta/{line}/recibo",
+    "/equipe/leitores/{id}/quitacao/{discharge}/declaracao",
 ];
 
 /// The letters an account may give to a screen it pins

@@ -166,6 +166,11 @@ pub enum Permission {
     ///
     /// Koha: the `reserveforothers.modify_holds_priority` permission.
     ReorderHolds,
+    /// May issue the statement that a patron owes nothing
+    /// (docs/specs/circulation/discharge.md, item 10).
+    ///
+    /// Koha: the `borrowers.edit_borrowers` permission.
+    IssueDischarges,
     /// May receive a payment, and settle a debt by replacement or compensation
     /// (docs/specs/operations/staff-profiles.md, item 41).
     ///
@@ -399,6 +404,7 @@ impl Permission {
         Self::CirculationBackOffice,
         Self::Holds,
         Self::ReorderHolds,
+        Self::IssueDischarges,
         Self::ReceivePayments,
         Self::WriteOff,
         Self::ManualCharges,
@@ -467,6 +473,7 @@ impl Permission {
             Self::ReportExport => "report_export",
             Self::Holds => "holds",
             Self::ReorderHolds => "reorder_holds",
+            Self::IssueDischarges => "issue_discharges",
             Self::ReceivePayments => "receive_payments",
             Self::WriteOff => "write_off",
             Self::ManualCharges => "manual_charges",
@@ -542,6 +549,7 @@ impl Permission {
             "report_export" => Some(Self::ReportExport),
             "holds" => Some(Self::Holds),
             "reorder_holds" => Some(Self::ReorderHolds),
+            "issue_discharges" => Some(Self::IssueDischarges),
             "receive_payments" => Some(Self::ReceivePayments),
             "write_off" => Some(Self::WriteOff),
             "manual_charges" => Some(Self::ManualCharges),
@@ -618,6 +626,7 @@ impl Permission {
                 Self::MergePatrons,
                 Self::AnonymizePatrons,
                 Self::PatronPrivacy,
+                Self::IssueDischarges,
             ],
             Self::Cataloguing => &[
                 Self::PublicLists,
