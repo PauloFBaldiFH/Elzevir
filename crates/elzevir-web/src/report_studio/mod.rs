@@ -455,6 +455,9 @@ pub(crate) struct Open {
     id: i64,
     #[serde(skip_serializing)]
     copy_revision: Option<i64>,
+    /// Whether to change the report in the form instead of running it.
+    #[serde(skip_serializing)]
+    form: bool,
     q: String,
     method: String,
     order: String,
@@ -576,7 +579,7 @@ pub(crate) async fn page(
             input.revision = 0;
             return start(&state, &session, &account, &input, Some(copied)).await;
         }
-        if questions::runs_here(&d) {
+        if !open.form && questions::runs_here(&d) {
             return Redirect::to(&questions::Saved::Own(d.id).address()).into_response();
         }
         input = d.into();
@@ -683,14 +686,20 @@ async fn history(
             let selected = history.selected;
             let edited_here = !questions::runs_here(&selected);
             if query.edit {
-                if !edited_here {
+                let t = &state.inner.i18n;
+                if editor::in_blocks(t, &selected.mode, &selected.body).is_some() {
                     let blocks = editor::address(id);
                     return Redirect::to(&format!("{blocks}?revision={}", selected.revision))
                         .into_response();
                 }
                 if selected.revision == latest_revision {
-                    return Redirect::to(&format!("/equipe/relatorios/estudio?id={id}"))
-                        .into_response();
+                    let plain = format!("/equipe/relatorios/estudio?id={id}");
+                    let form = if edited_here {
+                        plain
+                    } else {
+                        editor::form_address(id)
+                    };
+                    return Redirect::to(&form).into_response();
                 }
                 let mut input = Input::from(selected);
                 input.source_revision = Some(input.revision);

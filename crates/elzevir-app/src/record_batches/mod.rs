@@ -5,9 +5,11 @@
 
 mod change;
 mod kept;
+mod preview;
 mod property;
 #[cfg(test)]
 mod tests;
+mod typed;
 
 use std::collections::BTreeSet;
 
@@ -22,9 +24,14 @@ use crate::staff::StaffId;
 
 pub use change::{Action, ChangeRefusal, Decision, MAX_TEXT, Obstacle, RecordChange};
 pub use kept::only;
+pub use preview::{
+    LeftRecord, PREVIEW_ROWS, Preview, PreviewFailed, PreviewRow, ReadBlock, RecordBatchReader,
+    RecordBatchView, TooMany, blocks_of, preview,
+};
 pub use property::{
     BatchProperty, BlockChanges, NotOffered, PropertyValue, ValueKind, offered, values,
 };
+pub use typed::{form_change, of_instance, of_work};
 
 /// Most records of one batch (item 4).
 pub const MAX_RECORDS: usize = 5_000;

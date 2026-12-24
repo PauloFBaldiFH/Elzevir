@@ -65,6 +65,12 @@ pub(super) fn address(id: i64) -> String {
     format!("{STUDIO}/{id}/montar")
 }
 
+/// Where the form of a saved report with no blocks is. Without the mark, the address of a report
+/// that can run leads to its page.
+pub(super) fn form_address(id: i64) -> String {
+    format!("{STUDIO}?id={id}&form=true")
+}
+
 #[derive(Deserialize)]
 struct Opening {
     /// An earlier revision to start from. Saving still follows the latest one.
@@ -186,7 +192,7 @@ async fn open(
     };
     let draft = history.selected;
     let Some(definition) = in_blocks(&state.inner.i18n, &draft.mode, &draft.body) else {
-        return Redirect::to(&format!("{STUDIO}?id={id}")).into_response();
+        return Redirect::to(&form_address(id)).into_response();
     };
     let shown = Shown {
         id,
