@@ -6,6 +6,7 @@
 //! `elzevir-app` ports; it never opens the database.
 
 mod access;
+mod access_limits;
 mod account_messages;
 mod active_branch;
 mod advanced_panel;
@@ -613,6 +614,7 @@ pub struct AppState {
     /// A subscription's issues (docs/specs/serials/receiving.md).
     serial_issues: Option<Arc<dyn elzevir_app::serial_issues::SerialIssues>>,
     /// The subscriptions' search index, for their list (subscriptions.md, item 20).
+    subscription_batches: Option<Arc<dyn elzevir_app::subscription_batches::SubscriptionBatches>>,
     subscription_index: Option<Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>>,
     /// Patrons' requests for alerts of new issues (history-and-alerts.md, items 18 to 25).
     serial_alerts: Option<Arc<dyn elzevir_app::serial_alerts::SerialAlerts>>,
@@ -852,6 +854,7 @@ impl AppState {
             serials: None,
             subscriptions: None,
             serial_issues: None,
+            subscription_batches: None,
             subscription_index: None,
             serial_alerts: None,
             routing_lists: None,
@@ -1466,6 +1469,10 @@ impl AppState {
         mut self,
         settings: Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>,
     ) -> Self {
+        // Storage that cannot answer now leaves the usual limits, until the next staff sign-in.
+        if let Ok(policies) = settings.policies_in_force() {
+            access_limits::set(&self, &policies.staff);
+        }
         self.circulation_settings = Some(settings);
         self
     }
@@ -1496,12 +1503,14 @@ impl AppState {
             + elzevir_app::serial_claims::SerialClaims
             + elzevir_app::serial_alerts::SerialAlerts
             + elzevir_app::routing_lists::RoutingLists
+            + elzevir_app::subscription_batches::SubscriptionBatches
             + 'static,
     {
         self.subscriptions = Some(Arc::clone(&store) as _);
         self.serial_claims = Some(Arc::clone(&store) as _);
         self.serial_alerts = Some(Arc::clone(&store) as _);
         self.routing_lists = Some(Arc::clone(&store) as _);
+        self.subscription_batches = Some(Arc::clone(&store) as _);
         self.serial_issues = Some(store);
         self.subscription_index = Some(index);
         self
@@ -2204,7 +2213,7 @@ fn serial_routes() -> Router<AppState> {
     };
     Router::new()
         .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
-        .route(expiry::WORKLIST, get(expiry::worklist).post(expiry::renew))
+        .route(expiry::WORKLIST, get(expiry::worklist))
         .route(
             "/equipe/periodicos/reclamacoes",
             get(claims::page).post(claims::claim),
@@ -2807,6 +2816,7 @@ fn admin_routes() -> Router<AppState> {
         .merge(tasks::routes())
         .merge(system_health::routes())
         .merge(serial_routes())
+        .merge(serials::batches::routes())
         .merge(serials::cover::routes())
         .route("/equipe/admin", get(hub_pages::administration))
         .route(hub_pages::PATH, get(hub_pages::hub))

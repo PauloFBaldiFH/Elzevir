@@ -190,6 +190,24 @@ pub(crate) fn impossible(t: &I18n, reason: &Impossible, sources: &Sources<'_>) -
         Impossible::NotForLoan(_) => item_line(t, "checkout-impossible-not-for-loan"),
         Impossible::Withdrawn => item_line(t, "checkout-impossible-withdrawn"),
         Impossible::Restricted => item_line(t, "checkout-impossible-restricted"),
+        Impossible::Held { held, origin } => line(
+            t.get(held_key(*held)),
+            setting_source(
+                t,
+                Setting::Choice(ChoiceKey::AllowHeldItemCheckout),
+                *origin,
+            ),
+            next_for_choice(t, "loan-next-leave-for-hold", sources),
+        ),
+    }
+}
+
+/// How the Item answers another patron's hold.
+const fn held_key(held: HeldFor) -> &'static str {
+    match held {
+        HeldFor::Waiting => "checkout-confirm-held-waiting",
+        HeldFor::InTransit => "checkout-confirm-held-in-transit",
+        HeldFor::Reserved => "checkout-confirm-held",
     }
 }
 
@@ -277,11 +295,7 @@ pub(crate) fn confirm(t: &I18n, reason: &Confirm, sources: &Sources<'_>) -> Expl
         ),
         Confirm::DueBeyond { chosen, period } => due_beyond(t, (chosen, period), sources),
         Confirm::Held(held) => line(
-            t.get(match held {
-                HeldFor::Waiting => "checkout-confirm-held-waiting",
-                HeldFor::InTransit => "checkout-confirm-held-in-transit",
-                HeldFor::Reserved => "checkout-confirm-held",
-            }),
+            t.get(held_key(*held)),
             t.get("loan-source-hold"),
             t.get("loan-next-confirm-or-leave"),
         ),

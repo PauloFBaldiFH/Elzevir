@@ -543,6 +543,15 @@
     last have a preview of the claims the next run gives up or erases.
     Saving the term asks for a reason, because giving an Item up may charge
     for it.
+37. **The group "Lost items"** (evolution roadmap item `W3-19`;
+    [lost items](../circulation/lost-items.md), item 21).
+    `update_item_lost_status_when_paid`, from
+    `UpdateItemLostStatusWhenPaid`, and
+    `update_item_lost_status_when_writeoff`, from
+    `UpdateItemLostStatusWhenWriteoff`, are the lost status an Item gets
+    once its loss is paid in full, or written off. Zero, the default, leaves
+    the one it has. Neither has a preview: they change nothing until a
+    payment. Their migration adds the two columns.
 
 28. **`require_payment_method`** (evolution roadmap item `W2-13`;
     [the patron's account](../circulation/account.md), item 54), in the group
@@ -766,6 +775,46 @@
     Koha. The block matrix shows it in two rows, one for each situation. Its
     effect is in [lost items](../circulation/lost-items.md), item 6, proved
     by `tools/koha-parity/withdrawal_blocks.pl`.
+47. **Lending an Item held for another patron, in the group "Desk blocks and
+    exceptions"** (evolution roadmap item `W2-28`, eighteenth group).
+    Migration 325 adds one column, empty at first:
+    `circulation.desk_blocks.allow_held_item_checkout` (Koha:
+    `AllowHoldCheckoutOverride`, yes). It needs the money permission and a
+    reason, has no key in the file, and is saved by the switch from Koha.
+    Its effect is in [desk exceptions](../circulation/desk-exceptions.md),
+    item 36.
+48. **Wrong passwords and the length of a staff session, in the group "Staff and
+    access"** (evolution roadmap item `W2-28`, nineteenth group). Migration 325
+    adds two columns to `staff_settings`:
+    - `staff.accounts.wrong_passwords_before_wait` (Koha:
+      `FailedLoginAttempts`, empty), empty at first. Koha counts nothing
+      without a number; here zero, which is what empty means, is the usual
+      five, because a door that never slows a guess is not offered. It
+      decides for the staff sign-in ([staff profiles](staff-profiles.md),
+      item 22) and for the patron's, in the OPAC and in the API
+      ([patron account](../opac/patron-account.md), item 7).
+    - `staff.accounts.session_minutes` (Koha: `timeout`, one day), in minutes.
+      The registry entry has `"unit": "minutes"`, and Koha's text is read as
+      Koha reads it: `1d`, `8h`, or seconds, rounded up to the minute. Its
+      effect is in [staff profiles](staff-profiles.md), item 26a. The
+      migration saves the eight hours that every session had, as the
+      library's own value: Koha's one day would leave a shared desk open
+      overnight. "Use Koha's value" goes to one day, and the switch from Koha
+      saves the time a library changed there.
+
+    Both need the system permission and have no key in the file. The counts
+    and the sessions are in memory, so the web layer is given the two values
+    when it starts, after each change on the choices page, and at each staff
+    sign-in that works, which also brings what another process saved. Open
+    sessions follow the new time at once.
+49. **What is done to a scanned barcode, in the group "Loans and due dates"**
+    (evolution roadmap item `W2-28`, twenty-first group). Migration 325 adds one
+    column, empty at first: `circulation.loans.barcode_filter` (Koha:
+    `itemBarcodeInputFilter`, nothing). Koha leaves the preference empty until
+    someone chooses, and its list calls that `OFF`, so the registry reads an
+    empty default as `OFF` where a list has it. It has no key in the file and
+    is saved by the switch from Koha. Its effect is in
+    [checkout](../circulation/checkout.md), item 12a.
 
 36. **How long the results of reports are kept** (evolution roadmap item
     `RS6-03`; [report studio](reports.md#kept-results), item 5), two
