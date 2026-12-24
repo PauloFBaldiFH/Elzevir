@@ -128,6 +128,8 @@ pub(crate) enum Count {
     SharedIdentifiers,
     /// Authorities: headings the Works use that no authority record names.
     UnrecordedHeadings,
+    /// Headings that repeat a form of one authority record and wait to be linked to it.
+    HeadingsToLink,
     /// Authorities: agents and subjects no Work uses.
     UnusedAuthorities,
     /// Catalog: records that miss something the library expects.
@@ -139,6 +141,8 @@ pub(crate) enum Count {
     /// Catalog: deletions past the period the bin keeps them; the line opens the bin with
     /// only them.
     PastBin,
+    /// The tasks of the server that need attention (docs/specs/operations/tasks.md, item 19).
+    LateTasks,
     /// Catalog: groups of records that share a number.
     DuplicateRecords,
     /// Catalog: every operator's staged import batches.

@@ -38,12 +38,17 @@ When the enrolment is about to end, the patron renews it from their account, wit
 7. **The page** (`GET /conta/inscricao`; patron session required, without one, redirect to `/conta/entrar`; `Cache-Control: no-store`) says until when the enrolment goes now and until when it goes once renewed. It shows the e-mail, phone and address the library has, for the patron to check, with a link to change them while the library lets patrons ask for it ([patron account](../opac/patron-account.md), item 47), and each question with "Yes" and "No", none marked.
 8. **Renewing.** `POST /conta/inscricao` with the token of the session. A question without an answer shows the page again and says so (422). A "No" renews nothing and shows the library's text (Koha does the same). Otherwise `patrons.renew_own_enrolment` gives the new last day by the rule of the desk ([patrons](patrons.md), item 27: the period of the category, from the base the library chose), and the account says until when it goes.
 9. **Refused** (422 on the page, with the reason and the next step) when something changed since the page opened.
-10. **History.** The patron's History shows "Enrolment renewed by the patron", with no staff member. `audit_log` keeps the patron, the day and the base of the period, and no answer.
+10. **History.** The patron's History shows "Enrolment renewed by the patron", with no staff member. `audit_log` keeps the patron, the moment and the base of the period, and no answer.
 11. **The answers are not kept**: the patron answers yes to all or does not renew.
 
 ### From Koha
 
 12. **The switch** brings the six values with the category. The questions, which Koha joins with `|`, are separated. A category found by name keeps its own values unless Koha offers the renewal there. The failure text Koha's form fills in by itself, in English, is left out, so that the page speaks the language of the library.
+
+### The confirmation
+
+13. **The message** (`MEMBERSHIP_RENEWED`). A renewal by the patron queues, in the same transaction, a message that says until when the enrolment now goes, and to talk to the library if they did not ask for it. The text is one of those the library can change ([notices](notices.md), items 34 to 37), with `{name}`, `{library}` and `{date}`, and it has a short text for the phone. There is no choice to turn it off, as in Koha. A renewal at the desk sends nothing, as in Koha.
+14. **Where it goes:** by the ways the patron chose for the notice that the enrolment is about to end ([expiry notices](expiry-notices.md), items 2 and 6). Who chose none gets it as if the category required the notice (item 3 there): by e-mail, else to the phone, else printed.
 
 ## 2. Edge cases
 
@@ -54,6 +59,7 @@ When the enrolment is about to end, the patron renews it from their account, wit
 5. A category whose period ends on a fixed date the patron already has, or already past: the renewal has no later day to give, so the button is not there. Koha would write the same day, or an earlier one.
 6. A patron renewed at the desk while their page was open: refused, because it is too early again.
 7. A patron anonymized or removed while signed in: back to the sign-in page.
+8. The button pressed twice: one renewal and one message.
 
 ## 3. Origin in Koha
 
@@ -64,7 +70,7 @@ When the enrolment is about to end, the patron renews it from their account, wit
 - **Both ends of the window are in.** Koha compares with "less than" on both sides: with 30 it opens 29 days before, and with zero days after it closes the day before the last one, so a patron warned on the last day could not renew. The desk's warning and the button here start on the same day.
 - **The reason is said** (item 6). Koha hides the button without a word.
 - **The details are shown, and changed on their own page.** Koha puts the whole form of the details inside the renewal. The page the account already has does it here, with its approval by the staff.
-- **The confirmation message** (`MEMBERSHIP_RENEWED`) comes in its own delivery, with the messages about the account ([account messages](account-messages.md)). Until then the page itself is the confirmation.
+- **The confirmation is printed only for who has no other way.** Koha asks for a printed letter for everybody, besides the e-mail. Here the patron has just read the new day on the page, and a letter nobody asked for would wait at the desk for each renewal made from home.
 - **The enrolment fee**, which Koha charges here too, comes with the fee itself.
 - **By category and not in the policy choices**, as in Koha: it belongs with the period of the enrolment, which is the category's.
 

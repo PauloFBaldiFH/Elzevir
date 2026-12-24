@@ -279,7 +279,7 @@ pub(crate) fn found(
     (at, policy): (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<LostFound> {
     // Before the charges: the `charge` policy looks for the last loan among those ended.
-    crate::return_claims::item_found(connection, item, place, &at.to_string())?;
+    crate::return_claims::item_found(connection, item, place, (at, policy))?;
     give_back(connection, rules, item, place, (at, policy))
 }
 
@@ -329,7 +329,7 @@ pub(crate) fn give_back(
                 (lost_policy, CreditType::LostFound),
                 &when,
             )?;
-            use_credits(connection, &mut done, charge.patron, (&when, policy))?;
+            use_credits(connection, &mut done, charge.patron, (at, policy))?;
         }
         charge
     } else {
@@ -353,7 +353,7 @@ pub(crate) fn give_back(
             )?;
             take_back_forgiven(connection, (*fine, item), place.desk, &when)?;
             done.restored = true;
-            use_credits(connection, &mut done, *patron, (&when, policy))?;
+            use_credits(connection, &mut done, *patron, (at, policy))?;
         }
         (LostReturn::Charge, _) if place.checkin => {
             let from = lost_fine
@@ -386,7 +386,7 @@ pub(crate) fn give_back(
             (processing_policy, CreditType::ProcessingFound),
             &when,
         )?;
-        use_credits(connection, &mut done, charge.patron, (&when, policy))?;
+        use_credits(connection, &mut done, charge.patron, (at, policy))?;
     }
     Ok(done)
 }
@@ -424,10 +424,10 @@ fn use_credits(
     connection: &Connection,
     done: &mut LostFound,
     patron: PatronId,
-    (at, policy): (&str, &CirculationPolicy),
+    terms: (&Zoned, &CirculationPolicy),
 ) -> rusqlite::Result<()> {
-    if policy.auto_use_credits().value
-        && let Some(paid) = reconcile(connection, patron, policy, at)?
+    if terms.1.auto_use_credits().value
+        && let Some(paid) = reconcile(connection, patron, terms)?
     {
         let before = done.credits_used.map_or(0, |money| money.0);
         done.credits_used = Some(Money(before + paid.used.0));

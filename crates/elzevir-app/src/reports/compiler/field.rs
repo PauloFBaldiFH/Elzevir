@@ -8,7 +8,7 @@ use super::text::{MAIN_CLASS, TextOrder, YEAR};
 use super::{Statement, described};
 use crate::reports::definition::Reach;
 use crate::reports::model::{
-    CodeList, DayPart, EntryOf, Exposure, FixedList, Kind, Pick, Rows, Source, Stored,
+    CodeList, DayPart, EntryOf, Exposure, Field, FixedList, Kind, Pick, Rows, Source, Stored,
 };
 
 /// A field as expressions. An expression is NULL when the row is not there.
@@ -169,9 +169,20 @@ impl Builder<'_> {
     fn one(&mut self, from: &mut From, reach: &Reach) -> FieldSql {
         self.expose(reach.field);
         let row = self.follow(from, &reach.steps);
-        let kind = reach.field.kind;
+        self.of_row(&row, reach.field)
+    }
+
+    /// A field of the entity these rows are of.
+    pub(super) fn plain_field(&mut self, from: &mut From, field: &'static Field) -> FieldSql {
+        self.expose(field);
+        let row = self.follow(from, &[]);
+        self.of_row(&row, field)
+    }
+
+    fn of_row(&mut self, row: &Reached, field: &'static Field) -> FieldSql {
+        let kind = field.kind;
         let of = |column: &str| format!("{}.{column}", row.alias);
-        let column = match reach.field.source {
+        let column = match field.source {
             Source::Column(column) => of(column),
             Source::Name(surname, preferred, first) => {
                 format!(
@@ -190,7 +201,7 @@ impl Builder<'_> {
                 };
             }
             Source::Rows(rows) => {
-                let value = self.rows(&row, rows, kind);
+                let value = self.rows(row, rows, kind);
                 // Counting for a row that is not there would answer zero.
                 return if row.optional {
                     FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
@@ -198,7 +209,7 @@ impl Builder<'_> {
                     FieldSql::plain(value)
                 };
             }
-            Source::First => return FieldSql::plain(self.first(&row)),
+            Source::First => return FieldSql::plain(self.first(row)),
             Source::Year(column) => {
                 let (year, _) = YEAR;
                 return FieldSql::plain(format!("{year}({}.{column})", row.alias));
@@ -208,12 +219,12 @@ impl Builder<'_> {
                 return FieldSql::plain(format!("{class}({}.{column})", row.alias));
             }
             Source::Clock(column) => return clock(&format!("{}.{column}", row.alias), kind),
-            Source::Entry(entry) => return FieldSql::text(self.entry(&row, entry)),
-            Source::Content => return FieldSql::plain(described::content(&row)),
-            Source::Carrier => return FieldSql::plain(described::carrier(&row)),
-            Source::Note(of) => return FieldSql::text(described::note(&row, of)),
+            Source::Entry(entry) => return FieldSql::text(self.entry(row, entry)),
+            Source::Content => return FieldSql::plain(described::content(row)),
+            Source::Carrier => return FieldSql::plain(described::carrier(row)),
+            Source::Note(of) => return FieldSql::text(described::note(row, of)),
             Source::Overdue => {
-                let value = self.overdue(&row, kind);
+                let value = self.overdue(row, kind);
                 return if row.optional {
                     FieldSql::guarded(value, format!("{} IS NOT NULL", row.key()))
                 } else {
@@ -223,7 +234,7 @@ impl Builder<'_> {
         };
         // Whatever the anonymization left in the column, such as the number that took the place
         // of the card, is not data of the person.
-        let column = match (reach.field.exposure, row.entity.erased) {
+        let column = match (field.exposure, row.entity.erased) {
             (Exposure::Personal(_), Some(erased)) => {
                 format!("CASE WHEN {} IS NULL THEN {column} END", of(erased))
             }
@@ -479,6 +490,7 @@ fn terms(list: FixedList) -> Option<String> {
         | FixedList::CarrierKind
         | FixedList::HoldStanding
         | FixedList::HoldChannel
+        | FixedList::AccountLineKind
         | FixedList::Weekday
         | FixedList::MonthOfYear
         | FixedList::MainClass => return None,

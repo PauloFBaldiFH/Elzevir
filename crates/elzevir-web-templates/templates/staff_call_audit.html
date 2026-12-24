@@ -1,0 +1,54 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("call-audit-title") }}{% endblock %}
+{% macro list_fields() %}
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="{% if numbers %}numbers{% else %}barcodes{% endif %}">
+    <input type="hidden" name="list" value="{{ list }}">
+{% endmacro %}
+{% block content %}
+<div class="item-batches call-audit">
+<h1>{{ t.get("call-audit-title") }}</h1>
+<p class="form-hint">{{ t.get("call-audit-intro") }}</p>
+<p><a class="currency-link" href="/equipe/acervo/exemplares/lote">{{ t.get("call-audit-back") }}</a></p>
+{% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert">{{ text }}</p>{% else %}
+<section class="currency-form" aria-labelledby="call-audit-with">
+  <h2 id="call-audit-with">{{ t.get("call-audit-with") }}</h2>
+  <form method="post" action="/equipe/acervo/exemplares/lote/conferencia">
+    {% call list_fields() %}{% endcall %}
+    <div class="currency-fields">
+    <label class="currency-field"><span>{{ t.get("call-profile") }}</span>
+      <select name="profile">
+        <option value="">{{ t.get("call-auto") }}</option>
+        {% for name in names %}<option value="{{ name }}"{% if name == &profile %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+    </div>
+    <div class="currency-buttons"><button type="submit">{{ t.get("call-audit-compare") }}</button></div>
+  </form>
+</section>
+<section class="item-batch-report" aria-labelledby="call-audit-results">
+  <h2 id="call-audit-results">{{ t.get("call-audit-results") }}</h2>
+  <form method="post" action="/equipe/acervo/exemplares/lote/conferencia" class="call-audit-counts">
+    {% call list_fields() %}{% endcall %}
+    <input type="hidden" name="profile" value="{{ profile }}">
+    {% for count in counts %}<button type="submit" class="quiet" name="show" value="{{ count.code }}"{% if count.chosen %} aria-current="true"{% endif %}>{{ count.label }}: {{ count.count }}</button>
+    {% endfor %}
+  </form>
+  {% if rows.is_empty() %}<p class="form-hint">{{ t.get("call-audit-empty") }}</p>{% else %}
+  {% include "call_audit_table.html" %}
+  <form method="post" action="/equipe/acervo/exemplares/lote/conferencia" class="item-batch-labels">
+    {% call list_fields() %}{% endcall %}
+    <input type="hidden" name="profile" value="{{ profile }}">
+    <input type="hidden" name="show" value="{{ show }}">
+    <button type="submit" class="quiet" name="format" value="csv">{{ t.get("call-audit-download") }}</button>
+  </form>
+  {% endif %}
+  {% if !missing.is_empty() %}
+  <h3 class="item-batch-missing-title">{{ t.get("item-batches-not-found") }}</h3>
+  <ul class="item-batch-missing">{% for entry in missing %}<li><code>{{ entry }}</code></li>{% endfor %}</ul>
+  {% endif %}
+  {% if !pin.is_empty() %}<p class="form-hint">{{ t.get_with("call-audit-pin", "mark", pin) }}</p>{% endif %}
+</section>
+{% endif %}
+</div>
+{% endblock %}
