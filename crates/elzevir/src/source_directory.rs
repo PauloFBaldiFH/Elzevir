@@ -76,7 +76,11 @@ impl Directory {
     }
 
     /// The servers that answer with `records` and that `staff` asks, in order.
-    pub(crate) fn asked(&self, staff: StaffId, records: ServerRecords) -> Vec<DraftServer> {
+    pub(crate) fn asked(
+        &self,
+        staff: StaffId,
+        records: ServerRecords,
+    ) -> Vec<(ServerId, DraftServer)> {
         // Marks that cannot be read leave the library's own choice.
         let marks = self.marks(staff).unwrap_or_default();
         asked(
@@ -124,10 +128,13 @@ pub(crate) fn asked(
     servers: &[SourceServer],
     marks: &BTreeMap<ServerId, bool>,
     records: ServerRecords,
-) -> Vec<DraftServer> {
+) -> Vec<(ServerId, DraftServer)> {
     asked_by(servers, marks, records)
         .take(MAX_ASKED)
-        .map(|server| DraftServer::new(&server.entry, password(folder, &server.entry)))
+        .map(|server| {
+            let password = password(folder, &server.entry);
+            (server.id, DraftServer::new(&server.entry, password))
+        })
         .collect()
 }
 
@@ -256,7 +263,7 @@ mod tests {
         directory
             .asked(StaffId(1), records)
             .iter()
-            .map(|server| server.name().to_owned())
+            .map(|(_, server)| server.name().to_owned())
             .collect()
     }
 
@@ -425,7 +432,7 @@ mod tests {
             ServerRecords::Bibliographic,
         );
         assert_eq!(asked.len(), MAX_ASKED);
-        assert_eq!(asked.last().unwrap().name(), "s21");
+        assert_eq!(asked.last().unwrap().1.name(), "s21");
     }
 
     #[test]
