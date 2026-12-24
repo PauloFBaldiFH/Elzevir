@@ -108,7 +108,7 @@ pub struct StaffOrderLinePick<'a> {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OrderLineSource {
     /// Its place in the configured order, from 0.
-    pub index: usize,
+    pub server: i64,
     /// Its name.
     pub name: String,
     /// The search with its answer.

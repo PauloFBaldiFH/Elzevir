@@ -128,17 +128,37 @@ pub enum Outcome {
     NotSent,
 }
 
-/// Exact counters from the provider. Never substitute estimates or add cache counts.
+/// Exact counters from the provider, never estimates. The three of the input add up to
+/// everything the model read.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, serde::Deserialize)]
 pub struct ReportedUsage {
-    /// Input tokens under the provider's accounting rules.
+    /// Input tokens outside the provider's cache.
     pub input_tokens: u64,
     /// Output tokens.
     pub output_tokens: u64,
-    /// Separately reported cache writes.
+    /// Input tokens written to the cache, when reported.
     pub cache_creation_input_tokens: Option<u64>,
-    /// Separately reported cache reads.
+    /// Input tokens read from the cache, when reported.
     pub cache_read_input_tokens: Option<u64>,
+}
+
+impl ReportedUsage {
+    /// Everything the model read, from the cache or not.
+    #[must_use]
+    pub fn input(&self) -> u128 {
+        let cache = [
+            self.cache_creation_input_tokens,
+            self.cache_read_input_tokens,
+        ];
+        let cache: u128 = cache.into_iter().flatten().map(u128::from).sum();
+        u128::from(self.input_tokens) + cache
+    }
+
+    /// What of it came from the cache, as far as the provider said.
+    #[must_use]
+    pub fn cached(&self) -> u128 {
+        self.cache_read_input_tokens.map_or(0, u128::from)
+    }
 }
 
 /// Each phase has its own audit kind. A lone authorization leaves billing unknown.

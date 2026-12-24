@@ -137,6 +137,11 @@ fn a_plan_is_drawn_as_pdf_and_its_first_page_as_svg() {
     assert!(svg.starts_with("<svg"));
     // The page is A4: 595.28 × 841.89 points.
     assert!(svg.contains("595.27"), "{svg:.200}");
+    // Each label has its edge drawn; a label that is the whole drawing has the page's.
+    assert!(svg.contains("stroke="), "{svg:.2000}");
+    let alone = printer.label_svg(&plan.first_alone().unwrap()).unwrap();
+    assert!(alone.starts_with("<svg"));
+    assert!(!alone.contains("stroke="), "{alone:.2000}");
 }
 
 #[test]

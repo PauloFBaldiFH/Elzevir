@@ -38,6 +38,7 @@ pub mod inventory;
 pub mod item_note;
 pub mod label_design;
 pub mod labels;
+pub mod language;
 pub mod lc_cutter;
 pub mod length;
 pub mod loan_counts;

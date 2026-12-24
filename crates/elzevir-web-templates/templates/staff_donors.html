@@ -1,0 +1,42 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("donors-title") }}{% endblock %}
+{% block content %}
+<div class="currencies vendors donors">
+<div class="vendors-head">
+  <h1>{{ t.get("donors-title") }}</h1>
+  <a class="vendors-add" href="/equipe/aquisicao/doadores/novo">{{ t.get("donors-add") }}</a>
+</div>
+<p class="form-hint">{{ t.get("donors-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if none %}
+<p class="currency-empty">{{ t.get("donors-empty") }}</p>
+{% else %}
+<form class="vendors-filter" method="get" action="/equipe/aquisicao/doadores" role="search">
+  <label class="currency-field">
+    <span>{{ t.get("donors-filter") }}</span>
+    <input type="search" name="busca" value="{{ filter }}" maxlength="200" autocomplete="off"{% if notices.is_empty() %} autofocus{% endif %}>
+  </label>
+  <button type="submit" class="tool-btn">{{ t.get("donors-filter-apply") }}</button>
+</form>
+<p class="vendors-count" role="status">{{ count }}</p>
+{% if !rows.is_empty() %}
+<table class="currency-table vendor-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("donor-name") }}</th>
+    <th scope="col">{{ t.get("donor-kind") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row"><a class="currency-link vendor-name{% if !row.named %} muted{% endif %}" href="{{ row.href }}">{{ row.name }}</a></th>
+    <td>{{ row.kind }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% if previous.is_some() || next.is_some() %}<nav class="duplicate-pages" aria-label="{{ t.get("donors-pages") }}">{% if let Some(url) = previous %}<a href="{{ url }}" rel="prev">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if let Some(url) = next %}<a href="{{ url }}" rel="next">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>{% endif %}
+{% endif %}
+</div>
+{% endblock %}
