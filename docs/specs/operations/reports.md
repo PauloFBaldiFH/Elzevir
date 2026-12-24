@@ -687,23 +687,24 @@ In a summary, each number opens the rows it is made of: a cell, a value across, 
 
 ## From a result to a tool
 
-> Status: `RS5-03`, Items and patrons. Records come next.
+> Status: `RS5-03`, Items, patrons, and the change of records in batch. Lists and the deletion of records come next.
 
-A list of Items or of patrons goes from a report to the tools that work on many of them, without a file or a pasted list.
+A list of Items, of patrons, or of records goes from a report to the tools that work on many of them, without a file or a pasted list.
 
-1. **What can be sent.** A report that lists Items or patrons, saved, shared, or still in the blocks, and those behind a number ("From a number to its rows"). A summary is not a list of them: its numbers open one. A report in SQL is not sent.
+1. **What can be sent.** A report that lists Items, patrons, Works, or Instances, saved, shared, or still in the blocks, and those behind a number ("From a number to its rows"). A summary is not a list of them: its numbers open one. A report in SQL is not sent.
 2. **Where.** **Send the whole result to a tool** offers each tool the account can use:
 
    | Tool | Takes at a time | Permission, asked by the tool |
    |---|---|---|
    | change or delete in batch ([item batches](../catalog/item-batches.md)) | 1,000 Items | cataloguing, or deleting Items |
    | add to a label batch ([labels](../catalog/labels.md), item 56) | 1,000 Items | cataloguing |
+   | change records in batch ([record batches](../catalog/record-batches.md), items 26 and 27) | 5,000 Works or Instances | cataloguing |
    | change patrons in batch ([patron batches](../circulation/patron-batches.md), item 5) | 20,000 patrons | registering and editing patrons |
    | add to a card batch ([patron cards](../circulation/patron-cards.md), item 35) | 1,000 patrons | seeing patrons, or the desk |
 
    Koha also changes many holds at once. Elzevir has no such tool yet, and a report that lists holds says so in the same place.
 
-3. **What goes.** Every Item or patron of the report, not only those on the page, in the order of the page, read again at one instant with what the account may read. A report that keeps its first lines sends those lines. The numbers of the records go, so an Item with no barcode is not left out, and no name or card number of a patron leaves the server.
+3. **What goes.** Every Item, patron, or record of the report, not only those on the page, in the order of the page, read again at one instant with what the account may read. A report that keeps its first lines sends those lines. The numbers of the records go, so an Item with no barcode is not left out, and no name or card number of a patron leaves the server.
 4. **Nothing is lost in silence.** The page says how many go. More than the tool takes are divided in parts, each with its button, so 30,000 Items arrive whole in 30 parts. One page has at most 50,000; past that it says how many are not there and what to do. A label batch holds 5,000 labels, and says itself when a part does not fit.
 5. **Patrons.** Only an account that sees patrons has the report ("Patrons in a report"). Each sending writes a line in the History of the staff account before anything leaves: which report, which tool, and which personal fields were read, the number of the record always among them, also when no column is personal.
 6. **Nothing is written here.** The tool gets the numbers as if they were typed in it. Its own reading, preview, refusals, confirmation, and History are the ones of any use of it, and its permission is asked again. Without a permission the button is not there, and a request that names the tool is answered on the page of the report, with which permission is missing and who gives it.
