@@ -23,6 +23,7 @@ use elzevir_app::reports::sql::{
 };
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::acquisitions::totals::FundValues;
 use jiff::civil::Date;
 use rusqlite::config::DbConfig;
 use rusqlite::functions::FunctionFlags;
@@ -51,7 +52,7 @@ pub(super) fn page(
         library,
         operator,
         &needed,
-        (asked.statement, asked.today),
+        (asked.statement, asked.today, asked.funds),
         limit,
     )?;
     let most = asked.most.min(MAX_PAGE);
@@ -93,12 +94,12 @@ pub(super) fn page(
 pub(super) fn visit(
     library: Connection,
     operator: StaffId,
-    (statement, today): (&str, Date),
+    (statement, today, funds): (&str, Date, FundValues),
     limit: Duration,
     visit: &mut dyn FnMut(Piece) -> ControlFlow<()>,
 ) -> Result<Visited, SqlError> {
     let needed = [STUDIO, &[Permission::ReportSql, Permission::ReportExport]].concat();
-    let mut copy = Copied::new(library, operator, &needed, (statement, today), limit)?;
+    let mut copy = Copied::new(library, operator, &needed, (statement, today, funds), limit)?;
     copy.answer(statement, today, &mut |found| {
         Ok(visit(match found {
             Found::Headings(names) => Piece::Heads(
@@ -145,7 +146,7 @@ impl Copied {
         mut library: Connection,
         operator: StaffId,
         needed: &[Permission],
-        (statement, today): (&str, Date),
+        (statement, today, funds): (&str, Date, FundValues),
         limit: Duration,
     ) -> Result<Self, SqlError> {
         let database = |error: Error| failed(error, limit, &[]);
@@ -160,6 +161,7 @@ impl Copied {
             permissions,
             branches,
             names,
+            funds: usable,
         } = run::account(&tx, operator, needed).map_err(|error| match error {
             Closed::NotAllowed => SqlError::NotAllowed,
             Closed::Unavailable(error) => SqlError::Unavailable(error),
@@ -168,6 +170,7 @@ impl Copied {
         let access = Access {
             branches: &branches,
             permissions: &permissions,
+            funds: &usable,
         };
         let open = published(access);
         let reads = learn(statement, &open, deadline)
@@ -179,7 +182,7 @@ impl Copied {
             let left = || -> Vec<_> { reads.iter().skip(at).map(|(entity, _)| *entity).collect() };
             create(&db, *entity, only)
                 .and_then(|kept| {
-                    let rows = rows(*entity, &kept, &reads, today, access)
+                    let rows = rows(*entity, &kept, &reads, today, funds, access)
                         .map_err(|_| Error::InvalidQuery)?;
                     fill(&tx, &mut db, *entity, kept.len(), &rows)
                 })
@@ -313,7 +316,15 @@ fn explained(statement: &str, access: Access<'_>, deadline: Instant, error: SqlE
             } else {
                 columns
             };
-            rows(*entity, columns, &[], Date::MIN, access).err()
+            rows(
+                *entity,
+                columns,
+                &[],
+                Date::MIN,
+                FundValues::default(),
+                access,
+            )
+            .err()
         })
         .map_or(error, SqlError::Refused)
 }
