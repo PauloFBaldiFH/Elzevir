@@ -13,6 +13,8 @@
     if (focused?.closest(".search-row")) return "search";
     const station = document.querySelector(".photo-station:not([hidden])");
     if (station) return station.hasAttribute("data-daily-exhausted") ? "daily" : "photos";
+    const grid = focused?.closest("elz-item-grid");
+    if (grid) return grid.querySelector(".call-tools") ? "call-generate" : "other";
     if (panel) return "advanced";
     const desk = document.querySelector("main .deposit-desk");
     if (desk) {
@@ -28,6 +30,11 @@
       return document.querySelector("main #circulation-explanation") ? "report-preview" : "report-editor";
     }
     if (location.pathname === "/equipe/admin/ia") return "settings";
+    if (focused?.closest("#author-table, #table-preview")) return "call-tables";
+    if (focused?.closest("#call-profiles")) return "call-profiles";
+    if (location.pathname.startsWith("/equipe/acervo/exemplares/numeros")) return "call-batch";
+    if (/^\/equipe\/acervo\/exemplares\/(lote\/)?conferencia$/.test(location.pathname)) return "call-check";
+    if (location.pathname === "/equipe/etiquetas/trocar") return "call-labels";
     if (["/equipe", "/equipe/acervo"].includes(location.pathname)) return "search";
     return "other";
   };

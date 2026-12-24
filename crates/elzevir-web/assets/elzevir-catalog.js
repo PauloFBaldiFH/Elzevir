@@ -3366,6 +3366,7 @@ class ItemGridElement extends HTMLElement {
   key(event) {
     const target = event.target;
     if (!(target instanceof Element)) return;
+    if (event.altKey && event.code === "KeyI") return; // the help of the header
     if (this.callTools && event.key === "Escape" && this.numberPreview) {
       event.preventDefault();
       event.stopPropagation();
