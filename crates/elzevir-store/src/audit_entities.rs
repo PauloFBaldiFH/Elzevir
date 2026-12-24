@@ -401,6 +401,7 @@ const PAST: &[(&str, E, Found)] = &[
     ("appearance.icon", E::Settings, Fixed(APPEARANCE)),
     ("appearance.remove_icon", E::Settings, Fixed(APPEARANCE)),
     ("appearance.carousel", E::Settings, Fixed(APPEARANCE)),
+    ("appearance.languages", E::Settings, Fixed(APPEARANCE)),
     ("appearance.migrate_koha", E::Settings, Fixed(APPEARANCE)),
     (
         "catalog_settings.save",

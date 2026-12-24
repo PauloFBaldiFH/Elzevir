@@ -1,0 +1,8 @@
+{# The fields of a title of an entry (docs/specs/acquisitions/gifts.md, item 20); `f` holds them. #}
+<div class="currency-fields vendor-fields">
+  <label class="currency-field"><span>{{ t.get("gift-title-isbn") }}</span><input type="text" name="isbn" value="{{ f.isbn }}" maxlength="40" autocomplete="off"{% if f.bad("isbn") %} aria-invalid="true"{% endif %}{% if f.bad("isbn") || f.lead %} autofocus{% endif %}></label>
+  <label class="currency-field vendor-name-field"><span>{{ t.get("gift-title-title") }}</span><input type="text" name="title" value="{{ f.title }}" maxlength="500" autocomplete="off"{% if f.bad("title") %} aria-invalid="true" autofocus{% endif %}></label>
+  <label class="currency-field"><span>{{ t.get("gift-title-author") }}</span><input type="text" name="author" value="{{ f.author }}" maxlength="200" autocomplete="off"{% if f.bad("author") %} aria-invalid="true" autofocus{% endif %}></label>
+  <label class="currency-field"><span>{{ t.get("gift-title-year") }}</span><input type="text" name="year" value="{{ f.year }}" maxlength="40" autocomplete="off"{% if f.bad("year") %} aria-invalid="true" autofocus{% endif %}></label>
+  <label class="currency-field"><span>{{ t.get("gift-title-copies") }}</span><input type="number" name="copies" value="{{ f.copies }}" min="1" max="1000" required{% if f.bad("copies") %} aria-invalid="true" autofocus{% endif %}></label>
+</div>

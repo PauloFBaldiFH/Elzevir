@@ -90,7 +90,7 @@ help-failed = Help is unavailable. Check that you are still signed in and have a
 help-tab = Opens in a new tab
 help-search = In the catalog, search by title, author or ISBN. To combine terms or limit the publication year, open advanced search with Alt+K.
 help-advanced = Choose a field for each row. Use AND to require both terms or OR to accept either. Each new row combines with all the rows above it. Press Enter to search.
-help-photos = Select one to three JPEG photos, up to 2 MiB each and 4 MiB in total. Exclude personal details from the image. Check the transcription and ISBN against the book before approving any fields.
+help-photos = Select one to three JPEG photos. Large ones, such as those of a phone, are made smaller in the browser before they are sent. Exclude personal details from the image. Check the transcription and ISBN against the book before approving any fields.
 help-daily = A daily limit of AI requests was reached. You can still check the catalog, review existing results or enter the record manually. New requests resume at midnight.
 help-settings = In the AI Center you choose the provider and type its key, test the models and turn each function on or off. Changes take effect at once, unless the server’s file already decided.
 guided-label = Describe a new public catalog search
@@ -1421,6 +1421,7 @@ history-undone = Undid a change
 history-merged = Merged: { $absorbed } into { $kept }
 history-merge-undone = Undid a merge of records
 history-in-batch = Changed in batch { $batch }
+history-batch-undone = Undid batch { $batch }
 history-told-apart = Marked as not the same record
 history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
@@ -1889,6 +1890,16 @@ draft-any = Any field
 draft-search = Search
 draft-back = ← Back
 draft-waiting = Searching…
+draft-queued = Waiting for its turn…
+draft-stop = Stop the search
+draft-stopped = Not answered: the search was stopped.
+draft-search-waiting = Searching the servers…
+draft-search-stopped = Search stopped. The answers that came stay below.
+draft-search-ended = Search finished: { $answered } of { $asked } { $asked ->
+    [one] server
+   *[other] servers
+} answered.
+draft-search-silent = Next step: use the answers that came, or search again later. If a server stays silent, tell whoever looks after the list of servers.
 draft-failed = The search did not reach the server.
 draft-found = { $total ->
     [one] 1 found
@@ -3112,6 +3123,23 @@ choice-claim-returned-charge-fee-charge = Always
 choice-claim-returned-charge-fee-no_charge = Never while the book is looked for
 choice-claim-returned-lost-value = Which lost status number does an item get when a patron says it was already returned? Zero uses number 1.
 choice-claim-returned-lost-value-search = claim, returned, already returned, lost, status, number, ClaimReturnedLostValue
+choice-claim-returned-term-days = After how many days is a book still being looked for given up as lost, when a patron says it was returned? Zero waits for the staff.
+choice-claim-returned-term-days-search = claim, returned, already returned, lost, days, term, deadline, give up
+choice-claim-returned-term-days-no-origin = Koha has no preference for this: a claim stays open there until somebody resolves it.
+choice-claim-returned-warning-threshold = Above how many claims of returned books does the patron record warn? Zero warns at the first.
+choice-claim-returned-warning-threshold-search = claim, returned, already returned, warning, many, threshold, ClaimReturnedWarningThreshold
+choice-clean-up-return-claims-days = For how many days is a settled claim of a returned book kept? Zero keeps it always.
+choice-clean-up-return-claims-days-search = claim, returned, already returned, erase, days, keep, cleanup, CleanUpDatabaseReturnClaims
+choice-preview-claims-to-give-up = { $claims ->
+        [0] No open claim is given up at the next run.
+        [one] 1 open claim is given up at the next run: its loan ends and the patron is charged for the loss.
+       *[other] { $claims } open claims are given up at the next run: their loans end and the patrons are charged for the loss.
+    }
+choice-preview-claims-to-forget = { $claims ->
+        [0] No settled claim is erased at the next run.
+        [one] 1 settled claim is erased at the next run, for good.
+       *[other] { $claims } settled claims are erased at the next run, for good.
+    }
 choice-preview-prints-shortened = { $waiting ->
     [0] No overdue notice waits to be printed now.
    *[other] Of { $waiting } overdue notices waiting to be printed now, { $shortened } would list part of their items.
@@ -3437,6 +3465,7 @@ notices-text-password-change = Warning that the password changed
 notices-text-account-payment = Receipt of a payment
 notices-text-account-writeoff = Receipt of a write-off
 notices-text-membership-expiry = Notice that an enrolment is about to end
+notices-text-membership-renewed = Confirmation to who renewed their own enrolment
 notices-text-checkout = Checkout notice
 notices-text-renewed = Renewal notice
 notices-text-checkin = Return notice
@@ -3735,13 +3764,6 @@ notice-center-runs = { $late ->
     [one] Daily runs: 1 has not gone through today.
    *[other] Daily runs: { $late } have not gone through today.
 }
-notice-center-run-overdue-notices = Overdue notices
-notice-center-run-due-notices = Notices before and on the due date
-notice-center-run-renewals = Automatic renewals
-notice-center-run-expiry-notices = Notices of enrolments about to end
-notice-center-run-hold-reminders = Reminders of holds still waiting
-notice-center-run-fines = Fines
-notice-center-run-holds = Expired holds
 notice-center-run-never = Has never run.
 notice-center-run-waiting-stay = It ends the holds past their last day in the queue. A hold waiting to be picked up stays until the staff cancel it; the library turns that on in the policy choices.
 notice-center-run-off-choice = Off in this library: the number of days is zero. Whoever administers the library turns it on under Administration, Policy choices.
@@ -3803,6 +3825,110 @@ notice-center-refused-not-waiting = No hold of this reminder still waits until t
 notice-center-pages = Pages of the list
 notice-center-previous = Previous page
 notice-center-next = Next page
+# What the server does by itself (docs/specs/operations/tasks.md).
+tasks-title = Automatic tasks
+tasks-intro = What the server does by itself while it is on: when it last did it, with what result, and when it does it again.
+tasks-total = { $count ->
+    [one] 1 task.
+   *[other] { $count } tasks.
+}
+tasks-behind = { $count ->
+    [one] 1 needs attention.
+   *[other] { $count } need attention.
+}
+tasks-task = Task
+tasks-last = Last time
+tasks-next = Next time
+tasks-run-now = Run now
+task-hourly = Every hour
+task-daily = Once a day
+task-next-soon = In a few minutes
+task-never = Has not run yet since the history began.
+task-last-day = Done on { $date }.
+task-last = { $when }: { $outcome }.
+task-done = done
+task-failed = failed
+task-interrupted = interrupted, because the server stopped in the middle
+task-running = running
+task-handled = { $count ->
+    [0] There was nothing to do.
+    [one] Handled 1 record.
+   *[other] Handled { $count } records.
+}
+task-left-out = { $count ->
+    [one] Had to leave 1.
+   *[other] Had to leave { $count }.
+}
+task-asked-by = Asked by { $login }.
+task-by-server = The server
+task-done-today = Done today
+task-behind-failed = The last try failed. The server tries again every hour. Next step: use “Run now”; if it fails again, show this to whoever looks after the server.
+task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
+task-off = Off in this library.
+task-off-age-moves = Off in this library: who grew past the ages of their category waits for the staff to change it. The choice is in Administration, Policy choices.
+task-off-return-claims = Off in this library: an open claim waits until the staff settles it, and settled claims are kept. The choices are in Administration, Policy choices.
+task-off-long-overdue = Off in this library: a very late loan stays open. Whoever looks after the server turns it on with days in the section [circulation.long_overdue] of elzevir.toml.
+task-off-bin-purge = Off: nothing in the bin is deleted for good by itself. Turned on, or with the period changed, it waits a day before it starts. The choice is in Administration, Bin period.
+task-ran = { $task }: done now. { $did }
+task-goes-on = { $task }: it started and is still running. Open this page again in a few minutes to see how it ended.
+task-ran-and-failed = { $task }: it started and failed. The reason is in the server log. Next step: wait a few minutes and try again; if it fails again, show this to whoever looks after the server.
+task-refused-today = { $task }: already done today, so it did not run again. This task runs once a day, and that keeps anybody from getting the same notice twice. Next time: { $next }.
+task-refused-off = { $task }: nothing ran. { $why }
+task-refused-running = { $task }: it is running at this moment, so it did not start again. Next step: open this page again in a few minutes.
+task-refused-busy = { $task }: nothing ran, because the server could not record the start. Next step: wait a minute and try again.
+task-runs-back = Back to the automatic tasks
+task-runs-which = Which runs
+task-runs-every = All
+task-runs-eventful = Only those that did something or failed
+task-runs-range = Runs { $first } to { $last } of { $total }, the newest first. The history keeps 90 days.
+task-runs-empty = No runs here yet.
+task-runs-started = Started
+task-runs-ended = Ended
+task-runs-outcome = Result
+task-runs-did = What it did
+task-runs-asked-by = Asked by
+task-runs-history = History: who asked for this task to run
+trail-task-about = { $name }: who asked for it to run
+trail-task-back = Back to the task
+trail-tasks-run-now = Asked for the task to run
+hub-pending-late-tasks = { $count ->
+    [one] 1 automatic task needs attention
+   *[other] { $count } automatic tasks need attention
+}
+task-name-fines = Fines
+task-about-fines = Calculates the fines of overdue loans, as they stand today.
+task-name-expired-holds = Holds not picked up
+task-about-expired-holds = Cancels the holds that waited past their last day to pick up.
+task-name-suspended-holds = Suspended holds
+task-about-suspended-holds = Puts back in the queue the holds whose suspension ended.
+task-name-auto-renewals = Automatic renewals
+task-about-auto-renewals = Renews the loans marked for automatic renewal.
+task-name-overdue-notices = Overdue notices
+task-about-overdue-notices = Prepares the notices of late loans.
+task-name-due-notices = Notices before and on the due date
+task-about-due-notices = Prepares the reminders of loans about to be due.
+task-name-expiry-notices = Notices of enrolments about to end
+task-about-expiry-notices = Tells patrons that their enrolment is about to end.
+task-name-hold-reminders = Reminders of holds still waiting
+task-about-hold-reminders = Reminds patrons of a hold that waits to be picked up.
+task-name-long-overdue = Long overdue loans
+task-about-long-overdue = Marks as lost the items that are very late.
+task-name-return-claims = Claims of returned items
+task-about-return-claims = Gives up as lost the items whose return claim passed the term, and erases the settled claims past the days they are kept.
+task-name-account-closing = Accounts to close
+task-about-account-closing = Closes the accounts of patrons who refused the privacy policy, once their days to change their mind are over.
+task-name-age-moves = Category by age
+task-about-age-moves = Moves to the next category the patrons who grew past the ages of theirs.
+task-name-patrons-retention = Retention of patron data
+task-about-patrons-retention = Removes the patron data that is past the period the library keeps.
+task-name-serials-late = Late serial issues
+task-about-serials-late = Marks as late the serial issues that did not arrive.
+task-name-unused-images = Unused images
+task-about-unused-images = Removes the images that no news or page of the portal uses.
+task-name-bin-purge = Bin
+task-about-bin-purge = Deletes for good what is past the period of the bin.
+task-name-import-batches = Import batches
+task-about-import-batches = Removes the import batches that nobody finished and are past their period.
 patron-notices-title = Notices sent
 patron-notices-all = Every notice to this patron, to see and send again
 print-notices-title = Printed notices
@@ -5392,6 +5518,8 @@ trail-catalog-merge-instances = Merged with another record
 trail-catalog-undo-merge = Undid a merge of records
 trail-catalog-open-batch = Opened a batch of records
 trail-catalog-change-batch = Changed in a batch
+trail-catalog-apply-call-batch = Call number changed in batch { $batch }
+trail-catalog-undo-call-batch = Batch { $batch } undone: the call number it had before is back
 trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
@@ -5433,6 +5561,9 @@ trail-part-vendor-purchasing = Address, ordering and invoicing details
 trail-donor-about = Donor { $name }
 trail-donor-gone = Donor number { $number }, deleted
 trail-donor-back = Back to the donor
+trail-gift-entry-about = Gift or exchange { $name }
+trail-gift-entry-gone = Gift or exchange number { $number }, deleted
+trail-gift-entry-back = Back to the gift or exchange
 trail-gifts-add-donor = Donor registered
 trail-gifts-edit-donor = Donor changed
 trail-gifts-erase-donor = Data of the donor erased
@@ -5593,6 +5724,7 @@ trail-appearance-remove-background-image = OPAC background image deleted
 trail-appearance-icon = Browser icon replaced
 trail-appearance-remove-icon = Browser icon deleted
 trail-appearance-carousel = Carousel changed
+trail-appearance-languages = OPAC languages changed
 trail-subscriptions-create = Subscription created
 trail-subscriptions-edit = Subscription changed
 trail-subscriptions-edit-history = Subscription history changed
@@ -5829,6 +5961,15 @@ notice-expiry-body =
     Come to the library to renew it and keep borrowing.
 
     { $library }
+notice-enrolment-renewed-subject = Your enrolment at { $library } was renewed
+notice-enrolment-renewed-body =
+    Dear { $name },
+
+    You renewed your enrolment at { $library }. It is now valid until { $date }.
+
+    If you did not ask for this, please contact the library.
+
+    { $library }
 notice-advance-subject = Items due soon at { $library }
 notice-advance-body =
     Dear { $name },
@@ -5911,6 +6052,7 @@ notice-mobile-overdue = { $library }: overdue items: { $items }.
 notice-mobile-hold = { $library }: your hold { $items } is waiting for you until { $date }.
 notice-mobile-hold-reminder = { $library }: your hold { $items } still waits for you, until { $date }.
 notice-mobile-expiry = { $library }: your enrolment ends on { $date }. Renew it to keep borrowing.
+notice-mobile-enrolment-renewed = { $library }: your enrolment was renewed. It is valid until { $date }.
 notice-mobile-advance = { $library }: due soon: { $items }.
 notice-mobile-due = { $library }: due today: { $items }.
 notice-mobile-renewal = { $library }: automatic renewal: { $items }.
@@ -6825,6 +6967,15 @@ return-claims-total = { $count ->
         [one] 1 claim
        *[other] { $count } claims
     }, { $open } open
+return-claims-warning = { $count ->
+        [one] This patron said once that a book was already returned.
+       *[other] This patron said { $count } times that a book was already returned.
+    }
+return-claims-see = See the claims
+return-claims-term = { $days ->
+        [one] A claim still open after 1 day is given up as lost by itself.
+       *[other] A claim still open after { $days } days is given up as lost by itself.
+    }
 return-claims-new = The patron says they already returned a book
 return-claims-no-loans = No loan of this patron can be claimed: there is none, or each one already has its claim.
 return-claims-hint = The loan stays open and its fine stops growing while the book is looked for. When the book turns up at a desk or in an inventory, the claim settles by itself in the patron's favor.
@@ -7429,29 +7580,9 @@ studio-sql = Analytical SQL
 studio-value = Integer parameter (:value)
 studio-preview = Run preview
 studio-noscript = Enable JavaScript to edit the blocks. The initial report can be run with this form.
-studio-output = Output
-studio-output-rows = Rows
-studio-output-present = Count non-NULL values
-studio-output-distinct = Count distinct values
-studio-group-by = Group by
-studio-no-group = No grouping
-studio-then-by = Then by
-studio-add-group = Add grouping field
-studio-group-hint = Each combination of fields forms a group. Missing values group together when the other fields match. A distinct value can appear in several groups.
-studio-output-sum = Sum
-studio-output-avg = Average
-studio-output-min = Minimum
-studio-output-max = Maximum
-studio-measure-hint = Sum, average, minimum and maximum keep only quantities. If none are selected, the first quantity is selected. Undo restores the previous columns.
 studio-summary-title = Full collection summary
-studio-output-by-column = By column
-studio-measure = Measure
-studio-add-measure = Add measure
-studio-output-hint = Choose By column to apply different operations to the same field. Calculations skip NULL and include zero.
-studio-count-scope = Choose Rows to count the rows of the report. A calculation already covers the whole collection.
 studio-find-column = Find a column
 studio-column-hint = Search by label or field ID. Selected columns stay visible. Enter focuses the first available match. Escape clears the search.
-studio-column-measures = In “By column”, search filters only “Add measure”.
 studio-column-count = Available matches
 studio-column-empty = No matching columns available. Clear the search or review your selection.
 studio-columns = Columns in display order
@@ -7469,7 +7600,6 @@ studio-less-or-equal = At most the parameter
 studio-greater-or-equal = At least the parameter
 studio-is-yes = Yes (1)
 studio-is-no = No (0)
-studio-flag-hint = Yes (1) and No (0) keep the same answer when you change the parameter.
 studio-is-null = Value is missing
 studio-is-not-null = Value is present
 studio-greater = Greater than parameter
@@ -7478,48 +7608,25 @@ studio-or = Either (OR)
 studio-not = Negate (NOT)
 studio-undo = Undo
 studio-redo = Redo
-studio-language = Use one SELECT with a single source ({ $sources }). Compare integer fields with :value. For yes/no fields you can also use = 1 or = 0, as in withdrawn = 0. Use Boolean conditions, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING and ORDER BY. Use field names without quotes. SQL drafts and blocks are edited independently.
+studio-language = Use one SELECT with a single source ({ $sources }). Compare integer fields with :value. For yes/no fields you can also use = 1 or = 0, as in withdrawn = 0. Use Boolean conditions, CASE, COUNT, SUM, MIN, MAX, AVG, GROUP BY, HAVING and ORDER BY. Use field names without quotes.
 studio-dictionary = Data dictionary
 studio-template-agents = Bibliographic Agents
 studio-agent-grain = One row per catalog Agent, including Agents with no Work contributions.
 studio-agent-kind = Agent class (1 Person, 2 Organization, 3 Meeting, 4 Family)
 studio-has-contributions = Has at least one Work contribution (1 for yes, 0 for no)
-studio-agent-chart = Agents by presence of Work contributions
-studio-agents-with = With Work contributions
-studio-agents-without = Without Work contributions
 studio-template-contributions = Contributions by Work
 studio-contribution-grain = One row per contribution, ordered by work_id and contribution_position. A single Agent can contribute to the same Work more than once.
 studio-contribution-position = Position of the contribution within its Work
 studio-agent-id = Bibliographic Agent ID
 studio-role-id = Controlled role ID (NULL when no coded role is recorded)
 studio-primary-flag = Primary contribution (1 for yes, 0 for no)
-studio-other-contributions = Other contributions
-studio-primary-contributions = Primary contributions
-studio-primary-chart = Matching contributions by primary status
 studio-template-subjects = Catalog subjects
 studio-subject-grain = One row per catalog subject, including subjects without a Work assignment.
 studio-subject-kind = Subject kind (1 Topic, 2 Place, 3 Person, 4 Title, 5 Genre or form, 6 Temporal term, 7 Organization, 8 Meeting, 9 Family)
 studio-has-assignments = Assigned to at least one Work (1 for yes, 0 for no)
-studio-subject-chart = Catalog subjects by use in Works
-studio-subjects-assigned = Assigned to Works
-studio-subjects-unassigned = No Work assignments
 studio-template-role-works = Works by contribution role
 studio-template-role-instances = Instances by contribution role
 studio-template-role-items = Items by contribution role
-studio-has-contribution = Work credits this Agent in this role
-studio-credit-hint = Select one Agent and one role on the same contribution. Each selection replaces the previous one. You can use :value for one of the two IDs.
-studio-credit-role-id = Contribution role ID
-studio-has-any-role = Work has a contribution in any selected role
-studio-find-role = Find a role
-studio-role-hint = Search by name or code, such as trl for translator. Separate Agent and role filters can match different contributions to the same Work.
-studio-remove-role = Remove role
-studio-added-role = Added
-studio-removed-role = Removed
-studio-no-role = No matching catalog role.
-studio-role-unavailable = Role choices could not load. You can still enter IDs below.
-studio-role-limit = The list is full. Remove a role before adding another.
-studio-more-roles = More roles match. Type more to narrow the list.
-studio-role-ids = Catalog role IDs from Contributions by Work (up to 16, separated by commas). Use :value for the run’s integer parameter.
 studio-template-relations = Relationships between Works
 studio-relation-grain = One row per link from work_id to related_work_id, ordered by work_id and relation_position. A translation points to its original. Repeated links keep their positions.
 studio-relation-position = Relationship position within the source Work
@@ -7527,16 +7634,9 @@ studio-relation-kind = Relationship code (1 translation, 2 adaptation, 3 part, 4
 studio-related-work-id = Target Work ID
 studio-relation-property = BIBFRAME property (NULL for an unknown code)
 studio-related-has-items = Target Work has Items, including withdrawn Items (1 for yes, 0 for no)
-studio-relation-chart = Links by Item presence on the target Work
-studio-related-no-items = Links to Works without Items
-studio-related-with-items = Links to Works with Items
 studio-template-identifier-works = Works by identifier type
-studio-work-identifier = At least one Instance of the Work has a selected identifier type
 studio-template-identifier-instances = Instances by identifier type
 studio-template-identifier-items = Items by identifier type
-studio-any-identifier = Instance has any selected identifier type
-studio-identifier-types = Identifier types
-studio-identifier-codes = Identifier type codes (up to 16, separated by commas). The first choice replaces a lone :value. Check the parameter to include it alongside other types.
 studio-template-identifiers = Identifiers by Instance
 studio-identifier-grain = One row per identifier entry, ordered by instance_id and identifier_position. Repeated entries keep their positions. Values and qualifiers are excluded.
 studio-identifier-position = Identifier position within the Instance
@@ -7549,85 +7649,27 @@ studio-template-related-items = Items by related Work
 studio-template-language-works = Works by language
 studio-template-language-instances = Instances by Work language
 studio-template-language-items = Items by Work language
-studio-any-kind = Work has any selected relationship kind
-studio-link-kinds = Relationship codes (up to 16, separated by commas). The first choice replaces :value if it is the only entry. Check the parameter to include it alongside other kinds.
-studio-relation-kinds = Relationship kinds
-studio-kind-limit = The list is full. Remove a code before adding another.
-studio-has-work-relation = Work has this relationship to another Work
-studio-relation-code = Relationship code
-studio-relation-name = Relationship by name
-studio-choose-relation = Choose a relationship
-studio-link-hint = Enter the target Work ID and choose how this Work relates to it by name or code. You can use :value in one field.
-studio-has-any-related-work = Work links directly to any selected Work
-studio-related-work-ids = Catalog target Work IDs from Relationships between Works (up to 16, separated by commas). Use :value for the run’s integer parameter.
-studio-has-any-language = Work has content in any selected language
-studio-find-language = Find a language
-studio-language-hint = Search by name or code. Choosing the first language replaces a lone :value.
-studio-remove-language = Remove language
-studio-added-language = Added
-studio-removed-language = Removed
-studio-no-language = No matching catalog language.
-studio-language-unavailable = Language choices could not load. You can still enter IDs below.
-studio-language-limit = The list is full. Remove a language before adding another.
-studio-more-languages = More languages match. Type more to narrow the list.
-studio-language-ids = Catalog language IDs from Languages by Work (up to 16, separated by commas). Use :value for the run’s integer parameter.
 studio-language-grain = One row per content language entry, ordered by work_id and language_position. Repeated entries keep their positions. The language of the original is separate.
 studio-language-position = Language position within the Work
 studio-language-id = Local language term ID (use for integer comparisons)
 studio-language-code = Language code such as por or eng (NULL if invalid)
 studio-is-first = First entry in catalog order (1 for yes, 0 for no)
-studio-position-chart = First and subsequent entries in catalog order
-studio-position-first = First entries
-studio-position-subsequent = Subsequent entries
 studio-template-assignments = Subject assignments by Work
 studio-assignment-grain = One row per subject assignment. The key is work_id, subject_position. Repeated assignments retain their positions.
 studio-subject-position = Subject position within the Work
 studio-subject-id = Catalog subject ID
 studio-thesaurus-id = Subject vocabulary term ID (NULL when absent)
 studio-uncontrolled-flag = Uncontrolled index term (1 for yes, 0 for no)
-studio-assignment-chart = Subject assignments by indexing type
-studio-subject-headings = Subject headings
-studio-uncontrolled-terms = Uncontrolled index terms
 studio-template-subject-works = Works by subject
 studio-template-subject-instances = Instances by Work subject
 studio-template-subject-items = Items by Work subject
-studio-has-any-subject = Work has any selected subject
-studio-find-subject = Find a subject
-studio-remove-subject = Remove subject
-studio-added-subject = Added
-studio-removed-subject = Removed
-studio-subject-hint = Enter at least two characters from the start of a heading and press Enter. The first selection replaces a lone :value.
-studio-no-subject = No other matching catalog subjects.
-studio-subject-unavailable = Subject choices could not load. You can still enter IDs below.
-studio-subject-limit = The list is full. Remove a subject before adding another.
-studio-search-subjects = Search subjects
-studio-next-subjects = Next subjects
-studio-loading-subjects = Looking up subjects…
-studio-subject-ids = Catalog subject IDs (up to 16, separated by commas). Use :value for the run’s integer parameter.
 studio-template-agent-works = Works by Agent
 studio-template-agent-instances = Instances by Work Agent
 studio-template-agent-items = Items by Work Agent
-studio-has-any-agent = Work credits any selected Agent
-studio-has-any-primary-agent = Work credits any selected Agent as primary
-studio-find-agent = Find an Agent
-studio-remove-agent = Remove Agent
-studio-added-agent = Agent added
-studio-removed-agent = Agent removed
-studio-agent-hint = Enter at least two characters from the start of the catalog name and press Enter. The first selection replaces a lone :value.
-studio-no-agent = No other matching catalog Agents.
-studio-agent-unavailable = Agent names could not load. You can still enter IDs below.
-studio-agent-limit = The list is full. Remove an Agent before adding another.
-studio-search-agents = Search Agents
-studio-next-agents = Next Agents
-studio-loading-agents = Looking up Agents…
-studio-agent-ids = Catalog Agent IDs (up to 16, separated by commas). Use :value for the run’s integer parameter.
 studio-template-hubs = Hubs without Works
 studio-hub-grain = One row per Hub, including Hubs without Works.
 studio-hub-id = Hub ID
 studio-has-works = Has at least one Work (1 for yes, 0 for no)
-studio-hub-chart = Matching Hubs by presence of Works
-studio-with-works = With Works
-studio-without-works = Without Works
 studio-template-holdings-summary = Work holdings summary
 studio-template-holdings-summary-hint = Count Works, Instances, Items and withdrawn Items. See the average and maximum number of Items per Work, including Works with no Items.
 studio-template-holdings = Holdings by Work
@@ -7645,11 +7687,6 @@ studio-template-instances = Instances without Items
 studio-has-items = Has at least one Item (1 for yes, 0 for no), including withdrawn Items.
 studio-work-grain = One row per Work, including Works without Instances. A missing Hub has a NULL ID.
 studio-instance-grain = One row per Instance, including Instances without Items. The Hub belongs to the Instance’s Work.
-studio-count-entities = Count all matching rows
-studio-matching-entities = Matching rows:
-studio-holdings-chart = Matching rows by presence of Items
-studio-without-items = Without Items
-studio-with-items = With Items
 studio-template-bibliographic = Item bibliographic relationships
 studio-work = Work ID
 studio-hub = Hub ID (optional)
@@ -7754,6 +7791,20 @@ studio-hold-by-patron = The patron, on the OPAC or by the API
 studio-hold-by-routing-list = Routing list
 studio-hold-imported = Brought from another system
 studio-hold-by-suggestion = A purchase suggestion
+studio-entity-account-line = Account line
+studio-many-account-lines = Account lines
+studio-field-line-id = Line number
+studio-field-line-debit = Is a debit
+studio-field-line-kind = Type of account line
+studio-field-line-void = Voided
+studio-field-line-amount = Amount
+studio-field-line-outstanding = Outstanding
+studio-field-line-owed = Owed
+studio-field-line-created-on = Posted on
+studio-field-line-created-at = Posted at
+studio-field-line-changed-on = Last changed on
+studio-field-line-payment-method = Payment method
+studio-relation-line-branch = Branch of the account line
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-sampled = Source rows in sample
@@ -7773,6 +7824,8 @@ studio-name = Report name
 studio-save = Save privately
 studio-revision = Revision
 studio-new = New report / My reports
+studio-new-sql = New query in SQL
+studio-sql-query = Query
 studio-favorites-only = Favorites only
 studio-favorite = Add to favorites
 studio-unfavorite = Remove from favorites
@@ -8144,8 +8197,7 @@ studio-blockly-zoom-in = Larger
 studio-blockly-zoom-out = Smaller
 studio-mine = My reports
 studio-save-refused = Save refused. Check the title, SQL or definition limits. If another revision was saved, reopen it before editing.
-studio-to-sql = Replace SQL draft with these blocks
-studio-to-blocks = Replace block draft with this SQL
+studio-to-blocks = Open this query as blocks
 studio-convert-statement = To convert this draft, use one SELECT statement written in ASCII.
 studio-convert-limit = The draft exceeds the block editor’s size limit. Shorten the SQL or simplify the filter.
 studio-convert-columns = Select source fields by name and list each field only once.
@@ -8166,18 +8218,12 @@ studio-sort = Sort by
 studio-prev = Previous page
 studio-page-size = Reports per page
 studio-outdated = This output is from a previous run. Run the report again to apply your changes.
-studio-restart = The pages, the order, and the files below belong to the report as it ran. Restore the original settings, or run the report again.
 studio-next = Next page
 studio-matches = { $total ->
     [one] 1 report found
    *[other] { $total } reports found
 }. Page { $page } of { $pages }.
 studio-no-match = No saved report matches this search.
-studio-withdrawal-chart = Matching items by withdrawal status
-studio-retained-items = Not withdrawn
-studio-withdrawn-items = Withdrawn
-studio-count = Count all matching items
-studio-matching-items = Matching items:
 studio-csv-options = CSV options
 studio-csv-semicolon = Use a semicolon separator
 studio-csv-bom = Include a UTF-8 byte order mark (BOM)
@@ -8476,6 +8522,8 @@ contents-reach-home = It is listed under the board of the home page.
 contents-reach-footer = It is linked at the foot of every OPAC page.
 contents-reach-standalone = No list shows it: share its address to bring patrons to it.
 contents-error-footer = Only an OPAC page for every branch can go in the footer links.
+# The choice of the OPAC's language, in the bar and at the foot (docs/specs/opac/language.md, item 13).
+language-choice = Language
 footer-links-label = Library pages
 contents-tabs = Kinds of content
 contents-filter = Filter by title
@@ -8710,6 +8758,7 @@ staff-profile-last-administrator = No account would keep the staff profiles and 
 staff-permission-staff_interface = Staff interface
 staff-permission-assistant = Assistant: ask about the catalog in your own words
 staff-permission-system = System: Koha switch report, previous copies and the AI Center
+staff-permission-tasks = Automatic tasks: what the server does by itself, and running one now
 staff-permission-circulation_policy = Circulation policy: loan, renewal and hold rules, calendar and transfer limits
 staff-permission-money_policy = Money and patron blocks: fines, fees, suspensions, debt limits and exception reasons
 staff-permission-privacy_policy = Privacy policy: how long a service in progress stays on an idle screen
@@ -8776,6 +8825,7 @@ staff-permission-basket_groups = Basket groups: group closed baskets, print, reo
 staff-permission-about-staff_interface = Sign in and see the catalog, the reports of the whole institution and the internal noticeboard. Every account that works needs it.
 staff-permission-about-assistant = Opens the conversation beside the screens, once the library turns it on in the AI Center. What the person writes and what is found in the catalog go to the library's AI provider, and each question counts in the daily limits. Shows nothing the account could not already see, and no patron.
 staff-permission-about-system = Opens the report of the switch from Koha and the memory report, and changes the "Staff and access" choices, such as who may change the accounts that have this permission. Changes no other rule and shows no patron.
+staff-permission-about-tasks = Shows when fines, notices, renewals and the other tasks of the server ran, and lets the person run one now. A task already done today does not run twice.
 staff-permission-about-circulation_policy = Opens Circulation rules, Policy choices, Library calendar and Transfer limits. Risk: a change holds for every loan made from then on.
 staff-permission-about-money_policy = In Circulation rules and Policy choices, changes what is charged and what stops a patron; also the block matrix and the reasons for an exception. Risk: a wrong value charges or blocks patrons.
 staff-permission-about-privacy_policy = In Policy choices, changes the privacy choices, such as how long a service in progress at the desk lasts without activity. Shows no patron.
@@ -10882,6 +10932,22 @@ appearance-background-own = Your own background
 appearance-background-send = Send background
 appearance-background-hint = A PNG, JPEG, GIF or WebP picture up to 12 MiB, with at least 600 pixels on its shorter side. A photo from a phone works: it is made smaller by itself, and the place where it was taken is not published.
 appearance-background-remove = Delete background image
+appearance-languages = OPAC languages
+appearance-languages-intro = Whoever visits the OPAC reads it in their own language, among those you offer here. The staff pages stay in the language of this installation.
+appearance-languages-first = Main language
+appearance-languages-first-hint = Shown to whoever asks for none of the languages offered, and to search engines.
+appearance-languages-offered = Languages offered
+appearance-languages-offered-hint = The main language is always offered. With two or more, each visitor starts in the language their browser prefers. What the library wrote itself, such as news, is shown as it was written.
+appearance-languages-place = Where visitors change the language
+appearance-languages-place-hint = Shown only when there are two or more languages. The browser remembers the choice for a year.
+appearance-languages-place-both = In the bar and at the foot of the page
+appearance-languages-place-top = In the bar
+appearance-languages-place-footer = At the foot of the page
+appearance-languages-place-hidden = Nowhere: only the browser decides
+appearance-languages-save = Save languages
+appearance-languages-saved = OPAC languages saved.
+appearance-languages-error = Choose languages from the list.
+appearance-languages-error-place = Choose one of the places of the list.
 appearance-background-image-saved = Background image saved and in use.
 appearance-background-image-removed = Background image deleted. The drawing chosen before is in use.
 appearance-error-background = Choose a background from the list.
@@ -12232,6 +12298,8 @@ donor-called-erased = Donor { $number }, data erased
 donor-registered = Donor number { $number }, registered on { $day }.
 donor-withheld-note = This donor is a patron, and your account may not see patrons' data. You can change the library's notes about the donor.
 donor-erased-note = The name, address, contacts and notes of this donor were erased. Only the number is left.
+donor-gifts = What came from this donor
+donor-gifts-new = Register a gift from this donor
 donor-saved = The donor was saved.
 donor-erased = The donor's data was erased.
 donor-other-open = Open that donor
@@ -12259,6 +12327,117 @@ donor-error-has-entries = { $count ->
     [one] One gift or exchange names this donor
    *[other] { $count } gifts or exchanges name this donor
 }, so it stays. To remove the person's data, use "Erase the data".
+gifts-title = Gifts and exchanges
+gifts-add = New gift or exchange
+gifts-hint = What came to the library without a purchase: each gift or exchange, with its titles and what became of them. Who gives is among the
+gifts-empty = Nothing is registered yet. When someone brings books, register the gift, write its titles down, and decide each one: what stays becomes Items of the library, and what does not stay says where it went.
+gifts-of = Only what came from
+gifts-of-anyone = See everyone's
+gifts-views = Which gifts and exchanges
+gifts-waiting = With a title waiting
+gifts-all = All
+gifts-count = { $total ->
+    [0] None found.
+    [one] 1 gift or exchange.
+   *[other] { $pages ->
+        [one] { $total } gifts and exchanges.
+       *[other] { $total } gifts and exchanges. Page { $page } of { $pages }.
+    }
+}
+gifts-pages = Pages of gifts and exchanges
+gifts-back = All gifts and exchanges
+gifts-new = New gift or exchange
+gifts-deleted = Gift or exchange number { $number } was deleted.
+gift-entry = Gift or exchange
+gift-title = Title of a gift or exchange
+gift-called = Gift { $number }
+gift-called-exchange = Exchange { $number }
+gift-anonymous = Not named
+gift-entry-part = About this gift or exchange
+gift-kind = How it came
+gift-kind-gift = Gift
+gift-kind-exchange = Exchange with another library or institution
+gift-donor = Donor
+gift-donor-hint = Type the name or the number of the donor. Leave it blank when the person prefers not to be named. For someone not registered yet:
+gift-donor-which = Which donor is it?
+gift-donor-choice = { $name } ({ $kind }, number { $number })
+gift-branch = Branch that received it
+gift-received-on = Received on
+gift-note = Notes for staff
+gift-note-hint = This note is erased with the donor's data. Do not write the number of an identity document here.
+gift-saved = The gift or exchange was saved.
+gift-delete = Delete this gift or exchange
+gift-delete-warning = For one registered by mistake. It goes with its titles, and this cannot be undone. One with an accepted title is not deleted.
+gift-delete-confirm = Delete
+gift-copies-waiting = Copies waiting
+gift-copies-accepted = Accepted
+gift-copies-refused = Refused
+gift-titles = Titles
+gift-titles-none = No title written down yet.
+gift-titles-summary = Copies: { $waiting } waiting, { $accepted } accepted, { $refused } refused.
+gift-title-add = Write down a title
+gift-title-add-hint = Read the ISBN with the scanner. When the catalog already has it, the title comes from there. Otherwise, type the title.
+gift-title-add-button = Add title
+gift-title-isbn = ISBN
+gift-title-title = Title
+gift-title-author = Author
+gift-title-year = Year
+gift-title-copies = Copies
+gift-title-added = Added: { $title }
+gift-title-decided = { $title }: { $decision }
+gift-title-removed = The title was taken out.
+gift-title-edit = Correct what was written down
+gift-title-items = See the Items
+gift-title-remove = Take this title out
+gift-title-remove-warning = For a title written down by mistake. A title the library does not keep is refused, so that where it went stays on record.
+gift-title-remove-confirm = Take the title out
+gift-decision = Decision
+gift-decision-waiting = Waiting
+gift-decision-accepted = Accepted on { $day }, { $items }
+gift-decision-items = { $count ->
+    [0] with no Item left in the catalog
+    [one] 1 Item
+   *[other] { $count } Items
+}
+gift-decision-refused = Refused on { $day }: { $destination }
+gift-refuse = Refuse this title
+gift-refuse-hint = No Item is made. You can change your mind later.
+gift-refuse-confirm = Refuse the title
+gift-destination = Where it goes
+gift-destination-returned = Back to who brought it
+gift-destination-passed-on = On to another library, school or person
+gift-destination-discarded = To recycling
+gift-reopen = Put it back to wait
+gift-reopen-hint = The title waits for a decision again, and can be accepted or refused.
+gift-accepted-hint = The title is part of the collection. To decide it again, first delete the Items made from it.
+gift-error-too-long = { $field }: at most { $limit } characters. Shorten it and save again.
+gift-error-not-yet = The day it came is after today. Correct the date.
+gift-error-day = Say the day it came.
+gift-error-branch = Choose the branch that received it.
+gift-error-exchange = An exchange needs to say who it was made with. Type the donor, or choose "Gift".
+gift-error-title = Type the title of the book.
+gift-error-copies = Copies are a number from 1 to 1,000, and no more than came.
+gift-error-isbn = This is not a valid ISBN. Type the title of the book, and correct the ISBN or leave it as it is printed.
+gift-error-isbn-new = The catalog does not have this ISBN yet. Type the title of the book.
+gift-error-destination = Choose where the title goes.
+gift-error-entry-gone = This gift or exchange was deleted.
+gift-error-title-gone = This title was taken out.
+gift-error-stale = This was changed by someone else while the page was open. Open the page again and redo the change.
+gift-error-donor-unknown = No donor has this name or number. Check it, register the donor, or leave the field blank when the person prefers not to be named.
+gift-error-donor-several = More than one donor has this in the name. Choose one below.
+gift-error-donor-erased = This donor's data was erased, so it cannot be named in another gift. Leave the field blank, or register the donor again.
+gift-error-full = This gift already has 2,000 titles. Register another one for the rest.
+gift-error-accepted = This title was already accepted.
+gift-error-waiting = This title already waits for a decision.
+gift-error-has-accepted = { $count ->
+    [one] A title was accepted
+   *[other] { $count } titles were accepted
+}, so this gift or exchange is not deleted: the Items say they came in it.
+gift-error-has-items = { $count ->
+    [one] An Item made from this title is still in the catalog
+   *[other] { $count } Items made from this title are still in the catalog
+}. Delete them first.
+gift-error-record-gone = This record is no longer in the catalog. Search for another.
 
 vendors-title = Vendors
 vendors-add = New vendor
@@ -13363,6 +13542,25 @@ call-audit-empty = No item has this result.
 call-audit-download = Download these items (CSV)
 call-audit-file = call-numbers.csv
 call-audit-pin = Mark of the profiles and author tables used: { $mark }. It changes when one of them changes.
+call-audit-back-list = Back to the list of items
+call-audit-scheme = Classification of the record
+call-audit-scheme-any = Any
+call-audit-scheme-ddc = Dewey (DDC)
+call-audit-scheme-udc = Universal Decimal (UDC)
+call-audit-scheme-lcc = Library of Congress (LCC)
+call-audit-scheme-other = Another scheme, or none named
+call-audit-scheme-none = No classification
+call-audit-read = Items read: {"{"}read{"}"}. Still to read: {"{"}left{"}"}.
+call-audit-next = Read the next part
+call-audit-part = These numbers are of this part only.
+call-audit-go = Read all the rest
+call-audit-stop = Stop
+call-audit-done = All the items were read.
+call-audit-stopped = Stopped. “Read all the rest” goes on from here.
+call-audit-failed = The reading did not answer. “Read all the rest” goes on from here.
+call-audit-changed = A profile or an author table changed during the reading, so these numbers mix two rules. Choose “Compare” to start again.
+call-audit-more = The page shows the first {"{"}max{"}"} items. The file has all of them.
+call-audit-download-whole = Download every item with this result (CSV)
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change
@@ -13476,7 +13674,9 @@ item-batches-keep-order = An order line that is not cancelled buys it
 
 capture-photos-open = Read photographs
 capture-photos-privacy = Choose the title page or cataloging-in-publication page of one publication. Sending shares the images with the library’s AI provider. Keep personal information out of the frame.
-capture-photos-files = Select 1–3 JPEG images, up to 2 MiB each and 4 MiB total
+capture-photos-files = Select 1–3 JPEG photographs
+capture-photos-size = Large photographs, such as those of a phone, are made smaller in this browser before they are sent.
+capture-photos-limits = This browser has scripts turned off, so choose images of up to 2 MiB each and 4 MiB in total.
 capture-photos-read = Send for transcription
 capture-photos-wait = Opening the transcription…
 capture-photos-result = Transcription from photographs
