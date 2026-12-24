@@ -28,6 +28,7 @@ mod patron;
 pub mod proposal;
 mod record;
 mod renewal;
+mod report;
 mod search;
 mod subjects;
 pub mod tools;
@@ -45,6 +46,10 @@ pub use name::{NameShown, Named};
 pub use patron::{Numbers, PatronShown, PatronSide};
 pub use record::{Holding, RecordShown};
 pub use renewal::RenewalShown;
+pub use report::{
+    ReportAsk, ReportEntry, ReportFilled, ReportId, ReportLook, ReportShape, ReportShelf,
+    ReportShown, ReportSide,
+};
 pub use search::{RecordLine, SearchShown};
 
 use audit::TurnOutcome;
@@ -162,13 +167,15 @@ pub trait ModelDialogue: Send {
 }
 
 /// What a conversation has named, as the model knows it: the records `r1`, `r2`, and the
-/// places `s1`, `s2`, the patrons `p1`, `p2`, and the authorities `a1`, `a2`.
+/// places `s1`, `s2`, the patrons `p1`, `p2`, the authorities `a1`, `a2`, and the reports
+/// `b1`, `b2`.
 #[derive(Clone, Debug, Default)]
 pub struct References {
     records: Vec<InstanceId>,
     places: Vec<Place>,
     patrons: Vec<PatronId>,
     authorities: Vec<LinkedAuthority>,
+    reports: Vec<ReportEntry>,
 }
 
 /// The reference of `one` in `known`, where it goes if it is new.
@@ -234,6 +241,17 @@ impl References {
     pub fn authority(&self, reference: &str) -> Option<LinkedAuthority> {
         named(&self.authorities, 'a', reference).copied()
     }
+
+    /// The reference of a report, new or not.
+    pub fn of_report(&mut self, report: ReportEntry) -> String {
+        reference(&mut self.reports, 'b', report)
+    }
+
+    /// The report of a reference this conversation gave.
+    #[must_use]
+    pub fn report(&self, reference: &str) -> Option<&ReportEntry> {
+        named(&self.reports, 'b', reference)
+    }
 }
 
 /// What a tool leaves for the screen. The model never receives it, and the screen never
@@ -254,6 +272,8 @@ pub enum Shown {
     Name(Box<NameShown>),
     /// The next step of a deposit, for the person to confirm.
     Deposit(Box<DepositShown>),
+    /// A report, for the person to open and run.
+    Report(Box<ReportShown>),
 }
 
 /// A tool that ran, or that was refused.
@@ -443,7 +463,7 @@ pub struct Cited {
     pub text: String,
     /// The records it names, once each and in order.
     pub records: Vec<InstanceId>,
-    /// The places it names, in the same way.
+    /// The places it names, reports among them, in the same way.
     pub places: Vec<Place>,
 }
 
@@ -462,7 +482,7 @@ pub fn cited(text: &str, references: &References) -> Cited {
         let Some((mark, after)) = from.get(1..).and_then(|inside| inside.split_once(']')) else {
             let unfinished = from
                 .bytes()
-                .all(|byte| b"[rspa, ".contains(&byte) || byte.is_ascii_digit());
+                .all(|byte| b"[rspab, ".contains(&byte) || byte.is_ascii_digit());
             rest = if unfinished { "" } else { from };
             break;
         };
@@ -485,7 +505,8 @@ pub fn cited(text: &str, references: &References) -> Cited {
             {
                 records.push(id);
             }
-            if let Some(place) = references.place(mark)
+            let report = || references.report(mark).map(|one| &one.place);
+            if let Some(place) = references.place(mark).or_else(report)
                 && !places.contains(place)
             {
                 places.push(place.clone());
@@ -535,7 +556,7 @@ pub fn about(question: &str, open: OnScreen<'_>) -> String {
 }
 
 fn is_mark(text: &str) -> bool {
-    text.strip_prefix(['r', 's', 'p', 'a'])
+    text.strip_prefix(['r', 's', 'p', 'a', 'b'])
         .is_some_and(|digits| {
             (1..=6).contains(&digits.len()) && digits.bytes().all(|byte| byte.is_ascii_digit())
         })

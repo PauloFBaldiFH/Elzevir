@@ -10,6 +10,7 @@ use elzevir_app::assistant::guide::{DeskCount, DeskCounts, Place};
 use elzevir_app::import::independent::Class;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{HubLink, HubSection, StaffHub};
+use futures_util::future::join_all;
 
 use crate::generated::staff_screens::{HUBS, PENDING, SCOPES, SCREENS};
 use crate::screens::{Count, HubEntry, PendingEntry, Screen};
@@ -277,6 +278,7 @@ async fn count(
             .await
             .map(|(count, href)| (count, Some(href))),
         Count::UnrecordedHeadings => own(crate::authority_unrecorded::opening_count(state).await),
+        Count::HeadingsToLink => own(crate::authority_linking::opening_count(state).await),
         Count::UnusedAuthorities => own(crate::authority_unused::opening_count(state).await),
         // The staff search opens with the filter on, so it lists exactly the records counted
         // (docs/specs/catalog/quality-rules.md, item 23).
@@ -289,6 +291,7 @@ async fn count(
             .await
             .map(|(count, href)| (count, Some(href))),
         Count::PastBin => crate::bin_period::pending(state).await,
+        Count::LateTasks => own(crate::tasks::late_count(state).await),
         Count::DuplicateRecords => own(crate::record_duplicates::opening_count(state).await),
         Count::StagedBatches => own(crate::importing::library_count(state, session).await),
         Count::AuthorityImports => {
@@ -311,19 +314,25 @@ async fn pending(hub: &str, state: &AppState, session: &ActiveSession) -> Vec<Hu
     let branch = crate::active_branch::active(state, session).await;
     let counts = Counts::read(&lines, state, branch).await;
     let t = &state.inner.i18n;
-    let mut shown = Vec::new();
-    for line in lines {
-        if let Some((count, href)) = count(line, &counts, state, session).await
-            && count > 0
-        {
-            shown.push(HubLink {
+    // Together, so the page waits for the slowest count and not for their sum.
+    let found = join_all(
+        lines
+            .iter()
+            .map(|line| count(line, &counts, state, session)),
+    )
+    .await;
+    lines
+        .iter()
+        .zip(found)
+        .filter_map(|(line, found)| {
+            let (count, href) = found.filter(|(count, _)| *count > 0)?;
+            Some(HubLink {
                 href: Some(href.unwrap_or_else(|| line.route.to_owned())),
                 text: t.get_numbers(line.text_key, &[("count", count)]),
                 keys: None,
-            });
-        }
-    }
-    shown
+            })
+        })
+        .collect()
 }
 
 /// The hubs whose work lists are the desk's, for the assistant's counters.
@@ -415,12 +424,14 @@ mod tests {
             Count::ExpiringSubscriptions,
             Count::SharedIdentifiers,
             Count::UnrecordedHeadings,
+            Count::HeadingsToLink,
             Count::UnusedAuthorities,
             Count::IncompleteRecords,
             Count::TitlesToCatalog,
             Count::DeskRecords,
             Count::SharedIdentifiers,
             Count::PastBin,
+            Count::LateTasks,
             Count::DuplicateRecords,
             Count::StagedBatches,
             Count::AuthorityImports,
