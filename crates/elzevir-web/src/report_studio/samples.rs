@@ -189,6 +189,7 @@ fn held(definition: &Value) -> bool {
         && each(&summary["measures"], &|one| {
             only(one, &["of", "title", "share"])
         })
+        && (summary.get("chart")).is_none_or(|chart| only(chart, &["draw", "measure", "series"]))
 }
 
 /// Reports drawn with choices that are the same each time, without those the editor refuses.
