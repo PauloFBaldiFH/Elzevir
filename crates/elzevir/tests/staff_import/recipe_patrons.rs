@@ -27,7 +27,7 @@ fn stage(addr: SocketAddr, cookie: &str) -> String {
 }
 
 /// Uploads `rows` as the patrons file and returns the set's page address.
-fn stage_rows(addr: SocketAddr, cookie: &str, rows: &str) -> String {
+pub(super) fn stage_rows(addr: SocketAddr, cookie: &str, rows: &str) -> String {
     let root = "/equipe/importar/leitores";
     let home = request(addr, "GET", root, &format!("Cookie: {cookie}\r\n"), "");
     assert_status(&home, 200);
@@ -47,7 +47,7 @@ fn stage_rows(addr: SocketAddr, cookie: &str, rows: &str) -> String {
 }
 
 /// The version 4 recipe for the member whose digest the set page lists.
-fn recipe(page: &str) -> String {
+pub(super) fn recipe(page: &str) -> String {
     let sha256 = page
         .split_once("leitores.csv · <code>")
         .unwrap()
