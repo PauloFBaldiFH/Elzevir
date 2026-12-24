@@ -47,6 +47,7 @@ mod label_layouts;
 mod letters;
 mod lists;
 mod local_uses;
+mod long_overdue;
 mod messages;
 mod opening_hours;
 mod order_claims;
@@ -246,6 +247,10 @@ pub struct KohaCategory {
     /// `dateofbirthrequired` and `upperagelimit`, when Koha has one of them and they are in
     /// order (docs/specs/circulation/category-ages.md, item 22).
     pub ages: Option<AgeRange>,
+    /// Its patrons' overdue Items are never declared lost by the periodic run (account.md,
+    /// item 25a); left out of the record when they are, as in a new Koha.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub long_overdue_spared: bool,
 }
 
 /// What restricted a migrated patron.
@@ -889,6 +894,7 @@ pub fn plan_with(
     item_statuses::read(&tables.rows, zone, &mut plan);
     place_names::read(&tables.rows, &mut plan);
     guarantors::read(&tables.rows, &mut plan);
+    long_overdue::read(&tables.rows, &mut plan);
     Ok(plan)
 }
 
@@ -1037,6 +1043,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             expiry_notice: text(row, "enforce_expiry_notice").as_deref() == Some("1"),
             self_renewal: self_renewal(row),
             ages: category_ages(row),
+            long_overdue_spared: false,
         },
         default,
     ))
