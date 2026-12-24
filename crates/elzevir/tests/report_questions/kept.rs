@@ -8,7 +8,7 @@ use super::super::report_favorites::sharing_accounts;
 use super::super::{assert_status, request, sign_in, start};
 use super::files::download;
 use super::institution::{Who, only_runs, refuses};
-use super::{STUDIO, keep, run, stacks};
+use super::{STUDIO, keep, run, shelve, stacks};
 
 /// The address a page leads to, which must be `path` with a number after it.
 fn led_to(page: &str, path: &str) -> String {
@@ -212,4 +212,33 @@ fn a_result_over_the_limit_is_not_kept_and_says_what_to_do() {
     );
     db.execute("DELETE FROM items WHERE id = 7001", []).unwrap();
     led_to(&sender.post(&kept, ""), &kept);
+}
+
+/// A kept result draws the chart of its report over its own first lines, whatever its page.
+#[test]
+fn a_kept_result_has_the_chart_of_its_report() {
+    let data = sharing_accounts();
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    shelve(&db, 60);
+    let (_server, addr) = start(data.path());
+    let sender = Who::new(addr, "sender");
+    let each = json!({
+        "version": 2, "entity": "item",
+        "show": {"summary": {
+            "groups": [{"field": "barcode"}], "measures": [{"of": {"count": "id"}}],
+            "chart": {"draw": "bars", "measure": 1}
+        }}
+    });
+    assert_status(&keep(addr, &sender.cookie, "Each", &each), 303);
+    let figure = |page: &str| {
+        let (_, figure) = page.split_once("<figure").expect(page);
+        figure.split_once("</figure>").unwrap().0.to_owned()
+    };
+    let ran = figure(&run(addr, &sender.cookie, &format!("{STUDIO}/1/rodar"), ""));
+    let kept = format!("{STUDIO}/1/guardados");
+    let one = led_to(&sender.post(&kept, ""), &kept);
+    db.execute("UPDATE items SET barcode = 'X' || barcode", [])
+        .unwrap();
+    assert_eq!(figure(&sender.get(&one)), ran);
+    assert_eq!(figure(&sender.post(&one, "size=20&page=3")), ran);
 }
