@@ -1391,7 +1391,9 @@ const MIGRATIONS: &[&str] = &[
     // 335: how dates, times and amounts are written (written-forms.md, item 6), columns that
     // `appearance::add_form_columns` adds when missing.
     "SELECT 1;",
-    // 336: the statements that a patron owes nothing (discharge.md), and the columns of
+    // 336: how each staff account likes its interface (account-preferences.md, item 3).
+    include_str!("staff_preferences.sql"),
+    // 337: the statements that a patron owes nothing (discharge.md), and the columns of
     // their choices, added by `circulation_settings::add_discharge_columns` when missing.
     include_str!("discharges.sql"),
 ];
@@ -1613,7 +1615,7 @@ const DEFAULT_PICKUP_VERSION: i64 = 334;
 /// The migration of how dates, times and amounts are written (W4-10).
 const WRITTEN_FORMS_VERSION: i64 = 335;
 /// The migration of the statements that a patron owes nothing (Q-01).
-const DISCHARGE_VERSION: i64 = 336;
+const DISCHARGE_VERSION: i64 = 337;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.

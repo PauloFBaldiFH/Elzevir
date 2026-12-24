@@ -735,6 +735,7 @@ fn read_record(
 /// asked for, leaves Registration open (interface §24.2, item 8).
 fn sections(
     headers: &HeaderMap,
+    session: &ActiveSession,
     asked: Option<PatronSection>,
     has_content: impl Fn(PatronSection) -> bool,
 ) -> (&'static str, Vec<PatronSection>, PatronSection) {
@@ -743,7 +744,7 @@ fn sections(
     let zoom = if open.is_some() {
         "full"
     } else {
-        zoom(headers, ZoomScreen::PatronRecord)
+        zoom(headers, session, ZoomScreen::PatronRecord)
     };
     (zoom, present, open.unwrap_or(PatronSection::Registration))
 }
@@ -941,12 +942,13 @@ pub(crate) async fn page(
         Err(response) => return response,
     };
     let may_hold = session.identity.can(Permission::Holds);
-    let (zoom, sections, section) = sections(headers, outcome.section, |section| match section {
-        PatronSection::Loans => !current.is_empty(),
-        PatronSection::Holds => may_hold || !holds.is_empty(),
-        PatronSection::Notices => beside.told(),
-        PatronSection::Account | PatronSection::History | PatronSection::Registration => true,
-    });
+    let (zoom, sections, section) =
+        sections(headers, session, outcome.section, |kind| match kind {
+            PatronSection::Loans => !current.is_empty(),
+            PatronSection::Holds => may_hold || !holds.is_empty(),
+            PatronSection::Notices => beside.told(),
+            PatronSection::Account | PatronSection::History | PatronSection::Registration => true,
+        });
     let situation = crate::patron_situation::shown(state, session, &situation, &suspended).await;
     let [due_preview, due_awaiting] = due_told(t, dues);
     let [edit_url, suggest_url, card_batch_url, card_print_url] = record_links(state, session, id);

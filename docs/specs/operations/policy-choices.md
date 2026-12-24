@@ -833,7 +833,7 @@
     [holds](../circulation/holds.md), item 3a.
 
 51. **Whether the library issues discharges, in the group "Discharge"** (evolution
-    roadmap item `Q-01`). Migration 336 adds one column for it, empty at first:
+    roadmap item `Q-01`). Migration 337 adds one column for it, empty at first:
     `circulation.discharges.use_discharge` (Koha: `useDischarge`, no). It has no
     key in the file and is saved by the switch from Koha. Its effect is in
     [discharge](../circulation/discharge.md), item 11.
