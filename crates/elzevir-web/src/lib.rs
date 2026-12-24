@@ -174,6 +174,7 @@ mod library_lists;
 mod link_lines;
 mod loan_counts;
 mod loan_notes;
+mod loan_ports;
 mod loan_refusals;
 mod manual_entry;
 mod move_search;
@@ -622,9 +623,8 @@ pub struct AppState {
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
-    loan_notes: Option<Arc<dyn elzevir_app::loan_notes::LoanNotes>>,
-    /// What patrons say they already returned (return-claims.md).
-    return_claims: Option<Arc<dyn elzevir_app::return_claims::ReturnClaimReader>>,
+    /// What patrons say about their loans.
+    loan_words: loan_ports::LoanPorts,
     /// The patrons' answers to the privacy policy (privacy-policy-consent.md).
     policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
     own_enrolments: Option<Arc<dyn elzevir_app::self_renewal::OwnEnrolments>>,
@@ -854,8 +854,7 @@ impl AppState {
             details: None,
             messages: None,
             erasures: None,
-            loan_notes: None,
-            return_claims: None,
+            loan_words: loan_ports::LoanPorts::default(),
             policy_answers: None,
             own_enrolments: None,
             patron_batches: None,
@@ -1612,26 +1611,6 @@ impl AppState {
         enrolments: Arc<dyn elzevir_app::self_renewal::OwnEnrolments>,
     ) -> Self {
         self.own_enrolments = Some(enrolments);
-        self
-    }
-
-    /// Connects the notes patrons write about their loans
-    /// (docs/specs/circulation/loan-notes.md). Without them the account offers none and the
-    /// staff list answers 404.
-    #[must_use]
-    pub fn with_loan_notes(mut self, notes: Arc<dyn elzevir_app::loan_notes::LoanNotes>) -> Self {
-        self.loan_notes = Some(notes);
-        self
-    }
-
-    /// Lets the staff hear what patrons say they already returned
-    /// (docs/specs/circulation/return-claims.md). Without them the pages answer 404.
-    #[must_use]
-    pub fn with_return_claims(
-        mut self,
-        claims: Arc<dyn elzevir_app::return_claims::ReturnClaimReader>,
-    ) -> Self {
-        self.return_claims = Some(claims);
         self
     }
 
