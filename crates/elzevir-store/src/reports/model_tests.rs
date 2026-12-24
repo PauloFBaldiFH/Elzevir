@@ -17,6 +17,10 @@ const SCREEN: &str = "how its pages show it, and nothing of the subscription";
 /// What the last day of a subscription is worked out from.
 const LENGTH: &str = "how the last day was given, which the report has";
 
+const TAX: &str = "the same price is offered with the tax and without it";
+const TYPED: &str = "what was typed on the form; the prices say what came of it";
+const RETAIL: &str = "the list price before the discount, in the currency of the library";
+
 /// Columns no report field offers, each with why.
 const LEFT_OUT: &[(&str, &str, &str)] = &[
     ("items", "row_version", "edit control"),
@@ -80,6 +84,74 @@ const LEFT_OUT: &[(&str, &str, &str)] = &[
         "language",
         "the language its issues are numbered in",
     ),
+    ("funds", "code_key", "the code as it is compared"),
+    (
+        "funds",
+        "warn_percent",
+        "in hundredths of a percent; the budget page says when it is passed",
+    ),
+    (
+        "funds",
+        "owner_id",
+        "a staff account; it decides who may use the fund",
+    ),
+    (
+        "funds",
+        "access",
+        "who may use the fund, which the report already follows",
+    ),
+    ("vendors", "row_version", "edit control"),
+    ("baskets", "row_version", "edit control"),
+    (
+        "baskets",
+        "items_made",
+        "when its Items are made, a choice about the work",
+    ),
+    ("baskets", "creator_id", "a staff account"),
+    ("order_lines", "row_version", "edit control"),
+    (
+        "order_lines",
+        "deleted_instance_id",
+        "the number of a record that is gone",
+    ),
+    (
+        "order_lines",
+        "rate",
+        "the prices are already in the currency of the library",
+    ),
+    ("order_lines", "list_includes_tax", TAX),
+    ("order_lines", "estimated", TAX),
+    ("order_lines", "unit", TAX),
+    (
+        "order_lines",
+        "discount",
+        "the estimated cost already has it",
+    ),
+    ("order_lines", "tax_rate", "the tax is offered as an amount"),
+    ("order_lines", "typed_replacement", TYPED),
+    ("order_lines", "typed_unit", TYPED),
+    ("order_lines", "retail", RETAIL),
+    ("order_lines", "retail_tax_included", RETAIL),
+    ("order_lines", "retail_tax_excluded", RETAIL),
+    ("order_lines", "creator_id", "a staff account"),
+    ("invoices", "row_version", "edit control"),
+    ("invoices", "number_key", "the number as it is compared"),
+    (
+        "suggestions",
+        "note",
+        "what a patron wrote to the library, personal data",
+    ),
+    (
+        "suggestions",
+        "changed_on",
+        "the last edit, which the History tells",
+    ),
+    ("suggestions", "created_by", "a staff account"),
+    ("suggestions", "managed_by", "a staff account"),
+    ("suggestions", "accepted_by", "a staff account"),
+    ("suggestions", "rejected_by", "a staff account"),
+    ("suggestions", "changed_by", "a staff account"),
+    ("suggestions", "manager_id", "a staff account"),
     ("subscriptions", "value_x", COUNTER),
     ("subscriptions", "value_y", COUNTER),
     ("subscriptions", "value_z", COUNTER),
@@ -278,6 +350,7 @@ fn fields_are_kept_as_said(db: &Connection, entity: &Entity, stored: &BTreeMap<S
             Kind::Identifier
             | Kind::Number
             | Kind::Money
+            | Kind::Price
             | Kind::YesNo
             | Kind::Coded(_)
             | Kind::Fixed(_) => "INTEGER",
@@ -398,7 +471,12 @@ fn columns_of(db: &Connection, entity: &Entity) -> BTreeMap<String, Column> {
             let column = stored.get(*is).cloned().unwrap_or_else(|| Column {
                 // An expression that says its type says it at the end.
                 stored: written_type(is).to_owned(),
-                required: key || ["0", "1"].contains(is) || is.contains(" ELSE "),
+                required: key
+                    || ["0", "1"].contains(is)
+                    || [" ELSE ", "SELECT count("]
+                        .iter()
+                        .any(|always| is.contains(always))
+                    || is.ends_with(", 0) AS INTEGER)"),
                 key,
             });
             let number = if ["0", "1"].contains(is) {
@@ -430,6 +508,27 @@ const KEPT_NUMBERS: [(&str, &str); 6] = [
     ("transfer", "item"),
 ];
 
+/// Links that are in another table, with its column.
+const OF_ANOTHER: [(&str, &str, &str); 3] = [
+    (
+        "(SELECT v.vendor_id FROM subscription_vendors v \
+         WHERE v.subscription_id = subscriptions.id)",
+        "subscription_vendors",
+        "vendor_id",
+    ),
+    (
+        "(SELECT r.invoice_id FROM order_line_receipts r WHERE r.line_id = order_lines.id)",
+        "order_line_receipts",
+        "invoice_id",
+    ),
+    (
+        "(SELECT o.line_id FROM order_line_suggestions o \
+         WHERE o.suggestion_id = suggestions.id)",
+        "order_line_suggestions",
+        "line_id",
+    ),
+];
+
 /// Whether a foreign key leads from this column to the entity, wherever the column is stored.
 fn references(db: &Connection, entity: &Entity, column: &str, target: &Entity) -> bool {
     tables(entity).into_iter().all(|(table, arm)| {
@@ -443,7 +542,12 @@ fn references(db: &Connection, entity: &Entity, column: &str, target: &Entity) -
         let of_subscription = format!(
             "(SELECT s.branch_id FROM subscriptions s WHERE s.id = {table}.subscription_id)"
         );
+        // What another table says of the row: that column leads to the entity.
+        let elsewhere = OF_ANOTHER.iter().any(|(expression, table, column)| {
+            is == Some(expression) && refers(db, table, column, target)
+        });
         is == Some("NULL")
+            || elsewhere
             || is == Some(&of_patron) && refers(db, "patrons", "branch_id", target)
             || is == Some(&of_subscription) && refers(db, "subscriptions", "branch_id", target)
             || is.is_some_and(|is| refers(db, table, is, target))
