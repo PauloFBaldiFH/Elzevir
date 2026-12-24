@@ -1,3 +1,6 @@
+-- Undo migration 324 (`subscription_batch_rows`; the domain goes with `operation_batches`).
+DROP TABLE subscription_batch_rows;
+-- Undo migration 323 (its columns go with `circulation_settings` below).
 -- Undo migration 322 (the enrolment fee; its choice goes with `circulation_settings` below).
 ALTER TABLE patron_batch_rows DROP COLUMN fee_id;
 -- Undo migration 321 (the call numbers the library keeps).

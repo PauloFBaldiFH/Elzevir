@@ -3155,6 +3155,11 @@ choice-print-notices-max-lines = How many items does a printed overdue notice li
 choice-print-notices-max-lines-search = printed notice, overdue, paper, form, lines, items, limit, PrintNoticesMaxLines
 choice-email-overdues-no-email = Is the library told by e-mail of the day's overdue notices that wait on paper because the patron has no e-mail address?
 choice-email-overdues-no-email-search = overdue, notice, paper, print, no e-mail, staff, library, report, EmailOverduesNoEmail, AddressForFailedOverdueNotices
+choice-group-lost-items = Lost items
+choice-lost-status-when-paid = Which lost status number does an item get once its loss is paid in full? Zero leaves the one it has.
+choice-lost-status-when-paid-search = lost, paid, payment, replacement, status, number, UpdateItemLostStatusWhenPaid
+choice-lost-status-when-writeoff = Which lost status number does an item get once its loss is written off? Zero leaves the one it has.
+choice-lost-status-when-writeoff-search = lost, written off, write-off, status, number, UpdateItemLostStatusWhenWriteoff
 choice-group-return-claims = Returns the patron claims
 choice-claim-returned-charge-fee = When a patron says a book on loan was already returned, is the loss of the book charged at once?
 choice-claim-returned-charge-fee-search = claim, returned, already returned, lost, charge, fee, replacement, ClaimReturnedChargeFee
@@ -5845,6 +5850,9 @@ trail-subscriptions-create = Subscription created
 trail-subscriptions-edit = Subscription changed
 trail-subscriptions-edit-history = Subscription history changed
 trail-subscriptions-renew = Subscription renewed
+trail-subscriptions-renew-batch = Subscription renewed together with others, in a batch
+trail-subscriptions-change-batch = Subscription changed together with others, in a batch
+trail-subscriptions-undo-batch = Batch { $batch } undone
 trail-subscriptions-close = Subscription closed
 trail-subscriptions-reopen = Subscription reopened
 trail-subscriptions-delete = Subscription deleted
@@ -7962,7 +7970,7 @@ studio-sql-no-relation = There is nothing named “{ $name }” to read. The lis
 studio-sql-no-column = No column is named “{ $name }”. Look for its name in the relation, at the end of this page. A text goes between single quotes.
 studio-sql-ambiguous = More than one relation has a column named “{ $name }”. Write the relation before it, as in instance.{ $name }.
 studio-sql-no-function = The function “{ $name }” cannot be used in a report, or not with what was given to it.
-studio-sql-no-parameter = The only parameter is :today, and this query has “{ $name }”. Write the value in the query.
+studio-sql-no-parameter = A query does not take a value as “{ $name }”. Write :today for the day of the run, or a colon and the name of a question.
 studio-sql-clock = Use :today for the day of the run. The clock of the computer that keeps Elzevir may be in another time zone.
 studio-sql-syntax = The query stops making sense at “{ $name }”. Look at what comes just before it.
 studio-sql-incomplete = The query ends before it is complete. Look for a parenthesis or a quote that was not closed.
@@ -7973,6 +7981,32 @@ studio-sql-other = The query cannot run. The database says: { $name }
 studio-sql-slow = The query was stopped because it took more than { $seconds } seconds. Look for a JOIN without its ON, which pairs every row with every other, or build the report from blocks.
 studio-sql-slow-copy = The report was stopped because it took more than { $seconds } seconds, still copying { $relations }. Name fewer columns, or build the report from blocks, which read only the rows they show.
 studio-sql-large = What this query reads of { $relations } does not fit in the room a report has. Name fewer columns, or build the report from blocks, which read only the rows they show.
+studio-sql-asks = Questions when the report runs
+studio-sql-asks-how = Give each question a short name, in lower-case letters, digits, and _. The query reads one answer as :name, as in WHERE home_branch = :branch, and several as a relation, as in WHERE barcode IN codes. An answer is never part of the query. Clear the name and the words of a question to remove it.
+studio-sql-ask = Question { $count }
+studio-sql-ask-name = Name in the query
+studio-sql-ask-title = What the person reads
+studio-sql-ask-answer = Answer
+studio-sql-ask-text = Text
+studio-sql-ask-number = Whole number
+studio-sql-ask-day = Date
+studio-sql-ask-amount = Amount in money
+studio-sql-ask-list = Chosen from a list
+studio-sql-ask-many = How many
+studio-sql-ask-one = One
+studio-sql-ask-several = Several
+studio-sql-answers = Answers for this run
+studio-sql-ask-too-many = A report asks { $most } questions at most. Remove some.
+studio-sql-ask-no-name = A question has no name in the query. Give it one, or clear its words to remove it.
+studio-sql-ask-bad-name = “{ $name }” cannot be the name of a question. Start with a letter and use only lower-case letters without accents, digits, and _.
+studio-sql-ask-taken = The name “{ $name }” is taken by something the query can read already. Give the question another.
+studio-sql-ask-repeated = Two questions are named “{ $name }”. Change one.
+studio-sql-ask-bad-title = What the person reads has at most 100 characters, on one line.
+studio-sql-ask-no-list = There is no list “{ $name }” to choose from. Choose another answer for the question.
+studio-sql-ask-added = The query asks for “{ $name }”, which was not a question yet. It was added below: say what its answer is and run the report again.
+studio-sql-ask-is-several = The question “{ $name }” takes several answers. Write IN { $name } instead of = :{ $name }, or let it take one.
+studio-sql-ask-is-one = The question “{ $name }” takes one answer. Write = :{ $name } instead of IN { $name }, or let it take several.
+studio-sql-ask-unused = The query does not use the question “{ $name }”. Write :{ $name } where its answer goes, or IN { $name } when it takes several, or remove the question.
 studio-favorites-only = Favorites only
 studio-favorite = Add to favorites
 studio-unfavorite = Remove from favorites
@@ -10273,6 +10307,9 @@ sources-try-passed = The next search asks this server again.
 sources-health = How it has been answering
 sources-health-asked = Nothing stands in the way: no pause, and nothing to correct.
 sources-health-slower = It asked for fewer searches, so until { $when } the servers of the same provider are asked one at a time.
+sources-moved-short = moved: see the new address
+sources-moved = The server says it moved for good to “{ $address }”. The searches follow it, and the address kept here is still the old one. Next step: open the form with the new address, test it and save.
+sources-moved-use = Open the form with the new address
 sources-days-none = No search asked it in the last { $days } days.
 sources-days-some = In the last { $days } days it answered { $answered } of the { $asked } times a search asked it.
 sources-days = Day by day
@@ -11353,17 +11390,110 @@ expiry-tick = Select { $title }
 expiry-public-note = OPAC note
 expiry-staff-note = Staff note
 expiry-renew-selected = Renew selected
-expiry-renewed = { $count ->
-    [one] { $count } subscription renewed.
-   *[other] { $count } subscriptions renewed.
-}
-expiry-skipped = These were not renewed:
 expiry-skipped-line = { $title }: { $reason }
 expiry-skipped-closed = it is closed.
 expiry-skipped-no-end = it has no end date to start again on.
 expiry-skipped-no-length = it has no length to keep. Renew it on its own form.
 expiry-skipped-irregular = its frequency is irregular, so its end date must be typed. Renew it on its own form.
-expiry-skipped-failed = it could not be saved now. Try again.
+subscription-batches-title = Changes to many subscriptions
+subscription-batches-hint = Each change to many subscriptions at once has a number. Open one to see which subscriptions changed, or to undo it as a whole.
+subscription-batches-found = { $count ->
+    [0] No batch yet
+    [one] { $count } batch
+   *[other] { $count } batches
+}
+subscription-batch-change-these = Change or renew these subscriptions…
+subscription-batch-number = Batch
+subscription-batch-change = Change
+subscription-batch-made = Made on
+subscription-batch-state = Result
+subscription-batch-title = Batch { $batch }
+subscription-batch-changed = { $count ->
+    [one] { $count } subscription changed
+   *[other] { $count } subscriptions changed
+}
+subscription-batch-undone = { $changed }; undone on { $about }
+subscription-batch-change-renew = Renewal
+subscription-batch-change-vendor = Vendor: { $vendor }
+subscription-batch-change-place = Where new items go: { $place }
+subscription-batch-vendor-gone = deleted vendor
+subscription-batch-no-vendor = No vendor
+subscription-batch-place-gone = (deleted)
+subscription-batch-term = { $start } to { $end }
+subscription-batch-term-open = From { $start }, without an end date
+subscription-batch-new-title = Change many subscriptions
+subscription-batch-new-hint = Choose what to change, see what would change, and only then confirm. A change of many subscriptions can be undone as a whole.
+subscription-batch-what = What to change
+subscription-batch-what-hint = A batch changes one thing. Mark which, and fill in the field beside it; the other fields do not count.
+subscription-batch-renew = Renew
+subscription-batch-renew-hint = Each one starts again on its end date and keeps its own length.
+subscription-batch-vendor = Vendor
+subscription-batch-new-vendor = New vendor
+subscription-batch-place = Where new items go
+subscription-batch-new-branch = Library
+subscription-batch-new-sublocation = Shelving place
+subscription-batch-new-collection = Collection
+subscription-batch-place-hint = The shelving place and the collection are optional, and must be of the chosen library. Left empty, a subscription already in that library keeps its own.
+subscription-batch-choose = Choose
+subscription-batch-see = See what will change
+subscription-batch-which = { $count ->
+    [one] Which subscription ({ $count })
+   *[other] Which subscriptions ({ $count })
+}
+subscription-batch-preview = What will change
+subscription-batch-changing = { $count ->
+    [0] No subscription will change
+    [one] { $count } subscription will change
+   *[other] { $count } subscriptions will change
+}
+subscription-batch-right = { $count ->
+    [one] { $count } is already like this
+   *[other] { $count } are already like this
+}
+subscription-batch-left = { $count ->
+    [one] { $count } will be left as it is, listed below with the reason
+   *[other] { $count } will be left as they are, listed below with the reason
+}
+subscription-batch-left-title = These will be left as they are:
+subscription-batch-do = { $count ->
+    [one] Change { $count } subscription
+   *[other] Change { $count } subscriptions
+}
+subscription-batch-do-renew = { $count ->
+    [one] Renew { $count } subscription
+   *[other] Renew { $count } subscriptions
+}
+subscription-batch-before = Before
+subscription-batch-after = After
+subscription-batch-now = (now: { $value })
+subscription-batch-given-back = (given back the value before)
+subscription-batch-moved = Nothing was changed: someone edited one of these subscriptions after the preview. This is the preview as it is now; check it and confirm again.
+subscription-batch-moved-again = Nothing was changed: someone edited one of these subscriptions at the same moment. Ask to see what will change again.
+subscription-batch-done = Done. If something is wrong, this batch can be undone below.
+subscription-batch-undone-now = The batch was undone.
+subscription-batch-changed-since = { $count ->
+    [one] { $count } subscription changed again since; undoing leaves it as it is now.
+   *[other] { $count } subscriptions changed again since; undoing leaves them as they are now.
+}
+subscription-batch-kept = { $count ->
+    [one] { $count } subscription had changed since, and was left as it was.
+   *[other] { $count } subscriptions had changed since, and were left as they were.
+}
+subscription-batch-undo = Undo this batch…
+subscription-batch-undo-hint = Each subscription gets back what it had before. The purchase suggestions a renewal added leave too, while nobody has decided on them.
+subscription-batch-undo-do = { $count ->
+    [one] Undo it in { $count } subscription
+   *[other] Undo it in { $count } subscriptions
+}
+subscription-batch-none-left = No subscription of this batch is left to show: they were deleted since.
+subscription-batch-none-found = The search found no subscription to change.
+subscription-batch-none-picked = No subscription is ticked. Tick at least one.
+subscription-batch-no-change = Mark what to change.
+subscription-batch-too-many = There are { $count } subscriptions here, and a batch takes at most { $limit }. Narrow the search by library, vendor or title.
+subscription-batch-size = A batch takes from 1 to 500 subscriptions.
+subscription-batch-nothing = None of these subscriptions would change.
+subscription-batch-unknown = There is no such batch of subscriptions.
+subscription-batch-undone-before = This batch was already undone.
 subscription-new = New subscription
 subscription-edit = Edit subscription
 subscription-pick-intro = Which serial will the library receive? Search the catalog by title, ISSN or any words.
@@ -13848,6 +13978,82 @@ call-kept-other = Changed or deleted since the page was opened, and left alone: 
 call-kept-empty = Without a call number to keep: { $count }.
 call-kept-none = Pick at least one item with a call number.
 call-kept-failed = The numbers could not be marked. Nothing changed. Try again.
+call-review-use = Use the numbers of the profile…
+call-review-use-hint = Pick the items that should get the number of the profile. The next page shows each change, and nothing is written before you confirm.
+call-review-title = Change call numbers
+call-review-intro = What each picked item would get from its profile. Nothing was changed yet. After the change, the labels of these books have to be printed again.
+call-review-back = Back to the comparison
+call-review-none = Pick at least one item.
+call-review-changes = { $count ->
+    [0] No item would change
+    [one] 1 item changes
+   *[other] { $count } items change
+}
+call-review-left = { $count ->
+    [one] 1 item stays as it is
+   *[other] { $count } items stay as they are
+}
+call-review-gone = { $count ->
+    [one] 1 picked item was deleted and is not here.
+   *[other] { $count } picked items were deleted and are not here.
+}
+call-review-hint = The change gets a number and can be undone as a whole. An item somebody edits meanwhile is left as it is.
+call-review-do = { $count ->
+    [one] Change 1 number
+   *[other] Change { $count } numbers
+}
+call-review-same = It already has this number.
+call-review-unwritable = The number of the profile is too long to be written. Look at the record and at the profile.
+call-review-twice = Another book of this list would get the same number. Change one of them by hand first.
+call-review-taken = Another book already has this number: “{ $title }”.
+call-review-moved = Nothing was changed. An item, a record, a profile or an author table changed after you saw the review. Look at the new review and confirm again.
+call-review-failed = Nothing was changed: the catalog did not answer. Try again.
+call-batches-title = Changes to call numbers
+call-batches-hint = Each change of many call numbers has a number. Open one to see each item, or to undo it as a whole.
+call-batches-found = { $count ->
+    [0] No change of many call numbers yet
+    [one] 1 batch
+   *[other] { $count } batches
+}
+call-batch-title = Batch { $batch } of call numbers
+call-batch-state-done = { $changed } of { $asked } items changed
+call-batch-state-stopped = Not finished: { $changed } of { $asked } items changed
+call-batch-state-undone = Undone; { $changed } of { $asked } items had changed
+call-batch-done = Done. The labels of the changed items have to be printed again.
+call-batch-undone-now = The batch was undone.
+call-batch-stopped = The change stopped before its end. The items below keep the new number. To go on, check the same list again; to go back, undo this batch.
+call-batch-already-undone = Somebody had already undone this batch.
+call-batch-undo-failed = The undoing stopped before its end. Choose “Undo” again to go on from there.
+call-batch-undone = Undone on { $about }
+call-batch-left = { $count ->
+    [one] 1 item was left as it was; it is first in the list, with the reason.
+   *[other] { $count } items were left as they were; they are first in the list, with the reason.
+}
+call-batch-stay = { $count ->
+    [one] 1 changed item does not get the old number back: somebody gave it another number, kept this one or deleted the item.
+   *[other] { $count } changed items do not get the old number back: somebody gave them another number, kept this one or deleted the items.
+}
+call-batch-undo-hint = { $count ->
+    [one] 1 item gets back the number it had before the batch.
+   *[other] { $count } items get back the number they had before the batch.
+}
+call-batch-undo-do = { $count ->
+    [one] Undo for 1 item
+   *[other] Undo for { $count } items
+}
+call-batch-nothing = This batch has no item to show: each one already had its number, or was deleted for good.
+call-batch-deleted = Deleted item
+call-fate-changed = Changed
+call-fate-kept-since = Changed, and kept by the library since
+call-fate-changed-since = Has another number now: { $number }
+call-fate-emptied-since = Has no number now
+call-fate-deleted-since = Changed, and deleted since
+call-fate-given-back = Got its old number back
+call-fate-left-at-undoing = Not undone: somebody changed, kept or deleted it since
+call-fate-gone = Left: it was deleted
+call-fate-kept = Left: the library keeps its number
+call-fate-changed-meanwhile = Left: the item or its record was edited after the review
+call-fate-taken = Left: another book has this number
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change

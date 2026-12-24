@@ -5,25 +5,27 @@
 use std::sync::Arc;
 
 use axum::Router;
-use axum::extract::{DefaultBodyLimit, Form, Path, Query, State};
+use axum::extract::{self, DefaultBodyLimit, Form, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use axum::routing::get;
 use elzevir_app::reports::ReportReader;
-use elzevir_app::reports::compiler::{Access, published};
+use elzevir_app::reports::compiler::{Access, Published, published};
 use elzevir_app::reports::model::EntityId;
 use elzevir_app::reports::run::RunError;
-use elzevir_app::reports::sql::{self, MAX_COLUMNS, MAX_STATEMENT, SqlError, Wrong};
+use elzevir_app::reports::sql::{self, MAX_COLUMNS, MAX_STATEMENT, Query, SqlError, Wrong};
 use elzevir_app::reports::studio::{Download, Draft, Operation, Run, RunRevision};
 use elzevir_app::staff::{Permission, StaffAccount, StaffId};
-use elzevir_web_templates::{I18n, ReportRunLines, ReportStatement, SqlColumn, SqlRelation};
+use elzevir_web_templates::{
+    I18n, ReportQuestion, ReportRunLines, ReportStatement, SqlColumn, SqlRelation,
+};
 use serde::Deserialize;
 
 use super::editor::{Refusal, keep};
 use super::lines::View;
 use super::questions::files::{Failed, Format, csv_options};
-use super::questions::{Refused, Running, Runs, Stopped};
-use super::{Input, access, questions, start};
+use super::questions::{Questions, Refused, Running, Runs, Stopped, Typed, values};
+use super::{Input, access, asks, questions, start};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -40,8 +42,6 @@ JOIN branch ON branch.id = item.home_branch
 WHERE item.withdrawn = 0
 GROUP BY branch.name
 ORDER BY branch.name";
-
-type Typed = Vec<(String, String)>;
 
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
@@ -68,7 +68,9 @@ pub(super) struct Shown {
     /// The earlier revision the statement comes from.
     source: Option<i64>,
     name: String,
-    statement: String,
+    query: Query,
+    /// The questions to answer for this run.
+    answering: Vec<ReportQuestion>,
     /// The title and the revision the statement was copied from.
     copied: Option<(String, i64)>,
     /// Whether the statement is not that of the library.
@@ -90,7 +92,7 @@ impl Shown {
             revision: input.revision,
             source: input.source_revision,
             name: input.name.clone(),
-            statement: input.sql.clone(),
+            query: written(&input.sql),
             copied,
             changed: true,
             ..Self::default()
@@ -105,6 +107,10 @@ impl Shown {
         account: &StaffAccount,
     ) -> Response {
         let number = |key, n: i64| t.get_texts(key, &[("revision", &n.to_string())]);
+        let published = published(Access {
+            branches: &[],
+            permissions: &account.permissions.iter().copied().collect(),
+        });
         let action = if self.id == 0 {
             format!("{STUDIO}/sql")
         } else {
@@ -117,7 +123,11 @@ impl Shown {
             id: (self.id != 0).then_some(self.id),
             revision: self.revision,
             name: &self.name,
-            statement: &self.statement,
+            statement: &self.query.statement,
+            asks: asks::rows(&self.query.questions),
+            answers: asks::typed(t),
+            lists: asks::offered(t, &published, &self.query.questions),
+            answering: self.answering,
             limit: MAX_STATEMENT,
             source: self.source.map(|n| number("studio-sql-source", n)),
             copied: (self.copied.as_ref()).map(|(name, n)| {
@@ -133,20 +143,20 @@ impl Shown {
             }),
             newer: self.newer,
             result: self.result,
-            relations: dictionary(t, account),
+            relations: dictionary(t, published),
         };
         (status, [(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
     }
 }
 
+/// The query a text of the library holds. One whose questions cannot be read is shown as it is.
+fn written(text: &str) -> Query {
+    Query::read(text).unwrap_or_else(|_| Query::plain(text))
+}
+
 /// The relations this account can read, with the columns it may see.
-fn dictionary(t: &I18n, account: &StaffAccount) -> Vec<SqlRelation> {
-    let permissions = account.permissions.iter().copied().collect();
-    let access = Access {
-        branches: &[],
-        permissions: &permissions,
-    };
-    (published(access).into_iter())
+fn dictionary(t: &I18n, published: Vec<Published>) -> Vec<SqlRelation> {
+    (published.into_iter())
         .map(|published| {
             let entity = published.entity.entity();
             SqlRelation {
@@ -188,7 +198,7 @@ async fn blank(State(state): State<AppState>, headers: HeaderMap) -> Response {
         Err(response) => return *response,
     };
     let shown = Shown {
-        statement: FIRST.to_owned(),
+        query: Query::plain(FIRST),
         ..Shown::default()
     };
     shown.answer(StatusCode::OK, &state.inner.i18n, &session, &account)
@@ -208,7 +218,7 @@ async fn open(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
-    Query(opening): Query<Opening>,
+    extract::Query(opening): extract::Query<Opening>,
 ) -> Response {
     let (session, account) = match writer(&state, &headers).await {
         Ok(pair) => pair,
@@ -237,7 +247,7 @@ async fn open(
         revision: latest,
         source,
         name: draft.name,
-        statement: draft.body,
+        query: written(&draft.body),
         changed: source.is_some(),
         saved: opening.saved && source.is_none(),
         ..Shown::default()
@@ -285,21 +295,29 @@ async fn act(
     if (id == 0) != (revision == 0) {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    let shown = Shown {
+    let mut shown = Shown {
         id,
         revision,
         source: number("source"),
         name: field("name").unwrap_or_default().trim().to_owned(),
-        // A form sends two characters for the end of a line, and the box counts one.
-        statement: (field("sql").unwrap_or_default()).replace("\r\n", "\n"),
+        query: Query {
+            // A form sends two characters for the end of a line, and the box counts one.
+            statement: (field("sql").unwrap_or_default()).replace("\r\n", "\n"),
+            questions: asks::read(&typed),
+        },
         changed: true,
         ..Shown::default()
     };
+    if let Err(wrong) = shown.query.check() {
+        let t = &state.inner.i18n;
+        shown.refusal = Some(asks::mistake(t, &wrong));
+        return shown.answer(StatusCode::UNPROCESSABLE_ENTITY, t, &session, &account);
+    }
     let format = field("format").filter(|format| !format.is_empty());
     if format == Some("save") || number("over").is_some() {
         return save(&state, &session, &account, (reader, number("over")), shown).await;
     }
-    if sql::reads_sample(&shown.statement) {
+    if sql::reads_sample(&shown.query.statement) && shown.query.questions.is_empty() {
         // The sources of before have a form of their own, with what a sample is.
         let input = Input {
             id,
@@ -307,7 +325,7 @@ async fn act(
             source_revision: shown.source,
             name: shown.name,
             mode: "sql".into(),
-            sql: shown.statement,
+            sql: shown.query.statement,
             ..Input::default()
         };
         return start(&state, &session, &account, &input, None).await;
@@ -331,12 +349,15 @@ async fn save(
     mut shown: Shown,
 ) -> Response {
     let t = &state.inner.i18n;
+    let Ok(body) = shown.query.write() else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
     let draft = Draft {
         id: shown.id,
         revision: over.unwrap_or(shown.revision),
         name: shown.name.clone(),
         mode: "sql".into(),
-        body: shown.statement.clone(),
+        body,
     };
     let revision = draft.revision;
     let refusal = match keep(reader, account, draft).await {
@@ -367,11 +388,32 @@ async fn run(
     typed: &Typed,
 ) -> Response {
     let t = &state.inner.i18n;
+    let report = Runs::Sql(Arc::new(shown.query.clone()));
+    let questions = {
+        let (state, reader, report) = (state.clone(), Arc::clone(&reader), report.clone());
+        let load = move || Questions::load(&state.inner.i18n, reader.as_ref(), &report);
+        match tokio::task::spawn_blocking(load).await {
+            Ok(Ok(questions)) => questions,
+            _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        }
+    };
+    if !questions.is_empty() && values(typed, "asked").next().is_none() {
+        shown.answering = questions.shown(t, typed, &[], true);
+        return shown.answer(StatusCode::OK, t, session, account);
+    }
+    let answers = match questions.read(t, typed) {
+        Ok(answers) => answers,
+        Err(mistakes) => {
+            shown.answering = questions.shown(t, typed, &mistakes, true);
+            return shown.answer(StatusCode::UNPROCESSABLE_ENTITY, t, session, account);
+        }
+    };
+    shown.answering = questions.shown(t, typed, &[], false);
     let running = Running {
         operator: account.id,
         can_export: account.permissions.contains(&Permission::ReportExport),
         reader: Arc::clone(&reader),
-        report: Runs::Sql(shown.statement.as_str().into()),
+        report,
         name: if shown.name.is_empty() {
             t.get("studio-sql-title")
         } else {
@@ -380,7 +422,7 @@ async fn run(
     };
     let (failed, words) = if let Some(format) = format {
         let noted = Some(format.noted);
-        match running.download(state, Vec::new(), view, format).await {
+        match running.download(state, answers, view, format).await {
             Ok((file, personal)) => {
                 return if record(reader, account.id, &shown, noted, &personal).await {
                     file
@@ -397,7 +439,7 @@ async fn run(
             }
         }
     } else {
-        match running.run(state, Vec::new(), view).await {
+        match running.run(state, answers, view).await {
             Ok((view, page)) => {
                 if !record(reader, account.id, &shown, None, &page.personal).await {
                     return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -409,9 +451,18 @@ async fn run(
                         "source",
                         shown.source.map_or_else(String::new, |n| n.to_string()),
                     ),
-                    ("sql", shown.statement.clone()),
+                    ("sql", shown.query.statement.clone()),
                 ];
-                let again = again.map(|(name, value)| (name.to_owned(), value)).to_vec();
+                let asked = (typed.iter())
+                    .filter(|(name, _)| {
+                        name == "asked" || name.starts_with("ask.") || name.starts_with("q.")
+                    })
+                    .cloned();
+                let again = (again
+                    .map(|(name, value)| (name.to_owned(), value))
+                    .into_iter())
+                .chain(asked)
+                .collect();
                 let csv = running.can_export.then(|| csv_options(t, typed));
                 shown.result = Some(running.report.shown(t, view, page, again, csv));
                 return shown.answer(StatusCode::OK, t, session, account);
@@ -422,9 +473,12 @@ async fn run(
             }
         }
     };
-    let (status, words) = words;
+    let (status, mut words) = words;
     if let Some(Stopped::Sql(SqlError::Wrong(flaw))) = failed {
-        shown.at = flaw.at.and_then(|at| place(&shown.statement, at));
+        shown.at = (flaw.at).and_then(|at| place(&shown.query.statement, at));
+        if let Some(better) = asks::explain(t, &mut shown.query, &flaw.what) {
+            words = better;
+        }
     }
     shown.refusal = Some(words);
     shown.answer(status, t, session, account)
@@ -448,14 +502,14 @@ async fn record(
     download: Option<Download>,
     personal: &[&'static str],
 ) -> bool {
-    let (id, statement) = (shown.id, shown.statement.clone());
+    let (id, text) = (shown.id, shown.query.write().ok());
     let patron_fields = personal.iter().map(|&name| name.to_owned()).collect();
     let recorded = tokio::task::spawn_blocking(move || {
         // It is of the library only as it is there.
         let saved = match id {
             0 => None,
             id => (reader.draft(operator, id, true).ok()?)
-                .filter(|draft| draft.mode == "sql" && draft.body == statement)
+                .filter(|draft| draft.mode == "sql" && Some(&draft.body) == text.as_ref())
                 .map(|draft| RunRevision {
                     report_id: id,
                     revision: draft.revision,
@@ -532,6 +586,7 @@ fn wrong(t: &I18n, what: &Wrong) -> String {
         Wrong::Ambiguous(name) => named("studio-sql-ambiguous", name),
         Wrong::Function(name) => named("studio-sql-no-function", name),
         Wrong::Parameter(name) => named("studio-sql-no-parameter", name),
+        Wrong::Unused(name) => named("studio-sql-ask-unused", name),
         Wrong::Clock => t.get("studio-sql-clock"),
         Wrong::Syntax(Some(near)) => named("studio-sql-syntax", near),
         Wrong::Syntax(None) => t.get("studio-sql-incomplete"),

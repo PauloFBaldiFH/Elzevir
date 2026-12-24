@@ -169,6 +169,8 @@ struct Said {
     conflict: Option<ServerConflict>,
     tested: Option<ServerTestResult>,
     health: Option<ServerHealth>,
+    /// Whether the fields differ from what is kept, though nobody typed yet.
+    unsaved: bool,
 }
 
 /// The page of `stored`, or of a new server, with the fields as `typed`.
@@ -200,7 +202,9 @@ fn page(
         refused: said.refused,
         conflict: said.conflict,
         form,
-        unsaved: refused || said.tested.as_ref().is_some_and(|tested| tested.unsaved),
+        unsaved: refused
+            || said.unsaved
+            || said.tested.as_ref().is_some_and(|tested| tested.unsaved),
         tested: said.tested,
         can_test: state.server_tester.is_some(),
         remove: stored.map(|server| format!("{}/remover", page_of(server.id))),
@@ -228,8 +232,21 @@ async fn new(
     }
 }
 
+/// How the page of a server opens.
+#[derive(Debug, Deserialize)]
+struct Shown {
+    /// `novo` fills in the address the server said it moved to (item 19a).
+    #[serde(default)]
+    endereco: String,
+}
+
 /// `GET /equipe/admin/servidores/{id}` (item 6e).
-async fn show(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<i64>) -> Response {
+async fn show(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(shown): Query<Shown>,
+) -> Response {
     let (session, port) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -237,9 +254,15 @@ async fn show(State(state): State<AppState>, headers: HeaderMap, Path(id): Path<
     match servers(&port).await {
         Ok(servers) => match servers.iter().find(|server| server.id.0 == id) {
             Some(server) => {
-                let typed = Typed::of(server);
+                let mut typed = Typed::of(server);
+                let moved = servers.moved.get(&server.id);
+                let moved = moved.filter(|_| shown.endereco == "novo");
+                if let Some(address) = moved {
+                    typed.move_to(address);
+                }
                 let said = Said {
                     health: health::of(&state, server.id).await,
+                    unsaved: moved.is_some(),
                     ..Said::default()
                 };
                 page(&state, &session, Some(server), &typed, said)

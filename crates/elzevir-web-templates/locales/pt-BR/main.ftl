@@ -1495,6 +1495,11 @@ choice-print-notices-max-lines = Quantos exemplares um aviso de atraso impresso 
 choice-print-notices-max-lines-search = aviso impresso, atraso, papel, formulário, linhas, exemplares, limite, PrintNoticesMaxLines
 choice-email-overdues-no-email = A biblioteca recebe por e-mail quantos avisos de atraso do dia esperam no papel porque o leitor não tem e-mail?
 choice-email-overdues-no-email-search = atraso, aviso, papel, impressão, sem e-mail, equipe, biblioteca, resumo, EmailOverduesNoEmail, AddressForFailedOverdueNotices
+choice-group-lost-items = Exemplares perdidos
+choice-lost-status-when-paid = Qual número de situação de perdido o exemplar recebe quando a perda é paga por inteiro? Zero mantém a que ele tem.
+choice-lost-status-when-paid-search = perdido, pago, pagamento, reposição, situação, número, UpdateItemLostStatusWhenPaid
+choice-lost-status-when-writeoff = Qual número de situação de perdido o exemplar recebe quando a perda é abonada? Zero mantém a que ele tem.
+choice-lost-status-when-writeoff-search = perdido, abono, abonado, situação, número, UpdateItemLostStatusWhenWriteoff
 choice-group-return-claims = Devoluções que o leitor alega
 choice-claim-returned-charge-fee = Quando o leitor diz que já devolveu um livro emprestado, a perda do livro é cobrada na hora?
 choice-claim-returned-charge-fee-search = alegação, devolvido, já devolvi, perdido, cobrança, tarifa, reposição, ClaimReturnedChargeFee
@@ -4189,6 +4194,9 @@ trail-subscriptions-create = Assinatura criada
 trail-subscriptions-edit = Assinatura alterada
 trail-subscriptions-edit-history = Histórico da assinatura alterado
 trail-subscriptions-renew = Assinatura renovada
+trail-subscriptions-renew-batch = Assinatura renovada junto com outras, em um lote
+trail-subscriptions-change-batch = Assinatura alterada junto com outras, em um lote
+trail-subscriptions-undo-batch = Lote { $batch } desfeito
 trail-subscriptions-close = Assinatura encerrada
 trail-subscriptions-reopen = Assinatura reaberta
 trail-subscriptions-delete = Assinatura apagada
@@ -6380,7 +6388,7 @@ studio-sql-no-relation = Não há nada chamado “{ $name }” para ler. A lista
 studio-sql-no-column = Nenhuma coluna se chama “{ $name }”. Procure o nome dela na relação, no fim desta página. Um texto vai entre aspas simples.
 studio-sql-ambiguous = Mais de uma relação tem uma coluna chamada “{ $name }”. Escreva a relação antes dela, como em instance.{ $name }.
 studio-sql-no-function = A função “{ $name }” não pode ser usada em um relatório, ou não com o que foi dado a ela.
-studio-sql-no-parameter = O único parâmetro é :today, e esta consulta tem “{ $name }”. Escreva o valor na consulta.
+studio-sql-no-parameter = Uma consulta não recebe um valor como “{ $name }”. Escreva :today para o dia da execução, ou dois-pontos e o nome de uma pergunta.
 studio-sql-clock = Use :today para o dia da execução. O relógio do computador que guarda o Elzevir pode estar em outro fuso horário.
 studio-sql-syntax = A consulta deixa de fazer sentido em “{ $name }”. Veja o que vem logo antes.
 studio-sql-incomplete = A consulta termina antes de estar completa. Procure um parêntese ou uma aspa que não foi fechada.
@@ -6391,6 +6399,32 @@ studio-sql-other = A consulta não pode ser executada. O banco de dados diz: { $
 studio-sql-slow = A consulta foi interrompida porque passou de { $seconds } segundos. Procure um JOIN sem o seu ON, que combina cada linha com todas as outras, ou monte o relatório em blocos.
 studio-sql-slow-copy = O relatório foi interrompido porque passou de { $seconds } segundos, ainda copiando { $relations }. Nomeie menos colunas ou monte o relatório em blocos, que leem só as linhas que mostram.
 studio-sql-large = O que esta consulta lê de { $relations } não cabe no espaço que um relatório tem. Nomeie menos colunas ou monte o relatório em blocos, que leem só as linhas que mostram.
+studio-sql-asks = Perguntas ao executar o relatório
+studio-sql-asks-how = Dê a cada pergunta um nome curto, com letras minúsculas sem acento, algarismos e _. A consulta lê uma resposta como :nome, como em WHERE home_branch = :filial, e várias como uma relação, como em WHERE barcode IN codigos. Uma resposta nunca faz parte da consulta. Para retirar uma pergunta, apague o nome e o texto dela.
+studio-sql-ask = Pergunta { $count }
+studio-sql-ask-name = Nome na consulta
+studio-sql-ask-title = O que a pessoa lê
+studio-sql-ask-answer = Resposta
+studio-sql-ask-text = Texto
+studio-sql-ask-number = Número inteiro
+studio-sql-ask-day = Data
+studio-sql-ask-amount = Valor em dinheiro
+studio-sql-ask-list = Escolhida em uma lista
+studio-sql-ask-many = Quantas
+studio-sql-ask-one = Uma
+studio-sql-ask-several = Várias
+studio-sql-answers = Respostas desta execução
+studio-sql-ask-too-many = Um relatório faz no máximo { $most } perguntas. Retire algumas.
+studio-sql-ask-no-name = Uma pergunta está sem nome na consulta. Dê um nome a ela ou apague o texto para retirá-la.
+studio-sql-ask-bad-name = “{ $name }” não pode ser o nome de uma pergunta. Comece com uma letra e use só letras minúsculas sem acento, algarismos e _.
+studio-sql-ask-taken = O nome “{ $name }” já é de algo que a consulta pode ler. Dê outro nome à pergunta.
+studio-sql-ask-repeated = Duas perguntas se chamam “{ $name }”. Mude uma delas.
+studio-sql-ask-bad-title = O que a pessoa lê tem no máximo 100 caracteres, em uma linha só.
+studio-sql-ask-no-list = Não há uma lista “{ $name }” para escolher. Escolha outra resposta para a pergunta.
+studio-sql-ask-added = A consulta pede “{ $name }”, que ainda não era uma pergunta. Ela foi acrescentada abaixo: diga qual é a resposta e execute o relatório de novo.
+studio-sql-ask-is-several = A pergunta “{ $name }” aceita várias respostas. Escreva IN { $name } em vez de = :{ $name }, ou deixe que ela aceite uma só.
+studio-sql-ask-is-one = A pergunta “{ $name }” aceita uma resposta. Escreva = :{ $name } em vez de IN { $name }, ou deixe que ela aceite várias.
+studio-sql-ask-unused = A consulta não usa a pergunta “{ $name }”. Escreva :{ $name } onde vai a resposta, ou IN { $name } quando ela aceita várias, ou retire a pergunta.
 studio-favorites-only = Somente favoritos
 studio-favorite = Adicionar aos favoritos
 studio-unfavorite = Retirar dos favoritos
@@ -10267,6 +10301,9 @@ sources-try-passed = A próxima busca volta a consultar este servidor.
 sources-health = Como ele tem respondido
 sources-health-asked = Nada impede a consulta: não há pausa nem nada para corrigir.
 sources-health-slower = Ele pediu menos consultas, por isso até { $when } os servidores do mesmo provedor são consultados um de cada vez.
+sources-moved-short = mudou: veja o endereço novo
+sources-moved = O servidor diz que mudou de vez para “{ $address }”. As buscas vão até lá, e o endereço guardado aqui ainda é o antigo. Próximo passo: abra o formulário com o endereço novo, teste e salve.
+sources-moved-use = Abrir o formulário com o endereço novo
 sources-days-none = Nenhuma busca o consultou nos últimos { $days } dias.
 sources-days-some = Nos últimos { $days } dias ele respondeu { $answered } das { $asked } vezes em que uma busca o consultou.
 sources-days = Dia a dia
@@ -11354,17 +11391,110 @@ expiry-tick = Marcar { $title }
 expiry-public-note = Nota no OPAC
 expiry-staff-note = Nota interna
 expiry-renew-selected = Renovar as marcadas
-expiry-renewed = { $count ->
-    [one] { $count } assinatura renovada.
-   *[other] { $count } assinaturas renovadas.
-}
-expiry-skipped = Estas não foram renovadas:
 expiry-skipped-line = { $title }: { $reason }
 expiry-skipped-closed = está encerrada.
 expiry-skipped-no-end = não tem data de fim para recomeçar.
 expiry-skipped-no-length = não tem duração para manter. Renove-a no formulário dela.
 expiry-skipped-irregular = a periodicidade é irregular, então a data de fim precisa ser digitada. Renove-a no formulário dela.
-expiry-skipped-failed = não pôde ser gravada agora. Tente de novo.
+subscription-batches-title = Alterações de várias assinaturas
+subscription-batches-hint = Cada alteração de várias assinaturas de uma vez tem um número. Abra uma para ver quais assinaturas mudaram ou para desfazê-la por inteiro.
+subscription-batches-found = { $count ->
+    [0] Nenhum lote ainda
+    [one] { $count } lote
+   *[other] { $count } lotes
+}
+subscription-batch-change-these = Alterar ou renovar estas assinaturas…
+subscription-batch-number = Lote
+subscription-batch-change = Alteração
+subscription-batch-made = Feita em
+subscription-batch-state = Resultado
+subscription-batch-title = Lote { $batch }
+subscription-batch-changed = { $count ->
+    [one] { $count } assinatura alterada
+   *[other] { $count } assinaturas alteradas
+}
+subscription-batch-undone = { $changed }; desfeito em { $about }
+subscription-batch-change-renew = Renovação
+subscription-batch-change-vendor = Fornecedor: { $vendor }
+subscription-batch-change-place = Destino dos novos exemplares: { $place }
+subscription-batch-vendor-gone = fornecedor apagado
+subscription-batch-no-vendor = Sem fornecedor
+subscription-batch-place-gone = (apagado)
+subscription-batch-term = { $start } a { $end }
+subscription-batch-term-open = Desde { $start }, sem data de fim
+subscription-batch-new-title = Alterar várias assinaturas
+subscription-batch-new-hint = Escolha o que alterar, veja o que mudaria e só então confirme. A alteração de várias assinaturas pode ser desfeita por inteiro.
+subscription-batch-what = O que alterar
+subscription-batch-what-hint = Um lote altera uma coisa só. Marque qual e preencha o campo ao lado; os outros campos não contam.
+subscription-batch-renew = Renovar
+subscription-batch-renew-hint = Cada uma recomeça na sua data de fim e mantém a sua própria duração.
+subscription-batch-vendor = Fornecedor
+subscription-batch-new-vendor = Novo fornecedor
+subscription-batch-place = Destino dos novos exemplares
+subscription-batch-new-branch = Biblioteca
+subscription-batch-new-sublocation = Localização
+subscription-batch-new-collection = Coleção
+subscription-batch-place-hint = A localização e a coleção são opcionais e precisam ser da biblioteca escolhida. Em branco, a assinatura que já é dessa biblioteca mantém as suas.
+subscription-batch-choose = Escolha
+subscription-batch-see = Ver o que vai mudar
+subscription-batch-which = { $count ->
+    [one] Qual assinatura ({ $count })
+   *[other] Quais assinaturas ({ $count })
+}
+subscription-batch-preview = O que vai mudar
+subscription-batch-changing = { $count ->
+    [0] Nenhuma assinatura vai mudar
+    [one] { $count } assinatura vai mudar
+   *[other] { $count } assinaturas vão mudar
+}
+subscription-batch-right = { $count ->
+    [one] { $count } já está assim
+   *[other] { $count } já estão assim
+}
+subscription-batch-left = { $count ->
+    [one] { $count } fica como está; o motivo está abaixo
+   *[other] { $count } ficam como estão; os motivos estão abaixo
+}
+subscription-batch-left-title = Estas ficam como estão:
+subscription-batch-do = { $count ->
+    [one] Alterar { $count } assinatura
+   *[other] Alterar { $count } assinaturas
+}
+subscription-batch-do-renew = { $count ->
+    [one] Renovar { $count } assinatura
+   *[other] Renovar { $count } assinaturas
+}
+subscription-batch-before = Antes
+subscription-batch-after = Depois
+subscription-batch-now = (agora: { $value })
+subscription-batch-given-back = (voltou ao valor de antes)
+subscription-batch-moved = Nada foi alterado: alguém editou uma destas assinaturas depois da prévia. Esta é a prévia como está agora; confira e confirme de novo.
+subscription-batch-moved-again = Nada foi alterado: alguém editou uma destas assinaturas no mesmo instante. Peça de novo para ver o que vai mudar.
+subscription-batch-done = Feito. Se algo estiver errado, este lote pode ser desfeito abaixo.
+subscription-batch-undone-now = O lote foi desfeito.
+subscription-batch-changed-since = { $count ->
+    [one] { $count } assinatura mudou de novo depois do lote; desfazer a deixa como está agora.
+   *[other] { $count } assinaturas mudaram de novo depois do lote; desfazer as deixa como estão agora.
+}
+subscription-batch-kept = { $count ->
+    [one] { $count } assinatura tinha mudado depois do lote e ficou como estava.
+   *[other] { $count } assinaturas tinham mudado depois do lote e ficaram como estavam.
+}
+subscription-batch-undo = Desfazer este lote…
+subscription-batch-undo-hint = Cada assinatura volta a ter o que tinha antes. As sugestões de compra que uma renovação criou também saem, enquanto ninguém decidiu sobre elas.
+subscription-batch-undo-do = { $count ->
+    [one] Desfazer em { $count } assinatura
+   *[other] Desfazer em { $count } assinaturas
+}
+subscription-batch-none-left = Não há assinatura deste lote para mostrar: elas foram apagadas depois.
+subscription-batch-none-found = A busca não encontrou assinatura para alterar.
+subscription-batch-none-picked = Nenhuma assinatura está marcada. Marque pelo menos uma.
+subscription-batch-no-change = Marque o que alterar.
+subscription-batch-too-many = São { $count } assinaturas, e um lote aceita no máximo { $limit }. Restrinja a busca por biblioteca, fornecedor ou título.
+subscription-batch-size = Um lote aceita de 1 a 500 assinaturas.
+subscription-batch-nothing = Nenhuma destas assinaturas mudaria.
+subscription-batch-unknown = Não existe este lote de assinaturas.
+subscription-batch-undone-before = Este lote já foi desfeito.
 subscription-new = Nova assinatura
 subscription-edit = Editar assinatura
 subscription-pick-intro = Qual periódico a biblioteca vai receber? Busque no catálogo pelo título, ISSN ou quaisquer palavras.
@@ -13858,6 +13988,82 @@ call-kept-other = Alterados ou apagados depois que a página abriu, e deixados c
 call-kept-empty = Sem número de chamada para manter: { $count }.
 call-kept-none = Marque ao menos um exemplar com número de chamada.
 call-kept-failed = Não foi possível marcar os números. Nada mudou. Tente de novo.
+call-review-use = Usar os números do perfil…
+call-review-use-hint = Marque os exemplares que devem receber o número do perfil. A próxima página mostra cada alteração, e nada é gravado antes de você confirmar.
+call-review-title = Alterar números de chamada
+call-review-intro = O que cada exemplar marcado receberia do seu perfil. Nada foi alterado ainda. Depois da alteração, as etiquetas destes livros precisam ser impressas de novo.
+call-review-back = Voltar à comparação
+call-review-none = Marque ao menos um exemplar.
+call-review-changes = { $count ->
+    [0] Nenhum exemplar mudaria
+    [one] 1 exemplar muda
+   *[other] { $count } exemplares mudam
+}
+call-review-left = { $count ->
+    [one] 1 exemplar fica como está
+   *[other] { $count } exemplares ficam como estão
+}
+call-review-gone = { $count ->
+    [one] 1 exemplar marcado foi apagado e não está aqui.
+   *[other] { $count } exemplares marcados foram apagados e não estão aqui.
+}
+call-review-hint = A alteração recebe um número e pode ser desfeita por inteiro. Um exemplar que alguém editar nesse meio-tempo fica como está.
+call-review-do = { $count ->
+    [one] Alterar 1 número
+   *[other] Alterar { $count } números
+}
+call-review-same = Já tem este número.
+call-review-unwritable = O número do perfil é longo demais para ser gravado. Confira o registro e o perfil.
+call-review-twice = Outro livro desta lista receberia o mesmo número. Altere um deles à mão primeiro.
+call-review-taken = Outro livro já tem este número: “{ $title }”.
+call-review-moved = Nada foi alterado. Um exemplar, um registro, um perfil ou uma tabela de autor mudou depois que você viu a revisão. Veja a nova revisão e confirme de novo.
+call-review-failed = Nada foi alterado: o catálogo não respondeu. Tente de novo.
+call-batches-title = Alterações de números de chamada
+call-batches-hint = Cada alteração de muitos números de chamada tem um número. Abra uma para ver cada exemplar ou para desfazer tudo de uma vez.
+call-batches-found = { $count ->
+    [0] Nenhuma alteração de muitos números de chamada ainda
+    [one] 1 lote
+   *[other] { $count } lotes
+}
+call-batch-title = Lote { $batch } de números de chamada
+call-batch-state-done = { $changed } de { $asked } exemplares alterados
+call-batch-state-stopped = Não terminou: { $changed } de { $asked } exemplares alterados
+call-batch-state-undone = Desfeito; { $changed } de { $asked } exemplares tinham sido alterados
+call-batch-done = Pronto. As etiquetas dos exemplares alterados precisam ser impressas de novo.
+call-batch-undone-now = O lote foi desfeito.
+call-batch-stopped = A alteração parou antes do fim. Os exemplares abaixo ficaram com o número novo. Para continuar, confira a mesma lista de novo; para voltar atrás, desfaça este lote.
+call-batch-already-undone = Alguém já tinha desfeito este lote.
+call-batch-undo-failed = A operação de desfazer parou antes do fim. Escolha “Desfazer” de novo para continuar de onde parou.
+call-batch-undone = Desfeito em { $about }
+call-batch-left = { $count ->
+    [one] 1 exemplar ficou como estava; ele é o primeiro da lista, com o motivo.
+   *[other] { $count } exemplares ficaram como estavam; eles são os primeiros da lista, com o motivo.
+}
+call-batch-stay = { $count ->
+    [one] 1 exemplar alterado não recebe o número antigo de volta: alguém deu outro número a ele, manteve este ou apagou o exemplar.
+   *[other] { $count } exemplares alterados não recebem o número antigo de volta: alguém deu outro número a eles, manteve este ou apagou os exemplares.
+}
+call-batch-undo-hint = { $count ->
+    [one] 1 exemplar recebe de volta o número que tinha antes do lote.
+   *[other] { $count } exemplares recebem de volta o número que tinham antes do lote.
+}
+call-batch-undo-do = { $count ->
+    [one] Desfazer em 1 exemplar
+   *[other] Desfazer em { $count } exemplares
+}
+call-batch-nothing = Este lote não tem exemplar para mostrar: cada um já tinha o seu número ou foi apagado para sempre.
+call-batch-deleted = Exemplar apagado
+call-fate-changed = Alterado
+call-fate-kept-since = Alterado, e mantido pela biblioteca depois
+call-fate-changed-since = Tem outro número agora: { $number }
+call-fate-emptied-since = Está sem número agora
+call-fate-deleted-since = Alterado, e apagado depois
+call-fate-given-back = Recebeu o número antigo de volta
+call-fate-left-at-undoing = Não desfeito: alguém o alterou, manteve ou apagou depois
+call-fate-gone = Não alterado: foi apagado
+call-fate-kept = Não alterado: a biblioteca mantém o número dele
+call-fate-changed-meanwhile = Não alterado: o exemplar ou o registro foi editado depois da revisão
+call-fate-taken = Não alterado: outro livro tem este número
 item-batches-change = Alterar estes exemplares
 item-batches-change-hint = Cada campo começa em "Sem alteração". Escolha um valor, ou Limpar para esvaziá-lo. Cada exemplar é conferido sozinho: o que falhar é apontado e os outros mudam.
 item-batches-keep = Sem alteração
