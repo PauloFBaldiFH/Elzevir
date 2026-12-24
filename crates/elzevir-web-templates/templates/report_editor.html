@@ -13,8 +13,9 @@
 <h1>{{ t.get("studio-editor-title") }}</h1>
 {% if let Some(refusal) = refusal %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ refusal }}</p>{% endif %}
 {% if let Some(source) = source %}<p>{{ source }}</p>{% endif %}
+{% if let Some(copied) = copied %}<p>{{ copied }}</p>{% endif %}
 <noscript><p class="codes-alert">{{ t.get("studio-editor-noscript") }}</p></noscript>
-<div class="report-editor-sides"><form method="post" action="{{ action }}" class="report-editor" id="report-editor" data-unsaved="{{ refusal.is_some() }}" data-failed="{{ t.get("studio-editor-failed") }}" data-sound="{{ t.get("studio-editor-sound") }}" data-not-accepted="{{ t.get("studio-try-refused") }}" data-no-answer="{{ t.get("studio-try-failed") }}">
+<div class="report-editor-sides"><form method="post" action="{{ action }}" class="report-editor" id="report-editor" data-unsaved="{{ unsaved }}" data-failed="{{ t.get("studio-editor-failed") }}" data-sound="{{ t.get("studio-editor-sound") }}" data-not-accepted="{{ t.get("studio-try-refused") }}" data-no-answer="{{ t.get("studio-try-failed") }}">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
 <textarea name="definition" hidden>
 {{ definition }}</textarea>
@@ -27,7 +28,7 @@
 {% if let (Some(id), Some(newer)) = (id, newer) %}<p class="report-editor-newer"><a href="/equipe/relatorios/estudio/{{ id }}/montar" target="_blank" rel="noopener">{{ t.get_numbers("studio-editor-newer-open", [("revision", *newer as u64)]) }}</a>
 <button name="over" value="{{ newer }}" disabled>{{ t.get("studio-editor-newer-over") }}</button></p>{% endif %}
 <p role="status" id="report-said">{% if let Some(saved) = saved %}{{ saved }}{% endif %}</p>
-{% if id.is_none() %}<p>{{ t.get("studio-editor-start") }}</p>{% endif %}
+{% if definition.is_empty() %}<p>{{ t.get("studio-editor-start") }}</p>{% endif %}
 <div id="report-gaps" hidden><p id="report-gaps-title">{{ t.get("studio-editor-gaps") }}</p><ul aria-labelledby="report-gaps-title"></ul></div>
 <div id="report-board" class="report-board" data-vocabulary="/equipe/relatorios/estudio/blocos"></div>
 </form>

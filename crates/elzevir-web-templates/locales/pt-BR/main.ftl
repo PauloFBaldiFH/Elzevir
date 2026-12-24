@@ -285,6 +285,10 @@ hub-pending-enrolments-ending = { $count ->
     [one] 1 inscrição perto do fim
    *[other] { $count } inscrições perto do fim
 }
+hub-pending-grown-patrons = { $count ->
+    [one] 1 leitor passou da idade da categoria
+   *[other] { $count } leitores passaram da idade da categoria
+}
 hub-pending-erasure-requests = { $count ->
     [one] 1 pedido para apagar dados
    *[other] { $count } pedidos para apagar dados
@@ -1339,6 +1343,12 @@ choice-approve-details-search = leitor, conta, dados, aprovar, automático, equi
 choice-password-change = O leitor conectado pode trocar a própria senha no OPAC?
 choice-password-change-search = leitor, conta, senha, trocar, opac, OpacPasswordChange
 
+choice-group-staff-access = Equipe e acesso
+choice-protect-system-accounts = Só quem tem a permissão de sistema pode mudar as contas e os perfis que têm essa permissão?
+choice-protect-system-accounts-search = equipe, conta, perfil, permissão, senha, administrador, sistema, superbibliotecário, ProtectSuperlibrarianPrivileges
+choice-record-sign-ins = Cada entrada da equipe fica registrada no histórico da conta?
+choice-record-sign-ins-search = equipe, conta, entrada, login, registrar, histórico, AuthSuccessLog
+
 choice-group-desk-blocks = Impedimentos e exceções no balcão
 choice-allow-fine-override = Acima do teto de dívida para empréstimo, quem tem a permissão de exceção no balcão pode emprestar mesmo assim, dando um motivo?
 choice-allow-fine-override-search = dívida, teto, exceção, passar por cima, impedimento, balcão, confirmar, matriz, AllowFineOverride
@@ -1367,6 +1377,8 @@ choice-lost-item-checkout-alert = Empresta e avisa
 choice-lost-item-checkout-nothing = Empresta e não diz nada
 choice-auto-return-checked-out = Quando se empresta um exemplar que ainda está com outro leitor, o balcão devolve e empresta sem perguntar? Com "Não", o balcão pede confirmação antes.
 choice-auto-return-checked-out-search = emprestado, outro, devolver, devolução, emprestar, exemplar, confirmar, balcão, matriz, AutoReturnCheckedOutItems
+choice-allow-several-copies = O leitor pode levar um segundo exemplar de um título que já está com ele? Com "Não", o balcão pede confirmação. Fascículos de uma assinatura nunca contam.
+choice-allow-several-copies-search = exemplar, título, vários, dois, segundo, empréstimo, didático, confirmar, balcão, matriz, AllowMultipleIssuesOnABiblio
 choice-overdues-block-checkout = O que o balcão faz quando o leitor tem empréstimo atrasado e quer levar mais um? Um leitor suspenso é recusado antes desta pergunta.
 choice-overdues-block-checkout-search = atraso, atrasado, empréstimo, leitor, impedimento, confirmar, balcão, matriz, OverduesBlockCirc
 choice-overdues-block-checkout-noblock = Empresta
@@ -1513,6 +1525,12 @@ choice-expire-waiting-holds = A reserva é cancelada quando passa o último dia 
 choice-expire-waiting-holds-search = reserva, aguardando, retirada, vencida, cancelar, último dia, ExpireReservesMaxPickUpDelay
 choice-total-holds-limit = Quantas reservas o leitor pode ter ao mesmo tempo? Zero não limita.
 choice-total-holds-limit-search = reserva, limite, máximo, total, quantas, maxreserves
+choice-fill-holds-at-checkin = O balcão separa o exemplar para a reserva assim que ele é devolvido? Com "Não", o balcão mostra um botão para apertar.
+choice-fill-holds-at-checkin-search = reserva, devolução, separar, automático, atender, estante, retirada, HoldsAutoFill
+choice-holds-on-damaged-items = Um exemplar danificado pode ser reservado e atender a uma reserva? Com "Não", ele fica de fora até a situação mudar.
+choice-holds-on-damaged-items-search = reserva, danificado, estragado, conserto, situação, exemplar, AllowHoldsOnDamagedItems
+choice-holds-on-own-loans = O leitor pode reservar um título que já está com ele? Com "Não", ele devolve primeiro.
+choice-holds-on-own-loans-search = reserva, empréstimo, mesmo, título, novamente, fila, AllowHoldsOnPatronsPossessions
 choice-group-enrolment = Inscrição
 choice-membership-expiry-days-notice = Quantos dias antes do fim da inscrição o leitor recebe o aviso? Zero não envia aviso.
 choice-membership-expiry-days-notice-search = inscrição, validade, vencimento, fim, aviso, dias, renovar, MembershipExpiryDaysNotice
@@ -1573,6 +1591,8 @@ choice-patron-age-restriction = Até que idade a biblioteca cadastra alguém? Ze
 choice-patron-age-restriction-search = idade, anos, criança, menor, nascimento, cadastro, limite, PatronAgeRestriction
 choice-patron-self-registration-age-restriction = Até que idade alguém se cadastra pelo portal? Zero segue o limite do balcão.
 choice-patron-self-registration-age-restriction-search = idade, anos, criança, menor, nascimento, portal, autocadastro, limite, PatronSelfRegistrationAgeRestriction
+choice-category-change-by-age = O Elzevir muda sozinho a categoria de quem passou da idade?
+choice-category-change-by-age-search = idade, categoria, aniversário, cresceu, automático, sozinho, crianças, update_patrons_category
 choice-show-patron-first-name = A busca de leitores mostra também o nome de registro de quem usa nome social?
 choice-show-patron-first-name-search = nome, nome social, nome de registro, busca, ShowPatronFirstnameIfDifferentThanPreferredname
 choice-notice-email = Para qual dos dois e-mails do leitor vão os avisos?
@@ -1642,6 +1662,11 @@ choice-preview-fine-cap =
     Leitores cujas multas por atraso já chegam ao teto: { $now } agora, { $after } com { $value }; as multas deles param de crescer. Multas já lançadas não mudam.
 choice-preview-not-renewing =
     Empréstimos abertos cuja renovação os atrasos recusam: { $now } agora, { $after } com "{ $value }". Contados neste momento; só as próximas renovações mudam.
+choice-preview-patrons-to-move = { $patrons ->
+    [0] Nenhum leitor passou da idade de uma categoria que diz qual vem depois, por isso hoje ninguém mudaria.
+    [one] 1 leitor vai para a categoria seguinte na próxima hora, num lote que pode ser desfeito.
+   *[other] { $patrons } leitores vão para a categoria seguinte na próxima hora, em lotes que podem ser desfeitos.
+}
 choice-preview-ending-soon =
     Leitores com o aviso de que a inscrição está perto do fim: { $now } agora, { $after } com "{ $value }". Contados neste momento.
 choice-preview-expiry-notice =
@@ -1744,6 +1769,7 @@ block-matrix-not-for-loan = O exemplar não é emprestável
 block-matrix-lost-item = Emprestar um exemplar marcado como perdido
 block-matrix-overdue-renewal = Renovar quando o leitor tem empréstimos atrasados
 block-matrix-on-loan-to-another = Emprestar um exemplar que ainda está com outro leitor
+block-matrix-title-on-loan = Emprestar um segundo exemplar de um título que já está com o leitor
 block-matrix-overdue-checkout = Emprestar a um leitor com empréstimos atrasados
 block-matrix-restricted-renewal = Renovar para um leitor suspenso
 block-matrix-withdrawn-return = Devolver um exemplar retirado do acervo
@@ -3135,6 +3161,7 @@ checkout-confirm-family-debt-over = A família do leitor deve { $amount }, acima
 checkout-confirm-too-many = O limite de empréstimos foi atingido: { $count } de { $max }.
 checkout-confirm-not-for-loan = O exemplar não é emprestável.
 checkout-confirm-lost = O exemplar está perdido.
+checkout-confirm-title-on-loan = O leitor já está com outro exemplar deste título.
 checkout-confirm-held-waiting = O exemplar aguarda a retirada de uma reserva de outro leitor.
 checkout-confirm-held-in-transit = O exemplar está em trânsito para uma reserva de outro leitor.
 checkout-confirm-held = O exemplar atende a uma reserva de outro leitor.
@@ -3193,6 +3220,7 @@ loan-next-confirm-past-date = Próximo passo: confirmar para emprestar até essa
 loan-next-confirm-found = Próximo passo: confirmar para emprestar; o empréstimo o marca como encontrado.
 loan-next-confirm-shortened = Próximo passo: confirmar para emprestar pelo prazo reduzido, ou marcar “Manter o prazo” antes de confirmar.
 loan-next-confirm-or-leave = Próximo passo: confirmar para emprestar mesmo assim, ou deixá-lo para a reserva.
+loan-next-confirm-another-copy = Próximo passo: confirmar para emprestar mesmo assim, ou emprestar outro título.
 loan-next-return-today = Próximo passo: devolvê-lo até o fim do dia.
 loan-next-return-and-lend = Próximo passo: devolver o exemplar e emprestá-lo de novo, se nenhuma reserva o espera.
 loan-next-return-overdue-or-exception = Próximo passo: devolver antes os empréstimos atrasados, ou abrir uma exceção no balcão, com o seu motivo, para renovar mesmo assim.
@@ -3783,10 +3811,22 @@ trail-part-vendor-active = Ativo
 trail-part-vendor-notes = Notas para a equipe
 trail-part-vendor-contacts = Contatos
 trail-part-vendor-purchasing = Endereço e dados de pedido e faturamento
+trail-donor-about = Doador { $name }
+trail-donor-gone = Doador número { $number }, apagado
+trail-donor-back = Voltar ao doador
 trail-gifts-add-donor = Doador cadastrado
 trail-gifts-edit-donor = Doador alterado
 trail-gifts-erase-donor = Dados do doador apagados
 trail-gifts-delete-donor = Doador apagado
+trail-gifts-create = Doação ou permuta registrada
+trail-gifts-edit = Doação ou permuta alterada
+trail-gifts-delete = Doação ou permuta apagada
+trail-gifts-add-title = Título incluído
+trail-gifts-edit-title = Título alterado
+trail-gifts-remove-title = Título retirado
+trail-gifts-refuse = Título recusado
+trail-gifts-accept = Título aceito
+trail-gifts-reopen = Título de volta à espera
 trail-acquisitions-add-vendor = Fornecedor cadastrado
 trail-acquisitions-edit-vendor = Fornecedor alterado:
 trail-acquisitions-edit-vendor-whole = Fornecedor alterado (sem registro anterior no Histórico para comparar)
@@ -3830,6 +3870,7 @@ trail-policy-about = Política de circulação { $name }
 trail-policy-gone = Política de circulação número { $number }, apagada
 trail-staff-create = Conta criada
 trail-staff-sign-in-refused = Entrada recusada
+trail-staff-signed-in = Entrou
 trail-staff-save-profile = Perfil salvo
 trail-staff-remove-profile = Perfil apagado
 trail-staff-give-profile = Perfil dado a uma conta
@@ -4018,6 +4059,8 @@ hold-error-not-reservable = Este exemplar não pode ser reservado.
 hold-error-other-branch = Só leitores da unidade do exemplar podem reservá-lo.
 hold-error-transfer-limit = O exemplar não pode ir para essa biblioteca de retirada.
 hold-error-out-of-circulation = Este exemplar está extraviado, baixado ou fora de empréstimo e não pode ser reservado. Escolha outro exemplar ou qualquer exemplar do registro.
+hold-error-damaged = Este exemplar está danificado, e a biblioteca não aceita reserva de exemplar danificado (Administração, Reservas). Escolha outro exemplar ou mude a situação dele quando for consertado.
+hold-error-already-lent = O leitor já está com este título, e a biblioteca não aceita a reserva nesse caso (Administração, Reservas). Renove o empréstimo ou faça a reserva depois da devolução.
 hold-error-on-shelf = Este exemplar está na estante, e a regra “Reserva de exemplar na estante” aqui é “Se algum indisponível” (0, também o valor quando não há regra): só se reserva exemplar emprestado ou separado. Empreste o exemplar agora ou mude a regra em Administração, Regras de circulação.
 hold-error-other-on-shelf = Um exemplar deste registro está na estante, e a regra “Reserva de exemplar na estante” aqui é “Se todos indisponíveis” (2): a reserva espera todos os exemplares saírem. Empreste o exemplar da estante agora ou mude a regra em Administração, Regras de circulação.
 hold-error-item-choice-not-allowed = A regra “Reserva de exemplar específico pelo OPAC” aqui é “N”: o leitor só reserva o próximo exemplar disponível. Reserve o registro ou mude a regra em Administração, Regras de circulação.
@@ -4730,6 +4773,7 @@ opac-hold-unknown = Esta reserva não foi encontrada na sua conta.
 opac-hold-restricted = Enquanto houver uma suspensão, as reservas são feitas no balcão da biblioteca.
 opac-hold-debt = Você deve mais que o limite para reservar; pague no balcão da biblioteca.
 opac-hold-already = Você já tem uma reserva deste registro.
+opac-hold-already-lent = Este título já está com você; é possível reservá-lo de novo depois de devolver.
 opac-hold-too-many = Você já tem o máximo de reservas permitido.
 opac-hold-not-allowed = As regras da biblioteca não permitem reservar este registro.
 opac-hold-on-shelf = Há um exemplar na estante da biblioteca, por isso as regras da biblioteca não aceitam reserva agora: pegue-o emprestado no balcão.
@@ -4952,7 +4996,13 @@ draft-found = { $total ->
    *[other] { $total } achados
 }
 draft-nothing = Nada achado.
-draft-no-response = Sem resposta.
+draft-no-address = Sem resposta: nenhum computador da rede responde pelo nome do servidor.
+draft-not-listening = Sem resposta: nada responde na porta do servidor.
+draft-insecure = Sem resposta: o certificado do servidor não é válido.
+draft-broken = Sem resposta: o servidor fechou a conexão.
+draft-slow-name = Sem resposta: o nome do servidor não foi encontrado em { $limit } s.
+draft-slow-connection = Sem resposta: a conexão não abriu em { $limit } s.
+draft-slow-answer = Sem resposta: a resposta não chegou em { $limit } s.
 draft-refused = Recusa:
 draft-unreadable = Registros ilegíveis:
 draft-missing = Registros que o servidor não enviou:
@@ -5634,6 +5684,9 @@ patron-batch-by-filter = Todos os que atendem ao que estiver preenchido abaixo
 patron-batch-any = Qualquer
 patron-batch-from = Inscrição termina de
 patron-batch-to = até
+patron-batch-ages = Idade
+patron-batch-ages-over = Acima da maior idade da categoria
+patron-batch-ages-under = Abaixo da menor idade da categoria
 patron-batch-what = O que alterar
 patron-batch-expires = Novo fim da inscrição
 patron-batch-year = Daqui a 12 meses é { $day }.
@@ -5668,6 +5721,10 @@ patron-batch-left-waiting = { $count ->
 patron-batch-left-guarantor = { $count ->
     [one] 1 leitor fica como está: ele tem responsável, e a nova categoria não é para quem tem; altere pelo cadastro dele
    *[other] { $count } leitores ficam como estão: eles têm responsável, e a nova categoria não é para quem tem; altere pelo cadastro de cada um
+}
+patron-batch-outside-ages = { $count ->
+    [one] 1 deles ficaria fora das idades de { $category }
+   *[other] { $count } deles ficariam fora das idades de { $category }
 }
 patron-batch-unknown = { $count } números de carteirinha não foram encontrados; os primeiros estão abaixo
 patron-batch-not-found = Números de carteirinha não encontrados:
@@ -6066,6 +6123,32 @@ studio-field-open-loan-count = Exemplares emprestados agora
 studio-field-anonymized = Anonimizado
 studio-relation-loan-branch = Unidade do empréstimo
 studio-relation-return-branch = Unidade da devolução
+studio-entity-hold = Reserva
+studio-many-holds = Reservas
+studio-field-hold-id = Número da reserva
+studio-field-hold-active = Ativa
+studio-field-hold-standing = Situação da reserva
+studio-field-hold-channel = Feita por
+studio-field-placed-on = Feita em
+studio-field-hold-position = Lugar na fila
+studio-field-item-level = De um exemplar só
+studio-field-suspended-until = Suspensa até
+studio-field-waiting-since = Aguarda retirada desde
+studio-field-pickup-by = Retirar até
+studio-field-cancel-requested = Leitor pediu para cancelar
+studio-field-hold-ended-on = Encerrada em
+studio-field-hold-ended-at = Dia e hora do encerramento
+studio-field-cancellation-reason = Motivo do cancelamento
+studio-relation-pickup-branch = Unidade de retirada
+studio-hold-queued = Na fila
+studio-hold-suspended = Suspensa
+studio-hold-in-transit = Em trânsito para a unidade de retirada
+studio-hold-waiting = Aguardando retirada
+studio-hold-by-staff = Equipe
+studio-hold-by-patron = O leitor, no OPAC ou pela API
+studio-hold-by-routing-list = Lista de circulação
+studio-hold-imported = Trazida de outro sistema
+studio-hold-by-suggestion = Uma sugestão de compra
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
 studio-sampled = Linhas da fonte na amostra
@@ -6192,6 +6275,7 @@ studio-try-answer = Este relatório pergunta algo. Responda e rode.
 studio-try-refused = O servidor não aceitou este relatório, e ele não rodou. Procure um bloco que diz algo que outro não permite.
 studio-try-failed = O relatório não rodou. Confira a conexão e se você ainda está na sua conta, e tente de novo. Seus blocos não mudaram.
 studio-editor-source = Estes são os blocos da revisão { $revision }. Salvar faz deles a revisão mais recente.
+studio-editor-copied = Estes são os blocos de “{ $name }”, revisão { $revision }. Dê à cópia um nome próprio e salve.
 studio-editor-refused-name = Não foi salvo: o relatório precisa de um nome de até { $limit } caracteres.
 studio-editor-refused-long = Não foi salvo: o relatório é longo demais. Por extenso ele ocupa { $size } caracteres, e o limite é { $limit }. Tire colunas, condições ou valores.
 studio-editor-refused-invalid = Não foi salvo: o servidor não aceitou este relatório. Procure um bloco que diz algo que outro não permite.
@@ -6207,7 +6291,13 @@ studio-block-columns = mostrando
 studio-block-order = em ordem de
 studio-block-where = somente onde
 studio-block-groups = uma linha para cada
+studio-block-across = e uma coluna para cada
+studio-block-value = valor de { $field }
 studio-block-measures = medindo
+studio-block-totals = somando
+studio-block-total = a coluna { $column }
+studio-block-last-line = última linha com os totais: { $totals }
+studio-block-keep = somente as linhas onde
 studio-block-limit = só as primeiras linhas: { $limit }
 studio-block-gap-in = { $gap } Em “{ $block }”.
 studio-block-gap-report = O relatório ainda não tem bloco. Comece pelo que lista ou pelo que resume.
@@ -6218,6 +6308,10 @@ studio-block-gap-column = Ponha pelo menos uma coluna em “mostrando”.
 studio-block-gap-measure = Ponha pelo menos uma medida em “medindo”.
 studio-block-gap-field = Escolha um campo.
 studio-block-gap-shown = Escolha um dos grupos ou medidas deste resumo para dar a ordem.
+studio-block-gap-listed = Um resumo não tem coluna de lista. Tire este bloco dele.
+studio-block-gap-again = Isto já está no relatório. Escolha outro ou apague este bloco.
+studio-block-gap-total = Escolha uma coluna de números ou valores para somar.
+studio-block-gap-joined = Estes valores não se juntam em um texto. Escolha como contar ou medir.
 studio-block-gap-instead = Escolha outro campo para ler quando o primeiro não tem valor.
 studio-block-gap-list = Escolha o que o relatório procura.
 studio-block-gap-test = Escolha como o campo é comparado.
@@ -6227,16 +6321,21 @@ studio-block-gap-unused = Nenhuma condição usa a resposta desta pergunta. Use-
 studio-block-gap-condition = Ponha uma condição aqui dentro.
 studio-block-gap-limit = Escreva quantas linhas, de 1 a 4.294.967.295.
 studio-block-column = { $field } com o título { $title }
+studio-block-listed = da lista { $many }, { $read }: { $field } com o título { $title }
+studio-block-joined = juntos em um texto
 studio-block-sort = { $field } { $direction }
 studio-block-ascending = em ordem crescente
 studio-block-descending = em ordem decrescente
 studio-block-measure = { $measure }: { $field } com o título { $title }
 studio-block-measure-count = quantos
+studio-block-measure-count-share = porcentagem do total, contando
 studio-block-measure-distinct = quantos diferentes
 studio-block-measure-sum = soma
+studio-block-measure-sum-share = porcentagem do total, somando
 studio-block-measure-average = média
 studio-block-measure-least = menor ou mais antigo
 studio-block-measure-greatest = maior ou mais recente
+studio-block-kept = { $measure }: { $field }
 studio-block-question = perguntar por { $title }
 studio-block-test-equal = é
 studio-block-test-not-equal = não é
@@ -6564,7 +6663,6 @@ studio-template-owning = Exemplares por unidade de origem
 studio-template-withdrawn = Exemplares baixados
 studio-open-draft = Abrir como rascunho
 studio-import-invalid = Escolha uma definição de relatório válida, de até 32 KiB.
-studio-import-not-saved = Esta definição não foi salva. Talvez já exista um relatório com o mesmo título em Meus relatórios, ou já haja 100 relatórios ali. Mude o título no arquivo e importe de novo.
 
 opac-results-count = { $count ->
     [one] 1 resultado
@@ -6914,6 +7012,138 @@ identifier-review-row = Instância { $instance } · Revisão { $version } · Ide
 identifier-review-link = Abrir família em nova aba
 batch-items-open = Alterar exemplares
 batch-items-open-list = Abrir como lote
+record-batch-title = Mudar uma propriedade em muitos registros
+record-batch-all = Mudar uma propriedade em todos
+record-batch-selected = Mudar uma propriedade
+record-batch-choose = Nenhum registro foi escolhido. No acervo, selecione os títulos, ou faça uma busca ou abra uma lista salva, e use “Mudar uma propriedade”.
+record-batch-to-catalog = Ir para o acervo
+record-batch-records = O que foi escolhido tem
+record-batch-works = { $count ->
+    [one] { $count } obra
+   *[other] { $count } obras
+}
+record-batch-instances = { $count ->
+    [one] { $count } instância
+   *[other] { $count } instâncias
+}
+record-batch-too-many = São { $count } registros, e um lote muda no máximo { $max }. Escolha menos, por exemplo com mais um filtro na busca.
+record-batch-what = Propriedade a mudar
+record-batch-pick = Escolha…
+record-batch-of-instance = Da instância
+record-batch-of-work = Da obra
+record-batch-type = Tipo de material
+record-batch-shown = Visível ao público
+record-batch-how = O que fazer
+record-batch-how-add = Acrescentar um valor
+record-batch-how-remove = Retirar um valor
+record-batch-how-swap = Trocar um valor por outro
+record-batch-how-set = Deixar só estes valores
+record-batch-how-replace = Corrigir um texto
+record-batch-how-show = Mostrar ao público
+record-batch-how-hide = Esconder do público
+record-batch-continue = Continuar
+record-batch-set-hint = O que a propriedade diz hoje sai. Sem nada preenchido, a propriedade fica vazia.
+record-batch-from = O valor que sai
+record-batch-to = O valor que entra no lugar
+record-batch-find = Texto a procurar
+record-batch-with = Texto que entra no lugar
+record-batch-with-hint = Deixe vazio para retirar o texto.
+record-batch-whole = Só quando for o texto inteiro
+record-batch-see = Ver o que muda
+record-batch-working = Trabalhando…
+record-batch-failed = Não houve resposta. Pode ser que nada tenha mudado: veja de novo o que muda antes de repetir.
+record-batch-preview = O que vai mudar
+record-batch-changing = { $count ->
+    [one] { $count } registro vai mudar
+   *[other] { $count } registros vão mudar
+}
+record-batch-no-change = Nenhum registro vai mudar
+record-batch-right = { $count ->
+    [one] { $count } já está certo
+   *[other] { $count } já estão certos
+}
+record-batch-left-changed-meanwhile = { $count ->
+    [one] { $count } fica de fora: alguém mudou esse registro nesse meio-tempo
+   *[other] { $count } ficam de fora: alguém mudou esses registros nesse meio-tempo
+}
+record-batch-left-gone = { $count ->
+    [one] { $count } fica de fora: não está mais no acervo
+   *[other] { $count } ficam de fora: não estão mais no acervo
+}
+record-batch-left-has-another = { $count ->
+    [one] { $count } fica de fora: já tem outro valor, e esta propriedade só aceita um
+   *[other] { $count } ficam de fora: já têm outro valor, e esta propriedade só aceita um
+}
+record-batch-left-no-title = { $count ->
+    [one] { $count } fica de fora: ficaria sem título
+   *[other] { $count } ficam de fora: ficariam sem título
+}
+record-batch-left-does-not-fit = { $count ->
+    [one] { $count } fica de fora: o valor não combina com o resto da descrição
+   *[other] { $count } ficam de fora: o valor não combina com o resto da descrição
+}
+record-batch-left-itself = { $count ->
+    [one] { $count } fica de fora: a obra ficaria ligada a ela mesma
+   *[other] { $count } ficam de fora: a obra ficaria ligada a ela mesma
+}
+record-batch-do = { $count ->
+    [one] Mudar { $count } registro
+   *[other] Mudar { $count } registros
+}
+record-batch-first = Os primeiros { $shown } dos { $count } que vão mudar:
+record-batch-record = Registro
+record-batch-before = Agora
+record-batch-after = Depois
+record-batch-nothing = (nada)
+record-batch-linked = (registro ligado)
+record-batch-number = Registro { $number }
+record-batch-public = Visível ao público
+record-batch-hidden = Escondido do público
+record-batch-said-add = Acrescentar em “{ $property }”: { $value }
+record-batch-said-remove = Retirar de “{ $property }”: { $value }
+record-batch-said-swap = Em “{ $property }”, trocar “{ $from }” por “{ $to }”
+record-batch-said-set = Deixar em “{ $property }” só: { $value }
+record-batch-said-clear = Esvaziar “{ $property }”
+record-batch-said-replace = Em “{ $property }”, mudar o texto “{ $from }” para “{ $to }”
+record-batch-said-replace-whole = Em “{ $property }”, mudar o texto “{ $from }” para “{ $to }” onde ele for o texto inteiro
+record-batch-moved = Nada foi mudado: alguns destes registros mudaram depois que você viu o que ia acontecer. Esta é a conta nova. Confira antes de confirmar.
+record-batch-stopped = A mudança parou no meio. Os registros já mudados continuam mudados. Veja de novo o que muda: eles contam como já certos, e o botão muda os que faltam.
+record-batch-none = Nenhum registro foi escolhido, ou os escolhidos não têm nenhum deste tipo.
+record-batch-error-what = Escolha a propriedade e o que fazer com ela.
+record-batch-error-value = Esta propriedade não aceita o valor como foi preenchido. Confira o campo.
+record-batch-error-empty = Preencha o valor primeiro.
+record-batch-error-one = Preencha só um valor.
+record-batch-error-same = Os dois valores são iguais, então nada mudaria.
+record-batch-error-title = Do título, só se corrige o texto.
+record-batch-error-no-text = O texto desta propriedade não se corrige aqui. Troque um valor por outro.
+record-batch-error-long = O texto tem mais de 1.000 caracteres.
+record-batch-result = Lote { $number }
+record-batch-who = Por { $who }, em { $when }
+record-batch-asked = { $count ->
+    [one] O lote era de { $count } registro
+   *[other] O lote era de { $count } registros
+}
+record-batch-changed = { $count ->
+    [0] Nenhum registro mudou
+    [one] { $count } registro mudou
+   *[other] { $count } registros mudaram
+}
+record-batch-was-right = { $count ->
+    [one] { $count } já estava certo
+   *[other] { $count } já estavam certos
+}
+record-batch-midway = { $count ->
+    [one] Este lote parou no meio ou ainda está andando. { $count } registro já estava certo ou não foi alcançado.
+   *[other] Este lote parou no meio ou ainda está andando. { $count } registros já estavam certos ou não foram alcançados.
+}
+record-batch-left-title = Registros que ficaram de fora
+record-batch-why = Motivo
+record-batch-why-changed-meanwhile = Alguém mudou o registro nesse meio-tempo
+record-batch-why-gone = Não estava mais no acervo
+record-batch-why-has-another = Já tinha outro valor, e esta propriedade só aceita um
+record-batch-why-no-title = Ficaria sem título
+record-batch-why-does-not-fit = O valor não combinava com o resto da descrição
+record-batch-why-itself = A obra ficaria ligada a ela mesma
 batch-items-title = Alterar os exemplares das famílias selecionadas
 batch-items-hint = Todos os exemplares de todos os registros das famílias selecionadas são alterados de uma vez, ou nenhum deles é alterado.
 batch-items-keep = Não alterar
@@ -7717,6 +7947,7 @@ call-trial-rule = Fica de fora pelas regras deste perfil: { $parts }.
 call-trial-label = A etiqueta com este número, no desenho usual da biblioteca
 call-trial-label-lines = Linhas da etiqueta: { $lines }
 call-trial-label-cut = Parte do texto não cabe na etiqueta e fica cortada. Use menos partes no número ou um desenho de etiqueta com letras menores.
+call-label-cut = Este número não cabe na etiqueta da lombada.
 call-trial-label-failed = Não foi possível desenhar a etiqueta agora. O número acima está certo. Tente de novo mais tarde.
 call-starters = Começar de um perfil pronto
 call-starters-hint = Escolha o mais parecido com a sua biblioteca. Ele preenche os campos abaixo, e nada é salvo antes de você salvar. O número ao lado de cada um é um exemplo fictício.
@@ -8442,7 +8673,7 @@ staff-permission-delete_baskets = Apagar as cestas que gerencia, cancelando suas
 staff-permission-basket_groups = Grupos de cestas: agrupar cestas fechadas, imprimir, reabrir e apagar os grupos
 staff-permission-about-staff_interface = Entrar e ver o catálogo, os relatórios de toda a instituição e o mural interno. Toda conta que trabalha precisa dela.
 staff-permission-about-assistant = Abre a conversa ao lado das telas, depois que a biblioteca a liga na Central de IA. O que a pessoa escreve e o que se acha no acervo vão para o provedor de IA da biblioteca, e cada pergunta conta nos limites do dia. Não mostra nada que a conta já não pudesse ver, nem leitores.
-staff-permission-about-system = Abre o relatório da troca a partir do Koha e o relatório de memória. Não muda nenhuma regra e não mostra leitores.
+staff-permission-about-system = Abre o relatório da troca a partir do Koha e o relatório de memória, e muda as escolhas de "Equipe e acesso", como quem pode mudar as contas que têm esta permissão. Não muda outra regra nem mostra leitor.
 staff-permission-about-circulation_policy = Abre Regras de circulação, Escolhas de política, Calendário da biblioteca e Limites de transferência. Risco: uma mudança vale para todo empréstimo feito dali em diante.
 staff-permission-about-money_policy = Em Regras de circulação e Escolhas de política, muda o que é cobrado e o que impede um leitor; também a matriz de impedimentos e os motivos de exceção. Risco: um valor errado cobra ou bloqueia leitores.
 staff-permission-about-privacy_policy = Em Escolhas de política, muda as escolhas de privacidade, como o tempo que um atendimento em andamento no balcão dura sem atividade. Não mostra leitores.
@@ -8552,6 +8783,7 @@ staff-reach-saved = Salvo onde esta conta trabalha.
 staff-reach-now-everywhere = Trabalha em todas as unidades.
 staff-reach-holds-at = Trabalha em: { $branches }.
 staff-reach-nowhere = Não trabalha em nenhuma unidade: as que tinha foram apagadas.
+staff-system-protected = Nada foi salvo: esta conta ou perfil tem a permissão "Sistema", ou passaria a ter, e a sua conta não tem. A biblioteca escolheu que só quem tem essa permissão faz esta mudança ("Equipe e acesso", em Administração, Escolhas de política). Peça a alguém cuja conta tenha.
 staff-reach-own = Esta é a sua própria conta: outra conta que gerencia contas da equipe muda onde ela trabalha.
 staff-reach-empty = Marque pelo menos uma unidade, ou escolha todas. Para que uma conta não trabalhe em lugar nenhum, desative-a.
 staff-reach-branch-gone = Uma unidade do formulário não existe mais; nada foi mudado. Marque as unidades de novo.
@@ -8599,6 +8831,17 @@ guarantee-may-guarantee = Podem ser fiadores
 guarantee-limit-guarantees = Limite de dívida dos dependentes
 guarantee-limit-family = Limite de dívida da família
 patron-category-expiry-notice = Sempre avisar estes leitores de que a inscrição está perto do fim
+outside-ages-title = Fora da idade da categoria
+outside-ages-intro = Leitores cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora.
+outside-ages-intro-branch = Leitores de { $branch } cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora. Para ver outra unidade, troque-a no cabeçalho.
+outside-ages-by-itself = A biblioteca escolheu que o Elzevir mude a categoria sozinho todos os dias. Quem está acima da idade aqui ficou para você: tem um responsável que a categoria seguinte não aceita, também não caberia nas idades dela, ou voltou de um lote que alguém desfez.
+outside-ages-none = Nenhuma categoria diz as suas idades ainda.
+outside-ages-categories = Escolha nas categorias de leitores
+outside-ages-over = Acima da maior idade
+outside-ages-under = Abaixo da menor idade
+outside-ages-unknown = Sem data de nascimento
+outside-ages-change = Mudar todos
+outside-ages-change-to = Mudar para { $category }
 category-ages-title = Idades
 category-ages-intro = De que idade a que idade vai esta categoria. O cadastro de alguém de outra idade nela é recusado, e a ficha de quem passou da idade avisa. Ficar mais velho nunca impede um empréstimo nem uma edição.
 category-ages-field-from = A partir desta idade
@@ -8888,8 +9131,30 @@ undo-merge-named = { $block } aponta para o bloco que ficou e mudou depois. Desf
 undo-merge-subscription = A assinatura { $id } está com outro registro agora.
 undo-merge-order-line = A linha de pedido { $id } está com outro registro agora.
 undo-merge-suggestion = A sugestão de compra { $id } está com outro registro agora.
+undo-merge-gift-title = O título { $id } de uma doação ou permuta está com outro registro agora.
 undo-merge-deposit = O depósito no repositório digital está com outro registro agora.
 undo-merge-hold = A reserva { $id } espera retirada, ou está em trânsito, com um exemplar do outro registro. Espere a retirada ou cancele a reserva.
+undo-authority-link = Desfazer a fusão de “{ $heading }”…
+undo-authority-hint = A autoridade volta com as suas formas variantes, e cada obra volta a citá-la onde citava. O que foi editado numa obra desde então fica.
+undo-authority-back = “{ $removed }” volta a ser uma autoridade, separada de “{ $kept }”
+undo-authority-works = { $count ->
+    [0] Nenhuma obra a citava
+    [one] { $count } obra que a citava
+   *[other] { $count } obras que a citavam
+}
+undo-authority-done = Fusão desfeita. “{ $heading }” voltou a ser uma autoridade.
+undo-authority-named = { $count ->
+    [0] Nenhuma obra a cita.
+    [one] { $count } obra volta a citá-la.
+   *[other] { $count } obras voltam a citá-la.
+}
+undo-authority-left = { $count ->
+    [one] { $count } obra fica como está: não cita mais a outra autoridade no lugar dela, ou não está no acervo.
+   *[other] { $count } obras ficam como estão: não citam mais a outra autoridade no lugar dela, ou não estão no acervo.
+}
+undo-authority-nothing = Não há nada para desfazer aqui. Esta fusão já foi desfeita, ou a autoridade que ficou foi apagada.
+undo-authority-kept-merged = A autoridade que ficou foi fundida em “{ $heading }” depois. Desfaça primeiro essa fusão, pelo Histórico de “{ $heading }”.
+undo-authority-later = “{ $heading }” foi fundida na mesma autoridade depois, e uma obra citava as duas. Desfaça primeiro essa fusão, pelo mesmo Histórico.
 undo-merge-part-notes = notas
 undo-merge-part-relations = relações com outras obras
 undo-merge-part-description = classes e outras propriedades
@@ -8971,6 +9236,7 @@ bin-unfit-label-batch = Não voltou a um lote de etiquetas que não existe mais.
 bin-unfit-suggestion = Não responde mais a uma sugestão de compra que mudou.
 bin-unfit-issue = Um exemplar não pertence mais a um fascículo que mudou.
 bin-unfit-order-line = Um exemplar não voltou à linha de pedido dele, que mudou ou já tem todos os exemplares.
+bin-unfit-gift-title = Um exemplar não voltou à doação ou permuta em que veio, que mudou desde então. A origem dele foi mantida.
 bin-unfit-external-number = O número dele no sistema de onde veio é de outro registro agora.
 bin-purge-link = Apagar para sempre…
 bin-purge-title = Apagar para sempre
@@ -9667,7 +9933,8 @@ sources-test-step-search = Buscar
 sources-test-step-record = Ler um registro
 sources-test-no-address = Nenhum computador da rede atende pelo nome “{ $address }”. Próximo passo: confira o endereço com o que a outra biblioteca publica.
 sources-test-timed-out = O servidor não respondeu dentro do tempo limite dele, de { $limit } s. Próximo passo: tente de novo mais tarde ou aumente o tempo limite.
-sources-test-timed-out-connection = O servidor não respondeu dentro do tempo limite dele, de { $limit } s. Próximo passo: confira o endereço e a porta. Se estiverem certos, pergunte a quem cuida da rede da sua biblioteca se ela bloqueia esta porta.
+sources-test-timed-out-name = O endereço do nome do servidor não chegou em { $limit } s. Próximo passo: tente de novo. Se repetir, avise quem cuida da rede da sua biblioteca.
+sources-test-timed-out-connection = A conexão não abriu em { $limit } s. Próximo passo: confira o endereço e a porta. Se estiverem certos, pergunte a quem cuida da rede da sua biblioteca se ela bloqueia esta porta.
 sources-test-not-listening = O computador de “{ $address }” existe, e nada responde nesta porta. Próximo passo: confira a porta com o que a outra biblioteca publica.
 sources-test-broken = O servidor fechou a conexão sem responder. Próximo passo: confira se o protocolo e a porta são os que a outra biblioteca publica e tente de novo mais tarde.
 sources-test-insecure = O certificado de “{ $address }” não é válido, por isso a conexão não foi usada. Próximo passo: avise a biblioteca que mantém o servidor.
@@ -9972,6 +10239,7 @@ ai-usage-photos = Lotes de fotografias
 ai-usage-failed = Falhas
 ai-usage-open = Sem resultado registrado
 ai-usage-input = Tokens de entrada
+ai-usage-cached = { $count } do cache do provedor
 ai-usage-output = Tokens de saída
 ai-usage-reported = Solicitações com contagem de tokens
 ai-usage-partial = Os totais incluem apenas os dados informados pelo provedor. O consumo das demais solicitações é desconhecido.
@@ -10155,7 +10423,7 @@ ai-use-person = Pessoa
 ai-use-function = Função
 ai-use-requests = Pedidos
 ai-use-unknown = desconhecido
-ai-use-cost = Tokens são a medida pela qual a empresa cobra. O preço está na tabela dela e na sua conta.
+ai-use-cost = Tokens são a medida pela qual a empresa cobra. O que ela lê do próprio cache, poucos minutos depois de ler pela primeira vez, custa menos. O preço está na tabela dela e na sua conta.
 ai-limits-heading = Limites do dia
 ai-limits-hint = A contagem recomeça à meia-noite. Deixe o campo vazio para não ter limite. Zero impede todos os pedidos novos.
 ai-limits-institution = Pedidos por dia na biblioteca toda
@@ -11741,6 +12009,7 @@ suggestion-edit-changed = Editada por último em { $day } por { $login }.
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Moedas
 tool-vendors = Fornecedores
+tool-donors = Doadores
 tool-baskets = Cestas e pedidos
 tool-invoices = Notas fiscais
 tool-late-orders = Pedidos atrasados
@@ -11831,6 +12100,72 @@ vendor-error-has-invoices = { $count ->
 }
 vendor-error-in-contact = Contato { $number }: { $reason }
 vendor-error-in-other-name = Outro nome { $number }: { $reason }
+donors-title = Doadores
+donors-add = Novo doador
+donors-hint = Quem doa livros e outros materiais à biblioteca, ou troca com ela. Doação não é compra, por isso o doador não é um fornecedor.
+donors-empty = Ainda não há doadores. Cadastre quem doa material à biblioteca, para poder agradecer e encontrar as doações depois. A doação de quem prefere não se identificar não precisa de doador.
+donors-filter = Buscar pelo nome ou número
+donors-filter-apply = Buscar
+donors-count = { $total ->
+    [0] Nenhum doador encontrado.
+    [one] 1 doador.
+   *[other] { $pages ->
+        [one] { $total } doadores.
+       *[other] { $total } doadores. Página { $page } de { $pages }.
+    }
+}
+donors-pages = Páginas de doadores
+donors-back = Todos os doadores
+donors-new = Novo doador
+donors-record = Doador
+donors-deleted = O doador número { $number } foi apagado.
+donor-name = Nome
+donor-kind = Pessoa ou instituição
+donor-kind-person = Pessoa
+donor-kind-institution = Instituição
+donor-email = E-mail
+donor-phone = Telefone
+donor-address = Endereço
+donor-notes = Notas para a equipe
+donor-notes-hint = Não escreva aqui o número de um documento de identidade. A biblioteca não precisa dele para guardar uma doação.
+donor-who = Quem é o doador
+donor-patron-part = Quando o doador é leitor da biblioteca
+donor-card = Número do cartão
+donor-card-hint = Com o número do cartão, o nome, o endereço e os contatos vêm do cadastro do leitor, então deixe esses campos em branco. Se não for leitor, deixe o número do cartão em branco.
+donor-is-patron = Este doador é leitor da biblioteca:
+donor-called-patron = Leitor da biblioteca (doador { $number })
+donor-called-erased = Doador { $number }, dados apagados
+donor-registered = Doador número { $number }, cadastrado em { $day }.
+donor-withheld-note = Este doador é leitor da biblioteca, e sua conta não pode ver dados de leitores. Você pode alterar as notas da biblioteca sobre o doador.
+donor-erased-note = O nome, o endereço, os contatos e as notas deste doador foram apagados. Só ficou o número.
+donor-saved = O doador foi salvo.
+donor-erased = Os dados do doador foram apagados.
+donor-other-open = Abrir esse doador
+donor-same-name-anyway = Cadastrar assim mesmo
+donor-erase = Apagar os dados deste doador
+donor-erase-warning = O nome, o endereço, os contatos e as notas serão apagados, e também a ligação com o cadastro de leitor, se houver. O cadastro do leitor não muda. O doador fica só com o número. Use quando a pessoa pedir, ou quando a biblioteca não precisar mais dos dados.
+donor-erase-understood = Entendo que isso não pode ser desfeito
+donor-erase-confirm = Apagar os dados
+donor-erase-unconfirmed = Nada foi apagado. Marque a caixa que diz que você entende que isso não pode ser desfeito e envie de novo.
+donor-delete = Apagar este doador
+donor-delete-warning = Para um doador cadastrado por engano. Ele sai da lista, e isso não pode ser desfeito.
+donor-delete-confirm = Apagar o doador
+donor-error-name = O doador precisa de um nome. Se ele for leitor da biblioteca, digite o número do cartão.
+donor-error-too-long = { $field }: no máximo { $limit } caracteres. Encurte e salve de novo.
+donor-error-email = O endereço de e-mail não é válido. Corrija ou deixe em branco.
+donor-error-institution-card = Uma instituição não tem cartão de leitor. Escolha "Pessoa" ou deixe o número do cartão em branco.
+donor-error-besides-card = Com o número do cartão, o nome, o endereço e os contatos vêm do cadastro do leitor. Apague esses campos ou apague o número do cartão.
+donor-error-no-cardholder = Nenhum leitor tem esse número de cartão. Confira o número, ou deixe em branco e digite o nome.
+donor-error-already = Esse leitor já é o doador número { $number }.
+donor-error-same-name = O doador número { $number } já tem esse nome. Se este for outro, escolha "Cadastrar assim mesmo".
+donor-error-stale = Outra pessoa alterou o doador enquanto esta página estava aberta. Abra o doador de novo e refaça a alteração.
+donor-error-erased = Os dados deste doador foram apagados, então ele não pode ser alterado.
+donor-error-unknown = Este doador foi apagado.
+donor-error-has-entries = { $count ->
+    [one] Uma doação ou permuta tem este doador
+   *[other] { $count } doações ou permutas têm este doador
+}, por isso ele fica. Para tirar os dados da pessoa, use "Apagar os dados".
+
 vendors-title = Fornecedores
 vendors-add = Novo fornecedor
 vendors-hint = As agências, livrarias e editoras pelas quais a biblioteca assina ou compra. As reclamações de fascículos atrasados vão por e-mail para os contatos marcados para recebê-las.
@@ -11842,6 +12177,7 @@ vendors-count = { $total ->
     [one] { $shown } de { $total } fornecedor
    *[other] { $shown } de { $total } fornecedores
 }
+vendors-range = Fornecedores { $first } a { $last } de { $total }, por nome
 vendors-name = Nome
 vendors-state = Situação
 vendors-contacts = Contatos

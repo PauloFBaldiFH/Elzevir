@@ -208,6 +208,7 @@ fn check_in(data: &Path) {
         at: "2002-02-20T12:00Z[UTC]".parse().unwrap(),
         returned: None,
         at_desk: false,
+        fill_hold: false,
     };
     store
         .submit(WriteCommand::Circulation(CirculationCommand::Checkin(

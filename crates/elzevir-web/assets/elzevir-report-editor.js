@@ -35,10 +35,13 @@
     return { entity, optional, labels };
   }
 
-  /** One field by its path. */
+  /** One field by its path. After a day can come what is read of it: "last_seen.month". */
   function fieldAt(entity, path) {
     const steps = path.split(".");
     const name = steps.pop();
+    const part = steps.length > 0 && model.parts.find((part) => part.name === name);
+    const day = part && fieldAt(entity, steps.join("."));
+    if (day?.parts) return partOf(day, part);
     const end = follow(entity, steps);
     const field = end && model.entities[end.entity]?.fields.find((field) => field.name === name);
     if (!field) return null;
@@ -51,10 +54,16 @@
     };
   }
 
+  /** What is read of a day: its month, or its weekday. */
+  const partOf = (day, { name, label, ...is }) => ({ ...day, ...is, parts: false, part: name, label: label.replace("%1", day.label) });
+
   /** Whether one field can be read in place of the other. The identifiers of two entities do
-   * not name the same thing. */
+   * not name the same thing, and the first day of a month stands for it beside months only. */
   const alike = (one, other) =>
-    one.kind === other.kind && one.list === other.list && (one.kind !== "named" || one.list !== null || one.entity === other.entity);
+    one.kind === other.kind &&
+    one.list === other.list &&
+    (one.kind !== "named" || one.list !== null || one.entity === other.entity) &&
+    (model.kinds[one.kind].answer !== "day" || one.part === other.part);
 
   /** What tests and values a field with these fallbacks takes: those of the first. */
   function reach(entity, path) {
@@ -76,7 +85,11 @@
     const found = [];
     for (const way of ways(entity)) {
       for (const field of model.entities[way.entity].fields) {
-        found.push([[...way.labels, field.label].join(between), way.prefix + field.name]);
+        const label = [...way.labels, field.label].join(between);
+        found.push([label, way.prefix + field.name]);
+        for (const part of field.parts ? model.parts : []) {
+          found.push([part.label.replace("%1", label), `${way.prefix}${field.name}.${part.name}`]);
+        }
       }
     }
     return found;
@@ -111,19 +124,31 @@
   const board = (block) => block.workspace.targetWorkspace ?? block.workspace;
   const reports = (workspace) => workspace.getTopBlocks(true).filter(({ type }) => ROOTS.includes(type));
 
-  /** What the fields named in this block belong to. A block on its own is read as if it were
+  /** The entity of a report, unless this account cannot read it. */
+  const subject = (report) => {
+    const entity = report?.getFieldValue("ENTITY");
+    return entity && Object.hasOwn(model.entities, entity) ? entity : null;
+  };
+
+  /** What the place this block is in belongs to. A block on its own is read as if it were
    * in the report. */
   function entityOf(block) {
-    if (ROOTS.includes(block.type)) return block.getFieldValue("ENTITY");
+    if (ROOTS.includes(block.type)) return subject(block);
     for (let at = block.getSurroundParent(); at; at = at.getSurroundParent()) {
-      if (ROOTS.includes(at.type)) return at.getFieldValue("ENTITY");
-      if (at.type === "some") {
-        const outer = entityOf(at);
-        return (outer && listAt(outer, at.getFieldValue("MANY"))?.target) || null;
-      }
+      if (ROOTS.includes(at.type)) return subject(at);
+      if (["some", "listed"].includes(at.type)) return listOf(at)?.target ?? null;
     }
-    return reports(board(block))[0]?.getFieldValue("ENTITY") || null;
+    return subject(reports(board(block))[0]);
   }
+
+  /** The list this block names. */
+  function listOf(block) {
+    const entity = entityOf(block);
+    return entity && listAt(entity, block.getFieldValue("MANY"));
+  }
+
+  /** What the fields of this block are of: of the list, when it names one. */
+  const ownerOf = (block) => (block.type === "listed" ? (listOf(block)?.target ?? null) : entityOf(block));
 
   /** The field a block names, with what is read instead. */
   function pathOf(block) {
@@ -135,13 +160,29 @@
     return paths.join("|");
   }
 
-  const reachOf = (block) => reach(entityOf(block), pathOf(block));
+  const reachOf = (block) => reach(ownerOf(block), pathOf(block));
 
-  /** The field the value in this block is compared with. */
+  /** The blocks that compare: a field of a row, and a measure of a line of a summary. */
+  const TESTS = ["test", "kept"];
+
+  /** What a measure of a field gives: how many there are is a number, and always there, and
+   * another is of the type of the field, with none where there was nothing to measure. */
+  const measured = (measure, field) =>
+    ["count", "distinct"].includes(measure) ? { ...field, optional: false, kind: "number", list: null } : { ...field, optional: true };
+
+  /** What a block compares. */
+  function testedBy(block) {
+    const field = reachOf(block);
+    if (!field || block.type !== "kept") return field;
+    const measure = block.getFieldValue("MEASURE");
+    return { ...measured(measure, field), label: `${word(`measure-${measure}`)}: ${field.label}` };
+  }
+
+  /** What the value in this block is compared with. */
   function compared(block) {
     let at = block;
-    while (at && at.type !== "test") at = at.getSurroundParent();
-    return at && reachOf(at);
+    while (at && !TESTS.includes(at.type)) at = at.getSurroundParent();
+    return at && testedBy(at);
   }
 
   const questions = (block) => board(block).getBlocksByType("question");
@@ -153,29 +194,67 @@
     const uses = (block, name) => block.getFieldValue(name) === question.asked;
     const workspace = board(question);
     const test =
-      workspace.getBlocksByType("test").find((block) => uses(block, "QUESTION")) ??
+      TESTS.flatMap((type) => workspace.getBlocksByType(type)).find((block) => uses(block, "QUESTION")) ??
       workspace.getBlocksByType("answer").find((block) => uses(block, "QUESTION"));
     return (test && compared(test)?.label) || question.asked;
   }
 
-  /** The summary a block is in, or would be in. */
-  function summaryOf(block) {
+  /** The report a block is in, or would be in. */
+  function reportOf(block) {
     const root = block.getRootBlock();
-    const report = ROOTS.includes(root.type) ? root : reports(board(block))[0];
-    return report?.type === "summary" ? report : null;
+    return ROOTS.includes(root.type) ? root : reports(board(block))[0];
   }
 
+  const summaryOf = (block) => (reportOf(block)?.type === "summary" ? reportOf(block) : null);
+
+  /** A column over a list has no name to sort by, so a level of sorting has its block. */
+  const LISTED = "listed ";
+
+  /** The columns of the rows of a report that are over a list, with the text of each. */
+  function listedOf(report) {
+    const label = (block) => {
+      const title = block.getFieldValue("TITLE").trim();
+      const read = block.getFieldValue("READ");
+      const parts = [listOf(block)?.label, read !== "joined" && word(`measure-${read}`), reachOf(block)?.label];
+      return title || parts.filter(Boolean).join(between);
+    };
+    const columns = report ? [...stacked(report, "COLUMNS")] : [];
+    return new Map(columns.filter(({ type }) => type === "listed").map((block) => [LISTED + block.id, label(block)]));
+  }
+
+  /** A measure shown as a percentage is another choice: "count share". */
+  const SHARE = " share";
+  const measureOf = (block) => block.getFieldValue("MEASURE").replace(SHARE, "");
+
   /** What a level of sorting calls a column of a summary: "group publisher" or "count id". */
-  const columnName = (block) => `${block.type === "measure" ? block.getFieldValue("MEASURE") : "group"} ${pathOf(block)}`;
+  const columnName = (block) => `${block.type === "measure" ? measureOf(block) : "group"} ${pathOf(block)}`;
+
+  /** A column of rows that can be added up: of numbers or amounts, or of how many a list has or
+   * the sum of it. */
+  function adds(block) {
+    if (block.type === "listed") return ["count", "sum"].includes(block.getFieldValue("READ"));
+    const field = reachOf(block);
+    return Boolean(field) && model.kinds[field.kind].measures.includes("sum");
+  }
+
+  /** The columns of the rows of a report, by the name a total has for each. */
+  const COLUMN = "column ";
+  function addedOf(report) {
+    const label = (block) => block.getFieldValue("TITLE").trim() || reachOf(block)?.label;
+    const listed = listedOf(report);
+    const columns = report?.type === "rows" ? [...stacked(report, "COLUMNS")].filter(adds) : [];
+    return new Map(columns.map((block) => [COLUMN + block.id, listed.get(LISTED + block.id) ?? label(block)]));
+  }
 
   /** The columns of a summary, by name, each with the text it is known by. */
   function columnsOf(summary) {
     const label = (block) => {
       const title = block.getFieldValue("TITLE").trim();
       const field = reachOf(block)?.label ?? pathOf(block);
-      return title || (block.type === "measure" ? `${word(`measure-${block.getFieldValue("MEASURE")}`)}: ${field}` : field);
+      return title || (block.type === "measure" ? `${CHOICES.measures.label(block, block.getFieldValue("MEASURE"))}: ${field}` : field);
     };
-    const blocks = [...stacked(summary, "GROUPS"), ...stacked(summary, "MEASURES")].filter(pathOf);
+    const groups = [...stacked(summary, "GROUPS")].filter(({ type }) => type === "column");
+    const blocks = [...groups, ...stacked(summary, "MEASURES")].filter(pathOf);
     return new Map(blocks.reverse().map((block) => [columnName(block), label(block)]).reverse());
   }
 
@@ -196,28 +275,31 @@
     },
     fields: {
       offers(block) {
-        const entity = entityOf(block);
+        const entity = ownerOf(block);
         return entity ? everyField(entity) : [];
       },
       label(block, value) {
-        const entity = entityOf(block);
+        const entity = ownerOf(block);
         return entity && fieldAt(entity, value)?.label;
       },
     },
-    /** Rows are sorted by any field, and the lines of a summary by what it shows. */
+    /** Rows are sorted by any field or column over a list, and the lines of a summary by what
+     * it shows. */
     sorts: {
       offers(block) {
         const summary = summaryOf(block);
-        return summary ? Array.from(columnsOf(summary), ([name, label]) => [label, name]) : CHOICES.fields.offers(block);
+        const shown = Array.from(summary ? columnsOf(summary) : listedOf(reportOf(block)), ([name, label]) => [label, name]);
+        return summary ? shown : [...shown, ...CHOICES.fields.offers(block)];
       },
       label(block, value) {
         const summary = summaryOf(block);
-        return summary ? columnsOf(summary).get(value) : CHOICES.fields.label(block, value);
+        if (summary) return columnsOf(summary).get(value);
+        return value.startsWith(LISTED) ? listedOf(reportOf(block)).get(value) : CHOICES.fields.label(block, value);
       },
     },
     instead: {
       offers(block) {
-        const entity = entityOf(block);
+        const entity = ownerOf(block);
         const [first, ...others] = pathOf(block).split("|");
         const field = entity && fieldAt(entity, first);
         if (!field) return [];
@@ -232,28 +314,41 @@
         const entity = entityOf(block);
         return entity ? everyList(entity) : [];
       },
-      label(block, value) {
-        const entity = entityOf(block);
-        return entity && listAt(entity, value)?.label;
-      },
+      label: (block) => listOf(block)?.label,
     },
     tests: {
       offers(block) {
-        const field = reachOf(block);
+        const field = testedBy(block);
         if (!field) return [];
         const always = model.kinds[field.kind].tests;
         const tests = field.optional ? [...always, "missing", "present"] : always;
         return tests.map((test) => [testLabel(test, field), test]);
       },
-      label: (block, value) => testLabel(value, reachOf(block)),
+      label: (block, value) => testLabel(value, testedBy(block)),
     },
     measures: {
       offers(block) {
         const field = reachOf(block);
         const measures = field ? model.kinds[field.kind].measures : ["count", "distinct"];
-        return measures.map((measure) => [word(`measure-${measure}`), measure]);
+        // The parts of the others do not come to their whole.
+        const shares = (measure) => block.type === "measure" && ["count", "sum"].includes(measure);
+        const all = measures.flatMap((measure) => (shares(measure) ? [measure, measure + SHARE] : [measure]));
+        return all.map((measure) => [CHOICES.measures.label(block, measure), measure]);
       },
-      label: (_, value) => word(`measure-${value}`),
+      label: (_, value) => word(`measure-${value.replace(" ", "-")}`),
+    },
+    /** What the last line of a list of rows adds up. */
+    added: {
+      offers: (block) => Array.from(addedOf(reportOf(block)), ([name, label]) => [label, name]),
+      label: (block, value) => addedOf(reportOf(block)).get(value),
+    },
+    /** What a column says of its list. */
+    reads: {
+      offers(block) {
+        const joined = reachOf(block)?.joins === false ? [] : [[word("joined"), "joined"]];
+        return [...joined, ...CHOICES.measures.offers(block)];
+      },
+      label: (block, value) => (value === "joined" ? word("joined") : CHOICES.measures.label(block, value)),
     },
     directions: {
       offers: () => ["ascending", "descending"].map((way) => [word(way), way]),
@@ -570,6 +665,24 @@
   /** A stack under its own title: `where %1` with the title from the vocabulary. */
   const under = (title, name, check) => [`${word(title)} %1`, stack(name, check)];
 
+  /** A condition that compares what its first places name. */
+  const comparison = (first, ...named) => ({
+    colour: COLOURS.condition,
+    stacks: "condition",
+    lines: [
+      [
+        `${first} ${[1, 2, 3, 4].map((at) => `%${named.length + at}`).join(" ")}`,
+        ...named,
+        choice("TEST", "tests"),
+        choice("QUESTION", "questions"),
+        { type: "input_dummy" },
+        slot("VALUE"),
+      ],
+      // The library leaves room for a stack under a block that ends with one, hidden or not.
+      ["%1 %2", stack("VALUES", "entry"), { type: "input_dummy", name: "END" }],
+    ],
+  });
+
   /** Each block: its colour, what it stacks or plugs into, and its lines, as Blockly has them. */
   const shapes = () => ({
     rows: {
@@ -580,6 +693,7 @@
         under("columns", "COLUMNS", "column"),
         under("where", "WHERE", "condition"),
         under("order", "ORDER", "order"),
+        under("totals", "TOTALS", "total"),
         [word("limit"), { type: "report_count", name: "LIMIT" }],
       ],
     },
@@ -589,9 +703,12 @@
         [word("summary"), choice("ENTITY", "entities", model.order[0])],
         under("ask", "QUESTIONS", "question"),
         under("groups", "GROUPS", "column"),
+        under("across", "ACROSS", "across"),
         under("measures", "MEASURES", "measure"),
         under("where", "WHERE", "condition"),
+        under("keep", "KEEP", "condition"),
         under("order", "ORDER", "order"),
+        [word("last-line"), { type: "field_checkbox", name: "TOTALS", checked: false }],
         [word("limit"), { type: "report_count", name: "LIMIT" }],
       ],
     },
@@ -601,32 +718,29 @@
       stacks: "column",
       lines: [[word("column"), choice("FIELD0", "fields"), text("TITLE")]],
     },
+    listed: {
+      colour: COLOURS.shown,
+      stacks: "column",
+      lines: [
+        [word("listed"), choice("MANY", "lists"), choice("READ", "reads", "joined"), choice("FIELD0", "fields"), text("TITLE")],
+        under("where", "WHERE", "condition"),
+      ],
+    },
+    // One only, so nothing goes under it.
+    across: { colour: COLOURS.shown, stacks: "across", last: true, lines: [[word("value"), choice("FIELD0", "fields")]] },
     order: {
       colour: COLOURS.shown,
       stacks: "order",
       lines: [[word("sort"), choice("FIELD0", "sorts"), choice("DIRECTION", "directions", "ascending")]],
     },
+    total: { colour: COLOURS.shown, stacks: "total", lines: [[word("total"), choice("COLUMN", "added")]] },
     measure: {
       colour: COLOURS.shown,
       stacks: "measure",
       lines: [[word("measure"), choice("MEASURE", "measures", "count"), choice("FIELD0", "fields"), text("TITLE")]],
     },
-    test: {
-      colour: COLOURS.condition,
-      stacks: "condition",
-      lines: [
-        [
-          "%1 %2 %3 %4 %5",
-          choice("FIELD0", "fields"),
-          choice("TEST", "tests"),
-          choice("QUESTION", "questions"),
-          { type: "input_dummy" },
-          slot("VALUE"),
-        ],
-        // The library leaves room for a stack under a block that ends with one, hidden or not.
-        ["%1 %2", stack("VALUES", "entry"), { type: "input_dummy", name: "END" }],
-      ],
-    },
+    test: comparison("%1", choice("FIELD0", "fields")),
+    kept: comparison(word("kept"), choice("MEASURE", "measures", "count"), choice("FIELD0", "fields")),
     entry: { colour: COLOURS.condition, stacks: "entry", lines: [[word("entry"), slot("VALUE")]] },
     all: { colour: COLOURS.condition, stacks: "condition", lines: [under("all", "WHERE", "condition")] },
     any: { colour: COLOURS.condition, stacks: "condition", lines: [under("any", "WHERE", "condition")] },
@@ -712,30 +826,35 @@
     return { one_of: "VALUES", one_of_answers: "QUESTION" }[test] ?? "VALUE";
   };
 
+  const compares = {
+    ...instead,
+    /** Parts that do not apply are hidden with what they hold, and come back with it. */
+    shape() {
+      const part = holds(this.getFieldValue("TEST"));
+      let changed = false;
+      const parts = [
+        [this.getField("QUESTION"), "QUESTION"],
+        [this.getInput("VALUE"), "VALUE"],
+        [this.getInput("VALUES"), "VALUES"],
+        [this.getInput("END"), "VALUES"],
+      ];
+      for (const [place, needed] of parts) {
+        if (place.isVisible() === (part === needed)) continue;
+        place.setVisible(part === needed);
+        changed = true;
+      }
+      if (changed && this.rendered) this.queueRender();
+    },
+  };
+
   const special = {
     column: instead,
+    listed: instead,
+    across: instead,
     order: instead,
     measure: instead,
-    test: {
-      ...instead,
-      /** Parts that do not apply are hidden with what they hold, and come back with it. */
-      shape() {
-        const part = holds(this.getFieldValue("TEST"));
-        let changed = false;
-        const parts = [
-          [this.getField("QUESTION"), "QUESTION"],
-          [this.getInput("VALUE"), "VALUE"],
-          [this.getInput("VALUES"), "VALUES"],
-          [this.getInput("END"), "VALUES"],
-        ];
-        for (const [place, needed] of parts) {
-          if (place.isVisible() === (part === needed)) continue;
-          place.setVisible(part === needed);
-          changed = true;
-        }
-        if (changed && this.rendered) this.queueRender();
-      },
-    },
+    test: compares,
+    kept: compares,
     question: {
       saveExtraState() {
         return { name: this.asked };
@@ -749,9 +868,9 @@
   };
 
   function define() {
-    for (const [type, { colour, stacks, lines }] of Object.entries(shapes())) {
+    for (const [type, { colour, stacks, last, lines }] of Object.entries(shapes())) {
       const json = { colour, inputsInline: true };
-      if (stacks) Object.assign(json, { previousStatement: stacks, nextStatement: stacks });
+      if (stacks) Object.assign(json, { previousStatement: stacks, ...(!last && { nextStatement: stacks }) });
       else if (!ROOTS.includes(type)) json.output = "value";
       lines.forEach(([message, ...places], at) => {
         json[`message${at}`] = message;
@@ -786,8 +905,8 @@
       kind: "categoryToolbox",
       contents: [
         part("part-report", COLOURS.report, ROOTS),
-        part("part-shown", COLOURS.shown, ["column", "order", "measure"]),
-        part("part-conditions", COLOURS.condition, ["test", "some", "all", "any", "not", "entry"]),
+        part("part-shown", COLOURS.shown, ["column", "listed", "across", "order", "total", "measure"]),
+        part("part-conditions", COLOURS.condition, ["test", "some", "kept", "all", "any", "not", "entry"]),
         part("part-values", COLOURS.value, ["question", "answer", ...Object.keys(RELATIVE), "text", "number", "day", "amount"]),
       ],
     };
@@ -796,13 +915,35 @@
   /** The answer each value gives. The answer to a question takes the type of its field. */
   const GIVES = { text: "text", number: "number", choice: "number", amount: "amount", day: "day", today: "day", month: "day", year: "day" };
 
-  /** A value goes only where one of its type is compared. */
+  /** Whether the conditions in a block and what follows it are of the rows a report reads or of
+   * the lines a summary keeps, or nothing when it has none. */
+  function sortOf(block) {
+    const types = block.getDescendants(false).map(({ type }) => type);
+    if (types.includes("kept")) return "lines";
+    return types.includes("test") || types.includes("some") ? "rows" : null;
+  }
+
+  /** The conditions that fit where a block would be put. */
+  function sortAt(connection) {
+    const owner = connection.getSourceBlock();
+    const input = connection.getParentInput();
+    if (input && [...ROOTS, "some", "listed"].includes(owner.type)) return input.name === "KEEP" ? "lines" : "rows";
+    const above = owner.getTopStackBlock().previousConnection?.targetConnection;
+    return above ? sortAt(above) : sortOf(owner.getRootBlock());
+  }
+
+  /** A value goes only where one of its type is compared, and a condition only with those of
+   * its sort. */
   class Checker extends Blockly.ConnectionChecker {
     doTypeChecks(one, other) {
       if (!super.doTypeChecks(one, other)) return false;
       // Undoing goes back to what already was.
-      if (one.type !== Blockly.ConnectionType.INPUT_VALUE && other.type !== Blockly.ConnectionType.INPUT_VALUE) return true;
       if (!Blockly.Events.getRecordUndo()) return true;
+      if (one.type !== Blockly.ConnectionType.INPUT_VALUE && other.type !== Blockly.ConnectionType.INPUT_VALUE) {
+        const [place, moved] = one.isSuperior() ? [one, other] : [other, one];
+        const sorts = [sortAt(place), sortOf(moved.getSourceBlock())];
+        return sorts.includes(null) || sorts[0] === sorts[1];
+      }
       const [input, value] = one.type === Blockly.ConnectionType.INPUT_VALUE ? [one, other] : [other, one];
       const field = compared(input.getSourceBlock());
       const gives = GIVES[value.getSourceBlock().type];
@@ -839,8 +980,8 @@
       made.set(box().id, purpose);
     };
     return (workspace) => {
-      for (const test of workspace.getBlocksByType("test")) {
-        const field = reachOf(test);
+      for (const test of TESTS.flatMap((type) => workspace.getBlocksByType(type))) {
+        const field = testedBy(test);
         if (!field) continue;
         fit(test, field);
         for (let entry = test.getInputTargetBlock("VALUES"); entry; entry = entry.getNextBlock()) fit(entry, field);
@@ -859,15 +1000,24 @@
         block.shape?.();
       }
     };
-    /** The first test that says something of a field just chosen, when the one it had does not. */
+    /** The first of the measures, of the ways to read a list, and of the tests that says
+     * something of what was just chosen, when the one the block had does not. */
+    const SUITS = {
+      test: [["TEST", CHOICES.tests]],
+      kept: [["MEASURE", CHOICES.measures], ["TEST", CHOICES.tests]],
+      measure: [["MEASURE", CHOICES.measures]],
+      listed: [["READ", CHOICES.reads]],
+    };
     const suit = (event) => {
       const block = event.type === Blockly.Events.BLOCK_CHANGE && workspace.getBlockById(event.blockId);
-      if (!block || block.type !== "test" || event.name !== "FIELD0" || !reachOf(block)) return;
-      const offered = CHOICES.tests.offers(block).map(([, test]) => test);
-      if (offered.includes(block.getFieldValue("TEST"))) return;
+      const suits = (block && SUITS[block.type]) ?? [];
+      if (!["FIELD0", "MEASURE"].includes(event.name) || !reachOf(block)) return;
       const group = Blockly.Events.getGroup();
       Blockly.Events.setGroup(event.group);
-      block.setFieldValue(offered[0], "TEST");
+      for (const [name, choices] of suits) {
+        const offered = choices.offers(block).map(([, one]) => one);
+        if (!offered.includes(block.getFieldValue(name))) block.setFieldValue(offered[0], name);
+      }
       Blockly.Events.setGroup(group);
     };
     /** The name each column of a summary had last. */
@@ -942,10 +1092,11 @@
     return number;
   }
 
-  /** A value in the place of a test of `field`: in the box of its type, or as a block over it. */
+  /** A value in the place of a test of `field`: in the box of its type, or as a block over it.
+   * With a field this account cannot see, the value itself says its type. */
   function valueState(operand, field) {
     const [[kind, value]] = Object.entries(operand);
-    const type = literal(field);
+    const type = field ? literal(field) : (GIVES[kind] ?? "text");
     if (kind === "question") return { shadow: { type }, block: { type: "answer", fields: { QUESTION: value } } };
     if (Object.hasOwn(RELATIVE, kind)) {
       const fields = { COUNT: String(Math.abs(exact(value))), SIDE: value > 0 ? "later" : "earlier" };
@@ -954,8 +1105,11 @@
     return { shadow: { type, fields: { VALUE: kind === "text" || kind === "day" ? value : String(exact(value)) } } };
   }
 
-  function testState({ field: path, is }, entity) {
-    const block = { type: "test", ...namedField(path) };
+  /** A test of a field, or of a measure of one: `{"count": "id"}`. */
+  function testState({ field: tested, is }, entity) {
+    const [measure, path] = typeof tested === "string" ? [null, tested] : Object.entries(tested)[0];
+    const block = { type: measure ? "kept" : "test", ...namedField(path) };
+    if (measure) block.fields.MEASURE = measure;
     if (typeof is === "string") return { ...block, fields: { ...block.fields, TEST: is } };
     const [[test, value]] = Object.entries(is);
     block.fields.TEST = test;
@@ -963,8 +1117,8 @@
       block.fields.QUESTION = value;
       return block;
     }
-    const field = reach(entity, path);
-    if (!field) throw new Error(`no field at ${path}`);
+    const read = reach(entity, path);
+    const field = measure && read ? measured(measure, read) : read;
     if (test === "one_of") {
       const entries = value.map((operand) => ({ type: "entry", inputs: { VALUE: valueState(operand, field) } }));
       block.inputs = inputs({ VALUES: chain(entries) });
@@ -981,6 +1135,11 @@
     return chain(parts.map((part) => partState(part, entity)));
   }
 
+  /** A list, and which of its rows count. */
+  function listState({ of, where }, entity) {
+    return { fields: { MANY: of }, inputs: inputs({ WHERE: stackState(where, entity && listAt(entity, of)?.target) }) };
+  }
+
   function partState(filter, entity) {
     const [[kind, part]] = Object.entries(filter);
     switch (kind) {
@@ -988,11 +1147,8 @@
         return testState(part, entity);
       case "not":
         return { type: "not", inputs: inputs({ WHERE: stackState(part, entity) }) };
-      case "some": {
-        const list = listAt(entity, part.of);
-        if (!list) throw new Error(`no list at ${part.of}`);
-        return { type: "some", fields: { MANY: part.of }, inputs: inputs({ WHERE: stackState(part.where, list.target) }) };
-      }
+      case "some":
+        return { type: "some", ...listState(part, entity) };
       default:
         return { type: kind, inputs: inputs({ WHERE: chain(part.map((one) => partState(one, entity))) }) };
     }
@@ -1005,7 +1161,21 @@
       QUESTIONS: chain(asked.map(({ name, title = "" }) => ({ type: "question", extraState: { name }, fields: { TITLE: title } }))),
       WHERE: stackState(filter, entity),
     };
-    const columns = (all = []) => chain(all.map((one) => headed("column", holding(one, "field", "title").field, one.title)));
+    const listed = ({ list, read, title }) => {
+      const [[kind, path]] = Object.entries(read.measure ?? read);
+      const { fields: of, inputs: where } = listState(list, entity);
+      return { ...headed("listed", path, title, { ...of, READ: kind }), inputs: where };
+    };
+    const columns = (all = []) =>
+      chain(
+        all.map((one, at) => ({
+          ...(one.list
+            ? listed(holding(one, "list", "read", "title"))
+            : headed("column", holding(one, "field", "title").field, one.title)),
+          // What sorts by a column or adds it up names its block.
+          id: `column-${at + 1}`,
+        })),
+      );
     const levels = (all = [], block) =>
       chain(
         all.map(({ by, descending }) => {
@@ -1014,23 +1184,23 @@
         }),
       );
     if (show.rows) {
-      const { columns: shown, order } = holding(show.rows, "columns", "order");
-      const field = (by) => {
-        if (typeof by !== "string") throw new Error("no block for the order by a column");
-        return namedField(by);
-      };
-      return { type: "rows", fields, inputs: inputs({ ...shared, COLUMNS: columns(shown), ORDER: levels(order, field) }) };
+      const { columns: shown, order, totals = [] } = holding(show.rows, "columns", "order", "totals");
+      const added = chain(totals.map((place) => ({ type: "total", fields: { COLUMN: `${COLUMN}column-${place}` } })));
+      const field = (by) => (typeof by === "string" ? namedField(by) : { fields: { FIELD0: `${LISTED}column-${by.column}` } });
+      return { type: "rows", fields, inputs: inputs({ ...shared, COLUMNS: columns(shown), ORDER: levels(order, field), TOTALS: added }) };
     }
     const column = ({ group, measure }) => {
       const [[kind, path]] = Object.entries(measure ?? { group });
       return { fields: { FIELD0: `${kind} ${path}` } };
     };
-    const measures = holding(show.summary, "groups", "measures", "order").measures.map((one) => {
-      const { of, title } = holding(one, "of", "title");
+    const measures = holding(show.summary, "groups", "across", "measures", "order", "keep", "totals").measures.map((one) => {
+      const { of, title, share } = holding(one, "of", "title", "share");
       const [[measure, path]] = Object.entries(of);
-      return headed("measure", path, title, { MEASURE: measure });
+      return headed("measure", path, title, { MEASURE: share ? measure + SHARE : measure });
     });
-    const stacks = { GROUPS: columns(show.summary.groups), MEASURES: chain(measures), ORDER: levels(show.summary.order, column) };
+    const stacks = { GROUPS: columns(show.summary.groups), MEASURES: chain(measures), ORDER: levels(show.summary.order, column), KEEP: stackState(show.summary.keep, entity) };
+    if (show.summary.across) stacks.ACROSS = { type: "across", ...namedField(show.summary.across) };
+    fields.TOTALS = show.summary.totals ? "TRUE" : "FALSE";
     return { type: "summary", fields, inputs: inputs({ ...shared, ...stacks }) };
   }
 
@@ -1057,7 +1227,7 @@
 
     path(block) {
       const path = pathOf(block);
-      const entity = entityOf(block);
+      const entity = ownerOf(block);
       const [first, ...others] = path.split("|").map((one) => entity && fieldAt(entity, one));
       if (!first) return this.gap(block, "field");
       // Each is of the type of the first and can be missing, but for the last.
@@ -1071,11 +1241,28 @@
     }
 
     column(block) {
-      return this.titled(block, { field: this.path(block) });
+      return block.type === "listed" ? this.listed(block) : this.titled(block, { field: this.path(block) });
+    }
+
+    /** What a list comes to in one column. A line of a summary has no list of its own. */
+    listed(block) {
+      if (summaryOf(block)) return this.gap(block, "listed");
+      const list = this.list(block);
+      const read = block.getFieldValue("READ");
+      const path = this.path(block);
+      if (read === "joined" && path && !reachOf(block).joins) this.gap(block, "joined");
+      return this.titled(block, { list, read: read === "joined" ? { joined: path } : { measure: { [read]: path } } });
+    }
+
+    list(block) {
+      const of = listOf(block) ? block.getFieldValue("MANY") : this.gap(block, "list");
+      const where = this.stack(block);
+      return where ? { of, where } : { of };
     }
 
     measure(block) {
-      return this.titled(block, { of: { [block.getFieldValue("MEASURE")]: this.path(block) } });
+      const measure = { of: { [measureOf(block)]: this.path(block) } };
+      return this.titled(block, block.getFieldValue("MEASURE").endsWith(SHARE) ? { ...measure, share: true } : measure);
     }
 
     /** The group or the measure a summary is sorted by. */
@@ -1086,10 +1273,36 @@
       return kind === "group" ? { group: path } : { measure: { [kind]: path } };
     }
 
-    order(block) {
+    level(block) {
       const summary = summaryOf(block);
-      const by = summary ? this.shown(block, summary) : this.path(block);
+      if (summary) return this.shown(block, summary);
+      const name = pathOf(block);
+      if (!name.startsWith(LISTED)) return this.path(block);
+      const column = [...stacked(reportOf(block), "COLUMNS")].findIndex(({ id }) => LISTED + id === name) + 1;
+      return column > 0 ? { column } : this.gap(block, "field");
+    }
+
+    order(block) {
+      const by = this.level(block);
       return block.getFieldValue("DIRECTION") === "descending" ? { by, descending: true } : { by };
+    }
+
+    /** The place of a column that is added up. */
+    total(block) {
+      const report = reportOf(block);
+      const name = block.getFieldValue("COLUMN");
+      if (!addedOf(report).has(name)) return this.gap(block, "total");
+      return [...stacked(report, "COLUMNS")].findIndex(({ id }) => COLUMN + id === name) + 1;
+    }
+
+    /** Says which blocks of a stack are the same as one before. */
+    once(block, name, same) {
+      const seen = new Set();
+      for (const one of stacked(block, name)) {
+        const is = same(one);
+        if (is && seen.has(is)) this.gap(one, "again");
+        seen.add(is);
+      }
     }
 
     question(block) {
@@ -1122,9 +1335,10 @@
 
     test(block) {
       const test = block.getFieldValue("TEST");
-      const field = this.path(block);
+      const path = this.path(block);
+      const field = block.type === "kept" ? { [block.getFieldValue("MEASURE")]: path } : path;
       if (test === "") {
-        if (field !== null) this.gap(block, "test");
+        if (path !== null) this.gap(block, "test");
         return null;
       }
       const is = {
@@ -1142,12 +1356,10 @@
     part(block) {
       switch (block.type) {
         case "test":
+        case "kept":
           return this.test(block);
-        case "some": {
-          const of = block.getFieldValue("MANY") || this.gap(block, "list");
-            const where = this.stack(block);
-          return { some: where ? { of, where } : { of } };
-        }
+        case "some":
+          return { some: this.list(block) };
         case "not":
           return { not: this.stack(block) ?? this.gap(block, "condition") };
         default: {
@@ -1158,27 +1370,42 @@
     }
 
     /** The conditions of one place: all of them, when there is more than one. */
-    stack(block) {
-      const parts = this.all(block, "WHERE", this.part);
+    stack(block, name = "WHERE") {
+      const parts = this.all(block, name, this.part);
       return parts.length > 1 ? { all: parts } : parts[0];
     }
 
     report(block) {
-      const report = { version: 2, entity: block.getFieldValue("ENTITY") || this.gap(block, "entity") };
+      const report = { version: 2, entity: subject(block) ?? this.gap(block, "entity") };
       const asked = this.all(block, "QUESTIONS", this.question);
       if (asked.length > 0) report.questions = asked;
       if (block.type === "rows") {
         const columns = this.all(block, "COLUMNS", this.column);
         if (columns.length === 0) this.gap(block, "column");
+        this.once(block, "COLUMNS", (one) => one.type === "column" && pathOf(one));
         report.show = { rows: { columns } };
       } else {
         const measures = this.all(block, "MEASURES", this.measure);
         if (measures.length === 0) this.gap(block, "measure");
         const groups = this.all(block, "GROUPS", this.column);
         report.show = { summary: groups.length > 0 ? { groups, measures } : { measures } };
+        this.once(block, "GROUPS", pathOf);
+        this.once(block, "MEASURES", (one) => pathOf(one) && `${one.getFieldValue("MEASURE")} ${pathOf(one)}`);
+        const [across] = this.all(block, "ACROSS", this.path);
+        if (across) report.show.summary.across = across;
+        // Each line would have a value in one column only.
+        const beside = block.getInputTargetBlock("ACROSS");
+        if (groups.some(({ field }) => field && field === across)) this.gap(beside, "again");
+        if (block.getFieldValue("TOTALS") === "TRUE") report.show.summary.totals = true;
+        const keep = this.stack(block, "KEEP");
+        if (keep) report.show.summary.keep = keep;
       }
       const order = this.all(block, "ORDER", this.order);
       if (order.length > 0) Object.values(report.show)[0].order = order;
+      this.once(block, "ORDER", pathOf);
+      const totals = block.type === "rows" ? this.all(block, "TOTALS", this.total) : [];
+      if (totals.length > 0) report.show.rows.totals = totals;
+      this.once(block, "TOTALS", (one) => one.getFieldValue("COLUMN"));
       const filter = this.stack(block);
       if (filter) report.filter = filter;
       for (const question of this.questions.values()) if (question) this.gap(question, "unused");

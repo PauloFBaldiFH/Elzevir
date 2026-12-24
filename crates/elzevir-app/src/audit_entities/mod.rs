@@ -93,6 +93,8 @@ pub enum AuditEntity {
     SourceServer,
     /// A donor of the library (docs/specs/acquisitions/gifts.md, item 14).
     Donor,
+    /// An entry without a purchase (docs/specs/acquisitions/gifts.md, item 26).
+    GiftEntry,
 }
 
 /// The id of the one [`AuditEntity::CirculationRules`] entity.
@@ -114,7 +116,7 @@ pub const RECORD_DEFAULTS: i64 = 7;
 
 impl AuditEntity {
     /// Every kind, in number order.
-    pub const ALL: [Self; 25] = [
+    pub const ALL: [Self; 26] = [
         Self::Hub,
         Self::Work,
         Self::Instance,
@@ -140,6 +142,7 @@ impl AuditEntity {
         Self::Settings,
         Self::SourceServer,
         Self::Donor,
+        Self::GiftEntry,
     ];
 
     /// The number `audit_entities.entity_kind` stores. Hub to Item keep the numbers of
@@ -172,6 +175,7 @@ impl AuditEntity {
             Self::Settings => 23,
             Self::SourceServer => 24,
             Self::Donor => 25,
+            Self::GiftEntry => 26,
         }
     }
 
@@ -418,12 +422,15 @@ pub fn touched(command: &WriteCommand, output: &WriteOutput) -> Touched {
         WriteCommand::Vendors(command) => families::vendor(command, output),
         WriteCommand::SourceServers(command) => families::source_server(command, output),
         WriteCommand::Donors(command) => families::donor(command, output),
+        WriteCommand::Gifts(command) => families::gift(command, output),
         WriteCommand::Baskets(command) => families::basket(command, output),
         WriteCommand::BasketGroups(command) => families::group(command),
         WriteCommand::OrderLines(command) => families::line(command, output),
         WriteCommand::Invoices(command) => families::invoice(command, output),
         WriteCommand::LateOrders(command) => families::late_order(command),
         WriteCommand::Budgets(command) => families::budget(command, output),
+        // The run is in the history of its task (tasks.md, item 5).
+        WriteCommand::Tasks(_) => Touched::Nothing(Untouched::Run),
     }
 }
 
@@ -445,6 +452,7 @@ fn staff(command: &StaffCommand, output: &WriteOutput) -> Touched {
         StaffCommand::SignInRefused(refused) => Touches::default()
             .maybe(E::StaffAccount, refused.staff.map(|staff| staff.0))
             .or(Untouched::Run),
+        StaffCommand::SignedIn(signed_in) => one(E::StaffAccount, signed_in.staff.0),
         // The account's own change, kept on the account and on the branch it went to.
         StaffCommand::ActiveBranch(change) => Touches::default()
             .id(E::StaffAccount, change.staff.0)
@@ -724,6 +732,12 @@ fn checked_in(request: &crate::loans::CheckinRequest, output: &CirculationOutput
         .maybe(
             AuditEntity::Hold,
             cancelled.map(|cancelled| cancelled.hold.0),
+        )
+        .maybe(
+            AuditEntity::Hold,
+            done.filter(|done| done.set_aside.is_some())
+                .and_then(|done| done.hold)
+                .map(|hold| hold.found.hold().0),
         )
         .or(Untouched::Run)
 }

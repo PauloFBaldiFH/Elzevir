@@ -28,6 +28,7 @@ use elzevir_domain::policy_consent::PolicyConsent;
 use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::service_idle::ServiceIdle;
+use elzevir_domain::staff_policy::StaffRow;
 use elzevir_domain::suspension::SuspensionsCalendar;
 use rusqlite::{Connection, OptionalExtension, Row};
 
@@ -127,40 +128,64 @@ pub(crate) fn opac_row(connection: &Connection) -> rusqlite::Result<OpacRow> {
         .unwrap_or(OpacRow::EMPTY))
 }
 
+/// The institution row of the `staff` domain, `staff_settings`; empty when a fixture rebuilt
+/// a schema without it.
+pub(crate) fn staff_row(connection: &Connection) -> rusqlite::Result<StaffRow> {
+    Ok(connection
+        .query_row(
+            "SELECT protect_system_accounts, record_sign_ins, row_version
+               FROM staff_settings WHERE id = 1",
+            [],
+            |row| {
+                Ok(StaffRow {
+                    protect_system_accounts: flag(row, 0)?,
+                    record_sign_ins: flag(row, 1)?,
+                    row_version: row.get(2)?,
+                })
+            },
+        )
+        .optional()?
+        .unwrap_or(StaffRow::EMPTY))
+}
+
 /// The institution row, `circulation_settings`; empty when a fixture rebuilt a schema
 /// without it.
 #[expect(clippy::too_many_lines, reason = "one line for each column")]
 pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<CirculationRow> {
     Ok(connection
         .query_row(
-            "SELECT return_before_expiry, checkout_debt_limit, renewal_debt_limit, hold_debt_limit,
-                    overdue_fine_cap, row_version, allow_fine_override, all_fines_need_override,
-                    overdues_block_renewing, fines_calendar, fines_include_grace_period,
-                    charge_fines_on_closed_days, suspensions_calendar,
-                    cumulative_restriction_periods, overdue_notice_calendar,
-                    decrease_loan_high_holds, decrease_loan_high_holds_control,
-                    decrease_loan_high_holds_value, decrease_loan_high_holds_duration,
-                    decrease_loan_high_holds_ignore_statuses, membership_expiry_days_notice,
-                    hold_reminder_days, welcome_email, password_change_email,
-                    payment_receipt_email, patron_required_fields, patron_hidden_fields,
-                    notify_borrower_departure, cardnumber_shortest, cardnumber_longest,
-                    dependent_prefill_fields, update_expiry_date_on_category_change,
+            "SELECT return_before_expiry, checkout_debt_limit, renewal_debt_limit,
+                    hold_debt_limit, overdue_fine_cap, row_version, allow_fine_override,
+                    all_fines_need_override, overdues_block_renewing, fines_calendar,
+                    fines_include_grace_period, charge_fines_on_closed_days,
+                    suspensions_calendar, cumulative_restriction_periods,
+                    overdue_notice_calendar, decrease_loan_high_holds,
+                    decrease_loan_high_holds_control, decrease_loan_high_holds_value,
+                    decrease_loan_high_holds_duration, decrease_loan_high_holds_ignore_statuses,
+                    membership_expiry_days_notice, hold_reminder_days, welcome_email,
+                    password_change_email, payment_receipt_email, patron_required_fields,
+                    patron_hidden_fields, notify_borrower_departure, cardnumber_shortest,
+                    cardnumber_longest, dependent_prefill_fields,
+                    update_expiry_date_on_category_change,
                     update_messaging_prefs_on_category_change, service_idle, renewal_notice,
-                    hold_placed_patron_email, hold_placed_library_email, print_notices_max_lines,
-                    email_overdues_no_email, item_barcode_fallback_search, restrict_failed_notices,
+                    hold_placed_patron_email, hold_placed_library_email,
+                    print_notices_max_lines, email_overdues_no_email,
+                    item_barcode_fallback_search, restrict_failed_notices,
                     patron_changes_pickup, patron_loan_notes, patron_age_restriction,
-                    patron_self_registration_age_restriction, show_patron_first_name, notice_email,
-                    policy_consent, unsubscribe_reflection_days, change_staff_password,
-                    patron_folded_fields, require_payment_method, loan_count_fields, renewal_base,
-                    automatic_renewal_base, automatic_renewal_notices,
-                    patrons_control_automatic_renewal, on_site_checkouts, record_local_use,
-                    enrolment_renewal_base, patrons_suspend_holds, expire_waiting_holds,
-                    total_holds_limit, allow_too_many_override, allow_not_for_loan_override,
-                    lost_item_checkout, block_withdrawn_returns, block_lost_returns,
-                    overdues_block_checkout, restriction_blocks_renewing, auto_return_checked_out,
-                    hold_for_suggester, claim_returned_charge_fee, claim_returned_lost_value,
-                    charge_lost_items, forgive_lost_item_fine, lost_refund_days,
-                    paid_lost_refund_days, auto_use_credits,
+                    patron_self_registration_age_restriction, show_patron_first_name,
+                    notice_email, policy_consent, unsubscribe_reflection_days,
+                    change_staff_password, patron_folded_fields, require_payment_method,
+                    loan_count_fields, renewal_base, automatic_renewal_base,
+                    automatic_renewal_notices, patrons_control_automatic_renewal,
+                    on_site_checkouts, record_local_use, enrolment_renewal_base,
+                    patrons_suspend_holds, expire_waiting_holds, total_holds_limit,
+                    allow_too_many_override, allow_not_for_loan_override, lost_item_checkout,
+                    block_withdrawn_returns, block_lost_returns, overdues_block_checkout,
+                    restriction_blocks_renewing, auto_return_checked_out, hold_for_suggester,
+                    claim_returned_charge_fee, claim_returned_lost_value, charge_lost_items,
+                    forgive_lost_item_fine, lost_refund_days, paid_lost_refund_days,
+                    auto_use_credits, category_change_by_age, allow_several_copies,
+                    fill_holds_at_checkin, holds_on_damaged_items, holds_on_own_loans,
                     claim_returned_term_days, claim_returned_warning_threshold,
                     clean_up_return_claims_days,
                     update_item_lost_status_when_paid, update_item_lost_status_when_writeoff,
@@ -256,13 +281,18 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     lost_refund_days: whole(row, 76)?,
                     paid_lost_refund_days: whole(row, 77)?,
                     auto_use_credits: flag(row, 78)?,
-                    claim_returned_term_days: whole(row, 79)?,
-                    claim_returned_warning_threshold: whole(row, 80)?,
-                    clean_up_return_claims_days: whole(row, 81)?,
-                    update_item_lost_status_when_paid: whole(row, 82)?,
-                    update_item_lost_status_when_writeoff: whole(row, 83)?,
-                    can_mark_holds_to_pull_as_lost: named(row, 84, PullLoss::from_koha)?,
-                    update_item_when_lost_from_hold_list: whole(row, 85)?,
+                    category_change_by_age: row.get(79)?,
+                    allow_several_copies: flag(row, 80)?,
+                    fill_holds_at_checkin: flag(row, 81)?,
+                    holds_on_damaged_items: flag(row, 82)?,
+                    holds_on_own_loans: flag(row, 83)?,
+                    claim_returned_term_days: whole(row, 84)?,
+                    claim_returned_warning_threshold: whole(row, 85)?,
+                    clean_up_return_claims_days: whole(row, 86)?,
+                    update_item_lost_status_when_paid: whole(row, 87)?,
+                    update_item_lost_status_when_writeoff: whole(row, 88)?,
+                    can_mark_holds_to_pull_as_lost: named(row, 89, PullLoss::from_koha)?,
+                    update_item_when_lost_from_hold_list: whole(row, 90)?,
                 })
             },
         )

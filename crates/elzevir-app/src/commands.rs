@@ -187,6 +187,9 @@ pub enum WriteCommand {
     /// (docs/specs/acquisitions/gifts.md, item 14).
     #[serde(skip)]
     Donors(crate::donors::DonorCommand),
+    /// A change of what enters without a purchase; the entry's note stays out of the log
+    /// (docs/specs/acquisitions/gifts.md, item 26).
+    Gifts(crate::gifts::GiftCommand),
     /// Creates or changes a basket of orders (docs/specs/acquisitions/orders.md).
     Baskets(BasketCommand),
     /// Creates, changes or deletes a basket group (docs/specs/acquisitions/orders.md,
@@ -224,6 +227,8 @@ pub enum WriteCommand {
     CardBatches(crate::card_batches::CardBatchCommand),
     /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
     Budgets(crate::budgets::BudgetCommand),
+    /// Records a run of a task of the server (docs/specs/operations/tasks.md, item 7).
+    Tasks(crate::tasks::TaskCommand),
 }
 
 /// Staff account commands.
@@ -255,6 +260,9 @@ pub enum StaffCommand {
     /// Records a refused sign-in; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 25).
     SignInRefused(crate::staff::SignInRefused),
+    /// Records a sign-in that worked; it changes nothing else
+    /// (docs/specs/operations/staff-profiles.md, item 25a).
+    SignedIn(crate::staff::SignedIn),
     /// Records a change of a session's active branch; it changes nothing else
     /// (docs/specs/operations/staff-profiles.md, item 52).
     ActiveBranch(crate::staff::ActiveBranchChanged),
@@ -443,7 +451,7 @@ pub enum WriteOutput {
     /// A report branch assignment was applied.
     ReportBranchUpdated,
     /// A refused staff sign-in is in the audit log.
-    SignInRefusalRecorded,
+    SignInRecorded,
     /// A change of a session's active branch is in the audit log.
     ActiveBranchRecorded,
     /// An account's own navigation was stored.
@@ -496,6 +504,8 @@ pub enum WriteOutput {
     Vendors(crate::vendors::VendorOutput),
     /// The result of a donor command.
     Donors(crate::donors::DonorOutput),
+    /// The result of a command of the entries without a purchase.
+    Gifts(crate::gifts::GiftOutput),
     /// A basket command succeeded.
     Baskets(crate::baskets::BasketOutput),
     /// A basket group command succeeded.
@@ -524,6 +534,8 @@ pub enum WriteOutput {
     CardBatches(crate::card_batches::CardBatchOutput),
     /// A budget or fund command succeeded.
     Budgets(crate::budgets::BudgetOutput),
+    /// What was recorded of a run of a task of the server.
+    Tasks(crate::tasks::TaskOutput),
     /// A subscription command succeeded.
     Subscriptions(SubscriptionOutput),
     /// An issue command succeeded.
@@ -654,6 +666,9 @@ pub enum WriteRefusal {
     /// A donor command was refused.
     #[error(transparent)]
     Donors(#[from] crate::donors::DonorChangeRefusal),
+    /// A command of the entries without a purchase was refused.
+    #[error(transparent)]
+    Gifts(#[from] crate::gifts::GiftChangeRefusal),
     /// A basket command was refused.
     #[error(transparent)]
     Baskets(#[from] crate::baskets::BasketChangeRefusal),
@@ -696,6 +711,9 @@ pub enum WriteRefusal {
     /// A budget or fund command was refused.
     #[error(transparent)]
     Budgets(#[from] crate::budgets::BudgetChangeRefusal),
+    /// A run of a task did not start or end.
+    #[error(transparent)]
+    Tasks(#[from] crate::tasks::TaskRefusal),
     /// A subscription command was refused.
     #[error(transparent)]
     Subscriptions(#[from] SubscriptionRefusal),
@@ -851,6 +869,7 @@ const fn staff_kind(command: &StaffCommand) -> &'static str {
         StaffCommand::Create { .. } => "staff.create",
         StaffCommand::MigrateKoha(_) => "staff.migrate_koha",
         StaffCommand::SignInRefused(_) => "staff.sign_in_refused",
+        StaffCommand::SignedIn(_) => "staff.signed_in",
         StaffCommand::ActiveBranch(_) => "staff.active_branch",
         StaffCommand::Navigation(_) => "staff.navigation",
         StaffCommand::Profile(command) => command.kind(),
@@ -1113,6 +1132,7 @@ impl WriteCommand {
             Self::Currencies(command) => command.kind(),
             Self::Vendors(command) => command.kind(),
             Self::Donors(command) => command.kind(),
+            Self::Gifts(command) => command.kind(),
             Self::Baskets(command) => command.kind(),
             Self::BasketGroups(command) => command.kind(),
             Self::OrderLines(command) => command.kind(),
@@ -1127,6 +1147,7 @@ impl WriteCommand {
             Self::ShelfInventory(command) => command.kind(),
             Self::CardBatches(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
+            Self::Tasks(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
             Self::Issues(command) => command.kind(),
             Self::PurchaseSuggestions(command) => command.kind(),
@@ -1173,7 +1194,7 @@ impl WriteCommand {
             // Koha: `acquisition.vendors_manage` (vendors.md, item 8).
             Self::Vendors(_) => Permission::Vendors,
             // Koha has none: a gift there is an order (gifts.md, item 13).
-            Self::Donors(_) => Permission::Gifts,
+            Self::Donors(_) | Self::Gifts(_) => Permission::Gifts,
             // Koha: `acquisition.group_manage`, to close into a new group too (orders.md,
             // item 9).
             Self::BasketGroups(_) | Self::Baskets(BasketCommand::Close { group: true, .. }) => {
@@ -1213,9 +1234,11 @@ impl WriteCommand {
             // Koha: any staff member changes the library of their own session
             // (`changelibrary`); the account sends it for itself.
             // An account's own navigation is its own too (personal-navigation.md, item 1).
-            Self::Staff(StaffCommand::ActiveBranch(_) | StaffCommand::Navigation(_)) => {
-                Permission::StaffInterface
-            }
+            Self::Staff(
+                StaffCommand::ActiveBranch(_)
+                | StaffCommand::SignedIn(_)
+                | StaffCommand::Navigation(_),
+            ) => Permission::StaffInterface,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `manage_sysprefs` and `manage_classifications` for the settings of
@@ -1241,6 +1264,7 @@ impl WriteCommand {
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
+            | Self::Tasks(_)
             | Self::SelectCapture(_)
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
@@ -1303,6 +1327,8 @@ impl WriteCommand {
             // Only the patron reads a message meant for them (patron-messages.md, item 4).
             Self::PatronLists(_)
             | Self::MigrateKohaList(_)
+            // Only the server records its own runs (tasks.md, item 7).
+            | Self::Tasks(_)
             | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. }))
             // Nor does the staff write a note of theirs (loan-notes.md, item 2).
             | Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. })) => {

@@ -21,8 +21,12 @@ use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 type Failed = CommandFailed<WriteRefusal>;
 
 /// What merging two patron records does to their donors: the one of the record kept stays,
-/// and the other's link moves when the record kept is not a donor (item 12).
-pub(crate) const MERGED: [&str; 2] = [
+/// with the entries of the
+/// other, whose link moves when the record kept is not a donor (item 12).
+pub(crate) const MERGED: [&str; 3] = [
+    "UPDATE gift_entries SET donor_id = (SELECT id FROM donors WHERE patron_id = ?1)
+     WHERE donor_id IN (SELECT id FROM donors WHERE patron_id = ?2)
+       AND EXISTS (SELECT 1 FROM donors WHERE patron_id = ?1)",
     "DELETE FROM donors WHERE patron_id = ?2
          AND EXISTS (SELECT 1 FROM donors WHERE patron_id = ?1)",
     "UPDATE donors SET patron_id = ?1 WHERE patron_id = ?2",
@@ -70,6 +74,16 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &DonorCommand) -> Result<WriteOut
         }
         DonorCommand::Delete { id, row_version } => {
             current(connection, *id, *row_version, true)?;
+            let entries = connection
+                .query_row(
+                    "SELECT count(*) FROM gift_entries WHERE donor_id = ?1",
+                    [id.0],
+                    |row| row.get(0),
+                )
+                .map_err(storage)?;
+            if entries > 0 {
+                return Err(refused(DonorChangeRefusal::HasEntries { entries }));
+            }
             connection
                 .execute("DELETE FROM donors WHERE id = ?1", [id.0])
                 .map_err(storage)?;
@@ -80,11 +94,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &DonorCommand) -> Result<WriteOut
 }
 
 /// Item 11: erases the data of each person who is a donor and not a patron, registered
-/// before `cutoff`; how many were.
+/// before `cutoff` and with nothing received from them since; how many were.
 pub(crate) fn retain(connection: &Connection, cutoff: &str) -> rusqlite::Result<usize> {
     erase(
         connection,
-        "kind = 'person' AND name IS NOT NULL AND created_on < ?1",
+        "kind = 'person' AND name IS NOT NULL AND created_on < ?1
+             AND NOT EXISTS (SELECT 1 FROM gift_entries e
+                             WHERE e.donor_id = donors.id AND e.received_on >= ?1)",
         [cutoff],
     )
 }
@@ -294,6 +310,35 @@ fn full_name(first: Option<String>, surname: &str) -> String {
     )
 }
 
+/// What the pages call a donor (item 9), of the columns `d.name, p.id IS NOT NULL,
+/// p.first_name, p.surname` from `at` on.
+fn called(row: &Row<'_>, at: usize, sees_patrons: bool) -> rusqlite::Result<DonorName> {
+    if !row.get::<_, bool>(at + 1)? {
+        return Ok(row
+            .get::<_, Option<String>>(at)?
+            .map_or(DonorName::Erased, DonorName::Known));
+    }
+    if !sees_patrons {
+        return Ok(DonorName::Patron);
+    }
+    let surname: String = row.get(at + 3)?;
+    Ok(DonorName::Known(full_name(row.get(at + 2)?, &surname)))
+}
+
+/// What the pages call donor `id`, whose entry names it (item 9).
+pub(crate) fn name(
+    connection: &Connection,
+    id: DonorId,
+    sees_patrons: bool,
+) -> rusqlite::Result<DonorName> {
+    connection
+        .prepare_cached(
+            "SELECT d.name, p.id IS NOT NULL, p.first_name, p.surname
+             FROM donors d LEFT JOIN patrons p ON p.id = d.patron_id WHERE d.id = ?1",
+        )?
+        .query_row([id.0], |row| called(row, 0, sees_patrons))
+}
+
 fn read_all(connection: &Connection, sees_patrons: bool) -> rusqlite::Result<Vec<DonorLine>> {
     connection
         .prepare_cached(
@@ -301,20 +346,10 @@ fn read_all(connection: &Connection, sees_patrons: bool) -> rusqlite::Result<Vec
              FROM donors d LEFT JOIN patrons p ON p.id = d.patron_id",
         )?
         .query_map([], |row| {
-            let name = if row.get(3)? {
-                if sees_patrons {
-                    DonorName::Known(full_name(row.get(4)?, &row.get::<_, String>(5)?))
-                } else {
-                    DonorName::Patron
-                }
-            } else {
-                row.get::<_, Option<String>>(2)?
-                    .map_or(DonorName::Erased, DonorName::Known)
-            };
             Ok(DonorLine {
                 id: DonorId(row.get(0)?),
                 kind: kind(row, 1)?,
-                name,
+                name: called(row, 2, sees_patrons)?,
             })
         })?
         .collect()

@@ -416,6 +416,9 @@ pub struct CheckoutSettings {
     pub auto_return_checked_out: bool,
     /// `OverduesBlockCirc` (Koha: `noblock`), with its source, which the reason carries.
     pub overdues: Resolved<OverduesBlockCheckout>,
+    /// `AllowMultipleIssuesOnABiblio` (Koha: on), with its source, which the confirmation
+    /// carries.
+    pub several_copies: Resolved<bool>,
     /// What debts do.
     pub debt: DebtSettings,
 }
@@ -525,6 +528,11 @@ pub enum Confirm {
         /// The due date of the loan period, the latest that needs no exception.
         period: jiff::Zoned,
     },
+    /// The patron already has another copy of the title (`BIBLIO_ALREADY_ISSUED`).
+    TitleOnLoan {
+        /// Where `AllowMultipleIssuesOnABiblio`, which asks to confirm, comes from.
+        origin: Source,
+    },
 }
 
 impl Confirm {
@@ -547,7 +555,8 @@ impl Confirm {
             | Self::PatronCannotBorrow
             | Self::Lost { .. }
             | Self::Held(_)
-            | Self::HighHolds { .. } => false,
+            | Self::HighHolds { .. }
+            | Self::TitleOnLoan { .. } => false,
         }
     }
 
@@ -565,6 +574,7 @@ impl Confirm {
             Self::TooMany(_) => "TOO_MANY",
             Self::NotForLoan(_) => "NOT_FOR_LOAN_FORCING",
             Self::Lost { .. } => "ITEM_LOST",
+            Self::TitleOnLoan { .. } => "BIBLIO_ALREADY_ISSUED",
             Self::Held(HeldFor::Waiting) => "RESERVE_WAITING",
             Self::Held(HeldFor::InTransit) => "TRANSFERRED",
             Self::Held(HeldFor::Reserved) => "RESERVED",
@@ -750,6 +760,9 @@ pub struct CheckoutFacts {
     pub too_many: Option<TooMany>,
     /// The hold of another patron the Item answers, if any.
     pub held_for_another: Option<HeldFor>,
+    /// Whether the patron has another Item of the same Instance on loan, unless the Instance
+    /// is subscribed to: each issue of a serial is an Item of it.
+    pub title_on_loan: bool,
 }
 
 /// The patron's overdue loans, which a suspended patron is not told of: like Koha, the
@@ -888,6 +901,11 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
     }
     if let Some(held) = facts.held_for_another {
         check.confirm.push(Confirm::Held(held));
+    }
+    if facts.title_on_loan && !settings.several_copies.value && !renewing {
+        check.confirm.push(Confirm::TitleOnLoan {
+            origin: settings.several_copies.source,
+        });
     }
     check
 }
@@ -1179,6 +1197,7 @@ mod tests {
             },
             too_many: Some(limit.clone()),
             held_for_another: Some(HeldFor::Reserved),
+            title_on_loan: false,
         };
         let check = check_checkout(&facts, &CheckoutSettings::default());
         assert_eq!(
@@ -1206,6 +1225,7 @@ mod tests {
             allow_not_for_loan_override: true,
             lost_item: Resolved::koha_default(LostItemCheckout::Confirm),
             auto_return_checked_out: true,
+            several_copies: Resolved::koha_default(true),
             overdues: Resolved::koha_default(OverduesBlockCheckout::Block),
             debt: DebtSettings::default(),
         };
@@ -1254,6 +1274,7 @@ mod tests {
             },
             too_many: Some(zero.clone()),
             held_for_another: None,
+            title_on_loan: false,
         };
         assert_eq!(
             check_checkout(&renewing, &CheckoutSettings::default()).confirm,
@@ -1305,6 +1326,7 @@ mod tests {
             item: ItemFacts::default(),
             too_many: None,
             held_for_another: None,
+            title_on_loan: false,
         };
         let over = Owed {
             owed: Money(501),
@@ -1347,6 +1369,7 @@ mod tests {
             item: ItemFacts::default(),
             too_many: None,
             held_for_another: None,
+            title_on_loan: false,
         };
         let quiet = CheckoutSettings {
             debt: DebtSettings {

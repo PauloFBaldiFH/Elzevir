@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 /// The Instance of a set and its Items: numbered `2` and dated 1998, `v. 3 (indices)` and
 /// not numbered.
 /// The last Item is of another book and has a volume too.
-fn set(data: &Path) -> (i64, [i64; 4]) {
+pub(super) fn set(data: &Path) -> (i64, [i64; 4]) {
     library(data);
     let path = data.join("elzevir.db");
     let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
