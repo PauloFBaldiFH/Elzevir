@@ -149,8 +149,6 @@ impl Plan {
             page_height: label.frame.height,
             labels: vec![label],
             pages: 1,
-            // The edge of the page is already the label's.
-            outlines: false,
             ..self
         })
     }
