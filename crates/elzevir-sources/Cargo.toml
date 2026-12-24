@@ -13,12 +13,10 @@ base64 = "0.23"
 elzevir-app.workspace = true
 elzevir-domain.workspace = true
 elzevir-marc.workspace = true
+jiff.workspace = true
 quick-xml.workspace = true
 thiserror.workspace = true
 zeroize = "1"
-
-[dev-dependencies]
-jiff.workspace = true
 
 [lints]
 workspace = true
