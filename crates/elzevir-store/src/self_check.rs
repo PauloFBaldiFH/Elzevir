@@ -27,7 +27,8 @@ fn conversion(
 const ITEM: &str = "SELECT i.id, coalesce(i.barcode, ''), n.title, home.name, holding.name,
         i.call_number, l.due, i.lost, i.damaged, i.not_for_loan,
         EXISTS (SELECT 1 FROM transfers t WHERE t.item_id = i.id AND t.arrived_at IS NULL),
-        (SELECT count(*) FROM holds h WHERE h.instance_id = i.instance_id),
+        (SELECT count(*) FROM holds h WHERE h.instance_id = i.instance_id
+            AND (h.found IS NOT NULL OR h.starts_on IS NULL OR h.starts_on <= ?2)),
         EXISTS (SELECT 1 FROM holds h WHERE h.item_id = i.id AND h.found IS NOT NULL),
         (SELECT h.expires_on FROM holds h WHERE h.item_id = i.id AND h.found = 'W')
      FROM items i
@@ -65,11 +66,18 @@ fn item_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<SelfCheckItem> {
 }
 
 impl SelfCheck for ElzevirStore {
-    fn item(&self, barcode: &str) -> Result<Option<SelfCheckItem>, CirculationDeskError> {
+    fn item(
+        &self,
+        barcode: &str,
+        today: Date,
+    ) -> Result<Option<SelfCheckItem>, CirculationDeskError> {
         self.readers()
             .read(|c| {
                 let barcode = crate::policy::scanned_barcode(c, barcode)?;
-                c.query_row(ITEM, [barcode], item_of).optional()
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                let until = policy.holds_counted_until(today).to_string();
+                c.query_row(ITEM, rusqlite::params![barcode, until], item_of)
+                    .optional()
             })
             .map_err(|error| unavailable(&error))
     }

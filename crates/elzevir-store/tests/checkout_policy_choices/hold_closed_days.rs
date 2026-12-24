@@ -66,6 +66,7 @@ fn a_hold_past_its_last_day_waits_for_an_open_day_when_the_library_chose_so() {
         let dir = tempfile::tempdir().unwrap();
         let library = library(&dir);
         choose(&library, ChoiceKey::ExpireHoldsOnClosedDays, on_closed_days);
+        choose(&library, ChoiceKey::ExpireWaitingHolds, true);
         // Saturday is the last day, and the annex is closed on the next one.
         waiting(&library, "1");
         let expire = |at: &str| match submit(
