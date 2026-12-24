@@ -987,7 +987,9 @@ government, so it comes with Elzevir and needs no file of the library.
 3. **What the table does not settle, the preview says.**
    - A letter the table leaves out, as the `l` of `Clark`, goes near the end of the span of
      the letter before it: `C58`. The figure 8 is our choice. The manual gives `C58` and
-     `C48` for `Clark` and `Chertok`, and `S29` where this rule gives `S28`.
+     `C48` for `Clark` and `Chertok`, and `S29` where this rule gives `S28`. After an initial
+     S, `ch` is one of the letters of the table: `Sca` to `Scg` come before it (`S28`), and
+     `Sci` to `Sdz` after it and before `Se` (`S38`).
    - A text that starts with a numeral takes `A15`, the middle of the span `A12` to `A19`.
    - A text in another alphabet is refused, with the reason (section 8).
 4. **The point.** Only the first Cutter has one: `QA76.73 .C66`. A class that ends in a
