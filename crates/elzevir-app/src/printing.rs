@@ -348,6 +348,68 @@ pub struct GroupOrder {
     pub texts: GroupOrderTexts,
 }
 
+/// One title on a gift's paper, every value already written out.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct GiftPaperRow {
+    /// The title.
+    pub title: String,
+    /// The author, empty when nobody wrote it down.
+    pub author: String,
+    /// The ISBN, likewise.
+    pub isbn: String,
+    /// How many copies.
+    pub copies: String,
+    /// Where it went, for a title that the library did not keep; empty for the others.
+    pub destination: String,
+}
+
+/// The words a gift's paper prints around the data, in the interface's language.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct GiftPaperTexts {
+    /// The column of titles.
+    pub title: String,
+    /// The column of ISBNs.
+    pub isbn: String,
+    /// The column of copies.
+    pub copies: String,
+    /// Above the titles.
+    pub rows: String,
+    /// Above the titles that the library did not keep.
+    pub refused: String,
+    /// The column of where those went.
+    pub destination: String,
+    /// Before the line for an identity document, written by hand.
+    pub document: String,
+    /// Before the line for the day of the signature, written by hand.
+    pub signed_on: String,
+}
+
+/// The agreement of a gift or exchange, or its letter of thanks, every value already
+/// written out (docs/specs/acquisitions/gifts.md, items 32 to 35).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct GiftPaper {
+    /// The heading.
+    pub title: String,
+    /// The branch that received the material.
+    pub branch: String,
+    /// The day: of the material in an agreement, of the printing in a letter.
+    pub day: String,
+    /// The donor's name.
+    pub donor: String,
+    /// The lines of the donor's address; none when it is not on file.
+    pub address: Vec<String>,
+    /// The paragraphs before the titles.
+    pub opening: Vec<String>,
+    /// The titles: those given in an agreement, those accepted in a letter.
+    pub rows: Vec<GiftPaperRow>,
+    /// The titles that the library did not keep; none in a letter.
+    pub refused: Vec<GiftPaperRow>,
+    /// The paragraphs after the titles.
+    pub closing: Vec<String>,
+    /// The words around the data.
+    pub texts: GiftPaperTexts,
+}
+
 /// Port: typesetting printed documents as PDF. The print crate implements it.
 pub trait Printer: Send + Sync {
     /// A PDF with `labels`, in order, on the sheets of the spine label template.
@@ -399,6 +461,22 @@ pub trait Printer: Send + Sync {
     ///
     /// When the order has too many lines or the template fails.
     fn basket_group_order(&self, order: &GroupOrder) -> Result<Vec<u8>, PrintError>;
+
+    /// A PDF with the `agreement` of a gift or exchange, on the library's template
+    /// (docs/specs/acquisitions/gifts.md, item 33).
+    ///
+    /// # Errors
+    ///
+    /// When the template fails.
+    fn gift_agreement(&self, agreement: &GiftPaper) -> Result<Vec<u8>, PrintError>;
+
+    /// A PDF with the `letter` that thanks for a gift or exchange, on the library's
+    /// template (docs/specs/acquisitions/gifts.md, item 34).
+    ///
+    /// # Errors
+    ///
+    /// When the template fails.
+    fn gift_thanks(&self, letter: &GiftPaper) -> Result<Vec<u8>, PrintError>;
 }
 
 #[cfg(test)]
