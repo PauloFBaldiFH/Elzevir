@@ -1548,7 +1548,7 @@ Paulo approved the plan on 2026-12-22, with the seven choices recorded in [ADR 0
 | `CC2-02`, merged | The screen of servers: create, edit, test, hide, filter, and mark | `CC2-01` | — | N2, awaiting N4 |
 | `CC2-03`, merged | Import and export of lists, and Koha's `z3950servers` in the switch | `CC2-01` | — | N3 for the migration; N2 for the rest |
 | `CC2-04`, merged | Passwords and settings per server | `CC2-02` | — | N3 for the query; N2 for the rest |
-| `CC3-01` | One search as one job, with limits, answers as they arrive, and Stop | `CC2-01` | — | N2, awaiting N4 |
+| `CC3-01`, merged | One search as one job, with limits, answers as they arrive, and Stop | `CC2-01` | — | N2, awaiting N4 |
 | `CC3-02` | Automatic pause, pace per provider, and the health of the servers | `CC3-01` | — | N2 |
 | `CC3-03` | Kept answers, the search fields Koha has and Elzevir lacks, and the profile of each server | `CC3-01` | — | N3 for the query; N2 for the rest |
 | `CC4-01` | Repeated results joined and ordered by completeness | `CC3-01` | — | N2, awaiting N4 |

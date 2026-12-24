@@ -1,30 +1,32 @@
--- Undo migration 315 (who gets the results of a schedule).
+-- Undo migration 316 (who gets the results of a schedule).
 DROP TABLE report_deliveries;
 DROP TABLE report_sent_empty;
 DROP TABLE report_recipients;
 DROP TABLE report_account_mail;
 DROP TABLE report_destinations;
--- Undo migration 314 (the reports on a schedule).
+-- Undo migration 315 (the reports on a schedule).
 DROP TABLE report_scheduled_results;
 DROP TABLE report_schedules;
--- Undo migration 313 (the reports that answer by address).
+-- Undo migration 314 (the reports that answer by address).
 DROP TABLE report_answers;
 DROP TABLE report_keys;
 DROP TABLE report_addresses;
--- Undo migration 312 (the results of reports that are kept).
+-- Undo migration 313 (the results of reports that are kept).
 DROP TABLE report_result_patrons;
 DROP TABLE report_result_lines;
 DROP TABLE report_results;
 ALTER TABLE circulation_settings DROP COLUMN kept_patron_reports;
 ALTER TABLE circulation_settings DROP COLUMN kept_reports;
--- Undo migration 311 (the groups of the reports of the institution; its columns go with
+-- Undo migration 312 (the groups of the reports of the institution; its columns go with
 -- the reports below).
 DROP TABLE report_groups;
--- Undo migration 310 (the desk exceptions and the sign-ins to the OPAC).
+-- Undo migration 311 (the desk exceptions and the sign-ins to the OPAC).
 DROP TABLE opac_sign_ins;
 DROP TABLE desk_exceptions;
--- Undo migration 309 (each renewal of a loan).
+-- Undo migration 310 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 309 (the lost Items).
+DROP INDEX IF EXISTS items_lost;
 -- Undo migration 308 (the history of the server's tasks).
 DROP TABLE task_runs;
 -- Undo migration 307 (what enters without a purchase).
