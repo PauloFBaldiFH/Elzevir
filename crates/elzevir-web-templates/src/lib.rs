@@ -33,7 +33,7 @@ pub use assistant::{
     AssistantLive, AssistantLog, AssistantName, AssistantNameCard, AssistantNoKey, AssistantPanel,
     AssistantPatronCard, AssistantPatronList, AssistantPatronRow, AssistantPiece, AssistantPlace,
     AssistantRead, AssistantRecord, AssistantRenewal, AssistantRenewalCard, AssistantRenewalRow,
-    AssistantSearch, AssistantSubject, AssistantTurn,
+    AssistantReport, AssistantSearch, AssistantSubject, AssistantTurn,
 };
 mod appearance;
 mod board;
