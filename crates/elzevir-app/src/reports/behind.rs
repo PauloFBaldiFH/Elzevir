@@ -394,6 +394,16 @@ fn sees(entity: EntityId, path: &Path, may: &BTreeSet<Permission>) -> bool {
     false
 }
 
+/// What a checkout, a return, a renewal, or an in-house use is known by.
+const MOVEMENT: &[&str] = &[
+    "kind",
+    "happened_at",
+    "item.barcode",
+    "item.instance.title",
+    "patron.name",
+    "branch.name",
+];
+
 /// What a person knows a row by, in the order it is shown.
 const fn known_by(entity: EntityId) -> &'static [&'static str] {
     match entity {
@@ -419,7 +429,7 @@ const fn known_by(entity: EntityId) -> &'static [&'static str] {
         EntityId::WorkLanguage => &["work.title", "language"],
         EntityId::WorkRelation => &["work.title", "kind", "related_work.title"],
         EntityId::Identifier => &["instance.title", "kind", "value"],
-        EntityId::Branch => &["name"],
+        EntityId::Branch | EntityId::PatronCategory => &["name"],
         EntityId::Loan => &[
             "patron.name",
             "item.barcode",
@@ -490,6 +500,8 @@ const fn known_by(entity: EntityId) -> &'static [&'static str] {
         ],
         EntityId::Invoice => &["number", "vendor.name", "billed_on", "closed"],
         EntityId::Suggestion => &["title", "author", "status", "suggested_on", "branch.name"],
+        EntityId::Movement => MOVEMENT,
+        EntityId::PatronFieldValue => &["patron.name", "field", "value"],
     }
 }
 

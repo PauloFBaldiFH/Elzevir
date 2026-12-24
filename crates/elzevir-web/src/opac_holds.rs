@@ -20,11 +20,14 @@ use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::hold::{Found, HoldRefusal};
+use elzevir_domain::hold_days::{HoldDaysRefusal, HoldDaysRules};
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::policy::{CirculationPolicy, HoldPlacer};
 use elzevir_web_templates::{
-    HoldGivingUp, HoldItemChoice, HoldSuspensionAction, I18n, OpacHoldForm, OpacHoldRow,
-    PickupChoice,
+    HoldDayField, HoldGivingUp, HoldItemChoice, HoldSuspensionAction, I18n, OpacHoldForm,
+    OpacHoldRow, PickupChoice,
 };
+use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::circulation::now;
@@ -58,6 +61,7 @@ pub(crate) fn hold_rows(t: &I18n, holds: &[PatronHold], suspend: bool) -> Vec<Op
             title: hold.title.clone(),
             pickup: hold.pickup.clone(),
             status: status(t, hold),
+            days: crate::patron_holds::days(t, hold),
             giving_up: match hold.giving_up {
                 GivingUp::Cancel => HoldGivingUp::Cancel,
                 GivingUp::Ask => HoldGivingUp::Ask,
@@ -107,6 +111,14 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         | HoldRefused::TooManyAtOnce { .. }
         | HoldRefused::NoWaitingHold
         | HoldRefused::NotPastLastDay(_) => "opac-hold-unavailable",
+        HoldRefused::Days(refusal) => match refusal {
+            HoldDaysRefusal::LastDayPast(_) => "opac-hold-last-day-past",
+            HoldDaysRefusal::FirstDayPast(_) => "opac-hold-first-day-past",
+            HoldDaysRefusal::LaterDayNotAllowed => "opac-hold-later-day-not-allowed",
+            HoldDaysRefusal::LastBeforeFirst { .. } => "opac-hold-last-before-first",
+            HoldDaysRefusal::FirstDayMissing => "opac-hold-first-day-missing",
+            HoldDaysRefusal::LastDayMissing => "opac-hold-last-day-missing",
+        },
         // A transfer limit keeps the Item from that branch, so another may serve.
         HoldRefused::UnknownBranch
         | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
@@ -149,12 +161,15 @@ struct Record {
     items: Vec<HoldItemChoice>,
     /// Each Item of the record with its barcode, to place an Item hold.
     barcodes: Vec<(ItemId, Option<String>)>,
+    /// What the library lets and makes the patron say about the days.
+    days: HoldDaysRules,
 }
 
 fn read_record(
     state: &AppState,
     patron: &PatronIdentity,
     id: InstanceId,
+    days: HoldDaysRules,
 ) -> Result<Option<Record>, ()> {
     let catalog = &*state.inner.opac.catalog;
     let sight = crate::opac_rules::sight_of(state, Some(patron.id));
@@ -207,6 +222,7 @@ fn read_record(
                 name: branch.name,
             })
             .collect(),
+        days,
     }))
 }
 
@@ -229,13 +245,20 @@ pub(crate) fn suggested_record(
     holds: &[PatronHold],
     id: InstanceId,
 ) -> Result<Option<SuggestedRecord>, ()> {
-    let Some(record) = read_record(state, patron, id)? else {
+    let policy = match &state.circulation_settings {
+        Some(settings) => settings.policy_in_force().map_err(drop)?,
+        None => CirculationPolicy::koha_defaults(),
+    };
+    let days = policy.hold_days(HoldPlacer::Patron);
+    let Some(record) = read_record(state, patron, id, days)? else {
         return Ok(None);
     };
     if holds.iter().any(|hold| hold.instance == id) {
         return Ok(Some(SuggestedRecord::Waiting));
     }
-    let open = state.loans.is_some() && record.any_item && record.barcode.is_some();
+    // One press names no day, so a library that asks for one has the form instead.
+    let asks_day = days.start_required || days.end_required;
+    let open = state.loans.is_some() && record.any_item && record.barcode.is_some() && !asks_day;
     let own = record.pickups.into_iter().find(|pickup| pickup.selected);
     Ok(Some(match own.filter(|_| open) {
         Some(pickup) => SuggestedRecord::MayHold(pickup),
@@ -273,9 +296,11 @@ fn form_page(
     session: &Live<PatronIdentity>,
     id: InstanceId,
     record: Record,
-    error: Option<&'static str>,
+    refused: Option<(&'static str, TypedDays)>,
 ) -> Response {
     let t = &state.inner.i18n;
+    let (error, typed) = refused.unzip();
+    let typed = typed.unwrap_or_default();
     no_store(render(&OpacHoldForm {
         t,
         csrf: &session.csrf,
@@ -286,6 +311,15 @@ fn form_page(
         any_item: record.any_item,
         items: record.items,
         error: error.map(|key| t.get(key)),
+        today: now(state).date().to_string(),
+        first_day: record.days.may_start_later.then_some(HoldDayField {
+            required: record.days.start_required,
+            typed: typed.first,
+        }),
+        last_day: HoldDayField {
+            required: record.days.end_required,
+            typed: typed.last,
+        },
     }))
 }
 
@@ -294,10 +328,15 @@ async fn opened(
     session: &Live<PatronIdentity>,
     id: i64,
 ) -> Result<Record, Response> {
+    let policy = crate::policy_in_force::read(state)
+        .await
+        .map_err(IntoResponse::into_response)?;
+    let days = policy.hold_days(HoldPlacer::Patron);
     let worker = state.clone();
     let identity = session.identity.clone();
-    match tokio::task::spawn_blocking(move || read_record(&worker, &identity, InstanceId(id))).await
-    {
+    let read =
+        tokio::task::spawn_blocking(move || read_record(&worker, &identity, InstanceId(id), days));
+    match read.await {
         Ok(Ok(Some(record))) => Ok(record),
         Ok(Ok(None)) => Err(StatusCode::NOT_FOUND.into_response()),
         Ok(Err(())) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
@@ -330,6 +369,30 @@ struct HoldFields {
     /// The Item chosen; empty or absent for the next Item available.
     #[serde(default)]
     item: String,
+    /// The last day the patron still wants it; empty or absent for none (holds.md, item 9a).
+    #[serde(default)]
+    last_day: String,
+    /// The day the hold enters the queue; empty or absent for today (holds.md, item 3b).
+    #[serde(default)]
+    first_day: String,
+}
+
+/// The days as typed, kept when the hold was refused.
+#[derive(Default)]
+struct TypedDays {
+    first: String,
+    last: String,
+}
+
+impl TypedDays {
+    /// Both days, each empty for none; `None` when one is no date.
+    fn read(&self) -> Option<(Option<Date>, Option<Date>)> {
+        let day = |typed: &str| match typed {
+            "" => Some(None),
+            typed => typed.parse::<Date>().ok().map(Some),
+        };
+        Some((day(&self.first)?, day(&self.last)?))
+    }
 }
 
 /// `POST /conta/reservar/{id}`: the patron holds the record (spec, items 21 and 22).
@@ -352,6 +415,13 @@ async fn place_hold(
         Ok(record) => record,
         Err(response) => return response,
     };
+    let typed = TypedDays {
+        first: form.first_day.trim().to_owned(),
+        last: form.last_day.trim().to_owned(),
+    };
+    let Some((from, until)) = typed.read() else {
+        return (StatusCode::BAD_REQUEST, "invalid date").into_response();
+    };
     let asked = match form.item.trim() {
         "" => record
             .barcode
@@ -367,20 +437,28 @@ async fn place_hold(
         }),
     };
     let Some((barcode, level)) = asked else {
-        return refused_form(&state, &session, id, record, "opac-hold-unavailable");
+        return refused_form(
+            &state,
+            &session,
+            id,
+            record,
+            ("opac-hold-unavailable", typed),
+        );
     };
     let command = CirculationCommand::PlaceHold(HoldRequest {
         patron: session.identity.id,
         barcode,
         level,
         pickup: BranchId(form.pickup),
+        from,
+        until,
         at: now(&state),
         by_patron: true,
     });
     match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
         Ok(Ok(_)) => Redirect::to("/conta?aviso=reserva#holds-title").into_response(),
         Ok(Err(CirculationDeskError::Refused(CirculationRefusal::Hold(refusal)))) => {
-            refused_form(&state, &session, id, record, refusal_key(&refusal))
+            refused_form(&state, &session, id, record, (refusal_key(&refusal), typed))
         }
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
@@ -391,9 +469,9 @@ fn refused_form(
     session: &Live<PatronIdentity>,
     id: i64,
     record: Record,
-    key: &'static str,
+    why: (&'static str, TypedDays),
 ) -> Response {
-    let mut response = form_page(state, session, InstanceId(id), record, Some(key));
+    let mut response = form_page(state, session, InstanceId(id), record, Some(why));
     *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     response
 }

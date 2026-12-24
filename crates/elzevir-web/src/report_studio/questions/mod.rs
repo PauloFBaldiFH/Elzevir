@@ -5,6 +5,7 @@
 mod asked;
 pub(super) mod files;
 mod numbers;
+mod sending;
 
 use std::sync::Arc;
 
@@ -13,7 +14,7 @@ use axum::extract::{Form, Path, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::compiler::{CompileError, Filled, Given};
-use elzevir_app::reports::definition::{self, Checked};
+use elzevir_app::reports::definition::{self, Checked, Named};
 use elzevir_app::reports::questions::Mistake;
 use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
 use elzevir_app::reports::sql::{self, SqlError};
@@ -239,6 +240,16 @@ struct Opened {
     questions: Questions,
 }
 
+/// The key of what a report of version 1 calls something the names of its lists do not say.
+pub(super) const fn word(named: Named) -> &'static str {
+    match named {
+        Named::Column(field) => field.dictionary_entry().1,
+        Named::From => "studio-ready-from",
+        Named::To => "studio-ready-to",
+        Named::Since => "studio-ready-since",
+    }
+}
+
 async fn open(
     state: &AppState,
     headers: &HeaderMap,
@@ -265,7 +276,9 @@ async fn open(
                 (sql::Query::read(&draft.body).ok()).map(|query| Runs::Sql(Arc::new(query)))
             }
             "blocks" => {
-                (definition::open(&draft.body).ok()).map(|report| Runs::Blocks(Arc::new(report)))
+                let written = |named| Some(words.inner.i18n.get(word(named)));
+                (definition::open_in(&draft.body, &written).ok())
+                    .map(|report| Runs::Blocks(Arc::new(report)))
             }
             _ => None,
         };
@@ -298,7 +311,7 @@ async fn open(
             can_export: account.permissions.contains(&Permission::ReportExport),
             reader,
             report,
-            blocks: super::editor::in_blocks(&draft.mode, &draft.body),
+            blocks: super::editor::in_blocks(&state.inner.i18n, &draft.mode, &draft.body),
             name: draft.name,
         },
         saved,
@@ -400,6 +413,20 @@ async fn answer(
         }
         return file;
     }
+    if let Some(to) = field(sending::TO).filter(|_| matches!(saved, Saved::List)) {
+        let to = match opened.destination(&state, to) {
+            Ok(to) => to,
+            Err(refused) => return refuse(refused),
+        };
+        let listed = match opened.running.listed(&state, answers, view).await {
+            Ok(listed) => listed,
+            Err(stopped) => return refuse(stopped.words(t)),
+        };
+        if !(opened.record(Operation::Browse, None, &listed.personal)).await {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
+        return opened.sent(&state, to, &listed);
+    }
     match opened.running.run(&state, answers, view).await {
         Ok((_, page)) if !opened.record(Operation::Browse, None, &page.personal).await => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
@@ -500,6 +527,7 @@ impl Opened {
                 };
                 let mut shown = self.running.report.shown(t, view, *page, answers, file);
                 shown.carried.clone_from(&carried);
+                self.offer(state, &mut shown);
                 if let (Some(numbers), Some(blocks)) = (numbers, &self.running.blocks) {
                     numbers.place(t, &self.running.name, blocks, &mut shown);
                 }

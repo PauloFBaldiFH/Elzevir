@@ -47,6 +47,7 @@ const RESERVES: &[&str] = &[
     "itemnumber",
     "waitingdate",
     "expirationdate",
+    "patron_expiration_date",
     "suspend",
     "suspend_until",
     "item_level_hold",

@@ -849,6 +849,7 @@ struct Beside {
     on_site: bool,
     may_discharge: bool,
     default_pickup: HoldPickup,
+    hold_later: bool,
     desks: Vec<DeskOption>,
     messages: Option<MessagesPanel>,
     loans: Vec<elzevir_web_templates::LoanLine>,
@@ -876,13 +877,14 @@ async fn beside(
 ) -> Result<Beside, Response> {
     let id = patron.id;
     // Only the choices asked for are kept: the whole policy would live through every wait below.
-    let (on_site, discharges, default_pickup) = crate::policy_in_force::read(state)
+    let (on_site, discharges, default_pickup, hold_later) = crate::policy_in_force::read(state)
         .await
         .map(|policy| {
             (
                 policy.on_site_checkouts().value,
                 policy.use_discharge().value,
                 policy.default_pickup().value,
+                policy.holds_for_later_day().value,
             )
         })
         .map_err(IntoResponse::into_response)?;
@@ -898,6 +900,7 @@ async fn beside(
         on_site,
         may_discharge: crate::discharges::offered(state, session, discharges),
         default_pickup,
+        hold_later,
         desks,
         messages,
         loans,
@@ -908,6 +911,10 @@ async fn beside(
     })
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one line for each field of the record"
+)]
 pub(crate) async fn page(
     state: &AppState,
     session: &ActiveSession,
@@ -1003,6 +1010,7 @@ pub(crate) async fn page(
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons.into_iter().map(by_id_and_name).collect(),
         may_hold,
+        hold_later: beside.hold_later,
         pickup_of_item: crate::patron_holds::pickup_of_item(beside.default_pickup)
             .map(|(value, name)| (value, t.get(name))),
         sent_notices: beside.sent_notices,
