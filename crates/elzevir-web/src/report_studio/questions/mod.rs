@@ -3,6 +3,7 @@
 //! (docs/specs/operations/reports.md, "Report questions" and "Report run").
 
 pub(super) mod files;
+mod numbers;
 
 use std::sync::Arc;
 
@@ -25,6 +26,8 @@ use elzevir_web_templates::{
     CsvOptions, I18n, ReportAnswer, ReportQuestion, ReportRun, ReportRunLines,
 };
 
+pub(super) use numbers::{LIST, open as open_number};
+
 use super::lines::View;
 use super::{access, lines, statement};
 use crate::budgets::decimal_mark;
@@ -45,6 +48,8 @@ pub(super) enum Saved {
     Own(i64),
     Received(i64, i64),
     Unsaved,
+    /// The rows of a number of another report.
+    List,
 }
 
 impl Saved {
@@ -55,7 +60,13 @@ impl Saved {
                 format!("/equipe/relatorios/estudio/recebido/{id}/{revision}")
             }
             Self::Unsaved => TRY.to_owned(),
+            Self::List => LIST.to_owned(),
         }
+    }
+
+    /// Whether it comes in the form, and not from the library.
+    const fn is_sent(self) -> bool {
+        matches!(self, Self::Unsaved | Self::List)
     }
 
     /// The report, when the account may still open one of its kind.
@@ -68,7 +79,7 @@ impl Saved {
         match self {
             Self::Own(id) => reader.draft(by, id, sql),
             Self::Received(id, revision) => reader.received_draft(by, id, revision),
-            Self::Unsaved => Ok(None),
+            Self::Unsaved | Self::List => Ok(None),
         }
     }
 }
@@ -130,6 +141,8 @@ pub(super) struct Running {
     pub(super) report: Runs,
     /// Its title, which a file is named after.
     pub(super) name: String,
+    /// It as the page of the blocks has it. Nothing for a statement.
+    pub(super) blocks: Option<String>,
 }
 
 /// What a report is written in, ready to run.
@@ -283,7 +296,7 @@ async fn open(
         return Err(match saved {
             Saved::Own(_) => Box::new(Redirect::to(&editor).into_response()),
             Saved::Received(..) => refuse(StatusCode::NOT_FOUND),
-            Saved::Unsaved => refuse(StatusCode::UNPROCESSABLE_ENTITY),
+            Saved::Unsaved | Saved::List => refuse(StatusCode::UNPROCESSABLE_ENTITY),
         });
     };
     let t = &state.inner.i18n;
@@ -298,6 +311,7 @@ async fn open(
             can_export: account.permissions.contains(&Permission::ReportExport),
             reader,
             report,
+            blocks: super::editor::in_blocks(&draft.mode, &draft.body),
             name: draft.name,
         },
         saved,
@@ -357,9 +371,11 @@ async fn answer(
     form: Result<Form<Typed>, FormRejection>,
 ) -> Response {
     let unsaved = match (saved, &form) {
-        (Saved::Unsaved, Ok(Form(typed))) => Some(written(&state.inner.i18n, typed)),
+        (Saved::Unsaved | Saved::List, Ok(Form(typed))) => Some(written(&state.inner.i18n, typed)),
         // The definition is in the form that could not be read.
-        (Saved::Unsaved, Err(rejection)) => return rejection.status().into_response(),
+        (Saved::Unsaved | Saved::List, Err(rejection)) => {
+            return rejection.status().into_response();
+        }
         _ => None,
     };
     let opened = match open(&state, &headers, saved, unsaved).await {
@@ -378,6 +394,12 @@ async fn answer(
     let token = values(&typed, "csrf").next().unwrap_or_default();
     if !tokens_match(&opened.session.csrf, token) {
         return StatusCode::FORBIDDEN.into_response();
+    }
+    if matches!(saved, Saved::List)
+        && let Some(why) = values(&typed, numbers::REFUSED).next()
+    {
+        let refusal = Outcome::Refused(why.to_owned());
+        return opened.page(&state, StatusCode::UNPROCESSABLE_ENTITY, &typed, refusal);
     }
     // The answers come from elsewhere, for the person to check before anything runs.
     if values(&typed, "fill").next().is_some() {
@@ -400,7 +422,7 @@ async fn answer(
     let field = |name| values(&typed, name).next();
     let view = View::read(field);
     let refuse = |(status, why)| opened.page(&state, status, &typed, Outcome::Refused(why));
-    if let Some(format) = field("format").filter(|_| !matches!(saved, Saved::Unsaved)) {
+    if let Some(format) = field("format").filter(|_| !saved.is_sent()) {
         let Some(format) = files::Format::named(format, &files::csv_options(t, &typed)) else {
             return StatusCode::BAD_REQUEST.into_response();
         };
@@ -495,9 +517,9 @@ impl Opened {
                     report_id,
                     revision: self.revision,
                 }),
-                Saved::Received(..) | Saved::Unsaved => None,
+                Saved::Received(..) | Saved::Unsaved | Saved::List => None,
             },
-            unsaved: matches!(self.saved, Saved::Unsaved),
+            unsaved: self.saved.is_sent(),
             patron_fields: personal.iter().map(|&name| name.to_owned()).collect(),
         };
         let recorded: Result<Result<(), PreviewError>, _> =
@@ -514,19 +536,32 @@ impl Opened {
     ) -> Response {
         let t = &state.inner.i18n;
         let part = matches!(self.saved, Saved::Unsaved);
+        let carried = if matches!(self.saved, Saved::List) {
+            numbers::carried(typed)
+        } else {
+            Vec::new()
+        };
         let (mistakes, refusal, result) = match outcome {
             Outcome::NotAsked => (Vec::new(), None, None),
             Outcome::Mistaken(mistakes) => (mistakes, None, None),
             Outcome::Refused(why) => (Vec::new(), Some(why), None),
-            Outcome::Ran(view, page) => {
+            Outcome::Ran(view, mut page) => {
                 // A file is of a report that is saved.
-                let file = (self.running.can_export && !part).then(|| files::csv_options(t, typed));
-                let answers = typed
-                    .iter()
+                let file = (self.running.can_export && !self.saved.is_sent())
+                    .then(|| files::csv_options(t, typed));
+                let answers = (typed.iter())
                     .filter(|(name, _)| name.starts_with("q."))
                     .cloned()
                     .collect();
-                let shown = self.running.report.shown(t, view, page, answers, file);
+                let numbers = match &self.running.report {
+                    Runs::Blocks(report) => numbers::Numbers::of(report, &mut page),
+                    Runs::Sql(_) => None,
+                };
+                let mut shown = self.running.report.shown(t, view, page, answers, file);
+                shown.carried.clone_from(&carried);
+                if let (Some(numbers), Some(blocks)) = (numbers, &self.running.blocks) {
+                    numbers.place(t, &self.running.name, blocks, &mut shown);
+                }
                 (Vec::new(), None, Some(shown))
             }
         };
@@ -556,11 +591,14 @@ impl Opened {
             action: &self.saved.address(),
             history: match self.saved {
                 Saved::Own(id) => Some(id),
-                Saved::Received(..) | Saved::Unsaved => None,
+                Saved::Received(..) | Saved::Unsaved | Saved::List => None,
             },
             sql: matches!(self.running.report, Runs::Sql(_)),
             received: matches!(self.saved, Saved::Received(..)),
             part,
+            about: matches!(self.saved, Saved::List)
+                .then(|| values(typed, numbers::ABOUT).next().unwrap_or_default()),
+            carried,
             questions,
             refusal,
             result,

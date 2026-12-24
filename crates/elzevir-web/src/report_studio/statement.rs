@@ -368,6 +368,7 @@ async fn run(
 ) -> Response {
     let t = &state.inner.i18n;
     let running = Running {
+        blocks: None,
         operator: account.id,
         can_export: account.permissions.contains(&Permission::ReportExport),
         reader: Arc::clone(&reader),

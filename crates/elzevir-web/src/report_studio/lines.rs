@@ -18,7 +18,9 @@ use elzevir_app::transfers::TransferWhy;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
-use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunChart, ReportRunLines};
+use elzevir_web_templates::{
+    CsvOptions, I18n, ReportCell, ReportHeading, ReportRunChart, ReportRunLines,
+};
 use jiff::civil::{Date, DateTime};
 
 use crate::circulation::money;
@@ -411,20 +413,24 @@ pub(super) fn shown(
             &[("total", total), ("page", view.page), ("pages", pages)],
         ),
     };
-    let written = |line: Vec<Option<Cell>>| -> Vec<String> {
+    let written = |line: Vec<Option<Cell>>| -> Vec<ReportCell> {
         line.into_iter()
             .zip(&headings)
             .map(|(cell, heading)| cell.map_or_else(String::new, |cell| heading.cell(t, cell)))
+            .map(|text| ReportCell { text, opens: None })
             .collect()
     };
     let lines = page.lines.into_iter().map(written).collect();
     let mut totals = page.totals.map_or_else(Vec::new, written);
-    if let Some(empty) = totals.iter_mut().find(|cell| cell.is_empty()) {
-        *empty = t.get("studio-run-totals");
+    if let Some(empty) = totals.iter_mut().find(|cell| cell.text.is_empty()) {
+        empty.text = t.get("studio-run-totals");
     }
     ReportRunLines {
         count,
         chart: None,
+        opens: None,
+        apart: None,
+        carried: Vec::new(),
         branches: page.branches.map(|names| branches(t, &names)),
         lines,
         totals,

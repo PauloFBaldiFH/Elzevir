@@ -10,11 +10,16 @@
 <a href="/equipe/relatorios/estudio/{{ id }}/historico">{{ t.get("studio-history") }}</a>{% endif %}
 {% if received %}<a href="{{ action }}?copy=true">{{ t.get("studio-copy") }}</a>{% endif %}</nav>
 <h1>{{ name }}</h1>
+{% if let Some(about) = about %}{% if !about.is_empty() %}<p id="report-about">{{ about }}</p>{% endif %}
+<form method="post" action="/equipe/relatorios/estudio/montar"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="check" value="true"><input type="hidden" name="revision" value="0">
+{% for (name, value) in carried %}{% if name != "about" %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endif %}{% endfor %}
+<button>{{ t.get("studio-number-blocks") }}</button></form>{% endif %}
 {% if let Some(refusal) = refusal %}<p class="codes-alert codes-refused" role="alert" tabindex="-1" autofocus>{{ refusal }}</p>{% endif %}
 {% block asked %}{% if part %}{% if let Some(refusal) = refusal %}<p class="codes-alert codes-refused" tabindex="-1" autofocus>{{ refusal }}</p>{% endif %}
 {% if result.is_none() && refusal.is_none() && !questions.is_empty() %}<p>{{ t.get("studio-try-answer") }}</p>{% endif %}{% endif %}
-{% if !part || !questions.is_empty() %}<form method="post" action="{{ action }}" class="report-questions">
+{% if (!part && about.is_none()) || !questions.is_empty() %}<form method="post" action="{{ action }}" class="report-questions">
 <input type="hidden" name="csrf" value="{{ csrf }}">
+{% for (name, value) in carried %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
 {% for q in questions %}
 {% match q.input %}
 {% when ReportAnswer::Any(options) %}
