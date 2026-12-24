@@ -6,6 +6,7 @@ use elzevir_app::notice_center::FailedBecause;
 use elzevir_app::notices::NoticeId;
 use elzevir_app::system_health::{
     ChannelNotices, FAILURES_IN_A_ROW, HealthUnread, IndexName, StoredHealth, WaitingChanges,
+    WriteQueue,
 };
 use elzevir_domain::notice::Transport;
 use elzevir_domain::patron::PatronId;
@@ -169,6 +170,26 @@ impl StoredHealth for ElzevirStore {
             })
             .map(|at| at.flatten().and_then(|at| at.parse().ok()))
             .map_err(|_: rusqlite::Error| HealthUnread)
+    }
+
+    fn write_queue(&self, since: Date) -> Result<WriteQueue, HealthUnread> {
+        let watch = self.queue();
+        // Before the table: what is written down in between is counted twice for a moment,
+        // and never left out.
+        let unwritten = watch.unwritten();
+        let mut refusals = self
+            .readers()
+            .read(|connection| crate::write_refusals::since(connection, since))
+            .map_err(|_: rusqlite::Error| HealthUnread)?;
+        refusals.refused = refusals.refused.saturating_add(unwritten);
+        if unwritten > 0 {
+            refusals.last = None;
+        }
+        Ok(WriteQueue {
+            capacity: watch.capacity(),
+            peak: watch.peak(),
+            refusals,
+        })
     }
 
     fn database_size(&self) -> Result<u64, HealthUnread> {

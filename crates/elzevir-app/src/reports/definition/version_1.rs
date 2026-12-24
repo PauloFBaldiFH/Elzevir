@@ -97,6 +97,7 @@ pub fn convert(old: &studio::Definition) -> Result<Definition, Unconverted> {
             order: Vec::new(),
             keep: None,
             totals: false,
+            chart: None,
         }),
     };
     let mut asks = false;

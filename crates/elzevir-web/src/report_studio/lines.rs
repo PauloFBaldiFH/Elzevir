@@ -19,7 +19,7 @@ use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, Wor
 use elzevir_domain::notice::Transport;
 use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_domain::serial::receiving::IssueState;
-use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
+use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunChart, ReportRunLines};
 use jiff::civil::{Date, DateTime};
 
 use crate::circulation::money;
@@ -361,6 +361,20 @@ pub(super) fn sortable(report: &Checked) -> usize {
     }
 }
 
+/// The chart its author asked for, over the first lines of the report.
+pub(super) fn chart(
+    t: &I18n,
+    report: &Checked,
+    headings: &[Heading],
+    page: &mut ReportPage,
+) -> Option<ReportRunChart> {
+    let Show::Summary(summary) = &report.definition().show else {
+        return None;
+    };
+    let drawn = std::mem::take(&mut page.drawn);
+    super::chart::drawn(t, summary, summary.chart?, headings, drawn, page.total)
+}
+
 /// A page with its headings, of which the first ones can be sorted by.
 pub(super) fn shown(
     t: &I18n,
@@ -381,9 +395,7 @@ pub(super) fn shown(
     let written = |line: Vec<Option<Cell>>| -> Vec<String> {
         line.into_iter()
             .zip(&headings)
-            .map(|(cell, heading)| {
-                cell.map_or_else(String::new, |cell| heading.holds.write(t, cell))
-            })
+            .map(|(cell, heading)| cell.map_or_else(String::new, |cell| heading.cell(t, cell)))
             .collect()
     };
     let lines = page.lines.into_iter().map(written).collect();
@@ -393,6 +405,7 @@ pub(super) fn shown(
     }
     ReportRunLines {
         count,
+        chart: None,
         branches: page.branches.map(|names| branches(t, &names)),
         lines,
         totals,
@@ -512,11 +525,16 @@ pub(super) fn measuring<F>(t: &I18n, of: &Measurement<F>, name: &str) -> String 
     t.get_with(key, "field", name)
 }
 
-fn decimal(t: &I18n, number: f64) -> String {
+pub(super) fn decimal(t: &I18n, number: f64) -> String {
     format!("{number:.2}").replace('.', &t.get("money-decimal-separator"))
 }
 
 impl Heading {
+    /// A cell of this column on the page.
+    pub(super) fn cell(&self, t: &I18n, cell: Cell) -> String {
+        self.holds.write(t, cell)
+    }
+
     /// A cell of this column in a file: the words of the screen, but a day and a number as a
     /// program reads them.
     pub(super) fn file_cell(&self, t: &I18n, cell: Option<Cell>) -> FileCell {

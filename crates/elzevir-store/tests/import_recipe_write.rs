@@ -171,6 +171,23 @@ impl Library {
         rusqlite::Connection::open(self.dir.path().join("elzevir.db")).unwrap()
     }
 
+    /// Each numbered import and what it keeps (undoing-an-import.md, items 2 and 7).
+    fn imports(&self) -> Vec<String> {
+        self.db()
+            .prepare(
+                "SELECT b.id || ': ' || b.changed || ' of ' || b.asked
+                        || iif(b.finished_at IS NULL, ', going on, ', ', ended, ')
+                        || sum(r.created) || ' created, ' || sum(NOT r.created) || ' noted'
+                 FROM operation_batches b JOIN import_batch_rows r ON r.batch_id = b.id
+                 GROUP BY b.id ORDER BY b.id",
+            )
+            .unwrap()
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+
     fn write(&self, page: Page) -> Result<WriteOutput, String> {
         self.store
             .submit_as(self.operator.0, WriteCommand::ImportRecipe(Box::new(page)))
@@ -329,6 +346,11 @@ fn another_origin_matches_by_isbn_and_keeps_the_stored_record() {
         )
         .unwrap();
     assert_eq!(review.counts.imported, 2);
+    assert_eq!(
+        library.imports().last().map(String::as_str),
+        Some("2: 2 of 2, ended, 0 created, 2 noted"),
+        "giving a stored record the number it has there is what this import did"
+    );
 
     let create = Choice {
         on_match: OnMatch::Create,
@@ -464,6 +486,7 @@ fn each_page_keeps_its_source_rows_under_one_activity() {
             .unwrap();
         assert_eq!(ended.is_some(), end == 2, "only the last page ends it");
     }
+    assert_eq!(library.imports(), ["1: 2 of 2, ended, 4 created, 0 noted"]);
 
     let db = library.db();
     let (activities, staff): (i64, Option<i64>) = db

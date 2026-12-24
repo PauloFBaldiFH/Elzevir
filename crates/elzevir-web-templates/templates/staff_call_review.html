@@ -1,0 +1,70 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("call-review-title") }}{% endblock %}
+{% macro table(rows, left) %}
+  <div class="item-batch-scroll">
+  <table class="currency-table item-batch-table" aria-labelledby="{% if left %}call-review-left{% else %}call-review-changes{% endif %}">
+    <thead><tr>
+      <th scope="col">{{ t.get("item-batches-barcode") }}</th>
+      <th scope="col">{{ t.get("item-batches-item-title") }}</th>
+      <th scope="col">{{ t.get("item-batches-branch") }}</th>
+      <th scope="col">{{ t.get("call-audit-saved") }}</th>
+      <th scope="col">{{ t.get("call-audit-proposed") }}</th>
+      {% if left %}<th scope="col">{{ t.get("call-audit-reason") }}</th>{% endif %}
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+    <tr>
+      <th scope="row"><span class="currency-code">{{ row.barcode }}</span></th>
+      <td>{{ row.title }}</td>
+      <td>{{ row.branch }}</td>
+      <td><span class="currency-code">{{ row.before }}</span></td>
+      <td{% if !left %} class="call-new"{% endif %}><span class="currency-code">{{ row.after }}</span></td>
+      {% if left %}<td>{{ row.reason }}</td>{% endif %}
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endmacro %}
+{% block content %}
+<div class="item-batches call-audit">
+<h1>{{ t.get("call-review-title") }}</h1>
+<p class="form-hint">{{ t.get("call-review-intro") }}</p>
+<form method="post" action="/equipe/acervo/exemplares/lote/conferencia" class="call-review-back">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="kind" value="{% if numbers %}numbers{% else %}barcodes{% endif %}">
+  <input type="hidden" name="list" value="{{ list }}">
+  <input type="hidden" name="profile" value="{{ profile }}">
+  <input type="hidden" name="show" value="{{ show }}">
+  <button type="submit" class="quiet">{{ t.get("call-review-back") }}</button>
+</form>
+{% if let Some(text) = refused %}<p class="codes-alert codes-refused" role="alert">{{ text }}</p>{% endif %}
+{% if reviewed %}
+<section class="item-batch-report" aria-labelledby="call-review-changes">
+  <h2 id="call-review-changes">{{ t.get_numbers("call-review-changes", [("count", changes.len() as u64)]) }}</h2>
+  {% if !changes.is_empty() %}
+  {% call table(changes, false) %}{% endcall %}
+  <form method="post" action="/equipe/acervo/exemplares/numeros/revisao" class="call-review-confirm">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="kind" value="{% if numbers %}numbers{% else %}barcodes{% endif %}">
+    <input type="hidden" name="list" value="{{ list }}">
+    <input type="hidden" name="profile" value="{{ profile }}">
+    <input type="hidden" name="show" value="{{ show }}">
+    <input type="hidden" name="seen" value="{{ seen }}">
+    {% for item in picked %}<input type="hidden" name="item" value="{{ item }}">{% endfor %}
+    <p class="form-hint" id="call-review-hint">{{ t.get("call-review-hint") }}</p>
+    <button type="submit" aria-describedby="call-review-hint">{{ t.get_numbers("call-review-do", [("count", changes.len() as u64)]) }}</button>
+  </form>
+  {% endif %}
+</section>
+{% if !left.is_empty() %}
+<section class="item-batch-report" aria-labelledby="call-review-left">
+  <h2 id="call-review-left">{{ t.get_numbers("call-review-left", [("count", left.len() as u64)]) }}</h2>
+  {% call table(left, true) %}{% endcall %}
+</section>
+{% endif %}
+{% if gone > 0 %}<p>{{ t.get_numbers("call-review-gone", [("count", gone)]) }}</p>{% endif %}
+{% if !pin.is_empty() %}<p class="form-hint">{{ t.get_with("call-audit-pin", "mark", pin) }}</p>{% endif %}
+{% endif %}
+</div>
+{% endblock %}

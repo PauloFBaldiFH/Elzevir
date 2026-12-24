@@ -117,6 +117,7 @@ fn the_letters_that_translate_become_texts_and_the_library_s_own_stay() {
         .submit(WriteCommand::Circulation(
             CirculationCommand::SetNoticeText {
                 kind: NoticeTextKind::Order,
+                language: None,
                 text: Some(own.clone()),
             },
         ))
@@ -209,6 +210,7 @@ fn an_order_letter_brings_its_lines_block_when_the_library_has_no_text() {
         .submit(WriteCommand::Circulation(
             CirculationCommand::SetNoticeText {
                 kind: NoticeTextKind::Order,
+                language: None,
                 text: None,
             },
         ))
@@ -221,6 +223,7 @@ fn an_order_letter_brings_its_lines_block_when_the_library_has_no_text() {
             .submit(WriteCommand::Circulation(
                 CirculationCommand::SetNoticeText {
                     kind,
+                    language: None,
                     text: Some(text("Escrito depois", "Pelo pessoal.")),
                 },
             ))

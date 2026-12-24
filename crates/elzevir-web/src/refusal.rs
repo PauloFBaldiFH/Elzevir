@@ -15,7 +15,7 @@ use axum::{
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::staff_profiles::{StaffMember, StaffProfile};
-use elzevir_web_templates::{I18n, StaffNotFound, StaffRefusal};
+use elzevir_web_templates::{I18n, OpacBusy, StaffBusy, StaffNotFound, StaffRefusal};
 
 use crate::{AppState, session::ActiveSession, staff::current_session};
 
@@ -65,12 +65,13 @@ enum Wanted {
     Part,
 }
 
+/// Whether `path` is of the staff interface.
+fn of_the_staff(path: &str) -> bool {
+    path == "/equipe" || path.starts_with("/equipe/")
+}
+
 /// What kind of answer the request reads; `None` for one that reads no HTML.
-fn wanted(method: &Method, path: &str, headers: &HeaderMap) -> Option<Wanted> {
-    let staff = path == "/equipe" || path.starts_with("/equipe/");
-    if method != Method::GET || !staff {
-        return None;
-    }
+fn wanted(headers: &HeaderMap) -> Option<Wanted> {
     if headers.contains_key("hx-request") {
         return Some(Wanted::Part);
     }
@@ -83,26 +84,30 @@ fn wanted(method: &Method, path: &str, headers: &HeaderMap) -> Option<Wanted> {
         .then_some(Wanted::Page)
 }
 
-/// Fills an empty 403 or 404 answered to a signed-in staff member's `GET` with the page
-/// that explains it. The status stays; every other answer passes untouched.
+/// Fills an empty 403 or 404 answered to a signed-in staff member's `GET`, and an empty 503
+/// answered to anyone, with the page that explains it. The status stays; every other answer
+/// passes untouched.
 pub(crate) async fn explain(
     State(state): State<AppState>,
     request: Request,
     next: Next,
 ) -> Response {
     let path = request.uri().path().to_owned();
-    let wanted = wanted(request.method(), &path, request.headers());
+    let wanted = wanted(request.headers());
+    let explained = request.method() == Method::GET && of_the_staff(&path);
     let headers = request.headers().clone();
     let response = next.run(request).await;
     let status = response.status();
     let empty = response.body().size_hint().exact() == Some(0);
-    let (Some(wanted), true, true) = (
-        wanted,
-        empty,
-        status == StatusCode::FORBIDDEN || status == StatusCode::NOT_FOUND,
-    ) else {
+    let (Some(wanted), true) = (wanted, empty) else {
         return response;
     };
+    if status == StatusCode::SERVICE_UNAVAILABLE {
+        return busy(&state.inner.i18n, &path, &wanted).unwrap_or(response);
+    }
+    if !explained || !(status == StatusCode::FORBIDDEN || status == StatusCode::NOT_FOUND) {
+        return response;
+    }
     let Some(session) = current_session(&state, &headers) else {
         return response;
     };
@@ -128,6 +133,23 @@ pub(crate) async fn explain(
         // The bare status still tells the truth.
         Err(_) => response,
     }
+}
+
+/// What to do after the system did not finish: it does not say that nothing was recorded,
+/// because a 503 also answers a change whose end nobody saw
+/// (docs/specs/operations/system-health.md, item 16).
+fn busy(t: &I18n, path: &str, wanted: &Wanted) -> Option<Response> {
+    let html = match wanted {
+        Wanted::Page if of_the_staff(path) => StaffBusy { t }.render().ok()?,
+        Wanted::Page => OpacBusy { t }.render().ok()?,
+        Wanted::Part => alert(&format!(
+            "{} {}",
+            t.get("staff-busy-fact"),
+            t.get("staff-busy-check")
+        )),
+    };
+    let status = StatusCode::SERVICE_UNAVAILABLE;
+    Some((status, [(header::RETRY_AFTER, "5")], Html(html)).into_response())
 }
 
 /// One sentence as an alert paragraph, for a refused part of a page.
@@ -261,11 +283,12 @@ async fn profiles(state: &AppState) -> (Vec<StaffProfile>, Vec<StaffMember>) {
 
 #[cfg(test)]
 mod tests {
-    use axum::http::{HeaderMap, HeaderValue, Method, header};
+    use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
     use elzevir_app::staff::Permission;
     use elzevir_app::staff_profiles::{ProfileId, StaffProfile};
+    use elzevir_web_templates::I18n;
 
-    use super::{Wanted, holders, quoted, wanted};
+    use super::{Wanted, busy, holders, of_the_staff, quoted, wanted};
 
     fn accepting(accept: &'static str) -> HeaderMap {
         let mut headers = HeaderMap::new();
@@ -274,28 +297,39 @@ mod tests {
     }
 
     #[test]
-    fn only_a_staff_page_read_as_html_is_explained() {
+    fn only_what_reads_html_is_explained() {
         let browser = accepting("text/html,application/xhtml+xml;q=0.9,*/*;q=0.8");
-        assert!(matches!(
-            wanted(&Method::GET, "/equipe/admin/regras", &browser),
-            Some(Wanted::Page)
-        ));
-        assert!(matches!(
-            wanted(&Method::GET, "/equipe", &browser),
-            Some(Wanted::Page)
-        ));
-        assert!(wanted(&Method::GET, "/equipe/x", &HeaderMap::new()).is_none());
+        assert!(matches!(wanted(&browser), Some(Wanted::Page)));
+        assert!(wanted(&HeaderMap::new()).is_none());
+        assert!(wanted(&accepting("*/*")).is_none());
         let mut part = browser.clone();
         part.insert("hx-request", HeaderValue::from_static("true"));
-        assert!(matches!(
-            wanted(&Method::GET, "/equipe/leitores", &part),
-            Some(Wanted::Part)
-        ));
-        assert!(wanted(&Method::GET, "/equipe/x", &accepting("*/*")).is_none());
-        assert!(wanted(&Method::POST, "/equipe/admin/regras", &browser).is_none());
+        assert!(matches!(wanted(&part), Some(Wanted::Part)));
+        assert!(of_the_staff("/equipe") && of_the_staff("/equipe/admin/regras"));
         // The OPAC and an address that only starts like the staff's are not the staff's.
-        assert!(wanted(&Method::GET, "/record/1", &browser).is_none());
-        assert!(wanted(&Method::GET, "/equipes", &browser).is_none());
+        assert!(!of_the_staff("/record/1") && !of_the_staff("/equipes"));
+    }
+
+    #[test]
+    fn a_request_the_system_did_not_finish_says_what_to_do() {
+        let t = I18n::english().unwrap();
+        for (path, wanted, next) in [
+            ("/equipe/circulacao", Wanted::Page, "looks after the server"),
+            ("/conta", Wanted::Page, "tell the library"),
+            ("/equipe/circulacao", Wanted::Part, "role=\"alert\""),
+        ] {
+            let answer = busy(&t, path, &wanted).unwrap();
+            assert_eq!(answer.status(), StatusCode::SERVICE_UNAVAILABLE);
+            assert_eq!(answer.headers()[header::RETRY_AFTER], "5");
+            let body = tokio::runtime::Builder::new_current_thread()
+                .build()
+                .unwrap()
+                .block_on(axum::body::to_bytes(answer.into_body(), usize::MAX))
+                .unwrap();
+            let body = String::from_utf8(body.to_vec()).unwrap();
+            assert!(body.contains("see whether it was recorded"), "{body}");
+            assert!(body.contains(next), "{body}");
+        }
     }
 
     #[test]

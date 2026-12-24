@@ -579,6 +579,7 @@ mod tests {
         use crate::patrons::{PatronFields, ReadingHistory};
 
         let patron = Patron {
+            notice_language: None,
             id: elzevir_domain::patron::PatronId(1),
             row_version: 1,
             fields: PatronFields {

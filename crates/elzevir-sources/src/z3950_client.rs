@@ -10,7 +10,7 @@ use elzevir_app::drafts::{DraftField, ReceivedRecord, SourceOutcome, is_unimarc}
 use elzevir_app::server_test::TestStep;
 use elzevir_app::source_health::Sign;
 use elzevir_app::source_search::{NoAnswer, limit_of};
-use elzevir_app::source_servers::{QuerySettings, RecordCharset, RecordSyntax};
+use elzevir_app::source_servers::{QuerySettings, RecordCharset, RecordSyntax, is_public};
 use elzevir_app::unimarc::UnimarcCharset;
 use elzevir_marc::{Field, Limits, Record, RecordRef, marc8_to_utf8};
 
@@ -41,6 +41,8 @@ pub struct Z3950Server {
     pub charset: RecordCharset,
     /// The attributes it is asked with.
     pub query: QuerySettings,
+    /// Whether it may be on the library's own network.
+    pub own_network: bool,
     /// Who it is told is asking.
     pub credentials: Credentials,
     /// How long the whole conversation may take.
@@ -136,9 +138,24 @@ fn dial<D: Dialer>(
     let addresses = dialer
         .resolve(&server.host, server.port, by(TestStep::Name, deadline))
         .map_err(failed(TestStep::Name))?;
+    let addresses = allowed(addresses, server.own_network).ok_or(NoAnswer::NotPublic)?;
     dialer
         .connect(&addresses, by(TestStep::Connection, deadline), deadline)
         .map_err(failed(TestStep::Connection))
+}
+
+/// The `addresses` a server may be asked at: the public ones, or all of them for one that may
+/// be on the library's own network (item 22). `None` when it has addresses and none of them
+/// may be used.
+pub(crate) fn allowed(addresses: Vec<SocketAddr>, own_network: bool) -> Option<Vec<SocketAddr>> {
+    if own_network || addresses.is_empty() {
+        return Some(addresses);
+    }
+    let public: Vec<SocketAddr> = addresses
+        .into_iter()
+        .filter(|address| is_public(address.ip()))
+        .collect();
+    (!public.is_empty()).then_some(public)
 }
 
 /// When `step`, starting now, has to end in a conversation that ends at `deadline`.
