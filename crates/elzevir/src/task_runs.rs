@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::staff::StaffId;
 use elzevir_app::tasks::{Task, TaskCommand, TaskEnd, TaskOutput, TaskRefusal};
 use elzevir_store::{CommandFailed, ElzevirStore};
 use jiff::{SignedDuration, Timestamp, Zoned};
@@ -20,6 +21,8 @@ pub(crate) enum Tried {
     Ran(TaskEnd),
     /// A daily task that was already done today; its work did not run.
     DoneToday,
+    /// The library turned it off, or never chose it; its work did not run.
+    Off,
     /// The history could not be written, so its work did not run; the next try is in an hour.
     NotBegun,
 }
@@ -52,19 +55,20 @@ impl Tasks {
     }
 
     /// Runs `work` as a run of `task` at `at`, in the library's time zone, unless it is a
-    /// daily task already done on that day.
+    /// daily task already done on that day. `staff` is who asked for it, when a person did.
     pub(crate) async fn run(
         &self,
         task: Task,
         at: &Zoned,
+        staff: Option<StaffId>,
         work: impl Future<Output = TaskEnd>,
     ) -> Tried {
-        let begin = TaskCommand::Begin {
-            task,
-            day: at.date(),
-            at: at.timestamp(),
+        let (day, now) = (at.date(), at.timestamp());
+        let begin = match staff {
+            None => TaskCommand::Begin { task, day, at: now },
+            Some(_) => TaskCommand::Ask { task, day, at: now },
         };
-        let run = match self.submit(begin).await {
+        let run = match self.submit(staff, begin).await {
             Ok(TaskOutput::Begun(run)) => run,
             Err(Some(TaskRefusal::DoneToday)) => return Tried::DoneToday,
             _ => {
@@ -83,18 +87,24 @@ impl Tasks {
                 .unwrap_or_else(|| at.timestamp()),
             end,
         };
-        if self.submit(finish).await.is_err() {
+        if self.submit(None, finish).await.is_err() {
             logging::emit(&self.instance, Event::TaskNotRecorded(Some(task)));
         }
         Tried::Ran(end)
     }
 
     /// Writes to the history; `Err(None)` when the writer could not.
-    async fn submit(&self, command: TaskCommand) -> Result<TaskOutput, Option<TaskRefusal>> {
-        let pending = self
-            .store
-            .submit(WriteCommand::Tasks(command))
-            .map_err(|_| None)?;
+    async fn submit(
+        &self,
+        staff: Option<StaffId>,
+        command: TaskCommand,
+    ) -> Result<TaskOutput, Option<TaskRefusal>> {
+        let command = WriteCommand::Tasks(command);
+        let pending = match staff {
+            None => self.store.submit(command),
+            Some(staff) => self.store.submit_as(staff.0, command),
+        }
+        .map_err(|_| None)?;
         match pending.outcome().await {
             Ok(WriteOutput::Tasks(output)) => Ok(output),
             Err(CommandFailed::Rejected(WriteRefusal::Tasks(refusal))) => Err(Some(refusal)),
@@ -144,26 +154,29 @@ mod tests {
         let task = Task::OverdueNotices;
         // The day that failed is tried again, and the day that was done is not.
         assert_eq!(
-            tasks.run(task, &morning, work(TaskEnd::FAILED)).await,
+            tasks.run(task, &morning, None, work(TaskEnd::FAILED)).await,
             Tried::Ran(TaskEnd::FAILED)
         );
         let done = TaskEnd::done(4);
         assert_eq!(
-            tasks.run(task, &morning, work(done)).await,
+            tasks.run(task, &morning, None, work(done)).await,
             Tried::Ran(done)
         );
         // Still the same day at the library, and another one in UTC.
         let night = at("2026-12-23T23:30:00[America/Sao_Paulo]");
-        assert_eq!(tasks.run(task, &night, work(done)).await, Tried::DoneToday);
+        assert_eq!(
+            tasks.run(task, &night, None, work(done)).await,
+            Tried::DoneToday
+        );
         assert_eq!(worked.get(), 2);
         let tomorrow = at("2026-12-24T00:30:00[America/Sao_Paulo]");
         assert_eq!(
-            tasks.run(task, &tomorrow, work(done)).await,
+            tasks.run(task, &tomorrow, None, work(done)).await,
             Tried::Ran(done)
         );
         // An hourly task runs whenever it is tried.
         for _ in 0..2 {
-            let tried = tasks.run(Task::Fines, &night, work(done)).await;
+            let tried = tasks.run(Task::Fines, &night, None, work(done)).await;
             assert_eq!(tried, Tried::Ran(done));
         }
     }
