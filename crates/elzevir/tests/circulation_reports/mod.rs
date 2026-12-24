@@ -34,6 +34,12 @@ fn check_daily_returns(db: &rusqlite::Connection, address: SocketAddr, cir: &str
     assert_status(&get(cir, "?day=invalid"), 400);
 }
 
+/// The exported file without the headers: `Date` holds the hour the test runs at, which may
+/// have the same digits as the times a file must not show.
+fn file_of(answer: &str) -> &str {
+    answer.split_once("\r\n\r\n").unwrap().1
+}
+
 #[test]
 fn individual_loan_reports_use_the_assigned_lending_branches_on_every_page() {
     let data = tempfile::tempdir().unwrap();
@@ -206,7 +212,8 @@ fn studio_circulation_checks_the_desk_and_permissions_again_for_csv() {
     assert_status(&csv, 200);
     assert!(csv.contains("cache-control: no-store"));
     assert!(csv.ends_with("2026-03-09,Biblioteca Central,0,1\r\nTotal,Biblioteca Central,0,1\r\n"));
-    assert!(!csv.contains("23:59") && !csv.contains("Silva"));
+    let file = file_of(&csv);
+    assert!(!file.contains("23:59") && !file.contains("Silva"));
     let grouped = categories();
     assert_status(&grouped, 200);
     assert!(grouped.contains("relatorio-circulacao-categorias.csv"));
@@ -356,7 +363,8 @@ fn circulation_comparison_rechecks_every_desk_and_exports_only_branch_counts() {
     let one = export();
     assert_status(&one, 200);
     assert!(one.ends_with("Biblioteca Central,0,1,2\r\nTotal,0,1,2\r\n"));
-    assert!(!one.contains("Anexo") && !one.contains("23:59") && !one.contains("Silva"));
+    let file = file_of(&one);
+    assert!(!file.contains("Anexo") && !file.contains("23:59") && !file.contains("Silva"));
     db.execute(
         "INSERT INTO report_branch_grants SELECT id,2 FROM staff_accounts WHERE login='cir'",
         [],

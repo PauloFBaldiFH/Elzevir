@@ -2980,6 +2980,8 @@ choice-patron-age-restriction = What is the greatest age at which the library re
 choice-patron-age-restriction-search = age, years, children, minors, birth, registration, limit, PatronAgeRestriction
 choice-patron-self-registration-age-restriction = What is the greatest age at which someone registers on the portal? Zero follows the limit of the desk.
 choice-patron-self-registration-age-restriction-search = age, years, children, minors, birth, portal, self-registration, limit, PatronSelfRegistrationAgeRestriction
+choice-category-change-by-age = Does Elzevir change the category of who grew past its ages by itself?
+choice-category-change-by-age-search = age, category, birthday, grown, automatic, children, too old, update_patrons_category
 choice-show-patron-first-name = Does a patron search also show the first name of who uses a preferred name?
 choice-show-patron-first-name-search = name, first name, preferred name, chosen name, search, ShowPatronFirstnameIfDifferentThanPreferredname
 choice-notice-email = Which of a patron's two e-mail addresses do the notices go to?
@@ -3049,6 +3051,11 @@ choice-preview-fine-cap =
     Patrons whose overdue fines already reach the cap: { $now } now, { $after } with { $value }; their fines stop growing. Fines already charged do not change.
 choice-preview-not-renewing =
     Open loans whose renewal the overdues refuse: { $now } now, { $after } with "{ $value }". Counted at this moment; only the next renewals change.
+choice-preview-patrons-to-move = { $patrons ->
+    [0] No patron is over the ages of a category that says what comes next, so today nobody would change.
+    [one] 1 patron goes to the next category in the next hour, in a batch that can be undone.
+   *[other] { $patrons } patrons go to the next category in the next hour, in batches that can be undone.
+}
 choice-preview-ending-soon =
     Patrons with the warning that their enrolment is about to end: { $now } now, { $after } with "{ $value }". Counted at this moment.
 choice-preview-expiry-notice =
@@ -8447,6 +8454,7 @@ patron-category-expiry-notice = Always tell these patrons that their enrolment i
 outside-ages-title = Outside the ages of the category
 outside-ages-intro = Patrons whose age today is not one of their category's. Nobody loses a loan because of it: change their category when it is time.
 outside-ages-intro-branch = Patrons of { $branch } whose age today is not one of their category's. Nobody loses a loan because of it: change their category when it is time. To see another branch, change it in the header.
+outside-ages-by-itself = The library chose to have Elzevir change them by itself every day. Who is over the ages here stays for you: they have a guarantor the next category does not take, would not fit its ages either, or came back from a batch somebody undid.
 outside-ages-none = No category says its ages yet.
 outside-ages-categories = Choose them in the patron categories
 outside-ages-over = Over the greatest age
