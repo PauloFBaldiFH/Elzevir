@@ -537,6 +537,12 @@ pub enum Impact {
         /// How many patrons.
         patrons: u64,
     },
+    /// Changing the category of who grew past its ages by itself: the patrons the first run
+    /// changes (docs/specs/circulation/category-ages.md, item 16).
+    PatronsToMove {
+        /// How many patrons.
+        patrons: u64,
+    },
     /// A patron moving their hold to another pickup branch: how many of the holds there are
     /// now their patrons may move, now and with the value previewed
     /// (docs/specs/opac/patron-account.md, item 25b).
@@ -752,6 +758,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         }
         ChoiceKey::ShowPatronFirstName => boolean(policy.show_patron_first_name()),
         ChoiceKey::NoticeEmail => named_by(policy.notice_email(), NoticeEmail::name),
+        ChoiceKey::CategoryChangeByAge => boolean(policy.category_change_by_age()),
         ChoiceKey::PatronRequiredFields => form_fields(policy.patron_required_fields()),
         ChoiceKey::PatronHiddenFields => form_fields(policy.patron_hidden_fields()),
         ChoiceKey::ServiceIdle => {
