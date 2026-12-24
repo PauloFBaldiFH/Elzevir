@@ -285,6 +285,10 @@ hub-pending-enrolments-ending = { $count ->
     [one] 1 inscrição perto do fim
    *[other] { $count } inscrições perto do fim
 }
+hub-pending-grown-patrons = { $count ->
+    [one] 1 leitor passou da idade da categoria
+   *[other] { $count } leitores passaram da idade da categoria
+}
 hub-pending-erasure-requests = { $count ->
     [one] 1 pedido para apagar dados
    *[other] { $count } pedidos para apagar dados
@@ -3207,6 +3211,7 @@ suspension-late = Um exemplar com prazo em { $due } voltou em { $returned }, com
     [one] 1 dia de atraso.
    *[other] { $late } dias de atraso.
 }
+suspension-claimed = O leitor avisou em { $date } que já tinha devolvido, e os dias depois disso não contam.
 suspension-grace = { $grace ->
     [one] 1 dia de carência não conta.
    *[other] { $grace } dias de carência não contam.
@@ -3742,6 +3747,9 @@ trail-part-vendor-active = Ativo
 trail-part-vendor-notes = Notas para a equipe
 trail-part-vendor-contacts = Contatos
 trail-part-vendor-purchasing = Endereço e dados de pedido e faturamento
+trail-donor-about = Doador { $name }
+trail-donor-gone = Doador número { $number }, apagado
+trail-donor-back = Voltar ao doador
 trail-gifts-add-donor = Doador cadastrado
 trail-gifts-edit-donor = Doador alterado
 trail-gifts-erase-donor = Dados do doador apagados
@@ -4773,6 +4781,7 @@ opac-suspension-late = Você devolveu em { $returned } um exemplar com prazo em 
     [one] 1 dia de atraso.
    *[other] { $late } dias de atraso.
 }
+opac-suspension-claimed = Você avisou em { $date } que já tinha devolvido, e os dias depois disso não contam.
 opac-suspension-days = { $period ->
     [one] Cada dia de atraso suspende
    *[other] Cada { $period } dias de atraso suspendem
@@ -4913,7 +4922,13 @@ draft-found = { $total ->
    *[other] { $total } achados
 }
 draft-nothing = Nada achado.
-draft-no-response = Sem resposta.
+draft-no-address = Sem resposta: nenhum computador da rede responde pelo nome do servidor.
+draft-not-listening = Sem resposta: nada responde na porta do servidor.
+draft-insecure = Sem resposta: o certificado do servidor não é válido.
+draft-broken = Sem resposta: o servidor fechou a conexão.
+draft-slow-name = Sem resposta: o nome do servidor não foi encontrado em { $limit } s.
+draft-slow-connection = Sem resposta: a conexão não abriu em { $limit } s.
+draft-slow-answer = Sem resposta: a resposta não chegou em { $limit } s.
 draft-refused = Recusa:
 draft-unreadable = Registros ilegíveis:
 draft-missing = Registros que o servidor não enviou:
@@ -5535,6 +5550,9 @@ patron-batch-by-filter = Todos os que atendem ao que estiver preenchido abaixo
 patron-batch-any = Qualquer
 patron-batch-from = Inscrição termina de
 patron-batch-to = até
+patron-batch-ages = Idade
+patron-batch-ages-over = Acima da maior idade da categoria
+patron-batch-ages-under = Abaixo da menor idade da categoria
 patron-batch-what = O que alterar
 patron-batch-expires = Novo fim da inscrição
 patron-batch-year = Daqui a 12 meses é { $day }.
@@ -5569,6 +5587,10 @@ patron-batch-left-waiting = { $count ->
 patron-batch-left-guarantor = { $count ->
     [one] 1 leitor fica como está: ele tem responsável, e a nova categoria não é para quem tem; altere pelo cadastro dele
    *[other] { $count } leitores ficam como estão: eles têm responsável, e a nova categoria não é para quem tem; altere pelo cadastro de cada um
+}
+patron-batch-outside-ages = { $count ->
+    [one] 1 deles ficaria fora das idades de { $category }
+   *[other] { $count } deles ficariam fora das idades de { $category }
 }
 patron-batch-unknown = { $count } números de carteirinha não foram encontrados; os primeiros estão abaixo
 patron-batch-not-found = Números de carteirinha não encontrados:
@@ -7845,6 +7867,7 @@ call-trial-rule = Fica de fora pelas regras deste perfil: { $parts }.
 call-trial-label = A etiqueta com este número, no desenho usual da biblioteca
 call-trial-label-lines = Linhas da etiqueta: { $lines }
 call-trial-label-cut = Parte do texto não cabe na etiqueta e fica cortada. Use menos partes no número ou um desenho de etiqueta com letras menores.
+call-label-cut = Este número não cabe na etiqueta da lombada.
 call-trial-label-failed = Não foi possível desenhar a etiqueta agora. O número acima está certo. Tente de novo mais tarde.
 call-starters = Começar de um perfil pronto
 call-starters-hint = Escolha o mais parecido com a sua biblioteca. Ele preenche os campos abaixo, e nada é salvo antes de você salvar. O número ao lado de cada um é um exemplo fictício.
@@ -8727,6 +8750,16 @@ guarantee-may-guarantee = Podem ser fiadores
 guarantee-limit-guarantees = Limite de dívida dos dependentes
 guarantee-limit-family = Limite de dívida da família
 patron-category-expiry-notice = Sempre avisar estes leitores de que a inscrição está perto do fim
+outside-ages-title = Fora da idade da categoria
+outside-ages-intro = Leitores cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora.
+outside-ages-intro-branch = Leitores de { $branch } cuja idade hoje não é a da categoria. Ninguém perde um empréstimo por isso: mude a categoria quando for a hora. Para ver outra unidade, troque-a no cabeçalho.
+outside-ages-none = Nenhuma categoria diz as suas idades ainda.
+outside-ages-categories = Escolha nas categorias de leitores
+outside-ages-over = Acima da maior idade
+outside-ages-under = Abaixo da menor idade
+outside-ages-unknown = Sem data de nascimento
+outside-ages-change = Mudar todos
+outside-ages-change-to = Mudar para { $category }
 category-ages-title = Idades
 category-ages-intro = De que idade a que idade vai esta categoria. O cadastro de alguém de outra idade nela é recusado, e a ficha de quem passou da idade avisa. Ficar mais velho nunca impede um empréstimo nem uma edição.
 category-ages-field-from = A partir desta idade
@@ -9018,6 +9051,27 @@ undo-merge-order-line = A linha de pedido { $id } está com outro registro agora
 undo-merge-suggestion = A sugestão de compra { $id } está com outro registro agora.
 undo-merge-deposit = O depósito no repositório digital está com outro registro agora.
 undo-merge-hold = A reserva { $id } espera retirada, ou está em trânsito, com um exemplar do outro registro. Espere a retirada ou cancele a reserva.
+undo-authority-link = Desfazer a fusão de “{ $heading }”…
+undo-authority-hint = A autoridade volta com as suas formas variantes, e cada obra volta a citá-la onde citava. O que foi editado numa obra desde então fica.
+undo-authority-back = “{ $removed }” volta a ser uma autoridade, separada de “{ $kept }”
+undo-authority-works = { $count ->
+    [0] Nenhuma obra a citava
+    [one] { $count } obra que a citava
+   *[other] { $count } obras que a citavam
+}
+undo-authority-done = Fusão desfeita. “{ $heading }” voltou a ser uma autoridade.
+undo-authority-named = { $count ->
+    [0] Nenhuma obra a cita.
+    [one] { $count } obra volta a citá-la.
+   *[other] { $count } obras voltam a citá-la.
+}
+undo-authority-left = { $count ->
+    [one] { $count } obra fica como está: não cita mais a outra autoridade no lugar dela, ou não está no acervo.
+   *[other] { $count } obras ficam como estão: não citam mais a outra autoridade no lugar dela, ou não estão no acervo.
+}
+undo-authority-nothing = Não há nada para desfazer aqui. Esta fusão já foi desfeita, ou a autoridade que ficou foi apagada.
+undo-authority-kept-merged = A autoridade que ficou foi fundida em “{ $heading }” depois. Desfaça primeiro essa fusão, pelo Histórico de “{ $heading }”.
+undo-authority-later = “{ $heading }” foi fundida na mesma autoridade depois, e uma obra citava as duas. Desfaça primeiro essa fusão, pelo mesmo Histórico.
 undo-merge-part-notes = notas
 undo-merge-part-relations = relações com outras obras
 undo-merge-part-description = classes e outras propriedades
@@ -9795,7 +9849,8 @@ sources-test-step-search = Buscar
 sources-test-step-record = Ler um registro
 sources-test-no-address = Nenhum computador da rede atende pelo nome “{ $address }”. Próximo passo: confira o endereço com o que a outra biblioteca publica.
 sources-test-timed-out = O servidor não respondeu dentro do tempo limite dele, de { $limit } s. Próximo passo: tente de novo mais tarde ou aumente o tempo limite.
-sources-test-timed-out-connection = O servidor não respondeu dentro do tempo limite dele, de { $limit } s. Próximo passo: confira o endereço e a porta. Se estiverem certos, pergunte a quem cuida da rede da sua biblioteca se ela bloqueia esta porta.
+sources-test-timed-out-name = O endereço do nome do servidor não chegou em { $limit } s. Próximo passo: tente de novo. Se repetir, avise quem cuida da rede da sua biblioteca.
+sources-test-timed-out-connection = A conexão não abriu em { $limit } s. Próximo passo: confira o endereço e a porta. Se estiverem certos, pergunte a quem cuida da rede da sua biblioteca se ela bloqueia esta porta.
 sources-test-not-listening = O computador de “{ $address }” existe, e nada responde nesta porta. Próximo passo: confira a porta com o que a outra biblioteca publica.
 sources-test-broken = O servidor fechou a conexão sem responder. Próximo passo: confira se o protocolo e a porta são os que a outra biblioteca publica e tente de novo mais tarde.
 sources-test-insecure = O certificado de “{ $address }” não é válido, por isso a conexão não foi usada. Próximo passo: avise a biblioteca que mantém o servidor.
@@ -10100,6 +10155,7 @@ ai-usage-photos = Lotes de fotografias
 ai-usage-failed = Falhas
 ai-usage-open = Sem resultado registrado
 ai-usage-input = Tokens de entrada
+ai-usage-cached = { $count } do cache do provedor
 ai-usage-output = Tokens de saída
 ai-usage-reported = Solicitações com contagem de tokens
 ai-usage-partial = Os totais incluem apenas os dados informados pelo provedor. O consumo das demais solicitações é desconhecido.
@@ -10283,7 +10339,7 @@ ai-use-person = Pessoa
 ai-use-function = Função
 ai-use-requests = Pedidos
 ai-use-unknown = desconhecido
-ai-use-cost = Tokens são a medida pela qual a empresa cobra. O preço está na tabela dela e na sua conta.
+ai-use-cost = Tokens são a medida pela qual a empresa cobra. O que ela lê do próprio cache, poucos minutos depois de ler pela primeira vez, custa menos. O preço está na tabela dela e na sua conta.
 ai-limits-heading = Limites do dia
 ai-limits-hint = A contagem recomeça à meia-noite. Deixe o campo vazio para não ter limite. Zero impede todos os pedidos novos.
 ai-limits-institution = Pedidos por dia na biblioteca toda
@@ -11869,6 +11925,7 @@ suggestion-edit-changed = Editada por último em { $day } por { $login }.
 ## Currencies (docs/specs/acquisitions/budgets.md)
 tool-currencies = Moedas
 tool-vendors = Fornecedores
+tool-donors = Doadores
 tool-baskets = Cestas e pedidos
 tool-invoices = Notas fiscais
 tool-late-orders = Pedidos atrasados
@@ -11959,6 +12016,68 @@ vendor-error-has-invoices = { $count ->
 }
 vendor-error-in-contact = Contato { $number }: { $reason }
 vendor-error-in-other-name = Outro nome { $number }: { $reason }
+donors-title = Doadores
+donors-add = Novo doador
+donors-hint = Quem doa livros e outros materiais à biblioteca, ou troca com ela. Doação não é compra, por isso o doador não é um fornecedor.
+donors-empty = Ainda não há doadores. Cadastre quem doa material à biblioteca, para poder agradecer e encontrar as doações depois. A doação de quem prefere não se identificar não precisa de doador.
+donors-filter = Buscar pelo nome ou número
+donors-filter-apply = Buscar
+donors-count = { $total ->
+    [0] Nenhum doador encontrado.
+    [one] 1 doador.
+   *[other] { $pages ->
+        [one] { $total } doadores.
+       *[other] { $total } doadores. Página { $page } de { $pages }.
+    }
+}
+donors-pages = Páginas de doadores
+donors-back = Todos os doadores
+donors-new = Novo doador
+donors-record = Doador
+donors-deleted = O doador número { $number } foi apagado.
+donor-name = Nome
+donor-kind = Pessoa ou instituição
+donor-kind-person = Pessoa
+donor-kind-institution = Instituição
+donor-email = E-mail
+donor-phone = Telefone
+donor-address = Endereço
+donor-notes = Notas para a equipe
+donor-notes-hint = Não escreva aqui o número de um documento de identidade. A biblioteca não precisa dele para guardar uma doação.
+donor-who = Quem é o doador
+donor-patron-part = Quando o doador é leitor da biblioteca
+donor-card = Número do cartão
+donor-card-hint = Com o número do cartão, o nome, o endereço e os contatos vêm do cadastro do leitor, então deixe esses campos em branco. Se não for leitor, deixe o número do cartão em branco.
+donor-is-patron = Este doador é leitor da biblioteca:
+donor-called-patron = Leitor da biblioteca (doador { $number })
+donor-called-erased = Doador { $number }, dados apagados
+donor-registered = Doador número { $number }, cadastrado em { $day }.
+donor-withheld-note = Este doador é leitor da biblioteca, e sua conta não pode ver dados de leitores. Você pode alterar as notas da biblioteca sobre o doador.
+donor-erased-note = O nome, o endereço, os contatos e as notas deste doador foram apagados. Só ficou o número.
+donor-saved = O doador foi salvo.
+donor-erased = Os dados do doador foram apagados.
+donor-other-open = Abrir esse doador
+donor-same-name-anyway = Cadastrar assim mesmo
+donor-erase = Apagar os dados deste doador
+donor-erase-warning = O nome, o endereço, os contatos e as notas serão apagados, e também a ligação com o cadastro de leitor, se houver. O cadastro do leitor não muda. O doador fica só com o número. Use quando a pessoa pedir, ou quando a biblioteca não precisar mais dos dados.
+donor-erase-understood = Entendo que isso não pode ser desfeito
+donor-erase-confirm = Apagar os dados
+donor-erase-unconfirmed = Nada foi apagado. Marque a caixa que diz que você entende que isso não pode ser desfeito e envie de novo.
+donor-delete = Apagar este doador
+donor-delete-warning = Para um doador cadastrado por engano. Ele sai da lista, e isso não pode ser desfeito.
+donor-delete-confirm = Apagar o doador
+donor-error-name = O doador precisa de um nome. Se ele for leitor da biblioteca, digite o número do cartão.
+donor-error-too-long = { $field }: no máximo { $limit } caracteres. Encurte e salve de novo.
+donor-error-email = O endereço de e-mail não é válido. Corrija ou deixe em branco.
+donor-error-institution-card = Uma instituição não tem cartão de leitor. Escolha "Pessoa" ou deixe o número do cartão em branco.
+donor-error-besides-card = Com o número do cartão, o nome, o endereço e os contatos vêm do cadastro do leitor. Apague esses campos ou apague o número do cartão.
+donor-error-no-cardholder = Nenhum leitor tem esse número de cartão. Confira o número, ou deixe em branco e digite o nome.
+donor-error-already = Esse leitor já é o doador número { $number }.
+donor-error-same-name = O doador número { $number } já tem esse nome. Se este for outro, escolha "Cadastrar assim mesmo".
+donor-error-stale = Outra pessoa alterou o doador enquanto esta página estava aberta. Abra o doador de novo e refaça a alteração.
+donor-error-erased = Os dados deste doador foram apagados, então ele não pode ser alterado.
+donor-error-unknown = Este doador foi apagado.
+
 vendors-title = Fornecedores
 vendors-add = Novo fornecedor
 vendors-hint = As agências, livrarias e editoras pelas quais a biblioteca assina ou compra. As reclamações de fascículos atrasados vão por e-mail para os contatos marcados para recebê-las.
@@ -11970,6 +12089,7 @@ vendors-count = { $total ->
     [one] { $shown } de { $total } fornecedor
    *[other] { $shown } de { $total } fornecedores
 }
+vendors-range = Fornecedores { $first } a { $last } de { $total }, por nome
 vendors-name = Nome
 vendors-state = Situação
 vendors-contacts = Contatos
