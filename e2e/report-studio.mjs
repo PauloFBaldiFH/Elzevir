@@ -60,13 +60,68 @@ async function asksBeforeLeaving(page) {
   await Promise.all([asked, page.locator(".report-studio nav a").first().click({ noWaitAfter: true })]);
 }
 
-/** A query is written, run, warned about, saved, and turned into blocks. */
-async function sql(name, page) {
+/** A query over the relations of the report model is written, corrected, run, and saved. */
+async function statement(name, page) {
   await page.goto(STUDIO);
   assert.equal(await page.locator("#report-editor").count(), 0, "the page of the Studio has no form");
-  await page.getByRole("link", { name: "New query in SQL" }).click();
+  await page.getByRole("link", { name: "New query in SQL" }).press("Enter");
   await page.waitForURL(`${STUDIO}/sql`);
+  assert.equal(await focused(page), "studio-sql");
   const box = page.getByLabel("Query", { exact: true });
+  const run = page.getByRole("button", { name: "Run report" });
+
+  // What is wrong comes first, and its link puts the caret there.
+  await box.fill("SELECT barcode, 'ação'\nFROM elsewhere");
+  await run.press("Enter");
+  await page.locator("#studio-error").waitFor();
+  assert.equal(await focused(page), "studio-error");
+  const where = page.locator("[data-sql-offset]");
+  assert.equal(await where.textContent(), "Line 2, column 6");
+  await where.press("Enter");
+  assert.equal(await box.evaluate((field) => field === document.activeElement && field.value.slice(field.selectionStart)), "elsewhere");
+
+  const query = `SELECT item.barcode, branch.name AS "${name}"\nFROM item JOIN branch ON branch.id = item.home_branch\nORDER BY item.barcode`;
+  await box.fill(query);
+  assert.ok(await where.isHidden());
+  await run.press("Enter");
+  await page.locator(".report-lines").waitFor();
+  assert.deepEqual(await page.locator(".report-lines td").allTextContents(), ["E-1", "East", "E-2", "East", "W-1", "West"]);
+  assert.match(await page.evaluate(() => document.activeElement.textContent), /^3 lines/);
+  // It ran and is still not in the library.
+  await asksBeforeLeaving(page);
+  // Other lines of the same answer take the query along, and ask nothing.
+  await page.getByLabel("Lines per page").selectOption("20");
+  await page.getByRole("button", { name: "Show", exact: true }).press("Enter");
+  await page.waitForFunction(() => document.querySelector("#report-lines-form [name=size]")?.value === "20");
+  assert.equal(await box.inputValue(), query);
+  await box.press("End");
+  await page.keyboard.type(" ");
+  assert.match(await page.locator("#studio-outdated").textContent(), /previous run/);
+
+  await box.fill(query);
+  await page.getByLabel("Report name").fill(`Relations in ${name}`);
+  await page.getByRole("button", { name: "Save privately" }).press("Enter");
+  await page.waitForURL(/\/\d+\/sql\?saved=true$/);
+  assert.match(await page.evaluate(() => document.activeElement.textContent), /^Saved as revision 1/);
+  await page.locator(".report-studio nav a").first().press("Enter");
+  await page.waitForURL(STUDIO);
+  await page.getByRole("link", { name: `Relations in ${name}`, exact: true }).press("Enter");
+  await page.waitForURL(/\/rodar$/);
+  await page.getByRole("button", { name: "Run report" }).press("Enter");
+  await page.locator(".report-lines td").first().waitFor();
+  await page.getByRole("link", { name: "Change the query" }).press("Enter");
+  await page.waitForURL(/\/\d+\/sql$/);
+  assert.equal(await box.inputValue(), query);
+}
+
+/** A query over a source of before keeps its form: run, warned about, saved, turned into blocks. */
+async function sql(name, page) {
+  await page.goto(`${STUDIO}/sql`);
+  const box = page.getByLabel("Query", { exact: true });
+  await box.fill(DRAFT);
+  await page.getByRole("button", { name: "Run report" }).press("Enter");
+  await page.locator("#report-editor [name=value]").waitFor();
+  assert.equal(await box.inputValue(), DRAFT);
 
   // What the blocks cannot read says where, and the link puts the caret there.
   await box.fill("SELECT item_id\nFROM elsewhere");
@@ -185,6 +240,7 @@ async function run(name) {
     await page.fill("#password", password);
     await page.click("form.login button[type=submit]");
     await page.waitForURL(`${base}/equipe`);
+    await statement(name, page);
     await sql(name, page);
     page.once("dialog", (dialog) => dialog.accept());
     await library(name, page);

@@ -8,7 +8,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::accounts::PaymentRequest;
+use elzevir_app::accounts::{ManualEntry, PaymentRequest, SendId};
 use elzevir_app::audit_entities::AuditEntity;
 use elzevir_app::catalog::{
     CatalogCommand, CatalogOutput, CatalogReader, ItemData, NewInstance, NewItem, NewRecord,
@@ -30,7 +30,7 @@ use elzevir_app::return_claims::{
     ClaimDone, ClaimSettlement, ClaimsDue, MakeClaim, ReturnClaimCommand, ReturnClaimId,
     ReturnClaimReader, ReturnClaimRefusal, SettleClaim,
 };
-use elzevir_domain::account::PaymentKind;
+use elzevir_domain::account::{ManualKind, PaymentKind};
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::long_overdue::LongOverdueSettings;
@@ -843,6 +843,43 @@ fn an_inventory_that_sees_the_item_settles_the_claim_and_ends_the_loan() {
     assert_eq!(open, 0, "the loan ended");
 }
 
+/// The loan of a claim ends by itself in two ways, and each looks at the restriction of an
+/// overdue notice as a return does (docs/specs/circulation/notices.md, item 17a).
+#[test]
+fn a_loan_a_claim_ends_ends_the_overdue_restriction_as_the_library_chose() {
+    for (chosen, left) in [("NULL", 1), ("'when_no_overdue'", 0)] {
+        for paid in [true, false] {
+            let library = library();
+            library.sql(&format!(
+                "UPDATE circulation_settings SET overdue_restriction_end = {chosen}"
+            ));
+            let lent = library.lent();
+            library.sql(&format!(
+                "INSERT INTO patron_restrictions (patron_id, kind, created_at)
+                 VALUES ({}, 'OVERDUES', '2026-12-18')",
+                lent.patron.0
+            ));
+            let claimed = date(2026, 12, 18);
+            library
+                .make(MakeClaim {
+                    charge: true,
+                    ..make(&library, &lent, claimed)
+                })
+                .unwrap();
+            if paid {
+                library.pay(lent.patron, PaymentKind::Payment, date(2026, 12, 19));
+            } else {
+                library.checkin(&lent.barcode, date(2026, 12, 19));
+            }
+            let kept: i64 = library.read(
+                "SELECT count(*) FROM patron_restrictions WHERE patron_id = ?1",
+                lent.patron.0,
+            );
+            assert_eq!(kept, left, "{chosen}, paid: {paid}");
+        }
+    }
+}
+
 #[test]
 fn the_record_lists_the_claims_and_the_history_shows_them_on_the_patron_and_the_item() {
     let library = library();
@@ -1066,6 +1103,136 @@ fn the_loans_that_may_be_claimed_leave_out_the_claimed_and_say_what_was_charged(
         .settle(&lent, withdrawn, date(2026, 12, 19))
         .unwrap();
     assert_eq!(claimable().len(), 1);
+}
+
+#[test]
+fn the_books_looked_for_come_in_the_order_of_the_shelves_and_leave_when_settled() {
+    let library = library();
+    library.sql("INSERT INTO sublocations (id, branch_id, name) VALUES (1, 1, 'Acervo'), (2, 1, 'Infantil')");
+    // Claimed in this order; the places are given out of it.
+    let places = [
+        ("NULL", "NULL"),
+        ("2", "'028.5 A1'"),
+        ("1", "'Gibi 3'"),
+        ("1", "'869.3 A1'"),
+        ("1", "'150 B2'"),
+    ];
+    let lent = places.map(|(location, call_number)| {
+        let lent = library.lent();
+        library.claim(&lent, date(2026, 3, 5)).unwrap();
+        library.sql(&format!(
+            "UPDATE items SET sublocation_id = {location}, call_number = {call_number} WHERE id = {}",
+            lent.item.0
+        ));
+        lent
+    });
+    let read = |branch, page| library.store.looked_for(branch, page).unwrap();
+    let order = |branch| -> Vec<String> {
+        let page = read(branch, 1);
+        assert_eq!(page.total, u64::try_from(page.rows.len()).unwrap());
+        page.rows
+            .iter()
+            .map(|row| row.book.call_number.clone().unwrap_or_default())
+            .collect()
+    };
+    let shelves = ["150 B2", "869.3 A1", "Gibi 3", "028.5 A1", ""];
+    assert_eq!(order(Some(library.branch)), shelves);
+    assert_eq!(order(None), shelves);
+    assert_eq!(read(None, 2).rows, []);
+    assert_eq!(read(None, 2).total, 5);
+    // Another branch has none of them.
+    assert_eq!(
+        order(Some(BranchId(library.branch.0 + 1))),
+        Vec::<String>::new()
+    );
+
+    // Found at the desk, or given up: nobody looks for it any more.
+    let [_, _, comic, novel, _] = &lent;
+    library.checkin(&novel.barcode, date(2026, 3, 6));
+    library.set_lost(comic.item, 1, date(2026, 3, 6));
+    assert_eq!(order(None), ["150 B2", "028.5 A1", ""]);
+}
+
+#[test]
+fn a_loss_paid_or_written_off_gives_the_status_the_library_chose() {
+    let library = library();
+    let lost_status = |lent: &Lent| library.lost(lent.item);
+    let (day, later) = (date(2026, 3, 5), date(2026, 3, 6));
+    let lose = || {
+        let lent = library.lent();
+        library.set_lost(lent.item, 1, day);
+        lent
+    };
+    // As in a new Koha, nothing was chosen: the status stays.
+    let untouched = lose();
+    library.pay(untouched.patron, PaymentKind::Payment, later);
+    assert_eq!(lost_status(&untouched), 1);
+
+    library.sql(
+        "UPDATE circulation_settings SET update_item_lost_status_when_paid = 5,
+                                         update_item_lost_status_when_writeoff = 6",
+    );
+    let (paid, written_off) = (lose(), lose());
+    library.pay(paid.patron, PaymentKind::Payment, later);
+    library.pay(written_off.patron, PaymentKind::Writeoff, later);
+    assert_eq!((lost_status(&paid), lost_status(&written_off)), (5, 6));
+    let since: String = library.read("SELECT lost_on FROM items WHERE id = ?1", paid.item.0);
+    assert!(since.starts_with("2026-03-05"), "{since}");
+    // The History of the Item tells the payment that changed it.
+    let told: i64 = library.read(
+        &format!(
+            "SELECT count(*) FROM audit_log l JOIN audit_entities e ON e.audit_seq = l.seq
+             WHERE l.kind = 'circ.pay' AND e.entity_id = ?1 AND e.entity_kind = {}",
+            AuditEntity::Item.number()
+        ),
+        paid.item.0,
+    );
+    assert_eq!(told, 1);
+
+    // Found with the charge kept: the book is on the shelf, and paying does not lose it again.
+    library.rules(&[("lostreturn", "0")]);
+    let found = lose();
+    library.checkin(&found.barcode, later);
+    library.pay(found.patron, PaymentKind::Payment, later);
+    assert_eq!(lost_status(&found), 0);
+}
+
+/// A credit the library uses by itself (account.md, item 40) settles a loss as a payment does.
+#[test]
+fn a_credit_that_pays_by_itself_settles_a_loss() {
+    let library = library();
+    library.sql(
+        "UPDATE circulation_settings SET auto_use_credits = 1,
+                                         update_item_lost_status_when_paid = 5",
+    );
+    let lent = library.lent();
+    library.set_lost(lent.item, 1, date(2026, 3, 5));
+    let owed: i64 = library.read(
+        "SELECT sum(outstanding) FROM account_lines WHERE patron_id = ?1",
+        lent.patron.0,
+    );
+    library
+        .circulation(CirculationCommand::PostManual(ManualEntry {
+            patron: lent.patron,
+            kind: ManualKind::Credit,
+            amount: Money(owed),
+            reason: "Doou outro exemplar".to_owned(),
+            barcode: None,
+            desk: library.branch,
+            at: on(date(2026, 3, 6)),
+            send: SendId::parse(&"a".repeat(64)).unwrap(),
+        }))
+        .unwrap();
+    assert_eq!(library.lost(lent.item), 5);
+    let told: i64 = library.read(
+        &format!(
+            "SELECT count(*) FROM audit_log l JOIN audit_entities e ON e.audit_seq = l.seq
+             WHERE l.kind = 'circ.manual_credit' AND e.entity_id = ?1 AND e.entity_kind = {}",
+            AuditEntity::Item.number()
+        ),
+        lent.item.0,
+    );
+    assert_eq!(told, 1, "the History of the Item tells it");
 }
 
 /// The library's choices about a lost Item hold for a claim that charges

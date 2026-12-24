@@ -6,6 +6,7 @@
 use elzevir_app::accounts::LineKind;
 use elzevir_app::holds::{HoldChannel, HoldStanding};
 use elzevir_app::material::{CarrierKind, ContentKind};
+use elzevir_app::notice_center::NoticeState;
 use elzevir_app::reports::definition::{
     Checked, Column, ListColumn, Measure, Measurement, Reach, ReachMany, Read, Show, Shown,
 };
@@ -13,7 +14,10 @@ use elzevir_app::reports::file::FileCell;
 use elzevir_app::reports::model::{DayPart, Field, FixedList, Kind, Relation};
 use elzevir_app::reports::run::{Heads, ReportPage};
 use elzevir_app::reports::studio::Cell;
+use elzevir_app::transfers::TransferWhy;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, Money, SubjectKind, WorkRelationKind};
+use elzevir_domain::notice::Transport;
+use elzevir_domain::notice_text::NoticeTextKind;
 use elzevir_web_templates::{CsvOptions, I18n, ReportHeading, ReportRunLines};
 use jiff::civil::{Date, DateTime};
 
@@ -77,6 +81,27 @@ pub(super) fn fixed(t: &I18n, list: FixedList) -> Vec<(i64, String)> {
                 (kind.number().into(), name)
             })
             .collect(),
+        FixedList::TransferWhy => all(TransferWhy::ALL, TransferWhy::code, |why| {
+            t.get(crate::transfers::why_key(why))
+        }),
+        FixedList::NoticeKind => (NoticeTextKind::ALL.into_iter())
+            .filter(|kind| !kind.to_vendor())
+            .map(|kind| {
+                let name = crate::notice_center::kind_name(t, kind);
+                (kind.code().into(), name)
+            })
+            .collect(),
+        FixedList::NoticeChannel => all(Transport::ALL, Transport::code, |channel| {
+            crate::notice_center::channel_name(t, channel)
+        }),
+        FixedList::NoticeState => all(&NoticeState::ALL, NoticeState::code, |state| {
+            t.get(match state {
+                NoticeState::ToSend => "notice-center-is-to-send",
+                NoticeState::ToPrint => "notice-center-is-to-print",
+                NoticeState::Sent => "notice-center-is-sent",
+                NoticeState::Failed => "notice-center-is-failed",
+            })
+        }),
         FixedList::HoldChannel => all(HoldChannel::ALL, HoldChannel::code, |channel| {
             t.get(match channel {
                 HoldChannel::Staff => "studio-hold-by-staff",
@@ -207,6 +232,12 @@ impl View {
         sorted
     }
 
+    /// Drops the order asked for, of a report that takes none.
+    pub(super) const fn unsorted(&mut self) -> Option<Checked> {
+        self.sort = None;
+        None
+    }
+
     /// Lines before the page, and lines of the page.
     pub(super) const fn window(self) -> (u64, u64) {
         ((self.page - 1).saturating_mul(self.size), self.size)
@@ -307,8 +338,18 @@ fn headings_of(t: &I18n, show: &Show<Reach, ReachMany>, heads: Heads) -> Vec<Hea
     }
 }
 
+/// Columns with the names a statement gives them, and their cells as it answers them.
+pub(super) fn as_written(heads: Heads) -> Vec<Heading> {
+    (heads.into_iter())
+        .map(|head| Heading {
+            text: head.map_or_else(String::new, |name| name.to_string()),
+            holds: Holds::AsIs,
+        })
+        .collect()
+}
+
 /// How many columns a person can sort by: those over the whole line.
-fn sortable(report: &Checked) -> usize {
+pub(super) fn sortable(report: &Checked) -> usize {
     match &report.definition().show {
         _ if !report.sorts() => 0,
         Show::Rows(rows) => rows.columns.len(),
@@ -316,16 +357,15 @@ fn sortable(report: &Checked) -> usize {
     }
 }
 
+/// A page with its headings, of which the first ones can be sorted by.
 pub(super) fn shown(
     t: &I18n,
-    report: &Checked,
+    (headings, sortable): (Vec<Heading>, usize),
     view: View,
     page: ReportPage,
     answers: Vec<(String, String)>,
     file: Option<CsvOptions>,
 ) -> ReportRunLines {
-    let headings = headings(t, report, page.heads);
-    let sortable = sortable(report);
     let pages = page.total.div_ceil(view.size).max(1);
     let count = match page.total {
         0 => t.get("studio-run-none"),

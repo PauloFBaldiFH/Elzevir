@@ -19,7 +19,7 @@ use elzevir_app::reports::projections::STUDIO;
 use elzevir_app::reports::run::{MAX_PAGE, Piece, Visited};
 use elzevir_app::reports::sql::{
     Asked, Flaw, MAX_COLUMNS, MAX_COPY, MAX_PAGE_BYTES, MAX_STATEMENT, MAX_VALUE, SqlError,
-    SqlPage, TODAY, Wrong, is_function, place_of, reads_clock,
+    SqlPage, TODAY, Wrong, is_function, place_of, reads_clock, reads_sample,
 };
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
@@ -47,7 +47,13 @@ pub(super) fn page(
     limit: Duration,
 ) -> Result<SqlPage, SqlError> {
     let needed = [STUDIO, &[Permission::ReportSql]].concat();
-    let mut copy = Copied::new(library, operator, &needed, asked.statement, limit)?;
+    let mut copy = Copied::new(
+        library,
+        operator,
+        &needed,
+        (asked.statement, asked.today),
+        limit,
+    )?;
     let most = asked.most.min(MAX_PAGE);
     let (mut lines, mut total, mut bytes) = (Vec::new(), 0_u64, 0);
     let mut headings = Vec::new();
@@ -92,7 +98,7 @@ pub(super) fn visit(
     visit: &mut dyn FnMut(Piece) -> ControlFlow<()>,
 ) -> Result<Visited, SqlError> {
     let needed = [STUDIO, &[Permission::ReportSql, Permission::ReportExport]].concat();
-    let mut copy = Copied::new(library, operator, &needed, statement, limit)?;
+    let mut copy = Copied::new(library, operator, &needed, (statement, today), limit)?;
     copy.answer(statement, today, &mut |found| {
         Ok(visit(match found {
             Found::Headings(names) => Piece::Heads(
@@ -107,6 +113,21 @@ pub(super) fn visit(
         totals: None,
         personal: copy.personal,
     })
+}
+
+/// Whether a statement can run, whoever runs it.
+pub(super) fn accepts(statement: &str) -> bool {
+    if reads_sample(statement) {
+        return super::studio::accepts_sql(statement);
+    }
+    let every: Vec<_> = (EntityId::ALL.into_iter())
+        .map(|entity| Published {
+            entity,
+            columns: columns(entity).collect(),
+        })
+        .collect();
+    let deadline = Instant::now() + Duration::from_millis(250);
+    learn(statement, &every, deadline).is_ok()
 }
 
 /// The relations a statement reads, apart from the library.
@@ -124,7 +145,7 @@ impl Copied {
         mut library: Connection,
         operator: StaffId,
         needed: &[Permission],
-        statement: &str,
+        (statement, today): (&str, Date),
         limit: Duration,
     ) -> Result<Self, SqlError> {
         let database = |error: Error| failed(error, limit, &[]);
@@ -158,8 +179,8 @@ impl Copied {
             let left = || -> Vec<_> { reads.iter().skip(at).map(|(entity, _)| *entity).collect() };
             create(&db, *entity, only)
                 .and_then(|kept| {
-                    let rows =
-                        rows(*entity, &kept, &reads, access).map_err(|_| Error::InvalidQuery)?;
+                    let rows = rows(*entity, &kept, &reads, today, access)
+                        .map_err(|_| Error::InvalidQuery)?;
                     fill(&tx, &mut db, *entity, kept.len(), &rows)
                 })
                 .map_err(|error| failed(error, limit, &left()))?;
@@ -292,7 +313,7 @@ fn explained(statement: &str, access: Access<'_>, deadline: Instant, error: SqlE
             } else {
                 columns
             };
-            rows(*entity, columns, &[], access).err()
+            rows(*entity, columns, &[], Date::MIN, access).err()
         })
         .map_or(error, SqlError::Refused)
 }

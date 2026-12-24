@@ -17,7 +17,7 @@ use rusqlite::Connection;
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use serde_json::json;
 
-use super::sql::{page, visit};
+use super::sql::{accepts, page, visit};
 
 /// Sees patrons, operates the desk and its holds, with the first branch granted.
 const EAST: i64 = 7;
@@ -33,8 +33,8 @@ fn library() -> tempfile::TempDir {
         "INSERT INTO staff_accounts (id, login, password_hash) VALUES (9, 'catalog', 'x');
          INSERT INTO staff_permissions (staff_id, permission) VALUES
             (9, 'staff_interface'), (9, 'report_studio'), (9, 'report_sql'), (9, 'report_export'),
-            (7, 'report_sql'), (7, 'cataloguing'), (7, 'holds'),
-            (8, 'report_sql'), (8, 'holds');
+            (7, 'report_sql'), (7, 'cataloguing'), (7, 'holds'), (7, 'circulation_back_office'),
+            (8, 'report_sql'), (8, 'holds'), (8, 'circulation_back_office');
          INSERT INTO works (id, title) VALUES (2, 'Álgebra'), (3, 'Zebras');
          INSERT INTO agents (id, kind, heading) VALUES (1, 1, 'Fictional, Author'), (2, 2, 'Some Press');
          INSERT INTO contributions (work_id, position, agent_id, is_primary) VALUES
@@ -181,6 +181,7 @@ fn every_relation_of_the_model_can_be_read_whole() {
             .unwrap();
             assert_eq!(page.headings, some, "{name}");
         }
+        assert!(accepts(&format!("SELECT count(*) FROM {name}")), "{name}");
     }
 }
 
@@ -401,6 +402,22 @@ fn the_day_is_that_of_the_library() {
         ),
         ["2"]
     );
+    // What a relation counts from the day counts from the same one.
+    let late = "SELECT count(*), sum(overdue), count(nullif(days_overdue, 0)),
+                       sum(days_overdue = julianday(:today) - julianday(due_on))
+                FROM loan WHERE open = 1";
+    let today = jiff::civil::date(2031, 1, 1);
+    let page = page(
+        reader(&dir),
+        StaffId(EAST),
+        Asked {
+            today,
+            ..asked(late)
+        },
+        DEADLINE,
+    )
+    .unwrap();
+    assert_eq!(page.lines, [vec![Some(Cell::Integer(2)); 4]]);
     for clock in [
         "SELECT date('now')",
         "SELECT strftime('%Y', 'NOW')",
@@ -436,6 +453,7 @@ fn only_one_statement_that_reads_the_relations_runs() {
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n",
     ] {
         assert_eq!(wrong(&dir, statement), Wrong::NotOneRead, "{statement}");
+        assert!(!accepts(statement), "{statement}");
     }
     for (statement, relation) in [
         ("SELECT * FROM items", "items"),

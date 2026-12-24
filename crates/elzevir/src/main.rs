@@ -445,12 +445,14 @@ pub(crate) fn open_store(data_dir: &Path) -> Result<DataDir, String> {
 }
 
 /// The choices `elzevir.toml` sets that the library may save instead.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct FileChoices {
     /// `[circulation]`.
     pub(crate) circulation: elzevir_domain::policy::CirculationFile,
     /// `[opac]`.
     pub(crate) opac: elzevir_domain::opac_policy::OpacFile,
+    /// `[library] time_zone`.
+    pub(crate) time_zone: Option<jiff::tz::TimeZone>,
 }
 
 /// Opens the store with the choices `elzevir.toml` sets, which the store
@@ -469,6 +471,7 @@ pub(crate) fn open_store_with(data_dir: &Path, choices: FileChoices) -> Result<D
         &StoreConfig {
             circulation: choices.circulation,
             opac: choices.opac,
+            time_zone: choices.time_zone.unwrap_or(jiff::tz::TimeZone::UTC),
             ..StoreConfig::default()
         },
         ElzevirHandler,
@@ -1365,6 +1368,16 @@ fn serve(settings: &server_config::Settings) -> Result<(), String> {
     serve_controlled(settings, &shutdown::Control::default(), || Ok(()))
 }
 
+/// The library's list of servers records are copied from.
+fn source_servers(
+    store: &Arc<ElzevirStore>,
+    data_dir: &Path,
+    loaded: &config::Loaded,
+) -> Result<Arc<source_directory::Directory>, String> {
+    let (zone, file) = (loaded.time_zone.clone(), loaded.draft_sources.clone());
+    source_directory::Directory::open(Arc::clone(store) as _, data_dir, zone, file).map(Arc::new)
+}
+
 fn serve_controlled(
     settings: &server_config::Settings,
     control: &shutdown::Control,
@@ -1410,9 +1423,7 @@ fn serve_controlled(
             },
             Arc::clone(&probe),
         )?;
-        let file = loaded.draft_sources.clone();
-        let sources = source_directory::Directory::open(Arc::clone(&store) as _, data_dir, file)?;
-        let sources = Arc::new(sources);
+        let sources = source_servers(&store, data_dir, &loaded)?;
         let background = Background::from(&loaded);
         let catalog = public_catalog(&store, settings);
         let (oai, sru) = public_services(&loaded, &catalog, &index, &instance);

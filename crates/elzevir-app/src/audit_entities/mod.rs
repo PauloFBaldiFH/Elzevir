@@ -540,6 +540,10 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
             records.ids(E::Item, items_changed(output))
         }
+        CatalogCommand::CallNumbers(_) | CatalogCommand::KeepNumbers(_) => {
+            let items = crate::call_batches::items_of(output);
+            records.ids(E::Item, items.iter().map(|(item, _)| item.0))
+        }
         CatalogCommand::AddItem(_) => records.maybe(
             E::Item,
             as_variant!(output, CatalogOutput::Item).map(|i| i.0),
@@ -583,6 +587,7 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         }
         CatalogCommand::ChangeSavedList(_)
         | CatalogCommand::ChangeSavedSearch(_)
+        | CatalogCommand::ChangeTemplate(_)
         | CatalogCommand::NameCodes(_)
         | CatalogCommand::NameKohaPlaces(_)
         | CatalogCommand::SetTypeTranslations(_) => return Touched::Nothing(Untouched::NoHistory),

@@ -38,6 +38,74 @@ pub struct ContentRow {
     pub view: Option<String>,
     /// Where "Duplicate" posts; `None` for news and blocks.
     pub duplicate: Option<String>,
+    /// The other languages it is written in (docs/specs/opac/language.md, item 19).
+    pub languages: Vec<ContentLanguage>,
+}
+
+/// How a content stands in one language.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LanguageState {
+    /// Its own text, in the library's language.
+    Own,
+    /// Not written: its own text is shown.
+    Missing,
+    /// Written.
+    Written,
+    /// Written before its own text last changed.
+    Behind,
+}
+
+impl LanguageState {
+    /// Fluent key of what the state says.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Own => "contents-language-own",
+            Self::Missing => "contents-language-missing",
+            Self::Written => "contents-language-written",
+            Self::Behind => "contents-language-behind",
+        }
+    }
+
+    /// Whether the text should be read over again.
+    #[must_use]
+    pub const fn is_behind(self) -> bool {
+        matches!(self, Self::Behind)
+    }
+}
+
+/// One language of a content, in its form and in the staff list.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ContentLanguage {
+    /// The tag, for `lang`.
+    pub tag: &'static str,
+    /// Its name in itself.
+    pub name: &'static str,
+    /// Where the text is written.
+    pub url: String,
+    /// How the content stands in it.
+    pub state: LanguageState,
+    /// Whether the form writes this one.
+    pub current: bool,
+}
+
+/// The languages a content's form leads to (docs/specs/opac/language.md, item 16).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ContentLanguages {
+    /// The content's own first; empty when there is no other language.
+    pub choices: Vec<ContentLanguage>,
+    /// The content's own title, and its text as safe HTML, when the form writes another
+    /// language; `None` on the content's own form.
+    pub original: Option<(String, String)>,
+}
+
+impl ContentLanguages {
+    /// The language the form writes, when it is not the content's own.
+    #[must_use]
+    pub fn other(&self) -> Option<&ContentLanguage> {
+        self.original.as_ref()?;
+        self.choices.iter().find(|language| language.current)
+    }
 }
 
 /// The tabs of the staff list (page-builder.md, item 8).
@@ -148,6 +216,8 @@ pub struct StaffContentForm<'a> {
     pub action: String,
     /// Where the remove button posts; `None` for a new content.
     pub remove: Option<String>,
+    /// The languages it may be written in, and the one this form writes.
+    pub languages: ContentLanguages,
     /// The version edited; 0 for a new content.
     pub row_version: i64,
     /// The title, as stored or typed.
@@ -399,6 +469,9 @@ pub struct NewsCard {
     pub edit: Option<String>,
     /// Its colour class.
     pub color: &'static str,
+    /// The language of its words, when it is not the page's (docs/specs/opac/language.md,
+    /// item 18).
+    pub lang: Option<&'static str>,
 }
 
 /// A link to a page, under a home's board (spec, items 14 and 15).
@@ -408,6 +481,9 @@ pub struct PageLink {
     pub title: String,
     /// Where it is read.
     pub url: String,
+    /// The language of its words, when it is not the page's (docs/specs/opac/language.md,
+    /// item 18).
+    pub lang: Option<&'static str>,
 }
 
 /// A page the OPAC search found, in the "Library pages" box above the results
@@ -420,6 +496,9 @@ pub struct FoundPage {
     pub url: String,
     /// The start of what readers see in it, as plain text.
     pub excerpt: String,
+    /// The language of its words, when it is not the page's (docs/specs/opac/language.md,
+    /// item 18).
+    pub lang: Option<&'static str>,
 }
 
 /// A news item or a page, read whole.
@@ -436,6 +515,9 @@ pub struct ReadContent {
     /// Whether the text draws the first-level heading itself, as a page that opens with
     /// a Hero does (page-builder.md, item 15).
     pub own_heading: bool,
+    /// The language of its words, when it is not the page's (docs/specs/opac/language.md,
+    /// item 18).
+    pub lang: Option<&'static str>,
     /// Where it is edited; `None` on the OPAC and without the permission.
     pub edit: Option<String>,
 }
