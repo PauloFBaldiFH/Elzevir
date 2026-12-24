@@ -42,9 +42,11 @@ mod card_batches;
 mod card_designs;
 mod card_print_reads;
 mod catalog_settings;
+mod change_templates;
 mod circulation_settings;
 mod desk_exceptions;
 mod joint_catalog;
+mod kept_numbers;
 mod koha_authorities;
 pub use joint_catalog::{
     catalog_cursor, review_catalog_page, review_joint_catalog, review_joint_catalog_member,
@@ -79,6 +81,7 @@ mod circulation_rules;
 mod codes;
 mod config;
 mod content_images;
+mod content_translations;
 mod content_versions;
 mod contents;
 mod cords;
@@ -97,6 +100,7 @@ mod editing;
 mod editor;
 mod effects;
 mod elzevir;
+mod enrolment_fees;
 mod enrolments_ending;
 mod expiry_notices;
 mod funds;

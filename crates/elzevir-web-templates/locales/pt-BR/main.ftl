@@ -631,6 +631,10 @@ patron-enrolled = Inscrito em
 patron-expired = vencido
 patron-enrolment-title = Inscrição e carteirinha
 patron-enrolment-renew = Renovar inscrição
+patron-enrolment-renew-fee = Renovar inscrição (tarifa de { $amount })
+enrolment-fee-of = Tarifa de inscrição: { $amount }
+enrolment-fee-beside = { $category }, tarifa de inscrição { $amount }
+opac-enrolment-fee = A biblioteca cobra { $amount } pela inscrição. O valor entra na sua conta, e você paga na biblioteca.
 patron-enrolment-ending = A inscrição termina em { $date }.
 enrolment-ending-loans = Nenhum empréstimo vence depois desse dia.
 ending-title = Inscrições perto do fim
@@ -644,6 +648,7 @@ ending-by-name = Por nome
 ending-last-day = Termina em
 ending-change-all = Alterar o fim de todas elas
 patron-enrolment-renewed = Inscrição renovada até { $date }.
+patron-enrolment-renewed-fee = Inscrição renovada até { $date }. A tarifa de { $amount } foi lançada na conta.
 patron-card-new = Nova carteirinha
 patron-card-next = Vazio: o próximo número
 patron-card-replace = Trocar carteirinha
@@ -1016,6 +1021,7 @@ rules-saved = Gravado.
 rules-group-loans = Empréstimo
 rules-group-renewals = Renovação
 rules-group-fines = Multas e suspensão
+rules-group-fees = Tarifas
 rules-group-holds = Reservas
 rules-group-returns = Devolução
 rules-group-recalls = Chamadas de volta
@@ -1601,6 +1607,8 @@ choice-patron-age-restriction = Até que idade a biblioteca cadastra alguém? Ze
 choice-patron-age-restriction-search = idade, anos, criança, menor, nascimento, cadastro, limite, PatronAgeRestriction
 choice-patron-self-registration-age-restriction = Até que idade alguém se cadastra pelo portal? Zero segue o limite do balcão.
 choice-patron-self-registration-age-restriction-search = idade, anos, criança, menor, nascimento, portal, autocadastro, limite, PatronSelfRegistrationAgeRestriction
+choice-fee-on-category-change = O leitor que muda de categoria paga a tarifa de inscrição da nova? O valor vem das regras de circulação; sem regra não há tarifa.
+choice-fee-on-category-change-search = tarifa, cobrança, inscrição, matrícula, categoria, mudança, conta, FeeOnChangePatronCategory
 choice-category-change-by-age = O Elzevir muda sozinho a categoria de quem passou da idade?
 choice-category-change-by-age-search = idade, categoria, aniversário, cresceu, automático, sozinho, crianças, update_patrons_category
 choice-show-patron-first-name = A busca de leitores mostra também o nome de registro de quem usa nome social?
@@ -2413,6 +2421,7 @@ rule-kind-chargeperiod = Intervalo de cobrança da multa
 rule-kind-chargeperiod_charge_at = Quando cobrar
 rule-kind-daysmode = Cálculo do vencimento (calendário)
 rule-kind-decreaseloanholds = Prazo menor com muitas reservas (dias)
+rule-kind-enrolment_fee = Tarifa de inscrição
 rule-kind-expire_reserves_charge = Tarifa de reserva expirada
 rule-kind-fill_other_biblio_holds_policy = Atender reservas de outros registros
 rule-kind-fine = Valor da multa
@@ -3971,6 +3980,10 @@ trail-catalog-open-batch = Abriu um lote de registros
 trail-catalog-change-batch = Alterado em um lote
 trail-catalog-apply-call-batch = Número de chamada alterado no lote { $batch }
 trail-catalog-undo-call-batch = Lote { $batch } desfeito: voltou o número de chamada de antes
+trail-catalog-keep-call-numbers = { $state ->
+    [on] Marcou o número de chamada como escolha da biblioteca
+   *[off] Tirou a marca de número de chamada escolhido pela biblioteca
+}
 trail-catalog-tell-records-apart = Marcado como registro diferente, ou de volta à lista
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
@@ -6001,6 +6014,7 @@ patron-batch-error-many = O filtro encontra { $count } leitores, e um lote aceit
 patron-batch-error-date = Não foi possível ler uma data. Escolha-a de novo.
 patron-batch-error-no-date = Falta o novo fim da inscrição. Escolha a data.
 patron-batch-error-no-category = Falta a nova categoria. Escolha-a ou marque outra alteração.
+patron-batch-fee = Tarifa de inscrição: { $amount } na conta de cada leitor que muda.
 patron-batch-error-no-branch = Falta a nova unidade. Escolha-a ou marque outra alteração.
 patron-batch-error-no-value = Dê um valor a { $field } ou marque “Deixar em branco”, quando o campo puder ficar em branco; um dos dois, não ambos.
 patron-batch-error-form = Não foi possível ler o que foi escolhido em uma lista. Escolha de novo.
@@ -7346,6 +7360,35 @@ record-batch-back = { $count ->
 record-batch-stay-title = Registros que ficam como estão
 record-batch-stayed-title = Registros que ficaram como estavam
 record-batch-partly-title = Registros que voltaram, mas pedem uma conferida
+record-batch-emptied = O que estava guardado para desfazer foi apagado para sempre em { $when }, depois do prazo da lixeira.
+record-batch-kept = O que está guardado para desfazer dura o mesmo que a lixeira: { $value }.
+record-batch-named-gone = A mudança cita o registro { $number }, que não está mais no acervo.
+record-batch-template = Usar um modelo
+record-batch-template-none = Nenhum
+record-template-save = Salvar como modelo…
+record-template-save-do = Salvar
+record-template-done = Modelo salvo.
+record-template-replace = Trocar pelo desta mudança
+record-template-taken = Já existe o modelo “{ $name }”. { $change } { $who }
+record-template-taken-other = Outro modelo já tem este nome.
+record-template-bad-name = O nome tem entre 1 e 100 caracteres.
+record-template-gone = Este modelo não existe mais. Alguém o apagou.
+record-template-moved = Alguém mudou este modelo depois que você abriu a página. Nada foi salvo, e a página mostra o que está lá agora.
+record-templates-title = Modelos de mudança
+record-templates-hint = Um modelo guarda uma mudança para usar de novo com outros registros. Os registros são escolhidos a cada vez, e a prévia vem antes.
+record-templates-found = { $count ->
+    [0] Nenhum modelo ainda. Salve um embaixo da prévia de uma mudança.
+    [one] { $count } modelo
+   *[other] { $count } modelos
+}
+record-templates-name = Nome
+record-templates-saved = Salvo
+record-templates-who = Por { $who }, em { $when }
+record-templates-manage = Renomear ou apagar
+record-templates-rename = Renomear
+record-templates-delete = Apagar…
+record-templates-delete-about = As mudanças já feitas com ele continuam como estão.
+record-templates-delete-confirm = Apagar o modelo
 record-batches-title = Mudanças em muitos registros
 record-batches-hint = Cada lote tem um número, que aparece também no histórico dos registros. Abra um para ver o que ele fez, ou para desfazer.
 record-batches-found = { $count ->
@@ -7906,6 +7949,8 @@ history-merged = Fundidos: { $absorbed } em { $kept }
 history-merge-undone = Desfez uma fusão de registros
 history-in-batch = Alterado no lote { $batch }
 history-batch-undone = Desfez o lote { $batch }
+history-number-kept = Marcou o número de chamada como escolha da biblioteca
+history-number-not-kept = Tirou a marca de número de chamada escolhido pela biblioteca
 history-told-apart = Marcado como registro diferente
 history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
@@ -8609,6 +8654,18 @@ contents-view = Ver
 contents-duplicate = Duplicar
 contents-copy-suffix = { $title } (cópia)
 contents-duplicated = Uma cópia em rascunho foi criada. Mude o que precisar e publique.
+contents-languages = Idiomas deste texto
+contents-language-own = texto principal
+contents-language-missing = não escrito
+contents-language-written = escrito
+contents-language-behind = a rever
+contents-language-hint = O título e o texto que veem as pessoas que leem o OPAC em { $language }. As datas, a biblioteca, o endereço e o resto são os do texto principal. Enquanto nada estiver escrito aqui, elas veem o texto principal.
+contents-language-behind-hint = O texto principal foi salvo depois deste. Confira se os dois ainda dizem o mesmo.
+contents-language-original = Texto principal, para traduzir
+contents-language-remove = Apagar o texto em { $language }…
+contents-language-remove-warning = As pessoas que leem esse idioma voltarão a ver o texto principal.
+contents-language-saved = Texto salvo.
+contents-language-removed = Texto apagado. As pessoas que leem esse idioma voltam a ver o texto principal.
 contents-history = { $count ->
     [one] Versões anteriores (1)
    *[other] Versões anteriores ({ $count })
@@ -9522,6 +9579,10 @@ bin-period-past = { $count ->
     [one] 1 linha já passou do prazo.
    *[other] { $count } linhas já passaram do prazo.
 }
+bin-period-batches = { $count ->
+    [one] 1 mudança em muitos registros também passou do prazo.
+   *[other] { $count } mudanças em muitos registros também passaram do prazo.
+}
 bin-period-change = Mudar o prazo
 bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
 choice-bin-auto-purge = Apagar para sempre, sozinho, o que passou do prazo?
@@ -9543,6 +9604,14 @@ bin-past-slice = Vão { $count } de cada vez, das mais antigas para as mais nova
 bin-past-description-only = { $count ->
     [one] 1 outra linha foi apagada antes de existir a lixeira, só tem a descrição e fica.
    *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
+}
+bin-past-batches = { $count ->
+    [one] 1 mudança em muitos registros também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
+   *[other] { $count } mudanças em muitos registros também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
+}
+bin-past-emptied = { $count ->
+    [one] 1 mudança em muitos registros não pode mais ser desfeita.
+   *[other] { $count } mudanças em muitos registros não podem mais ser desfeitas.
 }
 bin-past-needed = { $count ->
     [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.
@@ -11030,7 +11099,7 @@ appearance-languages-intro = Quem visita o OPAC lê no próprio idioma, entre os
 appearance-languages-first = Idioma principal
 appearance-languages-first-hint = Mostrado a quem não pede nenhum dos idiomas oferecidos, e aos buscadores da internet.
 appearance-languages-offered = Idiomas oferecidos
-appearance-languages-offered-hint = O idioma principal é sempre oferecido. Com dois ou mais, cada visitante começa no idioma que o navegador dele prefere. O que a própria biblioteca escreveu, como as notícias, aparece como foi escrito.
+appearance-languages-offered-hint = O idioma principal é sempre oferecido. Com dois ou mais, cada visitante começa no idioma que o navegador dele prefere. Notícias, páginas e áreas do site aparecem no texto principal até alguém escrever o texto do outro idioma.
 appearance-languages-place = Onde o visitante troca o idioma
 appearance-languages-place-hint = Aparece só quando há dois ou mais idiomas. O navegador lembra a escolha por um ano.
 appearance-languages-place-both = Na barra e no pé da página
@@ -13702,6 +13771,20 @@ call-audit-failed = A leitura não respondeu. “Ler todo o resto” continua da
 call-audit-changed = Um perfil ou uma tabela de autor mudou durante a leitura, então estes números misturam duas regras. Use “Comparar” para começar de novo.
 call-audit-more = A página mostra os primeiros {"{"}max{"}"} exemplares. O arquivo tem todos.
 call-audit-download-whole = Baixar todos os exemplares com este resultado (CSV)
+call-audit-kept = Mantido pela biblioteca
+call-kept-keep = Manter estes números
+call-kept-release = Deixar de manter
+call-kept-hint = Marque os exemplares cujo número a biblioteca escolheu, mesmo que o perfil dê outro. Uma alteração de muitos exemplares deixa o número mantido como está. A marca acaba quando alguém dá outro número ao exemplar.
+call-kept-pick-all = Marcar todos os exemplares mostrados
+call-kept-open = Abrir os marcados como lista
+call-kept-open-hint = Na lista você pode marcar os números que a biblioteca mantém.
+call-kept-done = Números mantidos a partir de agora: { $count }.
+call-kept-undone = Números que deixaram de ser mantidos: { $count }.
+call-kept-already = Já estavam assim: { $count }.
+call-kept-other = Alterados ou apagados depois que a página abriu, e deixados como estão: { $count }.
+call-kept-empty = Sem número de chamada para manter: { $count }.
+call-kept-none = Marque ao menos um exemplar com número de chamada.
+call-kept-failed = Não foi possível marcar os números. Nada mudou. Tente de novo.
 item-batches-change = Alterar estes exemplares
 item-batches-change-hint = Cada campo começa em "Sem alteração". Escolha um valor, ou Limpar para esvaziá-lo. Cada exemplar é conferido sozinho: o que falhar é apontado e os outros mudam.
 item-batches-keep = Sem alteração
