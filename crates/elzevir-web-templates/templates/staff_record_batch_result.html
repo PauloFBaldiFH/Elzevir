@@ -11,6 +11,7 @@
 {% if let Some(who) = undone %}<p role="status"><strong>{{ who }}</strong></p>{% endif %}
 {% if let Some(count) = back %}<p>{{ count }}</p>{% endif %}
 {% if let Some(url) = undo_url %}<p><a class="button-link" href="{{ url }}">{{ t.get("record-batch-undo") }}</a></p>{% endif %}
+{% if let Some(text) = kept %}<p class="form-hint">{{ text }}</p>{% endif %}
 {% if !stayed.is_empty() %}
 <h2>{{ t.get("record-batch-stayed-title") }}</h2>
 {% let records = stayed %}{% include "record_batch_left.html" %}
