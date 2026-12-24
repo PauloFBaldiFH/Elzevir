@@ -4,6 +4,7 @@
 
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::{BranchId, ItemId, Money};
+use elzevir_domain::withdrawal::WithdrawalBlock;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 
@@ -165,6 +166,9 @@ pub enum ItemStatusRefusal {
     /// Another number of the same kind has this name.
     #[error("another status has this name")]
     LabelTaken,
+    /// The library chose not to withdraw an Item in this situation (item 6).
+    #[error("the library withdraws no item in this situation: {}", .0.koha_name())]
+    NotWithdrawn(WithdrawalBlock),
 }
 
 impl ItemStatusRefusal {
@@ -177,6 +181,10 @@ impl ItemStatusRefusal {
             Self::BadNumber => "item-status-error-number",
             Self::BadLabel => "item-status-error-label",
             Self::LabelTaken => "item-status-error-taken",
+            Self::NotWithdrawn(WithdrawalBlock::OnLoan) => "item-status-error-withdraw-on-loan",
+            Self::NotWithdrawn(WithdrawalBlock::InTransit) => {
+                "item-status-error-withdraw-in-transit"
+            }
         }
     }
 }
