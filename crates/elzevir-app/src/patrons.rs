@@ -1266,6 +1266,9 @@ pub struct PatronCategory {
     pub self_renewal: SelfRenewal,
     /// Its ages, and where who grows past them goes.
     pub ages: CategoryAges,
+    /// What enrolling and renewing cost, when they do
+    /// (docs/specs/circulation/enrolment-fee.md).
+    pub fee: Option<Money>,
     /// Whether the periodic run never declares its patrons' overdue Items lost.
     pub long_overdue_spared: bool,
     /// Whether its patrons may pick a hold up where the title is on the shelf, whatever the

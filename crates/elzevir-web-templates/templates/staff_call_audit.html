@@ -5,6 +5,7 @@
     <input type="hidden" name="kind" value="{% if numbers %}numbers{% else %}barcodes{% endif %}">
     <input type="hidden" name="list" value="{{ list }}">
 {% endmacro %}
+{% block head %}<script type="module" src="/static/elzevir-items.js"></script>{% endblock %}
 {% block content %}
 <div class="item-batches call-audit">
 <h1>{{ t.get("call-audit-title") }}</h1>
@@ -28,6 +29,7 @@
 </section>
 <section class="item-batch-report" aria-labelledby="call-audit-results">
   <h2 id="call-audit-results">{{ t.get("call-audit-results") }}</h2>
+  {% if let Some(text) = said %}<p class="codes-alert" role="status">{{ text }}</p>{% endif %}
   <form method="post" action="/equipe/acervo/exemplares/lote/conferencia" class="call-audit-counts">
     {% call list_fields() %}{% endcall %}
     <input type="hidden" name="profile" value="{{ profile }}">
@@ -35,7 +37,17 @@
     {% endfor %}
   </form>
   {% if rows.is_empty() %}<p class="form-hint">{{ t.get("call-audit-empty") }}</p>{% else %}
+  <form method="post" action="/equipe/acervo/exemplares/lote/conferencia" class="call-audit-picks">
+    {% call list_fields() %}{% endcall %}
+    <input type="hidden" name="profile" value="{{ profile }}">
+    <input type="hidden" name="show" value="{{ show }}">
   {% include "call_audit_table.html" %}
+    <p class="form-hint" id="call-kept-hint">{{ t.get("call-kept-hint") }}</p>
+    <div class="call-kept-buttons">
+      <button type="submit" class="quiet" name="mark" value="keep" aria-describedby="call-kept-hint">{{ t.get("call-kept-keep") }}</button>
+      <button type="submit" class="quiet" name="mark" value="release">{{ t.get("call-kept-release") }}</button>
+    </div>
+  </form>
   <form method="post" action="/equipe/acervo/exemplares/lote/conferencia" class="item-batch-labels">
     {% call list_fields() %}{% endcall %}
     <input type="hidden" name="profile" value="{{ profile }}">

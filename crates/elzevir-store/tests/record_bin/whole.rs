@@ -339,6 +339,12 @@ const FATES: &[(&str, Fate)] = &[
         ),
     ),
     (
+        "kept_call_numbers",
+        Elsewhere(
+            "the number the library keeps, by the Item's own number, until the Item goes for good (call-number.md, section 44)",
+        ),
+    ),
+    (
         "call_batch_rows",
         Elsewhere(
             "what a batch did to the Item's call number, by the number of the batch (call-number.md, section 43)",
