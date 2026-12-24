@@ -7727,6 +7727,7 @@ report-schedule-account = Account
 report-schedule-never = It has not run yet
 report-schedule-is-paused = Paused
 report-schedule-unfinished = It began and did not end: the server stopped. The next run follows the schedule.
+report-schedule-daily = Every day, at { $time }
 report-schedule-weekly = { $days }, at { $time }
 report-schedule-monthly = Day { $day } of the month, at { $time }
 report-schedule-pause = Pause

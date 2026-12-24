@@ -6350,6 +6350,7 @@ report-schedule-account = Conta
 report-schedule-never = Ainda não foi executada
 report-schedule-is-paused = Pausada
 report-schedule-unfinished = Começou e não terminou: o servidor parou. A próxima execução segue a programação.
+report-schedule-daily = Todos os dias, às { $time }
 report-schedule-weekly = { $days }, às { $time }
 report-schedule-monthly = Dia { $day } do mês, às { $time }
 report-schedule-pause = Pausar

@@ -77,6 +77,9 @@ fn day_name(t: &I18n, day: Weekday) -> String {
 fn when(t: &I18n, when: When) -> String {
     let at = when.at.strftime("%H:%M").to_string();
     match when.days {
+        Days::OfWeek(days) if WEEK.into_iter().all(|day| days.has(day)) => {
+            t.get_with("report-schedule-daily", "time", &at)
+        }
         Days::OfWeek(days) => {
             let days = WEEK.into_iter().filter(|day| days.has(*day));
             let days = days.map(|day| day_name(t, day)).collect::<Vec<_>>();
