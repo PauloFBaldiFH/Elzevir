@@ -3223,6 +3223,9 @@ choice-lost-status-when-paid = Which lost status number does an item get once it
 choice-lost-status-when-paid-search = lost, paid, payment, replacement, status, number, UpdateItemLostStatusWhenPaid
 choice-lost-status-when-writeoff = Which lost status number does an item get once its loss is written off? Zero leaves the one it has.
 choice-lost-status-when-writeoff-search = lost, written off, write-off, status, number, UpdateItemLostStatusWhenWriteoff
+choice-group-discharges = Discharge
+choice-use-discharge = Does the library issue the statement that a patron owes nothing?
+choice-use-discharge-search = discharge, clearance, statement, owes nothing, certificate, leaving, useDischarge
 choice-group-return-claims = Returns the patron claims
 choice-claim-returned-charge-fee = When a patron says a book on loan was already returned, is the loss of the book charged at once?
 choice-claim-returned-charge-fee-search = claim, returned, already returned, lost, charge, fee, replacement, ClaimReturnedChargeFee
@@ -6532,6 +6535,7 @@ opac-privacy-kept-ended-holds = Ended holds linked to you
 opac-privacy-kept-account-lines = Debts and payments
 opac-privacy-kept-account-offsets = Payments applied to debts
 opac-privacy-kept-return-claims = Books you said you had already returned
+opac-privacy-kept-discharges = Statements that you owed nothing
 opac-privacy-kept-restrictions = Suspensions and blocks
 opac-privacy-kept-notices = Notices sent to you
 opac-privacy-kept-notice-items = Items named in your notices
@@ -6784,6 +6788,7 @@ trail-circ-claim-returned = The patron said the item was already returned
 trail-circ-settle-return-claim-lost = Return the patron claimed: the item was given up as lost
 trail-circ-settle-return-claim-withdrawn = Return the patron claimed: recorded by mistake and withdrawn
 trail-circ-settle-return-claim-brought = Return the patron claimed: the patron brought the item
+trail-circ-issue-discharge = Discharge issued, on the date
 trail-circ-mark-loan-notes = { $state ->
     [on] Patron’s note about the loan marked as seen
    *[off] Patron’s note about the loan marked as not seen
@@ -7251,6 +7256,48 @@ return-claims-opened = Claim recorded. Look for the book on the shelf.
 return-claims-given-up = The book was given up as lost.
 return-claims-withdrawn = Claim withdrawn. The loan goes on as before.
 return-claims-brought = Recorded that the patron brought the book.
+discharges-title = Discharge
+discharges-record-link = Issue the discharge, the statement that this patron owes nothing
+discharges-on-date-title = Statement on the date
+discharges-on-date-hint = It says that today the patron has no loans and owes nothing. Nothing else changes: they go on borrowing.
+discharges-warnings = None of this stops the statement, but check it first:
+discharges-warn-credit = The patron has { $amount } of unused credit.
+discharges-warn-guarantees = The patrons they are the guarantor of owe { $amount }.
+discharges-warn-holds = { $count ->
+    [one] The patron has 1 hold.
+   *[other] The patron has { $count } holds.
+}
+discharges-warn-restrictions = { $count ->
+    [one] The patron has 1 restriction in force.
+   *[other] The patron has { $count } restrictions in force.
+}
+discharges-issue = Issue the statement on the date
+discharges-stopped = The library issues the statement only to a patron with no loans and no debt. What stops it now:
+discharges-stopped-loans = { $count ->
+    [one] 1 item on loan
+   *[other] { $count } items on loan
+}
+discharges-stopped-debt = { $amount } owed
+discharges-credit-may-pay = There is { $amount } of unused credit. Apply it to the debt in the account.
+discharges-see-loans = Go to the loans
+discharges-see-account = Go to the account
+discharges-issued = Statement issued. Print it below.
+discharges-refused = The statement was not issued: the patron has a loan or a debt. See below what stops it.
+discharges-not-offered = This library does not issue discharges. Whoever keeps the circulation policy turns them on in Administration, Policy choices, Discharge.
+discharges-unknown-patron = This patron record no longer exists. Search for the patron again.
+discharges-issued-title = Statements issued
+discharges-none = No statement was issued to this patron.
+discharges-kind-on-date = On the date
+discharges-kind-closing = Closing
+discharges-issued-on = Issued on { $date }
+discharges-code = Code: { $code }
+discharges-no-code = It came from the previous system and has no code.
+discharges-print = Print the statement
+discharge-paper-title = Discharge statement
+discharge-paper-on-date = We state that { $name } had, on { $date }, no loans and no debts with this library.
+discharge-paper-closing = We state that { $name } had, on { $date }, no loans and no debts with this library, and that their enrolment was closed on that day.
+discharge-paper-issued = Issued on { $date }.
+discharge-paper-id-number = ID number: { $number }
 claims-list-title = Books to look for that patrons say they returned
 claims-list-intro = Books on loan that a patron says are already back. They are in the order of the shelves, and no patron is named.
 claims-list-intro-branch = Books on loan that a patron says are already back, and that should be at { $branch }. They are in the order of the shelves, and no patron is named. To see another branch, change it in the header.
@@ -9391,6 +9438,7 @@ staff-permission-report_sql = Report SQL
 staff-permission-report_export = Report export
 staff-permission-holds = Holds for patrons
 staff-permission-reorder_holds = Reorder a hold queue
+staff-permission-issue_discharges = Issue the discharge of a patron
 staff-permission-receive_payments = Receive payments and settle debts
 staff-permission-write_off = Write off debts and void credits
 staff-permission-manual_charges = Manual charges and credits: post one on a patron's account, with a reason
@@ -9459,6 +9507,7 @@ staff-permission-about-report_sql = In Report Studio, writes the query of a repo
 staff-permission-about-report_export = In Report Studio, downloads the rows of a report as a file. Goes together with the studio.
 staff-permission-about-holds = Opens Holds waiting for pickup and Hold queues by title, and places, cancels and suspends holds on the patron's record.
 staff-permission-about-reorder_holds = On the hold queue of a title, moves a hold to another position, with a reason that stays in the History. Goes together with Holds for patrons, which opens the queue.
+staff-permission-about-issue_discharges = On the patron record, issues and prints the statement that the patron has no loans and owes nothing. Goes together with Operate the desk, which opens the record.
 staff-permission-about-receive_payments = On the patron's account, records a payment, or settles a debt by replacement or compensation. It does not forgive debts.
 staff-permission-about-write_off = On the patron's account, forgives a debt or voids a credit. Risk: the library gives up money it was owed.
 staff-permission-about-manual_charges = On the patron's record, puts a debt or an amount in the patron's favour on the account. Goes together with the desk.
@@ -14470,6 +14519,55 @@ call-fate-gone = Left: it was deleted
 call-fate-kept = Left: the library keeps its number
 call-fate-changed-meanwhile = Left: the item or its record was edited after the review
 call-fate-taken = Left: another book has this number
+call-batch-labels = { $count ->
+    [one] { $count } label to replace
+   *[other] { $count } labels to replace
+}
+spine-labels-title = Labels to replace
+spine-labels-hint = The call number of these items changed, and the book still has the old label. They are in the order of the old number, which is where the books are on the shelf. Print the new labels, put them on the books and then say so here.
+spine-labels-of-batch = Only the labels of batch { $batch } of call numbers.
+spine-labels-open-batch = Open the batch
+spine-labels-every-batch = See all the labels
+spine-labels-every-branch = All branches
+spine-labels-views = How the labels stand
+spine-labels-waiting = To replace
+spine-labels-set-aside = Left for later
+spine-labels-replaced = Replaced
+spine-labels-came-back = No need to replace
+spine-labels-came-back-hint = The number changed and came back before the label was replaced. The label on the book is right.
+spine-labels-empty = No label here.
+spine-labels-on-book = On the book
+spine-labels-number = New label
+spine-labels-batch = Batch
+spine-labels-told = Said on
+spine-labels-no-label = No label
+spine-labels-take-off = Take the label off: the item has no number now
+spine-labels-do-print = Print the labels…
+spine-labels-do-replaced = The new label is on the book
+spine-labels-do-set-aside = Leave for later
+spine-labels-do-again = Put back among the ones to replace
+spine-labels-done-hint = Say it only with the label already on the book. If the print failed, just print again: nothing changes here.
+spine-labels-again-hint = For a label that was not on the book after all, or has to be printed once more.
+spine-labels-none-to-print = Pick at least one item that has a call number.
+spine-labels-none-picked = Pick at least one item.
+spine-labels-failed = It was not possible to record it now. Try again.
+spine-labels-back = Back to the labels to replace
+spine-labels-done-replaced = { $count ->
+    [one] { $count } label replaced.
+   *[other] { $count } labels replaced.
+}
+spine-labels-done-set-aside = { $count ->
+    [one] { $count } label left for later.
+   *[other] { $count } labels left for later.
+}
+spine-labels-done-waits = { $count ->
+    [one] { $count } label is among the ones to replace.
+   *[other] { $count } labels are among the ones to replace.
+}
+spine-labels-done-other = { $count ->
+    [one] { $count } item was left as it was: its number changed since this page was opened, or it was deleted. Look at the label before you put it on the book.
+   *[other] { $count } items were left as they were: their numbers changed since this page was opened, or they were deleted. Look at the labels before you put them on the books.
+}
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change

@@ -219,7 +219,7 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     update_item_lost_status_when_paid, update_item_lost_status_when_writeoff,
                     allow_held_item_checkout, barcode_filter,
                     can_mark_holds_to_pull_as_lost, update_item_when_lost_from_hold_list,
-                    default_pickup,
+                    default_pickup, use_discharge,
                     kept_patron_reports, kept_reports
                FROM circulation_settings WHERE id = 1",
             [],
@@ -337,8 +337,9 @@ pub(crate) fn circulation_row(connection: &Connection) -> rusqlite::Result<Circu
                     can_mark_holds_to_pull_as_lost: named(row, 98, PullLoss::from_koha)?,
                     update_item_when_lost_from_hold_list: whole(row, 99)?,
                     default_pickup: named(row, 100, HoldPickup::from_koha)?,
-                    kept_patron_reports: text(row, 101)?.as_deref().and_then(KeptFor::from_name),
-                    kept_reports: text(row, 102)?.as_deref().and_then(KeptFor::from_name),
+                    use_discharge: row.get(101)?,
+                    kept_patron_reports: text(row, 102)?.as_deref().and_then(KeptFor::from_name),
+                    kept_reports: text(row, 103)?.as_deref().and_then(KeptFor::from_name),
                 })
             },
         )
