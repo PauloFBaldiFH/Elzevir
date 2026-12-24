@@ -1011,6 +1011,19 @@ pub(crate) fn add_barcode_filter_column(connection: &Connection) -> rusqlite::Re
     add_missing(connection, &BARCODE_FILTER_COLUMNS)
 }
 
+/// The pickup branch a hold starts with (migration 334; policy-choices.md, item 50), empty
+/// at first.
+const DEFAULT_PICKUP_COLUMNS: [(&str, &str); 1] = [(
+    "default_pickup",
+    "ALTER TABLE circulation_settings ADD COLUMN default_pickup TEXT
+         CHECK (default_pickup IN ('loggedinlibrary', 'homebranch', 'holdingbranch'))",
+)];
+
+/// Migration 334: adds the column of the choice above.
+pub(crate) fn add_default_pickup_column(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &DEFAULT_PICKUP_COLUMNS)
+}
+
 /// Migration 325: whether the periodic run leaves the overdue Items of a patron category
 /// alone (account.md, item 25a). No category starts so, as in Koha.
 pub(crate) fn add_long_overdue_column(connection: &Connection) -> rusqlite::Result<()> {
@@ -1104,6 +1117,7 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::RenewWhenCopiesFillHolds => "renew_when_copies_fill_holds",
         ChoiceKey::AllowHeldItemCheckout => "allow_held_item_checkout",
         ChoiceKey::BarcodeFilter => "barcode_filter",
+        ChoiceKey::DefaultPickup => "default_pickup",
         ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
         ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",
