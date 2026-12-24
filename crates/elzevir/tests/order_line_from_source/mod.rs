@@ -5,11 +5,16 @@
 use std::net::TcpListener;
 
 use super::*;
-use crate::sru_stand_in::{ISBN, draft_key, sru};
+use crate::sru_stand_in::{ANSWER, ISBN, draft_key, sru};
 
 /// The library of the other tests with two sources: one that answers and one that does not,
 /// with time for Windows, which takes two seconds to say that a port is closed.
 fn with_sources(data: &Path) -> BasketId {
+    with_answers_of(data, &sru(ANSWER.to_owned()))
+}
+
+/// The same, with the address of the source that answers.
+fn with_answers_of(data: &Path, url: &str) -> BasketId {
     let (basket, _) = library(data);
     let closed = TcpListener::bind("127.0.0.1:0").unwrap();
     let closed_url = format!("http://{}/sru", closed.local_addr().unwrap());
@@ -17,11 +22,10 @@ fn with_sources(data: &Path) -> BasketId {
     std::fs::write(
         data.join("elzevir.toml"),
         format!(
-            "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{}\"\nown_network = true\n\
+            "[[draft_sources]]\nname = \"Local\"\nkind = \"sru\"\nurl = \"{url}\"\nown_network = true\n\
              [draft_sources.fields]\nisbn = \"bath.isbn\"\n\
              [[draft_sources]]\nname = \"Fechada\"\nkind = \"sru\"\nurl = \"{closed_url}\"\nown_network = true\n\
-             timeout_seconds = 20\n",
-            sru()
+             timeout_seconds = 20\n"
         ),
     )
     .unwrap();
@@ -225,4 +229,33 @@ fn the_search_of_a_line_asks_the_servers_this_operator_chose() {
         silent.contains("No response: nothing answers on the server’s port."),
         "{silent}"
     );
+}
+
+/// docs/specs/catalog/copy-cataloging.md, item 16.
+#[test]
+fn a_repeated_search_shows_the_kept_answer_and_can_ask_again() {
+    let data = tempfile::tempdir().unwrap();
+    // Every record it has fits the page: a page that did not come whole is not kept.
+    let url = sru(ANSWER.replace(">37<", ">3<"));
+    let basket = with_answers_of(data.path(), &url);
+    let (_server, address) = start(data.path());
+    let buyer = sign_in(address, "compras");
+    let new_line = format!("/equipe/aquisicao/cestas/{}/linhas/nova", basket.0);
+    let search = format!("{new_line}?busca={ISBN}&fonte=1");
+
+    let sent = get(address, &buyer, &search);
+    assert!(sent.contains("O rio das águas claras"), "{sent}");
+    assert!(!sent.contains("Kept answer"), "{sent}");
+    let kept = get(address, &buyer, &search);
+    assert!(kept.contains("O rio das águas claras"), "{kept}");
+    assert!(
+        kept.contains("Kept answer: the server sent it on"),
+        "{kept}"
+    );
+    let again = format!("{search}&denovo=1");
+    let link = format!("href=\"{}\"", again.replace('&', "&#38;"));
+    assert!(kept.contains(&link), "{kept}");
+    let anew = get(address, &buyer, &again);
+    assert!(anew.contains("O rio das águas claras"), "{anew}");
+    assert!(!anew.contains("Kept answer"), "{anew}");
 }
