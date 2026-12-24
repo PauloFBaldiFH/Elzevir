@@ -284,10 +284,8 @@ pub struct SourceServerPage<'a> {
 /// The place of one server's answer in a search.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceSlot {
-    /// Its place among the servers this operator's search asks, from 0.
-    pub place: usize,
-    /// Which server of the list it is, or empty without a list.
-    pub server: String,
+    /// Which server.
+    pub server: i64,
     /// The server's name.
     pub name: String,
 }

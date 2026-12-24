@@ -16,7 +16,8 @@ use elzevir_app::authority_sources::{AuthorityQuery, AuthoritySource};
 use elzevir_app::drafts::{
     DraftField, DraftQuery, DraftSource, DraftSummary, SourceOutcome, TypedQuery,
 };
-use elzevir_app::source_servers::{PasswordState, ServerLogin, ServerPassword};
+use elzevir_app::source_search::NoAnswer;
+use elzevir_app::source_servers::{PasswordState, ServerId, ServerLogin, ServerPassword};
 use elzevir_domain::catalog::SubjectKind;
 use elzevir_sources::{
     Credentials, DEFAULT_TIMEOUT, Dialer, DraftServer, DraftSources, HttpAnswer, SruServer,
@@ -88,7 +89,7 @@ impl Dialer for NoDialer {
         Ok(vec![SocketAddr::from(([192, 0, 2, 1], port))])
     }
 
-    fn connect(&self, _: &[SocketAddr], _: Instant) -> std::io::Result<Self::Stream> {
+    fn connect(&self, _: &[SocketAddr], _: Instant, _: Instant) -> std::io::Result<Self::Stream> {
         Err(std::io::ErrorKind::ConnectionRefused.into())
     }
 }
@@ -98,7 +99,10 @@ fn sources(
     answers: Vec<(&'static str, Result<HttpAnswer, TransportError>)>,
 ) -> DraftSources<Recorded, NoDialer> {
     DraftSources::new(
-        servers.into_iter().map(DraftServer::Sru).collect(),
+        (0..)
+            .map(ServerId)
+            .zip(servers.into_iter().map(DraftServer::Sru))
+            .collect(),
         Recorded {
             answers,
             asked: Mutex::new(Vec::new()),
@@ -152,13 +156,14 @@ fn a_search_brings_each_servers_drafts_with_their_origin() {
         .map(|result| result.source.as_str())
         .collect();
     assert_eq!(names, ["Exemplo", "Lenta", "Recusa", "Fora", "Vazia"]);
-    assert_eq!(asked.sources(), names);
+    let listed: Vec<_> = asked.sources().into_iter().map(|one| one.name).collect();
+    assert_eq!(listed, names);
     // One server alone answers as it does among the others.
     assert_eq!(
-        asked.search_one(2, &isbn_and_title(), 2).as_ref(),
+        asked.search_one(ServerId(2), &isbn_and_title(), 2).as_ref(),
         results.get(2)
     );
-    assert_eq!(asked.search_one(5, &isbn_and_title(), 2), None);
+    assert_eq!(asked.search_one(ServerId(5), &isbn_and_title(), 2), None);
 
     let SourceOutcome::Found {
         total,
@@ -186,7 +191,10 @@ fn a_search_brings_each_servers_drafts_with_their_origin() {
         drafts[0].summary
     );
     assert_eq!(drafts[1].summary.title, "Contos do interior \"reunidos\"");
-    assert_eq!(results[1].outcome, SourceOutcome::NoResponse);
+    assert_eq!(
+        results[1].outcome,
+        SourceOutcome::NoResponse(NoAnswer::Broken)
+    );
     assert_eq!(
         results[2].outcome,
         SourceOutcome::Refused("bath.isbn: Unsupported index".to_owned())
@@ -322,7 +330,10 @@ impl Transport for TenAtATime {
 fn a_page_sent_in_parts_comes_whole_within_the_time_limit() {
     for (silent_from, titles, missing) in [(100, 20, 0), (11, 10, 10)] {
         let asked = DraftSources::new(
-            vec![DraftServer::Sru(server("Dez", "https://dez.example.org/"))],
+            vec![(
+                ServerId(1),
+                DraftServer::Sru(server("Dez", "https://dez.example.org/")),
+            )],
             TenAtATime {
                 asked: Mutex::new(Vec::new()),
                 silent_from,
@@ -390,7 +401,7 @@ fn an_authority_search_uses_the_index_of_the_class_and_skips_other_records() {
     );
     let query = AuthorityQuery::new("Lemos", SubjectKind::Person).unwrap();
     let results = asked.search_authorities(&query, 1);
-    assert_eq!(asked.authority_sources(), ["Autoridades"]);
+    assert_eq!(asked.authority_sources()[0].name, "Autoridades");
     let SourceOutcome::Found {
         total,
         drafts,
@@ -421,7 +432,7 @@ fn an_authority_search_uses_the_index_of_the_class_and_skips_other_records() {
     );
     // A family has no index of its own here: `any` stands in.
     asked.search_one_authority(
-        0,
+        ServerId(0),
         &AuthorityQuery::new("Lemos", SubjectKind::Family).unwrap(),
         1,
     );
