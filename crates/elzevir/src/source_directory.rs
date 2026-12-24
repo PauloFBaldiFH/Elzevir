@@ -370,6 +370,7 @@ mod tests {
             country: None,
             state,
             login: ServerLogin::default(),
+            own_network: false,
         }
     }
 

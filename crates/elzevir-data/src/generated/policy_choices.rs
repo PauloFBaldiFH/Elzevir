@@ -598,6 +598,26 @@ const ALLOW_FINE_OVERRIDE: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Sip2],
 };
 
+/// `circulation.desk_blocks.allow_held_item_checkout`.
+const ALLOW_HELD_ITEM_CHECKOUT: ChoiceInfo = ChoiceInfo {
+    key: "circulation.desk_blocks.allow_held_item_checkout",
+    domain: ChoiceDomain::Circulation,
+    column: "allow_held_item_checkout",
+    value: ChoiceType::Boolean { koha_default: true },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["AllowHoldCheckoutOverride"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-desk-blocks",
+    question: "choice-allow-held-item-checkout",
+    search_words: "choice-allow-held-item-checkout-search",
+    permission: ChoicePermission::MoneyPolicy,
+    sensitivity: Sensitivity::PatronBlock,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.desk_blocks.allow_not_for_loan_override`.
 const ALLOW_NOT_FOR_LOAN_OVERRIDE: ChoiceInfo = ChoiceInfo {
     key: "circulation.desk_blocks.allow_not_for_loan_override",
@@ -1555,6 +1575,29 @@ const HOLD_REMINDER_DAYS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::PeriodicRun],
 };
 
+/// `circulation.holds.can_mark_holds_to_pull_as_lost`.
+const CAN_MARK_HOLDS_TO_PULL_AS_LOST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.can_mark_holds_to_pull_as_lost",
+    domain: ChoiceDomain::Circulation,
+    column: "can_mark_holds_to_pull_as_lost",
+    value: ChoiceType::Options {
+        values: &["do_not_allow", "allow", "allow_and_notify"],
+        koha_default: "do_not_allow",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["CanMarkHoldsToPullAsLost"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-pull-not-found",
+    search_words: "choice-pull-not-found-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.holds.expire_waiting_holds`.
 const EXPIRE_WAITING_HOLDS: ChoiceInfo = ChoiceInfo {
     key: "circulation.holds.expire_waiting_holds",
@@ -1752,6 +1795,26 @@ const TOTAL_HOLDS_LIMIT: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
 };
 
+/// `circulation.holds.update_item_when_lost_from_hold_list`.
+const UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST: ChoiceInfo = ChoiceInfo {
+    key: "circulation.holds.update_item_when_lost_from_hold_list",
+    domain: ChoiceDomain::Circulation,
+    column: "update_item_when_lost_from_hold_list",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["UpdateItemWhenLostFromHoldList"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-holds-and-loan-period",
+    question: "choice-pull-not-found-status",
+    search_words: "choice-pull-not-found-status-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
 /// `circulation.loans.automatic_renewal_base`.
 const AUTOMATIC_RENEWAL_BASE: ChoiceInfo = ChoiceInfo {
     key: "circulation.loans.automatic_renewal_base",
@@ -1796,6 +1859,29 @@ const AUTOMATIC_RENEWAL_NOTICES: ChoiceInfo = ChoiceInfo {
     permission: ChoicePermission::CirculationPolicy,
     sensitivity: Sensitivity::Ordinary,
     consumers: &[Channel::PeriodicRun],
+};
+
+/// `circulation.loans.barcode_filter`.
+const BARCODE_FILTER: ChoiceInfo = ChoiceInfo {
+    key: "circulation.loans.barcode_filter",
+    domain: ChoiceDomain::Circulation,
+    column: "barcode_filter",
+    value: ChoiceType::Options {
+        values: &["OFF", "whitespace", "cuecat", "T-prefix", "EAN13"],
+        koha_default: "OFF",
+    },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["itemBarcodeInputFilter"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-loans-and-due-dates",
+    question: "choice-barcode-filter",
+    search_words: "choice-barcode-filter-search",
+    permission: ChoicePermission::CirculationPolicy,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api, Channel::Sip2],
 };
 
 /// `circulation.loans.loan_count_fields`.
@@ -2319,6 +2405,46 @@ const RECORD_SIGN_INS: ChoiceInfo = ChoiceInfo {
     consumers: &[Channel::Desk],
 };
 
+/// `staff.accounts.session_minutes`.
+const SESSION_MINUTES: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.session_minutes",
+    domain: ChoiceDomain::Staff,
+    column: "session_minutes",
+    value: ChoiceType::WholeNumber { koha_default: 1440 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["timeout"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-session-minutes",
+    search_words: "choice-session-minutes-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk],
+};
+
+/// `staff.accounts.wrong_passwords_before_wait`.
+const WRONG_PASSWORDS_BEFORE_WAIT: ChoiceInfo = ChoiceInfo {
+    key: "staff.accounts.wrong_passwords_before_wait",
+    domain: ChoiceDomain::Staff,
+    column: "wrong_passwords_before_wait",
+    value: ChoiceType::WholeNumber { koha_default: 0 },
+    exceptions: NO_EXCEPTION,
+    koha_origin: &["FailedLoginAttempts"],
+    koha_job: None,
+    no_koha_origin: None,
+    effect: ChoiceEffect::Decides,
+    moment: Moment::NextOperations,
+    group: "choice-group-staff-access",
+    question: "choice-wrong-passwords-before-wait",
+    search_words: "choice-wrong-passwords-before-wait-search",
+    permission: ChoicePermission::System,
+    sensitivity: Sensitivity::Ordinary,
+    consumers: &[Channel::Desk, Channel::Opac, Channel::Api],
+};
+
 /// A policy choice of `circulation` or `opac` or `staff`, one per entry of the registry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChoiceKey {
@@ -2370,6 +2496,8 @@ pub enum ChoiceKey {
     AllFinesNeedOverride,
     /// `circulation.desk_blocks.allow_fine_override`.
     AllowFineOverride,
+    /// `circulation.desk_blocks.allow_held_item_checkout`.
+    AllowHeldItemCheckout,
     /// `circulation.desk_blocks.allow_not_for_loan_override`.
     AllowNotForLoanOverride,
     /// `circulation.desk_blocks.allow_several_copies`.
@@ -2452,6 +2580,8 @@ pub enum ChoiceKey {
     HoldPlacedPatronEmail,
     /// `circulation.hold_notices.hold_reminder_days`.
     HoldReminderDays,
+    /// `circulation.holds.can_mark_holds_to_pull_as_lost`.
+    CanMarkHoldsToPullAsLost,
     /// `circulation.holds.expire_waiting_holds`.
     ExpireWaitingHolds,
     /// `circulation.holds.fill_holds_at_checkin`.
@@ -2470,10 +2600,14 @@ pub enum ChoiceKey {
     RenewWhenCopiesFillHolds,
     /// `circulation.holds.total_holds_limit`.
     TotalHoldsLimit,
+    /// `circulation.holds.update_item_when_lost_from_hold_list`.
+    UpdateItemWhenLostFromHoldList,
     /// `circulation.loans.automatic_renewal_base`.
     AutomaticRenewalBase,
     /// `circulation.loans.automatic_renewal_notices`.
     AutomaticRenewalNotices,
+    /// `circulation.loans.barcode_filter`.
+    BarcodeFilter,
     /// `circulation.loans.loan_count_fields`.
     LoanCountFields,
     /// `circulation.loans.on_site_checkouts`.
@@ -2522,11 +2656,15 @@ pub enum ChoiceKey {
     ProtectSystemAccounts,
     /// `staff.accounts.record_sign_ins`.
     RecordSignIns,
+    /// `staff.accounts.session_minutes`.
+    SessionMinutes,
+    /// `staff.accounts.wrong_passwords_before_wait`.
+    WrongPasswordsBeforeWait,
 }
 
 impl ChoiceKey {
     /// Every choice, sorted by key.
-    pub const ALL: [Self; 100] = [
+    pub const ALL: [Self; 106] = [
         Self::PasswordChangeEmail,
         Self::PaymentReceiptEmail,
         Self::WelcomeEmail,
@@ -2551,6 +2689,7 @@ impl ChoiceKey {
         Self::RequirePaymentMethod,
         Self::AllFinesNeedOverride,
         Self::AllowFineOverride,
+        Self::AllowHeldItemCheckout,
         Self::AllowNotForLoanOverride,
         Self::AllowSeveralCopies,
         Self::AllowTooManyOverride,
@@ -2592,6 +2731,7 @@ impl ChoiceKey {
         Self::HoldPlacedLibraryEmail,
         Self::HoldPlacedPatronEmail,
         Self::HoldReminderDays,
+        Self::CanMarkHoldsToPullAsLost,
         Self::ExpireWaitingHolds,
         Self::FillHoldsAtCheckin,
         Self::HoldForSuggester,
@@ -2601,8 +2741,10 @@ impl ChoiceKey {
         Self::PatronsSuspendHolds,
         Self::RenewWhenCopiesFillHolds,
         Self::TotalHoldsLimit,
+        Self::UpdateItemWhenLostFromHoldList,
         Self::AutomaticRenewalBase,
         Self::AutomaticRenewalNotices,
+        Self::BarcodeFilter,
         Self::LoanCountFields,
         Self::OnSiteCheckouts,
         Self::PatronLoanNotes,
@@ -2627,6 +2769,8 @@ impl ChoiceKey {
         Self::PatronDetails,
         Self::ProtectSystemAccounts,
         Self::RecordSignIns,
+        Self::SessionMinutes,
+        Self::WrongPasswordsBeforeWait,
     ];
 
     /// What the registry declares about this choice.
@@ -2658,6 +2802,7 @@ impl ChoiceKey {
             Self::RequirePaymentMethod => &REQUIRE_PAYMENT_METHOD,
             Self::AllFinesNeedOverride => &ALL_FINES_NEED_OVERRIDE,
             Self::AllowFineOverride => &ALLOW_FINE_OVERRIDE,
+            Self::AllowHeldItemCheckout => &ALLOW_HELD_ITEM_CHECKOUT,
             Self::AllowNotForLoanOverride => &ALLOW_NOT_FOR_LOAN_OVERRIDE,
             Self::AllowSeveralCopies => &ALLOW_SEVERAL_COPIES,
             Self::AllowTooManyOverride => &ALLOW_TOO_MANY_OVERRIDE,
@@ -2701,6 +2846,7 @@ impl ChoiceKey {
             Self::HoldPlacedLibraryEmail => &HOLD_PLACED_LIBRARY_EMAIL,
             Self::HoldPlacedPatronEmail => &HOLD_PLACED_PATRON_EMAIL,
             Self::HoldReminderDays => &HOLD_REMINDER_DAYS,
+            Self::CanMarkHoldsToPullAsLost => &CAN_MARK_HOLDS_TO_PULL_AS_LOST,
             Self::ExpireWaitingHolds => &EXPIRE_WAITING_HOLDS,
             Self::FillHoldsAtCheckin => &FILL_HOLDS_AT_CHECKIN,
             Self::HoldForSuggester => &HOLD_FOR_SUGGESTER,
@@ -2710,8 +2856,10 @@ impl ChoiceKey {
             Self::PatronsSuspendHolds => &PATRONS_SUSPEND_HOLDS,
             Self::RenewWhenCopiesFillHolds => &RENEW_WHEN_COPIES_FILL_HOLDS,
             Self::TotalHoldsLimit => &TOTAL_HOLDS_LIMIT,
+            Self::UpdateItemWhenLostFromHoldList => &UPDATE_ITEM_WHEN_LOST_FROM_HOLD_LIST,
             Self::AutomaticRenewalBase => &AUTOMATIC_RENEWAL_BASE,
             Self::AutomaticRenewalNotices => &AUTOMATIC_RENEWAL_NOTICES,
+            Self::BarcodeFilter => &BARCODE_FILTER,
             Self::LoanCountFields => &LOAN_COUNT_FIELDS,
             Self::OnSiteCheckouts => &ON_SITE_CHECKOUTS,
             Self::PatronLoanNotes => &PATRON_LOAN_NOTES,
@@ -2736,6 +2884,8 @@ impl ChoiceKey {
             Self::PatronDetails => &PATRON_DETAILS,
             Self::ProtectSystemAccounts => &PROTECT_SYSTEM_ACCOUNTS,
             Self::RecordSignIns => &RECORD_SIGN_INS,
+            Self::SessionMinutes => &SESSION_MINUTES,
+            Self::WrongPasswordsBeforeWait => &WRONG_PASSWORDS_BEFORE_WAIT,
         }
     }
 

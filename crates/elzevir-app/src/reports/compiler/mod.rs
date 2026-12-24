@@ -6,6 +6,7 @@
 //! definition. Everything a person wrote or answered is a bound value, so no text of theirs
 //! can become part of it. It is pure: the store runs what this makes.
 
+mod charges;
 mod described;
 mod field;
 mod filter;
@@ -18,8 +19,9 @@ mod text;
 
 use std::collections::BTreeSet;
 
+use elzevir_domain::acquisitions::fund::FundId;
+use elzevir_domain::acquisitions::totals::FundValues;
 use elzevir_domain::catalog::{BranchId, Money};
-
 use jiff::civil::Date;
 
 use super::definition::{Answer, Asked, Checked, Show};
@@ -41,6 +43,8 @@ pub struct Access<'a> {
     pub branches: &'a [BranchId],
     /// What it is permitted.
     pub permissions: &'a BTreeSet<Permission>,
+    /// Funds it may use.
+    pub funds: &'a [FundId],
 }
 
 /// A report about to be read: what it asks for, filled in.
@@ -53,6 +57,8 @@ pub struct Filled<'a> {
     pub answers: &'a [Vec<Given>],
     /// The day of the library, which its relative days count from.
     pub today: Date,
+    /// How the library sums its funds.
+    pub funds: FundValues,
 }
 
 /// A compiled report: the statements that read its lines and count them.
@@ -201,7 +207,7 @@ pub enum CompileError {
         /// What the account lacks.
         permission: Permission,
     },
-    /// An entity whose rows the account may not read.
+    /// An entity whose rows the account may not read. Another permission can open it too.
     #[error("the rows of {entity} need the permission {}", permission.as_str())]
     Closed {
         /// The Fluent message with the name of the entity.
@@ -239,8 +245,8 @@ pub fn compile_across(
 struct Rules {
     scope: fn(&'static Entity) -> Scope,
     exposure: fn(&'static Field) -> Exposure,
-    /// What an account needs to read any row.
-    needs: fn(&'static Entity) -> Option<Permission>,
+    /// What an account needs to read any row, as [`Entity::needs`] has it.
+    needs: fn(&'static Entity) -> &'static [Permission],
 }
 
 const DECLARED: Rules = Rules {

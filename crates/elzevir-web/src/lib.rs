@@ -6,6 +6,7 @@
 //! `elzevir-app` ports; it never opens the database.
 
 mod access;
+mod access_limits;
 mod account_messages;
 mod active_branch;
 mod advanced_panel;
@@ -1472,6 +1473,10 @@ impl AppState {
         mut self,
         settings: Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>,
     ) -> Self {
+        // Storage that cannot answer now leaves the usual limits, until the next staff sign-in.
+        if let Ok(policies) = settings.policies_in_force() {
+            access_limits::set(&self, &policies.staff);
+        }
         self.circulation_settings = Some(settings);
         self
     }

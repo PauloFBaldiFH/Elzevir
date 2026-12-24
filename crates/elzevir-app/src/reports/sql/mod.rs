@@ -10,6 +10,7 @@ mod query;
 
 use std::time::Duration;
 
+use elzevir_domain::acquisitions::totals::FundValues;
 use jiff::civil::Date;
 
 use super::catalog::{INTEGER_AGGREGATES, InventorySource};
@@ -81,6 +82,8 @@ pub struct Filled<'a> {
     pub answers: &'a [Vec<Given>],
     /// The day of the library.
     pub today: Date,
+    /// How the library sums its funds.
+    pub funds: FundValues,
 }
 
 /// Which page of which query.

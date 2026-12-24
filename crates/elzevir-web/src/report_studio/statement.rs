@@ -110,6 +110,7 @@ impl Shown {
         let published = published(Access {
             branches: &[],
             permissions: &account.permissions.iter().copied().collect(),
+            funds: &[],
         });
         let action = if self.id == 0 {
             format!("{STUDIO}/sql")
