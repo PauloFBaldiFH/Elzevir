@@ -1,4 +1,4 @@
--- Undo migration 320 (its columns go with `circulation_settings` below).
+-- Undo migration 319 (its columns go with `circulation_settings` below).
 -- Undo migration 318 (its columns go with `circulation_settings` below).
 -- Undo migration 317 (the choices about closed days, overdue restrictions, renewals and withdrawing).
 ALTER TABLE circulation_settings DROP COLUMN block_withdrawing_when;

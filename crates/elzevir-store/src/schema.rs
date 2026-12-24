@@ -1334,7 +1334,7 @@ const MIGRATIONS: &[&str] = &[
     // 318: the lost status of an Item whose loss is paid or written off (lost-items.md),
     // columns added by `circulation_settings::add_settled_loss_columns` when missing.
     "SELECT 1;",
-    // 320: an Item not found when its hold is pulled (holds-to-pull.md), columns added by
+    // 319: an Item not found when its hold is pulled (holds-to-pull.md), columns added by
     // `circulation_settings::add_pull_loss_columns` when missing.
     "SELECT 1;",
 ];
@@ -1539,7 +1539,7 @@ const LOAN_ENDS_VERSION: i64 = 317;
 /// The migration of the lost status of a loss paid or written off (W3-19).
 const SETTLED_LOSS_VERSION: i64 = 318;
 /// The migration of an Item not found when its hold is pulled (W3-19).
-const PULL_LOSS_VERSION: i64 = 320;
+const PULL_LOSS_VERSION: i64 = 319;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
