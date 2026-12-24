@@ -45,6 +45,7 @@ const IMPORT_BATCHES: i64 = 15;
 const BACKUP: i64 = 16;
 const COVERS: i64 = 17;
 const REMOTE_COPY: i64 = 18;
+const RESTORE_REHEARSAL: i64 = 21;
 
 fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
@@ -419,7 +420,7 @@ fn a_failed_task_is_pending_until_it_runs_well() {
     let pending = "1 automatic task needs attention";
     says(&ana.get("/equipe/admin"), &[pending, PAGE]);
     let page = ana.get(PAGE);
-    says(&page, &["21 tasks.", "1 needs attention."]);
+    says(&page, &["22 tasks.", "1 needs attention."]);
     says(
         row(&page, IMPORT_BATCHES),
         &["The last try failed.", "Run now"],
@@ -453,6 +454,19 @@ fn a_failed_task_is_pending_until_it_runs_well() {
     says(&ana.run(99), &["404"]);
 }
 
+/// The page once the row of `task` says that it was done.
+fn until_done(person: &Person, task: i64) -> String {
+    let deadline = Instant::now() + Duration::from_mins(1);
+    loop {
+        let page = person.get(PAGE);
+        if row(&page, task).contains(": done.") {
+            return page;
+        }
+        assert!(Instant::now() < deadline, "{page}");
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
+
 /// Items 21 to 23: the backup of the server's own worker, what leaves the computer, the
 /// covers and the search index.
 #[test]
@@ -480,15 +494,7 @@ fn the_copies_the_covers_and_the_index_are_on_the_same_page() {
 
     let ran = ana.run(BACKUP);
     says(&ran, &["200 OK", "Backup: "]);
-    let deadline = Instant::now() + Duration::from_mins(1);
-    let ready = loop {
-        let page = ana.get(PAGE);
-        if row(&page, BACKUP).contains(": done.") {
-            break page;
-        }
-        assert!(Instant::now() < deadline, "{page}");
-        std::thread::sleep(Duration::from_millis(100));
-    };
+    let ready = until_done(&ana, BACKUP);
     let copies = std::fs::read_dir(data.join("backups")).unwrap().count();
     assert!(copies > 0, "the copy is on the disk");
     // Another history keeps it, with nothing of the server's disk on the page.
@@ -504,4 +510,53 @@ fn the_copies_the_covers_and_the_index_are_on_the_same_page() {
     says(&history, &["Backup: who asked for it to run", "ana"]);
     let refused = Person::of(address, "balcao").run(BACKUP);
     says(&refused, &["403"]);
+}
+
+/// Item 24: the last backup is opened aside, and a damaged one is told before it is needed
+/// (docs/specs/operations/system-health.md, items 7 and 18).
+#[test]
+fn the_backup_is_rehearsed_and_a_damaged_one_is_pending() {
+    const HEALTH: &str = "/equipe/admin/saude";
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    library(data);
+    let (_server, address) = start(data);
+    first_round(data);
+    let ana = Person::of(address, "ana");
+    let page = ana.get(PAGE);
+    let waits = "Waits for the first backup made on this server.";
+    says(row(&page, RESTORE_REHEARSAL), &[waits]);
+    says(&ana.run(RESTORE_REHEARSAL), &["422", "nothing ran."]);
+    says(&ana.get(HEALTH), &["No backup was ever made"]);
+    says(&ana.get("/equipe/admin"), &["of the system need", HEALTH]);
+
+    ana.run(BACKUP);
+    until_done(&ana, BACKUP);
+    says(&ana.get(HEALTH), &["it was never rehearsed"]);
+    let loans = number(data, "SELECT count(*) FROM loans");
+    says(
+        &ana.run(RESTORE_REHEARSAL),
+        &["200 OK", "Restore rehearsal: "],
+    );
+    let page = until_done(&ana, RESTORE_REHEARSAL);
+    // The library of this test has one record.
+    says(
+        row(&page, RESTORE_REHEARSAL),
+        &["Handled 1 record.", "Once every 30 days"],
+    );
+    let health = ana.get(HEALTH);
+    says(&health, &["Restore rehearsal: "]);
+    assert!(!health.contains("never rehearsed"), "{health}");
+    assert_eq!(number(data, "SELECT count(*) FROM loans"), loans);
+
+    for backup in std::fs::read_dir(data.join("backups")).unwrap() {
+        std::fs::write(backup.unwrap().path(), "damaged").unwrap();
+    }
+    ana.run(RESTORE_REHEARSAL);
+    let deadline = Instant::now() + Duration::from_mins(1);
+    while !ana.get(HEALTH).contains("did not open in the rehearsal") {
+        assert!(Instant::now() < deadline, "{}", ana.get(HEALTH));
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(!ana.get(HEALTH).contains(data.to_str().unwrap()));
 }
