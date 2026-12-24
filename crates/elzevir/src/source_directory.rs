@@ -2,31 +2,39 @@
 //! The list of servers as the running program uses it
 //! (docs/specs/catalog/copy-cataloging.md, section 1): kept in memory, so a page never
 //! waits on the database for it, and read again after each change, so a search asks the
-//! new list without a restart.
+//! new list without a restart. The password of a server is in a private file of the data
+//! folder (item 10a): it is read for each search, and nothing keeps it in memory.
 
 use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, PoisonError, RwLock};
 
+use elzevir::ai_key::{KeyFile, Secrets};
 use elzevir_app::source_servers::{
-    MAX_ASKED, ServerCommand, ServerEntry, ServerError, ServerId, ServerOutput, ServerRecords,
-    SourceServer, SourceServers, asked_by,
+    MAX_ASKED, PasswordState, ServerCommand, ServerEntry, ServerError, ServerId, ServerOutput,
+    ServerPassword, ServerRecords, ServerRefusal, SourceServer, SourceServers, asked_by,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_sources::DraftServer;
+use jiff::Timestamp;
 
 /// The library's list, over the store that keeps it. Every change of the running program
 /// goes through here; no other process changes the database meanwhile.
 pub(crate) struct Directory {
     store: Arc<dyn SourceServers>,
+    /// The data folder, where the passwords are.
+    folder: PathBuf,
     servers: RwLock<Vec<SourceServer>>,
     /// The marks of each operator who searched since the start.
     marks: RwLock<HashMap<StaffId, BTreeMap<ServerId, bool>>>,
 }
 
 impl Directory {
-    /// The list of `store`, after the servers of `elzevir.toml` enter it, once.
+    /// The list of `store`, with the passwords of the data folder `folder`, after the
+    /// servers of `elzevir.toml` enter it, once.
     pub(crate) fn open(
         store: Arc<dyn SourceServers>,
+        folder: &Path,
         of_file: Vec<ServerEntry>,
     ) -> Result<Self, String> {
         if !of_file.is_empty() {
@@ -35,19 +43,48 @@ impl Directory {
                 .map_err(|error| format!("the servers of [[draft_sources]]: {error}"))?;
             println!("{}", summary(&output));
         }
-        let servers = store.servers().map_err(|error| error.to_string())?;
-        Ok(Self {
+        let mut directory = Self {
             store,
-            servers: RwLock::new(servers),
+            folder: folder.to_owned(),
+            servers: RwLock::default(),
             marks: RwLock::default(),
-        })
+        };
+        let mut servers = Vec::new();
+        directory
+            .reload(&mut servers)
+            .map_err(|error| error.to_string())?;
+        directory.servers = RwLock::new(servers);
+        Ok(directory)
+    }
+
+    /// Reads the list again, and erases the passwords no server has any more.
+    fn reload(&self, servers: &mut Vec<SourceServer>) -> Result<(), ServerError> {
+        let kept = self.store.servers()?;
+        let files: Vec<&str> = kept
+            .iter()
+            .filter_map(|server| password_file(&server.entry))
+            .collect();
+        // One that cannot be erased now goes at the next change or start.
+        KeyFile::keep_only(&self.folder, Secrets::ServerPasswords, &files).unwrap_or_default();
+        *servers = settled(&self.folder, kept);
+        Ok(())
+    }
+
+    /// The data folder.
+    pub(crate) fn folder(&self) -> &Path {
+        &self.folder
     }
 
     /// The servers that answer with `records` and that `staff` asks, in order.
-    pub(crate) fn asked(&self, staff: StaffId, records: ServerRecords) -> Vec<DraftServer> {
+    pub(crate) fn asked(
+        &self,
+        staff: StaffId,
+        records: ServerRecords,
+    ) -> Vec<(ServerId, DraftServer)> {
         // Marks that cannot be read leave the library's own choice.
         let marks = self.marks(staff).unwrap_or_default();
         asked(
+            &self.folder,
             &self.servers.read().unwrap_or_else(PoisonError::into_inner),
             &marks,
             records,
@@ -55,16 +92,49 @@ impl Directory {
     }
 }
 
+/// The name of the file with the password of `entry`, when one is kept.
+fn password_file(entry: &ServerEntry) -> Option<&str> {
+    match &entry.login.password {
+        PasswordState::Kept(name) => Some(name),
+        PasswordState::None | PasswordState::Needed => None,
+    }
+}
+
+/// The password kept in `folder` for `entry`, only while the server has the address it was
+/// typed for.
+pub(crate) fn password(folder: &Path, entry: &ServerEntry) -> Option<ServerPassword> {
+    // A file that cannot be read is a password to type again.
+    let kept = KeyFile::own(folder, Secrets::ServerPasswords, password_file(entry)?)
+        .read()
+        .ok()??;
+    ServerPassword::new(kept.for_address(&entry.password_address())?)
+}
+
+/// `servers`, each one whose password is not in `folder` any more, as after a backup is
+/// restored, needing it again (item 10c).
+pub(crate) fn settled(folder: &Path, mut servers: Vec<SourceServer>) -> Vec<SourceServer> {
+    for SourceServer { entry, .. } in &mut servers {
+        if password_file(entry).is_some() && password(folder, entry).is_none() {
+            entry.login.password = PasswordState::Needed;
+        }
+    }
+    servers
+}
+
 /// Of `servers`, those a search of `records` asks with `marks`, in order, at most
-/// [`MAX_ASKED`].
+/// [`MAX_ASKED`], each with its password of `folder`.
 pub(crate) fn asked(
+    folder: &Path,
     servers: &[SourceServer],
     marks: &BTreeMap<ServerId, bool>,
     records: ServerRecords,
-) -> Vec<DraftServer> {
+) -> Vec<(ServerId, DraftServer)> {
     asked_by(servers, marks, records)
         .take(MAX_ASKED)
-        .map(|server| DraftServer::from(&server.entry))
+        .map(|server| {
+            let password = password(folder, &server.entry);
+            (server.id, DraftServer::new(&server.entry, password))
+        })
         .collect()
 }
 
@@ -119,7 +189,43 @@ impl SourceServers for Directory {
         }
         // Read under the lock, so that of two changes the later list stays.
         let mut servers = self.servers.write().unwrap_or_else(PoisonError::into_inner);
-        *servers = self.store.servers()?;
+        self.reload(&mut servers)?;
+        Ok(output)
+    }
+
+    fn save_server(
+        &self,
+        staff: Option<StaffId>,
+        mut command: ServerCommand,
+        password: &ServerPassword,
+    ) -> Result<ServerOutput, ServerError> {
+        // Held to the end, so that no other change erases the file before the list names it.
+        let mut servers = self.servers.write().unwrap_or_else(PoisonError::into_inner);
+        let (ServerCommand::Add(entry) | ServerCommand::Edit { entry, .. }) = &mut command else {
+            return Err(ServerError::Unavailable);
+        };
+        **entry = (**entry)
+            .clone()
+            .checked()
+            .map_err(|problem| ServerError::Refused(ServerRefusal::Invalid(problem)))?;
+        let name = KeyFile::draw(&self.folder, Secrets::ServerPasswords)
+            .map_err(|_| ServerError::Unavailable)?;
+        let file = KeyFile::own(&self.folder, Secrets::ServerPasswords, &name);
+        file.stage(
+            &entry.password_address(),
+            password.expose(),
+            Timestamp::now(),
+        )
+        .and_then(elzevir::ai_key::StagedKey::publish)
+        .map_err(|_| ServerError::Unavailable)?;
+        entry.login.password = PasswordState::Kept(name);
+        let output = self.store.change_server(staff, command);
+        if output.is_err() {
+            // Were it to stay, the next change or start erases it.
+            file.remove().unwrap_or_default();
+        }
+        let output = output?;
+        self.reload(&mut servers)?;
         Ok(output)
     }
 }
@@ -127,7 +233,8 @@ impl SourceServers for Directory {
 #[cfg(test)]
 mod tests {
     use elzevir_app::source_servers::{
-        QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerState, Z3950Access,
+        QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerLogin, ServerState,
+        Z3950Access,
     };
     use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -148,6 +255,7 @@ mod tests {
             timeout_seconds: 10,
             country: None,
             state,
+            login: ServerLogin::default(),
         }
     }
 
@@ -155,7 +263,7 @@ mod tests {
         directory
             .asked(StaffId(1), records)
             .iter()
-            .map(|server| server.name().to_owned())
+            .map(|(_, server)| server.name().to_owned())
             .collect()
     }
 
@@ -178,7 +286,7 @@ mod tests {
             server("Off", Bibliographic, ServerState::Listed),
             server("Names", Authority, ServerState::InUse),
         ];
-        let directory = Directory::open(Arc::clone(&store) as _, file.clone()).unwrap();
+        let directory = Directory::open(Arc::clone(&store) as _, dir.path(), file.clone()).unwrap();
         assert_eq!(names(&directory, Bibliographic), ["Books"]);
         assert_eq!(names(&directory, Authority), ["Names"]);
 
@@ -207,8 +315,97 @@ mod tests {
             assert_eq!(names(&directory, Bibliographic), expected);
         }
         // A second start with the same file keeps what the library decided.
-        let again = Directory::open(store, file).unwrap();
+        let again = Directory::open(store, dir.path(), file).unwrap();
         assert_eq!(names(&again, Bibliographic), ["Off"]);
+    }
+
+    /// docs/specs/catalog/copy-cataloging.md, items 10a to 10c.
+    #[test]
+    fn a_password_is_kept_out_of_the_database_and_for_its_address_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let (directory, path) = library(&dir);
+        let files =
+            || std::fs::read_dir(dir.path().join("server-passwords")).map_or(0, Iterator::count);
+        let hush = ServerPassword::new("hush hush").unwrap();
+        let mut entry = server("Closed", ServerRecords::Bibliographic, ServerState::InUse);
+        let keeper = Some(StaffId(1));
+
+        // Who does not keep the list leaves no file behind.
+        let add = ServerCommand::Add(Box::new(entry.clone()));
+        let denied = directory.save_server(Some(StaffId(9)), add.clone(), &hush);
+        assert_eq!(denied, Err(ServerError::Denied));
+        assert_eq!(files(), 0);
+
+        directory.save_server(keeper, add, &hush).unwrap();
+        let kept = directory.servers().unwrap().remove(0);
+        assert_eq!(password(dir.path(), &kept.entry), Some(hush.clone()));
+        assert_eq!(
+            (names(&directory, kept.entry.records).len(), files()),
+            (1, 1)
+        );
+        assert!(
+            !std::fs::read(&path)
+                .unwrap()
+                .windows(4)
+                .any(|at| at == b"hush")
+        );
+
+        // Another password takes the place of the first, whose file goes.
+        let edit = |entry: &ServerEntry, row_version| ServerCommand::Edit {
+            id: kept.id,
+            row_version,
+            entry: Box::new(entry.clone()),
+        };
+        let other = ServerPassword::new("another").unwrap();
+        directory
+            .save_server(keeper, edit(&entry, 1), &other)
+            .unwrap();
+        let now = directory.servers().unwrap().remove(0);
+        assert_eq!(password(dir.path(), &now.entry), Some(other.clone()));
+        assert_eq!(files(), 1);
+
+        // At another address the server gets nothing, and is not asked.
+        entry.login = now.entry.login.clone();
+        if let ServerAccess::Z3950(z3950) = &mut entry.access {
+            z3950.host = "elsewhere.example.org".to_owned();
+        }
+        assert_eq!(password(dir.path(), &entry), None);
+        directory.change_server(keeper, edit(&entry, 2)).unwrap();
+        assert!(directory.servers().unwrap()[0].entry.needs_password());
+        assert!(names(&directory, entry.records).is_empty());
+
+        // The file missing, as after a backup is restored, is a password to type again.
+        directory
+            .save_server(keeper, edit(&entry, 3), &other)
+            .unwrap();
+        assert_eq!(names(&directory, entry.records), ["Closed"]);
+        std::fs::remove_dir_all(dir.path().join("server-passwords")).unwrap();
+        let again = Directory::open(Arc::clone(&directory.store), dir.path(), vec![]).unwrap();
+        assert!(again.servers().unwrap()[0].entry.needs_password());
+
+        // A server deleted takes its password along.
+        again.save_server(keeper, edit(&entry, 4), &other).unwrap();
+        assert_eq!(files(), 1);
+        let remove = ServerCommand::Remove {
+            id: kept.id,
+            row_version: 5,
+        };
+        again.change_server(keeper, remove).unwrap();
+        assert_eq!(files(), 0);
+    }
+
+    /// An empty list, with an account that keeps it, and the path of its database.
+    fn library(dir: &tempfile::TempDir) -> (Directory, PathBuf) {
+        let path = dir.path().join("elzevir.db");
+        let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+        let db = rusqlite::Connection::open(&path).unwrap();
+        db.execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'keeper', 'x');
+             INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'catalog_servers');",
+        )
+        .unwrap();
+        let directory = Directory::open(Arc::new(store), dir.path(), Vec::new()).unwrap();
+        (directory, path)
     }
 
     #[test]
@@ -228,9 +425,14 @@ mod tests {
                 ),
             })
             .collect();
-        let asked = asked(&servers, &BTreeMap::new(), ServerRecords::Bibliographic);
+        let asked = asked(
+            Path::new(""),
+            &servers,
+            &BTreeMap::new(),
+            ServerRecords::Bibliographic,
+        );
         assert_eq!(asked.len(), MAX_ASKED);
-        assert_eq!(asked.last().unwrap().name(), "s21");
+        assert_eq!(asked.last().unwrap().1.name(), "s21");
     }
 
     #[test]

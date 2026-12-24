@@ -2,8 +2,10 @@
 //! Patron and patron category commands (docs/specs/circulation/patrons.md).
 
 use elzevir_domain::catalog::{BranchId, InstanceId, Money};
+use elzevir_domain::category_ages::{BadCategoryAges, CategoryAges, OutsideAges};
 use elzevir_domain::patron::{Cpf, Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId, PatronId};
 use elzevir_domain::patron_form::{FormField, PatronForm};
+use elzevir_domain::self_renewal::{BadSelfRenewal, SelfRenewal, SelfRenewalBlock};
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -268,6 +270,22 @@ pub enum CategoryChange {
         /// Told whatever the patron asked for.
         always: bool,
     },
+    /// How the patrons of the category renew their own enrolment
+    /// (docs/specs/circulation/self-renewal.md, items 1 to 3).
+    SetSelfRenewal {
+        /// The category.
+        category: PatronCategoryId,
+        /// The rule.
+        rule: SelfRenewal,
+    },
+    /// The ages of the category and where who grows past them goes
+    /// (docs/specs/circulation/category-ages.md, items 1 to 3).
+    SetAges {
+        /// The category.
+        category: PatronCategoryId,
+        /// The ages.
+        ages: CategoryAges,
+    },
 }
 
 /// Whether the library keeps what a patron borrowed after the return.
@@ -392,6 +410,11 @@ pub struct PatronUpdate {
     /// category changes (docs/specs/circulation/patrons.md, item 59).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub category_notices: bool,
+    /// The day of the edit, on which a changed category or date of birth is compared to the
+    /// ages of the category (docs/specs/circulation/category-ages.md, item 6); none compares
+    /// nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked_on: Option<Date>,
     /// Every field, as it should be.
     pub fields: PatronFields,
 }
@@ -418,6 +441,10 @@ pub struct Retention {
     /// `PurgeSuggestionsOlderThan`).
     #[serde(default)]
     pub suggestions_days: Option<u32>,
+    /// Days after which a person who is a donor and not a patron loses their data
+    /// (docs/specs/acquisitions/gifts.md, item 11).
+    #[serde(default)]
+    pub donor_days: Option<u32>,
 }
 
 /// How long a self-registered patron may wait in the waiting category
@@ -449,6 +476,8 @@ pub struct RetentionApplied {
     pub waiting: usize,
     /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
     pub suggestions: usize,
+    /// Donors whose data was erased (docs/specs/acquisitions/gifts.md, item 11).
+    pub donors: usize,
 }
 
 /// What a patron command returns.
@@ -674,6 +703,16 @@ pub enum PatronRefusal {
     /// The person is older than the library registers on the portal (item 65).
     #[error("the person is older than the library registers on the portal")]
     AbovePortalAgeLimit,
+    /// The person's age is not one of the category's
+    /// (docs/specs/circulation/category-ages.md, items 5, 6 and 8).
+    #[error("the age is not one of the category's")]
+    OutsideCategoryAges(OutsideAges),
+    /// The same on the portal, where the person chooses no category (item 8).
+    #[error("the age is not one the portal takes")]
+    OutsidePortalAges(OutsideAges),
+    /// The ages of a category cannot be kept (item 2).
+    #[error("the ages of the category are not valid: {0}")]
+    BadCategoryAges(BadCategoryAges),
     /// Another patron has this CPF.
     #[error("another patron has this CPF")]
     CpfTaken,
@@ -787,6 +826,13 @@ pub enum PatronRefusal {
     /// (docs/specs/opac/patron-account.md, item 40c).
     #[error("the registration no longer waits")]
     RegistrationNotWaiting,
+    /// The patron cannot renew their own enrolment now
+    /// (docs/specs/circulation/self-renewal.md, item 4).
+    #[error("the patron cannot renew their own enrolment: {0:?}")]
+    OwnRenewal(SelfRenewalBlock),
+    /// The rule of the renewal by the patron has a value over its limit (item 2 there).
+    #[error("the renewal by the patron is not valid: {0}")]
+    BadSelfRenewal(BadSelfRenewal),
     /// The reason for declining to erase a patron's data is empty or too long (item 82).
     #[error("declining needs a reason that fits")]
     BadErasureAnswer,
@@ -842,6 +888,14 @@ impl PatronRefusal {
             Self::CardnumberLength => "patron-error-cardnumber-length",
             Self::AboveAgeLimit => "patron-error-age-limit",
             Self::AbovePortalAgeLimit => "opac-registration-age-limit",
+            Self::OutsideCategoryAges(_) => "category-ages-error-outside",
+            Self::OutsidePortalAges(_) => "opac-category-ages-error-outside",
+            Self::BadCategoryAges(BadCategoryAges::Age) => "category-ages-error-age",
+            Self::BadCategoryAges(BadCategoryAges::Order) => "category-ages-error-order",
+            Self::BadCategoryAges(BadCategoryAges::NextWithoutLimit) => {
+                "category-ages-error-no-limit"
+            }
+            Self::BadCategoryAges(BadCategoryAges::Next) => "category-ages-error-next",
             Self::CpfTaken => "patron-error-cpf-taken",
             Self::ExternalIdTaken => "patron-error-external-id-taken",
             Self::UnknownCategory => "patron-error-unknown-category",
@@ -876,6 +930,10 @@ impl PatronRefusal {
             Self::UnknownMessage => "patron-error-unknown-message",
             Self::MessageEnded => "patron-error-message-ended",
             Self::RegistrationNotWaiting => "patron-error-registration-not-waiting",
+            Self::OwnRenewal(block) => crate::self_renewal::message_key(block),
+            Self::BadSelfRenewal(BadSelfRenewal::Days) => "self-renewal-error-days",
+            Self::BadSelfRenewal(BadSelfRenewal::Debt) => "self-renewal-error-debt",
+            Self::BadSelfRenewal(BadSelfRenewal::Text) => "self-renewal-error-text",
             Self::BadErasureAnswer => "patron-error-erasure-answer",
             Self::BatchSize => "patron-error-batch-size",
             Self::UnknownBatch => "patron-error-unknown-batch",
@@ -920,6 +978,16 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
         }
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
         change @ CategoryChange::SetExpiryNotice { .. } => change,
+        CategoryChange::SetSelfRenewal { category, rule } => CategoryChange::SetSelfRenewal {
+            category,
+            rule: rule.checked().map_err(PatronRefusal::BadSelfRenewal)?,
+        },
+        CategoryChange::SetAges { category, ages } => CategoryChange::SetAges {
+            category,
+            ages: ages
+                .checked(category)
+                .map_err(PatronRefusal::BadCategoryAges)?,
+        },
         CategoryChange::SetGuarantee {
             category,
             rule,
@@ -1172,6 +1240,10 @@ pub struct PatronCategory {
     pub limits: elzevir_domain::guarantor::GuaranteeLimits,
     /// Whether every patron is told that the enrolment is about to end.
     pub expiry_notice: bool,
+    /// How its patrons renew their own enrolment.
+    pub self_renewal: SelfRenewal,
+    /// Its ages, and where who grows past them goes.
+    pub ages: CategoryAges,
 }
 
 /// What a patron search looks for: a card number, a CPF or an external identifier exactly,

@@ -29,7 +29,7 @@ pub(crate) struct ParityKohaArgs {
 pub(crate) fn run(args: &ParityKohaArgs) -> Result<(), String> {
     let koha = read_answers(&args.answers)?;
     let loaded = crate::config::load(&args.data_dir)?;
-    let data = open_store_with(&args.data_dir, loaded.circulation)?;
+    let data = open_store_with(&args.data_dir, loaded.choices())?;
     let zone = loaded.time_zone;
     let moment = |name: &str, text: &str| {
         jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M", text)

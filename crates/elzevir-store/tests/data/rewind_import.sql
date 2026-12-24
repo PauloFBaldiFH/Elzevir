@@ -1,3 +1,47 @@
+-- Undo migration 305 (the channel of a hold).
+DROP INDEX IF EXISTS ended_holds_by_instance;
+ALTER TABLE ended_holds DROP COLUMN channel;
+ALTER TABLE holds DROP COLUMN channel;
+-- Undo migration 304 (the choices about the money of a lost Item and about credits).
+ALTER TABLE circulation_settings DROP COLUMN auto_use_credits;
+ALTER TABLE circulation_settings DROP COLUMN paid_lost_refund_days;
+ALTER TABLE circulation_settings DROP COLUMN lost_refund_days;
+ALTER TABLE circulation_settings DROP COLUMN forgive_lost_item_fine;
+ALTER TABLE circulation_settings DROP COLUMN charge_lost_items;
+-- Undo migration 303 (the choices about the patron's account in the OPAC).
+DROP TABLE opac_account_settings;
+-- Undo migration 302 (the ages of the patron categories).
+DROP INDEX patrons_by_category_and_birth;
+ALTER TABLE patron_categories DROP COLUMN next_category_id;
+ALTER TABLE patron_categories DROP COLUMN age_from;
+ALTER TABLE patron_categories DROP COLUMN age_to;
+-- Undo migration 301 (the donors and the permission `gifts`).
+DROP TABLE donors;
+DELETE FROM staff_permissions WHERE permission = 'gifts';
+DELETE FROM staff_profile_permissions WHERE permission = 'gifts';
+-- Undo migration 300 (what undoes a merge of authorities).
+DROP TABLE authority_merge_works;
+DROP TABLE authority_merge_undo;
+-- Undo migration 299 (the login of the servers records are copied from).
+DROP TABLE source_server_logins;
+-- Undo migration 298 (the claims; its choices go with `circulation_settings` below).
+DROP TABLE return_claims;
+-- Undo migration 297 (the batches of records).
+DROP TABLE record_batch_rows;
+DROP TABLE record_batches;
+-- Undo migration 296 (records told apart).
+DROP TABLE records_apart;
+-- Undo migration 295 (the renewal by the patron).
+ALTER TABLE patron_categories DROP COLUMN self_renewal;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_before;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_after;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_debt;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_questions;
+ALTER TABLE patron_categories DROP COLUMN self_renewal_refusal;
+-- Undo migration 294 (what arrived of what a staff member ordered).
+DROP TABLE order_arrivals;
+-- Undo migration 293 (its columns go with `circulation_settings` and `notice_suggestions`
+-- below).
 -- Undo migration 292 (the rows of the block matrix).
 ALTER TABLE circulation_settings DROP COLUMN auto_return_checked_out;
 ALTER TABLE circulation_settings DROP COLUMN restriction_blocks_renewing;

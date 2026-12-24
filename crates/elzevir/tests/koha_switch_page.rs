@@ -108,7 +108,7 @@ fn dump() -> String {
              CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, `value` mediumtext);\n\
              INSERT INTO `systempreferences` VALUES ('ExpireReservesMaxPickUpDelay','1'),\
              ('PatronAnonymizeDelay','three years'),('SMSSendPassword','fictional'),\
-             ('virtualshelves','0'),('AccountAutoReconcile','1'),('MARCOrgCode','XX-Fic'),\
+             ('virtualshelves','0'),('UseCourseReserves','1'),('MARCOrgCode','XX-Fic'),\
              ('maxoutstanding','5'),('useDaysMode','Days'),('ReservesMaxPickUpDelay','3'),('ReturnBeforeExpiry','1'),{locals};\n\
              CREATE TABLE `circulation_rules` (`id` int(11) NOT NULL, `branchcode` varchar(10), \
              `categorycode` varchar(10), `itemtype` varchar(10), `rule_name` varchar(32) NOT NULL, \
@@ -275,7 +275,7 @@ fn the_switch_lists_what_was_applied_stored_and_not_brought() {
         "policy choices: circulation.holds.expire_waiting_holds = yes from ExpireReservesMaxPickUpDelay",
         "  MARCOrgCode: read by the switch: authority records",
         "stored without effect, in [koha_legacy] (1):",
-        "  AccountAutoReconcile: Elzevir does not have the setting for it yet",
+        "  UseCourseReserves: Elzevir does not have the setting for it yet",
         "not brought (58):",
         "  LocalPreference01: not a Koha 26.05 preference",
         "  PatronAnonymizeDelay: [privacy] anonymize_expired_days does not take this value",
@@ -451,7 +451,7 @@ fn the_servers_come_and_the_report_names_what_needs_attention(data: &Path, repor
 
     for line in [
         "servers to copy records from: 2 brought, 1 of them in use",
-        "servers that need a user or a password, which does not come: type it again, then ask the server: Members only",
+        "servers that need a password, which does not come: type it on the page of each, then ask it: Members only",
         "servers that had an XSLT over their records, which has no equivalent: check a record of each: Open to all",
         "servers that were limited to some libraries and come for all: each operator chooses the servers asked: Open to all",
         "server left out because Elzevir does not read its record format: Another format",
@@ -476,16 +476,14 @@ fn the_servers_come_and_the_report_names_what_needs_attention(data: &Path, repor
         ]
     );
     store.shutdown().unwrap();
-    // The password and its user are nowhere: not in the report, not in the database.
+    // The login is in the list alone, and the password is nowhere.
     let database = std::fs::read(data.join("elzevir.db")).unwrap();
     for private in ["example-user", "example-secret"] {
         assert!(!report.contains(private), "{private} in\n{report}");
-        assert!(
-            !database
-                .windows(private.len())
-                .any(|bytes| bytes == private.as_bytes()),
-            "{private} is in the database"
-        );
+        let kept = database
+            .windows(private.len())
+            .any(|bytes| bytes == private.as_bytes());
+        assert_eq!(kept, private == "example-user", "{private}");
     }
 }
 
@@ -536,7 +534,7 @@ fn the_page_shows_the_lists(data: &Path) {
         "Applied (8)",
         "Stored without effect (3)",
         "Not brought (61)",
-        "<td>AccountAutoReconcile</td><td></td><td>Kept in [koha_legacy]: Elzevir does not have the setting for it yet.</td>",
+        "<td>UseCourseReserves</td><td></td><td>Kept in [koha_legacy]: Elzevir does not have the setting for it yet.</td>",
         "Recalls allowed (total) (rule 4; branch any, category ADU, item type any)</td><td>2</td>",
         "Kept, no effect yet: hold and rental fees are applied in a later version.",
     ] {

@@ -4,8 +4,8 @@
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::holds::{
-    CheckinHold, HoldAside, HoldCancellation, HoldId, HoldLevel, HoldPlaced, HoldRefused,
-    HoldRequest, PatronHold, SetAside, Suspension,
+    CheckinHold, HoldAside, HoldCancellation, HoldChannel, HoldId, HoldLevel, HoldPlaced,
+    HoldRefused, HoldRequest, PatronHold, SetAside, Suspension,
 };
 use elzevir_app::loans::checked_barcode;
 use elzevir_app::undo_checkout::FilledHold;
@@ -237,7 +237,6 @@ pub(crate) fn place_hold(
     request: &HoldRequest,
     policy: &CirculationPolicy,
 ) -> Applied {
-    let today = request.at.date();
     let barcode =
         checked_barcode(&request.barcode).ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
     let (item, instance): (i64, i64) = connection
@@ -249,41 +248,80 @@ pub(crate) fn place_hold(
         .optional()
         .map_err(storage)?
         .ok_or_else(|| refused(HoldRefused::UnknownBarcode))?;
-    let patron = hold_patron(connection, request.patron, today)
+    let (placer, channel) = if request.by_patron {
+        (HoldPlacer::Patron, HoldChannel::Patron)
+    } else {
+        (HoldPlacer::Staff, HoldChannel::Staff)
+    };
+    let hold = NewHold {
+        patron: request.patron,
+        instance: InstanceId(instance),
+        target: match request.level {
+            HoldLevel::Item => HoldTarget::Item(ItemId(item)),
+            HoldLevel::Record => HoldTarget::Record,
+        },
+        pickup: request.pickup,
+        placer,
+        at: &request.at,
+    };
+    place(connection, &hold, channel, policy)
+        .map(|placed| WriteOutput::Circulation(CirculationOutput::HoldPlaced(placed)))
+}
+
+/// A hold to place: whose, on what, where it is picked up, who asks for it and when.
+pub(crate) struct NewHold<'a> {
+    pub(crate) patron: PatronId,
+    pub(crate) instance: InstanceId,
+    pub(crate) target: HoldTarget,
+    pub(crate) pickup: BranchId,
+    pub(crate) placer: HoldPlacer,
+    pub(crate) at: &'a jiff::Zoned,
+}
+
+/// Refuses `hold` when the rules do not allow it.
+fn check(
+    connection: &Connection,
+    hold: &NewHold<'_>,
+    policy: &CirculationPolicy,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let today = hold.at.date();
+    let patron = hold_patron(connection, hold.patron, today)
         .map_err(storage)?
         .ok_or_else(|| refused(HoldRefused::UnknownPatron))?;
     let branches = branches(connection).map_err(storage)?;
-    if !branches.contains(&request.pickup) {
+    if !branches.contains(&hold.pickup) {
         return Err(refused(HoldRefused::UnknownBranch));
     }
     let rules = read_rules(connection).map_err(storage)?;
-    let holds = current_holds(connection, request.patron).map_err(storage)?;
-    let items = instance_items(connection, instance).map_err(storage)?;
+    let holds = current_holds(connection, hold.patron).map_err(storage)?;
+    let items = instance_items(connection, hold.instance.0).map_err(storage)?;
     let limits =
         limits_of(connection, items.iter().map(|shelved| &shelved.item)).map_err(storage)?;
-    let placer = if request.by_patron {
-        HoldPlacer::Patron
-    } else {
-        HoldPlacer::Staff
-    };
-    let target = match request.level {
-        HoldLevel::Item => HoldTarget::Item(ItemId(item)),
-        HoldLevel::Record => HoldTarget::Record,
-    };
     let facts = HoldRequestFacts {
         rules: &rules,
         patron: &patron,
         holds: &holds,
-        instance: InstanceId(instance),
+        instance: hold.instance,
         items: &items,
         branches: &branches,
         limits: &limits,
         today,
-        placer,
+        placer: hold.placer,
     };
-    let settings = policy.hold(placer);
-    check_hold(&facts, target, request.pickup, &settings)
-        .map_err(|refusal| refused(HoldRefused::Rules(refusal)))?;
+    check_hold(&facts, hold.target, hold.pickup, &policy.hold(hold.placer))
+        .map_err(|refusal| refused(HoldRefused::Rules(refusal)))
+}
+
+/// Places `hold` at the end of its Instance's queue when the rules allow it, and keeps the
+/// channel it came through.
+pub(crate) fn place(
+    connection: &Connection,
+    hold: &NewHold<'_>,
+    channel: HoldChannel,
+    policy: &CirculationPolicy,
+) -> Result<HoldPlaced, CommandFailed<WriteRefusal>> {
+    check(connection, hold, policy)?;
+    let instance = hold.instance.0;
     let queued: i64 = connection
         .query_row(
             "SELECT count(*) FROM holds WHERE instance_id = ?1 AND found IS NULL",
@@ -294,33 +332,50 @@ pub(crate) fn place_hold(
     connection
         .execute(
             "INSERT INTO holds (patron_id, instance_id, item_id, pickup_id, priority, placed_on,
-                                created_at, item_level)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL)",
+                                created_at, item_level, channel)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?3 IS NOT NULL, ?8)",
             params![
-                request.patron.0,
+                hold.patron.0,
                 instance,
-                (request.level == HoldLevel::Item).then_some(item),
-                request.pickup.0,
+                match hold.target {
+                    HoldTarget::Item(item) => Some(item.0),
+                    HoldTarget::Record => None,
+                },
+                hold.pickup.0,
                 queued + 1,
-                today.to_string(),
-                request.at.to_string()
+                hold.at.date().to_string(),
+                hold.at.to_string(),
+                channel.code()
             ],
         )
         .map_err(storage)?;
-    let hold = connection.last_insert_rowid();
+    let placed = connection.last_insert_rowid();
     fix_priority(connection, instance).map_err(storage)?;
-    crate::hold_placed_notices::queue(connection, hold, &request.at, policy).map_err(storage)?;
+    crate::hold_placed_notices::queue(connection, placed, hold.at, policy).map_err(storage)?;
     let priority: u32 = connection
-        .query_row("SELECT priority FROM holds WHERE id = ?1", [hold], |row| {
-            row.get(0)
-        })
+        .query_row(
+            "SELECT priority FROM holds WHERE id = ?1",
+            [placed],
+            |row| row.get(0),
+        )
         .map_err(storage)?;
-    Ok(WriteOutput::Circulation(CirculationOutput::HoldPlaced(
-        HoldPlaced {
-            hold: HoldId(hold),
-            priority,
-        },
-    )))
+    Ok(HoldPlaced {
+        hold: HoldId(placed),
+        priority,
+    })
+}
+
+/// Whether the rules would let `hold` be placed.
+pub(crate) fn may_hold(
+    connection: &Connection,
+    hold: &NewHold<'_>,
+    policy: &CirculationPolicy,
+) -> Result<bool, CommandFailed<WriteRefusal>> {
+    match check(connection, hold, policy) {
+        Ok(()) => Ok(true),
+        Err(CommandFailed::Rejected(_)) => Ok(false),
+        Err(failed) => Err(failed),
+    }
 }
 
 /// Applies `circ.cancel_hold`: the hold moves to the ended holds and the queue closes up.
@@ -813,9 +868,9 @@ pub(crate) fn fill_at_checkout(
     let mut filled = crate::undo_checkout::whole_hold(connection, hold)?;
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
-                                  ended_at, outcome)
+                                  ended_at, outcome, channel)
          SELECT CASE WHEN p.reading_history = 1 THEN h.patron_id END,
-                h.instance_id, ?2, h.pickup_id, h.placed_on, ?3, 'FILLED'
+                h.instance_id, ?2, h.pickup_id, h.placed_on, ?3, 'FILLED', h.channel
          FROM holds h JOIN patrons p ON p.id = h.patron_id
          WHERE h.id = ?1",
         params![hold.0, item.id.0, at],
@@ -870,9 +925,10 @@ pub(crate) fn end_hold(
 ) -> rusqlite::Result<()> {
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
-                                  ended_at, outcome, cancellation_reason)
+                                  ended_at, outcome, cancellation_reason, channel)
          SELECT CASE WHEN p.reading_history = 1 THEN h.patron_id END,
-                h.instance_id, h.item_id, h.pickup_id, h.placed_on, ?2, ?3, ?4
+                h.instance_id, h.item_id, h.pickup_id, h.placed_on, ?2, ?3, ?4,
+                h.channel
          FROM holds h JOIN patrons p ON p.id = h.patron_id
          WHERE h.id = ?1",
         params![hold, at, outcome, reason],

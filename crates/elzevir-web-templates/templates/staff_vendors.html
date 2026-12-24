@@ -24,7 +24,7 @@
   </label>
   <button type="submit" class="tool-btn">{{ t.get("vendors-filter-apply") }}</button>
 </form>
-<p class="vendors-count" role="status">{{ count }}</p>
+<p class="vendors-count" role="status">{{ count }}{% if let Some(range) = range %} · {{ range }}{% endif %}</p>
 {% if !rows.is_empty() %}
 <table class="currency-table vendor-table">
   <thead><tr>
@@ -44,6 +44,12 @@
   {% endfor %}
   </tbody>
 </table>
+{% if previous_url.is_some() || next_url.is_some() %}
+<nav class="patron-pages" aria-label="{{ t.get("waiting-pages") }}">
+  {% if let Some(url) = previous_url %}<a href="{{ url }}" rel="prev">{{ t.get("waiting-previous") }}</a>{% endif %}
+  {% if let Some(url) = next_url %}<a href="{{ url }}" rel="next">{{ t.get("waiting-next") }}</a>{% endif %}
+</nav>
+{% endif %}
 {% endif %}
 {% endif %}
 </div>

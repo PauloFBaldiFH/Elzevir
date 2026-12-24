@@ -13,6 +13,7 @@ use axum::routing::get;
 use elzevir_app::item_list::{ItemList, ListKind, ListLine};
 use elzevir_app::label_reading::label_values;
 use elzevir_domain::catalog::ItemId;
+use elzevir_domain::label_design::Design;
 use elzevir_domain::print_sheet::{Adjustment, Sheet};
 use serde::Deserialize;
 
@@ -43,14 +44,21 @@ pub(crate) enum QuickRefusal {
     Failed,
 }
 
-/// The print of `items` from `start` (position 1 when not on the sheet) through the
-/// defaults, read on a blocking thread.
-fn print_of(state: &AppState, items: &[ItemId], start: u16) -> Result<Print, QuickRefusal> {
-    let (Some(batches), Some(settings), Some(reader)) = (
-        state.label_batches.as_ref(),
-        state.print_settings.as_ref(),
-        state.label_reader.as_ref(),
-    ) else {
+/// The library's printing defaults, read and valid.
+pub(crate) struct Defaults {
+    /// The default labels sheet.
+    pub(crate) sheet: Sheet,
+    /// That sheet's default printer adjustment.
+    pub(crate) adjustment: Adjustment,
+    /// The default design.
+    pub(crate) design: Design,
+}
+
+/// The printing defaults, read on a blocking thread.
+pub(crate) fn defaults_of(state: &AppState) -> Result<Defaults, QuickRefusal> {
+    let (Some(batches), Some(settings)) =
+        (state.label_batches.as_ref(), state.print_settings.as_ref())
+    else {
         return Err(QuickRefusal::NoDefaults);
     };
     let failed = |_| QuickRefusal::Failed;
@@ -74,6 +82,25 @@ fn print_of(state: &AppState, items: &[ItemId], start: u16) -> Result<Print, Qui
             .unwrap_or(Adjustment::NONE),
         None => Adjustment::NONE,
     };
+    Ok(Defaults {
+        sheet,
+        adjustment,
+        design: design.fields.design,
+    })
+}
+
+/// The print of `items` from `start` (position 1 when not on the sheet) through the
+/// defaults, read on a blocking thread.
+fn print_of(state: &AppState, items: &[ItemId], start: u16) -> Result<Print, QuickRefusal> {
+    let reader = state
+        .label_reader
+        .as_ref()
+        .ok_or(QuickRefusal::NoDefaults)?;
+    let Defaults {
+        sheet,
+        adjustment,
+        design,
+    } = defaults_of(state)?;
     let sources = reader
         .label_sources(items)
         .map_err(|_| QuickRefusal::Failed)?;
@@ -85,7 +112,7 @@ fn print_of(state: &AppState, items: &[ItemId], start: u16) -> Result<Print, Qui
     Ok(Print {
         sheet,
         adjustment,
-        design: design.fields.design,
+        design,
         start,
         values: sources.iter().map(label_values).collect(),
     })

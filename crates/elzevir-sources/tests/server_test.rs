@@ -17,8 +17,8 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::server_test::{ServerTest, TestEnd, TestFailure, TestStep};
 use elzevir_app::source_servers::{
-    QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerEntry, ServerRecords,
-    ServerState, SruAccess, SruVersion, Z3950Access,
+    QuerySettings, RecordCharset, RecordSyntax, ServerAccess, ServerEntry, ServerLogin,
+    ServerRecords, ServerState, SruAccess, SruVersion, Z3950Access,
 };
 use elzevir_sources::{Dialer, HttpAnswer, Transport, TransportError, test_server};
 
@@ -92,7 +92,7 @@ impl Dialer for Simulated {
         Ok(vec![SocketAddr::from(([192, 0, 2, 1], port))])
     }
 
-    fn connect(&self, _: &[SocketAddr], _: Instant) -> io::Result<Conversation> {
+    fn connect(&self, _: &[SocketAddr], _: Instant, _: Instant) -> io::Result<Conversation> {
         self.connects?;
         Ok(Conversation {
             answers: Cursor::new(self.messages.concat()),
@@ -102,7 +102,7 @@ impl Dialer for Simulated {
 }
 
 impl Transport for Simulated {
-    fn get(&self, url: &str, _: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(&self, url: &str, _: Option<&str>, _: Duration) -> Result<HttpAnswer, TransportError> {
         self.asked.lock().unwrap().push(url.to_owned());
         self.answer.clone()
     }
@@ -120,6 +120,7 @@ fn entry(records: ServerRecords, access: ServerAccess) -> ServerEntry {
         timeout_seconds: 10,
         country: None,
         state: ServerState::Listed,
+        login: ServerLogin::default(),
     }
 }
 
@@ -157,7 +158,7 @@ fn page(status: u16, body: &[u8]) -> Result<HttpAnswer, TransportError> {
 }
 
 fn run(simulated: &Simulated, server: &ServerEntry) -> ServerTest {
-    test_server(simulated, simulated, server, "vida")
+    test_server(simulated, simulated, server, "vida", None)
 }
 
 fn steps(test: &ServerTest) -> Vec<TestStep> {
@@ -323,7 +324,9 @@ fn an_sru_test_names_the_step_that_failed() {
     };
     for (answer, expected) in [
         (
-            Err(TransportError::TimedOut),
+            Err(TransportError::TimedOut {
+                step: TestStep::Search,
+            }),
             (TestStep::Search, TestFailure::TimedOut),
         ),
         (

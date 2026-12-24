@@ -58,6 +58,8 @@ pub struct ServerRow {
     pub left_out: bool,
     /// Its state, by its stored name, and in words.
     pub state: (&'static str, String),
+    /// Whether no search asks it until somebody types its password.
+    pub needs_password: bool,
     /// Its address, with the databases.
     pub address: String,
     /// The protocol and the record format asked for.
@@ -171,6 +173,16 @@ pub struct ServerForm {
     pub attributes: String,
     /// The Bib-1 attributes of each search field.
     pub field_attributes: Vec<ServerIndex>,
+    /// The Z39.50 group.
+    pub group: String,
+    /// The login.
+    pub login: String,
+    /// Where its password stands; `None` for a server without one. No page has the password.
+    pub password: Option<String>,
+    /// Whether a password was typed and has to be typed again.
+    pub password_again: bool,
+    /// Whether the password kept is to be erased.
+    pub no_password: bool,
     /// The time limit.
     pub timeout: String,
     /// The country.
@@ -272,10 +284,8 @@ pub struct SourceServerPage<'a> {
 /// The place of one server's answer in a search.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceSlot {
-    /// Its place among the servers this operator's search asks, from 0.
-    pub place: usize,
-    /// Which server of the list it is, or empty without a list.
-    pub server: String,
+    /// Which server.
+    pub server: i64,
     /// The server's name.
     pub name: String,
 }

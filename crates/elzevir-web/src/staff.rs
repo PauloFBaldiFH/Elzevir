@@ -29,9 +29,11 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     let editor = session.identity.can(Permission::NewsAndPages);
     let shown = crate::contents_shown::staff_home(&state, editor).await;
     let notes = crate::board::staff_cards(&state, &session, shown.news.len()).await;
+    let arrivals = crate::board::arrivals_card(&state, &session).await;
     let mut pending = pending_chips(&state, &session).await;
     pending.extend(crate::waiting_registrations::home_chips(&state, &session).await);
     pending.extend(crate::enrolments_ending::home_chip(&state, &session).await);
+    pending.extend(crate::outside_ages::home_chip(&state, &session).await);
     pending.extend(crate::serials::expiry::home_chip(&state, &session).await);
     let personal = crate::personal_nav::of(&state, &session).await;
     render(&StaffHome {
@@ -41,6 +43,8 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
         customize: crate::personal_nav::offered(&state, &session)
             .then_some(crate::personal_nav::PATH),
         notes,
+        arrivals,
+        csrf: &session.csrf,
         news: shown.news,
         pages: shown.pages,
         blocks: shown.blocks,
