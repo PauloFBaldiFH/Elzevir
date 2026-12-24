@@ -2903,7 +2903,6 @@ koha-left-table = { $table }: { koha-left-count-rows }
 koha-left-topic-offline-operations = offline operations not processed
 koha-left-topic-patron-changes = patron changes and registrations waiting for approval
 koha-left-topic-unsent-notices = notices written and not sent
-koha-left-topic-open-return-claims = open claims that an item was returned
 koha-left-topic-mail-servers = mail servers
 koha-left-topic-sip-accounts = SIP2 terminal accounts
 koha-left-topic-interlibrary-loans = interlibrary loan requests

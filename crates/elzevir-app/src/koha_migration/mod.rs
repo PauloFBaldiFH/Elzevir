@@ -59,6 +59,7 @@ mod place_names;
 pub(crate) mod policy_answers;
 mod print_settings;
 mod restrictions;
+mod return_claims;
 mod rules;
 mod search_filters;
 mod serials;
@@ -164,6 +165,7 @@ pub use print_settings::{
     LeftOutRow, PrintSettingsRead, profile_column, template_column,
 };
 use restrictions::RestrictionTypes;
+pub use return_claims::KohaClaim;
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
 };
@@ -667,6 +669,12 @@ pub struct KohaPlan {
     pub transfers: Vec<KohaTransfer>,
     /// Open transfers left out, by `branchtransfer_id`.
     pub transfers_left: Vec<(u64, TransferLeftover)>,
+    /// The open return claims that come (return-claims.md, item 30).
+    pub claims: Vec<KohaClaim>,
+    /// Open return claims left out, by `return_claims.id`.
+    pub claims_left: Vec<(u64, CirculationLeftover)>,
+    /// Notes of claims longer than Elzevir keeps, cut.
+    pub claim_notes_cut: usize,
     /// Koha's list of relationships (guarantors.md, item 15).
     pub relationships: Vec<String>,
     /// The links of guarantees to guarantors that come.
@@ -900,6 +908,7 @@ pub fn plan_with(
     source_servers::read(&tables.rows, &mut plan);
     letters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
+    return_claims::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
     opening_hours::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);
