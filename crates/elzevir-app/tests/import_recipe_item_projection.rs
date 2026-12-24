@@ -78,6 +78,7 @@ fn with_copies() -> Recipe {
         member: 1,
         key: vec![1, 3],
         orphans: None,
+        chosen: None,
     }]);
     recipe(
         vec![titles, copies],
