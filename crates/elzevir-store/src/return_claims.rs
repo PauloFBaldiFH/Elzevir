@@ -12,8 +12,8 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::item_status::{ItemStatusRefusal, LostFound, MAX_STATUS_NUMBER};
 use elzevir_app::loans::LoanId;
 use elzevir_app::return_claims::{
-    ClaimDone, ClaimSettlement, MakeClaim, ReturnClaim, ReturnClaimCommand, ReturnClaimId,
-    ReturnClaimReader, ReturnClaimRefusal, SettleClaim,
+    ClaimChoices, ClaimDone, ClaimSettlement, ClaimableLoan, ClaimedBook, MakeClaim, ReturnClaim,
+    ReturnClaimCommand, ReturnClaimId, ReturnClaimReader, ReturnClaimRefusal, SettleClaim,
 };
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
@@ -529,13 +529,32 @@ pub(crate) fn scrub_history(connection: &Connection, patron: PatronId) -> rusqli
     Ok(())
 }
 
+fn unavailable(error: &dyn std::fmt::Display) -> CirculationDeskError {
+    CirculationDeskError::Unavailable(error.to_string())
+}
+
+/// The book of a row whose title, barcode and call number start at `column`.
+fn book(row: &rusqlite::Row<'_>, column: usize) -> rusqlite::Result<ClaimedBook> {
+    Ok(ClaimedBook {
+        title: row.get(column)?,
+        barcode: row.get(column + 1)?,
+        call_number: row.get(column + 2)?,
+    })
+}
+
 impl ReturnClaimReader for ElzevirStore {
     fn return_claims(&self, patron: PatronId) -> Result<Vec<ReturnClaim>, CirculationDeskError> {
         self.readers()
             .read(|c| {
                 let mut statement = c.prepare_cached(
-                    "SELECT id, item_id, loan_id, made_at, note, outcome, settled_at, found_at
-                     FROM return_claims WHERE patron_id = ?1 ORDER BY id DESC",
+                    "SELECT r.id, r.item_id, r.loan_id, r.made_at, r.note, r.outcome,
+                            r.settled_at, r.found_at, r.charged, l.id IS NOT NULL,
+                            i.id IS NOT NULL, n.title, i.barcode, i.call_number
+                     FROM return_claims r
+                     LEFT JOIN loans l ON l.id = r.loan_id AND l.patron_id = r.patron_id
+                     LEFT JOIN items i ON i.id = r.item_id
+                     LEFT JOIN instances n ON n.id = i.instance_id
+                     WHERE r.patron_id = ?1 ORDER BY r.id DESC",
                 )?;
                 let optional = |row: &rusqlite::Row<'_>, column: usize| {
                     row.get_ref(column)?
@@ -549,7 +568,10 @@ impl ReturnClaimReader for ElzevirStore {
                             id: ReturnClaimId(row.get(0)?),
                             patron,
                             item: ItemId(row.get(1)?),
+                            book: row.get::<_, bool>(10)?.then(|| book(row, 11)).transpose()?,
                             loan: LoanId(row.get(2)?),
+                            on_loan: row.get(9)?,
+                            charged: row.get(8)?,
                             made: crate::returns::moment(row, 3)?,
                             note: row.get(4)?,
                             settled: read_outcome(row, 5)?.zip(optional(row, 6)?),
@@ -558,6 +580,52 @@ impl ReturnClaimReader for ElzevirStore {
                     })?
                     .collect::<rusqlite::Result<Vec<_>>>()
             })
-            .map_err(|error| CirculationDeskError::Unavailable(error.to_string()))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn claimable_loans(
+        &self,
+        patron: PatronId,
+    ) -> Result<Vec<ClaimableLoan>, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let mut statement = c.prepare_cached(
+                    "SELECT l.id, l.item_id, l.due, n.title, i.barcode, i.call_number
+                     FROM loans l
+                     JOIN items i ON i.id = l.item_id
+                     JOIN instances n ON n.id = i.instance_id
+                     WHERE l.patron_id = ?1
+                       AND NOT EXISTS (SELECT 1 FROM return_claims r
+                                       WHERE r.loan_id = l.id
+                                         AND r.outcome IS NOT 'withdrawn')
+                     ORDER BY l.id",
+                )?;
+                statement
+                    .query_map([patron.0], |row| {
+                        let loan: i64 = row.get(0)?;
+                        Ok(ClaimableLoan {
+                            loan: LoanId(loan),
+                            item: ItemId(row.get(1)?),
+                            book: book(row, 3)?,
+                            due: crate::returns::moment(row, 2)?,
+                            charged: charged_for_loss(c, loan)?,
+                        })
+                    })?
+                    .collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn claim_choices(&self) -> Result<ClaimChoices, CirculationDeskError> {
+        self.readers()
+            .read(|c| {
+                let policy = crate::policy::circulation_policy(c, &self.circulation)?;
+                Ok::<_, rusqlite::Error>(ClaimChoices {
+                    charge: policy.return_claim_charge().value,
+                    charges_losses: policy.charge_lost_items().value,
+                    status: policy.return_claim_status(),
+                })
+            })
+            .map_err(|error| unavailable(&error))
     }
 }
