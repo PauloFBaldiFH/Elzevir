@@ -7,15 +7,17 @@ use super::{
 };
 use cap_std::fs::Dir;
 use elzevir_app::import::batches::{
-    InspectedMember, PatronProposalNotes, PatronRecipeReview, RecipeReview, RelationPreview,
-    SourceReview, SourceSet,
+    CatalogProposal, InspectedMember, PatronProposalNotes, PatronRecipeReview, ProposeRequest,
+    RecipeReview, RelationPreview, SourceReview, SourceSet,
 };
+use elzevir_app::import::evidence::keys::pass;
 use elzevir_app::import::inspection;
 use elzevir_app::import::recipe::convert::Staged;
 use elzevir_app::import::recipe::link_values::LinkRows;
 use elzevir_app::import::recipe::patron_rows::{PatronProjector, PatronRow, ProjectedPatron};
 use elzevir_app::import::recipe::patron_write::PAGE_ROWS;
 use elzevir_app::import::recipe::project::{Copies, Projector, Window};
+use elzevir_app::import::recipe::propose::propose;
 use elzevir_app::import::recipe::propose_patrons::propose_patrons;
 use elzevir_app::import::recipe::{
     Document, Engine, PatronRecipe, Reader, Recipe as ImportRecipe, RecipeError, rehearse,
@@ -298,6 +300,52 @@ impl Batches {
                     proposed: proposal.proposed,
                     primary_candidates: proposal.primary_candidates,
                 }),
+            })
+        })
+    }
+
+    /// Proposes a catalog draft: key discovery on every delimited member,
+    /// then the proposal and the operator's choices among alternatives
+    /// (spec `import-recipe.md`, "Proposing and editing" and "Choosing among
+    /// alternatives"). Nothing is stored or rehearsed.
+    pub(crate) fn propose_recipe(
+        self,
+        batch: Batch,
+        request: &ProposeRequest,
+    ) -> Result<Box<SourceReview<CatalogProposal>>, String> {
+        let limit = self.spill_limit()?;
+        self.review_sources(batch, |directory, sources| {
+            let tables = patron_tables(directory, sources)?;
+            let rows = |number: usize| {
+                let table = number
+                    .checked_sub(1)
+                    .and_then(|index| tables.get(index))
+                    .ok_or("unknown proposal member")?;
+                table_rows(directory, sources, table.position, table.delimiter)
+            };
+            let mut inventories = Vec::with_capacity(tables.len());
+            for child in 1..=tables.len() {
+                let mut scratch = scratch::KeyScratch::create(directory)?;
+                let inventory = pass::analyze(child, tables.len(), rows, &mut scratch, limit)
+                    .map_err(|error| error.to_string())?;
+                inventories.push(inventory);
+            }
+            let staged: Vec<Staged<'_>> = tables
+                .iter()
+                .map(|table| Staged {
+                    sha256: &table.sha256,
+                    reader: Reader::for_delimiter(table.delimiter),
+                    header: &table.header,
+                })
+                .collect();
+            let mut proposal = propose(&staged, &inventories, request.subject)
+                .map_err(|error| error.to_string())?;
+            for choice in &request.choices {
+                proposal.choose(choice).map_err(|error| error.to_string())?;
+            }
+            Ok(CatalogProposal {
+                positions: tables.iter().map(|table| table.position).collect(),
+                proposal,
             })
         })
     }
@@ -684,7 +732,7 @@ fn fits(canonical: &[u8], room: u64) -> Result<(), String> {
     Ok(())
 }
 
-/// A member that can take part in a patron proposal.
+/// A member that can take part in a patron or catalog proposal.
 struct PatronTable {
     position: usize,
     sha256: String,
@@ -924,6 +972,87 @@ mod tests {
         assert!(review.offerable);
         assert!(rehearse_in(dir.path(), &batch, recipe("0".repeat(64), "titulo")?).is_err());
         assert!(rehearse_in(dir.path(), &batch, recipe(own, "title")?).is_err());
+        Ok(())
+    }
+
+    fn propose_in(
+        data: &std::path::Path,
+        batch: &Batch,
+        subject: usize,
+        choices: Vec<elzevir_app::import::recipe::propose::Choice>,
+    ) -> Result<CatalogProposal, String> {
+        let request = ProposeRequest { subject, choices };
+        let reply = crate::import_service::execute(
+            data,
+            1,
+            None,
+            true,
+            BatchCommand::Propose(batch.id.clone(), batch.revision, Box::new(request)),
+        )
+        .map_err(|e| e.to_string())?;
+        match reply {
+            elzevir_app::import::batches::BatchReply::Proposal(review) => Ok(review.report),
+            _ => Err("expected a proposal".into()),
+        }
+    }
+
+    /// ADR 0036, 5a: branch codes 1 to 4 sit in two parents, so the copy's
+    /// reference is offered as alternatives; the operator's choice is
+    /// written, an option not offered is refused, and nothing is stored.
+    #[test]
+    fn a_proposal_offers_alternatives_and_writes_the_chosen_one() -> Result<(), String> {
+        use elzevir_app::import::recipe::{Chosen, propose::Choice};
+        let dir = tempfile::tempdir().map_err(io_error)?;
+        let batches = Batches::open(dir.path(), 1, true)?;
+        let batch = staged(
+            &batches,
+            &[
+                (
+                    "unidades.csv",
+                    "codigo,nome\n1,Norte\n2,Sul\n3,Leste\n4,Oeste\n",
+                ),
+                ("multas.csv", "id,valor\n1,x9\n2,y9\n3,z9\n4,w9\n"),
+                (
+                    "exemplares.csv",
+                    "unidade,tombo\n1,a1\n2,a2\n2,a3\n3,a4\n4,a5\n1,a6\n4,a7\n",
+                ),
+            ],
+        )?;
+        drop(batches);
+        let proposed = propose_in(dir.path(), &batch, 1, Vec::new())?;
+        assert_eq!(proposed.positions, vec![1, 2, 3]);
+        // The two code columns also match each other one to one, so they
+        // are offered too; the copy's reference is the one under test.
+        let offered = proposed
+            .proposal
+            .alternatives
+            .iter()
+            .find(|a| a.member == 3 && a.columns == [1])
+            .ok_or("the copy's reference was not offered")?;
+        let mut parents: Vec<_> = offered.options.iter().map(|o| o.parent).collect();
+        parents.sort_unstable();
+        assert_eq!(parents, vec![1, 2]);
+        let text = serde_json::to_string(&proposed).map_err(|e| e.to_string())?;
+        assert!(!text.contains("Norte") && !text.contains("x9") && !text.contains("Leste"));
+
+        let choice = |parent, key| Choice {
+            member: 3,
+            columns: vec![1],
+            parent,
+            key: vec![key],
+        };
+        let chosen = propose_in(dir.path(), &batch, 1, vec![choice(1, 1)])?;
+        let written = chosen.proposal.recipe.source.members[2]
+            .foreign_keys
+            .clone()
+            .ok_or("no foreign key written")?;
+        assert_eq!(written.len(), 1);
+        assert_eq!(
+            (written[0].member, written[0].chosen),
+            (1, Some(Chosen::Person))
+        );
+        assert!(propose_in(dir.path(), &batch, 1, vec![choice(1, 2)]).is_err());
+        assert!(stored(dir.path(), &batch).is_err());
         Ok(())
     }
 

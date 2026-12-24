@@ -1407,6 +1407,27 @@ pub fn koha_notice_email(primary: &str, precedence: &str, selection: &str) -> Op
     }
 }
 
+/// The lost status `UpdateItemWhenLostFromHoldList` gives, a list of the Item's fields with
+/// their values: 0 for an empty one, and `None` for one that names another field, which
+/// would be lost without a word (holds-to-pull.md, item 10).
+///
+/// Koha: `C4::Context->yaml_preference`, in `circ/pendingreserves.pl`.
+fn lost_status_named(text: &str) -> Option<u32> {
+    let mut status = 0;
+    for line in text.lines().map(str::trim) {
+        if line.is_empty() || line.starts_with('#') || line == "---" {
+            continue;
+        }
+        let (field, value) = line.split_once(':')?;
+        if field.trim() != "itemlost" {
+            return None;
+        }
+        let value = value.trim().trim_matches(['"', '\'']);
+        status = value.parse().ok()?;
+    }
+    Some(status)
+}
+
 /// The value Koha applies for `choice` when its preference holds `text`, or `None` when
 /// the type cannot take it, such as a negative amount: the report then says it was not
 /// brought (policy-choices.md, items 22 and 23).
@@ -1434,6 +1455,9 @@ fn koha_choice_value(
         }
         ChoiceKey::CardnumberLongest => {
             return Some(ChoiceValue::WholeNumber(koha_card_length(text).1));
+        }
+        ChoiceKey::UpdateItemWhenLostFromHoldList => {
+            return lost_status_named(text).map(ChoiceValue::WholeNumber);
         }
         ChoiceKey::PolicyConsent => {
             return elzevir_domain::policy_consent::PolicyConsent::from_koha(text)
@@ -2844,5 +2868,19 @@ mod tests {
                 .problem,
             DumpProblem::MissingPreferences
         );
+    }
+
+    #[test]
+    fn the_status_of_an_item_not_found_comes_only_from_a_list_that_says_nothing_else() {
+        for (text, status) in [
+            ("", Some(0)),
+            ("itemlost: 1", Some(1)),
+            ("---\r\nitemlost: '4'\r\n", Some(4)),
+            ("itemlost: 1\nnotforloan: 4", None),
+            ("itemlost: lost", None),
+            ("itemlost", None),
+        ] {
+            assert_eq!(lost_status_named(text), status, "{text}");
+        }
     }
 }

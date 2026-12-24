@@ -1,0 +1,70 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/discharges.pl
+# case	step	done	problems	discharged	holds	ended holds	restrictions	enrolment ends	discharges	checkout stops
+| check request discharge	check	-	-	no	-	-	-	300	-	-
+| check request discharge	request	yes	-	no	-	-	-	300	needed	-
+| check request discharge	discharge	yes	-	yes	-	-	DISCHARGE -	300	needed+validated	lifted
+| request request discharge request	request	yes	-	no	-	-	-	300	needed	-
+| request request discharge request	request	already	-	no	-	-	-	300	needed	-
+| request request discharge request	discharge	yes	-	yes	-	-	DISCHARGE -	300	needed+validated	lifted
+| request request discharge request	request	already	-	yes	-	-	DISCHARGE -	300	needed+validated	lifted
+| discharge discharge lift discharge	discharge	yes	-	yes	-	-	DISCHARGE -	300	validated	lifted
+| discharge discharge lift discharge	discharge	already	-	yes	-	-	DISCHARGE -	300	validated	lifted
+| discharge discharge lift discharge	lift	-	-	no	-	-	-	300	validated	-
+| discharge discharge lift discharge	discharge	yes	-	yes	-	-	DISCHARGE -	300	validated	lifted
+| discharge lift lend request discharge	discharge	yes	-	yes	-	-	DISCHARGE -	300	validated	lifted
+| discharge lift lend request discharge	lift	-	-	no	-	-	-	300	validated	-
+| discharge lift lend request discharge	lend	-	checkouts 1	no	-	-	-	300	validated	-
+| discharge lift lend request discharge	request	no	checkouts 1	no	-	-	-	300	validated	-
+| discharge lift lend request discharge	discharge	no	checkouts 1	no	-	-	-	300	validated	-
+| request lend discharge	request	yes	-	no	-	-	-	300	needed	-
+| request lend discharge	lend	-	checkouts 1	no	-	-	-	300	needed	-
+| request lend discharge	discharge	no	checkouts 1	no	-	-	-	300	needed	-
+loan | check request discharge	check	-	checkouts 1	no	-	-	-	300	-	-
+loan | check request discharge	request	no	checkouts 1	no	-	-	-	300	-	-
+loan | check request discharge	discharge	no	checkouts 1	no	-	-	-	300	-	-
+loan loan loan | check	check	-	checkouts 3	no	-	-	-	300	-	-
+onsite | check request discharge	check	-	checkouts 1	no	-	-	-	300	-	-
+onsite | check request discharge	request	no	checkouts 1	no	-	-	-	300	-	-
+onsite | check request discharge	discharge	no	checkouts 1	no	-	-	-	300	-	-
+returned | check discharge	check	-	-	no	-	-	-	300	-	-
+returned | check discharge	discharge	yes	-	yes	-	-	DISCHARGE -	300	validated	lifted
+debit 1 | check request discharge	check	-	debt 1	no	-	-	-	300	-	-
+debit 1 | check request discharge	request	no	debt 1	no	-	-	-	300	-	-
+debit 1 | check request discharge	discharge	no	debt 1	no	-	-	-	300	-	-
+debit 1000 debit 250 | check	check	-	debt 1250	no	-	-	-	300	-	-
+loan debit 1000 | check discharge	check	-	checkouts 1; debt 1000	no	-	-	-	300	-	-
+loan debit 1000 | check discharge	discharge	no	checkouts 1; debt 1000	no	-	-	-	300	-	-
+paid 1000 | check discharge	check	-	-	no	-	-	-	300	-	-
+paid 1000 | check discharge	discharge	yes	-	yes	-	-	DISCHARGE -	300	validated	lifted
+part 1000 999 | check discharge	check	-	debt 1	no	-	-	-	300	-	-
+part 1000 999 | check discharge	discharge	no	debt 1	no	-	-	-	300	-	-
+credit 500 | check discharge	check	-	-	no	-	-	-	300	-	-
+credit 500 | check discharge	discharge	yes	-	yes	-	-	DISCHARGE -	300	validated	lifted
+debit 1 credit 500 | check request discharge	check	-	debt 1	no	-	-	-	300	-	-
+debit 1 credit 500 | check request discharge	request	no	debt 1	no	-	-	-	300	-	-
+debit 1 credit 500 | check request discharge	discharge	no	debt 1	no	-	-	-	300	-	-
+debit 500 credit 500 | check discharge	check	-	debt 500	no	-	-	-	300	-	-
+debit 500 credit 500 | check discharge	discharge	no	debt 500	no	-	-	-	300	-	-
+dependent 1000 | check discharge	check	-	-	no	-	-	-	300	-	-
+dependent 1000 | check discharge	discharge	yes	-	yes	-	-	DISCHARGE -	300	validated	lifted
+dependent-loan | check discharge	check	-	-	no	-	-	-	300	-	-
+dependent-loan | check discharge	discharge	yes	-	yes	-	-	DISCHARGE -	300	validated	lifted
+queued queued | check discharge lift	check	-	-	no	queued; queued	-	-	300	-	-
+queued queued | check discharge lift	discharge	yes	-	yes	-	cancelled/none; cancelled/none	DISCHARGE -	300	validated	lifted
+queued queued | check discharge lift	lift	-	-	no	-	cancelled/none; cancelled/none	-	300	validated	-
+transit | check discharge	check	-	-	no	T	-	-	300	-	-
+transit | check discharge	discharge	yes	-	yes	-	cancelled/none	DISCHARGE -	300	validated	lifted
+waiting | check request discharge	check	-	-	no	W	-	-	300	-	-
+waiting | check request discharge	request	yes	-	no	W	-	-	300	needed	-
+waiting | check request discharge	discharge	yes	-	yes	-	cancelled/none	DISCHARGE -	300	needed+validated	lifted
+loan queued | check discharge	check	-	checkouts 1	no	queued	-	-	300	-	-
+loan queued | check discharge	discharge	no	checkouts 1	no	queued	-	-	300	-	-
+restricted 10 | check discharge lift	check	-	-	no	-	-	MANUAL 10	300	-	10
+restricted 10 | check discharge lift	discharge	yes	-	yes	-	-	MANUAL 10; DISCHARGE -	300	validated	lifted
+restricted 10 | check discharge lift	lift	-	-	yes	-	-	MANUAL 10	300	validated	10
+restricted - | check discharge	check	-	-	no	-	-	MANUAL -	300	-	lifted
+restricted - | check discharge	discharge	yes	-	yes	-	-	MANUAL -; DISCHARGE -	300	validated	lifted
+expires -1 | check discharge	check	-	-	no	-	-	-	-1	-	-
+expires -1 | check discharge	discharge	yes	-	yes	-	-	DISCHARGE -	-1	validated	lifted
+expires 0 | check discharge	check	-	-	no	-	-	-	0	-	-
+expires 0 | check discharge	discharge	yes	-	yes	-	-	DISCHARGE -	0	validated	lifted

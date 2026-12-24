@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::{DeskOption, I18n, OverdueSort};
+use crate::{DeskOption, I18n, Notice, OverdueSort};
 
 /// The page of the holds to pull.
 #[derive(Template)]
@@ -12,6 +12,16 @@ use crate::{DeskOption, I18n, OverdueSort};
 pub struct StaffHoldsToPull<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// The session's token.
+    pub csrf: &'a str,
+    /// What was just done, or refused.
+    pub notices: Vec<Notice>,
+    /// Whether an Item may be said not to be on the shelf (item 10).
+    pub marks_lost: bool,
+    /// Whether the patron whose hold ends with it is told.
+    pub tells: bool,
+    /// The branch the list is of; `None` for every branch.
+    pub branch: Option<i64>,
     /// The first day, as the date field takes it.
     pub first: String,
     /// The last day, as the date field takes it.
@@ -28,6 +38,8 @@ pub struct StaffHoldsToPull<'a> {
     pub totals: String,
     /// The titles this page shows of the whole list; `None` when it shows them all.
     pub range: Option<String>,
+    /// The part shown, as `pagina` takes it, for coming back to it after a form.
+    pub part: String,
     /// The chosen order as the filter form sends it; `None` for the default.
     pub order: Option<&'static str>,
     /// The orders of the list.
@@ -45,6 +57,8 @@ pub struct StaffHoldsToPull<'a> {
 /// One title to pull.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullRowView {
+    /// The first hold.
+    pub hold: i64,
     /// The title.
     pub title: String,
     /// Author, edition and date, joined.
@@ -72,6 +86,8 @@ pub struct PullRowView {
 /// An Item on the shelf.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PullItemView {
+    /// Which.
+    pub id: i64,
     /// Its call number, or a dash.
     pub call_number: String,
     /// Its barcode.
