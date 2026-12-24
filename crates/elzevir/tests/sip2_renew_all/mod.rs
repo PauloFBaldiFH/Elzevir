@@ -304,6 +304,7 @@ fn renew_all_and_the_restriction_are_answered_as_koha_answers_them() {
         category: library.category,
         other: waiting,
         unit: library.branches["Central"],
+        annex: library.branches["Anexo"],
         store: Arc::new(library.store),
     };
     let database = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
