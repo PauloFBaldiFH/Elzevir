@@ -112,3 +112,12 @@ INSERT INTO order_line_items (item_id, line_id) VALUES ({item}, 9), ({plain}, 9)
 -- A rule that neither record has: none continues another Work.
 INSERT INTO quality_rules (id, entity, property) VALUES (1, 2, 'continues');
 INSERT INTO quality_misses (instance_id, rule_id) VALUES ({instance}, 1), ({other}, 1);
+
+INSERT INTO gift_entries (id, kind, branch_id, received_on, note)
+    SELECT 12, 'gift', home_branch, '2026-02-03', 'Caixa da feira' FROM items WHERE id = {item};
+INSERT INTO gift_titles (id, entry_id, title, author, isbn, year, copies, decision, decided_on,
+                         instance_id)
+    VALUES (13, 12, 'Registro doado', 'Autora Fictícia', '9788500000001', '2020', 1, 'accepted',
+            '2026-02-04', {instance});
+INSERT INTO item_sources (item_id, source, title_id)
+    VALUES ({item}, 'gift', 13), ({plain}, 'purchase', NULL);

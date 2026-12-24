@@ -121,6 +121,41 @@ impl NoticeTextKind {
         Self::OrderClaim,
     ];
 
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::Overdue(NoticeLevel::First) => "overdue-1",
+            Self::Overdue(NoticeLevel::Second) => "overdue-2",
+            Self::Overdue(NoticeLevel::Third) => "overdue-3",
+            Self::Hold => "hold-ready",
+            Self::Advance => "due-soon",
+            Self::Due => "due-today",
+            Self::AutoRenewal => "automatic-renewal",
+            Self::Checkout => "checkout",
+            Self::Checkin => "return",
+            Self::Suggestion(SuggestionDecision::Accepted) => "suggestion-accepted",
+            Self::Suggestion(SuggestionDecision::Rejected) => "suggestion-rejected",
+            Self::Suggestion(SuggestionDecision::Ordered) => "suggestion-ordered",
+            Self::Suggestion(SuggestionDecision::Available) => "suggestion-available",
+            Self::Claim => "issue-claim",
+            Self::SerialAlert => "issue-arrived",
+            Self::Order => "order",
+            Self::OrderClaim => "order-claim",
+            Self::EnrolmentEnding => "enrolment-ending",
+            Self::HoldCancelled => "hold-cancelled",
+            Self::HoldReminder => "hold-reminder",
+            Self::Welcome => "welcome",
+            Self::PasswordChange => "password-change",
+            Self::Payment => "payment",
+            Self::Writeoff => "write-off",
+            Self::Renewed => "renewal",
+            Self::HoldPlaced => "hold-placed",
+            Self::HoldPlacedToLibrary => "hold-placed-library",
+            Self::LoanNote => "loan-note",
+        }
+    }
+
     /// The name stored and sent by forms.
     #[must_use]
     pub const fn as_str(self) -> &'static str {

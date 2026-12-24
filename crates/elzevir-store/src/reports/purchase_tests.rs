@@ -211,6 +211,32 @@ fn the_ordered_and_the_spent_of_a_fund_are_those_of_the_budget_page() {
     assert_eq!(different.len(), EVERY_WAY.len(), "each way gives its own");
 }
 
+/// A statement in SQL reads the funds the blocks read, summed in the way of the library.
+#[test]
+fn a_fund_in_sql_is_what_it_is_in_the_blocks() {
+    let (dir, db) = purchases();
+    db.execute(
+        "INSERT INTO staff_permissions (staff_id, permission) VALUES (7, 'report_sql')",
+        [],
+    )
+    .unwrap();
+    let fields = ["id", "ordered_amount", "spent_amount", "available_amount"];
+    let statement = format!("SELECT {} FROM fund ORDER BY id", fields.join(", "));
+    for funds in EVERY_WAY {
+        let blocks = ask_by(funds, &dir, EAST, &rows("fund", &fields), &[]).unwrap();
+        let asked = elzevir_app::reports::sql::Asked {
+            statement: &statement,
+            today: date(2024, 3, 15),
+            funds,
+            skip: 0,
+            most: 200,
+        };
+        let reader = crate::schema::open_reader(&dir.path().join("elzevir.db")).unwrap();
+        let sql = super::sql::page(reader, StaffId(EAST), asked, DEADLINE).unwrap();
+        assert_eq!(sql.lines, blocks.lines, "{funds:?}");
+    }
+}
+
 #[test]
 fn a_fund_of_someone_else_is_not_in_the_report() {
     let (dir, db) = purchases();
