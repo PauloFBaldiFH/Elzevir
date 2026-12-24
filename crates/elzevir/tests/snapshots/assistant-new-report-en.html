@@ -1,0 +1,29 @@
+<ol class="assistant-turns">
+  <li class="assistant-turn">
+
+
+    <p class="assistant-question"><span class="visually-hidden">You asked: </span>a list of our dear items</p>
+    <div class="assistant-answer">
+
+      <p>It lists Items of one branch.</p>
+
+    </div>
+
+
+    <div class="assistant-patron" role="group" aria-label="New report, prepared by the assistant">
+      <p><strong><bdi>Dear &#60;items&#62;</bdi></strong> <small>New report, prepared by the assistant</small></p>
+      <ul class="assistant-reasons">
+        <li>Each line is one: Item</li>
+        <li>Shows: <bdi>Barcode; Work · Preferred title</bdi></li>
+        <li>Asks each time: <bdi>Dearer &#60;than&#62;</bdi></li>
+      </ul>
+      <form method="post" action="/equipe/relatorios/estudio/montar" class="assistant-actions">
+        <input type="hidden" name="csrf" value="token"><input type="hidden" name="check" value="true"><input type="hidden" name="revision" value="0">
+        <input type="hidden" name="name" value="Dear &#60;items&#62;"><input type="hidden" name="definition" value="{&#34;entity&#34;:&#34;item&#34;,&#34;filter&#34;:{&#34;all&#34;:[{&#34;where&#34;:{&#34;field&#34;:&#34;home_branch.id&#34;,&#34;is&#34;:{&#34;equal&#34;:{&#34;number&#34;:1}}}},{&#34;where&#34;:{&#34;field&#34;:&#34;price&#34;,&#34;is&#34;:{&#34;more&#34;:{&#34;question&#34;:&#34;price&#34;}}}}]},&#34;questions&#34;:[{&#34;name&#34;:&#34;price&#34;,&#34;title&#34;:&#34;Dearer &#60;than&#62;&#34;}],&#34;show&#34;:{&#34;rows&#34;:{&#34;columns&#34;:[{&#34;field&#34;:&#34;barcode&#34;,&#34;title&#34;:&#34;Made up&#34;},{&#34;field&#34;:&#34;instance.work.title&#34;}]}},&#34;version&#34;:2}">
+        <button class="tool-btn">Open in the editor</button>
+      </form>
+      <small>Nothing was saved or run. Check the blocks, above all the conditions, before you use it.</small>
+    </div>
+
+  </li>
+</ol>
