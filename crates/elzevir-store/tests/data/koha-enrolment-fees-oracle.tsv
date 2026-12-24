@@ -1,0 +1,122 @@
+# Koha 26.0506000 on the oracle: tools/koha-parity/enrolment_fees.pl
+# operation	FeeOnChangePatronCategory	fee of the category	fee of the new category	debits, type and amount
+enrol		NULL		none
+renew		NULL		none
+save		NULL		none
+change		NULL	NULL	none
+change		NULL	0.00	none
+change		NULL	0.01	none
+change		NULL	5.00	none
+change		NULL	12.34	none
+enrol		0.00		none
+renew		0.00		none
+save		0.00		none
+change		0.00	NULL	none
+change		0.00	0.00	none
+change		0.00	0.01	none
+change		0.00	5.00	none
+change		0.00	12.34	none
+enrol		0.01		ACCOUNT=0.01
+renew		0.01		ACCOUNT_RENEW=0.01
+save		0.01		none
+change		0.01	NULL	none
+change		0.01	0.00	none
+change		0.01	0.01	none
+change		0.01	5.00	none
+change		0.01	12.34	none
+enrol		5.00		ACCOUNT=5.00
+renew		5.00		ACCOUNT_RENEW=5.00
+save		5.00		none
+change		5.00	NULL	none
+change		5.00	0.00	none
+change		5.00	0.01	none
+change		5.00	5.00	none
+change		5.00	12.34	none
+enrol		12.34		ACCOUNT=12.34
+renew		12.34		ACCOUNT_RENEW=12.34
+save		12.34		none
+change		12.34	NULL	none
+change		12.34	0.00	none
+change		12.34	0.01	none
+change		12.34	5.00	none
+change		12.34	12.34	none
+enrol	0	NULL		none
+renew	0	NULL		none
+save	0	NULL		none
+change	0	NULL	NULL	none
+change	0	NULL	0.00	none
+change	0	NULL	0.01	none
+change	0	NULL	5.00	none
+change	0	NULL	12.34	none
+enrol	0	0.00		none
+renew	0	0.00		none
+save	0	0.00		none
+change	0	0.00	NULL	none
+change	0	0.00	0.00	none
+change	0	0.00	0.01	none
+change	0	0.00	5.00	none
+change	0	0.00	12.34	none
+enrol	0	0.01		ACCOUNT=0.01
+renew	0	0.01		ACCOUNT_RENEW=0.01
+save	0	0.01		none
+change	0	0.01	NULL	none
+change	0	0.01	0.00	none
+change	0	0.01	0.01	none
+change	0	0.01	5.00	none
+change	0	0.01	12.34	none
+enrol	0	5.00		ACCOUNT=5.00
+renew	0	5.00		ACCOUNT_RENEW=5.00
+save	0	5.00		none
+change	0	5.00	NULL	none
+change	0	5.00	0.00	none
+change	0	5.00	0.01	none
+change	0	5.00	5.00	none
+change	0	5.00	12.34	none
+enrol	0	12.34		ACCOUNT=12.34
+renew	0	12.34		ACCOUNT_RENEW=12.34
+save	0	12.34		none
+change	0	12.34	NULL	none
+change	0	12.34	0.00	none
+change	0	12.34	0.01	none
+change	0	12.34	5.00	none
+change	0	12.34	12.34	none
+enrol	1	NULL		none
+renew	1	NULL		none
+save	1	NULL		none
+change	1	NULL	NULL	none
+change	1	NULL	0.00	none
+change	1	NULL	0.01	ACCOUNT_RENEW=0.01
+change	1	NULL	5.00	ACCOUNT_RENEW=5.00
+change	1	NULL	12.34	ACCOUNT_RENEW=12.34
+enrol	1	0.00		none
+renew	1	0.00		none
+save	1	0.00		none
+change	1	0.00	NULL	none
+change	1	0.00	0.00	none
+change	1	0.00	0.01	ACCOUNT_RENEW=0.01
+change	1	0.00	5.00	ACCOUNT_RENEW=5.00
+change	1	0.00	12.34	ACCOUNT_RENEW=12.34
+enrol	1	0.01		ACCOUNT=0.01
+renew	1	0.01		ACCOUNT_RENEW=0.01
+save	1	0.01		none
+change	1	0.01	NULL	none
+change	1	0.01	0.00	none
+change	1	0.01	0.01	ACCOUNT_RENEW=0.01
+change	1	0.01	5.00	ACCOUNT_RENEW=5.00
+change	1	0.01	12.34	ACCOUNT_RENEW=12.34
+enrol	1	5.00		ACCOUNT=5.00
+renew	1	5.00		ACCOUNT_RENEW=5.00
+save	1	5.00		none
+change	1	5.00	NULL	none
+change	1	5.00	0.00	none
+change	1	5.00	0.01	ACCOUNT_RENEW=0.01
+change	1	5.00	5.00	ACCOUNT_RENEW=5.00
+change	1	5.00	12.34	ACCOUNT_RENEW=12.34
+enrol	1	12.34		ACCOUNT=12.34
+renew	1	12.34		ACCOUNT_RENEW=12.34
+save	1	12.34		none
+change	1	12.34	NULL	none
+change	1	12.34	0.00	none
+change	1	12.34	0.01	ACCOUNT_RENEW=0.01
+change	1	12.34	5.00	ACCOUNT_RENEW=5.00
+change	1	12.34	12.34	ACCOUNT_RENEW=12.34
