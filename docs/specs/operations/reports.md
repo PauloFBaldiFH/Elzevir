@@ -421,7 +421,7 @@ sources, inventory operations, handwritten SQL and SQL conversion.
 
 The report model is one declaration, in `elzevir_app::reports::model`, of what a report can read. The compiler of block reports (`RS1-03`) takes every identifier of a query from it, so no text written by an operator can become part of a statement.
 
-1. **Entity.** What one row of a report is. Each has a stable name, a label in both languages, the domain that owns it, the scope of its rows, and its fields and relations. The catalog entities are named after their BIBFRAME class, or, for a subject, after the property that leads to it: `item`, `instance`, `work`, `hub`, `agent`, `subject`. `branch` is a registry of the library. `loan` is of circulation ("Loans in a report"), and so is `hold` ("Holds in a report"); `patron` is of the patrons ("Patrons in a report").
+1. **Entity.** What one row of a report is. Each has a stable name, a label in both languages, the domain that owns it, the scope of its rows, and its fields and relations. The catalog entities are named after their BIBFRAME class, or, for a subject, after the property that leads to it: `item`, `instance`, `work`, `hub`, `agent`, `subject`. `branch` is a registry of the library. `loan` is of circulation ("Loans in a report"), and so are `hold` ("Holds in a report") and `account_line` ("Accounts in a report"); `patron` is of the patrons ("Patrons in a report").
    - A row can also be one entry of a list: `contribution`, `identifier`, and, for a Work, `work_subject`, `work_language`, and `work_relation`. It is identified by the record it belongs to and its position there, and rows follow in that order.
 2. **Scope.** The rows an operator may read: every row of the institution, or only those of the branches granted to the operator for reports. The catalog is open to the institution, as its projections already declare ([LGPD](../circulation/lgpd.md), item 31): an Item has a home branch, but a catalog report is not narrowed by it unless the author asks. A loan belongs to branches. An entity can also ask for a permission of its own, without which none of its rows is read, by any way: a loan asks for the one that operates the desk, and a patron for the one that sees patrons.
 3. **Field.** A name, a label, a type, whether a row can have no value, and who may see it. The types are identifier, whole number, text, call number, day, money (cents), day with its time, yes or no, coded value, and a value of a fixed list.
@@ -441,7 +441,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
 4. **Who may see a field.** Whoever may open the entity; or only an account with one more permission; or, for personal data of a patron, only an account with a permission that sees patrons. The declaration has no way to mark a field as personal without naming the permission it needs. A personal field has no value in a row that was anonymized, whatever its columns still hold. No field of the catalog is personal. The staff note of an Item needs the cataloguing permission, as the form that writes it does.
 5. **Relation.** A link to at most one row of another entity: an Item's Instance, home branch, and current branch; an Instance's Work; a Work's Hub and main entry. It never multiplies rows, so columns, filters, and groups may follow it freely. What it leads to can be part of the row, and then it is read with the row, whatever its branch: the patron of a loan.
    - The main entry is the Agent of the Work's first contribution marked as primary, in the order of the record. A Work without a primary contribution has none: no other contributor takes its place ([authorities](../catalog/authorities.md), item 21).
-6. **Link to many rows.** A Hub's Works; a Work's Instances, contributions, subjects, languages, and relationships; an Instance's Items, identifiers, and holds; an Item's loans; a patron's loans and holds; the contributions of an Agent; the Works with a subject. No column, sorting, or test of one field can follow it. A filter asks whether some of its rows pass, and a computed field counts them. A column of the author measures them or joins one of their fields in one text ("Report definition", item 3).
+6. **Link to many rows.** A Hub's Works; a Work's Instances, contributions, subjects, languages, and relationships; an Instance's Items, identifiers, and holds; an Item's loans; a patron's loans, holds, and account lines; the contributions of an Agent; the Works with a subject. No column, sorting, or test of one field can follow it. A filter asks whether some of its rows pass, and a computed field counts them. A column of the author measures them or joins one of their fields in one text ("Report definition", item 3).
 7. **Fields offered.**
 
    | Entity | Fields |
@@ -461,6 +461,7 @@ The report model is one declaration, in `elzevir_app::reports::model`, of what a
    | Loan | see "Loans in a report" |
    | Patron | see "Patrons in a report" |
    | Hold | see "Holds in a report" |
+   | Account line | see "Accounts in a report" |
 
 8. **What holds the model together.** Tests compare it with the migrated schema: every table, column, and link exists with the declared type, and a value is optional exactly when the column can be empty. A column of these tables that no field or relation offers must have its reason written in the test, so a column added to the catalog is not forgotten by reports in silence. Another test compares the fields with the declaration of personal data (`data/elzevir/personal-data.json`): a personal column that is not marked as personal fails, and so does a mark on a column that is not personal. A third finds every label in both languages, and no two alike in one entity.
 9. **What it can already answer.** The eight reports of the [acceptance corpus](report-acceptance-corpus.md) that phase R1 delivers, and those of loans and patrons as they come, are written as definitions in a test, which runs each over a small fictional library and compares every line.
@@ -602,7 +603,7 @@ A report can ask something each time it runs ("Report definition", item 6). `elz
 5. **Refusals.** An empty answer, a value of another type, a number that is not in the list offered, two values where one is asked, or a list over its limit. Every question is read, so all the mistakes are said at once, each at its field, with the line of the first wrong value of a list. The report does not run.
 6. **Bound.** An answer is a value of the statement, never part of its text, and a list is one value whatever its length ("Report query").
 
-7. **The screen.** `/equipe/relatorios/estudio/{id}/rodar` asks the questions of a report of the operator's library and, once they are answered, shows its lines under them ("Report result"). The answers stay on the page to be changed and run again. It is a form of plain HTML and needs no script. A report shared with the operator is asked and run the same way at the address it is received.
+7. **The screen.** `/equipe/relatorios/estudio/{id}/rodar` asks the questions of a report of the operator's library and, once they are answered, shows its lines under them ("Report result"). The answers stay on the page to be changed and run again. It is a form of plain HTML and needs no script. A report shared with the operator is asked and run the same way at the address it is received. A form that brings answers with the field `fill` shows the page with them filled in and runs nothing: the card of the assistant opens a report this way ([assistant.md](../interface/assistant.md), section 5.17).
 8. **Which reports.** Any report of blocks that opens in format version 2, so one of version 1 too. The library and the received reports lead there for a definition of version 2, which the form editor cannot show; one of version 1 opens in the editor, which runs it too. What has no version 2 yet goes to the form editor.
 9. **How a definition of version 2 gets in.** From the block editor ("Page of the block editor"), or by its definition file. A file is checked and opens in the block editor, not saved yet, so its title can be changed first. It can be downloaded, shared, and marked like any other, and its revisions are listed. It is changed and copied in the block editor.
 10. **What is kept.** The run is listed under "My recent runs" with the report and its revision, and shown only once it is noted. The answers are kept nowhere.
@@ -669,7 +670,7 @@ Blocks over the catalog run on the whole collection, beside the blocks as from t
 A statement an operator writes in SQL reads the entities of the report model, whole and joined, and never the library's database. It runs over a copy made for that run.
 
 1. **The relations.** Each entity of the [report model](#report-model) is a relation with its name (`item`, `loan`), and its fields are columns with theirs. Each relation of the entity to one row is a column too, with the key of that row: `item.instance` joins `instance.id`. An entry of a list has the row it belongs to and its `position`: `contribution.work` and `contribution.position`. A relation or a column of the model is published the day it is added.
-2. **What a column holds.** What a cell of a block report holds ("Report query", item 5), so a text that is empty is NULL, a day is `YYYY-MM-DD`, a day with its time is `YYYY-MM-DDTHH:MM:SS` on the library's clock, a yes is 1 and a no is 0, an amount is in cents, and a coded value is the name the library gave it, or its number when it has none. One thing differs: a value of a list the product fixes is its term, the same in every language, instead of a number: the BIBFRAME class or property when there is one (`Person`, `Isbn`, `translationOf`), and the name the search index uses for the content and the carrier (`notated-music`, `disc`). Where a hold stands is `queued`, `suspended`, `in-transit`, `waiting`, `filled`, or `cancelled`, and how it came is `staff`, `patron`, `routing-list`, `imported`, or `suggestion`.
+2. **What a column holds.** What a cell of a block report holds ("Report query", item 5), so a text that is empty is NULL, a day is `YYYY-MM-DD`, a day with its time is `YYYY-MM-DDTHH:MM:SS` on the library's clock, a yes is 1 and a no is 0, an amount is in cents, and a coded value is the name the library gave it, or its number when it has none. One thing differs: a value of a list the product fixes is its term, the same in every language, instead of a number: the BIBFRAME class or property when there is one (`Person`, `Isbn`, `translationOf`), and the name the search index uses for the content and the carrier (`notated-music`, `disc`). Where a hold stands is `queued`, `suspended`, `in-transit`, `waiting`, `filled`, or `cancelled`, and how it came is `staff`, `patron`, `routing-list`, `imported`, or `suggestion`. What an account line is has a term too: `overdue`, `lost-item`, `rental`, or `hold` for a charge, `payment`, `write-off`, or `forgiven` for a credit, and the others in the same way.
 3. **Whose rows.** Those a block report would show to the account ("Report query", items 11 and 12). A row that points to one out of reach has NULL there. An entity that asks for a permission the account lacks is not published, and naming it is refused with the permission.
 4. **Patrons.** `patron` has the patrons of the granted branches and, only when the statement reads the column of a loan that leads to a patron, those patrons too, whatever their home branch. Without the permission that sees patrons, `patron` has no personal column: naming one is refused with the name of the field and the permission. An anonymized patron has NULL in every one of them.
 5. **What is read.** The statement is prepared first over empty relations, and SQLite says which columns it uses, in the answer or in a condition. Only those are copied, with the key of each relation, in one read of the database at one instant. The connection to the library is closed before the statement runs.
@@ -750,6 +751,31 @@ A statement an operator writes in SQL reads the entities of the report model, wh
 4. **The patron of a hold** is read with it, whatever the patron's home branch, as the patron of a loan, and asks for the same permission. An ended hold has a patron only when that patron keeps a reading history.
 5. **Who placed it.** A report of what patrons ask for by themselves is one test on the channel (entry C-06 of the [corpus](report-acceptance-corpus.md), which a test runs). Koha has no such field, and its report guesses it from the action log.
 6. **The count agrees.** A test compares the active and the ended holds with the two tables counted by hand.
+
+## Accounts in a report
+
+> Status: `RS4-05`. Basis: [patron account](../circulation/account.md); [ADR 0027](../../adr/0027-compiled-report-queries.md), decision 2.
+
+1. **One row for each line** of a patron's account: a debit, which the patron owes, or a credit, which was paid or given. A void credit and the debit that voids it are both there, as in the account.
+2. **Fields.**
+
+   | Field | What it holds |
+   |---|---|
+   | Line number | the number of the line in the account |
+   | Is a debit | no for a credit |
+   | Type of account line | the types of the account ([account](../circulation/account.md), items 27 and 34), by the name the patron record gives each; a type this version does not know has none |
+   | Voided | yes for a credit that was voided |
+   | Amount | what the line was made for: more than zero for a debit, less than zero for a credit |
+   | Outstanding | what is left of it: to pay, or, below zero, of a credit not yet used |
+   | Owed | what is left to pay of a debit, and zero for a credit |
+   | Posted on, last changed on | the days; the first also with its time |
+   | Payment method | the method of a payment, by the name it had when it was received ([account](../circulation/account.md), items 50 to 53); a line without one has none |
+
+   It leads to the patron, to the Item it is about, and to the branch that made it.
+3. **Money is cents** from the table to the last step, where the screen writes it in the way of the language and a file in digits. A sum of amounts is exact.
+4. **What a patron owes** is the sum of "Owed", the rule of the desk: credit not yet used does not make a debt smaller ([account](../circulation/account.md), item 8). A test compares it with the lines counted by hand, and runs entry C-22 of the [corpus](report-acceptance-corpus.md), the 50 patrons who owe the most.
+5. **Who reads them.** Whoever operates the desk, as on the patron record, and only the lines that one of the account's [report branches](#report-branches) made, or of a patron registered at one of them. So the home branch of a patron has the whole account, with the lines that name no branch, and another branch has only what it made. The name of the patron asks for the permission that sees patrons; a total does not.
+6. **Not here.** The note of a line is free words of the staff, and who posted it is told by the History. The movements between a payment and the debits it paid are not rows of a report yet.
 
 ## Reporting Studio • first analytical surface
 
@@ -1589,6 +1615,15 @@ A search with no matches produces only a header in those formats.
    - **A subject, an Agent, or a language picked by its name.** The form had to turn a name into the number the old sources held. The blocks compare the heading itself, exactly or by its words, and offer the lists of languages and roles by name.
    - **Blocks to SQL.** A query in SQL reads one source of integers at a time, from the first 1,000 rows. A report of blocks reads fields of several entities, as text, dates, and names, from the whole collection, and no source holds that. The other way stays: SQL that has blocks opens as blocks.
 6. **Proof.** An integration test opens in blocks every template of the catalog, a saved report of version 1 of each source, its earlier revision, its copy, and its file, and runs each saved one with the form of the page alone. Another refuses a report of the catalog sent to the old form. The browser test opens one of them, saves it, and runs it, and answers its question with scripts off.
+
+### Building with keys alone
+
+> `RS3-06`. A person has not built a report in a validation session yet: this awaits N4.
+
+1. **No step needs a pointer.** From the page of the Studio, keys alone name a report, put its blocks, choose what they say, run it, answer its questions, and save it.
+2. **Where the keys are.** Tab enters and leaves the board. In it, arrows go from a block to its fields and places, T opens the groups of blocks, and Enter takes a block and puts it where the keyboard was. A block taken from a group lands in the place that was chosen, not beside the report.
+3. **What is typed whole comes first.** In a choice with a box to type in, an offer that begins with all that was typed comes before one that only has its words: "has a value" before "has no value".
+4. **Proof.** A browser test presses keys and does nothing else. It builds, runs, and saves three reports of the [acceptance corpus](report-acceptance-corpus.md): the Items in a range of call numbers (C-21), the 50 publishers with the most titles (C-24), and the overdue loans, with the patron and the days, longest overdue first (C-05). It compares the lines with those of a small library and the saved definition with the one expected.
 
 ### Texts of the library
 

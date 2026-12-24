@@ -14,6 +14,7 @@ use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
 use crate::commands::WriteCommand;
+use crate::record_batches::RecordBatchCommand;
 use crate::record_duplicates::TellApart;
 
 /// Most entries a history shows; older ones are left out.
@@ -337,8 +338,8 @@ pub enum Change {
     /// It changed one property of it, in this batch of many records
     /// (docs/specs/catalog/record-batches.md, item 23).
     InBatch(BatchId),
-    /// It gave back the call numbers a batch had changed
-    /// (docs/specs/catalog/call-number.md, section 43).
+    /// It undid this batch, which had changed it: of many records (record-batches.md, item
+    /// 39) or of call numbers (call-number.md, section 43). One register numbers both.
     BatchUndone(BatchId),
     /// It marked the call number of an Item as chosen by the library, or took the mark away
     /// (docs/specs/catalog/call-number.md, section 44).
@@ -486,7 +487,11 @@ fn change_of(command: &WriteCommand) -> Change {
             kept: merge.kept.entity(),
         },
         CatalogCommand::UndoMerge(_) => Change::MergeUndone,
-        CatalogCommand::Batch(command) => command.batch().map_or(Change::Other, Change::InBatch),
+        CatalogCommand::Batch(command) => match &**command {
+            RecordBatchCommand::Open { .. } => Change::Other,
+            RecordBatchCommand::Change { batch, .. } => Change::InBatch(*batch),
+            RecordBatchCommand::Undo { batch, .. } => Change::BatchUndone(*batch),
+        },
         CatalogCommand::CallNumbers(command) => numbered(command),
         CatalogCommand::KeepNumbers(command) => Change::NumberKept(command.keep),
         CatalogCommand::UndoAuthorityMerge(_) => Change::AuthorityMergeUndone,
