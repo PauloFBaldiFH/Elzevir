@@ -807,6 +807,7 @@ fn the_long_overdue_run_leaves_a_claimed_item_to_its_claim() {
                 lost_status: 2,
                 charge: true,
                 mark_returned: false,
+                skip_lost_statuses: Vec::new(),
             },
         })
         .unwrap();
