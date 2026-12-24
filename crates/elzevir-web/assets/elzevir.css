@@ -4068,6 +4068,19 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .library-page-title { font-weight: 600; }
 .library-page-excerpt { margin: 2px 0 0; color: var(--elzevir-color-muted); font-size: .92rem; overflow-wrap: anywhere; }
 
+/* Changing many subscriptions at once (subscription-batches.md). */
+.subscription-batch { max-width: 68rem; }
+.subscription-batch h2 { margin: 22px 0 8px; font-size: 1.1rem; }
+.batch-options { display: grid; gap: 14px; margin: 16px 0 12px; padding: 12px 16px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); min-width: 0; }
+.batch-options legend { padding: 0 6px; font-weight: 700; }
+.batch-options .muted { margin: 0; }
+.batch-option { display: grid; gap: 6px; }
+.batch-option-name { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.batch-option > .muted, .batch-option > .worklist-filter { margin: 0 0 0 26px; }
+.batch-option select { max-width: 100%; }
+.batch-undo { margin: 12px 0 18px; }
+.batch-undo summary { cursor: pointer; font-weight: 600; }
+
 /* Tick boxes and "generate next" on the list of issues (receiving.md, item 28). */
 .issue-tick-form { display: grid; gap: 12px; }
 .issue-table .issue-tick { width: 2.2rem; padding-right: 0; }

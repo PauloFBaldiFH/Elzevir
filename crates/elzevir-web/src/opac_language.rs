@@ -101,6 +101,11 @@ impl AppState {
             .collect()
     }
 
+    /// The library's own language.
+    pub(crate) const fn library_language(&self) -> Language {
+        self.languages.own.language()
+    }
+
     /// The interface texts in `language`; the library's when they could not be read.
     pub(crate) fn texts_in(&self, language: Language) -> &I18n {
         self.languages
