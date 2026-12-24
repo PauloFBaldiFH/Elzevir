@@ -7,15 +7,18 @@ use std::sync::Arc;
 use axum::extract::{Form, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::reports::ReportReader;
 use elzevir_app::reports::catalog::{
     Aggregation, BlockSource, BranchSource, ColumnAggregate, Field, InventorySource, Membership,
 };
+use elzevir_app::reports::definition::{self, Condition, Filter, Operand, Test};
 use elzevir_app::reports::ready::Ready;
-use elzevir_app::reports::studio::{Definition, Predicate};
-use elzevir_app::staff::{Permission, StaffAccount};
+use elzevir_app::reports::studio::{Definition, Draft, Predicate, PreviewError};
+use elzevir_app::staff::{Permission, StaffAccount, StaffId};
 use elzevir_web_templates::I18n;
 use serde::Deserialize;
 
+use super::questions::Saved;
 use super::{Input, access};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -182,10 +185,32 @@ pub(super) async fn take(
     let Ok(definition) = ready.written(|key| t.get(key)) else {
         return StatusCode::INTERNAL_SERVER_ERROR.into_response();
     };
-    match super::transfer::keep(reader, who.1.id, title, definition).await {
+    match keep(reader, who.1.id, title, definition).await {
         Ok(address) => Redirect::to(&address).into_response(),
         Err(StatusCode::CONFLICT) => page(&state, &who, Some("studio-ready-not-saved")).await,
         Err(status) => status.into_response(),
+    }
+}
+
+/// Saves a definition of version 2 as a new report of the operator, and says where it runs.
+/// A conflict is a title the library has already, or a full library.
+async fn keep(
+    reader: Arc<dyn ReportReader>,
+    operator: StaffId,
+    name: String,
+    body: String,
+) -> Result<String, StatusCode> {
+    let draft = Draft {
+        id: 0,
+        name,
+        revision: 0,
+        mode: "blocks".into(),
+        body,
+    };
+    match tokio::task::spawn_blocking(move || reader.save_draft(operator, draft)).await {
+        Ok(Ok(id)) => Ok(Saved::Own(id).address()),
+        Ok(Err(PreviewError::Refused | PreviewError::Told(_))) => Err(StatusCode::CONFLICT),
+        _ => Err(StatusCode::SERVICE_UNAVAILABLE),
     }
 }
 
@@ -205,11 +230,7 @@ pub(super) async fn open(
         Ok(input) => input,
         Err(status) => return status.into_response(),
     };
-    let page = match super::editor(&state, &session, &account, &input).await {
-        Ok(page) => page,
-        Err(status) => return status.into_response(),
-    };
-    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+    super::start(&state, &session, &account, &input, None).await
 }
 
 async fn template_input(
@@ -357,12 +378,27 @@ async fn branch_template(
     } else {
         ("studio-template-holding", Field::HoldingBranchId)
     };
+    let definition = of_branch(field, branch).ok_or(StatusCode::INTERNAL_SERVER_ERROR)?;
     Ok(Input {
         name: state.inner.i18n.get(title),
-        definition: branch_blocks(field),
-        value: branch,
+        definition,
         ..Input::default()
     })
+}
+
+/// The report of a branch, which asks for none.
+fn of_branch(field: Field, branch: i64) -> Option<String> {
+    let old = serde_json::from_str(&branch_blocks(field)).ok()?;
+    let mut report = definition::convert(&old).ok()?;
+    report.questions.clear();
+    if let Some(Filter::Where(Condition {
+        is: Test::Equal(value),
+        ..
+    })) = &mut report.filter
+    {
+        *value = Operand::Number(branch);
+    }
+    serde_json::to_string(&report).ok()
 }
 
 fn branch_blocks(field: Field) -> String {

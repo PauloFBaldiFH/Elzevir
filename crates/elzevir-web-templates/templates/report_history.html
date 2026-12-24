@@ -4,7 +4,7 @@
 <div class="report-studio">
 <nav><a href="/equipe/relatorios/estudio?id={{ id }}">{{ t.get("studio-open-current") }}</a>
 {% if revision < latest_revision || !edited_here %}<a href="?revision={{ revision }}&amp;edit=true">{{ t.get("studio-edit-revision") }}</a>{% endif %}
-{% if edited_here %}<a href="/equipe/relatorios/estudio?id={{ id }}&amp;copy_revision={{ revision }}">{{ t.get("studio-copy") }}</a>{% endif %}
+<a href="/equipe/relatorios/estudio?id={{ id }}&amp;copy_revision={{ revision }}">{{ t.get("studio-copy") }}</a>
 {% if of_institution %}<a href="/equipe/relatorios/instituicao/{{ id }}">{{ t.get("report-all-title") }}</a>{% else %}<a href="/equipe/relatorios/estudio/{{ id }}/instituicao">{{ t.get("report-give-title") }}</a>{% endif %}
 <a href="/equipe/relatorios/estudio/{{ id }}/alteracoes">{{ t.get("history-heading") }}</a>
 {% if can_export %}<a href="/equipe/relatorios/estudio/{{ id }}/definicao?revision={{ revision }}">{{ t.get("studio-definition-download") }}</a>{% endif %}</nav>
