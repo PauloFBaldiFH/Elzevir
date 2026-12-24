@@ -1,3 +1,7 @@
+-- Undo migration 327 (the language of the notices).
+DROP TABLE notice_short_text_translations;
+DROP TABLE notice_text_translations;
+ALTER TABLE patrons DROP COLUMN notice_language;
 -- Undo migration 326 (the changes refused by a full write queue).
 DROP TABLE write_refusals;
 -- Undo migration 325 (the choices about held Items, sign-ins, long overdues and scanned barcodes).

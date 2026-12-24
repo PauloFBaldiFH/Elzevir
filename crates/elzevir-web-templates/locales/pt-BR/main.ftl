@@ -1842,6 +1842,10 @@ notices-error-days = Os dias de atraso são um número inteiro maior que zero.
 notices-due-hint = O que um leitor novo de cada categoria recebe de início. O leitor, ou a equipe na ficha do leitor, pode mudar depois; uma mudança aqui não alcança os leitores já cadastrados.
 notices-texts = Textos dos avisos
 notices-texts-hint = Cada aviso começa com o texto padrão, na língua do servidor. Mude aqui para usar o texto da biblioteca; os marcadores entre chaves são preenchidos quando o aviso sai, e {"{items}"} vira uma linha por exemplar.
+notices-languages = Idioma dos textos
+notices-language-hint = Os textos para os leitores que escolheram receber as mensagens da biblioteca em { $language }. Enquanto um aviso não tiver texto aqui, eles recebem o que a biblioteca escreveu na própria língua ou, sem ele, o texto padrão em { $language }.
+notices-text-main = o texto na língua da biblioteca
+notices-text-remove = Retirar este texto
 notices-text-overdue1 = Primeiro aviso de atraso
 notices-text-overdue2 = Segundo aviso de atraso
 notices-text-overdue3 = Terceiro aviso de atraso
@@ -3912,6 +3916,7 @@ trail-patrons-set-reading-history = Histórico de leitura { $state ->
    *[off] não guardado
 }
 trail-patrons-set-due-notices = Avisos de vencimento alterados
+trail-patrons-set-notice-language = Idioma das mensagens alterado
 trail-patrons-set-auto-renew = Renovação automática { $state ->
     [on] ligada
    *[off] desligada
@@ -4623,6 +4628,7 @@ notice-serial-alert-body =
 notice-serial-alert-no-date = não informado
 due-notices-title = Avisos sobre empréstimos
 due-notices-hint = E-mails sobre empréstimos e reservas: empréstimos perto de vencer ou que vencem hoje, o resultado das renovações automáticas, a reserva que aguarda retirada e cada empréstimo e devolução. "Um e-mail para todos" manda um só e-mail do dia, em vez de um por empréstimo ou reserva.
+due-notices-language = Idioma das mensagens da biblioteca
 due-notices-advance = E-mail antes do vencimento
 due-notices-days = Dias antes
 due-notices-digest = Um e-mail para todos os empréstimos do dia

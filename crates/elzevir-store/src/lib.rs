@@ -219,6 +219,7 @@ mod movement_import;
 mod native_items;
 mod notice_center;
 mod notice_destinations;
+mod notice_languages;
 mod notices;
 mod oai;
 mod on_the_way;
