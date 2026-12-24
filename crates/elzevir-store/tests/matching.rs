@@ -5,10 +5,13 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+#[path = "import_register/mod.rs"]
+mod import_register;
+
 use elzevir_app::codes::{CodeTable, NamedCode};
 use std::collections::BTreeSet;
 
-use elzevir_app::catalog::{CatalogCommand, CatalogRefusal};
+use elzevir_app::catalog::{CatalogCommand, CatalogRefusal, NewRecord};
 use elzevir_app::commands::WriteCommand;
 use elzevir_app::import::{ImportOptions, ImportReport, import_marc21};
 use elzevir_app::marc_mapping::marc_to_bibframe;
@@ -33,6 +36,13 @@ fn records(file: &[u8]) -> Vec<&[u8]> {
     file.split_inclusive(|&b| b == 0x1d)
         .filter(|raw| raw.len() > 1)
         .collect()
+}
+
+/// One record as the import maps it.
+fn mapped(raw: &[u8]) -> NewRecord {
+    let mut record = Record::from_ref(&RecordRef::parse(raw, &Limits::default()).unwrap());
+    record.marc21_to_utf8();
+    marc_to_bibframe(&record, None).unwrap()
 }
 
 /// A store with the branches and item types the export refers to.

@@ -631,12 +631,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 1
             }
-            Edit::BatchItems(change) => {
-                if let Some(refusal) = batch_refusal(change) {
-                    return Err(EditFailed::Refused(refusal));
-                }
-                1
-            }
+            Edit::BatchItems(change) => batch_read(change)?,
             Edit::SavedList(_)
             | Edit::SavedSearch(_)
             | Edit::Template(_)
@@ -664,6 +659,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             | Edit::Batch(_)
             | Edit::CallNumbers(_)
             | Edit::KeepNumbers(_)
+            | Edit::TellLabels(_)
             | Edit::DeleteItems(_) => 1,
         };
         check_revision(read)?;
@@ -1759,6 +1755,15 @@ fn saved_search_refusal(
     }
 }
 
+/// The revision of a change of many Items the editor takes: always the first.
+fn batch_read(
+    change: &elzevir_app::batch::ItemsChange,
+) -> Result<i64, elzevir_app::editing::EditFailed> {
+    batch_refusal(change).map_or(Ok(1), |refusal| {
+        Err(elzevir_app::editing::EditFailed::Refused(refusal))
+    })
+}
+
 /// A batch change that sets shelving place 404 is refused for one Item.
 fn batch_refusal(
     change: &elzevir_app::batch::ItemsChange,
@@ -1933,6 +1938,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
     use elzevir_app::kept_numbers::NumbersKept;
+    use elzevir_app::spine_labels::LabelsTold;
     match edit {
         Edit::SavedList(change) => saved_list_output(change),
         Edit::SavedSearch(change) => saved_search_output(change),
@@ -2003,6 +2009,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::Batch(command) => batch_output(command),
         Edit::CallNumbers(_) => call_batch_output(),
         Edit::KeepNumbers(_) => CatalogOutput::NumbersKept(NumbersKept::default()),
+        Edit::TellLabels(_) => CatalogOutput::LabelsTold(LabelsTold::default()),
         Edit::UndoMerge(undo) => CatalogOutput::Unmerged(unmerged(undo.batch)),
         Edit::UndoAuthorityMerge(undo) => apart(undo.removed),
         Edit::Registry(_) => CatalogOutput::RegistryChanged(None),

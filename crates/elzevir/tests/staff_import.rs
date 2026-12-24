@@ -14,6 +14,8 @@ mod recipe_items;
 mod recipe_links;
 #[path = "staff_import/recipe_patrons.rs"]
 mod recipe_patrons;
+#[path = "staff_import/recipe_propose.rs"]
+mod recipe_propose;
 #[path = "staff_import/registration.rs"]
 mod registration;
 #[path = "staff_import/selection.rs"]
@@ -645,6 +647,7 @@ fn staff_import_reviews_private_revisions_and_commits_with_the_session_actor() {
         let page = get(result, &ana);
         assert_status(&page, 200);
         assert!(page.contains("saved edits were deleted"));
+        assert!(page.contains("This is import 1."), "{page}");
     }
     assert_status(&get(result, &bia), 404);
     let download = get(&format!("{result}?download=true"), &ana);
@@ -653,6 +656,7 @@ fn staff_import_reviews_private_revisions_and_commits_with_the_session_actor() {
         serde_json::from_str(download.split_once("\r\n\r\n").unwrap().1).unwrap();
     assert_eq!(report["receipt"]["stored"], 4);
     assert_eq!(report["removed"], true);
+    assert_eq!(report["import"], 1);
     assert!(!download.contains("Revised title"));
     assert!(!original.exists());
     assert_status(

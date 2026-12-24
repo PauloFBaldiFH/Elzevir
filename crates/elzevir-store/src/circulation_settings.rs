@@ -214,6 +214,27 @@ const RETURN_CLAIM_DAYS_COLUMNS: [(&str, &str); 3] = [
     ),
 ];
 
+/// What the list of holds to pull does with an Item not found (migration 329;
+/// holds-to-pull.md, item 10).
+const PULL_LOSS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "can_mark_holds_to_pull_as_lost",
+        "ALTER TABLE circulation_settings ADD COLUMN can_mark_holds_to_pull_as_lost TEXT
+             CHECK (can_mark_holds_to_pull_as_lost
+                    IN ('do_not_allow', 'allow', 'allow_and_notify'))",
+    ),
+    (
+        "update_item_when_lost_from_hold_list",
+        "ALTER TABLE circulation_settings ADD COLUMN update_item_when_lost_from_hold_list INTEGER
+             CHECK (update_item_when_lost_from_hold_list BETWEEN 0 AND 4294967295)",
+    ),
+];
+
+/// Migration 329: adds the columns of an Item not found that the row lacks.
+pub(crate) fn add_pull_loss_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &PULL_LOSS_COLUMNS)
+}
+
 /// The lost status an Item gets when its loss is settled (migration 323; lost-items.md, item
 /// 21).
 const SETTLED_LOSS_COLUMNS: [(&str, &str); 2] = [
@@ -819,7 +840,7 @@ pub(crate) fn add_hold_subject_columns(connection: &Connection) -> rusqlite::Res
     add_missing(connection, &HOLD_SUBJECT_COLUMNS)
 }
 
-/// Migration 329: adds whether the OPAC is closed for maintenance (maintenance.md, item 1) to
+/// Migration 334: adds whether the OPAC is closed for maintenance (maintenance.md, item 1) to
 /// the row of the OPAC, when it lacks the column.
 pub(crate) fn add_maintenance_column(connection: &Connection) -> rusqlite::Result<()> {
     let present: bool = connection.query_row(
@@ -1166,6 +1187,8 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::ClaimReturnedTermDays => "claim_returned_term_days",
         ChoiceKey::ClaimReturnedWarningThreshold => "claim_returned_warning_threshold",
         ChoiceKey::CleanUpReturnClaimsDays => "clean_up_return_claims_days",
+        ChoiceKey::CanMarkHoldsToPullAsLost => "can_mark_holds_to_pull_as_lost",
+        ChoiceKey::UpdateItemWhenLostFromHoldList => "update_item_when_lost_from_hold_list",
         ChoiceKey::UpdateItemLostStatusWhenPaid => "update_item_lost_status_when_paid",
         ChoiceKey::UpdateItemLostStatusWhenWriteoff => "update_item_lost_status_when_writeoff",
         ChoiceKey::PolicyConsent => "policy_consent",

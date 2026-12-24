@@ -33,7 +33,10 @@ execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--
 const db = new DatabaseSync(join(dir, "elzevir.db"));
 db.exec("INSERT INTO branches (id, name) VALUES (1, 'Central'), (2, 'Sul')");
 // The model shows an account what it may read, and the samples read every part of it.
-for (const permission of ["see_patrons", "operate_desk", "holds", "circulation_back_office", "receive_issues"]) {
+for (const permission of [
+  "see_patrons", "operate_desk", "circulation_back_office", "holds", "receive_issues",
+  "all_funds", "all_orders", "invoices", "purchase_suggestions",
+]) {
   db.prepare("INSERT OR IGNORE INTO staff_permissions (staff_id, permission) SELECT id, ? FROM staff_accounts").run(permission);
 }
 db.exec("INSERT INTO circulation_policies (id, name) VALUES (31, 'Reference'), (32, 'Regular')");
@@ -253,6 +256,47 @@ async function thereAndBack(page, name) {
     return { ...found, gaps: window.editor.read().gaps.map(({ what }) => what) };
   });
   assert.deepEqual(parts, { value: "March", more: null, months: ["acquired_on.month"], gaps: ["again"] }, name);
+  // A chart follows its measure when the measures change places, and is offered only what it can
+  // draw: a day has no size, and only a percentage is a part of the whole.
+  const chart = await page.evaluate(async () => {
+    const { workspace } = window.editor;
+    const read = async () => {
+      await new Promise((next) => setTimeout(next, 50));
+      const { definition, gaps } = window.editor.read();
+      return definition ? definition.show.summary.chart : gaps.map(({ what }) => what);
+    };
+    const measures = [{ of: { greatest: "acquired_on" } }, { of: { count: "id" } }, { of: { count: "id" }, share: true }];
+    const summary = { groups: [{ field: "lost" }], measures, chart: { draw: "bars", measure: 2 } };
+    window.editor.show({ version: 2, entity: "item", show: { summary } });
+    const found = [await read()];
+    const [drawn] = workspace.getBlocksByType("chart");
+    const [first, , share] = workspace.getBlocksByType("measure");
+    // What is chosen stays among the offers even when it does not fit any more.
+    const others = () => {
+      const chosen = drawn.getFieldValue("COLUMN");
+      const names = drawn.getField("COLUMN").getOptions(false).map(([, name]) => name).filter((name) => name !== chosen);
+      return names.map((name) => workspace.getBlockById(name.split(" ")[1]).getFieldValue("MEASURE"));
+    };
+    const offers = [others()];
+    first.dispose(true);
+    found.push(await read());
+    drawn.setFieldValue("shares", "DRAW");
+    offers.push(others());
+    found.push(await read());
+    share.dispose(true);
+    found.push(await read());
+    drawn.setFieldValue("lines", "DRAW");
+    found.push(await read());
+    workspace.getBlocksByType("column")[0].dispose(true);
+    found.push(await read());
+    return { found, offers };
+  });
+  const bars = { draw: "bars", measure: 2 };
+  assert.deepEqual(
+    chart,
+    { found: [bars, { ...bars, measure: 1 }, ["chart"], ["chart-share"], { draw: "lines", measure: 1 }, ["chart-group"]], offers: [["count share"], ["count share"]] },
+    name,
+  );
   // The conditions of the lines a summary keeps are of measures, and those of its rows are of
   // fields; a group of conditions takes the sort it has. A measure follows the type of the field.
   const kept = await page.evaluate(async () => {

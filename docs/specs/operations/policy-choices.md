@@ -552,6 +552,16 @@
     once its loss is paid in full, or written off. Zero, the default, leaves
     the one it has. Neither has a preview: they change nothing until a
     payment. Their migration adds the two columns.
+38. **An Item not on the shelf** (evolution roadmap item `W3-19`;
+    [holds to pull](../circulation/holds-to-pull.md), item 10), in the group
+    "Holds and loan period". `can_mark_holds_to_pull_as_lost`, from
+    `CanMarkHoldsToPullAsLost`, is one of `do_not_allow` (the default),
+    `allow` and `allow_and_notify`. `update_item_when_lost_from_hold_list`,
+    from `UpdateItemWhenLostFromHoldList`, is the lost status the Item gets;
+    zero, the default, uses number 1. The switch reads the number
+    from the line `itemlost` of Koha's list. Neither has a preview: which
+    Items will not be found is not known. Their migration adds the two
+    columns.
 
 28. **`require_payment_method`** (evolution roadmap item `W2-13`;
     [the patron's account](../circulation/account.md), item 54), in the group
@@ -816,7 +826,7 @@
     is saved by the switch from Koha. Its effect is in
     [checkout](../circulation/checkout.md), item 12a.
 50. **The closed OPAC** (evolution roadmap item `W4-07`). The row of the domain
-    `opac` has one more column (migration 329), empty at first:
+    `opac` has one more column (migration 334), empty at first:
     `opac.portal.maintenance` (Koha: `OpacMaintenance`, no), in the group "OPAC".
     It has no key in the file, and its permission is **system**. The switch brings
     it only when it is off. Its effect is in

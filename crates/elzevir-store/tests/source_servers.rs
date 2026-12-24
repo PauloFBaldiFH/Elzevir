@@ -79,6 +79,7 @@ fn sru(name: &str) -> ServerEntry {
         country: Some("BR".to_owned()),
         state: ServerState::InUse,
         login: ServerLogin::default(),
+        own_network: false,
     }
 }
 
@@ -247,6 +248,41 @@ fn a_login_comes_back_as_written_and_its_history_never_has_the_password() {
         })
         .unwrap();
     assert_eq!(left, 0);
+}
+
+/// docs/specs/catalog/copy-cataloging.md, item 22a.
+#[test]
+fn only_who_keeps_the_list_gives_a_server_the_exception_of_the_own_network() {
+    let (_dir, store) = institution();
+    let inside = |name| ServerEntry {
+        own_network: true,
+        ..sru(name)
+    };
+    let id = add(&store, inside("Example"));
+    let kept = || store.servers().unwrap()[0].entry.own_network;
+    assert!(kept());
+    // Another state leaves it, and an edit without it takes it away.
+    let state = ServerCommand::SetState {
+        id,
+        row_version: 1,
+        state: ServerState::Listed,
+    };
+    change(&store, state).unwrap();
+    assert!(kept());
+    let edit = |row_version, entry| ServerCommand::Edit {
+        id,
+        row_version,
+        entry: Box::new(entry),
+    };
+    change(&store, edit(2, sru("Example"))).unwrap();
+    assert!(!kept());
+    change(&store, edit(3, inside("Example"))).unwrap();
+    assert!(kept());
+    change(&store, ServerCommand::Remove { id, row_version: 4 }).unwrap();
+
+    // The number is of nobody else, and no list brings an exception.
+    add(&store, sru("Example"));
+    assert!(!kept());
 }
 
 #[test]
@@ -419,6 +455,18 @@ fn how_a_server_answers_is_kept_by_the_installation_alone_until_the_server_chang
     kept(heard(Standing::Asked, Sign::Answered, "2027-03-23"));
     let days: Vec<_> = sums().into_iter().map(|(day, ..)| day).collect();
     assert_eq!(days, ["2027-03-22", "2027-03-23"]);
+
+    // Read back, the latest day comes first; a test that passed adds no search to it.
+    let answered = DaySums::of(Sign::Answered, Duration::from_millis(1_500));
+    let expected = [day("2027-03-23"), day("2027-03-22")].map(|day| (day, answered));
+    kept(ServerCommand::Heard(vec![Heard {
+        server,
+        health: Health::default(),
+        day: day("2027-03-24"),
+        sums: DaySums::default(),
+    }]));
+    assert_eq!(store.days(server).unwrap(), expected);
+    assert!(store.days(ServerId(99)).unwrap().is_empty());
 
     // Changed, the server is asked again; removed, nothing of it stays, and what a search
     // that was under way says of it is lost.

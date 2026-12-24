@@ -1,11 +1,27 @@
--- Undo migration 329 (the closed OPAC: its column goes with `opac_account_settings`, and
+-- Undo migration 334 (the closed OPAC: its column goes with `opac_account_settings`, and
 -- the rebuilt `contents` is dropped, below).
--- Undo migration 328 (what each account saw of what changed).
+-- Undo migration 333 (what each account saw of what changed).
 DROP TRIGGER staff_account_starts_at_version;
 DROP TABLE staff_changes_seen;
--- Undo migration 327 (what each version of the installation had).
+-- Undo migration 332 (what each version of the installation had).
 DROP TABLE release_entries;
 DROP TABLE release_photographs;
+-- Undo migration 331 (the spine labels to replace).
+DROP TABLE spine_labels;
+-- Undo migration 330 (which servers records are copied from may be on the library's own network).
+DROP TABLE source_server_own_network;
+-- Undo migration 329 (its columns go with `circulation_settings` below).
+-- Undo migration 328 (the numbers of the imports).
+DROP TABLE import_batch_made;
+DROP TABLE import_batch_rows;
+DROP TABLE import_batches;
+DROP INDEX statements_of_named;
+DROP INDEX import_identities_by_instance;
+DROP INDEX item_origins_by_item;
+-- Undo migration 327 (the language of the notices).
+DROP TABLE notice_short_text_translations;
+DROP TABLE notice_text_translations;
+ALTER TABLE patrons DROP COLUMN notice_language;
 -- Undo migration 326 (the changes refused by a full write queue).
 DROP TABLE write_refusals;
 -- Undo migration 325 (the choices about held Items, sign-ins, long overdues and scanned barcodes).

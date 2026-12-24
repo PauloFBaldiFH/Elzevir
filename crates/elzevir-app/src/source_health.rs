@@ -56,7 +56,7 @@ impl Sign {
 }
 
 /// One server asked in a search.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Asked {
     /// Which server.
     pub server: ServerId,
@@ -64,6 +64,8 @@ pub struct Asked {
     pub sign: Sign,
     /// How long it took.
     pub took: Duration,
+    /// The address it said it moved to for good (item 19a).
+    pub moved_to: Option<String>,
 }
 
 /// Who keeps the health of the servers and says which ones a search leaves alone.
@@ -89,6 +91,8 @@ pub const fn is_network_suspect(asked: usize, unreached: usize) -> bool {
 /// The servers of a search whose signs count, one line each (item 20).
 #[must_use]
 pub fn counted(mut asked: Vec<Asked>) -> Vec<Asked> {
+    // One left alone, at an address it may not have, said nothing of itself (item 22).
+    asked.retain(|one| !matches!(one.sign, Sign::Silent(why) if why.is_not_asked()));
     let unreached = asked.iter().filter(|one| one.sign.is_unreached()).count();
     if is_network_suspect(asked.len(), unreached) {
         asked.retain(|one| !one.sign.is_unreached());
@@ -157,6 +161,9 @@ pub struct Health {
     pub pauses: u32,
     /// Until when its provider is asked more slowly.
     pub slower_until: Option<Timestamp>,
+    /// The address its last answer said it moved to for good (item 19a).
+    #[serde(skip)]
+    pub moved_to: Option<String>,
     /// Its failures of the last [`A_WHILE`].
     #[serde(skip)]
     recent: Vec<Timestamp>,
@@ -179,6 +186,7 @@ impl Health {
             failures,
             pauses,
             slower_until,
+            moved_to: None,
             recent: Vec::new(),
             cuts: 0,
         }
@@ -285,6 +293,39 @@ pub struct DaySums {
 }
 
 impl DaySums {
+    /// Times the server was asked.
+    #[must_use]
+    pub const fn asked(&self) -> u32 {
+        self.answered
+            .saturating_add(self.no_name)
+            .saturating_add(self.no_connection)
+            .saturating_add(self.no_answer)
+            .saturating_add(self.blocked)
+            .saturating_add(self.asked_for_less)
+    }
+
+    /// How long its answers took, one with another; `None` when it gave none.
+    #[must_use]
+    pub fn usual_time(&self) -> Option<Duration> {
+        self.answered_in
+            .checked_div(self.answered.into())
+            .map(Duration::from_millis)
+    }
+
+    /// These sums and `other` together.
+    #[must_use]
+    pub const fn and(self, other: Self) -> Self {
+        Self {
+            answered: self.answered.saturating_add(other.answered),
+            no_name: self.no_name.saturating_add(other.no_name),
+            no_connection: self.no_connection.saturating_add(other.no_connection),
+            no_answer: self.no_answer.saturating_add(other.no_answer),
+            blocked: self.blocked.saturating_add(other.blocked),
+            asked_for_less: self.asked_for_less.saturating_add(other.asked_for_less),
+            answered_in: self.answered_in.saturating_add(other.answered_in),
+        }
+    }
+
     /// The sums of being asked once.
     #[must_use]
     pub fn of(sign: Sign, took: Duration) -> Self {
@@ -318,7 +359,10 @@ impl DaySums {
     }
 }
 
-/// How a server is after a search asked it.
+/// Days the sums are kept (item 21).
+pub const KEPT_DAYS: i64 = 90;
+
+/// How a server is after a search asked it, or after it passed a test.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Heard {
     /// Which server.
@@ -327,7 +371,7 @@ pub struct Heard {
     pub health: Health,
     /// The day, in the library's time zone.
     pub day: Date,
-    /// What that day gains.
+    /// What that day gains; nothing after a test, which is no search.
     pub sums: DaySums,
 }
 
@@ -520,6 +564,12 @@ mod tests {
         let took = Duration::from_millis(1_200);
         let answered = DaySums::of(Sign::Answered, took);
         assert_eq!((answered.answered, answered.answered_in), (1, 1_200));
+        let slower = DaySums::of(Sign::Answered, Duration::from_millis(1_800));
+        let blocked = DaySums::of(Sign::Blocked, took);
+        let day = answered.and(slower).and(blocked);
+        assert_eq!(day.asked(), 3);
+        assert_eq!(day.usual_time(), Some(Duration::from_millis(1_500)));
+        assert_eq!(blocked.usual_time(), None);
         let late = |step| NoAnswer::TimedOut {
             step,
             limit: Duration::from_secs(3),
@@ -558,6 +608,7 @@ mod tests {
                 server: ServerId(id),
                 sign: *sign,
                 took: Duration::ZERO,
+                moved_to: None,
             });
             counted(servers.collect())
                 .iter()
@@ -568,5 +619,13 @@ mod tests {
         assert_eq!(asked(&[REFUSED, REFUSED, SILENT, SILENT]), [1, 2, 3, 4]);
         assert_eq!(asked(&[REFUSED, REFUSED]), [1, 2], "too few to tell");
         assert_eq!(asked(&[SILENT, SILENT, SILENT]), [1, 2, 3], "all reached");
+        // One whose address is inside a private network was not asked (item 22b).
+        let inside = Sign::Silent(NoAnswer::NotPublic);
+        assert_eq!(asked(&[inside, SILENT]), [2]);
+        assert_eq!(
+            asked(&[inside, REFUSED, REFUSED]),
+            [2, 3],
+            "too few to tell"
+        );
     }
 }
