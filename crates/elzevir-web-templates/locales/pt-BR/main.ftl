@@ -4215,6 +4215,9 @@ trail-subscriptions-create = Assinatura criada
 trail-subscriptions-edit = Assinatura alterada
 trail-subscriptions-edit-history = Histórico da assinatura alterado
 trail-subscriptions-renew = Assinatura renovada
+trail-subscriptions-renew-batch = Assinatura renovada junto com outras, em um lote
+trail-subscriptions-change-batch = Assinatura alterada junto com outras, em um lote
+trail-subscriptions-undo-batch = Lote { $batch } desfeito
 trail-subscriptions-close = Assinatura encerrada
 trail-subscriptions-reopen = Assinatura reaberta
 trail-subscriptions-delete = Assinatura apagada
@@ -5440,6 +5443,9 @@ reports-entries = Lançamentos
 reports-received = Recebido
 reports-handed-back = Devolvido
 reports-no-branch = Sem biblioteca
+reports-gifts = O que entrou sem compra
+reports-gifts-hint = Doações e permutas recebidas entre dois dias, os dois incluídos, uma por linha, com quantos exemplares vieram e o que foi feito deles.
+reports-gift-copies = Exemplares que vieram
 reports-from = De
 reports-to = Até
 reports-since = Com empréstimo desde
@@ -11309,17 +11315,110 @@ expiry-tick = Marcar { $title }
 expiry-public-note = Nota no OPAC
 expiry-staff-note = Nota interna
 expiry-renew-selected = Renovar as marcadas
-expiry-renewed = { $count ->
-    [one] { $count } assinatura renovada.
-   *[other] { $count } assinaturas renovadas.
-}
-expiry-skipped = Estas não foram renovadas:
 expiry-skipped-line = { $title }: { $reason }
 expiry-skipped-closed = está encerrada.
 expiry-skipped-no-end = não tem data de fim para recomeçar.
 expiry-skipped-no-length = não tem duração para manter. Renove-a no formulário dela.
 expiry-skipped-irregular = a periodicidade é irregular, então a data de fim precisa ser digitada. Renove-a no formulário dela.
-expiry-skipped-failed = não pôde ser gravada agora. Tente de novo.
+subscription-batches-title = Alterações de várias assinaturas
+subscription-batches-hint = Cada alteração de várias assinaturas de uma vez tem um número. Abra uma para ver quais assinaturas mudaram ou para desfazê-la por inteiro.
+subscription-batches-found = { $count ->
+    [0] Nenhum lote ainda
+    [one] { $count } lote
+   *[other] { $count } lotes
+}
+subscription-batch-change-these = Alterar ou renovar estas assinaturas…
+subscription-batch-number = Lote
+subscription-batch-change = Alteração
+subscription-batch-made = Feita em
+subscription-batch-state = Resultado
+subscription-batch-title = Lote { $batch }
+subscription-batch-changed = { $count ->
+    [one] { $count } assinatura alterada
+   *[other] { $count } assinaturas alteradas
+}
+subscription-batch-undone = { $changed }; desfeito em { $about }
+subscription-batch-change-renew = Renovação
+subscription-batch-change-vendor = Fornecedor: { $vendor }
+subscription-batch-change-place = Destino dos novos exemplares: { $place }
+subscription-batch-vendor-gone = fornecedor apagado
+subscription-batch-no-vendor = Sem fornecedor
+subscription-batch-place-gone = (apagado)
+subscription-batch-term = { $start } a { $end }
+subscription-batch-term-open = Desde { $start }, sem data de fim
+subscription-batch-new-title = Alterar várias assinaturas
+subscription-batch-new-hint = Escolha o que alterar, veja o que mudaria e só então confirme. A alteração de várias assinaturas pode ser desfeita por inteiro.
+subscription-batch-what = O que alterar
+subscription-batch-what-hint = Um lote altera uma coisa só. Marque qual e preencha o campo ao lado; os outros campos não contam.
+subscription-batch-renew = Renovar
+subscription-batch-renew-hint = Cada uma recomeça na sua data de fim e mantém a sua própria duração.
+subscription-batch-vendor = Fornecedor
+subscription-batch-new-vendor = Novo fornecedor
+subscription-batch-place = Destino dos novos exemplares
+subscription-batch-new-branch = Biblioteca
+subscription-batch-new-sublocation = Localização
+subscription-batch-new-collection = Coleção
+subscription-batch-place-hint = A localização e a coleção são opcionais e precisam ser da biblioteca escolhida. Em branco, a assinatura que já é dessa biblioteca mantém as suas.
+subscription-batch-choose = Escolha
+subscription-batch-see = Ver o que vai mudar
+subscription-batch-which = { $count ->
+    [one] Qual assinatura ({ $count })
+   *[other] Quais assinaturas ({ $count })
+}
+subscription-batch-preview = O que vai mudar
+subscription-batch-changing = { $count ->
+    [0] Nenhuma assinatura vai mudar
+    [one] { $count } assinatura vai mudar
+   *[other] { $count } assinaturas vão mudar
+}
+subscription-batch-right = { $count ->
+    [one] { $count } já está assim
+   *[other] { $count } já estão assim
+}
+subscription-batch-left = { $count ->
+    [one] { $count } fica como está; o motivo está abaixo
+   *[other] { $count } ficam como estão; os motivos estão abaixo
+}
+subscription-batch-left-title = Estas ficam como estão:
+subscription-batch-do = { $count ->
+    [one] Alterar { $count } assinatura
+   *[other] Alterar { $count } assinaturas
+}
+subscription-batch-do-renew = { $count ->
+    [one] Renovar { $count } assinatura
+   *[other] Renovar { $count } assinaturas
+}
+subscription-batch-before = Antes
+subscription-batch-after = Depois
+subscription-batch-now = (agora: { $value })
+subscription-batch-given-back = (voltou ao valor de antes)
+subscription-batch-moved = Nada foi alterado: alguém editou uma destas assinaturas depois da prévia. Esta é a prévia como está agora; confira e confirme de novo.
+subscription-batch-moved-again = Nada foi alterado: alguém editou uma destas assinaturas no mesmo instante. Peça de novo para ver o que vai mudar.
+subscription-batch-done = Feito. Se algo estiver errado, este lote pode ser desfeito abaixo.
+subscription-batch-undone-now = O lote foi desfeito.
+subscription-batch-changed-since = { $count ->
+    [one] { $count } assinatura mudou de novo depois do lote; desfazer a deixa como está agora.
+   *[other] { $count } assinaturas mudaram de novo depois do lote; desfazer as deixa como estão agora.
+}
+subscription-batch-kept = { $count ->
+    [one] { $count } assinatura tinha mudado depois do lote e ficou como estava.
+   *[other] { $count } assinaturas tinham mudado depois do lote e ficaram como estavam.
+}
+subscription-batch-undo = Desfazer este lote…
+subscription-batch-undo-hint = Cada assinatura volta a ter o que tinha antes. As sugestões de compra que uma renovação criou também saem, enquanto ninguém decidiu sobre elas.
+subscription-batch-undo-do = { $count ->
+    [one] Desfazer em { $count } assinatura
+   *[other] Desfazer em { $count } assinaturas
+}
+subscription-batch-none-left = Não há assinatura deste lote para mostrar: elas foram apagadas depois.
+subscription-batch-none-found = A busca não encontrou assinatura para alterar.
+subscription-batch-none-picked = Nenhuma assinatura está marcada. Marque pelo menos uma.
+subscription-batch-no-change = Marque o que alterar.
+subscription-batch-too-many = São { $count } assinaturas, e um lote aceita no máximo { $limit }. Restrinja a busca por biblioteca, fornecedor ou título.
+subscription-batch-size = Um lote aceita de 1 a 500 assinaturas.
+subscription-batch-nothing = Nenhuma destas assinaturas mudaria.
+subscription-batch-unknown = Não existe este lote de assinaturas.
+subscription-batch-undone-before = Este lote já foi desfeito.
 subscription-new = Nova assinatura
 subscription-edit = Editar assinatura
 subscription-pick-intro = Qual periódico a biblioteca vai receber? Busque no catálogo pelo título, ISSN ou quaisquer palavras.
@@ -12593,6 +12692,35 @@ gift-decision-items = { $count ->
    *[other] { $count } exemplares
 }
 gift-decision-refused = Recusado em { $day }: { $destination }
+gift-papers = Papéis para o doador
+gift-papers-hint = Cada um abre em outra aba, pronto para imprimir. Eles dizem o que foi feito dos títulos até agora, então imprima de novo depois de decidir os outros.
+gift-papers-agreement = Termo
+gift-papers-thanks = Carta de agradecimento
+gift-papers-anonymous = Não há termo nem carta de agradecimento, porque ninguém foi identificado. Para imprimir, preencha o doador abaixo.
+gift-papers-erased = Não há termo nem carta de agradecimento, porque os dados do doador foram apagados.
+gift-papers-nothing = O termo e a carta de agradecimento aparecem quando houver um título anotado que não volte para quem trouxe.
+gift-papers-withheld = O doador é leitor da biblioteca, e sua conta não pode ver dados de leitores. Quem atende no balcão pode imprimir o termo e a carta de agradecimento.
+gift-agreement-title = Termo de doação { $number }
+gift-agreement-title-exchange = Termo de permuta { $number }
+gift-agreement-received = Recebida em { $day }
+gift-agreement-opening = { $donor } entrega em doação, de livre vontade e sem pagamento, o material listado abaixo, e declara que pode dispor dele. Quem recebe: { $branch }.
+gift-agreement-opening-exchange = { $donor } entrega em permuta o material listado abaixo, e declara que pode dispor dele. Quem recebe: { $branch }.
+gift-agreement-rows = Material recebido
+gift-agreement-terms = O material que fica passa a ser da biblioteca, que decide o que entra no acervo. O que não entrar pode ser devolvido, repassado a outra biblioteca, escola ou pessoa, ou descartado.
+gift-paper-refused = Material com que a biblioteca não ficou
+gift-paper-document = Documento de identidade:
+gift-paper-signed-on = Local e data:
+gift-thanks-title = Agradecimento
+gift-thanks-opening = { $copies ->
+    [one] Em { $day } recebemos a sua doação de um livro ou outro material. Agradecemos por pensar na biblioteca e em todas as pessoas que a frequentam.
+   *[other] Em { $day } recebemos a sua doação de { $copies } livros e outros materiais. Agradecemos por pensar na biblioteca e em todas as pessoas que a frequentam.
+}
+gift-thanks-opening-exchange = { $copies ->
+    [one] Em { $day } recebemos o livro ou outro material enviado em permuta. Agradecemos por compartilhar o seu acervo com a nossa biblioteca.
+   *[other] Em { $day } recebemos os { $copies } livros e outros materiais enviados em permuta. Agradecemos por compartilhar o seu acervo com a nossa biblioteca.
+}
+gift-thanks-rows = Já fazem parte do nosso acervo
+gift-thanks-closing = As portas da biblioteca estão sempre abertas para você.
 gift-accept = Aceitar este título
 gift-accept-search-hint = Os livros que ficam precisam de um registro no catálogo. Escolha um que a biblioteca já tem, traga de uma fonte ou digite um novo.
 gift-accept-record = Registro no catálogo

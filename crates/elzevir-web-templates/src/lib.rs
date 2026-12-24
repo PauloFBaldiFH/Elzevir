@@ -174,6 +174,7 @@ mod staff_transfers;
 mod staff_undo;
 mod staff_vendors;
 mod staff_waiting_holds;
+mod subscription_batches;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
@@ -338,8 +339,8 @@ pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_enrolments_ending::{EndingRow, StaffEnrolmentsEnding};
 pub use staff_expiry_worklist::{ExpiryRow, StaffExpiryWorklist};
 pub use staff_gifts::{
-    GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftRecord,
-    GiftSearch, GiftTitleFields, GiftTitleRow, GiftTitleState, GiftTitles, GiftView,
+    GiftAccept, GiftAcceptForm, GiftDonorChoice, GiftEntryFields, GiftEntryRow, GiftPapers,
+    GiftRecord, GiftSearch, GiftTitleFields, GiftTitleRow, GiftTitleState, GiftTitles, GiftView,
     StaffGiftEntries, StaffGiftEntry, StaffGiftTitle,
 };
 pub use staff_health::{HealthPart, StaffHealth};
@@ -506,6 +507,11 @@ pub use staff_vendors::{
     VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
 pub use staff_waiting_holds::{StaffWaitingHolds, WaitingGroupView, WaitingRowView};
+pub use subscription_batches::{
+    StaffSubscriptionBatch, StaffSubscriptionBatchNew, StaffSubscriptionBatches,
+    SubscriptionBatchForm, SubscriptionBatchLine, SubscriptionBatchPreview, SubscriptionBatchValue,
+    SubscriptionTick,
+};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};
