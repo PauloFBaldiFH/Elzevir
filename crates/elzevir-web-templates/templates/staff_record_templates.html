@@ -1,0 +1,28 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("record-templates-title") }}{% endblock %}
+{% block content %}
+<div class="registries record-batch">
+<h1 tabindex="-1" autofocus>{{ t.get("record-templates-title") }}</h1>
+{% if let Some(problem) = problem %}<p class="form-alert" role="alert">{{ problem }}</p>{% endif %}
+<p class="form-hint">{{ t.get("record-templates-hint") }}</p>
+<p class="muted" role="status">{{ summary }}</p>
+{% if !rows.is_empty() %}
+<table>
+  <thead><tr><th scope="col">{{ t.get("record-templates-name") }}</th><th scope="col">{{ t.get("record-batches-change") }}</th><th scope="col">{{ t.get("record-templates-saved") }}</th><th scope="col">{{ t.get("record-templates-manage") }}</th></tr></thead>
+  <tbody>{% for row in rows %}<tr><th scope="row">{{ row.name }}</th><td>{{ row.said }}</td><td>{{ row.who }}</td><td>
+    <details><summary>{{ t.get("record-templates-rename") }}</summary>
+    <form method="post" action="{{ row.endpoint }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="versao" value="{{ row.version }}">
+      <label for="template-{{ row.id }}">{{ t.get("record-templates-name") }}</label> <input type="text" id="template-{{ row.id }}" name="nome" value="{{ row.name }}" maxlength="100" required autocomplete="off">
+      <button type="submit" name="acao" value="renomear">{{ t.get("record-templates-rename") }}</button></form></details>
+    <details><summary>{{ t.get("record-templates-delete") }}</summary>
+    <form method="post" action="{{ row.endpoint }}"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="versao" value="{{ row.version }}">
+      <p>{{ t.get("record-templates-delete-about") }}</p>
+      <button type="submit" name="acao" value="apagar" class="danger">{{ t.get("record-templates-delete-confirm") }}</button></form></details>
+  </td></tr>
+  {% endfor %}</tbody>
+</table>
+{% endif %}
+<p><a href="/equipe/acervo/registros/lotes">{{ t.get("record-batches-title") }}</a> · <a href="/equipe/acervo">{{ t.get("record-batch-to-catalog") }}</a></p>
+</div>
+{% endblock %}

@@ -24,6 +24,8 @@ pub struct StaffCallAudit<'a> {
     pub show: String,
     /// Why the list was refused, in words.
     pub refused: Option<String>,
+    /// What became of the numbers just marked, in words.
+    pub said: Option<String>,
     /// The profiles of the library.
     pub names: Vec<String>,
     /// How many Items have each result.
@@ -42,6 +44,8 @@ pub struct StaffCallAudit<'a> {
 pub struct StaffCallAuditWhole<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
     /// The fields of the search, kept by the form.
     pub kept: Vec<(String, String)>,
     /// The list the Items come from.
@@ -109,6 +113,8 @@ pub struct CallAuditCount {
 /// One Item.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CallAuditRow {
+    /// The number of the Item, a space, and the call number it has.
+    pub pick: String,
     /// Its barcode, or its number after `#`.
     pub barcode: String,
     /// The title of its record.

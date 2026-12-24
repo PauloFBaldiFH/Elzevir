@@ -460,6 +460,20 @@ const fn known_by(entity: EntityId) -> &'static [&'static str] {
             "queued_on",
             "sent_on",
         ],
+        EntityId::Subscription => &[
+            "instance.title",
+            "branch.name",
+            "starts_on",
+            "ends_on",
+            "closed",
+        ],
+        EntityId::SerialIssue => &[
+            "subscription.instance.title",
+            "planned_on",
+            "published_on",
+            "state",
+            "subscription.branch.name",
+        ],
     }
 }
 
