@@ -534,6 +534,7 @@ pub trait ReportReader: Send + Sync {
         operator: crate::staff::StaffId,
         statement: &str,
         today: Date,
+        funds: elzevir_domain::acquisitions::totals::FundValues,
         visit: &mut dyn FnMut(run::Piece) -> std::ops::ControlFlow<()>,
     ) -> Result<run::Visited, sql::SqlError>;
 

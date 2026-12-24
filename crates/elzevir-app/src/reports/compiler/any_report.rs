@@ -193,6 +193,17 @@ impl Draw<'_> {
         if self.below(3) == 1 {
             summary["keep"] = self.keep(entity, 1);
         }
+        if !groups.is_empty() && self.below(3) == 1 {
+            // A count has a size to draw, and what is a percentage has shares too.
+            let drawn = measures
+                .iter()
+                .position(|one| one["of"]["count"].is_string());
+            if let Some(at) = drawn {
+                let share = measures[at]["share"] == true;
+                let draw = ["bars", "lines", "shares"][self.below(if share { 3 } else { 2 })];
+                summary["chart"] = json!({"draw": draw, "measure": at + 1});
+            }
+        }
         json!({ "summary": summary })
     }
 
@@ -224,7 +235,7 @@ impl Draw<'_> {
 
     fn measure(&mut self, path: &str, kind: Kind) -> Value {
         let of: &[&str] = match kind {
-            Kind::Number | Kind::Money => {
+            Kind::Number | Kind::Money | Kind::Price => {
                 &["count", "distinct", "sum", "average", "least", "greatest"]
             }
             Kind::Date | Kind::Moment => &["count", "distinct", "least", "greatest"],

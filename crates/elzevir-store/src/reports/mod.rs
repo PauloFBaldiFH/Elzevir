@@ -31,6 +31,8 @@ mod population_compiled_tests;
 mod population_tests;
 #[cfg(test)]
 mod projection_tests;
+#[cfg(test)]
+mod purchase_tests;
 mod run;
 #[cfg(test)]
 mod run_tests;
@@ -572,6 +574,7 @@ impl ReportReader for ElzevirStore {
         operator: StaffId,
         statement: &str,
         today: Date,
+        funds: elzevir_domain::acquisitions::totals::FundValues,
         visit: &mut dyn FnMut(elzevir_app::reports::run::Piece) -> std::ops::ControlFlow<()>,
     ) -> Result<elzevir_app::reports::run::Visited, SqlError> {
         let library = self
@@ -581,7 +584,7 @@ impl ReportReader for ElzevirStore {
         sql::visit(
             library,
             operator,
-            (statement, today),
+            (statement, today, funds),
             EXPORT_DEADLINE,
             visit,
         )

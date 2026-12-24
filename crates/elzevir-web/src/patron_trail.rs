@@ -65,7 +65,7 @@ pub(crate) async fn history(
     let Some(trail) = state.trail.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let batches = state.patron_batches.clone();
+    let batches = state.batches.patrons.clone();
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let actor = session.identity.id;
     let id = PatronId(id);

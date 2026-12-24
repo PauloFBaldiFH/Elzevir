@@ -17,6 +17,10 @@ use crate::source_servers::ServerId;
 pub const AT_ONCE: usize = 6;
 /// Most servers of the same provider a search asks at the same time (item 13a).
 pub const AT_ONCE_OF_A_PROVIDER: usize = 2;
+/// Most connections all the searches together open to a host (item 13b).
+pub const TOGETHER_TO_A_HOST: usize = 2;
+/// Most connections all the searches together open to a provider (item 13b).
+pub const TOGETHER_TO_A_PROVIDER: usize = 4;
 /// Longest wait for the address of a server's name (item 14).
 pub const NAME_LIMIT: Duration = Duration::from_secs(2);
 /// Longest wait for a connection to open (item 14).
@@ -75,13 +79,18 @@ pub enum NoAnswer {
     },
     /// It was not asked: its settings are wrong (item 19).
     Misconfigured(Misconfigured),
+    /// It was not asked: its address is not public, and it has no exception (item 22).
+    NotPublic,
 }
 
 impl NoAnswer {
     /// Whether the server was left alone, so it could not have answered.
     #[must_use]
     pub const fn is_not_asked(self) -> bool {
-        matches!(self, Self::Paused { .. } | Self::Misconfigured(_))
+        matches!(
+            self,
+            Self::Paused { .. } | Self::Misconfigured(_) | Self::NotPublic
+        )
     }
 
     /// Whether the server could not even be reached (item 20).
@@ -130,6 +139,10 @@ impl fmt::Display for NoAnswer {
                     Self::seconds(*limit)
                 )
             }
+            Self::NotPublic => f.write_str(
+                "not asked: its address is inside a private network, \
+                     and nobody said that it is on the library's own",
+            ),
             Self::Paused { why, left } => write!(
                 f,
                 "not asked for {} more minutes, because it {}",

@@ -9,19 +9,22 @@ use elzevir_app::reports::compiler::{
     Access, Bound, FUNCTIONS, Filled, MAIN_CLASS, Query, RESOURCE, Statement, YEAR, compile,
     compile_across, names,
 };
-use elzevir_app::reports::model::CodeList;
+use elzevir_app::reports::model::{CodeList, EntityId};
 use elzevir_app::reports::projections::STUDIO;
 use elzevir_app::reports::run::{
     Asked, Heads, MAX_PAGE, Narrow, Piece, ReportPage, RunError, Totals, Visited,
+    drawn as chart_lines,
 };
 use elzevir_app::reports::search_text;
 use elzevir_app::reports::studio::Cell;
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::catalog::BranchId;
 use rusqlite::functions::FunctionFlags;
 use rusqlite::types::{ToSqlOutput, Value, ValueRef};
 use rusqlite::{Connection, ErrorCode, ToSql, params_from_iter};
 
+use crate::funds::may_name;
 use crate::staff_profiles::{Standing, standing};
 
 /// The caller owns this dedicated reader, so its deadline cannot affect pooled reads.
@@ -49,12 +52,20 @@ pub(super) fn page_with(
         asked.filled,
         limit,
         |tx, query, heads, branches| {
-            let lines = query.lines(asked.skip, asked.most.min(MAX_PAGE));
-            let mut page = Vec::new();
-            read(tx, &lines, |line| {
-                page.push(line);
-                ControlFlow::Continue(())
-            })?;
+            let most = asked.most.min(MAX_PAGE);
+            let page = gathered(tx, &query.lines(asked.skip, most))?;
+            // The first page often has every line of the chart.
+            let points = chart_lines(asked.filled.report);
+            let drawn = if points == 0 {
+                Vec::new()
+            } else if asked.skip == 0 && points <= most {
+                page.iter()
+                    .take(usize::try_from(points).unwrap_or(usize::MAX))
+                    .cloned()
+                    .collect()
+            } else {
+                gathered(tx, &query.lines(0, points))?
+            };
             between();
             let (total, totals) = totals(tx, query)?;
             Ok(ReportPage {
@@ -62,6 +73,7 @@ pub(super) fn page_with(
                 lines: page,
                 total,
                 totals,
+                drawn,
                 branches: query.of_branches().then_some(branches),
                 personal: query.personal().to_vec(),
             })
@@ -80,6 +92,15 @@ fn totals(db: &Connection, query: &Query) -> rusqlite::Result<(u64, Option<Total
             .transpose()?;
         Ok((super::count(row.get(0)?), totals))
     })
+}
+
+fn gathered(db: &Connection, lines: &Statement) -> rusqlite::Result<Vec<Vec<Option<Cell>>>> {
+    let mut gathered = Vec::new();
+    read(db, lines, |line| {
+        gathered.push(line);
+        ControlFlow::Continue(())
+    })?;
+    Ok(gathered)
 }
 
 /// Gives every line to `visit` until it breaks, and returns the totals when it does not, with
@@ -163,6 +184,8 @@ pub(super) struct Account {
     pub(super) branches: Vec<BranchId>,
     /// The names of the branches, in their order.
     pub(super) names: Vec<String>,
+    /// The funds it may use.
+    pub(super) funds: Vec<FundId>,
 }
 
 /// Why an account runs nothing.
@@ -190,10 +213,12 @@ pub(super) fn account(
         .map_err(Closed::Database)?
         .into_iter()
         .unzip();
+    let funds = usable_funds(db, operator, &permissions).map_err(Closed::Database)?;
     Ok(Account {
         permissions,
         branches,
         names,
+        funds,
     })
 }
 
@@ -232,6 +257,7 @@ fn reading<T>(
         permissions,
         branches,
         names,
+        funds,
     } = account(&tx, operator, needed).map_err(|error| match error {
         Closed::NotAllowed => RunError::NotAllowed,
         Closed::Unavailable(error) => RunError::Unavailable(error),
@@ -240,6 +266,7 @@ fn reading<T>(
     let access = Access {
         branches: &branches,
         permissions: &permissions,
+        funds: &funds,
     };
     let mut query = compile(filled, access)?;
     let mut shown = Heads::new();
@@ -274,6 +301,31 @@ pub(super) fn heads(
             Ok((value, cell(row.get(1)?)?))
         })?
         .collect()
+}
+
+/// The funds of any budget the account may use (docs/specs/acquisitions/budgets.md, item 12), by
+/// the rule of the budget pages.
+fn usable_funds(
+    db: &Connection,
+    operator: StaffId,
+    permissions: &BTreeSet<Permission>,
+) -> rusqlite::Result<Vec<FundId>> {
+    if !(EntityId::Fund.entity().needs.iter()).any(|needed| permissions.contains(needed)) {
+        return Ok(Vec::new());
+    }
+    let mut funds = db
+        .prepare("SELECT id FROM funds")?
+        .query_map([], |row| row.get(0).map(FundId))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut refused = None;
+    funds.retain(|fund| match may_name(db, *fund, operator) {
+        Ok(usable) => usable == Some(true),
+        Err(error) => {
+            refused.get_or_insert(error);
+            false
+        }
+    });
+    refused.map_or(Ok(funds), Err)
 }
 
 /// A list of the library in the order a person looks for a name in it.

@@ -34,6 +34,11 @@ const WORDS: &[(&str, &[&str])] = &[
     ("value", &["field"]),
     ("measures", &[]),
     ("keep", &[]),
+    ("chart", &[]),
+    ("drawing", &["drawing", "measure"]),
+    ("chart-bars", &[]),
+    ("chart-lines", &[]),
+    ("chart-shares", &[]),
     ("totals", &[]),
     ("total", &["column"]),
     ("last-line", &["totals"]),
@@ -51,6 +56,9 @@ const WORDS: &[(&str, &[&str])] = &[
     ("gap-again", &[]),
     ("gap-total", &[]),
     ("gap-joined", &[]),
+    ("gap-chart", &[]),
+    ("gap-chart-group", &[]),
+    ("gap-chart-share", &[]),
     ("gap-instead", &[]),
     ("gap-list", &[]),
     ("gap-test", &[]),
@@ -122,13 +130,14 @@ const WORDS: &[(&str, &[&str])] = &[
 ];
 
 /// One type of each group whose tests, measurements, and way of typing a value are the same.
-const KINDS: [Kind; 7] = [
+const KINDS: [Kind; 8] = [
     Kind::Text,
     Kind::CallNumber,
     Kind::Number,
     Kind::Date,
     Kind::Moment,
     Kind::Money,
+    Kind::Price,
     Kind::YesNo,
 ];
 /// The group of a value picked by its name.
@@ -144,6 +153,8 @@ const fn group(kind: Kind) -> &'static str {
         // Compared with a day, and not read in place of one.
         Kind::Moment => "moment",
         Kind::Money => "amount",
+        // Compared with an amount too, and not read in place of one: its sums keep fractions.
+        Kind::Price => "price",
         Kind::YesNo => "yes_no",
         Kind::Identifier | Kind::Coded(_) | Kind::Fixed(_) => "named",
     }
@@ -271,7 +282,8 @@ fn numbered(t: &I18n, key: &str, places: &[&str]) -> String {
 /// Whether the account can read rows of this entity. One that is closed to it is not offered,
 /// nor what leads there.
 pub(super) fn opens(id: EntityId, permissions: &BTreeSet<Permission>) -> bool {
-    (id.entity().needs).is_none_or(|needed| permissions.contains(&needed))
+    let needs = id.entity().needs;
+    needs.is_empty() || needs.iter().any(|needed| permissions.contains(needed))
 }
 
 /// Whether the account can read this field.

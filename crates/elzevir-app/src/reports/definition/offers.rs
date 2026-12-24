@@ -41,7 +41,7 @@ impl Kind {
     pub const fn tests(self) -> &'static [&'static str] {
         match self {
             Self::Text | Self::CallNumber => WORDED,
-            Self::Number | Self::Date | Self::Moment | Self::Money => ORDERED,
+            Self::Number | Self::Date | Self::Moment | Self::Money | Self::Price => ORDERED,
             Self::Identifier | Self::Coded(_) | Self::Fixed(_) => NAMED,
             Self::YesNo => &["yes", "no", "equal"],
         }
@@ -51,7 +51,7 @@ impl Kind {
     #[must_use]
     pub const fn measures(self) -> &'static [&'static str] {
         match self {
-            Self::Number | Self::Money => {
+            Self::Number | Self::Money | Self::Price => {
                 &["count", "distinct", "sum", "average", "least", "greatest"]
             }
             Self::Date | Self::Moment => &["count", "distinct", "least", "greatest"],
@@ -72,7 +72,12 @@ impl Kind {
             Self::Text | Self::CallNumber | Self::Coded(_) | Self::Number | Self::Identifier => {
                 true
             }
-            Self::Date | Self::Moment | Self::Money | Self::YesNo | Self::Fixed(_) => false,
+            Self::Date
+            | Self::Moment
+            | Self::Money
+            | Self::Price
+            | Self::YesNo
+            | Self::Fixed(_) => false,
         }
     }
 }

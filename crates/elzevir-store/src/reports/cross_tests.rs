@@ -85,6 +85,7 @@ fn run(db: &mut Connection, body: &Value) -> Result<ReportPage, RunError> {
         report: &report,
         answers: &[],
         today: jiff::civil::date(2026, 3, 15),
+        funds: elzevir_domain::acquisitions::totals::FundValues::default(),
     };
     let asked = Asked {
         filled,

@@ -13,7 +13,7 @@ use std::net::{SocketAddr, TcpStream};
 use std::time::{Duration, Instant};
 
 use elzevir_app::source_search::Stop;
-use ureq::unversioned::resolver::DefaultResolver;
+use ureq::unversioned::resolver::Resolver;
 use ureq::unversioned::transport::{
     Buffers, ConnectProxyConnector, ConnectionDetails, Connector, Either, LazyBuffers, NextTimeout,
     RustlsConnector, Transport,
@@ -103,18 +103,18 @@ impl Connection {
     }
 }
 
-/// An agent like `agent` whose connections end when `stop` does. Proxies and certificates
-/// follow the same configuration.
-pub(crate) fn agent_until(stop: &Stop, agent: &ureq::Agent) -> ureq::Agent {
+/// An agent like `agent` whose connections end when `stop` does, and whose names `resolver`
+/// looks up. Proxies and certificates follow the same configuration.
+pub(crate) fn agent_until(
+    stop: &Stop,
+    agent: &ureq::Agent,
+    resolver: impl Resolver,
+) -> ureq::Agent {
     let connector =
         ().chain(ConnectProxyConnector::default())
             .chain(HttpConnector { stop: stop.clone() })
             .chain(RustlsConnector::default());
-    ureq::Agent::with_parts(
-        agent.config().clone(),
-        connector,
-        DefaultResolver::default(),
-    )
+    ureq::Agent::with_parts(agent.config().clone(), connector, resolver)
 }
 
 /// Opens the connections of an agent, in the place of the one of `ureq`.
