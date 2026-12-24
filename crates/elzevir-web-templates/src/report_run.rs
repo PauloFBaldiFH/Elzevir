@@ -27,6 +27,10 @@ pub struct ReportRun<'a> {
     pub changes: Option<(i64, bool)>,
     /// Whether a colleague shared it, so that changing it starts a report of one's own.
     pub received: bool,
+    /// For the rows behind a number of a report, which number: a page of its own, not saved.
+    pub about: Option<&'a str>,
+    /// The fields that carry the report itself, when it is not one of the library.
+    pub carried: Vec<(String, String)>,
     /// What is asked, in order.
     pub questions: Vec<ReportQuestion>,
     /// Why the report did not run, when no one question is to blame.
@@ -73,6 +77,14 @@ pub enum ReportAnswer {
     Any(Vec<(i64, String, bool)>),
 }
 
+/// A cell of a report.
+pub struct ReportCell {
+    /// What it says.
+    pub text: String,
+    /// What its button sends to open the rows it is made of, when it has some.
+    pub opens: Option<String>,
+}
+
 /// A page of a report that ran.
 pub struct ReportRunLines {
     /// How many lines there are, and which page this is.
@@ -84,11 +96,18 @@ pub struct ReportRunLines {
     /// The heading of each column.
     pub headings: Vec<ReportHeading>,
     /// The cells of each line.
-    pub lines: Vec<Vec<String>>,
+    pub lines: Vec<Vec<ReportCell>>,
     /// What each column comes to over the whole report. Empty when it has no totals.
-    pub totals: Vec<String>,
+    pub totals: Vec<ReportCell>,
     /// The fields of the answers it ran with, to ask for another page of the same.
     pub answers: Vec<(String, String)>,
+    /// Other fields the form carries: the report itself, when it is not one of the library or
+    /// its numbers open their rows.
+    pub carried: Vec<(String, String)>,
+    /// What pressing a number does, when some can be.
+    pub opens: Option<String>,
+    /// Why the totals open nothing, when only they do not.
+    pub apart: Option<String>,
     /// How it is sorted, as the form sends it when no heading is pressed. Empty for the
     /// order of the author.
     pub sort: String,

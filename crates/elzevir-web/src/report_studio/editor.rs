@@ -25,7 +25,7 @@ use crate::{AppState, render};
 /// Room for a definition well over its limit, so that the page can say it is too long.
 const MAX_FORM: usize = 256 * 1024;
 /// Characters of a name, revisions of a report, and reports of a person: the library's limits.
-const MAX_NAME: usize = 100;
+pub(super) const MAX_NAME: usize = 100;
 const MAX_REVISIONS: i64 = 100;
 const MAX_REPORTS: usize = 100;
 
@@ -45,6 +45,11 @@ pub(super) fn routes() -> Router<AppState> {
         .route(
             questions::TRY,
             axum::routing::post(questions::run_unsaved)
+                .layer(DefaultBodyLimit::max(questions::MAX_FORM)),
+        )
+        .route(
+            questions::LIST,
+            axum::routing::post(questions::open_number)
                 .layer(DefaultBodyLimit::max(questions::MAX_FORM)),
         )
 }

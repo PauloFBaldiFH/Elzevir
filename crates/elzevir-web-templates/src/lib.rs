@@ -258,7 +258,7 @@ pub use report_institution::{
     ReportsOfAll,
 };
 pub use report_run::{
-    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer,
+    ChartJoint, ChartLine, ChartName, ChartPoint, ChartShape, ChartStrip, ReportAnswer, ReportCell,
     ReportHeading, ReportQuestion, ReportRun, ReportRunChart, ReportRunLines,
 };
 pub use report_statement::{ReportStatement, SqlAsk, SqlColumn, SqlRelation};
