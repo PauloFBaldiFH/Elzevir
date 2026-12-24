@@ -1365,7 +1365,10 @@ const MIGRATIONS: &[&str] = &[
     // `notice_languages::add_patron_column` adds when missing, and the library's texts of the
     // notices in other languages (notice-language.md, item 6).
     include_str!("notice_languages.sql"),
-    // 328: an Item not found when its hold is pulled (holds-to-pull.md), columns added by
+    // 328: the number of each import of records, and what it did to the catalog
+    // (undoing-an-import.md, items 1 to 13).
+    include_str!("import_register.sql"),
+    // 329: an Item not found when its hold is pulled (holds-to-pull.md), columns added by
     // `circulation_settings::add_pull_loss_columns` when missing.
     "SELECT 1;",
 ];
@@ -1581,7 +1584,7 @@ const DESK_CHOICES_VERSION: i64 = 325;
 /// The migration of the language of the notices (W4-10).
 const NOTICE_LANGUAGES_VERSION: i64 = 327;
 /// The migration of an Item not found when its hold is pulled (W3-19).
-const PULL_LOSS_VERSION: i64 = 328;
+const PULL_LOSS_VERSION: i64 = 329;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.

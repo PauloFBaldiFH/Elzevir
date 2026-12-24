@@ -194,8 +194,10 @@ pub(crate) fn forget_description(
     id: i64,
 ) -> Result<(), StoreError> {
     let kind = kind_number(kind);
+    // Nested statements go with the one above them; asking for the first ones alone lets the
+    // index of the subject answer, instead of a reading of the whole table.
     connection.execute(
-        "DELETE FROM statements WHERE subject_kind = ?1 AND subject_id = ?2",
+        "DELETE FROM statements WHERE subject_kind = ?1 AND subject_id = ?2 AND parent IS NULL",
         params![kind, id],
     )?;
     connection.execute(

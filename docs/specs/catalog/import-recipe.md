@@ -303,10 +303,25 @@ in the evidence.
    parent for a key already chosen, or a reference past the member's limit
    of foreign keys is refused, and the draft stays as it was. A draft that
    the choice would make invalid is refused the same way.
-5. **Scope.** Key discovery, its weights and ADR 0022's bands do not change.
-   This slice is the proposal in the application layer. The CLI and Staff
-   surface of the catalog proposal is the next slice of 5a, with the same
-   contract in both.
+5. **CLI.** `elzevir import propose --data-dir DIR --operator N --subject K
+   [--choose CHILD=PARENT ...] ID REVISION` proposes a catalog draft for a
+   reviewable source set that is not captured for one class. Its members
+   are the delimited members that are not a copy of an earlier one, in
+   manifest order, each with the delimiter its first bytes show (as the
+   patron proposal; a table whose first bytes show no delimiter takes no
+   part). It runs key discovery for each of them against all the others,
+   proposes the draft with `K` as the subject, applies each `--choose` in
+   order and prints the source review with `positions` (the staged
+   position of each proposal member) and `proposal` (the draft,
+   `primary_candidates`, `unwritten`, `with_orphans` and `alternatives`).
+   Each side of a choice is `member:column[+column...]` in proposal
+   numbering, for example `--choose 3:2=1:1`. A refused choice refuses the
+   command. Nothing is stored or rehearsed: the operator edits the
+   decisions and runs `elzevir import recipe` next. It needs the same
+   permission as `import recipe`.
+6. **Scope.** Key discovery, its weights and ADR 0022's bands do not change.
+   The Staff surface of the catalog proposal is the next slice of 5a, with
+   the same contract.
 
 ## Earlier plans
 
