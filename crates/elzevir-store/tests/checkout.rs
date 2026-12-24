@@ -278,6 +278,7 @@ impl Library {
                 at,
                 returned: None,
                 at_desk: false,
+                fill_hold: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),
@@ -601,6 +602,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             suspended_until: None,
             fine: None,
             hold: None,
+            set_aside: None,
             withdrawn: false,
             cancelled_on_request: None,
             found: LostFound::default(),

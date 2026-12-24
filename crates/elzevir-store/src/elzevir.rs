@@ -3,6 +3,7 @@
 
 use std::collections::BTreeSet;
 
+use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffDirectoryError, StaffId};
 use rusqlite::{ErrorCode, OptionalExtension, params};
@@ -222,6 +223,7 @@ fn dispatch(
         WriteCommand::Vendors(command) => crate::vendors::apply(tx, command),
         WriteCommand::SourceServers(command) => crate::source_servers::apply(tx, command),
         WriteCommand::Donors(command) => crate::donors::apply(tx, command),
+        WriteCommand::Gifts(command) => crate::gifts::apply(tx, command),
         WriteCommand::Baskets(command) => crate::baskets::apply(tx, command),
         WriteCommand::BasketGroups(command) => crate::basket_groups::apply(tx, command),
         WriteCommand::OrderLines(command) => crate::order_lines::apply(tx, command),
@@ -236,6 +238,7 @@ fn dispatch(
         WriteCommand::ShelfInventory(command) => crate::shelf_inventory::apply(tx, command),
         WriteCommand::CardBatches(command) => crate::card_batches::apply(tx, command),
         WriteCommand::Budgets(command) => crate::budgets::apply(tx, command),
+        WriteCommand::Tasks(command) => crate::task_runs::apply(tx, command),
         WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
         WriteCommand::Issues(command) => crate::serial_issues::apply(tx, command),
         WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),
@@ -261,7 +264,9 @@ fn staff(
         StaffCommand::Profile(command) => crate::staff_profiles::apply(tx, command),
         StaffCommand::MigrateKoha(batch) => crate::koha_staff::apply(tx.connection(), batch),
         // The audit row the writer has just written is the whole effect.
-        StaffCommand::SignInRefused(_) => Ok(WriteOutput::SignInRefusalRecorded),
+        StaffCommand::SignInRefused(_) | StaffCommand::SignedIn(_) => {
+            Ok(WriteOutput::SignInRecorded)
+        }
         StaffCommand::ActiveBranch(change) => active_branch(tx, change.to),
         StaffCommand::Navigation(saved) => crate::staff_navigation::save(tx, saved),
     }
@@ -472,6 +477,29 @@ impl elzevir_app::staff::SignInJournal for ElzevirStore {
         // No actor: nobody is signed in. The row is the audit log's own.
         let pending = self
             .submit(WriteCommand::Staff(StaffCommand::SignInRefused(refusal)))
+            .map_err(|error| StaffDirectoryError(error.to_string()))?;
+        pending
+            .wait()
+            .map(|_recorded| ())
+            .map_err(|failure| StaffDirectoryError(failure.to_string()))
+    }
+
+    fn accepted(&self, signed_in: elzevir_app::staff::SignedIn) -> Result<(), StaffDirectoryError> {
+        let recorded = self
+            .policies_in_force()
+            .map_err(|error| StaffDirectoryError(error.to_string()))?
+            .staff
+            .record_sign_ins()
+            .value;
+        if !recorded {
+            return Ok(());
+        }
+        // The account is the actor of its own sign-in.
+        let pending = self
+            .submit_as(
+                signed_in.staff.0,
+                WriteCommand::Staff(StaffCommand::SignedIn(signed_in)),
+            )
             .map_err(|error| StaffDirectoryError(error.to_string()))?;
         pending
             .wait()
