@@ -30,7 +30,13 @@ const FAILED: Duration = Duration::from_secs(30);
 struct NoTransport;
 
 impl Transport for NoTransport {
-    fn get(&self, _: &str, _: Option<&str>, _: Duration) -> Result<HttpAnswer, TransportError> {
+    fn get(
+        &self,
+        _: &str,
+        _: Option<&str>,
+        _: bool,
+        _: Duration,
+    ) -> Result<HttpAnswer, TransportError> {
         Err(TransportError::NoResponse)
     }
 }
@@ -115,6 +121,7 @@ fn servers() -> Vec<(ServerId, DraftServer)> {
                 syntax: RecordSyntax::Usmarc,
                 charset: RecordCharset::Auto,
                 query: QuerySettings::default(),
+                own_network: false,
                 credentials: Credentials::default(),
                 timeout: DEFAULT_TIMEOUT,
             });

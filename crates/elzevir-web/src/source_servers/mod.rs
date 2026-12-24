@@ -582,6 +582,10 @@ pub(crate) fn part_value(
         ServerPart::Format if matches!(value, "usmarc" | "unimarc") => {
             Some(form::syntax_label(value).to_owned())
         }
+        ServerPart::OwnNetwork => Some(t.get(match value {
+            "true" => "trail-yes",
+            _ => "trail-no",
+        })),
         ServerPart::TimeLimit => {
             let seconds = value.parse().unwrap_or_default();
             Some(t.get_numbers("sources-seconds", &[("count", seconds)]))

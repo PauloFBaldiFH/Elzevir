@@ -1302,3 +1302,32 @@ fn a_claim_gives_an_earlier_charge_back_only_within_the_term() {
         assert_eq!(done.given_back.lost_refunded, back, "{days} days");
     }
 }
+
+/// An Item without a price of its own costs what its policy says, and the processing fee takes
+/// the policy's note, at a claim as at any loss (docs/specs/circulation/lost-items.md, item 4a).
+#[test]
+fn a_claim_charges_the_price_and_the_note_of_the_policy() {
+    let library = library();
+    let lent = library.lent();
+    library.sql("UPDATE items SET replacement_price_cents = NULL");
+    library.sql(&format!(
+        "INSERT INTO policy_loss_charges (policy_id, default_price_cents, fee_note)
+         SELECT policy_id, 2500, 'Council of November' FROM items WHERE id = {}",
+        lent.item.0
+    ));
+    library
+        .make(MakeClaim {
+            charge: true,
+            ..make(&library, &lent, LENT)
+        })
+        .unwrap();
+    assert_eq!(
+        library.lines(lent.patron),
+        "PROCESSING 300 300 -; LOST 2500 2500 -"
+    );
+    let note: Option<String> = library.read(
+        "SELECT note FROM account_lines WHERE debit_type = 'PROCESSING' AND patron_id = ?1",
+        lent.patron.0,
+    );
+    assert_eq!(note.as_deref(), Some("Council of November"));
+}

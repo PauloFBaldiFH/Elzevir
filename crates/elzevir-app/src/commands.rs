@@ -843,6 +843,8 @@ const fn catalog_kind(command: &CatalogCommand) -> &'static str {
         CatalogCommand::Batch(command) => command.kind(),
         CatalogCommand::CallNumbers(command) => command.kind(),
         CatalogCommand::KeepNumbers(_) => "catalog.keep_call_numbers",
+        CatalogCommand::TellLabels(command) => command.news.kind(),
+        CatalogCommand::Import(command) => command.kind(),
         CatalogCommand::TellApart(_) => "catalog.tell_records_apart",
         CatalogCommand::ChangeSavedList(_) => "catalog.change_saved_list",
         CatalogCommand::ChangeTemplate(_) => "catalog.change_template",
@@ -1551,6 +1553,7 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::SetHoldAside(_)
         | CirculationCommand::LoanNote(_)
         | CirculationCommand::SetItemStatus(_)
+        | CirculationCommand::NotOnShelf(_)
         | CirculationCommand::ChangeStatusName(_)
         | CirculationCommand::Transfer(_)
         | CirculationCommand::CancelTransfer(_)
@@ -1601,14 +1604,18 @@ fn circulation_permission(command: &CirculationCommand) -> Permission {
         CirculationCommand::ChangeCalendar(_)
         | CirculationCommand::SetStartingRules { .. }
         | CirculationCommand::SetTransferLimits(_)
+        | CirculationCommand::ChangeDeskStatus(_)
         | CirculationCommand::ResumeSuspendedHolds { .. }
         | CirculationCommand::ChargeOverdues { .. }
         | CirculationCommand::MarkLongOverdue { .. }
         | CirculationCommand::ExpireHolds { .. }
         | CirculationCommand::ForgetReturnClaims { .. }
         | CirculationCommand::AutoRenew { .. } => Permission::CirculationPolicy,
-        // Koha: `parameters.manage_auth_values`, where `PAYMENT_TYPE` is.
-        CirculationCommand::ChangePaymentMethod(_) => Permission::MoneyPolicy,
+        // Koha: `parameters.manage_auth_values`, where `PAYMENT_TYPE` is, and
+        // `parameters.manage_itemtypes`, where the default replacement cost is.
+        CirculationCommand::ChangePaymentMethod(_) | CirculationCommand::SetLossCharge(_) => {
+            Permission::MoneyPolicy
+        }
         // Koha: `tools.edit_notices` and `edit_notice_status_triggers`.
         CirculationCommand::SetOverdueNoticeRule(_)
         | CirculationCommand::SetNoticeText { .. }

@@ -23,6 +23,7 @@ macro_rules! as_variant {
 mod accounts;
 mod families;
 
+use elzevir_domain::catalog::PolicyId;
 use elzevir_domain::guarantor::Guarantor;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::statement::{EntityKind, EntityRef};
@@ -534,13 +535,16 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::MergeWorks(_)
         | CatalogCommand::MergeHubs(_)
         | CatalogCommand::Batch(_)
+        | CatalogCommand::Import(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
         CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
         CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
             records.ids(E::Item, items_changed(output))
         }
-        CatalogCommand::CallNumbers(_) | CatalogCommand::KeepNumbers(_) => {
+        CatalogCommand::CallNumbers(_)
+        | CatalogCommand::KeepNumbers(_)
+        | CatalogCommand::TellLabels(_) => {
             let items = crate::call_batches::items_of(output);
             records.ids(E::Item, items.iter().map(|(item, _)| item.0))
         }
@@ -858,6 +862,7 @@ fn own_hold(patron: PatronId, hold: HoldId) -> Touched {
         .or(Untouched::Run)
 }
 
+#[expect(clippy::too_many_lines, reason = "one arm for each command")]
 fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touched {
     use AuditEntity as E;
     match command {
@@ -884,6 +889,15 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
         CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
+        CirculationCommand::NotOnShelf(asked) => {
+            let ended =
+                as_variant!(output, CirculationOutput::NotOnShelf).and_then(|done| done.ended);
+            Touches::default()
+                .id(E::Item, asked.item.0)
+                .maybe(E::Hold, ended.map(|(hold, _)| hold.0))
+                .maybe(E::Patron, ended.map(|(_, patron)| patron.0))
+                .or(Untouched::Run)
+        }
         CirculationCommand::ReturnClaim(command) => {
             let (patron, item) = command.about();
             Touches::default()
@@ -895,6 +909,8 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
             .barcode(&request.barcode)
             .or(Untouched::Run),
         CirculationCommand::SetTransferLimits(change) => one(E::CirculationPolicy, change.policy.0),
+        CirculationCommand::SetLossCharge(change) => rules_of(Some(change.policy)),
+        CirculationCommand::ChangeDeskStatus(change) => rules_of(change.policy()),
         CirculationCommand::PlaceHold(request) => {
             let hold =
                 as_variant!(output, CirculationOutput::HoldPlaced).map(|placed| placed.hold.0);
@@ -955,6 +971,17 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         | CirculationCommand::MigrateKohaNoticeTexts(_)
         | CirculationCommand::SetShortNoticeText { .. } => Touched::Nothing(Untouched::NoHistory),
     }
+}
+
+/// The circulation rules, and the item policy a rule is about.
+fn rules_of(policy: Option<PolicyId>) -> Touched {
+    Touches::default()
+        .id(AuditEntity::CirculationRules, RULES)
+        .maybe(
+            AuditEntity::CirculationPolicy,
+            policy.map(|policy| policy.0),
+        )
+        .or(Untouched::Run)
 }
 
 /// A restriction placed or lifted is the patron's; the register of types has no History.

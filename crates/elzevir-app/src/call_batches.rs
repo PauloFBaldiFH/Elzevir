@@ -153,11 +153,12 @@ pub struct CallSlice {
     pub finished: bool,
 }
 
-/// The Items whose call number `output` changed, or marked, with their records.
+/// The Items whose call number `output` changed, marked or told a label of, with their records.
 pub(crate) fn items_of(output: &CatalogOutput) -> &[(ItemId, InstanceId)] {
     match output {
         CatalogOutput::CallNumbers(slice) => &slice.changed,
         CatalogOutput::NumbersKept(kept) => &kept.changed,
+        CatalogOutput::LabelsTold(told) => &told.changed,
         _ => &[],
     }
 }
@@ -222,6 +223,24 @@ pub fn check_slice(numbers: &[NewNumber]) -> Result<(), CallBatchRefusal> {
             || number.contains(char::is_control)
         {
             return Err(CallBatchRefusal::Number(new.item));
+        }
+    }
+    Ok(())
+}
+
+/// Checks a list a person sent: between 1 and `max` Items, each once.
+pub(crate) fn check_list(
+    items: impl ExactSizeIterator<Item = ItemId>,
+    max: usize,
+) -> Result<(), CallBatchRefusal> {
+    let asked = items.len();
+    if asked == 0 || asked > max {
+        return Err(CallBatchRefusal::Size { asked, max });
+    }
+    let mut seen = BTreeSet::new();
+    for item in items {
+        if !seen.insert(item) {
+            return Err(CallBatchRefusal::Repeated(item));
         }
     }
     Ok(())
@@ -440,6 +459,15 @@ pub trait CallBatches: Send + Sync {
         batch: BatchId,
         page: usize,
     ) -> Result<Option<CallBatchPage>, CatalogReadError>;
+
+    /// The labels the batches left to replace, as `asked` (section 46).
+    ///
+    /// # Errors
+    /// When storage fails.
+    fn spine_labels(
+        &self,
+        asked: &crate::spine_labels::LabelQuery,
+    ) -> Result<crate::spine_labels::SpineLabelPage, CatalogReadError>;
 }
 
 #[cfg(test)]
