@@ -1270,6 +1270,17 @@ fn the_marc_export_writes_the_deposit_page_once_across_a_round_trip() {
         "{dc:?}"
     );
     assert!(dc.contains(&(DcElement::Format, "application/pdf".to_owned())));
+    // BIBFRAME has it as an Item of its own, the only one (oai-pmh.md, item 16a).
+    let base = elzevir_app::rdf::IriBase::new("https://library.example/bibframe")
+        .with_server("https://library.example");
+    let rdf = elzevir_app::oai::bibframe(&addressed, InstanceId(1), &base)
+        .unwrap()
+        .unwrap();
+    assert!(
+        rdf.contains(&format!("<bf:electronicLocator rdf:resource=\"{page}\"/>")),
+        "{rdf}"
+    );
+    assert_eq!(rdf.matches("<bf:Item ").count(), 1);
     // The export read back replaces the record: the page is no statement of the
     // Instance, and the next export still has it once.
     let parsed = Record::from_ref(&RecordRef::parse(&marc21, &Limits::default()).unwrap());

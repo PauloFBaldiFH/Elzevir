@@ -130,6 +130,8 @@ pub enum Edit {
     LinkToRecords(Box<crate::authority_linking::RecordLinking>),
     /// Undoes the merge of two authorities (docs/specs/catalog/authority-merge.md, item 57).
     UndoAuthorityMerge(crate::authority_unmerge::UndoAuthorityMerge),
+    /// The undoing of an import (docs/specs/catalog/undoing-an-import.md, item 24).
+    Import(crate::import::register::ImportCommand),
     /// A Hub turned into a series (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
     /// A subject, and so every record that names it (docs/specs/catalog/authorities.md).
@@ -175,6 +177,7 @@ impl From<Edit> for CatalogCommand {
             Edit::CallNumbers(command) => Self::CallNumbers(command),
             Edit::KeepNumbers(command) => Self::KeepNumbers(command),
             Edit::TellLabels(command) => Self::TellLabels(command),
+            Edit::Import(command) => Self::Import(command),
             Edit::SavedList(change) => Self::ChangeSavedList(change),
             Edit::SavedSearch(change) => Self::ChangeSavedSearch(change),
             Edit::Template(edit) => Self::ChangeTemplate(edit),

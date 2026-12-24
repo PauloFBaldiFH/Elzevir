@@ -821,6 +821,13 @@ impl elzevir_app::printing::Printer for Labels {
         Ok(b"%PDF-".to_vec())
     }
 
+    fn discharge(
+        &self,
+        _: &elzevir_app::printing::DischargePaper,
+    ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
+        Ok(b"%PDF-".to_vec())
+    }
+
     fn basket_group_order(
         &self,
         _: &elzevir_app::printing::GroupOrder,

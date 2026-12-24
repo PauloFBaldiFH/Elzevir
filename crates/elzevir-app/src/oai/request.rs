@@ -76,11 +76,13 @@ pub enum MetadataFormat {
     Marc21,
     /// MARCXML, under Koha's `marcxml` prefix.
     MarcXml,
+    /// The record as the catalog holds it, in BIBFRAME RDF/XML (item 16a).
+    Bibframe,
 }
 
 impl MetadataFormat {
     /// Every format, in the order `ListMetadataFormats` lists them.
-    pub const ALL: [Self; 3] = [Self::OaiDc, Self::Marc21, Self::MarcXml];
+    pub const ALL: [Self; 4] = [Self::OaiDc, Self::Marc21, Self::MarcXml, Self::Bibframe];
 
     /// The `metadataPrefix`.
     #[must_use]
@@ -89,10 +91,12 @@ impl MetadataFormat {
             Self::OaiDc => "oai_dc",
             Self::Marc21 => "marc21",
             Self::MarcXml => "marcxml",
+            Self::Bibframe => "bibframe",
         }
     }
 
-    /// The schema, as Koha lists it.
+    /// The schema: Koha's for its formats, and for BIBFRAME the one the Open Archives
+    /// Initiative publishes for RDF inside a response.
     #[must_use]
     pub const fn schema(self) -> &'static str {
         match self {
@@ -100,10 +104,11 @@ impl MetadataFormat {
             Self::Marc21 | Self::MarcXml => {
                 "http://www.loc.gov/standards/marcxml/schema/MARC21slim.xsd"
             }
+            Self::Bibframe => "http://www.openarchives.org/OAI/2.0/rdf.xsd",
         }
     }
 
-    /// The namespace, as Koha lists it.
+    /// The namespace: Koha's for its formats, and the ontology's for BIBFRAME.
     #[must_use]
     pub const fn namespace(self) -> &'static str {
         match self {
@@ -111,6 +116,7 @@ impl MetadataFormat {
             Self::Marc21 | Self::MarcXml => {
                 "http://www.loc.gov/MARC21/slim http://www.loc.gov/standards/marcxml/schema/MARC21slim"
             }
+            Self::Bibframe => crate::rdf::BF,
         }
     }
 
