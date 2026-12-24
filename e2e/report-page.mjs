@@ -23,7 +23,7 @@ const password = "synthetic-e2e-password";
 
 const dir = mkdtempSync(join(tmpdir(), "elzevir-report-page-"));
 writeFileSync(join(dir, "elzevir.lock"), "");
-execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--report-studio"], {
+execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "admin", "--admin", "--cataloguing", "--report-studio"], {
   env: { ...process.env, ELZEVIR_STAFF_PASSWORD: password },
 });
 const db = new DatabaseSync(join(dir, "elzevir.db"));

@@ -8064,6 +8064,8 @@ studio-send-title = Send the whole result to a tool
 studio-send-note = Every Item of the report goes, not only those on this page. The tool opens in another tab, and nothing changes until you confirm there.
 studio-send-item-batch = Change or delete in batch
 studio-send-item-labels = Add to a label batch
+studio-send-none = That tool does not take what this report lists. Run the report again and choose one of the tools it offers.
+studio-send-forbidden = “{ $tool }” needs a permission this account does not have: { $permission }. Whoever manages the staff accounts can give it.
 studio-sent-items = { $count ->
     [0] The report has no Item now. Go back to it and run it again.
     [one] { $count } Item of the report is ready to go.

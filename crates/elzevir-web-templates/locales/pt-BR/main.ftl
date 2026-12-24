@@ -6482,6 +6482,8 @@ studio-send-title = Mandar o resultado inteiro para uma ferramenta
 studio-send-note = Vão todos os exemplares do relatório, não só os desta página. A ferramenta abre em outra aba, e nada muda até você confirmar nela.
 studio-send-item-batch = Alterar ou apagar em lote
 studio-send-item-labels = Adicionar a um lote de etiquetas
+studio-send-none = Essa ferramenta não recebe o que este relatório lista. Rode o relatório de novo e escolha uma das ferramentas que ele oferece.
+studio-send-forbidden = “{ $tool }” pede uma permissão que esta conta não tem: { $permission }. Quem cuida das contas da equipe pode dá-la.
 studio-sent-items = { $count ->
     [0] O relatório não tem nenhum exemplar agora. Volte a ele e rode-o de novo.
     [one] { $count } exemplar do relatório está pronto para ir.

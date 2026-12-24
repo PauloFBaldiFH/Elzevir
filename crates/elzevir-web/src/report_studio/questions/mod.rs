@@ -440,7 +440,7 @@ async fn answer(
     if let Some(to) = field(sending::TO).filter(|_| matches!(saved, Saved::List)) {
         let to = match opened.destination(&state, to) {
             Ok(to) => to,
-            Err(response) => return *response,
+            Err(refused) => return refuse(refused),
         };
         let listed = match opened.running.listed(&state, answers, view).await {
             Ok(listed) => listed,

@@ -15,7 +15,7 @@ use elzevir_app::reports::run::Listed;
 use elzevir_app::staff::Permission;
 use elzevir_web_templates::{ReportRunLines, ReportSend, ReportSendPart, ReportSent};
 
-use super::{Opened, Running, Runs, Stopped, View};
+use super::{Opened, Refused, Running, Runs, Stopped, View};
 use crate::item_batches::number;
 use crate::session::ActiveSession;
 use crate::{AppState, render};
@@ -126,19 +126,29 @@ impl Opened {
         }
     }
 
-    /// The tool a button names, or the answer when it is not for this report or this account.
+    /// The tool a button names, or why it is not for this report or this account.
     pub(super) fn destination(
         &self,
         state: &AppState,
         name: &str,
-    ) -> Result<&'static Destination, Box<Response>> {
+    ) -> Result<&'static Destination, Refused> {
+        let t = &state.inner.i18n;
         let tool = (self.tools(state).find(|tool| tool.name == name))
-            .ok_or_else(|| Box::new(StatusCode::BAD_REQUEST.into_response()))?;
+            .ok_or_else(|| (StatusCode::BAD_REQUEST, t.get("studio-send-none")))?;
         if tool.is_for(&self.session) {
-            Ok(tool)
-        } else {
-            Err(Box::new(crate::refusal::lacks(tool.permissions)))
+            return Ok(tool);
         }
+        let needs: Vec<_> = (tool.permissions.iter())
+            .map(|one| t.get(&format!("staff-permission-{}", one.as_str())))
+            .collect();
+        let texts = [
+            ("tool", &*t.get(tool.label)),
+            ("permission", &needs.join(" · ")),
+        ];
+        Err((
+            StatusCode::FORBIDDEN,
+            t.get_texts("studio-send-forbidden", &texts),
+        ))
     }
 
     /// The page with the records in parts the tool takes, and how many did not go.

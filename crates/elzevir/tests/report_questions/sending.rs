@@ -19,6 +19,14 @@ fn press(addr: SocketAddr, who: &str, page: &str, button: &str) -> String {
     post(addr, who, &form)
 }
 
+/// What the form of a page sends besides the button.
+fn without_button(page: &str, button: &str) -> String {
+    let form = pressed(page, button);
+    let fields =
+        (form.split('&')).filter(|field| !field.starts_with("to=") && !field.starts_with("cell="));
+    fields.collect::<Vec<_>>().join("&")
+}
+
 fn post(addr: SocketAddr, who: &str, form: &str) -> String {
     let headers = format!("{who}Content-Type: application/x-www-form-urlencoded\r\n");
     request(addr, "POST", LIST, &headers, form)
@@ -157,7 +165,10 @@ fn what_is_listed_first_and_the_rows_of_a_number_go_too() {
     };
     let batch = press(addr, &sender, &page, "item-batch");
     assert_eq!(numbers(&batch), (7001..=7060).collect::<Vec<_>>());
-    assert!(!batch.contains("parts") && batch.contains("Open with Items 1 to 60"));
+    assert!(
+        !batch.contains("so they are in") && batch.contains("Open with Items 1 to 60"),
+        "{batch}"
+    );
 
     let by_branch = json!({
         "version": 2, "entity": "item",
@@ -174,7 +185,8 @@ fn what_is_listed_first_and_the_rows_of_a_number_go_too() {
     let mut found = numbers(&batch);
     found.sort_unstable();
     assert_eq!(found, (1..=20).map(|i| 7000 + 4 * i).collect::<Vec<_>>());
-    let forged = pressed(&summary, "1.1").replace("&cell=1.1", "&to=item-batch");
+    let carried = without_button(&summary, "1.1");
+    let forged = format!("{carried}&to=item-batch");
     let forged = post(addr, &sender, &format!("csrf={}&{forged}", csrf(&summary)));
     assert_status(&forged, 400);
 }
@@ -190,21 +202,32 @@ fn a_tool_is_offered_to_an_account_that_can_use_it() {
         "version": 2, "entity": "item", "show": {"rows": {"columns": [{"field": "barcode"}]}}
     });
     assert_status(&keep(addr, &sender, "All", &all), 303);
-    let ran = || send(addr, &sender, &format!("{STUDIO}/1/rodar"), "");
-    assert!(!ran().contains(r#"name="to""#));
+    let ran = |who: &str| send(addr, who, &format!("{STUDIO}/1/rodar"), "");
+    assert!(!ran(&sender).contains(r#"name="to""#));
     permit(&db, "delete_items");
-    let page = ran();
-    assert!(page.contains(r#"value="item-batch""#) && !page.contains(r#"value="item-labels""#));
-    let form = pressed(&page, "item-batch");
-    let named = |form: &str| post(addr, &sender, &format!("csrf={}&{form}", csrf(&page)));
-    assert_status(&named(&form), 200);
-    assert_status(&named(&form.replace("item-batch", "nothing")), 400);
+    // A session has the permissions of when it began.
+    let sender = sign_in(addr, "sender");
+    let page = ran(&sender);
+    assert!(
+        page.contains(r#"value="item-batch""#) && !page.contains(r#"value="item-labels""#),
+        "{page}"
+    );
+    let form = without_button(&page, "item-batch");
+    let named = |tool: &str| {
+        let form = format!("csrf={}&{form}&to={tool}", csrf(&page));
+        post(addr, &sender, &form)
+    };
+    assert_status(&named("item-batch"), 200);
+    assert_status(&named("nothing"), 400);
     // Named without its permission, it says which one is missing.
-    let refused = named(&form.replace("item-batch", "item-labels"));
+    let refused = named("item-labels");
     assert_status(&refused, 403);
     assert!(
-        refused.contains("Cataloguing") || refused.contains("Cataloging"),
+        refused.contains("needs a permission this account does not have: Cataloging."),
         "{refused}"
     );
-    assert_status(&post(addr, &sender, &format!("csrf=no&{form}")), 403);
+    assert_status(
+        &post(addr, &sender, &format!("csrf=no&{form}&to=item-batch")),
+        403,
+    );
 }
