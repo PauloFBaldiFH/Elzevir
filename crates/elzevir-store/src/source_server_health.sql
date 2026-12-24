@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 315: how the servers records are copied from have been answering
+-- 318: how the servers records are copied from have been answering
 -- (docs/specs/catalog/copy-cataloging.md, items 17 to 21). Never what was searched or who
 -- searched. A server that is asked and well has no line in the first table.
 CREATE TABLE IF NOT EXISTS source_server_health (

@@ -11,10 +11,11 @@ use elzevir_domain::checkout::LostItemCheckout;
 use elzevir_domain::checkout::OverduesBlockCheckout;
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::fine::FinesCalendar;
-use elzevir_domain::guarantor::SharedField;
+use elzevir_domain::guarantor::{SharedField, SharedFields};
 use elzevir_domain::high_holds::{HighHoldsControl, IgnoredStatus, IgnoredStatuses};
 use elzevir_domain::hold_pickup::MovableStatus;
 use elzevir_domain::loan_counts::LoanCountField;
+use elzevir_domain::notice::OverdueRestrictionEnd;
 use elzevir_domain::notice_email::NoticeEmail;
 use elzevir_domain::opac_policy::{OpacPolicy, OpacRow};
 use elzevir_domain::patron::EnrolmentRenewalBase;
@@ -26,6 +27,7 @@ use elzevir_domain::renewal::OverduesBlockRenewing;
 use elzevir_domain::return_claim::ClaimCharge;
 use elzevir_domain::staff_policy::{StaffPolicy, StaffRow};
 use elzevir_domain::suspension::SuspensionsCalendar;
+use elzevir_domain::withdrawal::WithdrawalBlock;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::staff::Permission;
@@ -526,6 +528,17 @@ pub enum Impact {
         /// How many accounts.
         accounts: u64,
     },
+    /// The term of a claim of a returned Item: the open claims the next run gives up
+    /// (docs/specs/circulation/return-claims.md, item 12).
+    ClaimsToGiveUp {
+        /// How many claims.
+        claims: u64,
+    },
+    /// The days a settled claim is kept: those the next run erases (item 16).
+    ClaimsToForget {
+        /// How many claims.
+        claims: u64,
+    },
     /// Asking for another password after one the staff set: the patrons who still use the one
     /// the staff set, so that their next page of the account asks
     /// (docs/specs/opac/patron-account.md, item 89).
@@ -727,6 +740,21 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::FillHoldsAtCheckin => boolean(policy.fill_holds_at_checkin()),
         ChoiceKey::HoldsOnDamagedItems => boolean(policy.holds_on_damaged_items()),
         ChoiceKey::HoldsOnOwnLoans => boolean(policy.holds_on_own_loans()),
+        ChoiceKey::PickupSkipsClosedDays => boolean(policy.pickup_skips_closed_days()),
+        ChoiceKey::ExpireHoldsOnClosedDays => boolean(policy.expire_holds_on_closed_days()),
+        ChoiceKey::DebtBlocksAutomaticRenewal => boolean(policy.debt_blocks_automatic_renewal()),
+        ChoiceKey::RenewWhenCopiesFillHolds => boolean(policy.renew_when_copies_fill_holds()),
+        ChoiceKey::BlockWithdrawingWhen => {
+            let resolved = policy.block_withdrawing_when();
+            set_of(
+                resolved.value.iter().map(WithdrawalBlock::koha_name),
+                resolved.source,
+            )
+        }
+        ChoiceKey::OverdueRestrictionEnd => named_by(
+            policy.overdue_restriction_end(),
+            OverdueRestrictionEnd::koha_name,
+        ),
         ChoiceKey::AutoUseCredits => boolean(policy.auto_use_credits()),
         ChoiceKey::RestrictionBlocksRenewing => boolean(policy.restriction_blocks_renewing()),
         ChoiceKey::BlockWithdrawnReturns => boolean(policy.block_withdrawn_returns()),
@@ -778,6 +806,11 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
         ChoiceKey::HoldPlacedLibraryEmail => boolean(policy.hold_placed_library_email()),
         ChoiceKey::ClaimReturnedChargeFee => claim_charge(policy.return_claim_charge()),
         ChoiceKey::ClaimReturnedLostValue => whole(policy.claim_returned_lost_value()),
+        ChoiceKey::ClaimReturnedTermDays => whole(policy.claim_returned_term_days()),
+        ChoiceKey::ClaimReturnedWarningThreshold => {
+            whole(policy.claim_returned_warning_threshold())
+        }
+        ChoiceKey::CleanUpReturnClaimsDays => whole(policy.clean_up_return_claims_days()),
         ChoiceKey::PrintNoticesMaxLines => whole(policy.print_notices_max_lines()),
         ChoiceKey::EmailOverduesNoEmail => boolean(policy.email_overdues_no_email()),
         ChoiceKey::UpdateExpiryDateOnCategoryChange => named_by(
@@ -789,13 +822,7 @@ pub fn in_force(policies: &Policies, choice: ChoiceKey) -> Resolved<ChoiceValue>
             OnCategoryChange::koha_name,
         ),
         ChoiceKey::PatronFoldedFields => form_fields(policy.patron_folded_fields()),
-        ChoiceKey::DependentPrefillFields => {
-            let resolved = policy.dependent_prefill_fields();
-            set_of(
-                resolved.value.iter().map(SharedField::name),
-                resolved.source,
-            )
-        }
+        ChoiceKey::DependentPrefillFields => shared_fields(policy.dependent_prefill_fields()),
         ChoiceKey::RestrictFailedNotices => boolean(policy.restrict_failed_notices()),
         ChoiceKey::PatronLoanNotes => boolean(policy.patron_loan_notes()),
         ChoiceKey::PolicyConsent => named_by(policy.policy_consent(), PolicyConsent::name),
@@ -863,6 +890,14 @@ fn set_of(names: impl Iterator<Item = &'static str>, source: Source) -> Resolved
 fn ignored_statuses(resolved: Resolved<IgnoredStatuses>) -> Resolved<ChoiceValue> {
     set_of(
         resolved.value.iter().map(IgnoredStatus::koha_name),
+        resolved.source,
+    )
+}
+
+/// The fields a dependent takes from the guarantor as a set choice, with its source.
+fn shared_fields(resolved: Resolved<SharedFields>) -> Resolved<ChoiceValue> {
+    set_of(
+        resolved.value.iter().map(SharedField::name),
         resolved.source,
     )
 }
@@ -1136,6 +1171,9 @@ mod tests {
         }
         for field in SharedField::ALL {
             assert!(OptionSet::of([field.name()]).is_some(), "{field:?}");
+        }
+        for status in WithdrawalBlock::ALL {
+            assert!(OptionSet::of([status.koha_name()]).is_some(), "{status:?}");
         }
         let set = OptionSet::from_text("notforloan,damaged").unwrap();
         assert_eq!(set.names(), ["damaged", "notforloan"]);

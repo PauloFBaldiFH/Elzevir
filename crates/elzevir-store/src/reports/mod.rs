@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The fixed reports, read from the pool (docs/specs/operations/reports.md).
 
+#[cfg(test)]
+mod account_tests;
 mod circulation;
 #[cfg(test)]
 mod compiler_tests;
@@ -37,12 +39,9 @@ mod sql_tests;
 mod studio;
 #[cfg(test)]
 mod subject_tests;
-use elzevir_app::authority_search::AuthorityClass;
 #[cfg(test)]
 use elzevir_app::reports::catalog::InventorySource;
-use elzevir_app::reports::catalog::{
-    CirculationGrouping, CirculationRow, HeadingLookup, HeadingPage,
-};
+use elzevir_app::reports::catalog::{CirculationGrouping, CirculationRow};
 use elzevir_app::reports::projections::Projection;
 use elzevir_app::reports::run::{Asked, DEADLINE, EXPORT_DEADLINE, ReportPage, RunError};
 use elzevir_app::reports::sql::SqlError;
@@ -499,25 +498,6 @@ impl ReportReader for ElzevirStore {
     ) -> Result<Option<History>, ReportError> {
         self.readers()
             .read_with_hooks(|db| library::history(db, owner, id, revision, sql))
-            .map_err(failed)
-    }
-
-    fn heading_choices(
-        &self,
-        class: AuthorityClass,
-        lookup: HeadingLookup,
-    ) -> Result<HeadingPage, ReportError> {
-        self.readers()
-            .read(|db| studio::heading_choices(db, class, lookup))
-            .map_err(failed)
-    }
-
-    fn term_choices(
-        &self,
-        vocabulary: elzevir_domain::catalog::Vocabulary,
-    ) -> Result<Vec<elzevir_app::reports::catalog::TermChoice>, ReportError> {
-        self.readers()
-            .read(|db| studio::term_choices(db, vocabulary))
             .map_err(failed)
     }
 
