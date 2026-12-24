@@ -275,6 +275,7 @@ mod report_studio;
 mod reports;
 mod repository;
 mod repository_staff;
+mod return_claims;
 mod return_when;
 mod saved_searches;
 mod screens;
@@ -610,6 +611,8 @@ pub struct AppState {
     details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     messages: Option<Arc<dyn elzevir_app::patron_messages::PatronMessages>>,
     loan_notes: Option<Arc<dyn elzevir_app::loan_notes::LoanNotes>>,
+    /// What patrons say they already returned (return-claims.md).
+    return_claims: Option<Arc<dyn elzevir_app::return_claims::ReturnClaimReader>>,
     /// The patrons' answers to the privacy policy (privacy-policy-consent.md).
     policy_answers: Option<Arc<dyn elzevir_app::policy_answers::PolicyAnswers>>,
     own_enrolments: Option<Arc<dyn elzevir_app::self_renewal::OwnEnrolments>>,
@@ -750,6 +753,10 @@ impl AppState {
 
     /// Builds the state from its ports.
     #[must_use]
+    #[expect(
+        clippy::too_many_lines,
+        reason = "one line for each port a library may connect"
+    )]
     pub fn new(
         staff: Arc<dyn StaffDirectory>,
         memory: Arc<dyn MemoryProbe>,
@@ -839,6 +846,7 @@ impl AppState {
             messages: None,
             erasures: None,
             loan_notes: None,
+            return_claims: None,
             policy_answers: None,
             own_enrolments: None,
             patron_batches: None,
@@ -1600,6 +1608,17 @@ impl AppState {
         self
     }
 
+    /// Lets the staff hear what patrons say they already returned
+    /// (docs/specs/circulation/return-claims.md). Without them the pages answer 404.
+    #[must_use]
+    pub fn with_return_claims(
+        mut self,
+        claims: Arc<dyn elzevir_app::return_claims::ReturnClaimReader>,
+    ) -> Self {
+        self.return_claims = Some(claims);
+        self
+    }
+
     /// Connects the patrons' requests to erase their data
     /// (docs/specs/opac/patron-account.md, items 79 to 83). Without them the Privacy page
     /// does not offer it and the staff list has none.
@@ -2000,6 +2019,7 @@ fn patron_routes() -> Router<AppState> {
         .merge(opac_hold_pickup::routes())
         .merge(opac_loan_note::routes())
         .merge(loan_notes::routes())
+        .merge(return_claims::routes())
         .route("/conta/historico", opac_reading_history::routes())
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
