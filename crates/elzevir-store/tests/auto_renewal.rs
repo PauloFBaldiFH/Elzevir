@@ -407,6 +407,7 @@ fn each_renewal_is_kept_with_who_made_it_after_the_loan_ends() {
             at: at("2026-12-11"),
             returned: None,
             at_desk: false,
+            fill_hold: false,
         })),
     )
     .unwrap();
