@@ -64,10 +64,16 @@ pub(crate) async fn view(
     let Ok(Some((found, page, categories))) = read else {
         return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
     };
-    let categories = categories
+    // Accepting a registration is a change of category.
+    let categories = crate::enrolment_fee::charged_on_change(state, categories)
+        .await
         .into_iter()
         .filter(|category| category.id != waiting)
-        .map(|category| (category.id.0, category.name))
+        .map(|category| {
+            let t = &state.inner.i18n;
+            let name = crate::enrolment_fee::beside(t, category.name, category.fee);
+            (category.id.0, name)
+        })
         .collect();
     Ok(Some(section(state, session, found, page, categories)))
 }

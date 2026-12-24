@@ -906,6 +906,35 @@ record-batch-back = { $count ->
 record-batch-stay-title = Records that stay as they are
 record-batch-stayed-title = Records that stayed as they were
 record-batch-partly-title = Records that went back, but are worth a look
+record-batch-emptied = What was kept to undo it was deleted for good on { $when }, past the period of the bin.
+record-batch-kept = What is kept to undo it lasts as long as the bin: { $value }.
+record-batch-named-gone = The change names record { $number }, which is no longer in the catalog.
+record-batch-template = Use a template
+record-batch-template-none = None
+record-template-save = Save as a template…
+record-template-save-do = Save
+record-template-done = Template saved.
+record-template-replace = Replace it with this change
+record-template-taken = There is a template “{ $name }” already. { $change } { $who }
+record-template-taken-other = Another template has this name.
+record-template-bad-name = A name has between 1 and 100 characters.
+record-template-gone = This template is no longer there. Someone deleted it.
+record-template-moved = Someone changed this template after you opened the page. Nothing was saved, and the page shows what is there now.
+record-templates-title = Templates of changes
+record-templates-hint = A template keeps a change to use again with other records. The records are chosen each time, and the preview comes first.
+record-templates-found = { $count ->
+    [0] No template yet. Save one under the preview of a change.
+    [one] { $count } template
+   *[other] { $count } templates
+}
+record-templates-name = Name
+record-templates-saved = Saved
+record-templates-who = By { $who }, on { $when }
+record-templates-manage = Rename or delete
+record-templates-rename = Rename
+record-templates-delete = Delete…
+record-templates-delete-about = The changes already made with it stay as they are.
+record-templates-delete-confirm = Delete the template
 record-batches-title = Changes in many records
 record-batches-hint = Each batch has a number, which also shows in the History of the records. Open one to see what it did, or to undo it.
 record-batches-found = { $count ->
@@ -1467,6 +1496,8 @@ history-merged = Merged: { $absorbed } into { $kept }
 history-merge-undone = Undid a merge of records
 history-in-batch = Changed in batch { $batch }
 history-batch-undone = Undid batch { $batch }
+history-number-kept = Marked the call number as chosen by the library
+history-number-not-kept = Took away the mark of a call number chosen by the library
 history-told-apart = Marked as not the same record
 history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
@@ -2267,6 +2298,10 @@ patron-enrolled = Enrolled on
 patron-expired = expired
 patron-enrolment-title = Enrolment and card
 patron-enrolment-renew = Renew enrolment
+patron-enrolment-renew-fee = Renew enrolment (fee of { $amount })
+enrolment-fee-of = Enrolment fee: { $amount }
+enrolment-fee-beside = { $category }, enrolment fee { $amount }
+opac-enrolment-fee = The library charges { $amount } for the enrolment. The amount goes to your account, and you pay it at the library.
 patron-enrolment-ending = The enrolment ends on { $date }.
 enrolment-ending-loans = No loan is due after that day.
 ending-title = Enrolments about to end
@@ -2280,6 +2315,7 @@ ending-by-name = By name
 ending-last-day = Ends on
 ending-change-all = Change the end of all of them
 patron-enrolment-renewed = Enrolment renewed until { $date }.
+patron-enrolment-renewed-fee = Enrolment renewed until { $date }. The fee of { $amount } was added to the account.
 patron-card-new = New card number
 patron-card-next = Empty: the next number
 patron-card-replace = Replace card
@@ -2646,6 +2682,7 @@ rules-saved = Saved.
 rules-group-loans = Loans
 rules-group-renewals = Renewals
 rules-group-fines = Fines and suspensions
+rules-group-fees = Fees
 rules-group-holds = Holds
 rules-group-returns = Returns
 rules-group-recalls = Recalls
@@ -3240,6 +3277,8 @@ choice-patron-age-restriction = What is the greatest age at which the library re
 choice-patron-age-restriction-search = age, years, children, minors, birth, registration, limit, PatronAgeRestriction
 choice-patron-self-registration-age-restriction = What is the greatest age at which someone registers on the portal? Zero follows the limit of the desk.
 choice-patron-self-registration-age-restriction-search = age, years, children, minors, birth, portal, self-registration, limit, PatronSelfRegistrationAgeRestriction
+choice-fee-on-category-change = Does a patron who changes category pay the enrolment fee of the new one? How much comes from the circulation rules; without a rule there is no fee.
+choice-fee-on-category-change-search = fee, charge, enrolment, category, change, account, FeeOnChangePatronCategory
 choice-category-change-by-age = Does Elzevir change the category of who grew past its ages by itself?
 choice-category-change-by-age-search = age, category, birthday, grown, automatic, children, too old, update_patrons_category
 choice-show-patron-first-name = Does a patron search also show the first name of who uses a preferred name?
@@ -3922,6 +3961,78 @@ hub-pending-late-tasks = { $count ->
     [one] 1 automatic task needs attention
    *[other] { $count } automatic tasks need attention
 }
+
+## The health of the system (docs/specs/operations/system-health.md)
+
+health-title = System health
+health-intro = Each part of the system, how it is at this moment, and what to do when something is wrong.
+health-troubled = { $count ->
+    [one] 1 part needs attention.
+   *[other] { $count } parts need attention.
+}
+health-all-well = Nothing needs attention.
+health-part = Part
+health-now = Now
+health-unread = It could not be read. Ask whoever looks after the server to see the log.
+health-tasks = Automatic tasks
+health-tasks-about = Fines, notices, renewals and the other work the server does by itself.
+health-tasks-now = { $count } tasks.
+health-tasks-behind = { $count ->
+    [one] 1 needs attention.
+   *[other] { $count } need attention.
+}
+health-tasks-see = See the automatic tasks
+health-backup = Backup
+health-backup-about = The copy of all the data, and the one that leaves this computer.
+health-backup-now = On the server: { $last }
+health-backup-remote = Outside the computer: { $last }
+health-backup-never = No backup was ever made. Whoever looks after the server chooses its days in the panel; one can be made now in Automatic tasks.
+health-backup-stays = No copy leaves this computer: if it breaks, the backup is lost with it. Whoever looks after the server chooses a place in the panel, under Cloud.
+health-search = Changes on their way to the search
+health-search-about = What was changed and the search does not have yet. The desk goes on working by barcode.
+health-search-now = { $count ->
+    [0] None: the search has every change.
+    [one] 1 change on its way.
+   *[other] { $count } changes on their way.
+}
+health-search-oldest = The oldest was made on { $since }.
+health-search-failed = The last try to bring the search up to date failed. It tries again by itself; if this does not go away, ask whoever looks after the server to see the log.
+health-search-late = The search is behind, and may not find what was changed lately. If this does not go away, ask whoever looks after the server to start it again.
+health-index = What the search holds
+health-index-about = What each search has, against what the database has.
+health-index-records = Records
+health-index-authorities = Authorities
+health-index-subscriptions = Subscriptions
+health-index-acquisitions = Acquisitions
+health-index-pages = Pages of the portal
+health-index-complete = { $documents }, all of them.
+health-index-updating = { $documents } of { $rows }, being brought up to date.
+health-index-differs = { $documents } in the search and { $rows } in the database.
+health-index-unread = it could not be read.
+health-index-trouble = A search does not match the database, and nothing is on its way. Whoever looks after the server makes the search index again.
+health-notices = Notices to patrons
+health-notices-about = What went out, failed, and waits, by channel.
+health-notices-email = E-mail
+health-notices-mobile = Phone
+health-notices-print = Paper
+health-notices-now = in the last { $days } days, { $sent } sent and { $failed } failed. Waiting now: { $waiting }.
+health-notices-off = this library did not set it up. Waiting now: { $waiting }.
+health-notices-stuck = { $channel }: a notice has been waiting for more than two hours. Ask whoever looks after the server to check this channel.
+health-notices-failing = { $channel }: the last notices failed, and not because of the patrons' addresses. Ask whoever looks after the server to check this channel.
+health-notices-see = See the notices
+health-disk = Disk
+health-disk-about = The space where the data is.
+health-disk-free = Free: { $size }.
+health-disk-database = Size of the database: { $size }.
+health-disk-low = Little space left: a backup may need { $least }. With no space nothing can be recorded. Ask whoever looks after the server to free some.
+health-clock = The computer's clock
+health-clock-about = Due dates, fines and notices follow it.
+health-clock-now = It says { $now }, and the last change was recorded on { $last }.
+health-clock-behind = The clock went back, or was ahead before. Ask whoever looks after the server to set the date and the time.
+health-version = Version
+health-version-about = The Elzevir that runs on this server. The server's panel says whether there is a newer one.
+health-version-now = Elzevir { $version }.
+health-version-since = On since { $since }.
 task-name-fines = Fines
 task-about-fines = Calculates the fines of overdue loans, as they stand today.
 task-name-expired-holds = Holds not picked up
@@ -3992,6 +4103,7 @@ rule-kind-chargeperiod = Fine charging interval
 rule-kind-chargeperiod_charge_at = When to charge
 rule-kind-daysmode = Due date calculation (calendar)
 rule-kind-decreaseloanholds = Shorter loan with many holds (days)
+rule-kind-enrolment_fee = Enrolment fee
 rule-kind-expire_reserves_charge = Expired hold charge
 rule-kind-fill_other_biblio_holds_policy = Fill holds from other records
 rule-kind-fine = Fine amount
@@ -5547,6 +5659,10 @@ trail-catalog-open-batch = Opened a batch of records
 trail-catalog-change-batch = Changed in a batch
 trail-catalog-apply-call-batch = Call number changed in batch { $batch }
 trail-catalog-undo-call-batch = Batch { $batch } undone: the call number it had before is back
+trail-catalog-keep-call-numbers = { $state ->
+    [on] Marked the call number as chosen by the library
+   *[off] Took away the mark of a call number chosen by the library
+}
 trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
@@ -7500,6 +7616,7 @@ patron-batch-error-many = The filter finds { $count } patrons, and a batch takes
 patron-batch-error-date = A date could not be read. Choose it again.
 patron-batch-error-no-date = The new end of the enrolment is missing. Choose the date.
 patron-batch-error-no-category = The new category is missing. Choose it, or mark another change.
+patron-batch-fee = Enrolment fee: { $amount } added to the account of each patron who changes.
 patron-batch-error-no-branch = The new branch is missing. Choose it, or mark another change.
 patron-batch-error-no-value = Give { $field } a value, or mark “Leave it empty” when it may be empty; one of the two, not both.
 patron-batch-error-form = What was chosen in a list could not be read. Choose it again.
@@ -7825,6 +7942,34 @@ studio-revision = Revision
 studio-new = New report / My reports
 studio-new-sql = New query in SQL
 studio-sql-query = Query
+studio-sql-title = Report in SQL
+studio-sql-edit = Change the query
+studio-sql-scope = A query reads the whole collection and joins the relations below. The columns it names are copied before it runs, whatever its conditions say, so the same report built from blocks is faster. In a very large library, name only the columns you need.
+studio-sql-values = Amounts are in cents, yes is 1 and no is 0, days are written as 2026-01-31, and the names of a fixed list are the terms of BIBFRAME. The day of the run is :today.
+studio-sql-relations = What a query can read
+studio-sql-joining = Each relation has one row for each of what it names. A column that leads to another relation holds the id of its row, as in JOIN work ON work.id = instance.work.
+studio-sql-leads-to = id of a row of
+studio-sql-source = This is the query of revision { $revision }. Saving makes it the latest one.
+studio-sql-copied = This is the query of “{ $name }”, revision { $revision }. Give the copy a name of its own and save it.
+studio-sql-not-saved = Not saved: this query cannot run. Run it to see what to change.
+studio-sql-not-allowed = Your account may not run reports in SQL. Ask whoever keeps the staff accounts for the permission “{ $permission }”.
+studio-sql-long = The query has more than { $limit } characters. Shorten it.
+studio-sql-not-one-read = A report in SQL is one query that reads, starting with SELECT or WITH. Remove what comes after it, or whatever changes data.
+studio-sql-no-relation = There is nothing named “{ $name }” to read. The list of what a query can read is at the end of this page.
+studio-sql-no-column = No column is named “{ $name }”. Look for its name in the relation, at the end of this page. A text goes between single quotes.
+studio-sql-ambiguous = More than one relation has a column named “{ $name }”. Write the relation before it, as in instance.{ $name }.
+studio-sql-no-function = The function “{ $name }” cannot be used in a report, or not with what was given to it.
+studio-sql-no-parameter = The only parameter is :today, and this query has “{ $name }”. Write the value in the query.
+studio-sql-clock = Use :today for the day of the run. The clock of the computer that keeps Elzevir may be in another time zone.
+studio-sql-syntax = The query stops making sense at “{ $name }”. Look at what comes just before it.
+studio-sql-incomplete = The query ends before it is complete. Look for a parenthesis or a quote that was not closed.
+studio-sql-complex = The query is too large to run. It can show { $columns } columns at most. Name the columns you need, or split it in two reports.
+studio-sql-unshowable = One of the columns is neither a text nor a number, and cannot be shown.
+studio-sql-heavy = The texts of this answer are too long for a page. Show fewer columns or join fewer texts.
+studio-sql-other = The query cannot run. The database says: { $name }
+studio-sql-slow = The query was stopped because it took more than { $seconds } seconds. Look for a JOIN without its ON, which pairs every row with every other, or build the report from blocks.
+studio-sql-slow-copy = The report was stopped because it took more than { $seconds } seconds, still copying { $relations }. Name fewer columns, or build the report from blocks, which read only the rows they show.
+studio-sql-large = What this query reads of { $relations } does not fit in the room a report has. Name fewer columns, or build the report from blocks, which read only the rows they show.
 studio-favorites-only = Favorites only
 studio-favorite = Add to favorites
 studio-unfavorite = Remove from favorites
@@ -9460,6 +9605,10 @@ bin-period-past = { $count ->
     [one] 1 deletion is past the period.
    *[other] { $count } deletions are past the period.
 }
+bin-period-batches = { $count ->
+    [one] 1 change in many records is past it too.
+   *[other] { $count } changes in many records are past it too.
+}
 bin-period-change = Change the period
 bin-period-kept-then-purged = Kept in the bin, then deleted for good by itself: { $value }.
 choice-bin-auto-purge = Delete for good, by itself, what is past the period?
@@ -9481,6 +9630,14 @@ bin-past-slice = { $count } go each time, the oldest first.
 bin-past-description-only = { $count ->
     [one] 1 other line was deleted before the bin existed, has only a description and stays.
    *[other] { $count } other lines were deleted before the bin existed, have only a description and stay.
+}
+bin-past-batches = { $count ->
+    [one] 1 change in many records is past the period too. Afterwards it can no longer be undone; the records stay as they are.
+   *[other] { $count } changes in many records are past the period too. Afterwards they can no longer be undone; the records stay as they are.
+}
+bin-past-emptied = { $count ->
+    [one] 1 change in many records can no longer be undone.
+   *[other] { $count } changes in many records can no longer be undone.
 }
 bin-past-needed = { $count ->
     [one] 1 deletion stayed, because another one in the bin needs it. Open it from the list to see which.
@@ -10372,6 +10529,13 @@ assistant-report-ready = Ready report: take your copy on the page that opens
 assistant-report-blank = you answer it on the page
 assistant-report-open = Open the report
 assistant-report-not-run = Nothing was run. Check the answers and run it on its page.
+assistant-new-report = New report, prepared by the assistant
+assistant-new-report-lists = Each line is one: { $rows }
+assistant-new-report-adds = Each line adds up several: { $rows }
+assistant-new-report-shows = Shows
+assistant-new-report-asks = Asks each time
+assistant-new-report-open = Open in the editor
+assistant-new-report-not-saved = Nothing was saved or run. Check the blocks, above all the conditions, before you use it.
 assistant-empty = Write a question.
 assistant-too-long = The question is too long. It can have up to { $limit } characters.
 assistant-busy = The previous question is still being answered. Wait for it to finish.
@@ -10510,7 +10674,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When they ask for a report, sends the names of the reports they may open and of what each one shows and asks, with short lists to choose from, such as the branches, and never a line of a report. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When they ask for a report, sends the names of the reports they may open and of what each one shows and asks, with short lists to choose from, such as the branches, and never a line of a report. When they ask for a new one, it writes the report and leaves it in the editor for them to review, and sends the names of what a report can be made of. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
 ai-sends-photos = Sends the images of the book that the cataloger chooses, of its pages or covers.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
@@ -13588,6 +13752,20 @@ call-audit-failed = The reading did not answer. “Read all the rest” goes on 
 call-audit-changed = A profile or an author table changed during the reading, so these numbers mix two rules. Choose “Compare” to start again.
 call-audit-more = The page shows the first {"{"}max{"}"} items. The file has all of them.
 call-audit-download-whole = Download every item with this result (CSV)
+call-audit-kept = Kept by the library
+call-kept-keep = Keep these numbers
+call-kept-release = Stop keeping them
+call-kept-hint = Pick the items whose number the library chose, even if the profile gives another. A change of many items leaves a kept number as it is. The mark ends when somebody gives the item another number.
+call-kept-pick-all = Pick every item shown
+call-kept-open = Open the picked items as a list
+call-kept-open-hint = On the list you can mark the numbers the library keeps.
+call-kept-done = Numbers kept from now on: { $count }.
+call-kept-undone = Numbers no longer kept: { $count }.
+call-kept-already = Already so: { $count }.
+call-kept-other = Changed or deleted since the page was opened, and left alone: { $count }.
+call-kept-empty = Without a call number to keep: { $count }.
+call-kept-none = Pick at least one item with a call number.
+call-kept-failed = The numbers could not be marked. Nothing changed. Try again.
 item-batches-change = Change these Items
 item-batches-change-hint = Each field starts at "No change". Choose a value, or Clear to empty it. Each Item is checked on its own: one that fails is reported and the others change.
 item-batches-keep = No change

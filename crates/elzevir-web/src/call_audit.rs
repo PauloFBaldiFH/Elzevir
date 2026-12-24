@@ -1,24 +1,29 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The call numbers of a list of Items beside the ones the profiles give them
-//! (docs/specs/catalog/call-number.md, section 41). Nothing is written.
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+//! (docs/specs/catalog/call-number.md, section 41), and the marks of the numbers the library
+//! keeps (section 44). No number is changed.
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::sync::Arc;
 
 use axum::Form;
 use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::call_batches::CallBatchRefusal;
 use elzevir_app::call_number::{
     Classed, ItemParts, Profile, SavedVolume, ShelfArea, ShelfMatch, Standing, Tables,
     automatic_profile, check,
 };
-use elzevir_app::catalog::{CodeLists, NewRecord};
+use elzevir_app::catalog::{CatalogOutput, CatalogRefusal, CodeLists, NewRecord};
+use elzevir_app::editing::{Edit, EditFailed};
 use elzevir_app::export::RecordSource;
 use elzevir_app::item_list::{FoundItem, ItemList, ListKind, ListLine};
 use elzevir_app::items::{ItemFields, ItemGridSource};
-use elzevir_app::staff::Permission;
+use elzevir_app::kept_numbers::KeepNumbers;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_web_templates::{CallAuditCount, CallAuditRow, I18n, StaffCallAudit};
-use serde::Deserialize;
+use jiff::Timestamp;
 
 #[path = "call_audit_whole.rs"]
 pub(super) mod whole;
@@ -46,26 +51,60 @@ const COLUMNS: [&str; 9] = [
 ];
 
 /// The list and what is asked of it.
-#[derive(Deserialize)]
-pub(crate) struct Asked {
+#[derive(Default)]
+struct Asked {
     csrf: String,
-    #[serde(default)]
     kind: String,
-    #[serde(default)]
     list: String,
     /// The profile, or empty for the one each Item takes.
-    #[serde(default)]
     profile: String,
     /// A [`Standing::code`], [`SHARED`], or empty for every Item.
-    #[serde(default)]
     show: String,
     /// `csv` for the file.
-    #[serde(default)]
     format: String,
+    /// `keep` or `release`, for the numbers of the Items picked.
+    mark: String,
+    /// The Items picked, each with the number the person saw.
+    picked: Vec<(ItemId, String)>,
+}
+
+impl Asked {
+    /// Reads the form. Items picked without a list, in the reading of a whole collection, are
+    /// the list.
+    fn of(pairs: Vec<(String, String)>) -> Self {
+        let mut asked = Self::default();
+        for (name, value) in pairs {
+            match name.as_str() {
+                "csrf" => asked.csrf = value,
+                "kind" => asked.kind = value,
+                "list" => asked.list = value,
+                "profile" => asked.profile = value,
+                "show" => asked.show = value,
+                "format" => asked.format = value,
+                "mark" => asked.mark = value,
+                "item" => {
+                    let (item, number) = value.split_once(' ').unwrap_or((&value, ""));
+                    if let Ok(item) = item.parse() {
+                        asked.picked.push((ItemId(item), number.to_owned()));
+                    }
+                }
+                _ => {}
+            }
+        }
+        if asked.list.is_empty() && !asked.picked.is_empty() {
+            let numbers = asked.picked.iter().map(|(item, _)| item.0.to_string());
+            asked.list = numbers.collect::<Vec<_>>().join("\n");
+            "numbers".clone_into(&mut asked.kind);
+        }
+        asked
+    }
 }
 
 /// One Item beside its profile, in words except for how it stands.
 struct Line {
+    item: ItemId,
+    /// The number as it is stored, by which a mark is made.
+    stored: String,
     barcode: String,
     title: String,
     branch: String,
@@ -94,6 +133,8 @@ struct Book {
     record: Option<NewRecord>,
     fields: HashMap<ItemId, ItemFields>,
     volumes: HashMap<ItemId, SavedVolume>,
+    /// The Items whose number the library keeps.
+    kept: HashSet<ItemId>,
 }
 
 /// What the reading takes from.
@@ -118,6 +159,7 @@ impl Sources<'_> {
                 .map(|item| (item.id, item.fields))
                 .collect(),
             volumes: self.items.volumes(instance).map_err(drop)?,
+            kept: self.items.kept_numbers(instance).map_err(drop)?,
         })
     }
 
@@ -158,6 +200,11 @@ impl Sources<'_> {
                 };
                 (standing, String::new(), t.get("call-audit-no-profile"))
             };
+        let standing = if book.kept.contains(&found.item) {
+            Standing::Kept
+        } else {
+            standing
+        };
         // A library that shares numbers on purpose says so in the profile.
         let area = chosen.map_or(ShelfArea::Library, |(_, profile)| profile.shelf);
         let shared = match shelf_probe(area, saved, &home, &collection) {
@@ -168,6 +215,8 @@ impl Sources<'_> {
             _ => String::new(),
         };
         Ok(Line {
+            item: found.item,
+            stored: found.call_number.clone().unwrap_or_default(),
             barcode: found
                 .barcode
                 .unwrap_or_else(|| format!("#{}", found.item.0)),
@@ -273,8 +322,9 @@ fn shown<'a>(lines: &'a [Line], show: &'a str) -> impl Iterator<Item = &'a Line>
 pub(crate) async fn audit(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(asked): Form<Asked>,
+    Form(pairs): Form<Vec<(String, String)>>,
 ) -> Response {
+    let asked = Asked::of(pairs);
     let session = match session_of(&state, &headers) {
         Ok(session) => session,
         Err(response) => return *response,
@@ -297,6 +347,7 @@ pub(crate) async fn audit(
         profile: asked.profile.clone(),
         show: asked.show.clone(),
         refused: None,
+        said: None,
         names: Vec::new(),
         counts: Vec::new(),
         rows: Vec::new(),
@@ -312,6 +363,9 @@ pub(crate) async fn audit(
             return response;
         }
     };
+    if !asked.mark.is_empty() {
+        page.said = Some(mark(&state, session.identity.id, &asked).await);
+    }
     let (reading, name) = (state.clone(), asked.profile.clone());
     let read = tokio::task::spawn_blocking(move || read(&reading, Some(&list), &name, None)).await;
     let Ok(Ok(audit)) = read else {
@@ -330,10 +384,49 @@ pub(crate) async fn audit(
     render(&page)
 }
 
+/// Keeps the numbers of the Items picked, or no longer, and says what was done.
+async fn mark(state: &AppState, actor: StaffId, asked: &Asked) -> String {
+    let t = &state.inner.i18n;
+    let with_number = asked.picked.iter().filter(|(_, number)| !number.is_empty());
+    let command = KeepNumbers {
+        items: with_number.cloned().collect(),
+        keep: asked.mark == "keep",
+        at: Timestamp::now(),
+    };
+    let (keep, empty) = (command.keep, asked.picked.len() - command.items.len());
+    let editor = Arc::clone(&state.inner.staff_ports.editor);
+    let run = move || editor.apply(actor, Edit::KeepNumbers(command));
+    match tokio::task::spawn_blocking(run).await {
+        Ok(Ok(CatalogOutput::NumbersKept(done))) => {
+            let key = if keep {
+                "call-kept-done"
+            } else {
+                "call-kept-undone"
+            };
+            let mut said = vec![t.get_with(key, "count", &done.changed.len().to_string())];
+            for (key, count) in [
+                ("call-kept-already", done.right),
+                ("call-kept-other", done.other.len()),
+                ("call-kept-empty", empty),
+            ] {
+                if count > 0 {
+                    said.push(t.get_with(key, "count", &count.to_string()));
+                }
+            }
+            said.join(" ")
+        }
+        Ok(Err(EditFailed::Refused(CatalogRefusal::CallNumbers(CallBatchRefusal::Size {
+            ..
+        })))) => t.get("call-kept-none"),
+        _ => t.get("call-kept-failed"),
+    }
+}
+
 /// The Items `show` asks for, as the page draws them.
 fn rows(t: &I18n, lines: &[Line], show: &str) -> Vec<CallAuditRow> {
     shown(lines, show)
         .map(|line| CallAuditRow {
+            pick: format!("{} {}", line.item.0, line.stored),
             barcode: line.barcode.clone(),
             title: line.title.clone(),
             branch: line.branch.clone(),

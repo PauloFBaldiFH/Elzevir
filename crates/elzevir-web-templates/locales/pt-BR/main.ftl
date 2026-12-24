@@ -631,6 +631,10 @@ patron-enrolled = Inscrito em
 patron-expired = vencido
 patron-enrolment-title = Inscrição e carteirinha
 patron-enrolment-renew = Renovar inscrição
+patron-enrolment-renew-fee = Renovar inscrição (tarifa de { $amount })
+enrolment-fee-of = Tarifa de inscrição: { $amount }
+enrolment-fee-beside = { $category }, tarifa de inscrição { $amount }
+opac-enrolment-fee = A biblioteca cobra { $amount } pela inscrição. O valor entra na sua conta, e você paga na biblioteca.
 patron-enrolment-ending = A inscrição termina em { $date }.
 enrolment-ending-loans = Nenhum empréstimo vence depois desse dia.
 ending-title = Inscrições perto do fim
@@ -644,6 +648,7 @@ ending-by-name = Por nome
 ending-last-day = Termina em
 ending-change-all = Alterar o fim de todas elas
 patron-enrolment-renewed = Inscrição renovada até { $date }.
+patron-enrolment-renewed-fee = Inscrição renovada até { $date }. A tarifa de { $amount } foi lançada na conta.
 patron-card-new = Nova carteirinha
 patron-card-next = Vazio: o próximo número
 patron-card-replace = Trocar carteirinha
@@ -1016,6 +1021,7 @@ rules-saved = Gravado.
 rules-group-loans = Empréstimo
 rules-group-renewals = Renovação
 rules-group-fines = Multas e suspensão
+rules-group-fees = Tarifas
 rules-group-holds = Reservas
 rules-group-returns = Devolução
 rules-group-recalls = Chamadas de volta
@@ -1612,6 +1618,8 @@ choice-patron-age-restriction = Até que idade a biblioteca cadastra alguém? Ze
 choice-patron-age-restriction-search = idade, anos, criança, menor, nascimento, cadastro, limite, PatronAgeRestriction
 choice-patron-self-registration-age-restriction = Até que idade alguém se cadastra pelo portal? Zero segue o limite do balcão.
 choice-patron-self-registration-age-restriction-search = idade, anos, criança, menor, nascimento, portal, autocadastro, limite, PatronSelfRegistrationAgeRestriction
+choice-fee-on-category-change = O leitor que muda de categoria paga a tarifa de inscrição da nova? O valor vem das regras de circulação; sem regra não há tarifa.
+choice-fee-on-category-change-search = tarifa, cobrança, inscrição, matrícula, categoria, mudança, conta, FeeOnChangePatronCategory
 choice-category-change-by-age = O Elzevir muda sozinho a categoria de quem passou da idade?
 choice-category-change-by-age-search = idade, categoria, aniversário, cresceu, automático, sozinho, crianças, update_patrons_category
 choice-show-patron-first-name = A busca de leitores mostra também o nome de registro de quem usa nome social?
@@ -2294,6 +2302,78 @@ hub-pending-late-tasks = { $count ->
     [one] 1 tarefa automática precisa de atenção
    *[other] { $count } tarefas automáticas precisam de atenção
 }
+
+## A saúde do sistema (docs/specs/operations/system-health.md)
+
+health-title = Saúde do sistema
+health-intro = Cada parte do sistema, como ela está neste momento e o que fazer quando algo não vai bem.
+health-troubled = { $count ->
+    [one] 1 parte precisa de atenção.
+   *[other] { $count } partes precisam de atenção.
+}
+health-all-well = Nada precisa de atenção.
+health-part = Parte
+health-now = Agora
+health-unread = Não foi possível ler. Peça a quem cuida do servidor para ver o registro do servidor.
+health-tasks = Tarefas automáticas
+health-tasks-about = Multas, avisos, renovações e o resto do trabalho que o servidor faz sozinho.
+health-tasks-now = { $count } tarefas.
+health-tasks-behind = { $count ->
+    [one] 1 precisa de atenção.
+   *[other] { $count } precisam de atenção.
+}
+health-tasks-see = Ver as tarefas automáticas
+health-backup = Cópia de segurança
+health-backup-about = A cópia de todos os dados, e a que sai deste computador.
+health-backup-now = No servidor: { $last }
+health-backup-remote = Fora do computador: { $last }
+health-backup-never = Nenhuma cópia de segurança foi feita até hoje. Quem cuida do servidor escolhe os dias no painel; dá para fazer uma agora em Tarefas automáticas.
+health-backup-stays = Nenhuma cópia sai deste computador: se ele quebrar, a cópia de segurança se perde junto. Quem cuida do servidor escolhe um lugar no painel, em Nuvem.
+health-search = Mudanças a caminho da busca
+health-search-about = O que foi mudado e a busca ainda não tem. O balcão continua trabalhando pelo código de barras.
+health-search-now = { $count ->
+    [0] Nenhuma: a busca tem todas as mudanças.
+    [one] 1 mudança a caminho.
+   *[other] { $count } mudanças a caminho.
+}
+health-search-oldest = A mais antiga foi feita em { $since }.
+health-search-failed = A última tentativa de atualizar a busca falhou. Ela tenta de novo sozinha; se isto não sumir, peça a quem cuida do servidor para ver o registro do servidor.
+health-search-late = A busca está atrasada e pode não achar o que foi mudado há pouco. Se isto não sumir, peça a quem cuida do servidor para reiniciá-lo.
+health-index = O que a busca tem
+health-index-about = O que cada busca tem, em comparação com o banco de dados.
+health-index-records = Registros
+health-index-authorities = Autoridades
+health-index-subscriptions = Assinaturas
+health-index-acquisitions = Aquisições
+health-index-pages = Páginas do portal
+health-index-complete = { $documents }, todos.
+health-index-updating = { $documents } de { $rows }, em atualização.
+health-index-differs = { $documents } na busca e { $rows } no banco de dados.
+health-index-unread = não foi possível ler.
+health-index-trouble = Uma busca não confere com o banco de dados, e não há nada a caminho. Quem cuida do servidor refaz o índice da busca.
+health-notices = Avisos aos leitores
+health-notices-about = O que saiu, o que falhou e o que espera, por canal.
+health-notices-email = E-mail
+health-notices-mobile = Telefone
+health-notices-print = Papel
+health-notices-now = nos últimos { $days } dias, { $sent } enviados e { $failed } com falha. Esperando agora: { $waiting }.
+health-notices-off = esta biblioteca não configurou. Esperando agora: { $waiting }.
+health-notices-stuck = { $channel }: há aviso esperando há mais de duas horas. Peça a quem cuida do servidor para conferir este canal.
+health-notices-failing = { $channel }: os últimos avisos falharam, e não por causa do endereço dos leitores. Peça a quem cuida do servidor para conferir este canal.
+health-notices-see = Ver os avisos
+health-disk = Disco
+health-disk-about = O espaço onde ficam os dados.
+health-disk-free = Livre: { $size }.
+health-disk-database = Tamanho do banco de dados: { $size }.
+health-disk-low = Resta pouco espaço: uma cópia de segurança pode precisar de { $least }. Sem espaço, nada pode ser gravado. Peça a quem cuida do servidor para liberar espaço.
+health-clock = O relógio do computador
+health-clock-about = Prazos, multas e avisos seguem este relógio.
+health-clock-now = Ele marca { $now }, e a última mudança foi gravada em { $last }.
+health-clock-behind = O relógio voltou, ou estava adiantado antes. Peça a quem cuida do servidor para acertar a data e a hora.
+health-version = Versão
+health-version-about = O Elzevir que roda neste servidor. O painel do servidor diz se há uma mais nova.
+health-version-now = Elzevir { $version }.
+health-version-since = Ligado desde { $since }.
 task-name-fines = Multas
 task-about-fines = Calcula as multas dos empréstimos atrasados, no valor de hoje.
 task-name-expired-holds = Reservas vencidas
@@ -2364,6 +2444,7 @@ rule-kind-chargeperiod = Intervalo de cobrança da multa
 rule-kind-chargeperiod_charge_at = Quando cobrar
 rule-kind-daysmode = Cálculo do vencimento (calendário)
 rule-kind-decreaseloanholds = Prazo menor com muitas reservas (dias)
+rule-kind-enrolment_fee = Tarifa de inscrição
 rule-kind-expire_reserves_charge = Tarifa de reserva expirada
 rule-kind-fill_other_biblio_holds_policy = Atender reservas de outros registros
 rule-kind-fine = Valor da multa
@@ -3922,6 +4003,10 @@ trail-catalog-open-batch = Abriu um lote de registros
 trail-catalog-change-batch = Alterado em um lote
 trail-catalog-apply-call-batch = Número de chamada alterado no lote { $batch }
 trail-catalog-undo-call-batch = Lote { $batch } desfeito: voltou o número de chamada de antes
+trail-catalog-keep-call-numbers = { $state ->
+    [on] Marcou o número de chamada como escolha da biblioteca
+   *[off] Tirou a marca de número de chamada escolhido pela biblioteca
+}
 trail-catalog-tell-records-apart = Marcado como registro diferente, ou de volta à lista
 trail-acquisitions-receive-order-line = Recebido de um pedido
 trail-hold-about = Reserva número { $number } de { $patron }
@@ -5949,6 +6034,7 @@ patron-batch-error-many = O filtro encontra { $count } leitores, e um lote aceit
 patron-batch-error-date = Não foi possível ler uma data. Escolha-a de novo.
 patron-batch-error-no-date = Falta o novo fim da inscrição. Escolha a data.
 patron-batch-error-no-category = Falta a nova categoria. Escolha-a ou marque outra alteração.
+patron-batch-fee = Tarifa de inscrição: { $amount } na conta de cada leitor que muda.
 patron-batch-error-no-branch = Falta a nova unidade. Escolha-a ou marque outra alteração.
 patron-batch-error-no-value = Dê um valor a { $field } ou marque “Deixar em branco”, quando o campo puder ficar em branco; um dos dois, não ambos.
 patron-batch-error-form = Não foi possível ler o que foi escolhido em uma lista. Escolha de novo.
@@ -6274,6 +6360,34 @@ studio-revision = Revisão
 studio-new = Novo relatório / Meus relatórios
 studio-new-sql = Nova consulta em SQL
 studio-sql-query = Consulta
+studio-sql-title = Relatório em SQL
+studio-sql-edit = Mudar a consulta
+studio-sql-scope = Uma consulta lê o acervo inteiro e junta as relações abaixo. As colunas que ela nomeia são copiadas antes de ela rodar, digam o que disserem as condições; por isso o mesmo relatório montado em blocos é mais rápido. Em uma biblioteca muito grande, nomeie só as colunas de que precisa.
+studio-sql-values = Valores em dinheiro estão em centavos, sim é 1 e não é 0, dias são escritos como 2026-01-31, e os nomes de uma lista fixa são os termos do BIBFRAME. O dia da execução é :today.
+studio-sql-relations = O que uma consulta pode ler
+studio-sql-joining = Cada relação tem uma linha para cada coisa que ela nomeia. A coluna que leva a outra relação guarda o id da linha dela, como em JOIN work ON work.id = instance.work.
+studio-sql-leads-to = id de uma linha de
+studio-sql-source = Esta é a consulta da revisão { $revision }. Ao salvar, ela passa a ser a última.
+studio-sql-copied = Esta é a consulta de “{ $name }”, revisão { $revision }. Dê um nome próprio à cópia e salve.
+studio-sql-not-saved = Não foi salvo: esta consulta não pode ser executada. Execute para ver o que mudar.
+studio-sql-not-allowed = Sua conta não pode executar relatórios em SQL. Peça a permissão “{ $permission }” a quem cuida das contas da equipe.
+studio-sql-long = A consulta tem mais de { $limit } caracteres. Encurte.
+studio-sql-not-one-read = Um relatório em SQL é uma só consulta que lê, começando por SELECT ou WITH. Retire o que vem depois dela ou o que muda dados.
+studio-sql-no-relation = Não há nada chamado “{ $name }” para ler. A lista do que uma consulta pode ler está no fim desta página.
+studio-sql-no-column = Nenhuma coluna se chama “{ $name }”. Procure o nome dela na relação, no fim desta página. Um texto vai entre aspas simples.
+studio-sql-ambiguous = Mais de uma relação tem uma coluna chamada “{ $name }”. Escreva a relação antes dela, como em instance.{ $name }.
+studio-sql-no-function = A função “{ $name }” não pode ser usada em um relatório, ou não com o que foi dado a ela.
+studio-sql-no-parameter = O único parâmetro é :today, e esta consulta tem “{ $name }”. Escreva o valor na consulta.
+studio-sql-clock = Use :today para o dia da execução. O relógio do computador que guarda o Elzevir pode estar em outro fuso horário.
+studio-sql-syntax = A consulta deixa de fazer sentido em “{ $name }”. Veja o que vem logo antes.
+studio-sql-incomplete = A consulta termina antes de estar completa. Procure um parêntese ou uma aspa que não foi fechada.
+studio-sql-complex = A consulta é grande demais para ser executada. Ela pode mostrar no máximo { $columns } colunas. Nomeie as colunas de que precisa ou divida em dois relatórios.
+studio-sql-unshowable = Uma das colunas não é texto nem número e não pode ser mostrada.
+studio-sql-heavy = Os textos desta resposta são longos demais para uma página. Mostre menos colunas ou junte menos textos.
+studio-sql-other = A consulta não pode ser executada. O banco de dados diz: { $name }
+studio-sql-slow = A consulta foi interrompida porque passou de { $seconds } segundos. Procure um JOIN sem o seu ON, que combina cada linha com todas as outras, ou monte o relatório em blocos.
+studio-sql-slow-copy = O relatório foi interrompido porque passou de { $seconds } segundos, ainda copiando { $relations }. Nomeie menos colunas ou monte o relatório em blocos, que leem só as linhas que mostram.
+studio-sql-large = O que esta consulta lê de { $relations } não cabe no espaço que um relatório tem. Nomeie menos colunas ou monte o relatório em blocos, que leem só as linhas que mostram.
 studio-favorites-only = Somente favoritos
 studio-favorite = Adicionar aos favoritos
 studio-unfavorite = Retirar dos favoritos
@@ -7266,6 +7380,35 @@ record-batch-back = { $count ->
 record-batch-stay-title = Registros que ficam como estão
 record-batch-stayed-title = Registros que ficaram como estavam
 record-batch-partly-title = Registros que voltaram, mas pedem uma conferida
+record-batch-emptied = O que estava guardado para desfazer foi apagado para sempre em { $when }, depois do prazo da lixeira.
+record-batch-kept = O que está guardado para desfazer dura o mesmo que a lixeira: { $value }.
+record-batch-named-gone = A mudança cita o registro { $number }, que não está mais no acervo.
+record-batch-template = Usar um modelo
+record-batch-template-none = Nenhum
+record-template-save = Salvar como modelo…
+record-template-save-do = Salvar
+record-template-done = Modelo salvo.
+record-template-replace = Trocar pelo desta mudança
+record-template-taken = Já existe o modelo “{ $name }”. { $change } { $who }
+record-template-taken-other = Outro modelo já tem este nome.
+record-template-bad-name = O nome tem entre 1 e 100 caracteres.
+record-template-gone = Este modelo não existe mais. Alguém o apagou.
+record-template-moved = Alguém mudou este modelo depois que você abriu a página. Nada foi salvo, e a página mostra o que está lá agora.
+record-templates-title = Modelos de mudança
+record-templates-hint = Um modelo guarda uma mudança para usar de novo com outros registros. Os registros são escolhidos a cada vez, e a prévia vem antes.
+record-templates-found = { $count ->
+    [0] Nenhum modelo ainda. Salve um embaixo da prévia de uma mudança.
+    [one] { $count } modelo
+   *[other] { $count } modelos
+}
+record-templates-name = Nome
+record-templates-saved = Salvo
+record-templates-who = Por { $who }, em { $when }
+record-templates-manage = Renomear ou apagar
+record-templates-rename = Renomear
+record-templates-delete = Apagar…
+record-templates-delete-about = As mudanças já feitas com ele continuam como estão.
+record-templates-delete-confirm = Apagar o modelo
 record-batches-title = Mudanças em muitos registros
 record-batches-hint = Cada lote tem um número, que aparece também no histórico dos registros. Abra um para ver o que ele fez, ou para desfazer.
 record-batches-found = { $count ->
@@ -7826,6 +7969,8 @@ history-merged = Fundidos: { $absorbed } em { $kept }
 history-merge-undone = Desfez uma fusão de registros
 history-in-batch = Alterado no lote { $batch }
 history-batch-undone = Desfez o lote { $batch }
+history-number-kept = Marcou o número de chamada como escolha da biblioteca
+history-number-not-kept = Tirou a marca de número de chamada escolhido pela biblioteca
 history-told-apart = Marcado como registro diferente
 history-listed-again = Voltou à lista de possíveis duplicados
 history-items-purged = Exemplares apagados para sempre da lixeira: { $items }
@@ -9454,6 +9599,10 @@ bin-period-past = { $count ->
     [one] 1 linha já passou do prazo.
    *[other] { $count } linhas já passaram do prazo.
 }
+bin-period-batches = { $count ->
+    [one] 1 mudança em muitos registros também passou do prazo.
+   *[other] { $count } mudanças em muitos registros também passaram do prazo.
+}
 bin-period-change = Mudar o prazo
 bin-period-kept-then-purged = Guardado na lixeira e depois apagado para sempre sozinho: { $value }.
 choice-bin-auto-purge = Apagar para sempre, sozinho, o que passou do prazo?
@@ -9475,6 +9624,14 @@ bin-past-slice = Vão { $count } de cada vez, das mais antigas para as mais nova
 bin-past-description-only = { $count ->
     [one] 1 outra linha foi apagada antes de existir a lixeira, só tem a descrição e fica.
    *[other] { $count } outras linhas foram apagadas antes de existir a lixeira, só têm a descrição e ficam.
+}
+bin-past-batches = { $count ->
+    [one] 1 mudança em muitos registros também passou do prazo. Depois disto ela não pode mais ser desfeita; os registros ficam como estão.
+   *[other] { $count } mudanças em muitos registros também passaram do prazo. Depois disto elas não podem mais ser desfeitas; os registros ficam como estão.
+}
+bin-past-emptied = { $count ->
+    [one] 1 mudança em muitos registros não pode mais ser desfeita.
+   *[other] { $count } mudanças em muitos registros não podem mais ser desfeitas.
 }
 bin-past-needed = { $count ->
     [one] 1 linha ficou, porque outra da lixeira precisa dela. Abra-a pela lista para ver qual.
@@ -10373,6 +10530,13 @@ assistant-report-ready = Relatório pronto: pegue a sua cópia na página que ab
 assistant-report-blank = você responde na página
 assistant-report-open = Abrir o relatório
 assistant-report-not-run = Nada foi rodado. Confira as respostas e rode na página dele.
+assistant-new-report = Relatório novo, preparado pelo assistente
+assistant-new-report-lists = Cada linha é um registro de: { $rows }
+assistant-new-report-adds = Cada linha soma vários registros de: { $rows }
+assistant-new-report-shows = Mostra
+assistant-new-report-asks = Pergunta a cada vez
+assistant-new-report-open = Abrir no editor
+assistant-new-report-not-saved = Nada foi salvo nem rodado. Confira os blocos, principalmente as condições, antes de usar.
 assistant-empty = Escreva uma pergunta.
 assistant-too-long = A pergunta está longa demais. Ela pode ter até { $limit } caracteres.
 assistant-busy = A pergunta anterior ainda está sendo respondida. Espere terminar.
@@ -10511,7 +10675,7 @@ ai-center-key-removed = A chave da biblioteca foi apagada, e a IA dela está des
 ai-use-conversation = Conversa
 ai-use-photos = Leitura de fotografias
 ai-use-suggestions = Sugestões de catalogação
-ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. Quando ela pede um relatório, envia os nomes dos relatórios que ela pode abrir e do que cada um mostra e pergunta, com listas curtas de escolha, como a das unidades, e nunca uma linha de um relatório. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
+ai-sends-conversation = Envia o que a pessoa da equipe perguntar, as fichas, os nomes e os assuntos do acervo encontrados para a pergunta e, quando ela pergunta isso, quantos arquivos digitais uma ficha tem e quantas tarefas esperam no balcão. Quando ela pede um relatório, envia os nomes dos relatórios que ela pode abrir e do que cada um mostra e pergunta, com listas curtas de escolha, como a das unidades, e nunca uma linha de um relatório. Quando ela pede um relatório novo, escreve o relatório para ela conferir no editor e envia os nomes do que um relatório pode ter. A pedido, prepara a mudança de um campo, mais assuntos para uma ficha, a correção de um nome ou a publicação de arquivos digitais, que só o botão de quem pode catalogar faz. A conversa não fica guardada.
 ai-sends-photos = Envia as imagens do livro que o catalogador escolher, de páginas ou capas.
 ai-sends-suggestions = Envia o ISBN e os nomes dos campos que faltam, quando o catalogador pede durante a revisão de uma fotografia.
 ai-proof-no-model = Sem modelo, este uso fica desligado.
@@ -13598,6 +13762,20 @@ call-audit-failed = A leitura não respondeu. “Ler todo o resto” continua da
 call-audit-changed = Um perfil ou uma tabela de autor mudou durante a leitura, então estes números misturam duas regras. Use “Comparar” para começar de novo.
 call-audit-more = A página mostra os primeiros {"{"}max{"}"} exemplares. O arquivo tem todos.
 call-audit-download-whole = Baixar todos os exemplares com este resultado (CSV)
+call-audit-kept = Mantido pela biblioteca
+call-kept-keep = Manter estes números
+call-kept-release = Deixar de manter
+call-kept-hint = Marque os exemplares cujo número a biblioteca escolheu, mesmo que o perfil dê outro. Uma alteração de muitos exemplares deixa o número mantido como está. A marca acaba quando alguém dá outro número ao exemplar.
+call-kept-pick-all = Marcar todos os exemplares mostrados
+call-kept-open = Abrir os marcados como lista
+call-kept-open-hint = Na lista você pode marcar os números que a biblioteca mantém.
+call-kept-done = Números mantidos a partir de agora: { $count }.
+call-kept-undone = Números que deixaram de ser mantidos: { $count }.
+call-kept-already = Já estavam assim: { $count }.
+call-kept-other = Alterados ou apagados depois que a página abriu, e deixados como estão: { $count }.
+call-kept-empty = Sem número de chamada para manter: { $count }.
+call-kept-none = Marque ao menos um exemplar com número de chamada.
+call-kept-failed = Não foi possível marcar os números. Nada mudou. Tente de novo.
 item-batches-change = Alterar estes exemplares
 item-batches-change-hint = Cada campo começa em "Sem alteração". Escolha um valor, ou Limpar para esvaziá-lo. Cada exemplar é conferido sozinho: o que falhar é apontado e os outros mudam.
 item-batches-keep = Sem alteração
