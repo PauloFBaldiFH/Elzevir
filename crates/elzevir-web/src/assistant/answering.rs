@@ -10,8 +10,8 @@ use elzevir_app::assistant::guide::{DeskCounts, Place};
 use elzevir_app::assistant::tools::{Tool, Toolbox};
 use elzevir_app::assistant::{
     Call, ItemSide, NoAnswer, OnScreen, PatronSide, Progress, Ran, RecordLine, RecordShown,
-    References, ReportShown, ReportSide, RunTools, SearchShown, Shown, TURNS_SENT, ToolsFailure,
-    Turn, about, answer, cited,
+    References, ReportPrepared, ReportShown, ReportSide, RunTools, SearchShown, Shown, TURNS_SENT,
+    ToolsFailure, Turn, about, answer, cited,
 };
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::staff::{Permission, StaffIdentity};
@@ -31,7 +31,7 @@ use crate::catalog::count_key;
 use crate::circulation::{desk_at, now};
 use crate::hub_pages::desk_counts;
 use crate::patrons::shown as shown_day;
-use crate::report_studio::{Shelf, assistant_card};
+use crate::report_studio::{Shelf, assistant_card, assistant_new_card};
 use crate::session::ActiveSession;
 use crate::staff_bar::waits_holds;
 use crate::{AppState, facets};
@@ -169,6 +169,7 @@ impl RunTools for Tools {
                     reports: studio.as_ref().map(|shelf| ReportSide {
                         shelf,
                         today: now.date(),
+                        permissions: &session.identity.permissions,
                     }),
                 }
                 .run(&mut references, calls)
@@ -389,12 +390,14 @@ fn draw(
         | Shown::Edit(_)
         | Shown::Name(_)
         | Shown::Deposit(_)
-        | Shown::Report(_) => Vec::new(),
+        | Shown::Report(_)
+        | Shown::NewReport(_) => Vec::new(),
     });
     let mut records = talk.remember(lines, &cited.records);
     // An answer about the system is not about what a search found on the way.
     let reports = opened(&turn.shown);
-    if records.is_empty() && cited.places.is_empty() && reports.is_empty() {
+    let new = prepared(&turn.shown);
+    if records.is_empty() && cited.places.is_empty() && reports.is_empty() && new.is_none() {
         records = turn.shown.iter().rev().find_map(found).unwrap_or_default();
     }
     // Without the names a filter shows its number, so better no list of filters at all.
@@ -417,6 +420,7 @@ fn draw(
             .map(place)
             .collect(),
         reports: reports.iter().map(|one| assistant_card(t, one)).collect(),
+        new_report: new.map(|one| assistant_new_card(t, one)),
         searches: searches.collect(),
         ..blank
     }
@@ -432,6 +436,14 @@ fn opened(shown: &[Shown]) -> Vec<ReportShown> {
         }
     }
     reports
+}
+
+/// The new report of a turn, as it was last written.
+fn prepared(shown: &[Shown]) -> Option<&ReportPrepared> {
+    shown.iter().rev().find_map(|one| match one {
+        Shown::NewReport(report) => Some(&**report),
+        _ => None,
+    })
 }
 
 fn place(place: Place) -> AssistantPlace {
@@ -452,7 +464,8 @@ fn found(shown: &Shown) -> Option<Vec<RecordLine>> {
         | Shown::Edit(_)
         | Shown::Name(_)
         | Shown::Deposit(_)
-        | Shown::Report(_) => None,
+        | Shown::Report(_)
+        | Shown::NewReport(_) => None,
     }
 }
 

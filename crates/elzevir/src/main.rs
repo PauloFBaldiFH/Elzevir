@@ -1332,6 +1332,16 @@ fn serve(settings: &server_config::Settings) -> Result<(), String> {
     serve_controlled(settings, &shutdown::Control::default(), || Ok(()))
 }
 
+/// The library's list of servers records are copied from.
+fn source_servers(
+    store: &Arc<ElzevirStore>,
+    data_dir: &Path,
+    loaded: &config::Loaded,
+) -> Result<Arc<source_directory::Directory>, String> {
+    let (zone, file) = (loaded.time_zone.clone(), loaded.draft_sources.clone());
+    source_directory::Directory::open(Arc::clone(store) as _, data_dir, zone, file).map(Arc::new)
+}
+
 fn serve_controlled(
     settings: &server_config::Settings,
     control: &shutdown::Control,
@@ -1377,9 +1387,7 @@ fn serve_controlled(
             },
             Arc::clone(&probe),
         )?;
-        let file = loaded.draft_sources.clone();
-        let sources = source_directory::Directory::open(Arc::clone(&store) as _, data_dir, file)?;
-        let sources = Arc::new(sources);
+        let sources = source_servers(&store, data_dir, &loaded)?;
         let background = Background::from(&loaded);
         let catalog = public_catalog(&store, settings);
         let (oai, sru) = public_services(&loaded, &catalog, &index, &instance);

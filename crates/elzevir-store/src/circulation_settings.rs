@@ -868,6 +868,70 @@ pub(crate) fn add_block_columns(connection: &Connection) -> rusqlite::Result<()>
     add_missing(connection, &BLOCK_COLUMNS)
 }
 
+/// Closed days in the pickup of a hold (migration 317; policy-choices.md, item 43), empty at first.
+const HOLD_CLOSED_DAYS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "pickup_skips_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN pickup_skips_closed_days INTEGER
+             CHECK (pickup_skips_closed_days IN (0, 1))",
+    ),
+    (
+        "expire_holds_on_closed_days",
+        "ALTER TABLE circulation_settings ADD COLUMN expire_holds_on_closed_days INTEGER
+             CHECK (expire_holds_on_closed_days IN (0, 1))",
+    ),
+];
+
+/// Migration 317: adds the columns of the choices above.
+pub(crate) fn add_hold_closed_days_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &HOLD_CLOSED_DAYS_COLUMNS)
+}
+
+/// The end of an overdue restriction and the automatic renewal of who owes (migration 317; policy-choices.md, item 44), empty at first.
+const OVERDUE_ENDS_COLUMNS: [(&str, &str); 2] = [
+    (
+        "debt_blocks_automatic_renewal",
+        "ALTER TABLE circulation_settings ADD COLUMN debt_blocks_automatic_renewal INTEGER
+             CHECK (debt_blocks_automatic_renewal IN (0, 1))",
+    ),
+    (
+        "overdue_restriction_end",
+        "ALTER TABLE circulation_settings ADD COLUMN overdue_restriction_end TEXT
+             CHECK (overdue_restriction_end IN
+                 ('no', 'when_no_overdue', 'when_no_overdue_causing_debarment'))",
+    ),
+];
+
+/// Migration 317: adds the columns of the choices above.
+pub(crate) fn add_overdue_ends_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &OVERDUE_ENDS_COLUMNS)
+}
+
+/// Renewing a loan whose holds other copies can fill (migration 317; policy-choices.md, item 45), empty at first.
+const RENEW_WITH_COPIES_COLUMNS: [(&str, &str); 1] = [(
+    "renew_when_copies_fill_holds",
+    "ALTER TABLE circulation_settings ADD COLUMN renew_when_copies_fill_holds INTEGER
+             CHECK (renew_when_copies_fill_holds IN (0, 1))",
+)];
+
+/// Migration 317: adds the columns of the choices above.
+pub(crate) fn add_renew_with_copies_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &RENEW_WITH_COPIES_COLUMNS)
+}
+
+/// What keeps an Item from being withdrawn (migration 317; policy-choices.md, item 46), empty
+/// at first.
+const BLOCK_WITHDRAWING_COLUMNS: [(&str, &str); 1] = [(
+    "block_withdrawing_when",
+    "ALTER TABLE circulation_settings ADD COLUMN block_withdrawing_when TEXT
+         CHECK (length(block_withdrawing_when) <= 64)",
+)];
+
+/// Migration 317: adds the column of the choice above.
+pub(crate) fn add_block_withdrawing_columns(connection: &Connection) -> rusqlite::Result<()> {
+    add_missing(connection, &BLOCK_WITHDRAWING_COLUMNS)
+}
+
 /// Adds each of `columns` that `circulation_settings` lacks.
 fn add_missing(connection: &Connection, columns: &[(&str, &str)]) -> rusqlite::Result<()> {
     for (column, sql) in columns.iter().copied() {
@@ -922,6 +986,7 @@ const fn kept_column(choice: ChoiceKey) -> &'static str {
 }
 
 /// The column that holds the choice in its domain's row.
+#[expect(clippy::too_many_lines, reason = "one match arm per choice")]
 const fn column(choice: ChoiceKey) -> &'static str {
     match choice {
         ChoiceKey::ReturnBeforeExpiry => "return_before_expiry",
@@ -945,6 +1010,12 @@ const fn column(choice: ChoiceKey) -> &'static str {
         ChoiceKey::FillHoldsAtCheckin => "fill_holds_at_checkin",
         ChoiceKey::HoldsOnDamagedItems => "holds_on_damaged_items",
         ChoiceKey::HoldsOnOwnLoans => "holds_on_own_loans",
+        ChoiceKey::PickupSkipsClosedDays => "pickup_skips_closed_days",
+        ChoiceKey::ExpireHoldsOnClosedDays => "expire_holds_on_closed_days",
+        ChoiceKey::DebtBlocksAutomaticRenewal => "debt_blocks_automatic_renewal",
+        ChoiceKey::RenewWhenCopiesFillHolds => "renew_when_copies_fill_holds",
+        ChoiceKey::BlockWithdrawingWhen => "block_withdrawing_when",
+        ChoiceKey::OverdueRestrictionEnd => "overdue_restriction_end",
         ChoiceKey::PatronDetails => "patron_details",
         ChoiceKey::ApproveDetails => "approve_details",
         ChoiceKey::PasswordChange => "password_change",

@@ -583,7 +583,11 @@ pub trait LoanDesk: Send + Sync {
     /// # Errors
     ///
     /// Returns [`CirculationDeskError::Unavailable`] when the store cannot be read.
-    fn loans_held_by_others(&self, patron: PatronId) -> Result<Vec<ItemId>, CirculationDeskError>;
+    fn loans_held_by_others(
+        &self,
+        patron: PatronId,
+        now: &Zoned,
+    ) -> Result<Vec<ItemId>, CirculationDeskError>;
 
     /// The patron's loan of the Item with `barcode`, when it was made so shortly before
     /// `now` that reading the Item again repeats that checkout

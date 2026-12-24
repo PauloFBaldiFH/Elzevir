@@ -25,7 +25,7 @@ mod templates;
 mod transfer;
 mod vocabulary;
 
-pub(crate) use assisted::{Shelf, card as assistant_card};
+pub(crate) use assisted::{Shelf, card as assistant_card, new_card as assistant_new_card};
 
 use std::sync::Arc;
 

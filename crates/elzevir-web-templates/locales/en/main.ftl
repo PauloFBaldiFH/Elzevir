@@ -1944,6 +1944,11 @@ draft-search-ended = Search finished: { $answered } of { $asked } { $asked ->
     [one] server
    *[other] servers
 } answered.
+draft-search-left = { $servers ->
+    [one] 1 server was left out: its line says why.
+   *[other] { $servers } servers were left out: each line says why.
+}
+draft-search-network = The library’s network may be the reason, because most of the servers could not even be reached. Next step: check the Internet connection and search again.
 draft-search-silent = Next step: use the answers that came, or search again later. If a server stays silent, tell whoever looks after the list of servers.
 draft-failed = The search did not reach the server.
 draft-found = { $total ->
@@ -1958,6 +1963,14 @@ draft-broken = No response: the server closed the connection.
 draft-slow-name = No response: the server’s name was not found in { $limit } s.
 draft-slow-connection = No response: the connection did not open in { $limit } s.
 draft-slow-answer = No response: the answer did not come in { $limit } s.
+draft-paused-failures = Not asked: it did not answer several times.
+draft-paused-blocked = Not asked: the server blocks this program.
+draft-paused-less = Not asked: the server asked for fewer requests.
+draft-again-minutes = A search asks it again in { $minutes } min.
+draft-again-hours = A search asks it again in { $hours } h.
+draft-wrong-address = Not asked: no computer on the network has the server’s name. Whoever looks after the list of servers has to correct the address.
+draft-wrong-port = Not asked: nothing answers on the server’s port. Whoever looks after the list of servers has to correct it.
+draft-wrong-certificate = Not asked: the server’s certificate is not valid. Whoever looks after the list of servers has to check the address.
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
 draft-missing = Records the server did not send:
@@ -2953,6 +2966,8 @@ choice-checkout-debt-limit = Above what debt can a patron not borrow?
 choice-checkout-debt-limit-search = debt, checkout, borrow, limit, ceiling, owes, charges, desk, self-check, noissuescharge
 choice-renewal-debt-limit = Above what balance can a patron not renew?
 choice-renewal-debt-limit-search = debt, renewal, renew, limit, ceiling, owes, balance, fines, FineNoRenewals
+choice-debt-blocks-automatic-renewal = Does the automatic renewal refuse, before anything else, the loans of whoever owes more than the renewal limit? With "Yes" and no renewal limit, any debt refuses them. With "No", the limit still applies, after the date and the number of renewals.
+choice-debt-blocks-automatic-renewal-search = debt, fine, owes, limit, automatic, renewal, renew, block, FineNoRenewalsBlockAutoRenew
 choice-hold-debt-limit = Above what debt can a patron not place holds in the OPAC and the API?
 choice-hold-debt-limit-search = debt, hold, limit, ceiling, owes, balance, OPAC, maxoutstanding
 choice-overdue-fine-cap = What is the most a patron may owe in overdue fines at one time?
@@ -3012,6 +3027,10 @@ choice-block-withdrawn-returns = Does the desk refuse the return of an item with
 choice-block-withdrawn-returns-search = withdrawn, return, item, block, desk, matrix, BlockReturnOfWithdrawnItems
 choice-block-lost-returns = Does the desk refuse the return of an item marked as lost, leaving it lost and on loan? With "No", it is returned and found, and the refund rule applies.
 choice-block-lost-returns-search = lost, found, return, refund, item, block, desk, matrix, BlockReturnOfLostItems
+choice-block-withdrawing-when = When may an item not be withdrawn from the collection? With nothing marked, an item is withdrawn even on loan or on its way to another branch.
+choice-block-withdrawing-when-search = withdraw, withdrawn, item, loan, transit, transfer, block, status, matrix, PreventWithdrawingItemsStatus
+choice-block-withdrawing-when-checkedout = While it is on loan
+choice-block-withdrawing-when-intransit = While it is in transit to another branch
 choice-overdues-block-renewing = When a patron has overdue loans, which renewals are refused? An account with the Desk exceptions permission can still renew, giving a reason.
 choice-overdues-block-renewing-search = overdue, late, renewal, renew, block, matrix, OverduesBlockRenewing
 choice-overdues-block-renewing-allow = None: overdue loans do not stop a renewal
@@ -3024,6 +3043,11 @@ choice-preview-patrons-without-address = { $patrons ->
     [one] 1 patron asked for notices and has no address for one of them: their next notice blocks them. Nobody is blocked for notices that failed before.
    *[other] { $patrons } patrons asked for notices and have no address for one of them: their next notice blocks them. Nobody is blocked for notices that failed before.
 }
+choice-overdue-restriction-end = When does the suspension an overdue notice made end by itself?
+choice-overdue-restriction-end-search = suspended, suspension, overdue, late, notice, restriction, return, lift, end, AutoRemoveOverduesRestrictions
+choice-overdue-restriction-end-no = It does not: the staff end it
+choice-overdue-restriction-end-when_no_overdue = When an item comes back and the patron has nothing else overdue
+choice-overdue-restriction-end-when_no_overdue_causing_debarment = When an item comes back and nothing left is late enough for a notice that suspends
 choice-group-closed-days = Closed days
 choice-fines-calendar = Do the days the library is closed count toward an overdue fine?
 choice-fines-calendar-search = closed, holiday, calendar, fine, overdue, days, finesCalendar
@@ -3033,6 +3057,10 @@ choice-fines-include-grace-period = Once a loan is past the grace period, does t
 choice-fines-include-grace-period-search = grace, fine, overdue, days, FinesIncludeGracePeriod
 choice-charge-fines-on-closed-days = Does the daily fines run charge on the days the library is closed? A late return always charges its fine.
 choice-charge-fines-on-closed-days-search = closed, holiday, fine, daily, run, charge, ChargeFinesOnClosedDays
+choice-pickup-skips-closed-days = Do the days the branch is closed stay out of the days a hold waits to be picked up?
+choice-pickup-skips-closed-days-search = closed, holiday, hold, pickup, waiting, shelf, days, period, ExcludeHolidaysFromMaxPickUpDelay
+choice-expire-holds-on-closed-days = Is a hold past its last day cancelled on a day its branch is closed? With "No", it waits for the next open day.
+choice-expire-holds-on-closed-days-search = closed, holiday, hold, expire, cancel, pickup, waiting, last day, ExpireReservesOnHolidays
 choice-suspensions-calendar = Do the days the library is closed count toward the days of a suspension for lateness?
 choice-suspensions-calendar-search = closed, holiday, calendar, suspension, late, days, SuspensionsCalendar
 choice-suspensions-calendar-noSuspensionsWhenClosed = No: a suspension ends after its number of open days
@@ -3139,6 +3167,8 @@ choice-holds-on-damaged-items = May a damaged item be held and fill a hold? With
 choice-holds-on-damaged-items-search = hold, damaged, broken, repair, status, item, AllowHoldsOnDamagedItems
 choice-holds-on-own-loans = May a patron hold a title they already have on loan? With "No", they return it first.
 choice-holds-on-own-loans-search = hold, loan, same, title, again, queue, AllowHoldsOnPatronsPossessions
+choice-renew-when-copies-fill-holds = Can a loan be renewed when other copies on the shelf are enough for everyone waiting for the title? With "No", any hold the item could fill stops the renewal.
+choice-renew-when-copies-fill-holds-search = hold, renewal, renew, copies, copy, shelf, queue, waiting, automatic, AllowRenewalIfOtherItemsAvailable
 choice-group-enrolment = Enrolment
 choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
 choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
@@ -3405,6 +3435,8 @@ block-matrix-overdue-checkout = Lending to a patron with overdue loans
 block-matrix-restricted-renewal = Renewing for a suspended patron
 block-matrix-withdrawn-return = Returning an item withdrawn from the collection
 block-matrix-lost-return = Returning an item marked as lost
+block-matrix-withdraw-on-loan = Withdrawing an item that is on loan
+block-matrix-withdraw-in-transit = Withdrawing an item in transit to another branch
 block-matrix-answer-blocks = Blocks
 block-matrix-answer-needs-exception = Needs an exception
 block-matrix-answer-asks-to-confirm = Asks to confirm
@@ -5521,6 +5553,8 @@ trail-catalog-merge-instances = Merged with another record
 trail-catalog-undo-merge = Undid a merge of records
 trail-catalog-open-batch = Opened a batch of records
 trail-catalog-change-batch = Changed in a batch
+trail-catalog-apply-call-batch = Call number changed in batch { $batch }
+trail-catalog-undo-call-batch = Batch { $batch } undone: the call number it had before is back
 trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
@@ -6523,6 +6557,10 @@ loan-notes-marked = { $count ->
 }
 loan-notes-error-none = Choose at least one note.
 loan-notes-error-too-many = Choose at most 100 notes at once.
+hub-pending-claimed-items = { $count ->
+    [one] 1 book to look for that a patron says was returned
+   *[other] { $count } books to look for that patrons say were returned
+}
 hub-pending-loan-notes = { $count ->
     [one] 1 patron’s note on a loan not seen
    *[other] { $count } patrons’ notes on loans not seen
@@ -6998,6 +7036,17 @@ return-claims-opened = Claim recorded. Look for the book on the shelf.
 return-claims-given-up = The book was given up as lost.
 return-claims-withdrawn = Claim withdrawn. The loan goes on as before.
 return-claims-brought = Recorded that the patron brought the book.
+claims-list-title = Books to look for that patrons say they returned
+claims-list-intro = Books on loan that a patron says are already back. They are in the order of the shelves, and no patron is named.
+claims-list-intro-branch = Books on loan that a patron says are already back, and that should be at { $branch }. They are in the order of the shelves, and no patron is named. To see another branch, change it in the header.
+claims-list-next = When you find one, check it in: that settles the claim and leaves the list. One seen in an inventory leaves it too.
+claims-list-empty = No book to look for.
+claims-list-range = Books { $first } to { $last } of { $total }.
+claims-list-location = Location
+claims-list-call-number = Call number
+claims-list-made = Claimed on
+claims-list-no-location = No location
+claims-list-no-call-number = No call number
 return-claim-error-loan = This patron no longer has this loan. Open the record again to see it as it is now.
 return-claim-error-claimed = This loan already has a claim that the item was returned.
 return-claim-error-note = A note has at most 1,000 characters.
@@ -7009,6 +7058,8 @@ item-status-error-stale = Someone changed this status meanwhile; check it and tr
 item-status-error-number = Choose a status from the list.
 item-status-error-label = A name has 1 to 80 characters.
 item-status-error-taken = Another number of this status has this name.
+item-status-error-withdraw-on-loan = This item is on loan, and the library chose not to withdraw items on loan. Next: take the item back, then withdraw it, or change the choice under Administration.
+item-status-error-withdraw-in-transit = This item is on its way to another branch, and the library chose not to withdraw items in transit. Next: check the item in where it arrives, then withdraw it, or change the choice under Administration.
 status-names-title = Status names
 status-names-hint = Name the numbers your library uses for each status. A number without a name shows the generic name.
 status-names-number = Number
@@ -10679,6 +10730,13 @@ assistant-report-ready = Ready report: take your copy on the page that opens
 assistant-report-blank = you answer it on the page
 assistant-report-open = Open the report
 assistant-report-not-run = Nothing was run. Check the answers and run it on its page.
+assistant-new-report = New report, prepared by the assistant
+assistant-new-report-lists = Each line is one: { $rows }
+assistant-new-report-adds = Each line adds up several: { $rows }
+assistant-new-report-shows = Shows
+assistant-new-report-asks = Asks each time
+assistant-new-report-open = Open in the editor
+assistant-new-report-not-saved = Nothing was saved or run. Check the blocks, above all the conditions, before you use it.
 assistant-empty = Write a question.
 assistant-too-long = The question is too long. It can have up to { $limit } characters.
 assistant-busy = The previous question is still being answered. Wait for it to finish.
@@ -10817,7 +10875,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When they ask for a report, sends the names of the reports they may open and of what each one shows and asks, with short lists to choose from, such as the branches, and never a line of a report. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When they ask for a report, sends the names of the reports they may open and of what each one shows and asks, with short lists to choose from, such as the branches, and never a line of a report. When they ask for a new one, it writes the report and leaves it in the editor for them to review, and sends the names of what a report can be made of. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
 ai-sends-photos = Sends the images of the book that the cataloger chooses, of its pages or covers.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
