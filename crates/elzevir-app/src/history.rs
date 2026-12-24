@@ -102,7 +102,9 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         CatalogOutput::Merged(merged) => merged.entities(),
         CatalogOutput::Unmerged(unmerged) => unmerged.entities(),
         CatalogOutput::Batch(slice) => slice.changed.clone(),
-        CatalogOutput::CallNumbers(_) | CatalogOutput::NumbersKept(_) => each_numbered(output),
+        CatalogOutput::CallNumbers(_)
+        | CatalogOutput::NumbersKept(_)
+        | CatalogOutput::LabelsTold(_) => each_numbered(output),
         // Everything that went, and the block above that stayed (record-bin.md, item 31).
         CatalogOutput::BlockDeleted(deleted) => deleted
             .entities()
@@ -140,7 +142,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
     }
 }
 
-/// The records of the Items whose call number, or its mark, changed.
+/// The records of the Items whose call number, its mark or its label changed.
 fn each_numbered(output: &CatalogOutput) -> Vec<EntityRef> {
     let items = crate::call_batches::items_of(output);
     each_instance(items.iter().map(|(_, record)| *record))
@@ -344,6 +346,9 @@ pub enum Change {
     /// It marked the call number of an Item as chosen by the library, or took the mark away
     /// (docs/specs/catalog/call-number.md, section 44).
     NumberKept(bool),
+    /// It says how the spine label of an Item stands
+    /// (docs/specs/catalog/call-number.md, section 46).
+    LabelTold(crate::spine_labels::LabelNews),
     /// It undid a merge of authorities (docs/specs/catalog/authority-merge.md, item 62).
     AuthorityMergeUndone,
     /// It said that records with a number in common are not one
@@ -490,6 +495,7 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::Batch(command) => batched(command),
         CatalogCommand::CallNumbers(command) => numbered(command),
         CatalogCommand::KeepNumbers(command) => Change::NumberKept(command.keep),
+        CatalogCommand::TellLabels(command) => Change::LabelTold(command.news),
         CatalogCommand::UndoAuthorityMerge(_) => Change::AuthorityMergeUndone,
         CatalogCommand::TellApart(told) => match told {
             TellApart::From { .. } => Change::ToldApart,

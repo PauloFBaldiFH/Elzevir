@@ -153,6 +153,8 @@ struct DraftSourceEntry {
     login: Option<String>,
     /// Whether it asks for a password, which is typed on the screen and never here.
     needs_password: Option<bool>,
+    /// Whether it is on the library's own network (item 22).
+    own_network: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -242,6 +244,7 @@ impl DraftSourceEntry {
                     PasswordState::None
                 },
             },
+            own_network: self.own_network.unwrap_or_default(),
         }
         .checked()
         .map_err(|problem| problem.to_string())

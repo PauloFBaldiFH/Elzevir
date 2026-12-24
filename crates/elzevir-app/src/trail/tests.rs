@@ -338,6 +338,7 @@ fn server(name: &str) -> crate::source_servers::ServerEntry {
         country: None,
         state: s::ServerState::InUse,
         login: s::ServerLogin::default(),
+        own_network: false,
     }
 }
 
@@ -417,6 +418,20 @@ fn a_change_of_a_server_says_what_it_was_and_became() {
         What::Changed(vec![PartChange {
             part: Part::Server(ServerPart::Attributes),
             values: None,
+        }])
+    );
+    let mut inside = server("Exemplo");
+    inside.own_network = true;
+    let inside = command(ServerCommand::Edit {
+        id: ServerId(7),
+        row_version: 3,
+        entry: Box::new(inside),
+    });
+    assert_eq!(
+        describe(&entry(4, &inside), Some(&entry(1, &added))),
+        What::Changed(vec![PartChange {
+            part: Part::Server(ServerPart::OwnNetwork),
+            values: Some(("false".to_owned(), "true".to_owned())),
         }])
     );
     let hidden = command(ServerCommand::SetState {

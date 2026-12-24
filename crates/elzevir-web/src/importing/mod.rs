@@ -1491,6 +1491,7 @@ async fn result(
             [(header::CONTENT_DISPOSITION, "attachment; filename=\"elzevir-import.json\"")],
             Json(serde_json::json!({
                 "receipt": result.receipt, "refusals": result.refusals, "removed": result.error.is_none(),
+                "import": result.import,
             })),
         ).into_response();
     }
@@ -1523,6 +1524,9 @@ async fn result(
         })
         .collect();
     let page = ImportReceipt {
+        import: result
+            .import
+            .map(|import| t.get_with("import-numbered", "number", &import.0.to_string())),
         download: format!("{ROOT}/{id}/resultado?download=true"),
         counts,
         refusals,

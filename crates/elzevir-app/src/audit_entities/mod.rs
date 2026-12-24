@@ -534,13 +534,16 @@ fn catalog(command: &CatalogCommand, output: &CatalogOutput) -> Touched {
         | CatalogCommand::MergeWorks(_)
         | CatalogCommand::MergeHubs(_)
         | CatalogCommand::Batch(_)
+        | CatalogCommand::Import(_)
         | CatalogCommand::HubToSeries(_) => records,
         // Each saved row is in its Item's History too (history.md, section 6).
         CatalogCommand::SaveItems(_) => records.ids(E::Item, saved_items(output)),
         CatalogCommand::DeleteItems(_) | CatalogCommand::ChangeItemList(_) => {
             records.ids(E::Item, items_changed(output))
         }
-        CatalogCommand::CallNumbers(_) | CatalogCommand::KeepNumbers(_) => {
+        CatalogCommand::CallNumbers(_)
+        | CatalogCommand::KeepNumbers(_)
+        | CatalogCommand::TellLabels(_) => {
             let items = crate::call_batches::items_of(output);
             records.ids(E::Item, items.iter().map(|(item, _)| item.0))
         }
@@ -657,6 +660,7 @@ fn patrons(command: &PatronCommand, output: &PatronOutput) -> Touched {
         | PatronCommand::ForgetOwnHistory { patron: id, .. }
         | PatronCommand::SetDueNotices { patron: id, .. }
         | PatronCommand::SetAutoRenew { patron: id, .. }
+        | PatronCommand::SetNoticeLanguage { patron: id, .. }
         | PatronCommand::SetGuarantorView { patron: id, .. } => patron(id.0),
         PatronCommand::ViewWaitingHolds { patrons, .. }
         | PatronCommand::ViewHoldQueue { patrons, .. }
@@ -857,6 +861,7 @@ fn own_hold(patron: PatronId, hold: HoldId) -> Touched {
         .or(Untouched::Run)
 }
 
+#[expect(clippy::too_many_lines, reason = "one arm for each command")]
 fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touched {
     use AuditEntity as E;
     match command {
@@ -883,6 +888,15 @@ fn circulation(command: &CirculationCommand, output: &CirculationOutput) -> Touc
         CirculationCommand::ReduceCharge(request) => accounts::reduced(request, output),
         CirculationCommand::UseCredits(request) => accounts::credits_used(request, output),
         CirculationCommand::SetItemStatus(change) => one(E::Item, change.item.0),
+        CirculationCommand::NotOnShelf(asked) => {
+            let ended =
+                as_variant!(output, CirculationOutput::NotOnShelf).and_then(|done| done.ended);
+            Touches::default()
+                .id(E::Item, asked.item.0)
+                .maybe(E::Hold, ended.map(|(hold, _)| hold.0))
+                .maybe(E::Patron, ended.map(|(_, patron)| patron.0))
+                .or(Untouched::Run)
+        }
         CirculationCommand::ReturnClaim(command) => {
             let (patron, item) = command.about();
             Touches::default()

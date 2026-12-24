@@ -1359,6 +1359,22 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_long_overdue_column`,
     // `circulation_settings::add_barcode_filter_column`.
     "",
+    // 326: the changes refused by a full write queue, by day (system-health.md, item 14).
+    include_str!("write_refusals.sql"),
+    // 327: the language of each patron's notices, a column that
+    // `notice_languages::add_patron_column` adds when missing, and the library's texts of the
+    // notices in other languages (notice-language.md, item 6).
+    include_str!("notice_languages.sql"),
+    // 328: the number of each import of records, and what it did to the catalog
+    // (undoing-an-import.md, items 1 to 13).
+    include_str!("import_register.sql"),
+    // 329: an Item not found when its hold is pulled (holds-to-pull.md), columns added by
+    // `circulation_settings::add_pull_loss_columns` when missing.
+    "SELECT 1;",
+    // 330: which of them may be on the library's own network (copy-cataloging.md, item 22).
+    include_str!("source_server_own_network.sql"),
+    // 331: the spine labels to replace after a batch (call-number.md, section 46).
+    include_str!("spine_labels.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1569,6 +1585,10 @@ const ENROLMENT_FEE_VERSION: i64 = 322;
 const SETTLED_LOSS_VERSION: i64 = 323;
 /// The migration that adds the choices about held Items, sign-ins, long overdues and scanned barcodes.
 const DESK_CHOICES_VERSION: i64 = 325;
+/// The migration of the language of the notices (W4-10).
+const NOTICE_LANGUAGES_VERSION: i64 = 327;
+/// The migration of an Item not found when its hold is pulled (W3-19).
+const PULL_LOSS_VERSION: i64 = 329;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1832,6 +1852,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         SETTLED_LOSS_VERSION => {
             crate::circulation_settings::add_settled_loss_columns(connection)?;
         }
+        PULL_LOSS_VERSION => {
+            crate::circulation_settings::add_pull_loss_columns(connection)?;
+        }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,
         DEPENDENT_VERSION => crate::circulation_settings::add_dependent_column(connection)?,
@@ -1914,6 +1937,7 @@ fn add_choice_columns(connection: &Connection, version: i64) -> Result<(), Store
             crate::circulation_settings::add_long_overdue_column(connection)?;
             crate::circulation_settings::add_barcode_filter_column(connection)?;
         }
+        NOTICE_LANGUAGES_VERSION => crate::notice_languages::add_patron_column(connection)?,
         _ => {}
     }
     Ok(())
