@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The pages of what the server does by itself (docs/specs/operations/tasks.md, items 14 to
-//! 20).
+//! 22).
 
 use askama::Template;
 
@@ -24,6 +24,17 @@ pub struct StaffTasks<'a> {
     pub rows: Vec<TaskRow>,
     /// The reports on a schedule, each with the name of a report the account opens.
     pub schedules: Vec<(Option<String>, ScheduleRow)>,
+    /// The search index, which follows each change and has no runs.
+    pub index: TaskIndex,
+}
+
+/// How the search index follows the database, in words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TaskIndex {
+    /// Whether every change is in it.
+    pub last: String,
+    /// Why it needs attention, and what to do.
+    pub behind: Option<String>,
 }
 
 /// One task, in words.

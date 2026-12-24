@@ -1,4 +1,4 @@
-{# What the server does by itself (docs/specs/operations/tasks.md, items 14 to 19). #}
+{# What the server does by itself (docs/specs/operations/tasks.md, items 14 to 22). #}
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("tasks-title") }}{% endblock %}
 {% block content %}
@@ -20,6 +20,7 @@
   {% for row in rows %}
     <tr><th scope="row"><a href="{{ row.url }}">{{ row.name }}</a><br><span class="form-hint">{{ row.about }}</span></th><td>{{ row.last }}{% if let Some(behind) = row.behind %}<br><strong class="notice-run-late">{{ behind }}</strong>{% endif %}</td><td>{{ row.next }}{% if let Some(cadence) = row.cadence %}<br><span class="form-hint">{{ cadence }}</span>{% endif %}</td><td>{% if row.can_run %}<button type="submit" name="tarefa" value="{{ row.number }}">{{ t.get("tasks-run-now") }}<span class="visually-hidden"> ({{ row.name }})</span></button>{% else if row.done_today %}<span class="muted">{{ t.get("task-done-today") }}</span>{% endif %}</td></tr>
   {% endfor %}
+    <tr><th scope="row">{{ t.get("task-index-name") }}<br><span class="form-hint">{{ t.get("task-index-about") }}</span></th><td>{{ index.last }}{% if let Some(behind) = index.behind %}<br><strong class="notice-run-late">{{ behind }}</strong>{% endif %}</td><td>{{ t.get("task-index-next") }}</td><td></td></tr>
   </tbody>
 </table>
 </form>

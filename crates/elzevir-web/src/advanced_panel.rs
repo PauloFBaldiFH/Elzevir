@@ -41,8 +41,8 @@ const GROUPS: [Facet; 14] = [
 /// (docs/specs/repository/deposit.md, stage 5, items 20 and 22).
 const REPOSITORY_GROUPS: [Facet; 2] = [Facet::DigitalCollection, Facet::FileFormat];
 
-/// The staff's own groups, after the catalog's (item 45).
-const STAFF_GROUPS: [Facet; 1] = [Facet::ItemStatus];
+/// The staff's own groups, after the catalog's (items 45 and 45a).
+const STAFF_GROUPS: [Facet; 2] = [Facet::ItemStatus, Facet::ItemSource];
 
 /// Where the staff panel's script counts (item 15).
 const STAFF_COUNT: &str = "/equipe/acervo/contagem";

@@ -446,14 +446,16 @@ impl Page {
     ) -> Response {
         let t = &state.inner.i18n;
         let now = Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
-        let naming = naming(&self.opened.running.report)
+        let report = self.opened.running.report.blocks();
+        let naming = report
+            .and_then(naming)
             .map(|(question, asked)| (question.title.clone()).unwrap_or_else(|| label(t, asked)));
         let list = list_of(self.report);
         let unsaved = sent.notice.is_some() || sent.mistakes.iter().any(Option::is_some);
         let full = changed.is_none() && self.schedules.len() >= MOST_SCHEDULES;
         let monthly = sent.field("quando") == "mes";
         let picked: Vec<_> = values(&sent.typed, "dia").collect();
-        let form = (naming.is_none() && !full).then(|| ScheduleForm {
+        let form = (report.is_some() && naming.is_none() && !full).then(|| ScheduleForm {
             action: changed.map_or_else(|| list.clone(), |id| format!("{list}/{}", id.0)),
             changes: changed.is_some(),
             name: sent.field("nome").to_owned(),
@@ -501,6 +503,7 @@ impl Page {
                 Some(question) => {
                     Some(t.get_with("report-schedule-names-somebody", "question", &question))
                 }
+                None if report.is_none() => Some(t.get("report-schedule-sql")),
                 None => full.then(|| {
                     t.get_with("report-schedule-many", "most", &MOST_SCHEDULES.to_string())
                 }),
@@ -550,8 +553,9 @@ impl Page {
         let t = &state.inner.i18n;
         let typed = sent.answers(&self.opened);
         let today = crate::patrons::today(state);
-        let read =
-            on(&self.opened.running.report, &typed, today).map(|typed| self.opened.read(t, &typed));
+        let read = (self.opened.running.report.blocks())
+            .and_then(|report| on(report, &typed, today))
+            .map(|typed| self.opened.read(t, &typed));
         match read {
             Some(Ok(_)) => {}
             Some(Err(mistakes)) => sent.mistakes = mistakes,

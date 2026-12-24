@@ -293,7 +293,7 @@ impl Caller {
             ran_on: today,
             answered: kept::answered(
                 &state.inner.i18n,
-                &asking.report,
+                asking.report.questions(),
                 &asking.offered,
                 &asking.typed,
             ),
@@ -392,13 +392,15 @@ impl Asking {
             return Err(Refused::Question(unknown.clone()));
         }
         // The same numbers and days for every language of the interface.
-        let answers = given(&report, &offered, &typed, DecimalMark::Point).map_err(|mistakes| {
-            let wrong = names
-                .iter()
-                .zip(mistakes)
-                .find(|(_, wrong)| wrong.is_some());
-            Refused::Question(wrong.map_or_else(String::new, |(name, _)| name.clone()))
-        })?;
+        let answers = given(report.questions(), &offered, &typed, DecimalMark::Point).map_err(
+            |mistakes| {
+                let wrong = names
+                    .iter()
+                    .zip(mistakes)
+                    .find(|(_, wrong)| wrong.is_some());
+                Refused::Question(wrong.map_or_else(String::new, |(name, _)| name.clone()))
+            },
+        )?;
         let asked: Vec<Vec<&str>> = (names.iter())
             .map(|name| values(&typed, name).map(str::trim).collect())
             .collect();

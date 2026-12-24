@@ -145,7 +145,8 @@ fn result(
     let t = &state.inner.i18n;
     let account = account_of(state, schedule)?;
     let writes = account.permissions.contains(&Permission::ReportStudio);
-    let draft = (Saved::Own(schedule.report_id).load(reader, account.id, writes))
+    let sql = account.permissions.contains(&Permission::ReportSql);
+    let draft = (Saved::Own(schedule.report_id).load(reader, account.id, writes, sql))
         .map_err(|_| Stopped::Failed)?
         .ok_or(Stopped::Account)?;
     let report = definition::open_in(&draft.body, &|named| Some(t.get(word(named))))
@@ -157,8 +158,8 @@ fn result(
     let lists = (reader.list_choices(lists_of(&report, may))).map_err(|_| Stopped::Failed)?;
     let offered = offers(t, &report, lists, may);
     let typed = on(&report, &schedule.plan.typed, today).ok_or(Stopped::Questions)?;
-    let answers =
-        given(&report, &offered, &typed, decimal_mark(t)).map_err(|_| Stopped::Questions)?;
+    let answers = given(report.questions(), &offered, &typed, decimal_mark(t))
+        .map_err(|_| Stopped::Questions)?;
     let filled = Filled {
         report: &report,
         answers: &answers,
@@ -172,7 +173,7 @@ fn result(
         name: draft.name,
         body: draft.body,
         ran_on: today,
-        answered: kept::answered(t, &report, &offered, &typed),
+        answered: kept::answered(t, report.questions(), &offered, &typed),
         whole: Whole::default(),
         origin: Origin::Schedule(schedule.id),
     };

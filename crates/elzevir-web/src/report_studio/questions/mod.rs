@@ -22,14 +22,19 @@ use elzevir_app::reports::kept::KeptResult;
 use elzevir_app::reports::model::CodeList;
 use elzevir_app::reports::questions::{MAX_VALUES, Mistake, read};
 use elzevir_app::reports::run::{self, Narrow, ReportPage, RunError};
-use elzevir_app::reports::studio::{Download, Draft, Operation, PreviewError, Run, RunRevision};
+use elzevir_app::reports::sql::{self, SqlError};
+use elzevir_app::reports::studio::{
+    Cell, Download, Draft, Operation, PreviewError, Run, RunRevision,
+};
 use elzevir_app::reports::{ReportError, ReportReader};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::acquisitions::amount::DecimalMark;
-use elzevir_web_templates::{I18n, KeptList, ReportAnswer, ReportQuestion, ReportRun};
+use elzevir_web_templates::{
+    CsvOptions, I18n, KeptList, ReportAnswer, ReportQuestion, ReportRun, ReportRunLines,
+};
 
 use super::lines::View;
-use super::{lines, run_access};
+use super::{lines, run_access, statement};
 use crate::budgets::decimal_mark;
 use crate::refusal::lacks;
 use crate::security::tokens_match;
@@ -62,19 +67,19 @@ impl Saved {
         }
     }
 
-    /// The report as `by` may run it. Without the Studio (`writes`), only one of the
-    /// institution.
+    /// The report, when `by` may still open one of its kind. Without the Studio (`writes`), only
+    /// one of the institution.
     fn load(
         self,
         reader: &dyn ReportReader,
         by: StaffId,
         writes: bool,
+        sql: bool,
     ) -> Result<Option<Draft>, ReportError> {
         match self {
-            // The engine reads blocks only.
-            Self::Own(id) if writes => reader.draft(by, id, false),
+            Self::Own(id) if writes => reader.draft(by, id, sql),
             Self::Own(id) => Ok(reader
-                .history(by, id, None, false)?
+                .history(by, id, None, sql)?
                 .filter(|history| history.of_institution)
                 .map(|history| history.selected)),
             Self::Received(..) if !writes => Ok(None),
@@ -84,9 +89,12 @@ impl Saved {
     }
 }
 
-/// Whether the report engine runs this report, which then opens in the block editor.
+/// Whether this report opens on the page that asks its questions and runs it.
 pub(super) fn runs_here(draft: &Draft) -> bool {
-    draft.mode == "blocks" && definition::open(&draft.body).is_ok()
+    match draft.mode.as_str() {
+        "blocks" => definition::open(&draft.body).is_ok(),
+        mode => mode == "sql" && !sql::reads_sample(&draft.body),
+    }
 }
 
 /// The values of a list, each a number with its name.
@@ -149,9 +157,93 @@ pub(super) struct Running {
     pub(super) operator: StaffId,
     pub(super) can_export: bool,
     pub(super) reader: Arc<dyn ReportReader>,
-    pub(super) report: Arc<Checked>,
+    pub(super) report: Runs,
     /// Its title, which a file is named after.
     pub(super) name: String,
+}
+
+/// What a report is written in, ready to run.
+#[derive(Clone)]
+pub(super) enum Runs {
+    Blocks(Arc<Checked>),
+    /// A statement over the relations of the report model.
+    Sql(Arc<str>),
+}
+
+impl Runs {
+    fn questions(&self) -> impl Iterator<Item = (&Question, Asked)> {
+        (self.blocks())
+            .into_iter()
+            .flat_map(|report| report.questions())
+    }
+
+    /// The blocks, of a report written in them.
+    fn blocks(&self) -> Option<&Checked> {
+        match self {
+            Self::Blocks(report) => Some(report),
+            Self::Sql(_) => None,
+        }
+    }
+
+    /// The headings of its columns, given what the run says of them.
+    fn headings(&self, t: &I18n, heads: run::Heads) -> Vec<lines::Heading> {
+        match self {
+            Self::Blocks(report) => lines::headings(t, report, heads),
+            Self::Sql(_) => lines::as_written(heads),
+        }
+    }
+
+    /// A page of it as the person reads it.
+    pub(super) fn shown(
+        &self,
+        t: &I18n,
+        view: View,
+        mut page: ReportPage,
+        answers: Vec<(String, String)>,
+        file: Option<CsvOptions>,
+    ) -> ReportRunLines {
+        let headings = self.headings(t, std::mem::take(&mut page.heads));
+        let sortable = match self {
+            Self::Blocks(report) => lines::sortable(report),
+            // The statement has its own order.
+            Self::Sql(_) => 0,
+        };
+        lines::shown(t, (headings, sortable), view, page, answers, file)
+    }
+}
+
+/// The names a statement gives its columns, as a report of blocks gives its values across.
+fn answered(page: sql::SqlPage) -> ReportPage {
+    ReportPage {
+        heads: (page.headings.into_iter())
+            .map(|name| Some(Cell::Text(name)))
+            .collect(),
+        lines: page.lines,
+        total: page.total,
+        totals: None,
+        branches: page.branches,
+        personal: page.personal,
+    }
+}
+
+/// Why a report did not run.
+pub(super) enum Stopped {
+    /// Two are running already.
+    Busy,
+    Failed,
+    Blocks(RunError),
+    Sql(SqlError),
+}
+
+impl Stopped {
+    pub(super) fn words(&self, t: &I18n) -> Refused {
+        match self {
+            Self::Busy => (StatusCode::TOO_MANY_REQUESTS, t.get("studio-run-busy")),
+            Self::Failed => (StatusCode::SERVICE_UNAVAILABLE, t.get("studio-run-failed")),
+            Self::Blocks(error) => refusal(t, error),
+            Self::Sql(error) => statement::refusal(t, error),
+        }
+    }
 }
 
 /// Why there is nothing to show, in the words of the page.
@@ -202,21 +294,30 @@ async fn open(
     let operator = account.id;
     let words = state.clone();
     let permissions = account.permissions.clone();
+    let sql = account.permissions.contains(&Permission::ReportSql);
     let today = crate::patrons::today(state);
     let loaded = tokio::task::spawn_blocking(move || {
         let draft = match unsaved {
             Some(draft) => Some(draft),
-            None => saved.load(from.as_ref(), operator, writes)?,
+            None => saved.load(from.as_ref(), operator, writes, sql)?,
         };
         let Some(draft) = draft else {
             return Ok(None);
         };
-        let Ok(report) = definition::open_in(&draft.body, &|named| {
-            Some(words.inner.i18n.get(word(named)))
-        }) else {
-            return Ok(Some((draft, None)));
+        let report = match draft.mode.as_str() {
+            "sql" if runs_here(&draft) => Runs::Sql(draft.body.as_str().into()),
+            "blocks" => match definition::open_in(&draft.body, &|named| {
+                Some(words.inner.i18n.get(word(named)))
+            }) {
+                Ok(report) => Runs::Blocks(Arc::new(report)),
+                Err(_) => return Ok(Some((draft, None))),
+            },
+            _ => return Ok(Some((draft, None))),
         };
-        let lists = from.list_choices(lists_of(&report, &permissions))?;
+        let lists = match &report {
+            Runs::Blocks(report) => from.list_choices(lists_of(report, &permissions))?,
+            Runs::Sql(_) => Vec::new(),
+        };
         let kept = match saved {
             Saved::Own(id) => from.kept_results(operator, id, today)?,
             // A copy of one's own keeps its results.
@@ -231,7 +332,8 @@ async fn open(
         _ => return Err(refuse(StatusCode::SERVICE_UNAVAILABLE)),
     };
     let Some((report, lists, kept)) = report else {
-        // It adds up loans, patrons, or funds, and still runs in the form.
+        // It adds up loans, patrons, or funds, or is a statement over a source of before, and
+        // still runs in the form.
         let editor = format!("/equipe/relatorios/estudio?id={}", draft.id);
         return Err(match saved {
             Saved::Own(_) if !writes => Box::new(lacks(&[Permission::ReportStudio])),
@@ -241,14 +343,17 @@ async fn open(
         });
     };
     let t = &state.inner.i18n;
-    let offered = offers(t, &report, lists, &account.permissions);
+    let offered = match &report {
+        Runs::Blocks(report) => offers(t, report, lists, &account.permissions),
+        Runs::Sql(_) => Vec::new(),
+    };
     Ok(Opened {
         session,
         running: Running {
             operator,
             can_export: account.permissions.contains(&Permission::ReportExport),
             reader,
-            report: Arc::new(report),
+            report,
             name: draft.name,
         },
         saved,
@@ -297,13 +402,13 @@ pub(super) fn offers(
 }
 
 /// Every answer, or what is wrong with each one that is.
-fn given(
-    report: &Checked,
+fn given<'a>(
+    questions: impl Iterator<Item = (&'a Question, Asked)>,
     offered: &[Option<Offer>],
     typed: &Typed,
     mark: DecimalMark,
 ) -> Result<Vec<Vec<Given>>, Vec<Option<Mistake>>> {
-    let read: Vec<_> = (report.questions().zip(offered))
+    let read: Vec<_> = (questions.zip(offered))
         .map(|((question, asked), offered)| {
             let field = field_of(question);
             let typed: Vec<_> = values(typed, &field).collect();
@@ -399,7 +504,7 @@ async fn answer(
         let noted = Some(format.noted);
         let (file, personal) = match opened.running.download(&state, answers, view, format).await {
             Ok(file) => file,
-            Err(refused) => return refuse(refused),
+            Err(stopped) => return refuse(stopped.words(t)),
         };
         if !opened.record(Operation::Full, noted, &personal).await {
             return StatusCode::SERVICE_UNAVAILABLE.into_response();
@@ -411,7 +516,7 @@ async fn answer(
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
         Ok((view, page)) => opened.page(&state, StatusCode::OK, &typed, Outcome::Ran(view, page)),
-        Err(refused) => refuse(refused),
+        Err(stopped) => refuse(stopped.words(t)),
     }
 }
 
@@ -446,7 +551,12 @@ pub(super) fn field_of(question: &Question) -> String {
 impl Opened {
     /// Every answer, or what is wrong with each one that is.
     fn read(&self, t: &I18n, typed: &Typed) -> Result<Vec<Vec<Given>>, Vec<Option<Mistake>>> {
-        given(&self.running.report, &self.offered, typed, decimal_mark(t))
+        given(
+            self.running.report.questions(),
+            &self.offered,
+            typed,
+            decimal_mark(t),
+        )
     }
 
     /// Notes that the report ran, with the personal fields it read and without its answers. Its
@@ -460,7 +570,7 @@ impl Opened {
         let reader = Arc::clone(&self.running.reader);
         let operator = self.running.operator;
         let run = Run {
-            sql: false,
+            sql: matches!(self.running.report, Runs::Sql(_)),
             operation,
             download,
             saved: match self.saved {
@@ -476,6 +586,11 @@ impl Opened {
         let recorded: Result<Result<(), PreviewError>, _> =
             tokio::task::spawn_blocking(move || reader.record_run(operator, run)).await;
         matches!(recorded, Ok(Ok(())))
+    }
+
+    /// Whether what it gives can be kept.
+    fn keeps(&self) -> bool {
+        self.running.report.blocks().is_some()
     }
 
     fn page(
@@ -499,10 +614,11 @@ impl Opened {
                     .filter(|(name, _)| name.starts_with("q."))
                     .cloned()
                     .collect();
-                let mut shown = lines::shown(t, &self.running.report, view, page, answers, file);
-                shown.keep = match self.saved {
-                    Saved::Own(id) => Some(kept::list_of(id)),
-                    Saved::Received(..) | Saved::Unsaved => None,
+                let mut shown = (self.running.report).shown(t, view, page, answers, file);
+                shown.keep = match (self.saved, &self.running.report) {
+                    (Saved::Own(id), Runs::Blocks(_)) => Some(kept::list_of(id)),
+                    // Whose data a statement read is not known, so it could not leave with them.
+                    _ => None,
                 };
                 (Vec::new(), None, Some(shown))
             }
@@ -536,21 +652,23 @@ impl Opened {
                 Saved::Own(id) if self.writes => Some(id),
                 _ => None,
             },
+            sql: matches!(self.running.report, Runs::Sql(_)),
             received: matches!(self.saved, Saved::Received(..)),
             part,
             questions,
             refusal,
             result,
             schedules: match self.saved {
-                Saved::Own(id) => Some(schedules::list_of(id)),
-                Saved::Received(..) | Saved::Unsaved => None,
+                Saved::Own(id) if self.keeps() => Some(schedules::list_of(id)),
+                _ => None,
             },
             kept: match self.saved {
-                Saved::Own(id) => Some(KeptList {
+                // A statement keeps nothing, though the report may have been of blocks before.
+                Saved::Own(id) if self.keeps() || !self.kept.is_empty() => Some(KeptList {
                     rows: kept::rows(state, id, &self.kept),
                     deleted: self.deleted,
                 }),
-                Saved::Received(..) | Saved::Unsaved => None,
+                _ => None,
             },
         };
         let head = [(header::CACHE_CONTROL, "no-store")];
@@ -564,9 +682,13 @@ impl Opened {
 
 impl Running {
     /// The report in the order asked for, and the view without an order it does not take.
-    fn sorted(&self, mut view: View) -> (View, Arc<Checked>) {
-        let sorted = view.sorted(&self.report).map(Arc::new);
-        (view, sorted.unwrap_or_else(|| Arc::clone(&self.report)))
+    fn sorted(&self, mut view: View) -> (View, Runs) {
+        let sorted = match &self.report {
+            Runs::Blocks(report) => view.sorted(report),
+            Runs::Sql(_) => view.unsorted(),
+        };
+        let sorted = sorted.map(|report| Runs::Blocks(Arc::new(report)));
+        (view, sorted.unwrap_or_else(|| self.report.clone()))
     }
 
     /// One page of the report, the last one when the page asked for is past the end.
@@ -575,10 +697,9 @@ impl Running {
         state: &AppState,
         answers: Vec<Vec<Given>>,
         view: View,
-    ) -> Result<(View, ReportPage), Refused> {
-        let t = &state.inner.i18n;
+    ) -> Result<(View, ReportPage), Stopped> {
         let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
-            return Err((StatusCode::TOO_MANY_REQUESTS, t.get("studio-run-busy")));
+            return Err(Stopped::Busy);
         };
         let (view, report) = self.sorted(view);
         let reader = Arc::clone(&self.reader);
@@ -589,17 +710,30 @@ impl Running {
             let _slot = slot;
             let page = |view: View| {
                 let (skip, most) = view.window();
-                let asked = run::Asked {
-                    filled: Filled {
-                        report: &report,
-                        answers: &answers,
-                        today,
-                        funds,
-                    },
-                    skip,
-                    most,
-                };
-                reader.run_report(operator, asked)
+                match &report {
+                    Runs::Blocks(report) => {
+                        let filled = Filled {
+                            report,
+                            answers: &answers,
+                            today,
+                            funds,
+                        };
+                        let asked = run::Asked { filled, skip, most };
+                        (reader.run_report(operator, asked)).map_err(Stopped::Blocks)
+                    }
+                    Runs::Sql(statement) => {
+                        let asked = sql::Asked {
+                            statement,
+                            today,
+                            funds,
+                            skip,
+                            most,
+                        };
+                        (reader.run_sql(operator, asked))
+                            .map(answered)
+                            .map_err(Stopped::Sql)
+                    }
+                }
             };
             let first = page(view)?;
             match view.within(first.total) {
@@ -608,10 +742,7 @@ impl Running {
             }
         })
         .await;
-        match ran {
-            Ok(ran) => ran.map_err(|error| refusal(t, &error)),
-            Err(_) => Err((StatusCode::SERVICE_UNAVAILABLE, t.get("studio-run-failed"))),
-        }
+        ran.unwrap_or(Err(Stopped::Failed))
     }
 }
 
@@ -702,7 +833,7 @@ fn explain(t: &I18n, mistake: Mistake) -> String {
     }
 }
 
-fn refusal(t: &I18n, error: &RunError) -> (StatusCode, String) {
+pub(super) fn refusal(t: &I18n, error: &RunError) -> (StatusCode, String) {
     match error {
         RunError::NotAllowed => (StatusCode::FORBIDDEN, t.get("studio-run-not-allowed")),
         RunError::Refused(CompileError::Forbidden { field, permission }) => {

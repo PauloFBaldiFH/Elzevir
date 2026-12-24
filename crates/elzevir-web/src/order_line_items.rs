@@ -3,6 +3,7 @@
 //! fields every copy takes, read back into the command, and the Items already made.
 
 use elzevir_app::catalog::CodeLists;
+use elzevir_app::gifts::ItemPlace;
 use elzevir_app::items::ItemFields;
 use elzevir_app::order_line_items::{ItemsRefusal, LineCopies};
 use elzevir_app::order_receipts::ReceivedItem;
@@ -29,6 +30,29 @@ pub(crate) struct ItemsTyped {
 }
 
 impl ItemsTyped {
+    /// The fields as a form starts, with the place of other Items.
+    pub(crate) fn at(place: ItemPlace) -> Self {
+        let number = |id: Option<i64>| id.map(|id| id.to_string()).unwrap_or_default();
+        Self {
+            branch: place.branch.0.to_string(),
+            policy: number(place.policy.map(|id| id.0)),
+            location: number(place.location.map(|id| id.0)),
+            collection: number(place.collection.map(|id| id.0)),
+            ..Self::default()
+        }
+    }
+
+    /// The first field still to choose, or the barcode once the Items have their place.
+    pub(crate) fn lead(&self) -> &'static str {
+        if self.branch.is_empty() {
+            "item_branch"
+        } else if self.policy.is_empty() {
+            "item_policy"
+        } else {
+            "item_barcode"
+        }
+    }
+
     /// Takes the posted field `name`; `false` when it is not one of the Items'.
     pub(crate) fn read(&mut self, name: &str, value: &str) -> bool {
         let slot = match name {
@@ -127,6 +151,9 @@ pub(crate) fn fields(
         | AutoBarcode::Ean13 => "receive-items-barcode-auto",
     };
     OrderLineItems {
+        title: t.get("order-line-items-title"),
+        hint: t.get("order-line-items-hint"),
+        lead: "",
         branches: branches(codes, &typed.branch),
         locations: grouped(codes, &codes.locations, &typed.location, |id| id.0),
         collections: grouped(codes, &codes.collections, &typed.collection, |id| id.0),

@@ -13,6 +13,7 @@ mod loans;
 mod patrons;
 mod pressed;
 mod schedules;
+mod statements;
 mod summaries;
 
 use std::fmt::Write as _;
@@ -78,8 +79,12 @@ fn keep(addr: SocketAddr, who: &str, name: &str, definition: &Value) -> String {
 
 /// Sends the definition file of a report.
 fn import(addr: SocketAddr, who: &str, name: &str, definition: &Value) -> String {
-    let token = csrf(&request(addr, "GET", STUDIO, who, "")).to_owned();
     let file = json!({"version": 1, "name": name, "definition": {"blocks": definition}});
+    import_file(addr, who, &file.to_string())
+}
+
+fn import_file(addr: SocketAddr, who: &str, file: &str) -> String {
+    let token = csrf(&request(addr, "GET", STUDIO, who, "")).to_owned();
     let part = "--part\r\nContent-Disposition: form-data; name=";
     let body = format!(
         "{part}\"csrf\"\r\n\r\n{token}\r\n{part}\"file\"; filename=\"r.json\"\r\n\
