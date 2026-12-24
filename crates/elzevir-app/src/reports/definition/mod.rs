@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 
 pub use check::{Answer, Asked, Checked, Choice, Flaw, MAX_QUESTIONS, Part, ReadError};
 pub(super) use check::{is_question_name, is_title};
-pub use version_1::{OpenError, Unconverted, convert, open};
+pub use version_1::{Named, OpenError, Unconverted, Words, convert, open, open_in};
 
 use super::model::{DayPart, EntityId, Field, Kind, Many, Relation};
 
@@ -371,6 +371,23 @@ pub enum Filter<F = Path, M = Path> {
     Where(Condition<F>),
     /// Of the rows a link leads to, at least one passes.
     Some(Related<F, M>),
+    /// A test of what the rows a link leads to come to.
+    Measured(Box<Measured<F, M>>),
+}
+
+/// A measure of the rows of a list, and what it must be.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(
+    deny_unknown_fields,
+    bound(deserialize = "F: Deserialize<'de>, M: Deserialize<'de>")
+)]
+pub struct Measured<F = Path, M = Path> {
+    /// Which rows count.
+    pub list: Related<F, M>,
+    /// What is measured in them. Its field is named from the entity the link leads to.
+    pub measure: Measurement<F>,
+    /// What it must be.
+    pub is: Test,
 }
 
 /// Rows of another entity, such as the contributions of a Work, and which of them count.

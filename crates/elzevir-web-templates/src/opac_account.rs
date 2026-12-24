@@ -437,6 +437,8 @@ pub struct OpacHoldRow {
     pub pickup: String,
     /// Its place in the queue, or that it waits, as shown.
     pub status: String,
+    /// From when it counts and until when it stays in the queue, when it has such days.
+    pub days: Option<String>,
     /// What the patron may do here to give it up.
     pub giving_up: HoldGivingUp,
     /// What the patron may do with its suspension; nothing when the library turned it off.
@@ -521,4 +523,19 @@ pub struct OpacHoldForm<'a> {
     pub items: Vec<HoldItemChoice>,
     /// Why the hold was refused, as shown.
     pub error: Option<String>,
+    /// The earliest day the form takes.
+    pub today: String,
+    /// The day the hold enters the queue, where the patron may choose it.
+    pub first_day: Option<HoldDayField>,
+    /// The last day the hold is still wanted.
+    pub last_day: HoldDayField,
+}
+
+/// One of the two days of the hold form.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HoldDayField {
+    /// Whether the patron must give it.
+    pub required: bool,
+    /// The day typed, kept when the hold was refused.
+    pub typed: String,
 }

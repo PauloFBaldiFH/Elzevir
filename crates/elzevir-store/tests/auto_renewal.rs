@@ -15,7 +15,7 @@ use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, Rule
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldLevel, HoldRequest};
-use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
+use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk, RenewRequest};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -304,6 +304,8 @@ impl Library {
                 barcode: barcode.to_owned(),
                 level: HoldLevel::Item,
                 pickup: self.central,
+                from: None,
+                until: None,
                 at: at("2026-11-22"),
                 by_patron: false,
             })),
@@ -373,6 +375,69 @@ fn a_loan_is_renewed_once_due_until_its_last_renewal() {
 }
 
 #[test]
+fn each_renewal_is_kept_with_who_made_it_after_the_loan_ends() {
+    let library = library();
+    library.rule("renewalsallowed", "9");
+    let ana = library.patron("1", None);
+    library.lend("0001", ana, "2026-11-21");
+    assert_eq!(library.run("2026-12-06"), (1, 0));
+    let request = |day: &str, desk| RenewRequest {
+        barcode: "0001".to_owned(),
+        override_limit: false,
+        exception: None,
+        desk,
+        at: at(day),
+        by_patron: None,
+        as_shown: None,
+    };
+    let renew = |day: &str, desk| {
+        let command = CirculationCommand::Renew(request(day, desk));
+        submit(&library.store, WriteCommand::Circulation(command)).unwrap();
+    };
+    renew("2026-12-07", Some(library.central));
+    renew("2026-12-08", None);
+    (library.store.renew_own(ana, request("2026-12-09", None))).unwrap();
+    // One that is refused leaves nothing.
+    library.rule("renewalsallowed", "1");
+    let refused = library.store.renew_own(ana, request("2026-12-10", None));
+    assert!(refused.is_err());
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+            barcode: "0001".to_owned(),
+            desk: library.central,
+            at: at("2026-12-11"),
+            returned: None,
+            at_desk: false,
+            fill_hold: false,
+        })),
+    )
+    .unwrap();
+    let kept: Vec<String> = library
+        .database()
+        .prepare(
+            "SELECT substr(n.renewed_at, 1, 10) || ' ' || n.channel || ' ' || b.name
+             FROM loan_renewals n JOIN branches b ON b.id = n.branch_id
+             JOIN returned_loans r ON r.loan_id = n.loan_id AND r.item_id = n.item_id
+             ORDER BY n.id",
+        )
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    assert_eq!(
+        kept,
+        [
+            "2026-12-06 4 Central",
+            "2026-12-07 1 Central",
+            "2026-12-08 3 Central",
+            "2026-12-09 2 Central",
+        ]
+    );
+}
+
+#[test]
 fn noautorenewalbefore_opens_the_days_before_and_the_base_can_be_now() {
     let library = library_with(CirculationFile {
         automatic_renewal_base: Some(RenewalBase::Now),
@@ -404,6 +469,8 @@ fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
             barcode: "0001".to_owned(),
             level: HoldLevel::Item,
             pickup: library.central,
+            from: None,
+            until: None,
             at: at("2026-11-22"),
             by_patron: false,
         })),
