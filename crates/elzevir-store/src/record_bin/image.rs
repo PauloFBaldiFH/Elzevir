@@ -9,9 +9,11 @@ use elzevir_app::catalog::{
 use elzevir_app::entity_image::{
     AgentImage, ContributionImage, CoverAsked, CoverImage, CoverLinkImage, ExternalIdentity,
     HubImage, ImportActivity, InstanceImage, IssueRef, ItemImage, LabelPlace, ListPlace,
-    MatchKeyImage, Named, Numbering, OriginalImage, Passing, PictureSize, SavedPlace,
+    MatchKeyImage, Named, Numbering, OriginalImage, Passing, PictureSize, SavedPlace, SourceImage,
     SourceRowImage, SubjectImage, SuggestionRef, WorkImage,
 };
+use elzevir_app::gifts::GiftTitleId;
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::catalog::{
     AgentId, AgentKind, AuthorityLinkKind, BranchId, CollectionId, HubId, IdentifierKind,
     InstanceId, ItemId, MatchRule, Money, NoteKind, PolicyId, SourceFormat, SubjectId, SubjectKind,
@@ -605,6 +607,7 @@ pub(super) fn item(connection: &Connection, id: ItemId) -> Result<ItemImage, Sto
                 issue: None,
                 order_line: None,
                 label_batches: Vec::new(),
+                source: None,
             })
         },
     )?;
@@ -670,6 +673,21 @@ fn item_links(connection: &Connection, image: &mut ItemImage) -> rusqlite::Resul
             |row| row.get(0),
         )
         .optional()?;
+    image.source = connection
+        .query_row_cached(
+            "SELECT source, title_id FROM item_sources WHERE item_id = ?1",
+            params![id],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, Option<i64>>(1)?.map(GiftTitleId),
+                ))
+            },
+        )
+        .optional()?
+        .and_then(|(source, title)| {
+            ItemSource::from_name(&source).map(|source| SourceImage { source, title })
+        });
     image.passing = connection
         .query_row_cached(
             "SELECT p.own_sublocation, s.name FROM items_in_passing p

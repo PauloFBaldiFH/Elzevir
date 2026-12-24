@@ -153,6 +153,12 @@ pub enum DonorChangeRefusal {
     /// Only the notes were sent for a donor who is not a patron.
     #[error("the donor is not a patron")]
     NotAPatron,
+    /// Entries name the donor (item 8).
+    #[error("{entries} entries name the donor")]
+    HasEntries {
+        /// How many.
+        entries: u32,
+    },
 }
 
 impl DonorChangeRefusal {
@@ -171,6 +177,7 @@ impl DonorChangeRefusal {
             Self::NoCardholder => "donor-error-no-cardholder",
             Self::AlreadyDonor(_) => "donor-error-already",
             Self::SameName(_) => "donor-error-same-name",
+            Self::HasEntries { .. } => "donor-error-has-entries",
         }
     }
 }
