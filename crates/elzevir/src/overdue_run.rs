@@ -18,6 +18,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
+use elzevir_app::circulation_settings::CirculationSettingsStore as _;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::content_images::unused_before;
 use elzevir_app::contents::{ContentCommand, ContentOutput};
