@@ -622,3 +622,39 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn every_property_with_a_field_of_its_own_names_the_change_of_the_form() {
+    for entity in [EntityKind::Work, EntityKind::Instance] {
+        for property in offered(entity) {
+            assert_eq!(
+                form_change(property).is_some(),
+                property.field().is_some(),
+                "{property:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn what_is_typed_in_the_form_is_read_as_values_of_the_property_alone() {
+    let series = BatchProperty::new(EntityKind::Instance, "seriesStatement").unwrap();
+    let typed = vec![
+        InstanceChange::Series(Some("Bom livro".to_owned())),
+        InstanceChange::Edition(Some("2. ed.".to_owned())),
+    ];
+    assert_eq!(of_instance(series, typed), [text("Bom livro")]);
+
+    let genre = BatchProperty::new(EntityKind::Work, "genreForm").unwrap();
+    let typed = vec![
+        WorkChange::Statements {
+            property: "genreForm".to_owned(),
+            statements: vec![statement("genreForm", labelled("GenreForm", "Teses"))],
+        },
+        WorkChange::Summary(Some("Outro".to_owned())),
+    ];
+    assert_eq!(
+        of_work(genre, typed),
+        [PropertyValue::Statement(labelled("GenreForm", "Teses"))]
+    );
+}

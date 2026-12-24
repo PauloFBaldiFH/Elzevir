@@ -410,7 +410,8 @@ impl PatronDesk for ElzevirStore {
                             c.guarantee, c.may_guarantee, c.guarantees_limit, c.family_limit,
                             c.tell_enrolment_end, c.self_renewal, c.self_renewal_before,
                             c.self_renewal_after, c.self_renewal_debt,
-                            c.self_renewal_questions, c.self_renewal_refusal
+                            c.self_renewal_questions, c.self_renewal_refusal,
+                            c.age_from, c.age_to, c.next_category_id
                      FROM patron_categories c ORDER BY c.name, c.id",
                 )?;
                 let rows = statement.query_map([], |row| {
@@ -438,6 +439,7 @@ impl PatronDesk for ElzevirStore {
                         },
                         expiry_notice: row.get(9)?,
                         self_renewal: crate::self_renewal::rule(row, 10)?,
+                        ages: crate::category_ages::ages(row, 16)?,
                     })
                 })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()

@@ -33,6 +33,7 @@ use jiff::civil::Date;
 use serde::Deserialize;
 
 use crate::circulation::{due_text, money, now, suspension_text};
+use crate::opac_holds::hold_rows;
 use crate::patron_account::account_rows;
 use crate::patron_login::{current_patron, no_store};
 use crate::security::tokens_match;
@@ -236,7 +237,10 @@ pub(crate) async fn account(
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Ok(policy) = crate::policy_in_force::read(&state).await else {
+    let (Ok(policy), Ok(offers)) = tokio::join!(
+        crate::policy_in_force::read(&state),
+        crate::policy_in_force::read_opac(&state)
+    ) else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let routing_lists = crate::serials::routing_patron::account_link(&state, patron).await;
@@ -281,11 +285,7 @@ pub(crate) async fn account(
             })
             .collect(),
         account: account_rows(t, &circulation.lines),
-        holds: crate::opac_holds::hold_rows(
-            t,
-            &circulation.holds,
-            policy.patrons_suspend_holds().value,
-        ),
+        holds: hold_rows(t, &circulation.holds, policy.patrons_suspend_holds().value),
         keeps_history: account.reading_history == ReadingHistory::Kept,
         due: crate::due_notices::form_of(
             account.due_notices,
@@ -302,9 +302,10 @@ pub(crate) async fn account(
             .iter()
             .map(|relative| relative_line(t, relative, &moment))
             .collect(),
-        details: (state.details.is_some() && state.inner.config.patron_details.is_some())
+        details: (state.details.is_some() && offers.patron_details().value)
             .then_some("/conta/dados"),
-        password: crate::opac_password_change::offered(&state).then_some("/conta/senha/trocar"),
+        password: (state.own_passwords.is_some() && offers.password_change().value)
+            .then_some("/conta/senha/trocar"),
         suggestions: crate::opac_suggestions::offers(&state, standing)
             .then_some("/conta/sugestoes"),
         lists: state.patron_lists.is_some().then_some("/conta/listas"),

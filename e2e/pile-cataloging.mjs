@@ -263,6 +263,9 @@ async function withoutTheMode(name, browser, base, dir) {
     if (n === 3) await scan(`P${n}B`);
     await press("Control+Enter");
     await until(page, async () => barcodes(dir, title(n)).length === (n === 3 ? 2 : 1), `${name}: book ${n} saved`);
+    // The page learns of the save after the database has it; `Esc` before that asks
+    // whether to discard, and the grid stays open.
+    await until(page, () => page.evaluate(() => !document.querySelector("elz-item-grid")?.dirty), `${name}: the grid of book ${n} saved`);
     // Out of the cell and of the grid, so that "/" reaches the header's field.
     const open = () => page.evaluate(() => Boolean(document.querySelector("elz-item-grid"))).catch(() => true);
     for (let tries = 0; tries < 3 && (await open()); tries += 1) {

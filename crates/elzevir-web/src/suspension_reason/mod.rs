@@ -69,6 +69,7 @@ pub(crate) fn for_staff(t: &I18n, made: &RuleRestriction, names: &Names) -> Stri
         Some(RestrictionOrigin::Spreadsheet) => said.push(t.get("suspension-origin-sheet")),
         Some(RestrictionOrigin::LateReturn(late)) => {
             said.push(returned(t, "suspension-late", &late));
+            claimed(t, "suspension-claimed", &late, &mut said);
             said.push(rule(t, &late, names));
             limits(t, &late, &mut said);
         }
@@ -91,6 +92,7 @@ pub(crate) fn for_patron(t: &I18n, made: &RuleRestriction) -> String {
         }
         Some(RestrictionOrigin::LateReturn(late)) => {
             said.push(returned(t, "opac-suspension-late", &late));
+            claimed(t, "opac-suspension-claimed", &late, &mut said);
             said.push(t.get_numbers("opac-suspension-days", &numbers(&late)));
             limits(t, &late, &mut said);
         }
@@ -120,6 +122,13 @@ fn returned(t: &I18n, key: &str, late: &LateSuspension) -> String {
         format!("{said} {grace}")
     } else {
         said
+    }
+}
+
+/// The day the patron claimed they had already returned the item, where the days late stop.
+fn claimed(t: &I18n, key: &str, late: &LateSuspension, said: &mut Vec<String>) {
+    if let Some(day) = late.claimed {
+        said.push(t.get_with(key, "date", &shown(t, day)));
     }
 }
 
