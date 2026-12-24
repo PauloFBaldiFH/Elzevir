@@ -227,6 +227,8 @@ pub enum WriteCommand {
     CardBatches(crate::card_batches::CardBatchCommand),
     /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
     Budgets(crate::budgets::BudgetCommand),
+    /// Records a run of a task of the server (docs/specs/operations/tasks.md, item 7).
+    Tasks(crate::tasks::TaskCommand),
 }
 
 /// Staff account commands.
@@ -532,6 +534,8 @@ pub enum WriteOutput {
     CardBatches(crate::card_batches::CardBatchOutput),
     /// A budget or fund command succeeded.
     Budgets(crate::budgets::BudgetOutput),
+    /// What was recorded of a run of a task of the server.
+    Tasks(crate::tasks::TaskOutput),
     /// A subscription command succeeded.
     Subscriptions(SubscriptionOutput),
     /// An issue command succeeded.
@@ -707,6 +711,9 @@ pub enum WriteRefusal {
     /// A budget or fund command was refused.
     #[error(transparent)]
     Budgets(#[from] crate::budgets::BudgetChangeRefusal),
+    /// A run of a task did not start or end.
+    #[error(transparent)]
+    Tasks(#[from] crate::tasks::TaskRefusal),
     /// A subscription command was refused.
     #[error(transparent)]
     Subscriptions(#[from] SubscriptionRefusal),
@@ -1141,6 +1148,7 @@ impl WriteCommand {
             Self::ShelfInventory(command) => command.kind(),
             Self::CardBatches(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
+            Self::Tasks(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
             Self::Issues(command) => command.kind(),
             Self::PurchaseSuggestions(command) => command.kind(),
@@ -1257,6 +1265,7 @@ impl WriteCommand {
             | Self::PreviousCopyRemoved(_)
             | Self::PreviousCopyPutBack(_)
             | Self::RestoreLeftoversRemoved(_)
+            | Self::Tasks(_)
             | Self::SelectCapture(_)
             | Self::AiCenter(_) => Permission::System,
             // Koha: `tools.upload_local_cover_images`; here editing the record is enough
@@ -1319,6 +1328,8 @@ impl WriteCommand {
             // Only the patron reads a message meant for them (patron-messages.md, item 4).
             Self::PatronLists(_)
             | Self::MigrateKohaList(_)
+            // Only the server records its own runs (tasks.md, item 7).
+            | Self::Tasks(_)
             | Self::Patrons(PatronCommand::Message(MessageCommand::Read { .. }))
             // Nor does the staff write a note of theirs (loan-notes.md, item 2).
             | Self::Circulation(CirculationCommand::LoanNote(LoanNoteCommand::Write { .. })) => {
