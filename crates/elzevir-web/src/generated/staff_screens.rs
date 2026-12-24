@@ -1639,6 +1639,15 @@ pub(crate) static SCREENS: &[Screen] = &[
         allowed: crate::report_studio::uses_studio,
     },
     Screen {
+        route: "/equipe/relatorios/estudio/sql",
+        name_key: "studio-sql",
+        hub: "reports",
+        kind: "operation",
+        from: Some("/equipe/relatorios/estudio"),
+        words: &[],
+        allowed: crate::report_studio::writes_sql,
+    },
+    Screen {
         route: "/equipe/relatorios/estudio/{id}/rodar",
         name_key: "studio-run-report",
         hub: "reports",
