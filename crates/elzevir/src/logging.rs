@@ -437,7 +437,6 @@ fn retention_failed(instance: &str) {
     tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
 }
 
-#[expect(clippy::too_many_lines, reason = "one arm for each event")]
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ReturnClaims(done) => return_claims(instance, done),
