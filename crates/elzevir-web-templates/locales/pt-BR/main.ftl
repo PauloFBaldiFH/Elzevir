@@ -83,7 +83,7 @@ help-failed = Ajuda indisponível. Confira se a sessão continua ativa e se voc�
 help-tab = Abre em nova aba
 help-search = No catálogo, busque por título, autor ou ISBN. Para combinar termos ou limitar o ano de publicação, abra a pesquisa avançada com Alt+K.
 help-advanced = Escolha um campo por linha. Use E para exigir os dois termos ou OU para aceitar qualquer um deles. Cada nova linha se combina com todas as anteriores. Pressione Enter para pesquisar.
-help-photos = Selecione de uma a três fotos JPEG de até 2 MiB cada e 4 MiB no total. Evite incluir dados pessoais na imagem. Confira a transcrição e o ISBN no livro antes de aprovar os campos.
+help-photos = Selecione de uma a três fotos JPEG. As grandes, como as de um celular, são reduzidas no navegador antes do envio. Evite incluir dados pessoais na imagem. Confira a transcrição e o ISBN no livro antes de aprovar os campos.
 help-daily = Um limite diário de pedidos à IA foi atingido. Você ainda pode consultar o catálogo, revisar resultados existentes ou catalogar manualmente. Novos pedidos voltam à meia-noite.
 help-settings = Na Central de IA você escolhe o provedor e digita a chave, testa os modelos e liga ou desliga cada função. As mudanças entram em vigor na hora, a não ser que o arquivo do servidor já tenha decidido.
 guided-label = Descreva uma nova busca no catálogo público
@@ -4957,6 +4957,16 @@ draft-any = Qualquer campo
 draft-search = Buscar
 draft-back = ← Voltar
 draft-waiting = Buscando…
+draft-queued = Esperando a vez…
+draft-stop = Parar a busca
+draft-stopped = Não respondeu: a busca foi interrompida.
+draft-search-waiting = Buscando nos servidores…
+draft-search-stopped = Busca interrompida. As respostas que chegaram continuam abaixo.
+draft-search-ended = Busca encerrada: { $answered } de { $asked } { $asked ->
+    [one] servidor respondeu
+   *[other] servidores responderam
+}.
+draft-search-silent = Próximo passo: use as respostas que chegaram ou busque de novo mais tarde. Se um servidor continuar sem resposta, avise quem cuida da lista de servidores.
 draft-failed = A busca não chegou ao servidor.
 draft-found = { $total ->
     [one] 1 achado
@@ -13382,7 +13392,9 @@ item-batches-keep-order = Uma linha de pedido não cancelada compra este registr
 
 capture-photos-open = Ler fotografias
 capture-photos-privacy = Escolha a folha de rosto ou a ficha catalográfica de uma única publicação. Ao enviar, você compartilha as imagens com o provedor de IA da biblioteca. Evite fotografar dados pessoais.
-capture-photos-files = Selecione de 1 a 3 imagens JPEG, até 2 MiB por imagem e 4 MiB no total
+capture-photos-files = Selecione de 1 a 3 fotografias em JPEG
+capture-photos-size = Fotografias grandes, como as de um celular, são reduzidas neste navegador antes do envio.
+capture-photos-limits = Este navegador está com os scripts desligados. Escolha imagens de até 2 MiB cada uma e 4 MiB no total.
 capture-photos-read = Enviar para transcrição
 capture-photos-wait = Abrindo a transcrição…
 capture-photos-result = Transcrição das fotografias

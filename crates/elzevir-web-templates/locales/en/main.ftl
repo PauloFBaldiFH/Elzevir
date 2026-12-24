@@ -90,7 +90,7 @@ help-failed = Help is unavailable. Check that you are still signed in and have a
 help-tab = Opens in a new tab
 help-search = In the catalog, search by title, author or ISBN. To combine terms or limit the publication year, open advanced search with Alt+K.
 help-advanced = Choose a field for each row. Use AND to require both terms or OR to accept either. Each new row combines with all the rows above it. Press Enter to search.
-help-photos = Select one to three JPEG photos, up to 2 MiB each and 4 MiB in total. Exclude personal details from the image. Check the transcription and ISBN against the book before approving any fields.
+help-photos = Select one to three JPEG photos. Large ones, such as those of a phone, are made smaller in the browser before they are sent. Exclude personal details from the image. Check the transcription and ISBN against the book before approving any fields.
 help-daily = A daily limit of AI requests was reached. You can still check the catalog, review existing results or enter the record manually. New requests resume at midnight.
 help-settings = In the AI Center you choose the provider and type its key, test the models and turn each function on or off. Changes take effect at once, unless the server’s file already decided.
 guided-label = Describe a new public catalog search
@@ -1889,6 +1889,16 @@ draft-any = Any field
 draft-search = Search
 draft-back = ← Back
 draft-waiting = Searching…
+draft-queued = Waiting for its turn…
+draft-stop = Stop the search
+draft-stopped = Not answered: the search was stopped.
+draft-search-waiting = Searching the servers…
+draft-search-stopped = Search stopped. The answers that came stay below.
+draft-search-ended = Search finished: { $answered } of { $asked } { $asked ->
+    [one] server
+   *[other] servers
+} answered.
+draft-search-silent = Next step: use the answers that came, or search again later. If a server stays silent, tell whoever looks after the list of servers.
 draft-failed = The search did not reach the server.
 draft-found = { $total ->
     [one] 1 found
@@ -13325,7 +13335,9 @@ item-batches-keep-order = An order line that is not cancelled buys it
 
 capture-photos-open = Read photographs
 capture-photos-privacy = Choose the title page or cataloging-in-publication page of one publication. Sending shares the images with the library’s AI provider. Keep personal information out of the frame.
-capture-photos-files = Select 1–3 JPEG images, up to 2 MiB each and 4 MiB total
+capture-photos-files = Select 1–3 JPEG photographs
+capture-photos-size = Large photographs, such as those of a phone, are made smaller in this browser before they are sent.
+capture-photos-limits = This browser has scripts turned off, so choose images of up to 2 MiB each and 4 MiB in total.
 capture-photos-read = Send for transcription
 capture-photos-wait = Opening the transcription…
 capture-photos-result = Transcription from photographs
