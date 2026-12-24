@@ -82,6 +82,7 @@ fn with_copies(copy_targets: &[&str]) -> Recipe {
         member: 1,
         key: vec![1],
         orphans: None,
+        chosen: None,
     }]);
     recipe(
         vec![titles, copies],

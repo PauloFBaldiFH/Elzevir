@@ -1346,7 +1346,10 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_enrolment_fee_column` and `patron_batches::add_fee_column`
     // when missing.
     "SELECT 1;",
-    // 323: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
+    // 323: the lost status of an Item whose loss is paid or written off (lost-items.md),
+    // columns added by `circulation_settings::add_settled_loss_columns` when missing.
+    "SELECT 1;",
+    // 324: each renewal of a loan (renewal.md, item 6c), filled in by `loan_renewals::migrate`.
     include_str!("loan_renewals.sql"),
 ];
 
@@ -1474,7 +1477,7 @@ const PAYMENT_SEND_VERSION: i64 = 249;
 /// The migration that keeps the channel of a hold (RS4-04).
 const HOLD_CHANNEL_VERSION: i64 = 305;
 /// The migration that keeps each renewal of a loan (RS4-06).
-const LOAN_RENEWALS_VERSION: i64 = 323;
+const LOAN_RENEWALS_VERSION: i64 = 324;
 /// The migration of the library's patron form (W2-24).
 const PATRON_FORM_VERSION: i64 = 252;
 /// The migration of the privacy policy (W2-05).
@@ -1553,6 +1556,8 @@ const LOAN_ENDS_VERSION: i64 = 317;
 const CHANGE_TEMPLATES_VERSION: i64 = 320;
 /// The migration of the enrolment fee.
 const ENROLMENT_FEE_VERSION: i64 = 322;
+/// The migration of the lost status of a loss paid or written off (W3-19).
+const SETTLED_LOSS_VERSION: i64 = 323;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that creates the register of batches and of merges.
@@ -1811,6 +1816,9 @@ fn add_columns(connection: &Connection, version: i64) -> Result<(), StoreError> 
         }
         RETURN_CLAIM_DAYS_VERSION => {
             crate::circulation_settings::add_return_claim_days_columns(connection)?;
+        }
+        SETTLED_LOSS_VERSION => {
+            crate::circulation_settings::add_settled_loss_columns(connection)?;
         }
         DESK_SEARCH_VERSION => crate::circulation_settings::add_desk_search_column(connection)?,
         DEPARTURE_VERSION => crate::circulation_settings::add_departure_columns(connection)?,

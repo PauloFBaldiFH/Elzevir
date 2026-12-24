@@ -1,5 +1,6 @@
--- Undo migration 323 (each renewal of a loan).
+-- Undo migration 324 (each renewal of a loan).
 DROP TABLE loan_renewals;
+-- Undo migration 323 (its columns go with `circulation_settings` below).
 -- Undo migration 322 (the enrolment fee; its choice goes with `circulation_settings` below).
 ALTER TABLE patron_batch_rows DROP COLUMN fee_id;
 -- Undo migration 321 (the call numbers the library keeps).
