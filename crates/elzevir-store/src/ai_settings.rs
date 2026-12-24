@@ -129,7 +129,8 @@ fn on(db: &rusqlite::Connection, day: Day) -> Result<DailyUsage, StoreError> {
             }
             if let Some(usage) = usage {
                 total.reported += 1;
-                total.input_tokens += u128::from(usage.input_tokens);
+                total.input_tokens += usage.input();
+                total.cached_tokens += usage.cached();
                 total.output_tokens += u128::from(usage.output_tokens);
             }
         }
@@ -149,6 +150,7 @@ fn by_person(db: &rusqlite::Connection, period: Day) -> Result<Vec<PersonUsage>,
                 failed: 0,
                 reported: 0,
                 input_tokens: 0,
+                cached_tokens: 0,
                 output_tokens: 0,
             };
             (line, 0)
@@ -163,7 +165,8 @@ fn by_person(db: &rusqlite::Connection, period: Day) -> Result<Vec<PersonUsage>,
                 }
                 if let Some(usage) = usage {
                     line.reported += 1;
-                    line.input_tokens += u128::from(usage.input_tokens);
+                    line.input_tokens += usage.input();
+                    line.cached_tokens += usage.cached();
                     line.output_tokens += u128::from(usage.output_tokens);
                 }
             }
