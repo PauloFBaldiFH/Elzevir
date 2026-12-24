@@ -373,6 +373,17 @@ impl Site {
     }
 }
 
+/// `text` without the choice of the language of the notices on the patron's account, which
+/// only a library with two languages has (docs/specs/circulation/notice-language.md, item
+/// 1); `notice_language_page` proves it in each language.
+fn without_notice_language(text: &str) -> String {
+    let Some((before, choice)) = text.split_once("<p class=\"due-notice-language\">") else {
+        return text.to_owned();
+    };
+    let (_, after) = choice.split_once("</p>\n").unwrap();
+    format!("{before}{after}")
+}
+
 /// `text` with each random token of 64 hexadecimal digits taken out: they differ at every
 /// request.
 fn without_tokens(text: &str) -> String {
@@ -394,7 +405,7 @@ fn seen(raw: &Raw) -> Answer {
         status: raw.answer.status,
         location: raw.answer.location.clone(),
         page: raw.answer.page,
-        body: without_tokens(&raw.answer.body),
+        body: without_notice_language(&without_tokens(&raw.answer.body)),
     }
 }
 

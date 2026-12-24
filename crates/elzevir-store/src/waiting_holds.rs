@@ -188,7 +188,7 @@ pub(crate) fn act(connection: &Connection, change: &WaitingHoldsChange) -> Appli
                 reason.as_deref(),
                 &change.at,
             )
-            .and_then(|()| fix_priority(connection, found.instance))
+            .and_then(|_| fix_priority(connection, found.instance))
             .map(Ok),
         }
         .map_err(storage)?;

@@ -534,6 +534,10 @@ const fn saved(rows: &PolicyRows, choice: ChoiceKey) -> bool {
         ChoiceKey::ClaimReturnedTermDays => row.claim_returned_term_days.is_some(),
         ChoiceKey::ClaimReturnedWarningThreshold => row.claim_returned_warning_threshold.is_some(),
         ChoiceKey::CleanUpReturnClaimsDays => row.clean_up_return_claims_days.is_some(),
+        ChoiceKey::CanMarkHoldsToPullAsLost => row.can_mark_holds_to_pull_as_lost.is_some(),
+        ChoiceKey::UpdateItemWhenLostFromHoldList => {
+            row.update_item_when_lost_from_hold_list.is_some()
+        }
         ChoiceKey::UpdateItemLostStatusWhenPaid => row.update_item_lost_status_when_paid.is_some(),
         ChoiceKey::UpdateItemLostStatusWhenWriteoff => {
             row.update_item_lost_status_when_writeoff.is_some()

@@ -65,6 +65,7 @@ impl Case {
         if own_text {
             case.circulate(CirculationCommand::SetNoticeText {
                 kind: NoticeTextKind::HoldCancelled,
+                language: None,
                 text: Some(NoticeText {
                     subject: "Cancelada".to_owned(),
                     body: "{name}: {title}, {reason}".to_owned(),

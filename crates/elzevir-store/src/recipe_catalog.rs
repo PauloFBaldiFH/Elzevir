@@ -8,6 +8,7 @@ use crate::{
     CommandFailed, ReadPool, WriteTx,
     authority_matching::{self, Usage},
     catalog::{self, HeadingSource},
+    import_register, record_bin,
 };
 use elzevir_app::{
     catalog::{AuthorityLink, CatalogCommand, CatalogOutput, CatalogRefusal},
@@ -24,9 +25,13 @@ use elzevir_app::{
                 Choice, Counts, Lineage, OnMatch, Outcome, Page, Refusal, Review, Seen, classify,
             },
         },
+        register::{ImportSource, ImportWay},
     },
 };
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::{
+    catalog::{BatchId, InstanceId},
+    statement::EntityKind,
+};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{collections::BTreeSet, num::NonZeroUsize, path::Path};
 
@@ -368,6 +373,9 @@ pub(crate) fn write(
         return Err(refused("recipe page has refused rows"));
     }
     let activity = lineage::open(c, tx.actor(), page)?;
+    let source = ImportSource::new(ImportWay::Recipe, None, Some(&page.origin));
+    let pages = Some(&page.checkpoint);
+    let batch = import_register::open_pages(tx, &source, pages, page.rows.len())?;
     let (mut created, mut bound) = (0, 0);
     let mut instances = Vec::with_capacity(page.rows.len());
     for (row, outcome) in page.rows.iter().zip(outcomes) {
@@ -380,10 +388,14 @@ pub(crate) fn write(
                 instances.push(None);
                 continue;
             }
-            (Outcome::Matched { instance }, OnMatch::Keep) => instance,
+            (Outcome::Matched { instance }, OnMatch::Keep) => {
+                let block = record_bin::entity(EntityKind::Instance, instance);
+                import_register::bound(tx, batch, InstanceId(instance), block)?;
+                instance
+            }
             (Outcome::New | Outcome::Matched { .. }, _) => {
                 created += 1;
-                create(tx, page, row)?
+                create(tx, page, row, batch)?
             }
         };
         c.execute(
@@ -404,9 +416,11 @@ pub(crate) fn write(
         &items::Written {
             instances: &instances,
             activity,
+            batch,
         },
     )?;
     lineage::close(c, activity, page)?;
+    import_register::close_pages(tx, batch, pages, page.rows.len())?;
     advance(c, &page.checkpoint)?;
     Ok(WriteOutput::RecipeImported {
         created,
@@ -420,9 +434,11 @@ fn create(
     tx: &WriteTx<'_>,
     page: &Page,
     row: &ProjectedRow,
+    batch: BatchId,
 ) -> Result<i64, CommandFailed<WriteRefusal>> {
     let mut record = row.record.clone();
     record.instance.origin = Some(page.origin.clone());
+    record.instance.import = Some(batch);
     record
         .instance
         .description

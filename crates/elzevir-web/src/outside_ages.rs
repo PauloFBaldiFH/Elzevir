@@ -73,7 +73,7 @@ pub(crate) async fn list(State(state): State<AppState>, headers: HeaderMap) -> R
         Err(status) => return status.into_response(),
     };
     let t = &state.inner.i18n;
-    let changes = state.patron_batches.is_some();
+    let changes = state.batches.patrons.is_some();
     render(&StaffOutsideAges {
         t,
         intro: match asked.branch.as_deref() {
