@@ -74,8 +74,8 @@ pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Resu
                 continue;
             }
         }
-        // Blocks of format version 2 open where they run.
-        let edited_here = mode != "blocks" || definition::Definition::read(&body).is_err();
+        // Blocks over the catalog, of either version, open where they run.
+        let edited_here = mode != "blocks" || definition::open(&body).is_err();
         library.push((
             r.get(0)?,
             r.get(1)?,

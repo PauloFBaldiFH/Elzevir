@@ -25,6 +25,10 @@ pub struct ReportEditor<'a> {
     pub definition: &'a str,
     /// Says that the blocks come from an earlier revision.
     pub source: Option<String>,
+    /// Says what the blocks are a copy of.
+    pub copied: Option<String>,
+    /// Whether the blocks are not those of the library, so leaving would lose something.
+    pub unsaved: bool,
     /// Says that it was just saved.
     pub saved: Option<String>,
     /// Why it was not saved.
