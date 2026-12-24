@@ -144,6 +144,9 @@ pub enum CatalogCommand {
     /// Marks call numbers as chosen by the library, or takes the marks away
     /// (docs/specs/catalog/call-number.md, section 44).
     KeepNumbers(crate::kept_numbers::KeepNumbers),
+    /// Gives an import of records its number, or ends it
+    /// (docs/specs/catalog/undoing-an-import.md, items 1 to 5).
+    Import(crate::import::register::ImportCommand),
     /// Says that Instances with a number in common are not one, or takes that back
     /// (docs/specs/catalog/record-merge.md, items 46 and 47).
     TellApart(crate::record_duplicates::TellApart),
@@ -888,6 +891,10 @@ pub struct NewInstance {
     /// Catalog state approved during staged review, checked inside the writer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reviewed: Option<Box<crate::matching::MatchScope>>,
+    /// The number of the import that brings the record, which keeps what it does to the
+    /// catalog (docs/specs/catalog/undoing-an-import.md, item 6).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub import: Option<elzevir_domain::catalog::BatchId>,
     /// Title as on the publication.
     pub title: String,
     /// The characters of the record's titles that do not count in their order.
@@ -1334,6 +1341,8 @@ pub enum CatalogOutput {
     /// Marks of kept call numbers were made or taken away
     /// (docs/specs/catalog/call-number.md, section 44).
     NumbersKept(crate::kept_numbers::NumbersKept),
+    /// An import of records has its number, or ended.
+    Import(crate::import::register::ImportStep),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1477,6 +1486,9 @@ pub enum CatalogRefusal {
     /// A batch of call numbers was refused (docs/specs/catalog/call-number.md, section 43).
     #[error("call numbers refused: {0}")]
     CallNumbers(crate::call_batches::CallBatchRefusal),
+    /// No import going on has this number (docs/specs/catalog/undoing-an-import.md, item 5).
+    #[error("no import going on has the number {}", .0.0)]
+    NotImporting(elzevir_domain::catalog::BatchId),
     /// The merge of two authorities was not undone (docs/specs/catalog/authority-merge.md,
     /// item 60).
     #[error("undoing the merge refused: {0}")]
