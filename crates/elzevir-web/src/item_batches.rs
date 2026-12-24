@@ -52,6 +52,10 @@ pub(crate) fn routes() -> Router<AppState> {
             post(crate::item_batch_change::change).layer(DefaultBodyLimit::max(MAX_READING_BODY)),
         )
         .route(
+            "/equipe/acervo/exemplares/lote/conferencia",
+            post(crate::items::audit).layer(DefaultBodyLimit::max(MAX_READING_BODY)),
+        )
+        .route(
             "/equipe/acervo/exemplares/lote/exclusao",
             post(crate::item_batch_delete::delete).layer(DefaultBodyLimit::max(MAX_READING_BODY)),
         )
