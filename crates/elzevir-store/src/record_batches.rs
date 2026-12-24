@@ -21,13 +21,16 @@ use crate::record_bin::image_now;
 use crate::statements::{current_version, kind_number};
 use crate::{CommandFailed, StoreError, WriteTx};
 
-type Failed = CommandFailed<WriteRefusal>;
+pub(crate) type Failed = CommandFailed<WriteRefusal>;
 
-/// A record the batch changed, and one it left as it was: the states of a row.
-const CHANGED: i64 = 0;
-const LEFT: i64 = 3;
+/// The states of a row: a record the batch changed, one that went back at the undoing, one
+/// that stayed as it was at the undoing, and one the change itself left.
+pub(crate) const CHANGED: i64 = 0;
+pub(crate) const GIVEN_BACK: i64 = 1;
+pub(crate) const STAYED: i64 = 2;
+pub(crate) const LEFT: i64 = 3;
 
-fn refuse(refusal: RecordBatchRefusal) -> Failed {
+pub(crate) fn refuse(refusal: RecordBatchRefusal) -> Failed {
     refused(CatalogRefusal::Batch(refusal))
 }
 
@@ -60,6 +63,9 @@ pub(crate) fn apply(
                 last.then_some(*at),
             )?;
             slice
+        }
+        RecordBatchCommand::Undo { batch, at } => {
+            crate::record_batches_undo::undo_slice(tx, *batch, *at)?
         }
     };
     Ok(CatalogOutput::Batch(slice))

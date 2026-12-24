@@ -132,6 +132,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                     due: None,
                     movement: elzevir_app::catalog::Movement::Shelved,
                     acquired_on: None,
+                    source: None,
                     opac_hidden: false,
                 }],
             }],
