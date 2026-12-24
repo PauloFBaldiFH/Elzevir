@@ -445,7 +445,7 @@ pub use staff_record_form::{
     RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
-pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
+pub use staff_refusal::{OpacBusy, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,

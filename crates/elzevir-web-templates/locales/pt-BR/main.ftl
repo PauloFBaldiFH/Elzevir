@@ -2289,6 +2289,16 @@ health-notices-off = esta biblioteca não configurou. Esperando agora: { $waitin
 health-notices-stuck = { $channel }: há aviso esperando há mais de duas horas. Peça a quem cuida do servidor para conferir este canal.
 health-notices-failing = { $channel }: os últimos avisos falharam, e não por causa do endereço dos leitores. Peça a quem cuida do servidor para conferir este canal.
 health-notices-see = Ver os avisos
+health-writes = Gravação do que é feito
+health-writes-about = Cada empréstimo, devolução e edição espera a sua vez de ser gravado. Com coisas demais ao mesmo tempo, o sistema recusa as próximas em vez de perdê-las em silêncio.
+health-writes-refused = { $count ->
+    [0] Nada foi recusado nos últimos { $days } dias.
+    [one] Uma gravação recusada nos últimos { $days } dias.
+   *[other] { $count } gravações recusadas nos últimos { $days } dias.
+}
+health-writes-last = A última vez foi em { $last }.
+health-writes-peak = O máximo que esperou ao mesmo tempo desde que o servidor foi ligado: { $peak }, de { $capacity } lugares.
+health-writes-trouble = O que foi recusado não foi gravado, e a tela avisou quem fez para tentar de novo. Se isto se repetir, peça a quem cuida do servidor para ver o que o está ocupando.
 health-disk = Disco
 health-disk-about = O espaço onde ficam os dados.
 health-disk-free = Livre: { $size }.
@@ -8897,6 +8907,11 @@ staff-refusal-next-review = Peça a quem gerencia as contas da equipe na sua bib
 staff-not-found-title = Nada neste endereço
 staff-not-found-text = Nada responde em { $address }. O endereço pode estar digitado errado, ou o que ele mostrava não existe mais.
 staff-not-found-search = Digite no campo de busca acima para procurar o que você queria.
+staff-busy-title = O sistema não terminou
+staff-busy-fact = O sistema está ocupado neste momento e não terminou o que foi pedido.
+staff-busy-check = Volte, veja se foi gravado e, se não foi, tente de novo. O que já estava gravado antes está guardado.
+staff-busy-next = Se isto se repetir, avise quem cuida do servidor.
+opac-busy-next = Se isto se repetir, avise a biblioteca.
 staff-page-home = Voltar ao início
 staff-account-password = Senha
 staff-account-set-password = Trocar senha

@@ -1319,6 +1319,8 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     // 314: the permission of the tasks (tasks.md, item 20), to who has the installation's.
     include_str!("task_permission.sql"),
+    // 315: the changes refused by a full write queue, by day (system-health.md, item 14).
+    include_str!("write_refusals.sql"),
 ];
 
 /// The migration that creates `match_keys`.
