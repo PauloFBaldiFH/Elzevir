@@ -103,6 +103,20 @@ pub(crate) struct StationParams {
     author: String,
     #[serde(default)]
     any: String,
+    #[serde(default)]
+    issn: String,
+    #[serde(default)]
+    year: String,
+    #[serde(default)]
+    subject: String,
+    #[serde(default)]
+    lc_call_number: String,
+    #[serde(default)]
+    dewey: String,
+    #[serde(default)]
+    control_number: String,
+    #[serde(default)]
+    standard_identifier: String,
     page: Option<u32>,
     /// Asks the server itself, even when its answer is kept (copy-cataloging.md, item 16).
     again: Option<String>,
@@ -113,10 +127,16 @@ impl StationParams {
     fn query(&self, t: &I18n) -> Result<DraftQuery, String> {
         DraftQuery::new(&TypedQuery {
             isbn: &self.isbn,
-            issn: "",
+            issn: &self.issn,
             title: &self.title,
             author: &self.author,
             any: &self.any,
+            year: &self.year,
+            subject: &self.subject,
+            lc_call_number: &self.lc_call_number,
+            dewey: &self.dewey,
+            control_number: &self.control_number,
+            standard_identifier: &self.standard_identifier,
         })
         .map_err(|error| {
             t.get(match error {

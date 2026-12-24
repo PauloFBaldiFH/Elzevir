@@ -133,22 +133,9 @@ pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Chan
         RegistryChange::Delete(entry) => {
             let (table, id) = table_of(entry);
             exists(connection, table, id)?;
-            let users: i64 = connection
-                .query_row(table.users, params![id], |row| row.get(0))
-                .map_err(StoreError::from)?;
-            if users > 0 {
+            if !delete_unused(connection, entry)? {
                 return Err(refuse(RegistryRefusal::InUse));
             }
-            connection
-                .execute(table.delete, params![id])
-                .map_err(StoreError::from)?;
-            // Its Koha code names nothing now.
-            connection
-                .execute(
-                    "DELETE FROM koha_codes WHERE kind = ?1 AND local_id = ?2",
-                    params![table.coded as i64, id],
-                )
-                .map_err(StoreError::from)?;
             None
         }
         RegistryChange::Contact { branch, contact } => {
@@ -172,6 +159,25 @@ pub(crate) fn change_registry(tx: &WriteTx<'_>, change: &RegistryChange) -> Chan
         }
     };
     Ok(CatalogOutput::RegistryChanged(entry))
+}
+
+/// Deletes `entry` when nothing uses it; whether it went.
+pub(crate) fn delete_unused(
+    connection: &Connection,
+    entry: RegistryEntry,
+) -> Result<bool, StoreError> {
+    let (table, id) = table_of(entry);
+    let users: i64 = connection.query_row_cached(table.users, params![id], |row| row.get(0))?;
+    if users > 0 {
+        return Ok(false);
+    }
+    connection.execute_cached(table.delete, params![id])?;
+    // Its Koha code names nothing now.
+    connection.execute_cached(
+        "DELETE FROM koha_codes WHERE kind = ?1 AND local_id = ?2",
+        params![table.coded as i64, id],
+    )?;
+    Ok(true)
 }
 
 fn exists(

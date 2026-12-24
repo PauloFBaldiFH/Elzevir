@@ -22,7 +22,7 @@ pub use parse::{RdfReadError, read_turtle};
 pub use read::{ReadRecord, records_from};
 pub use record::{foreign_terms, record_graph};
 pub use turtle::write_turtle;
-pub use xml::write_rdf_xml;
+pub use xml::{rdf_xml_element, write_rdf_xml};
 
 use std::collections::{BTreeSet, VecDeque};
 use std::io::Write;
