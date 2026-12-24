@@ -16,8 +16,9 @@ use elzevir_app::editing::{CatalogEditor, Edit, EditFailed};
 use elzevir_app::entity_image::EntityImage;
 use elzevir_app::history::{Change, HistoryReader, entry};
 use elzevir_app::record_batches::{
-    Action, BatchProperty, ChangeRefusal, MAX_RECORDS, Obstacle, PropertyValue, RecordBatchCommand,
-    RecordBatchDone, RecordBatchRefusal, RecordChange, SLICE, SeenRecord, change_all,
+    Action, BatchProperty, ChangeRefusal, MAX_RECORDS, Obstacle, PREVIEW_ROWS, PreviewFailed,
+    PropertyValue, RecordBatchCommand, RecordBatchDone, RecordBatchReader, RecordBatchRefusal,
+    RecordChange, SLICE, SeenRecord, change_all, preview,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::{BatchId, InstanceId, SubjectKind, WorkId};
@@ -599,4 +600,81 @@ fn only_who_catalogs_changes_records_in_a_batch() {
         format!("{refused:?}").contains("Cataloguing"),
         "{refused:?}"
     );
+}
+
+#[test]
+fn the_preview_counts_what_the_batch_then_does_and_writes_nothing() {
+    let library = Library::with(320);
+    let seen = library.seen("instances");
+    let mut ids: Vec<i64> = seen.iter().map(|record| record.id).collect();
+    ids.push(9_999);
+    let change = publisher("Atica", "Ática");
+    let before = library.count("SELECT count(*) FROM audit_log");
+    let shown = preview(&library.store, &change, &ids).unwrap();
+    assert_eq!(library.count("SELECT count(*) FROM audit_log"), before);
+    assert_eq!(library.seen("instances"), seen);
+
+    assert_eq!(shown.seen, seen, "each with the version read");
+    assert_eq!((shown.changing, shown.right), (256, 64));
+    assert_eq!(shown.left, [(Obstacle::Gone, 1)]);
+    assert_eq!(shown.rows.len(), PREVIEW_ROWS);
+    assert_eq!(
+        shown.rows[0].before,
+        [PropertyValue::Text("Ed. Atica".to_owned())]
+    );
+    assert_eq!(
+        shown.rows[0].after,
+        [PropertyValue::Text("Ed. Ática".to_owned())]
+    );
+
+    let done = library.change(&shown.seen, change.clone());
+    assert_eq!((done.changed, done.right), (shown.changing, shown.right));
+    let again = preview(&library.store, &change, &ids).unwrap();
+    assert_eq!((again.changing, again.right), (0, 320));
+}
+
+#[test]
+fn a_preview_says_what_would_be_left_out_and_refuses_more_than_a_batch_takes() {
+    let library = Library::with(10);
+    let ids: Vec<i64> = library.seen("instances").iter().map(|r| r.id).collect();
+    let fill = RecordChange::Property {
+        property: BatchProperty::new(EntityKind::Instance, "provisionActivity.agent").unwrap(),
+        action: Box::new(Action::Add(PropertyValue::Text("Ed. Ática".to_owned()))),
+    };
+    let shown = preview(&library.store, &fill, &ids).unwrap();
+    assert_eq!((shown.changing, shown.right), (0, 2));
+    assert_eq!(shown.left, [(Obstacle::HasAnother, 8)]);
+
+    let many: Vec<i64> = (0..=i64::try_from(MAX_RECORDS).unwrap()).collect();
+    let refused = preview(&library.store, &fill, &many);
+    assert!(matches!(refused, Err(PreviewFailed::TooMany(many)) if many.0 == MAX_RECORDS + 1));
+}
+
+#[test]
+fn a_batch_opens_again_with_who_asked_what_and_the_records_it_left() {
+    let library = Library::with(3);
+    let seen = library.seen("instances");
+    library.edit(seen[1], "Ed. Atica e outros");
+    let change = publisher("Atica", "Ática");
+    let done = library.change(&seen, change.clone());
+    let view = library.store.record_batch(done.batch).unwrap().unwrap();
+    assert_eq!(view.change, change);
+    assert_eq!((view.author.as_str(), view.started), ("bia", at(0)));
+    assert_eq!(view.finished, Some(at(0)));
+    assert_eq!((view.asked, view.changed), (3, 2));
+    assert_eq!(view.left.len(), 1);
+    assert_eq!(view.left[0].block.id, seen[1].id);
+    assert_eq!(view.left[0].obstacle, Obstacle::ChangedMeanwhile);
+    assert!(view.left[0].title.is_some());
+    assert_eq!(library.store.record_batch(BatchId(77)).unwrap(), None);
+
+    let works = library
+        .store
+        .works_of(&[
+            InstanceId(seen[2].id),
+            InstanceId(seen[0].id),
+            InstanceId(seen[2].id),
+        ])
+        .unwrap();
+    assert_eq!(works.len(), 2, "each Work once");
 }

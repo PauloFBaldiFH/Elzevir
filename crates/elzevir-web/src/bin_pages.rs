@@ -834,6 +834,7 @@ pub(crate) fn unfit_text(t: &I18n, unfit: &Unfit) -> String {
             MissingLink::Suggestion => "bin-unfit-suggestion",
             MissingLink::Issue => "bin-unfit-issue",
             MissingLink::OrderLine => "bin-unfit-order-line",
+            MissingLink::GiftTitle => "bin-unfit-gift-title",
             MissingLink::ExternalNumber => "bin-unfit-external-number",
         }),
     }
@@ -938,6 +939,7 @@ mod tests {
             Unfit::LinkMissing(MissingLink::Suggestion),
             Unfit::LinkMissing(MissingLink::Issue),
             Unfit::LinkMissing(MissingLink::OrderLine),
+            Unfit::LinkMissing(MissingLink::GiftTitle),
             Unfit::LinkMissing(MissingLink::ExternalNumber),
         ];
         for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
