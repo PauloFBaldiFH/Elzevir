@@ -1,0 +1,6 @@
+<div class="contents-scroll"><table class="contents-table">
+<thead><tr><th scope="col">{{ t.get("subscriptions-field-title") }}</th><th scope="col">{{ t.get("subscription-batch-before") }}</th><th scope="col">{{ t.get("subscription-batch-after") }}</th></tr></thead>
+<tbody>
+{% for row in values %}<tr><th scope="row"><a href="{{ row.url }}">{{ row.title }}</a></th><td><span class="contents-label">{{ t.get("subscription-batch-before") }}: </span>{{ row.before }}</td><td><span class="contents-label">{{ t.get("subscription-batch-after") }}: </span>{{ row.after }}{% if let Some(since) = row.since %} <span class="muted">{{ since }}</span>{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table></div>

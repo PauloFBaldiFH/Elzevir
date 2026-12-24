@@ -174,6 +174,7 @@ mod staff_transfers;
 mod staff_undo;
 mod staff_vendors;
 mod staff_waiting_holds;
+mod subscription_batches;
 
 pub use advanced_panel::{
     AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
@@ -201,7 +202,7 @@ pub use contents::{
     OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent, ShowcaseTexts,
     StaffContentForm, StaffContentPage, StaffContents, VersionLine,
 };
-pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
+pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection, NoticeLanguageChoice};
 pub use loan_notes::{LoanNoteRow, OpacLoanNote, StaffLoanNotes};
 pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
@@ -401,7 +402,8 @@ pub use staff_navigation::{HubPlace, PinGroup, PinRow, StaffNavigation};
 pub use staff_notice_center::{NoticeRow, NoticeTab, RunRow, StaffNoticeCenter};
 pub use staff_notice_rules::{
     NoticeLevelRow, NoticePreview, NoticePreviewCase, NoticePreviewMessage, NoticeRuleLine,
-    NoticeTextForm, NoticeTextState, PrintedNotice, StaffNoticeRules, StaffPrintNotices,
+    NoticeTextForm, NoticeTextLanguage, NoticeTextState, PrintedNotice, StaffNoticeRules,
+    StaffPrintNotices,
 };
 pub use staff_opac_rules::{
     OnOrderView, OpacExemptCategory, OpacRuleGroup, OpacRuleOption, OpacRulesPage,
@@ -463,7 +465,7 @@ pub use staff_record_form::{
     RelationOption, RelatorList, StartOption,
 };
 pub use staff_record_merge::{ComparedRow, ComparedValue, MergedSide, RecordMergeDialog};
-pub use staff_refusal::{StaffBranchRefused, StaffNotFound, StaffRefusal};
+pub use staff_refusal::{OpacBusy, StaffBranchRefused, StaffBusy, StaffNotFound, StaffRefusal};
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     CsvOptions, DailyReturns, FundParameters, GuidedReport, OpenLoans, ReportChart, ReportHistory,
@@ -508,6 +510,11 @@ pub use staff_vendors::{
     VendorCurrency, VendorForm, VendorRow, VendorSubscriptions,
 };
 pub use staff_waiting_holds::{StaffWaitingHolds, WaitingGroupView, WaitingRowView};
+pub use subscription_batches::{
+    StaffSubscriptionBatch, StaffSubscriptionBatchNew, StaffSubscriptionBatches,
+    SubscriptionBatchForm, SubscriptionBatchLine, SubscriptionBatchPreview, SubscriptionBatchValue,
+    SubscriptionTick,
+};
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, RwLock};

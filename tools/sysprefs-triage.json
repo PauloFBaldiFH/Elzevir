@@ -151,9 +151,8 @@
       "nota": "The card brings the renewal by exception, with its reason, for the patron over the debt limit too."
     },
     "AllowHoldCheckoutOverride": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Lending an item held for another patron asks to confirm (holds.md, item 16), as in Koha by default. Blocking it becomes a row of the block matrix."
+      "destino": "escolha",
+      "nota": "`circulation.desk_blocks.allow_held_item_checkout` of data/elzevir/policy-choices.json (docs/specs/circulation/desk-exceptions.md, item 36), set under Administration."
     },
     "AllowHoldDateInFuture": {
       "destino": "planejada",
@@ -954,19 +953,17 @@
       "nota": "See docs/specs/circulation/account.md, item 20."
     },
     "DefaultLongOverduePatronCategories": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
+      "destino": "regra",
+      "nota": "Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories."
     },
     "DefaultLongOverdueSkipLostStatuses": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
+      "destino": "config",
+      "campo": "[circulation.long_overdue] skip_lost_statuses",
+      "nota": "See docs/specs/circulation/account.md, item 20."
     },
     "DefaultLongOverdueSkipPatronCategories": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Long overdue items of every category are marked lost (account.md, section 5). Sparing some categories, such as teachers, becomes a choice beside the other long overdue ones."
+      "destino": "regra",
+      "nota": "Each patron category says whether the long overdue run leaves its patrons alone (account.md, item 25a). The switch reads the two lists to mark the categories."
     },
     "DefaultPatronSearchFields": {
       "destino": "regra",
@@ -1317,8 +1314,8 @@
       "nota": "The values of a facet are in the order of how many families each one has (facets.md, item 3), and the mode \"browse\" ignores accents and capitals (advanced-search.md, item 58)."
     },
     "FailedLoginAttempts": {
-      "destino": "fixo",
-      "nota": "After 5 wrong passwords in 15 minutes the card number waits 15 minutes (patron-account.md, item 7). A lock that lasts until staff act, as Koha's, would let anyone lock another person out. The attempts and the wait of staff accounts become a choice with `W2-28`."
+      "destino": "escolha",
+      "nota": "`staff.accounts.wrong_passwords_before_wait` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 22; docs/specs/opac/patron-account.md, item 7), set under Administration > Policy choices; the switch saves the number Koha had. The number starts a wait that ends by itself, for staff and patrons; a lock that lasts until staff act, as in Koha, would let anyone lock another person out."
     },
     "FallbackToSMSIfNoEmail": {
       "destino": "interface",
@@ -1748,9 +1745,8 @@
       "nota": "`circulation.desk_search.item_barcode_fallback_search` of data/elzevir/policy-choices.json, in the group \"Search at the desk\" (docs/specs/circulation/desk-search.md), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "itemBarcodeInputFilter": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "Spaces around the barcode are removed and nothing else (checkout.md, item 12). Older scanners and barcodes with extra digits need more, so it becomes a choice of the desk."
+      "destino": "escolha",
+      "nota": "`circulation.loans.barcode_filter` of data/elzevir/policy-choices.json (docs/specs/circulation/checkout.md, item 12a), set under Administration > Policy choices; the switch saves the value Koha had. `libsuite8`, which writes the code of the branch into the barcode, does not come: a branch has no code here."
     },
     "itemcallnumber": {
       "destino": "interface",
@@ -3772,9 +3768,8 @@
       "nota": "Dates and times are written in the way of the interface's language. When the language is of each visitor, so is the form of the date."
     },
     "timeout": {
-      "destino": "planejada",
-      "item": "W2-28",
-      "nota": "A staff session ends after 8 hours with no use, and one of a patron after 30 minutes (lgpd.md, item 19). The period, the warning before it and the kept draft become choices of the group \"Staff and access\"."
+      "destino": "escolha",
+      "nota": "`staff.accounts.session_minutes` of data/elzevir/policy-choices.json (docs/specs/operations/staff-profiles.md, item 26a), in minutes, set under Administration > Policy choices; the switch saves the time Koha had. It ends the staff session; a patron session keeps its 30 minutes."
     },
     "TitleHoldFeeStrategy": {
       "destino": "planejada",
@@ -3875,14 +3870,12 @@
       "nota": "Moving an item from \"processing\" or \"new books\" to its shelf when it passes the desk is done by hand today. The rule becomes a choice of the desk, written with the library's own locations."
     },
     "UpdateItemLostStatusWhenPaid": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "Paying for a lost item leaves its status as it is. A status \"lost and paid\" of the library's comes with the full cycle of lost items."
+      "destino": "escolha",
+      "nota": "`circulation.lost_items.update_item_lost_status_when_paid` of data/elzevir/policy-choices.json, in the group \"Lost items\" (docs/specs/circulation/lost-items.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemLostStatusWhenWriteoff": {
-      "destino": "planejada",
-      "item": "W3-19",
-      "nota": "Paying for a lost item leaves its status as it is. A status \"lost and paid\" of the library's comes with the full cycle of lost items."
+      "destino": "escolha",
+      "nota": "`circulation.lost_items.update_item_lost_status_when_writeoff` of data/elzevir/policy-choices.json, in the group \"Lost items\" (docs/specs/circulation/lost-items.md, item 21), set under Administration > Policy choices; the switch saves the value Koha had."
     },
     "UpdateItemWhenLostFromHoldList": {
       "destino": "planejada",

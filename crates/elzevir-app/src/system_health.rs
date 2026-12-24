@@ -101,6 +101,44 @@ pub const NOTICE_DAYS: i32 = 7;
 /// How many failures in a row tell a channel that does not work from one wrong number.
 pub const FAILURES_IN_A_ROW: usize = 3;
 
+/// The changes that were not recorded because the write queue was full (item 14).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Refusals {
+    /// How many.
+    pub refused: u64,
+    /// When the last one was counted.
+    pub last: Option<Timestamp>,
+}
+
+/// The queue every change goes through before it is recorded (item 15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct WriteQueue {
+    /// How many changes may wait at once.
+    pub capacity: u64,
+    /// The most that waited at once since the server started.
+    pub peak: u64,
+    /// What it refused in the last [`REFUSAL_DAYS`] days.
+    pub refusals: Refusals,
+}
+
+/// The days of refusals the page counts.
+pub const REFUSAL_DAYS: i32 = 7;
+
+/// How long a refusal keeps asking for attention (item 15).
+const REFUSED_LATELY: SignedDuration = SignedDuration::from_hours(24);
+
+impl WriteQueue {
+    /// Whether the queue needs attention at `now`: it refused something in the last day.
+    #[must_use]
+    pub fn refused_lately(&self, now: Timestamp) -> bool {
+        self.refusals.refused > 0
+            && self
+                .refusals
+                .last
+                .is_none_or(|last| now.duration_since(last) <= REFUSED_LATELY)
+    }
+}
+
 /// What the database says of itself. Implemented by the store.
 pub trait StoredHealth: Send + Sync {
     /// The changes after `cursor`, the last one the search has.
@@ -130,6 +168,13 @@ pub trait StoredHealth: Send + Sync {
     ///
     /// When storage cannot be read.
     fn last_change(&self) -> Result<Option<Timestamp>, HealthUnread>;
+
+    /// The write queue, with what it refused from `since`.
+    ///
+    /// # Errors
+    ///
+    /// When storage cannot be read.
+    fn write_queue(&self, since: Date) -> Result<WriteQueue, HealthUnread>;
 
     /// The size of the database, in bytes.
     ///
@@ -171,6 +216,8 @@ pub struct ServerHealth {
     pub indexes: Vec<IndexCount>,
     /// The notices by channel, and whether the library set the channel up.
     pub notices: Option<Vec<(ChannelNotices, bool)>>,
+    /// The write queue.
+    pub queue: Option<WriteQueue>,
     /// The disk.
     pub disk: Option<DiskSpace>,
     /// When the last change was recorded.
@@ -376,6 +423,27 @@ mod tests {
     }
 
     #[test]
+    fn a_refusal_asks_for_attention_for_a_day() {
+        let now = at("2026-12-24T12:00:00Z");
+        let queue = |refused, last: Option<&str>| WriteQueue {
+            capacity: 1024,
+            peak: 1024,
+            refusals: Refusals {
+                refused,
+                last: last.map(at),
+            },
+        };
+        assert!(
+            !queue(0, None).refused_lately(now),
+            "a full queue is no loss"
+        );
+        assert!(queue(1, Some("2026-12-23T12:00:00Z")).refused_lately(now));
+        assert!(!queue(1, Some("2026-12-23T11:59:59Z")).refused_lately(now));
+        // One that is not written down yet has no moment: it is of now.
+        assert!(queue(1, None).refused_lately(now));
+    }
+
+    #[test]
     fn the_disk_needs_room_for_a_backup() {
         let disk = |free, database| DiskSpace { free, database };
         assert!(!disk(LEAST_FREE, 1).is_low());
@@ -392,6 +460,7 @@ mod tests {
             search: None,
             indexes: Vec::new(),
             notices: None,
+            queue: None,
             disk: None,
             last_change: last.map(at),
             version: "1.0.0".to_owned(),

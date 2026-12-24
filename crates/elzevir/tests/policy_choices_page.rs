@@ -168,6 +168,8 @@ fn library(data: &Path) {
         ("policy", &[Permission::CirculationPolicy]),
         ("money", &[Permission::MoneyPolicy]),
         ("privacy", &[Permission::PrivacyPolicy]),
+        // The choices about staff accounts belong to who has the installation's permission.
+        ("system", &[Permission::System]),
     ] {
         let created = store
             .submit(WriteCommand::Staff(StaffCommand::Create {
@@ -975,7 +977,7 @@ fn the_block_matrix_shows_each_situation_with_its_answer_and_source() {
         &matrix,
         &[
             "<h1>Block matrix of the desk</h1>",
-            "14 situations in this matrix",
+            "15 situations in this matrix",
             "<th scope=\"row\">A patron owes more than the checkout debt limit</th>\n    <td>Blocks</td>\n    <td>Blocks · Needs an exception</td>",
             "<td>Asks to confirm</td>",
             "<th scope=\"row\">The patron has as many loans as the rules allow</th>\n    <td>Needs an exception</td>\n    <td>Needs an exception · Blocks</td>",
@@ -1083,6 +1085,80 @@ fn the_high_holds_group_takes_a_number_and_a_set_of_statuses() {
     );
     assert_status(&number("3", "1"), 303);
     assert_says(&get(PAGE), &["In force: 3, saved by the library"]);
+    drop(server);
+}
+
+/// The number of wrong passwords holds at once for the staff and for the patrons, and the
+/// session starts at eight hours (policy-choices.md, item 48).
+#[test]
+fn the_wrong_passwords_chosen_hold_for_staff_and_patrons() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let admin = sign_in(address, "system");
+    let page = request(address, "GET", PAGE, &admin, "");
+    assert_says(
+        &page,
+        &[
+            "After how many wrong passwords in a row must staff and patrons wait",
+            "In force: 0, Koha",
+            "Koha preference FailedLoginAttempts",
+            "After how many minutes without use does a staff session end?",
+            "In force: 480, saved by the library",
+        ],
+    );
+    let token = csrf(&page);
+    let saved = post(
+        address,
+        &admin,
+        PAGE,
+        &[
+            ("csrf", &token),
+            ("row_version", "1"),
+            ("choice", "staff.accounts.wrong_passwords_before_wait"),
+            ("action", "save"),
+            ("value", "number"),
+            ("amount", "2"),
+        ],
+    );
+    assert_status(&saved, 303);
+
+    let refused = |form: &str, target: &str, cookie_name: &str, fields: &str| {
+        let page = request(address, "GET", form, "", "");
+        let headers = format!(
+            "Cookie: {}\r\nContent-Type: application/x-www-form-urlencoded\r\n",
+            cookie(&page, cookie_name)
+        );
+        let body = format!("{fields}&csrf={}", csrf(&page));
+        request(address, "POST", target, &headers, &body)
+    };
+    let staff = || {
+        let fields = "login=nobody&password=wrong";
+        refused(
+            "/equipe/login",
+            "/equipe/login",
+            "elzevir_login_csrf",
+            fields,
+        )
+    };
+    assert_status(&staff(), 401);
+    let second = staff();
+    assert_status(&second, 401);
+    assert_says(&second, &["Wait 30 seconds before trying again."]);
+    assert_status(&staff(), 429);
+
+    let patron = || {
+        let fields = "card=0000&password=wrong";
+        refused(
+            "/conta/entrar",
+            "/conta/entrar",
+            "elzevir_patron_csrf",
+            fields,
+        )
+    };
+    assert_status(&patron(), 401);
+    assert_status(&patron(), 401);
+    assert_status(&patron(), 429);
     drop(server);
 }
 
