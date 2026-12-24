@@ -1419,6 +1419,8 @@ const MIGRATIONS: &[&str] = &[
     "",
     // 345: what each account saw of it (what-changed.md, items 12 and 13).
     include_str!("changes_seen.sql"),
+    // 346: how each staff account sees each list (account-preferences.md, item 20).
+    include_str!("staff_list_views.sql"),
 ];
 
 /// The migration that creates `match_keys`.
