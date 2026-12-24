@@ -15,7 +15,7 @@ use crate::{CommandFailed, StoreError};
 type Failed = CommandFailed<WriteRefusal>;
 
 /// What moves as it is, by table (item 33).
-const MOVED: [&str; 17] = [
+const MOVED: [&str; 18] = [
     "UPDATE loans SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE holds SET patron_id = ?1 WHERE patron_id = ?2",
     "UPDATE account_lines SET patron_id = ?1 WHERE patron_id = ?2",
@@ -36,6 +36,7 @@ const MOVED: [&str; 17] = [
     // Whether the person gave something (docs/specs/acquisitions/gifts.md, item 12).
     crate::donors::MERGED[0],
     crate::donors::MERGED[1],
+    crate::donors::MERGED[2],
     // The Koha number of the record that goes leads to the one kept, at the edge.
     "UPDATE koha_keys SET local_id = ?1 WHERE kind = 2 AND local_id = ?2",
 ];

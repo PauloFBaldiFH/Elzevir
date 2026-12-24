@@ -164,8 +164,10 @@ pub(crate) fn requests(
     patron: Option<PatronId>,
 ) -> rusqlite::Result<Vec<DetailRequest>> {
     let mut statement = connection.prepare_cached(
+        // From the requests, which are few: with none, SQLite has no statistics of them and
+        // would read every patron first.
         "SELECT r.patron_id, r.changes, r.asked_at FROM patron_detail_requests r
-         JOIN patrons p ON p.id = r.patron_id
+         CROSS JOIN patrons p ON p.id = r.patron_id
          WHERE p.anonymized_at IS NULL AND (?1 IS NULL OR r.patron_id = ?1)
          ORDER BY r.asked_at, r.patron_id",
     )?;
