@@ -330,6 +330,14 @@ pub struct StationSources {
     pub choice: Option<SourceChoice>,
 }
 
+/// The places of the answers of a search that starts.
+#[derive(Template)]
+#[template(path = "staff_searched_servers.html")]
+pub struct SearchedServers {
+    /// Its servers, in the order of the list.
+    pub slots: Vec<SourceSlot>,
+}
+
 /// `POST /equipe/acervo/servidores-da-busca`.
 #[derive(Template)]
 #[template(path = "staff_source_choice_answer.html")]

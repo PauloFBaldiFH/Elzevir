@@ -120,6 +120,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::ChargeOverdues { at } => charge_overdues(connection, at, &policy),
         CirculationCommand::ExpireHolds { at } => holds::expire_holds(connection, at, &policy),
+        CirculationCommand::ForgetReturnClaims { at } => return_claims::forget(tx, at),
         CirculationCommand::SuspendHold(request) => suspend_hold(connection, request),
         CirculationCommand::ChangeHoldPickup(change) => {
             hold_pickup::change(connection, change, &policy)

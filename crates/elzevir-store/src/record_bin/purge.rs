@@ -116,6 +116,7 @@ fn empty(connection: &Connection, deletion: i64) -> rusqlite::Result<()> {
                                WHERE audit_seq = ?1 AND image IS NOT NULL)",
         params![deletion],
     )?;
+    crate::call_batches::forget(connection, deletion)?;
     for (kind, also) in [
         (EntityKind::Hub, ""),
         (EntityKind::Work, ""),

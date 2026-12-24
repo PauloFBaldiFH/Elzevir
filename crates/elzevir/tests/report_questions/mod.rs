@@ -2,7 +2,6 @@
 //! A saved report that asks something runs from a plain form
 //! (docs/specs/operations/reports.md, "Report questions").
 
-mod blocks;
 mod converted;
 mod editor;
 mod files;

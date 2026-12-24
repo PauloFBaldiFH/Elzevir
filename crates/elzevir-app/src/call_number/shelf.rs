@@ -34,6 +34,25 @@ pub struct ShelfProbe {
     pub collection: Option<i64>,
 }
 
+impl ShelfProbe {
+    /// The area `number` is compared in for an Item of `branch` and `collection`, or `None`
+    /// when the policy allows sharing.
+    #[must_use]
+    pub fn of(area: ShelfArea, number: &str, branch: i64, collection: Option<i64>) -> Option<Self> {
+        let within_collection = area == ShelfArea::Collection;
+        Some(Self {
+            number: number.trim_matches(' ').to_ascii_uppercase(),
+            branch: match area {
+                ShelfArea::Off => return None,
+                ShelfArea::Library => None,
+                ShelfArea::Branch | ShelfArea::Collection => Some(branch),
+            },
+            within_collection,
+            collection: collection.filter(|_| within_collection),
+        })
+    }
+}
+
 /// Why a different Instance deserves review.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
