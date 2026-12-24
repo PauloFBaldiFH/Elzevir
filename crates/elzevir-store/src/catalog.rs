@@ -115,6 +115,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::MergeHubs(merge) => crate::record_merge::merge_hubs(tx, merge)?,
         CatalogCommand::UndoMerge(undo) => crate::record_merge::undo_merge(tx, *undo)?,
         CatalogCommand::Batch(command) => crate::record_batches::apply(tx, command)?,
+        CatalogCommand::CallNumbers(command) => crate::call_batches::apply(tx, command)?,
         CatalogCommand::TellApart(told) => crate::record_duplicates::tell_apart(tx, told)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
@@ -1576,8 +1577,10 @@ impl CatalogReader for ElzevirStore {
                                 call_number, sublocation_id, not_for_loan, damaged, lost,
                                 withdrawn, restricted, loans.due, {MOVEMENT}, collection_id,
                                 acquired_on,
-                                EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id)
+                                EXISTS (SELECT 1 FROM opac_hidden_items h WHERE h.id = items.id),
+                                item_sources.source
                          FROM items LEFT JOIN loans ON loans.item_id = items.id
+                              LEFT JOIN item_sources ON item_sources.item_id = items.id
                          WHERE instance_id = ?1 ORDER BY items.id"
                 ))?;
                 statement
@@ -1595,6 +1598,7 @@ impl CatalogReader for ElzevirStore {
                             due: due_day(row, 12)?,
                             movement: movement_at(row, 13)?,
                             acquired_on: row.get(15)?,
+                            source: crate::gifts::source_at(row, 17)?,
                             opac_hidden: row.get(16)?,
                         })
                     })?

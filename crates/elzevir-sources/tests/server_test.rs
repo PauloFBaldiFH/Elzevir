@@ -154,6 +154,7 @@ fn page(status: u16, body: &[u8]) -> Result<HttpAnswer, TransportError> {
     Ok(HttpAnswer {
         status,
         body: body.to_vec(),
+        retry_after: None,
     })
 }
 

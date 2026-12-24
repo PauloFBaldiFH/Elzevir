@@ -6,6 +6,7 @@
 //! other vocabulary codes (languages, relators, locations, collections, schemes,
 //! thesauri) are created on first use with the code as their label.
 
+use elzevir_domain::acquisitions::gift::ItemSource;
 use elzevir_domain::barcode_format::BarcodePrefix;
 use elzevir_domain::catalog::{
     AgentId, AgentKind, AuthorityLinkKind, BranchId, CollectionId, HubId, IdentifierKind,
@@ -137,6 +138,9 @@ pub enum CatalogCommand {
     /// Opens a batch that changes one property in many records, or runs a slice of it
     /// (docs/specs/catalog/record-batches.md, item 3).
     Batch(Box<crate::record_batches::RecordBatchCommand>),
+    /// Applies reviewed call numbers to many Items, by slices of a batch, or undoes the batch
+    /// (docs/specs/catalog/call-number.md, section 43).
+    CallNumbers(Box<crate::call_batches::CallBatchCommand>),
     /// Says that Instances with a number in common are not one, or takes that back
     /// (docs/specs/catalog/record-merge.md, items 46 and 47).
     TellApart(crate::record_duplicates::TellApart),
@@ -1315,6 +1319,9 @@ pub enum CatalogOutput {
     /// A batch of records was opened, or a slice of it ran
     /// (docs/specs/catalog/record-batches.md).
     Batch(crate::record_batches::RecordSlice),
+    /// A batch of call numbers was opened, or a slice of it or of its undoing ran
+    /// (docs/specs/catalog/call-number.md, section 43).
+    CallNumbers(crate::call_batches::CallSlice),
     /// A block went to the bin with everything under it.
     BlockDeleted(crate::block_deletion::DeletedBlock),
     /// A saved list changed (docs/specs/catalog/batch.md, item 21).
@@ -1453,6 +1460,9 @@ pub enum CatalogRefusal {
     /// (docs/specs/catalog/record-batches.md, items 4 and 17).
     #[error("batch refused: {0}")]
     Batch(crate::record_batches::RecordBatchRefusal),
+    /// A batch of call numbers was refused (docs/specs/catalog/call-number.md, section 43).
+    #[error("call numbers refused: {0}")]
+    CallNumbers(crate::call_batches::CallBatchRefusal),
     /// The merge of two authorities was not undone (docs/specs/catalog/authority-merge.md,
     /// item 60).
     #[error("undoing the merge refused: {0}")]
@@ -1744,6 +1754,9 @@ pub struct ItemView {
     /// The acquisition date as recorded (`952 $d`), read by
     /// [`acquisition_day`](crate::search::acquisition_day).
     pub acquired_on: Option<String>,
+    /// How the library came to have it, when that is known
+    /// (docs/specs/acquisitions/gifts.md, item 24).
+    pub source: Option<ItemSource>,
     /// Hidden from the public by a rule (docs/specs/catalog/opac-visibility.md, item 8).
     pub opac_hidden: bool,
 }

@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use elzevir_app::reports::compiler::{
-    Access, Published, Storage, columns, key, published, refused, rows, storage,
+    Access, Published, Storage, columns, key, published, rows, storage,
 };
 use elzevir_app::reports::model::{EntityId, Exposure, Scope};
 use elzevir_app::reports::projections::STUDIO;
@@ -313,7 +313,7 @@ fn explained(statement: &str, access: Access<'_>, deadline: Instant, error: SqlE
             } else {
                 columns
             };
-            refused(*entity, columns, access)
+            rows(*entity, columns, &[], Date::MIN, access).err()
         })
         .map_or(error, SqlError::Refused)
 }

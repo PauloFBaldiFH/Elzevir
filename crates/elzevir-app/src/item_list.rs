@@ -804,6 +804,12 @@ pub enum ItemResult {
         /// Each field and why.
         problems: Vec<(ItemColumn, RowProblem)>,
     },
+    /// The library chose not to withdraw an Item in this situation (item 16a); nothing of
+    /// the Item changed.
+    NotWithdrawn {
+        /// The situation.
+        because: elzevir_domain::withdrawal::WithdrawalBlock,
+    },
     /// The Item no longer exists (item 10).
     Gone,
 }
@@ -891,6 +897,7 @@ mod tests {
             due: None,
             movement: crate::catalog::Movement::default(),
             acquired_on: None,
+            source: None,
             opac_hidden: false,
         }
     }

@@ -883,6 +883,43 @@ record-batch-why-has-another = It already had another value, and this property t
 record-batch-why-no-title = It would have no title
 record-batch-why-does-not-fit = The value did not fit the rest of its description
 record-batch-why-itself = The Work would be related to itself
+record-batch-why-partly = Something it named was merged or is no longer in the catalog
+record-batch-undo = Undo this batch…
+record-batch-undo-title = Undo batch { $number }
+record-batch-goes-back = { $count ->
+    [one] { $count } record goes back to what it was
+   *[other] { $count } records go back to what they were
+}
+record-batch-goes-back-none = No record of this batch can go back.
+record-batch-undo-do = { $count ->
+    [one] Undo in { $count } record
+   *[other] Undo in { $count } records
+}
+record-batch-undo-cancel = Back to the batch
+record-batch-undo-stopped = The undoing stopped midway. The records that went back stay so. The button goes on with the ones that are missing.
+record-batch-undone-who = Undone by { $who }, on { $when }
+record-batch-back = { $count ->
+    [0] No record went back
+    [one] { $count } record went back to what it was
+   *[other] { $count } records went back to what they were
+}
+record-batch-stay-title = Records that stay as they are
+record-batch-stayed-title = Records that stayed as they were
+record-batch-partly-title = Records that went back, but are worth a look
+record-batches-title = Changes in many records
+record-batches-hint = Each batch has a number, which also shows in the History of the records. Open one to see what it did, or to undo it.
+record-batches-found = { $count ->
+    [0] No batch yet
+    [one] { $count } batch
+   *[other] { $count } batches
+}
+record-batches-number = Batch
+record-batches-change = Change
+record-batches-made = Made
+record-batches-state = Result
+record-batch-state-done = { $changed } of { $asked } records changed
+record-batch-state-stopped = Stopped midway: { $changed } of { $asked } records changed
+record-batch-state-undone = Undone; { $changed } of { $asked } records had changed
 batch-items-title = Change the items of the selected families
 batch-items-hint = Every item of every record of the selected families changes at once, or none does.
 batch-items-keep = Do not change
@@ -945,6 +982,10 @@ facet-item-status-withdrawn = Withdrawn
 facet-item-status-damaged = Damaged
 facet-item-status-restricted = Restricted
 facet-item-status-not-for-loan = Not for loan
+facet-item-source = How the Item came
+facet-item-source-purchase = Purchase
+facet-item-source-gift = Gift
+facet-item-source-exchange = Exchange
 facet-acquired = Acquired
 advanced-acquired-from = Acquired from
 advanced-acquired-to = Acquired until
@@ -1425,6 +1466,7 @@ history-undone = Undid a change
 history-merged = Merged: { $absorbed } into { $kept }
 history-merge-undone = Undid a merge of records
 history-in-batch = Changed in batch { $batch }
+history-batch-undone = Undid batch { $batch }
 history-told-apart = Marked as not the same record
 history-listed-again = Listed again as a possible duplicate
 history-items-purged = Items deleted for good from the bin: { $items }
@@ -1902,6 +1944,11 @@ draft-search-ended = Search finished: { $answered } of { $asked } { $asked ->
     [one] server
    *[other] servers
 } answered.
+draft-search-left = { $servers ->
+    [one] 1 server was left out: its line says why.
+   *[other] { $servers } servers were left out: each line says why.
+}
+draft-search-network = The library’s network may be the reason, because most of the servers could not even be reached. Next step: check the Internet connection and search again.
 draft-search-silent = Next step: use the answers that came, or search again later. If a server stays silent, tell whoever looks after the list of servers.
 draft-failed = The search did not reach the server.
 draft-found = { $total ->
@@ -1916,6 +1963,14 @@ draft-broken = No response: the server closed the connection.
 draft-slow-name = No response: the server’s name was not found in { $limit } s.
 draft-slow-connection = No response: the connection did not open in { $limit } s.
 draft-slow-answer = No response: the answer did not come in { $limit } s.
+draft-paused-failures = Not asked: it did not answer several times.
+draft-paused-blocked = Not asked: the server blocks this program.
+draft-paused-less = Not asked: the server asked for fewer requests.
+draft-again-minutes = A search asks it again in { $minutes } min.
+draft-again-hours = A search asks it again in { $hours } h.
+draft-wrong-address = Not asked: no computer on the network has the server’s name. Whoever looks after the list of servers has to correct the address.
+draft-wrong-port = Not asked: nothing answers on the server’s port. Whoever looks after the list of servers has to correct it.
+draft-wrong-certificate = Not asked: the server’s certificate is not valid. Whoever looks after the list of servers has to check the address.
 draft-refused = Refused:
 draft-unreadable = Unreadable records:
 draft-missing = Records the server did not send:
@@ -2911,6 +2966,8 @@ choice-checkout-debt-limit = Above what debt can a patron not borrow?
 choice-checkout-debt-limit-search = debt, checkout, borrow, limit, ceiling, owes, charges, desk, self-check, noissuescharge
 choice-renewal-debt-limit = Above what balance can a patron not renew?
 choice-renewal-debt-limit-search = debt, renewal, renew, limit, ceiling, owes, balance, fines, FineNoRenewals
+choice-debt-blocks-automatic-renewal = Does the automatic renewal refuse, before anything else, the loans of whoever owes more than the renewal limit? With "Yes" and no renewal limit, any debt refuses them. With "No", the limit still applies, after the date and the number of renewals.
+choice-debt-blocks-automatic-renewal-search = debt, fine, owes, limit, automatic, renewal, renew, block, FineNoRenewalsBlockAutoRenew
 choice-hold-debt-limit = Above what debt can a patron not place holds in the OPAC and the API?
 choice-hold-debt-limit-search = debt, hold, limit, ceiling, owes, balance, OPAC, maxoutstanding
 choice-overdue-fine-cap = What is the most a patron may owe in overdue fines at one time?
@@ -2970,6 +3027,10 @@ choice-block-withdrawn-returns = Does the desk refuse the return of an item with
 choice-block-withdrawn-returns-search = withdrawn, return, item, block, desk, matrix, BlockReturnOfWithdrawnItems
 choice-block-lost-returns = Does the desk refuse the return of an item marked as lost, leaving it lost and on loan? With "No", it is returned and found, and the refund rule applies.
 choice-block-lost-returns-search = lost, found, return, refund, item, block, desk, matrix, BlockReturnOfLostItems
+choice-block-withdrawing-when = When may an item not be withdrawn from the collection? With nothing marked, an item is withdrawn even on loan or on its way to another branch.
+choice-block-withdrawing-when-search = withdraw, withdrawn, item, loan, transit, transfer, block, status, matrix, PreventWithdrawingItemsStatus
+choice-block-withdrawing-when-checkedout = While it is on loan
+choice-block-withdrawing-when-intransit = While it is in transit to another branch
 choice-overdues-block-renewing = When a patron has overdue loans, which renewals are refused? An account with the Desk exceptions permission can still renew, giving a reason.
 choice-overdues-block-renewing-search = overdue, late, renewal, renew, block, matrix, OverduesBlockRenewing
 choice-overdues-block-renewing-allow = None: overdue loans do not stop a renewal
@@ -2982,6 +3043,11 @@ choice-preview-patrons-without-address = { $patrons ->
     [one] 1 patron asked for notices and has no address for one of them: their next notice blocks them. Nobody is blocked for notices that failed before.
    *[other] { $patrons } patrons asked for notices and have no address for one of them: their next notice blocks them. Nobody is blocked for notices that failed before.
 }
+choice-overdue-restriction-end = When does the suspension an overdue notice made end by itself?
+choice-overdue-restriction-end-search = suspended, suspension, overdue, late, notice, restriction, return, lift, end, AutoRemoveOverduesRestrictions
+choice-overdue-restriction-end-no = It does not: the staff end it
+choice-overdue-restriction-end-when_no_overdue = When an item comes back and the patron has nothing else overdue
+choice-overdue-restriction-end-when_no_overdue_causing_debarment = When an item comes back and nothing left is late enough for a notice that suspends
 choice-group-closed-days = Closed days
 choice-fines-calendar = Do the days the library is closed count toward an overdue fine?
 choice-fines-calendar-search = closed, holiday, calendar, fine, overdue, days, finesCalendar
@@ -2991,6 +3057,10 @@ choice-fines-include-grace-period = Once a loan is past the grace period, does t
 choice-fines-include-grace-period-search = grace, fine, overdue, days, FinesIncludeGracePeriod
 choice-charge-fines-on-closed-days = Does the daily fines run charge on the days the library is closed? A late return always charges its fine.
 choice-charge-fines-on-closed-days-search = closed, holiday, fine, daily, run, charge, ChargeFinesOnClosedDays
+choice-pickup-skips-closed-days = Do the days the branch is closed stay out of the days a hold waits to be picked up?
+choice-pickup-skips-closed-days-search = closed, holiday, hold, pickup, waiting, shelf, days, period, ExcludeHolidaysFromMaxPickUpDelay
+choice-expire-holds-on-closed-days = Is a hold past its last day cancelled on a day its branch is closed? With "No", it waits for the next open day.
+choice-expire-holds-on-closed-days-search = closed, holiday, hold, expire, cancel, pickup, waiting, last day, ExpireReservesOnHolidays
 choice-suspensions-calendar = Do the days the library is closed count toward the days of a suspension for lateness?
 choice-suspensions-calendar-search = closed, holiday, calendar, suspension, late, days, SuspensionsCalendar
 choice-suspensions-calendar-noSuspensionsWhenClosed = No: a suspension ends after its number of open days
@@ -3097,6 +3167,8 @@ choice-holds-on-damaged-items = May a damaged item be held and fill a hold? With
 choice-holds-on-damaged-items-search = hold, damaged, broken, repair, status, item, AllowHoldsOnDamagedItems
 choice-holds-on-own-loans = May a patron hold a title they already have on loan? With "No", they return it first.
 choice-holds-on-own-loans-search = hold, loan, same, title, again, queue, AllowHoldsOnPatronsPossessions
+choice-renew-when-copies-fill-holds = Can a loan be renewed when other copies on the shelf are enough for everyone waiting for the title? With "No", any hold the item could fill stops the renewal.
+choice-renew-when-copies-fill-holds-search = hold, renewal, renew, copies, copy, shelf, queue, waiting, automatic, AllowRenewalIfOtherItemsAvailable
 choice-group-enrolment = Enrolment
 choice-membership-expiry-days-notice = How many days before an enrolment ends does its notice go to the patron? Zero sends no notice.
 choice-membership-expiry-days-notice-search = enrolment, membership, expiry, end, notice, days, renew, MembershipExpiryDaysNotice
@@ -3340,6 +3412,8 @@ block-matrix-overdue-checkout = Lending to a patron with overdue loans
 block-matrix-restricted-renewal = Renewing for a suspended patron
 block-matrix-withdrawn-return = Returning an item withdrawn from the collection
 block-matrix-lost-return = Returning an item marked as lost
+block-matrix-withdraw-on-loan = Withdrawing an item that is on loan
+block-matrix-withdraw-in-transit = Withdrawing an item in transit to another branch
 block-matrix-answer-blocks = Blocks
 block-matrix-answer-needs-exception = Needs an exception
 block-matrix-answer-asks-to-confirm = Asks to confirm
@@ -3762,7 +3836,9 @@ tasks-next = Next time
 tasks-run-now = Run now
 task-hourly = Every hour
 task-daily = Once a day
+task-scheduled = On the days the library chose
 task-next-soon = In a few minutes
+task-next-remote-copy = After the next backup, or at the time chosen for it
 task-never = Has not run yet since the history began.
 task-last-day = Done on { $date }.
 task-last = { $when }: { $outcome }.
@@ -3781,15 +3857,22 @@ task-left-out = { $count ->
 }
 task-asked-by = Asked by { $login }.
 task-by-server = The server
+task-by-unsaid = Not kept here
 task-done-today = Done today
 task-behind-failed = The last try failed. The server tries again every hour. Next step: use “Run now”; if it fails again, show this to whoever looks after the server.
+task-behind-failed-backup = The last backup failed. The server tries again by itself up to three times in the day. Next step: use “Run now”; if it fails again, show this to whoever looks after the server.
+task-behind-failed-remote-copy = The last copy did not leave this computer. The server tries again by itself when it can. Next step: if this is still here tomorrow, show it to whoever looks after the server.
 task-behind-since = Not done since { $date }. Next step: use “Run now”; if it does not work, show this to whoever looks after the server.
 task-off = Off in this library.
 task-off-age-moves = Off in this library: who grew past the ages of their category waits for the staff to change it. The choice is in Administration, Policy choices.
 task-off-return-claims = Off in this library: an open claim waits until the staff settles it, and settled claims are kept. The choices are in Administration, Policy choices.
 task-off-long-overdue = Off in this library: a very late loan stays open. Whoever looks after the server turns it on with days in the section [circulation.long_overdue] of elzevir.toml.
 task-off-bin-purge = Off: nothing in the bin is deleted for good by itself. Turned on, or with the period changed, it waits a day before it starts. The choice is in Administration, Bin period.
+task-off-covers = Off in this library: no outside source of covers is asked. Whoever looks after the server chooses the sources in the section [covers] of elzevir.toml.
+task-off-backup = No days chosen: a backup is made only when somebody asks. Whoever looks after the server chooses the days in the server’s panel, Backup.
+task-off-remote-copy = Off: no copy leaves this computer by itself. If the computer breaks, the backups on it are lost too. Whoever looks after the server chooses the place in the server’s panel, Backup.
 task-ran = { $task }: done now. { $did }
+task-ran-copy = { $task }: done now.
 task-goes-on = { $task }: it started and is still running. Open this page again in a few minutes to see how it ended.
 task-ran-and-failed = { $task }: it started and failed. The reason is in the server log. Next step: wait a few minutes and try again; if it fails again, show this to whoever looks after the server.
 task-refused-today = { $task }: already done today, so it did not run again. This task runs once a day, and that keeps anybody from getting the same notice twice. Next time: { $next }.
@@ -3801,6 +3884,7 @@ task-runs-which = Which runs
 task-runs-every = All
 task-runs-eventful = Only those that did something or failed
 task-runs-range = Runs { $first } to { $last } of { $total }, the newest first. The history keeps 90 days.
+task-runs-range-copies = Copies { $first } to { $last } of { $total }, the newest first. The server keeps the latest ones only. Who asked for a copy on this page is in the History below.
 task-runs-empty = No runs here yet.
 task-runs-started = Started
 task-runs-ended = Ended
@@ -3849,6 +3933,22 @@ task-name-bin-purge = Bin
 task-about-bin-purge = Deletes for good what is past the period of the bin.
 task-name-import-batches = Import batches
 task-about-import-batches = Removes the import batches that nobody finished and are past their period.
+task-name-covers = Covers
+task-about-covers = Looks for the covers of titles without one, in the sources the library chose.
+task-name-backup = Backup
+task-about-backup = Saves a copy of all the library’s data on the server.
+task-name-remote-copy = Copy outside the computer
+task-about-remote-copy = Sends the backup to the place the library chose, so that it is not lost with the computer.
+task-index-name = Search index
+task-index-about = Puts in the search what was cataloged or changed.
+task-index-next = Follows each change, within seconds
+task-index-waiting = { $count ->
+    [0] Up to date: every change is in the search.
+    [one] 1 change is on its way to the search.
+   *[other] { $count } changes are on their way to the search.
+}
+task-index-unread = The state of the index could not be read.
+task-index-behind = The last try failed, so what changed lately may not be found in the search; the desk goes on working by barcode. The server tries again every second. Next step: if this is still here in a few minutes, show it to whoever looks after the server.
 patron-notices-title = Notices sent
 patron-notices-all = Every notice to this patron, to see and send again
 print-notices-title = Printed notices
@@ -5422,6 +5522,8 @@ trail-catalog-merge-instances = Merged with another record
 trail-catalog-undo-merge = Undid a merge of records
 trail-catalog-open-batch = Opened a batch of records
 trail-catalog-change-batch = Changed in a batch
+trail-catalog-apply-call-batch = Call number changed in batch { $batch }
+trail-catalog-undo-call-batch = Batch { $batch } undone: the call number it had before is back
 trail-catalog-tell-records-apart = Marked as not the same record, or listed again
 trail-acquisitions-receive-order-line = Received from an order
 trail-hold-about = Hold number { $number } of { $patron }
@@ -6402,6 +6504,10 @@ loan-notes-marked = { $count ->
 }
 loan-notes-error-none = Choose at least one note.
 loan-notes-error-too-many = Choose at most 100 notes at once.
+hub-pending-claimed-items = { $count ->
+    [one] 1 book to look for that a patron says was returned
+   *[other] { $count } books to look for that patrons say were returned
+}
 hub-pending-loan-notes = { $count ->
     [one] 1 patron’s note on a loan not seen
    *[other] { $count } patrons’ notes on loans not seen
@@ -6877,6 +6983,17 @@ return-claims-opened = Claim recorded. Look for the book on the shelf.
 return-claims-given-up = The book was given up as lost.
 return-claims-withdrawn = Claim withdrawn. The loan goes on as before.
 return-claims-brought = Recorded that the patron brought the book.
+claims-list-title = Books to look for that patrons say they returned
+claims-list-intro = Books on loan that a patron says are already back. They are in the order of the shelves, and no patron is named.
+claims-list-intro-branch = Books on loan that a patron says are already back, and that should be at { $branch }. They are in the order of the shelves, and no patron is named. To see another branch, change it in the header.
+claims-list-next = When you find one, check it in: that settles the claim and leaves the list. One seen in an inventory leaves it too.
+claims-list-empty = No book to look for.
+claims-list-range = Books { $first } to { $last } of { $total }.
+claims-list-location = Location
+claims-list-call-number = Call number
+claims-list-made = Claimed on
+claims-list-no-location = No location
+claims-list-no-call-number = No call number
 return-claim-error-loan = This patron no longer has this loan. Open the record again to see it as it is now.
 return-claim-error-claimed = This loan already has a claim that the item was returned.
 return-claim-error-note = A note has at most 1,000 characters.
@@ -6888,6 +7005,8 @@ item-status-error-stale = Someone changed this status meanwhile; check it and tr
 item-status-error-number = Choose a status from the list.
 item-status-error-label = A name has 1 to 80 characters.
 item-status-error-taken = Another number of this status has this name.
+item-status-error-withdraw-on-loan = This item is on loan, and the library chose not to withdraw items on loan. Next: take the item back, then withdraw it, or change the choice under Administration.
+item-status-error-withdraw-in-transit = This item is on its way to another branch, and the library chose not to withdraw items in transit. Next: check the item in where it arrives, then withdraw it, or change the choice under Administration.
 status-names-title = Status names
 status-names-hint = Name the numbers your library uses for each status. A number without a name shows the generic name.
 status-names-number = Number
@@ -7646,6 +7765,22 @@ studio-field-line-created-at = Posted at
 studio-field-line-changed-on = Last changed on
 studio-field-line-payment-method = Payment method
 studio-relation-line-branch = Branch of the account line
+studio-entity-transfer = Transfer
+studio-field-transfer-id = Transfer number
+studio-field-in-transit = In transit
+studio-field-sent-on = Sent on
+studio-field-sent-at = Sent at
+studio-field-arrived-on = Arrived on
+studio-field-arrived-at = Arrived at
+studio-relation-from-branch = Branch it left
+studio-relation-to-branch = Branch it goes to
+studio-entity-notice = Notice
+studio-field-notice-id = Notice number
+studio-field-notice-kind = Type of notice
+studio-field-notice-channel = Channel
+studio-field-notice-state = State of the notice
+studio-field-queued-on = Written on
+studio-relation-notice-branch = Branch of the notice
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
 studio-sampled = Source rows in sample
@@ -10249,6 +10384,13 @@ assistant-report-ready = Ready report: take your copy on the page that opens
 assistant-report-blank = you answer it on the page
 assistant-report-open = Open the report
 assistant-report-not-run = Nothing was run. Check the answers and run it on its page.
+assistant-new-report = New report, prepared by the assistant
+assistant-new-report-lists = Each line is one: { $rows }
+assistant-new-report-adds = Each line adds up several: { $rows }
+assistant-new-report-shows = Shows
+assistant-new-report-asks = Asks each time
+assistant-new-report-open = Open in the editor
+assistant-new-report-not-saved = Nothing was saved or run. Check the blocks, above all the conditions, before you use it.
 assistant-empty = Write a question.
 assistant-too-long = The question is too long. It can have up to { $limit } characters.
 assistant-busy = The previous question is still being answered. Wait for it to finish.
@@ -10387,7 +10529,7 @@ ai-center-key-removed = The library's key was deleted and its AI is off.
 ai-use-conversation = Conversation
 ai-use-photos = Reading photographs
 ai-use-suggestions = Cataloging suggestions
-ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When they ask for a report, sends the names of the reports they may open and of what each one shows and asks, with short lists to choose from, such as the branches, and never a line of a report. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
+ai-sends-conversation = Sends what the staff member asks, the catalog records, names and subjects found for it, how many digital files a record has and how many tasks wait at the desk when they ask about that. When they ask for a report, sends the names of the reports they may open and of what each one shows and asks, with short lists to choose from, such as the branches, and never a line of a report. When they ask for a new one, it writes the report and leaves it in the editor for them to review, and sends the names of what a report can be made of. When asked, it prepares the change of a field, more subjects for a record, the correction of a name or the publication of digital files, which only the button of someone who may catalog makes. The conversation is not saved.
 ai-sends-photos = Sends the images of the book that the cataloger chooses, of its pages or covers.
 ai-sends-suggestions = Sends the ISBN and the names of the missing fields, when the cataloger asks while reviewing a photograph.
 ai-proof-no-model = Without a model, this use stays off.
@@ -12294,6 +12436,16 @@ gift-decision-items = { $count ->
    *[other] { $count } Items
 }
 gift-decision-refused = Refused on { $day }: { $destination }
+gift-accept = Accept this title
+gift-accept-search-hint = The books that stay need a record in the catalog. Choose one the library has, bring one from a source, or type a new one.
+gift-accept-record = Record in the catalog
+gift-accept-other = Use another record
+gift-accept-new-hint = The record is created when the title is accepted. The cataloger reviews it later.
+gift-accept-copies = Copies that stay
+gift-accept-copies-hint = When fewer stay than came, the others keep waiting for a decision.
+gift-accept-items = Items
+gift-accept-items-hint = One Item for each copy that stays, available at once, with these fields. The place of the last title accepted comes filled in.
+gift-accept-confirm = Accept the title
 gift-refuse = Refuse this title
 gift-refuse-hint = No Item is made. You can change your mind later.
 gift-refuse-confirm = Refuse the title

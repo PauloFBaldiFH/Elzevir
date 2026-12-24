@@ -8,6 +8,7 @@ use elzevir_domain::catalog::{BatchId, InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use jiff::Timestamp;
 
+use super::undoing::BatchUndoing;
 use super::{Decision, MAX_RECORDS, Obstacle, PropertyValue, RecordChange, SeenRecord, values};
 use crate::catalog::CatalogReadError;
 use crate::entity_image::EntityImage;
@@ -15,6 +16,9 @@ use crate::listing::{Family, FamilyHead};
 
 /// Most records the preview shows one by one (item 29).
 pub const PREVIEW_ROWS: usize = 50;
+
+/// Batches on one page of their list (item 41).
+pub const BATCH_PAGE: usize = 50;
 
 /// How many records are read at a time, so that no more images than these are in memory.
 const READ_AT_ONCE: usize = 200;
@@ -64,6 +68,37 @@ pub struct RecordBatchView {
     pub changed: usize,
     /// The ones it left.
     pub left: Vec<LeftRecord>,
+    /// When its undoing ended, and the login of who asked for it.
+    pub undone: Option<(Timestamp, String)>,
+    /// How many records an undoing may still give back.
+    pub kept: usize,
+    /// How many went back.
+    pub back: usize,
+    /// The ones that stayed as they were at the undoing.
+    pub stayed: Vec<LeftRecord>,
+    /// The ones that went back without something that is no longer there (item 36).
+    pub partly: Vec<LeftRecord>,
+}
+
+/// A batch in the list of them (item 41).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RecordBatchLine {
+    /// Its number.
+    pub batch: BatchId,
+    /// What was asked.
+    pub change: RecordChange,
+    /// The login of who asked.
+    pub author: String,
+    /// When it began.
+    pub started: Timestamp,
+    /// How many records it was asked for.
+    pub asked: usize,
+    /// How many it changed.
+    pub changed: usize,
+    /// Whether every slice of it ended.
+    pub finished: bool,
+    /// Whether it was undone.
+    pub undone: bool,
 }
 
 /// Reads what the screens of the batches show.
@@ -89,6 +124,24 @@ pub trait RecordBatchReader: Send + Sync {
     ///
     /// When storage fails.
     fn record_batch(&self, batch: BatchId) -> Result<Option<RecordBatchView>, CatalogReadError>;
+
+    /// What undoing `batch` would do now, with nothing written (item 38).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn undoing(&self, batch: BatchId) -> Result<BatchUndoing, CatalogReadError>;
+
+    /// The batches of page `page`, from 1, the newest first, and how many there are in all
+    /// (item 41).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn record_batches(
+        &self,
+        page: usize,
+    ) -> Result<(Vec<RecordBatchLine>, usize), CatalogReadError>;
 }
 
 /// More records than a batch takes (item 27).
