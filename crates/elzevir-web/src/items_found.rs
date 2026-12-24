@@ -28,6 +28,8 @@ use crate::{AppState, render};
 /// How many Items a page has (item 9).
 const PAGE: usize = 50;
 const BATCH: &str = "/equipe/acervo/exemplares/lote";
+/// Where the call numbers of the list are checked (call-number.md, section 42).
+pub(crate) const AUDIT: &str = "/equipe/acervo/exemplares/conferencia";
 const ORDER_PARAM: &str = "ordem";
 const WAY_PARAM: &str = "sentido";
 const PAGE_PARAM: &str = "pagina";
@@ -64,7 +66,12 @@ const COLUMNS: [(&str, Option<ItemOrder>); 8] = [
 
 /// The page.
 pub(crate) fn routes() -> Router<AppState> {
-    Router::new().route("/equipe/acervo/exemplares", get(list))
+    Router::new()
+        .route("/equipe/acervo/exemplares", get(list))
+        .route(
+            "/equipe/acervo/exemplares/conferencia",
+            get(crate::items::whole),
+        )
 }
 
 /// Whether the operator sees the list of Items (item 2).
@@ -288,6 +295,11 @@ fn shown<'a>(
         acquired_from: day(ACQUIRED_FROM_PARAM),
         acquired_to: day(ACQUIRED_TO_PARAM),
         titles_url: titles.url(),
+        audit_url: Asked {
+            path: AUDIT,
+            ..titles
+        }
+        .url(),
         csv_url: format!("{address}{suffix}&{FORMAT_PARAM}=csv"),
         batch_url: (1..=MAX_LIST).contains(&found.total).then(|| {
             let batch = Asked {

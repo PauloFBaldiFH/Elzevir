@@ -495,6 +495,64 @@ pub enum LineKind {
     Credit(CreditType),
 }
 
+impl LineKind {
+    /// Every kind, the debits first.
+    pub fn all() -> impl Iterator<Item = Self> {
+        let debits = DebitType::ALL.into_iter().map(Self::Debit);
+        debits.chain(CreditType::ALL.into_iter().map(Self::Credit))
+    }
+
+    /// The number a report has for it: the debits from 1 and the credits from 101, each in
+    /// the order of its list (docs/specs/operations/reports.md, "Accounts in a report").
+    #[must_use]
+    pub const fn number(self) -> u8 {
+        match self {
+            Self::Debit(debit) => debit as u8 + 1,
+            Self::Credit(credit) => credit as u8 + 101,
+        }
+    }
+
+    /// What a report in SQL has for it, whatever the language.
+    #[must_use]
+    pub const fn term(self) -> &'static str {
+        match self {
+            Self::Debit(debit) => match debit {
+                DebitType::Account => "enrolment",
+                DebitType::AccountRenew => "enrolment-renewal",
+                DebitType::ArticleRequest => "article-request",
+                DebitType::Lost => "lost-item",
+                DebitType::Manual => "manual-charge",
+                DebitType::NewCard => "new-card",
+                DebitType::Overdue => "overdue",
+                DebitType::Payout => "payout",
+                DebitType::Processing => "processing",
+                DebitType::Rent => "rental",
+                DebitType::RentDaily => "daily-rental",
+                DebitType::RentDailyRenew => "daily-rental-renewal",
+                DebitType::RentRenew => "rental-renewal",
+                DebitType::Reserve => "hold",
+                DebitType::ReserveExpired => "hold-expired",
+                DebitType::Void => "void",
+            },
+            Self::Credit(credit) => match credit {
+                CreditType::Cancellation => "cancellation",
+                CreditType::Compensation => "compensation",
+                CreditType::Credit => "credit",
+                CreditType::Discount => "discount",
+                CreditType::Forgiven => "forgiven",
+                CreditType::LostFound => "lost-item-found",
+                CreditType::Overpayment => "overpayment",
+                CreditType::Payment => "payment",
+                CreditType::ProcessingFound => "processing-returned",
+                CreditType::Purchase => "purchase",
+                CreditType::Refund => "refund",
+                CreditType::Replacement => "replacement",
+                CreditType::Writeoff => "write-off",
+            },
+        }
+    }
+}
+
 /// A line of a patron's account as the staff see it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccountLine {
@@ -548,6 +606,12 @@ pub struct CreditReceipt {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_kind_of_line_has_a_term_of_its_own() {
+        let terms: std::collections::BTreeSet<_> = LineKind::all().map(LineKind::term).collect();
+        assert_eq!(terms.len(), LineKind::all().count());
+    }
 
     #[test]
     fn a_sending_is_named_as_the_page_writes_it() {
