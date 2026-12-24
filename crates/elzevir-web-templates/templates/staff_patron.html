@@ -157,7 +157,7 @@
       <th scope="row">{{ loan.title }} <code>{{ loan.barcode }}</code></th>
       <td><span class="due-chip tone-{{ loan.urgency }}">{{ loan.due }}</span></td>
       <td>{% if loan.held %}{{ t.get("loan-held") }} · {% endif %}{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}{% if let Some(auto) = loan.auto_renewal %} · {{ auto }}{% endif %}</td>
-      <td><span class="loan-actions"><button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="renew:{{ loan.barcode }}">{{ t.get("loans-renew") }}</button> <button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="return:{{ loan.barcode }}">{{ t.get("loans-return") }}</button></span></td>
+      <td><span class="loan-actions"><button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="renew:{{ loan.barcode }}">{{ t.get("loans-renew") }}</button> <button type="submit" formaction="/equipe/leitores/{{ id }}/circulacao?secao=emprestimos" name="op" value="return:{{ loan.barcode }}">{{ t.get("loans-return") }}</button> <a href="/equipe/leitores/{{ id }}/alegacoes{% if !loan.claimed %}?exemplar={{ loan.item }}{% endif %}">{% if loan.claimed %}{{ t.get("return-claims-claimed") }}{% else %}{{ t.get("return-claims-link") }}{% endif %}</a></span></td>
     </tr>{% endfor %}</tbody>
   </table></div>
   <p class="loan-batch">
@@ -382,6 +382,7 @@
   <small id="new-card-length">{{ text }}</small>{% endif %}
   <button type="submit" formaction="/equipe/leitores/{{ id }}/carteirinha" formnovalidate>{{ t.get("patron-card-replace") }}</button>
 </fieldset>{% endif %}
+{% if let Some(total) = claims.total %}<p class="patron-restrict"><a href="/equipe/leitores/{{ id }}/alegacoes">{{ t.get_with("return-claims-record-link", "total", total) }}</a></p>{% endif %}
 {% if may_restrict %}<p class="patron-restrict"><a href="/equipe/leitores/{{ id }}/restricoes">{{ t.get("restrictions-place-link") }}</a></p>{% endif %}
 {% if may_merge %}<fieldset class="patron-enrolment patron-merge">
   <legend class="visually-hidden">{{ t.get("patron-merge-title") }}</legend>
@@ -404,6 +405,7 @@
       <span class="loan-meta"><code>{{ loan.barcode }}</code><span class="z-full"> · {{ loan.place }}</span></span>
       {% if let Some(late) = loan.late_days %}<span class="loan-meta loan-late-days">{{ late }}</span>{% endif %}
       {% if loan.held %}<span class="loan-meta">{{ t.get("loan-held") }}</span>{% endif %}
+      {% if loan.claimed %}<span class="loan-meta"><a href="/equipe/leitores/{{ id }}/alegacoes">{{ t.get("return-claims-claimed") }}</a></span>{% endif %}
       <span class="loan-meta z-full">{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}</span>
       {% if let Some(auto) = loan.auto_renewal %}<span class="loan-meta loan-auto-renew">{{ auto }}</span>{% endif %}
       <span class="loan-actions">
