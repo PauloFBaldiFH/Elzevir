@@ -12,13 +12,8 @@ pub(crate) const ANSWER: &str =
 /// The ISBN of the first record, "O rio das águas claras".
 pub(crate) const ISBN: &str = "9780000000002";
 
-/// A stand-in that answers every request with [`ANSWER`]: its address.
-pub(crate) fn sru() -> String {
-    sru_with(ANSWER.to_owned())
-}
-
 /// A stand-in that answers every request with `answer`: its address.
-pub(crate) fn sru_with(answer: String) -> String {
+pub(crate) fn sru(answer: String) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}/sru", listener.local_addr().unwrap());
     std::thread::spawn(move || {
