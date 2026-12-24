@@ -230,6 +230,7 @@ mod own_list_adding;
 mod own_list_invitation;
 mod own_lists;
 mod page_contact;
+mod past_imports;
 mod patron_account;
 mod patron_batch_change;
 mod patron_batches;
@@ -287,6 +288,7 @@ mod record_use;
 mod refusal;
 mod registries;
 mod relation_map;
+mod release_inventory;
 mod renewal_desk;
 mod report_download;
 mod report_studio;
@@ -359,6 +361,7 @@ pub use catalog::StaffPorts;
 pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use print_notices::{notice_text, overdue_report_text};
+pub use release_inventory::release_inventory;
 pub use serials::patterns::late_numbering;
 pub use session::Sessions;
 pub use session::capture::{CaptureApprovalError, CapturePreview, CaptureRevision};
@@ -504,6 +507,10 @@ impl Default for WebConfig {
 /// The numbered batches a page lists and undoes, each `None` until its port is connected.
 #[derive(Clone, Default)]
 struct Batches {
+    /// Reads what a batch of records would do and what one did.
+    records: Option<Arc<dyn elzevir_app::record_batches::RecordBatchReader>>,
+    /// Reads the imports already made, and which ones are being undone.
+    imports: past_imports::PastImportPorts,
     patrons: Option<Arc<dyn elzevir_app::patron_batches::PatronBatches>>,
     call_numbers: Option<Arc<dyn elzevir_app::call_batches::CallBatches>>,
 }
@@ -616,8 +623,6 @@ pub struct AppState {
     /// The records that are possibly one (docs/specs/catalog/record-merge.md, section 11);
     /// `None` when not connected.
     record_duplicates: Option<Arc<dyn elzevir_app::record_duplicates::DuplicateRecordReader>>,
-    /// Reads what a batch of records would do and what one did.
-    record_batches: Option<Arc<dyn elzevir_app::record_batches::RecordBatchReader>>,
     /// The circulation choices (docs/specs/operations/policy-choices.md, items 17 to 21).
     circulation_settings:
         Option<Arc<dyn elzevir_app::circulation_settings::CirculationSettingsStore>>,
@@ -858,7 +863,6 @@ impl AppState {
             quality_rules: None,
             record_defaults: None,
             record_duplicates: None,
-            record_batches: None,
             circulation_settings: None,
             serials: None,
             subscriptions: None,
@@ -1399,7 +1403,18 @@ impl AppState {
         mut self,
         batches: Arc<dyn elzevir_app::record_batches::RecordBatchReader>,
     ) -> Self {
-        self.record_batches = Some(batches);
+        self.batches.records = Some(batches);
+        self
+    }
+
+    /// Connects the imports already made (docs/specs/catalog/undoing-an-import.md, items 28 to
+    /// 35). Without it nobody is offered the list.
+    #[must_use]
+    pub fn with_past_imports(
+        mut self,
+        imports: Arc<dyn elzevir_app::import::past::PastImportReader>,
+    ) -> Self {
+        self.batches.imports.reader = Some(imports);
         self
     }
 
@@ -2685,6 +2700,7 @@ fn block_routes() -> Router<AppState> {
         .merge(record_merging::routes())
         .merge(record_batches::routes())
         .merge(record_batches_done::routes())
+        .merge(past_imports::routes())
         .merge(record_templates::routes())
         .merge(record_duplicates::routes())
         .merge(bin_pages::routes())

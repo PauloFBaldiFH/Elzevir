@@ -295,6 +295,43 @@ pub struct RecipeView {
     pub links: Vec<RecipeLinkView>,
     /// The patron member of a mixed set, when the recipe maps one.
     pub patrons: Option<PatronPartView>,
+    /// What keeps the values of each column from their destination.
+    pub diagnosis: Vec<RecipeColumnView>,
+}
+
+/// Something counted in a column: its Fluent key, how often it was seen and
+/// the first logical row, counting the header as 1.
+pub type RecipeFinding = (&'static str, u64, u64);
+
+/// The diagnosis of one column (spec `import-recipe.md`, "Column diagnosis
+/// and declared cleaning"). No cell value.
+pub struct RecipeColumnView {
+    /// 1-based member.
+    pub member: usize,
+    /// 1-based column of that member.
+    pub position: usize,
+    /// The column's header; left out on a patron member.
+    pub header: Option<String>,
+    /// The destination, when the column has one besides being in a key.
+    pub target: Option<String>,
+    /// Nonblank values.
+    pub values: u64,
+    /// What was counted, the refusals first.
+    pub findings: Vec<RecipeFinding>,
+    /// The cleaning steps the column can take.
+    pub steps: Vec<RecipeStepView>,
+}
+
+/// One cleaning step on offer.
+pub struct RecipeStepView {
+    /// Value of the form field.
+    pub name: &'static str,
+    /// Fluent key of what it does.
+    pub label: &'static str,
+    /// Whether the recipe declares it.
+    pub declared: bool,
+    /// Refused values it would leave, when the rehearsal worked it out.
+    pub left: Option<u64>,
 }
 
 /// A refused link row: its 1-based member, its logical row, counting the
@@ -491,6 +528,8 @@ pub struct PatronRecipeView {
     pub offerable: bool,
     /// The patron member and its counts.
     pub part: PatronPartView,
+    /// What keeps the values of each column from their destination.
+    pub diagnosis: Vec<RecipeColumnView>,
     /// Canonical recipe, editable and sent back for a new rehearsal.
     pub canonical: String,
     /// When the recipe was proposed, what the proposal wrote.
@@ -812,8 +851,8 @@ pub struct RecordBlocks {
 
 /// Actual write report for the operator.
 pub struct ImportReceipt {
-    /// "This is import 12.", when something entered.
-    pub import: Option<String>,
+    /// "This is import 12.", and its page, when something entered.
+    pub import: Option<(String, String)>,
     /// Download endpoint.
     pub download: String,
     /// Label and count pairs.

@@ -1,3 +1,6 @@
+-- Undo migration 340 (what each version of the installation had).
+DROP TABLE release_entries;
+DROP TABLE release_photographs;
 -- Undo migration 339 (the days of a hold).
 ALTER TABLE circulation_settings DROP COLUMN later_day;
 ALTER TABLE circulation_settings DROP COLUMN patrons_choose_later_day;

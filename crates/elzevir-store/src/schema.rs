@@ -1402,6 +1402,8 @@ const MIGRATIONS: &[&str] = &[
     // `circulation_settings::add_hold_end_columns`,
     // `circulation_settings::add_later_hold_columns`.
     "",
+    // 340: what each version of this installation had (what-changed.md, items 1 to 5).
+    include_str!("what_changed.sql"),
 ];
 
 /// The migration that creates `match_keys`.
