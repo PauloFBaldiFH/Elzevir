@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Records which loans Koha renews when their overdue fine is paid (`RenewAccruingItemWhenPaid`;
 # evolution roadmap item W2-28), in `crates/elzevir-store/tests/data/koha-renew-when-paid-oracle.tsv`
-# (docs/specs/circulation/renewal.md, item 6c).
+# (docs/specs/circulation/renewal.md, item 6d).
 #
 # Each case is one patron with one or two loans two days late, `a` and `b`, whose fines the
 # daily run brought to 2.00 each, or to 1.00 when the run of today is still missing. The

@@ -144,7 +144,7 @@ pub(crate) fn renew_all(
 }
 
 /// What happened to the loans whose fine was paid whole (docs/specs/circulation/renewal.md,
-/// item 6c), told as for a batch.
+/// item 6d), told as for a batch.
 pub(crate) async fn paid_renewals(
     state: &AppState,
     session: &ActiveSession,

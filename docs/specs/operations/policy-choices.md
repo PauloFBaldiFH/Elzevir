@@ -904,7 +904,7 @@
     adds `circulation.loans.renew_when_fine_is_paid` (Koha:
     `RenewAccruingItemWhenPaid`, off), empty at first. It has no key in the file
     and is saved by the switch from Koha. Its effect is in
-    [renewal](../circulation/renewal.md), item 6c. `RenewAccruingItemInOpac`
+    [renewal](../circulation/renewal.md), item 6d. `RenewAccruingItemInOpac`
     waits for a payment in the OPAC.
 56. **Picking a hold up where the title is on the shelf, in the group
     "Holds"** (evolution roadmap item `W2-28`, thirtieth group). Migration 341

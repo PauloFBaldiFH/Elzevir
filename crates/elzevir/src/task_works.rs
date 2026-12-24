@@ -14,7 +14,7 @@ use elzevir_app::search::SearchIndex;
 use elzevir_app::serial_issues::LateNumbering;
 use elzevir_app::staff::StaffId;
 use elzevir_app::tasks::{
-    AskedRun, IndexState, Task, TaskEnd, TaskRunner, TaskSchedule, TaskSwitch,
+    AskedRun, IndexState, Task, TaskEnd, TaskHistory as _, TaskRunner, TaskSchedule, TaskSwitch,
 };
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_store::ElzevirStore;
@@ -27,7 +27,9 @@ use crate::health::Probe;
 use crate::import_config::ImportRetention;
 use crate::task_copies::Copies;
 use crate::task_runs::{Tasks, Tried};
-use crate::{age_run, cover_run, import_expiry_run, late_issues_run, overdue_run};
+use crate::{
+    age_run, cover_run, import_expiry_run, late_issues_run, overdue_run, restore_rehearsal,
+};
 
 /// How long between the tries of a task.
 const EVERY: Duration = Duration::from_hours(1);
@@ -58,11 +60,12 @@ const ROUND: [Task; 14] = [
 
 /// The tasks that wait [`FIRST`] after the start, each in a loop of its own: a slow outside
 /// source of covers holds no other task.
-const LATER: [Task; 4] = [
+const LATER: [Task; 5] = [
     Task::LateIssues,
     Task::BinPurge,
     Task::ImportBatches,
     Task::Covers,
+    Task::RestoreRehearsal,
 ];
 
 /// What the tasks need of the installation's settings.
@@ -110,6 +113,7 @@ pub(crate) struct Works {
 struct Set {
     long_overdue: bool,
     covers: bool,
+    backup: bool,
 }
 
 impl WorkSettings {
@@ -117,6 +121,7 @@ impl WorkSettings {
         Set {
             long_overdue: self.long_overdue.is_some(),
             covers: !self.covers.sources.is_empty(),
+            backup: restore_rehearsal::possible(&self.data_dir),
         }
     }
 }
@@ -198,6 +203,19 @@ impl Works {
             .unwrap_or(TaskSwitch::Unread)
     }
 
+    /// Whether the server should run `task` by itself at `at`. What the history cannot say
+    /// is tried, and the start of the run then says that it cannot be written.
+    async fn due(&self, task: Task, at: &Zoned) -> bool {
+        let (store, today) = (Arc::clone(&self.store), at.date());
+        tokio::task::spawn_blocking(move || {
+            store
+                .past(task)
+                .map_or(true, |past| elzevir_app::tasks::due(task, &past, today))
+        })
+        .await
+        .unwrap_or(false)
+    }
+
     /// Does what `task` does, whether or not the history has it.
     async fn work(&self, task: Task, at: &Zoned) -> TaskEnd {
         let (store, instance, settings) = (&self.store, self.instance.as_str(), &self.settings);
@@ -241,6 +259,10 @@ impl Works {
                     .await
             }
             Task::Covers => cover_run::look(store, &settings.covers, instance).await,
+            Task::RestoreRehearsal => {
+                let directory = settings.data_dir.clone();
+                restore_rehearsal::run(directory, self.closing.clone(), instance).await
+            }
             // The operations worker makes the copies, and nothing here begins them
             // (`task_copies.rs`).
             Task::Backup | Task::RemoteCopy => TaskEnd::FAILED,
@@ -290,6 +312,7 @@ fn switch(store: &ElzevirStore, set: Set, task: Task, now: Timestamp) -> TaskSwi
         }
         Task::LongOverdue => on(set.long_overdue),
         Task::Covers => on(set.covers),
+        Task::RestoreRehearsal => on(set.backup),
         Task::BinPurge => match bin_purge_run::asked(store, now) {
             Asked::Until(_) => TaskSwitch::On,
             Asked::No => TaskSwitch::Off,
@@ -335,7 +358,9 @@ async fn later(works: Arc<Works>, task: Task) {
         }
         wait = EVERY;
         let at = works.now();
-        works.run(task, &at).await;
+        if works.due(task, &at).await {
+            works.run(task, &at).await;
+        }
     }
 }
 

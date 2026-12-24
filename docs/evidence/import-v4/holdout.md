@@ -285,6 +285,33 @@ first columns, so the distinct pairs outside the oracles count 1,484
 Proposals and the assessment of every true relation are unchanged, and so
 are the Tramavelho Q7 counts below.
 
+### After ADR 0037 (definition `keys-2`, not blind)
+
+Measured on 2026-12-24 with the coverage tie-break, on a build of branch
+`claude/import-adr-0037-rules`, with the same commands as above and as in
+"Blind run 1". None of these runs is blind.
+
+| Data | Proposed | Right | Wrong | True ones left `ambiguous` |
+| --- | ---: | ---: | ---: | ---: |
+| Blind run 1 conversion, `keys-1` (predictions.tsv, single-column score) | 8 | 8 | 0 | 6 |
+| Blind run 1 conversion, `keys-2` | 11 | 10 | 1 | 4 |
+| OpenBiblio, SLiMS, synthetic SQLite | 1 | 1 | 0 | 49 |
+| Tramavelho Q7 | 4 | 4 | 0 | 4 |
+
+- Five pairs of the blind conversion no longer compete. Three become
+  `candidate`: `cpy_fis.fil_ref` and `usr_ldr.fil_cad` → `fil_unid.fil_cd`,
+  in the answer key, and `mov_emp.fil_ref` → `fil_unid.fil_cd`, which the
+  answer key lists only inside the composite reference to the copy, so the
+  score counts it as wrong (ADR 0037, "Estimate"). Two stay `ambiguous` for
+  other rules: `mov_emp.op_ref` → `stf_op.op_cd` and `obr_reg.pub_ref` →
+  `edt_hse.pub_cd` (3 of 57 distinct values without a parent, above the 5%
+  share).
+- The development samples and Q7 are unchanged, pair for pair in their
+  scores.
+- Rivals count only parents with a unique key. A first build that also
+  counted repeated columns (for example `mov_emp.fil_ref`, which covers the
+  branch codes too) freed only the two pairs that stay `ambiguous`.
+
 ### Tramavelho Q7 after ADR 0022 (not blind)
 
 The Q7 family (`tools/schema-discovery/tramavelho-q7`) has 8 true
