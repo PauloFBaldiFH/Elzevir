@@ -8,7 +8,6 @@ use elzevir_domain::notice_text::NoticeText;
 use elzevir_domain::suggestion::SuggestionDecision;
 use jiff::Zoned;
 use jiff::civil::Date;
-use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
 use crate::account_messages::PaymentAbout;
@@ -360,13 +359,13 @@ pub trait NoticeQueue: Send + Sync {
     /// When storage fails.
     fn center(&self, ask: &NoticeAsk) -> Result<NoticesPage, NoticeQueueError>;
 
-    /// When each daily run of circulation last went through, by the days of `zone`
-    /// (docs/specs/circulation/notices.md, item 48).
+    /// When each daily run of circulation last went through (docs/specs/circulation/notices.md,
+    /// item 48).
     ///
     /// # Errors
     ///
     /// When storage fails.
-    fn runs(&self, zone: &TimeZone) -> Result<Vec<DailyRun>, NoticeQueueError>;
+    fn runs(&self) -> Result<Vec<DailyRun>, NoticeQueueError>;
 }
 
 /// A channel to the phone (docs/specs/circulation/message-preferences.md, item 15).
