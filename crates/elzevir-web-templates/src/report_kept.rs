@@ -3,7 +3,7 @@
 
 use askama::Template;
 
-use crate::{I18n, ReportRunLines};
+use crate::{ChartShape, I18n, ReportRunLines};
 
 /// The results kept of a report, on its page.
 pub struct KeptList {
