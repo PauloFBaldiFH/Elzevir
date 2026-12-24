@@ -684,7 +684,7 @@ pub(crate) async fn catalog(
 /// The addresses the strip offers to this account: the Items of what was found, and the
 /// batch over all of it.
 fn link_strip(
-    strip: &mut facets::FacetStrip,
+    strip: &mut FacetStrip,
     state: &AppState,
     session: &crate::session::ActiveSession,
     params: &CatalogParams,
