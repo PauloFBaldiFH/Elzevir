@@ -1599,6 +1599,19 @@ document.addEventListener("input", (event) => {
   if (form && !event.target.closest(".call-trial")) form.querySelector("output").textContent = "";
 });
 
+// The library's label with a proposed number, drawn by the server: the trial of a profile
+// and the item grid send it to their figure (call-number.md, sections 39 and 40).
+document.addEventListener("elz:number-label", (event) => {
+  const [figure, label] = [event.target, event.detail];
+  figure.hidden = !label;
+  figure.querySelector("figcaption").textContent = label?.title ?? "";
+  const drawing = figure.querySelector("div");
+  drawing.innerHTML = label?.svg ?? "";
+  drawing.hidden = !label?.svg;
+  drawing.setAttribute("aria-label", label?.alt ?? "");
+  figure.querySelector("p").textContent = label?.note ?? "";
+});
+
 // The parts of a call number layout as rows (docs/specs/catalog/call-number.md, section 36).
 // The written layout stays the only value sent: opening a profile never rewrites it, and a
 // change in the rows writes it again.
@@ -1744,18 +1757,8 @@ document.addEventListener("input", (event) => {
     }
     if (asked !== box.asked) return;
     output.textContent = answer.said;
-    showLabel(box.querySelector(".call-trial-label"), answer.label);
-  }
-
-  /** The library's label with the proposed number, drawn by the server. */
-  function showLabel(figure, label) {
-    figure.hidden = !label;
-    figure.querySelector("figcaption").textContent = label?.title ?? "";
-    const drawing = figure.querySelector("div");
-    drawing.innerHTML = label?.svg ?? "";
-    drawing.hidden = !label?.svg;
-    drawing.setAttribute("aria-label", label?.alt ?? "");
-    figure.querySelector("p").textContent = label?.note ?? "";
+    const shown = new CustomEvent("elz:number-label", { bubbles: true, detail: answer.label });
+    box.querySelector(".number-label").dispatchEvent(shown);
   }
 
   function scan(box) {

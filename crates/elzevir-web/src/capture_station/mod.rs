@@ -108,7 +108,7 @@ pub(crate) fn routes() -> Router<AppState> {
             get(crate::assets::photos_script),
         )
         .route(
-            "/equipe/acervo/fontes/{n}",
+            "/equipe/acervo/fontes/{id}",
             get(crate::draft_station::answer),
         )
 }
